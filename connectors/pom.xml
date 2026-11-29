@@ -25,6 +25,7 @@
     <module>chat</module>
     <module>webhook</module>
     <module>aws-sqs-sns</module>
+    <module>sftp</module>
     <!-- extensions:end -->
   </modules>
 </project>

@@ -1,0 +1,6 @@
+org.operaton.extensions.connector.sftp.connector.SftpPutConnectorProvider
+org.operaton.extensions.connector.sftp.connector.SftpGetConnectorProvider
+org.operaton.extensions.connector.sftp.connector.SftpListConnectorProvider
+org.operaton.extensions.connector.sftp.connector.SftpMoveConnectorProvider
+org.operaton.extensions.connector.sftp.connector.SftpDeleteConnectorProvider
+org.operaton.extensions.connector.sftp.connector.SftpMkdirConnectorProvider

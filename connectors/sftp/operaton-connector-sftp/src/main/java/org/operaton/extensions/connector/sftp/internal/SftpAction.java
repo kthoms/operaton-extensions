@@ -1,0 +1,223 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package org.operaton.extensions.connector.sftp.internal;
+
+import java.net.URLConnection;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import org.operaton.extensions.connector.sftp.SftpConnectorException;
+import org.operaton.extensions.connector.sftp.SftpDownload;
+import org.operaton.extensions.connector.sftp.SftpResults.Entry;
+import org.operaton.extensions.connector.sftp.SftpResults.EntryType;
+import org.operaton.extensions.connector.sftp.SftpResults.GetResult;
+import org.operaton.extensions.connector.sftp.SftpResults.ListResult;
+import org.operaton.extensions.connector.sftp.SftpResults.PutResult;
+import org.operaton.extensions.connector.sftp.SftpServer;
+import org.operaton.extensions.connector.sftp.SftpServerRegistry;
+import org.operaton.extensions.connector.sftp.SftpSession;
+import org.operaton.extensions.connector.sftp.SftpSession.ListOptions;
+
+/**
+ * The six operations, shared by the connectors and the delegates: request parameters in, response
+ * parameters out. Not API; the parameters and results are documented in the README.
+ */
+public enum SftpAction {
+    PUT("sftp-put") {
+        @Override
+        Map<String, Object> run(SftpSession session, SftpParams p) {
+            SftpContent content = SftpContent.of(id, p.raw("content"));
+            String path = p.requiredString("path");
+            if (path.endsWith("/")) {
+                if (content.fileName() == null) {
+                    throw new SftpConnectorException(id + ": 'path' ends with '/' but the content has no file name; "
+                            + "give the complete remote path");
+                }
+                path = path + content.fileName();
+            }
+            PutResult r = session.put(
+                    path,
+                    content.bytes(),
+                    p.bool("createParents", false),
+                    p.bool("atomic", true),
+                    p.bool("overwrite", true),
+                    p.permissions("permissions"));
+            Map<String, Object> out = new HashMap<>();
+            out.put("path", r.path());
+            out.put("size", r.size());
+            out.put("atomic", r.atomic());
+            return out;
+        }
+    },
+    GET("sftp-get") {
+        @Override
+        Map<String, Object> run(SftpSession session, SftpParams p) {
+            Long maxSize = p.longValue("maxSize");
+            GetResult r = session.get(
+                    p.requiredString("path"), maxSize == null ? Long.MAX_VALUE : maxSize, p.bool("deleteAfter", false));
+            String fileName = lastSegment(r.path());
+            Map<String, Object> out = new HashMap<>();
+            out.put(
+                    "download",
+                    new SftpDownload(r.content(), fileName, URLConnection.guessContentTypeFromName(fileName)));
+            out.put("path", r.path());
+            out.put("fileName", fileName);
+            out.put("size", (long) r.content().length);
+            out.put("modifiedTime", iso(r.modifiedTime()));
+            out.put("deleted", r.deleted());
+            return out;
+        }
+    },
+    LIST("sftp-list") {
+        @Override
+        Map<String, Object> run(SftpSession session, SftpParams p) {
+            Integer depth = p.intValue("depth");
+            Integer maxEntries = p.intValue("maxEntries");
+            ListOptions options = new ListOptions(
+                    NameFilters.of(p.string("glob"), p.string("regex")),
+                    depth == null ? 1 : depth,
+                    types(p.stringList("types")),
+                    maxEntries == null ? Integer.MAX_VALUE : maxEntries);
+            ListResult r = session.list(p.requiredString("path"), options);
+            List<Map<String, Object>> entries = new ArrayList<>();
+            List<String> names = new ArrayList<>();
+            List<String> paths = new ArrayList<>();
+            for (Entry e : r.entries()) {
+                Map<String, Object> entry = new LinkedHashMap<>();
+                entry.put("name", e.name());
+                entry.put("path", e.path());
+                entry.put("relativePath", e.relativePath());
+                entry.put("type", e.type().id());
+                entry.put("size", e.size());
+                entry.put("modifiedTime", iso(e.modifiedTime()));
+                entry.put("permissions", e.permissions());
+                entries.add(entry);
+                names.add(e.name());
+                paths.add(e.path());
+            }
+            Map<String, Object> out = new HashMap<>();
+            out.put("path", r.path());
+            out.put("entries", entries);
+            out.put("entriesJson", Json.arrayOfObjects(entries));
+            out.put("names", names);
+            out.put("namesJson", Json.array(names));
+            out.put("paths", paths);
+            out.put("pathsJson", Json.array(paths));
+            out.put("count", entries.size());
+            out.put("truncated", r.truncated());
+            return out;
+        }
+    },
+    MOVE("sftp-move") {
+        @Override
+        Map<String, Object> run(SftpSession session, SftpParams p) {
+            String source = p.requiredString("source");
+            String target = p.requiredString("target");
+            session.move(source, target, p.bool("createParents", false), p.bool("overwrite", false));
+            Map<String, Object> out = new HashMap<>();
+            out.put("source", source);
+            out.put("target", target);
+            return out;
+        }
+    },
+    DELETE("sftp-delete") {
+        @Override
+        Map<String, Object> run(SftpSession session, SftpParams p) {
+            String path = p.requiredString("path");
+            boolean deleted = session.delete(path, p.bool("recursive", false), p.bool("ignoreMissing", false));
+            Map<String, Object> out = new HashMap<>();
+            out.put("path", path);
+            out.put("deleted", deleted);
+            return out;
+        }
+    },
+    MKDIR("sftp-mkdir") {
+        @Override
+        Map<String, Object> run(SftpSession session, SftpParams p) {
+            String path = p.requiredString("path");
+            boolean created = session.mkdir(path, p.bool("parents", true), p.permissions("permissions"));
+            Map<String, Object> out = new HashMap<>();
+            out.put("path", path);
+            out.put("created", created);
+            return out;
+        }
+    };
+
+    final String id;
+
+    SftpAction(String id) {
+        this.id = id;
+    }
+
+    /** The connector id, for example {@code sftp-put}. */
+    public String id() {
+        return id;
+    }
+
+    /** The action behind a connector id. */
+    public static SftpAction byId(String id) {
+        for (SftpAction action : values()) {
+            if (action.id.equals(id)) {
+                return action;
+            }
+        }
+        throw new IllegalArgumentException("Unknown SFTP connector id '" + id + "'");
+    }
+
+    /** Runs the action against the registry of the current engine. */
+    public Map<String, Object> execute(Map<String, Object> parameters) {
+        return execute(SftpServerRegistry.current(), parameters);
+    }
+
+    /** Runs the action against {@code registry}; the server comes from the {@code server} parameter. */
+    public Map<String, Object> execute(SftpServerRegistry registry, Map<String, Object> parameters) {
+        SftpParams params = new SftpParams(id, parameters);
+        params.rejectConnectionSettings();
+        SftpServer server = registry.server(params.string("server"));
+        try (SftpSession session = server.open()) {
+            return run(session, params);
+        }
+    }
+
+    abstract Map<String, Object> run(SftpSession session, SftpParams params);
+
+    private static Set<EntryType> types(List<String> names) {
+        if (names == null) {
+            return EnumSet.of(EntryType.FILE);
+        }
+        Set<EntryType> types = EnumSet.noneOf(EntryType.class);
+        for (String name : names) {
+            try {
+                types.add(EntryType.valueOf(name.toUpperCase(Locale.ROOT)));
+            } catch (IllegalArgumentException e) {
+                throw new SftpConnectorException(
+                        "sftp-list: parameter 'types' must contain file, directory, symlink or other, was '" + name
+                                + "'",
+                        e);
+            }
+        }
+        return types;
+    }
+
+    private static String lastSegment(String path) {
+        String trimmed = path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+        return trimmed.substring(trimmed.lastIndexOf('/') + 1);
+    }
+
+    private static String iso(Instant instant) {
+        return instant == null ? null : instant.toString();
+    }
+
+    @Override
+    public String toString() {
+        return id.toLowerCase(Locale.ROOT);
+    }
+}
