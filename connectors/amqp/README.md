@@ -24,8 +24,8 @@ Plain engine or any JVM application:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-connector-amqp</artifactId>
+  <groupId>org.operaton.connector.amqp</groupId>
+  <artifactId>amqp-connector</artifactId>
   <version>0.1.0</version>
 </dependency>
 ```
@@ -45,15 +45,15 @@ Spring Boot:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-connector-amqp-spring-boot-starter</artifactId>
+  <groupId>org.operaton.connector.amqp</groupId>
+  <artifactId>amqp-connector-spring-boot-starter</artifactId>
   <version>0.1.0</version>
 </dependency>
 ```
 
 and configure at least one broker under `operaton.extensions.connector.amqp.brokers.<name>`. The starter brings `operaton-engine-plugin-connect`, so `amqp-publish` works in BPMN without further setup.
 
-Shared engine: put `operaton-connector-amqp` and its dependencies (`amqp-client`, `jackson-databind`) into the shared `lib/` and add `org.operaton.extensions.connector.amqp.AmqpConnectorPlugin` as a process engine plugin in `bpm-platform.xml`. The Operaton Connect SPI keeps connectors in a JVM-wide registry: `amqp-publish` uses the brokers of the last plugin started in the JVM.
+Shared engine: put `amqp-connector` and its dependencies (`amqp-client`, `jackson-databind`) into the shared `lib/` and add `org.operaton.extensions.connector.amqp.AmqpConnectorPlugin` as a process engine plugin in `bpm-platform.xml`. The Operaton Connect SPI keeps connectors in a JVM-wide registry: `amqp-publish` uses the brokers of the last plugin started in the JVM.
 
 ## Usage
 
@@ -189,7 +189,7 @@ The starter is built against the Spring Boot version of the parent POM.
 
 ```bash
 ./mvnw -B -pl connectors/amqp -amd verify                                   # needs Docker
-./mvnw -B -pl connectors/amqp/operaton-connector-amqp -am verify -Doperaton.version=2.1.6
+./mvnw -B -pl connectors/amqp/amqp-connector -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests use a real broker (`rabbitmq:4-management`) through Testcontainers and an embedded engine on H2.

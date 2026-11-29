@@ -16,8 +16,8 @@ Plain engine or any application that registers engine plugins:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-connector-sftp</artifactId>
+  <groupId>org.operaton.connector.sftp</groupId>
+  <artifactId>sftp-connector</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
@@ -39,13 +39,13 @@ Spring Boot (auto-configuration, delegate beans, inbound pollers):
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-connector-sftp-spring-boot-starter</artifactId>
+  <groupId>org.operaton.connector.sftp</groupId>
+  <artifactId>sftp-connector-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
 
-Shared engine / distribution: put `operaton-connector-sftp` with its dependencies (`sshd-sftp`, `sshd-core`, `sshd-common`, `bcprov-jdk18on`, `bcpkix-jdk18on`) into the engine's `lib/` and register `org.operaton.extensions.connector.sftp.SftpConnectorPlugin` in `bpm-platform.xml` (properties `servers`, `defaultServer`).
+Shared engine / distribution: put `sftp-connector` with its dependencies (`sshd-sftp`, `sshd-core`, `sshd-common`, `bcprov-jdk18on`, `bcpkix-jdk18on`) into the engine's `lib/` and register `org.operaton.extensions.connector.sftp.SftpConnectorPlugin` in `bpm-platform.xml` (properties `servers`, `defaultServer`).
 
 ## Usage
 
@@ -180,7 +180,7 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ```bash
 ./mvnw -B -pl connectors/sftp -amd verify
-./mvnw -B -pl connectors/sftp/operaton-connector-sftp -am verify -Doperaton.version=<x.y.z>   # one Operaton version
+./mvnw -B -pl connectors/sftp/sftp-connector -am verify -Doperaton.version=<x.y.z>   # one Operaton version
 ```
 
 Docker is required for the tests: a real OpenSSH server (`atmoz/sftp:alpine`) via Testcontainers, no mocks. On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The tests generate ed25519 keys (plain and passphrase-protected) with the server's own `ssh-keygen` and read its real host key and fingerprint.

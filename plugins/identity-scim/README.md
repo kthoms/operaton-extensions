@@ -42,8 +42,8 @@ native user queries, `potentialStarter` and tenant criteria.
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-plugin-identity-scim-spring-boot-starter</artifactId>
+  <groupId>org.operaton.plugin.identity-scim</groupId>
+  <artifactId>identity-scim-plugin-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
@@ -52,7 +52,7 @@ and set at least `operaton.extensions.plugin.identity-scim.base-url` and the cre
 starter registers the plugin as a `ProcessEnginePlugin` bean; invalid configuration fails the
 application at startup.
 
-**Plain engine**: add `operaton-plugin-identity-scim` and register the plugin:
+**Plain engine**: add `identity-scim-plugin` and register the plugin:
 
 ```java
 ScimIdentityProviderPlugin plugin = new ScimIdentityProviderPlugin();
@@ -191,7 +191,7 @@ passwords at a stand-in token endpoint. Run it with `docker compose up -d --wait
 
 ```bash
 ./mvnw -B -pl plugins/identity-scim -amd verify          # whole extension incl. the example (Docker needed)
-./mvnw -B -pl plugins/identity-scim/operaton-plugin-identity-scim -am verify -Doperaton.version=2.1.6
+./mvnw -B -pl plugins/identity-scim/identity-scim-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.

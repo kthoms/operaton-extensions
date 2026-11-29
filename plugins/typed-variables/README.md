@@ -29,15 +29,15 @@ Maven (plain engine, Spring Boot, shared engine; there is nothing to register or
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-plugin-typed-variables</artifactId>
+  <groupId>org.operaton.plugin.typed-variables</groupId>
+  <artifactId>typed-variables-plugin</artifactId>
   <version>VERSION</version>
 </dependency>
 
 <!-- optional: AssertJ assertions for tests -->
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-plugin-typed-variables-test</artifactId>
+  <groupId>org.operaton.plugin.typed-variables</groupId>
+  <artifactId>typed-variables-plugin-test</artifactId>
   <version>VERSION</version>
   <scope>test</scope>
 </dependency>
@@ -50,7 +50,7 @@ Maven (plain engine, Spring Boot, shared engine; there is nothing to register or
 - **External task workers** need `operaton-external-task-client` on the classpath, and only for the class
   `ExternalTaskVariables`; everything else compiles and runs without it.
 - **Shared engine / distribution**: put the jar into the process application (`WEB-INF/lib`) next to the delegates that use it.
-- The test module is released separately as `operaton-plugin-typed-variables-test` and brings AssertJ transitively.
+- The test module is released separately as `typed-variables-plugin-test` and brings AssertJ transitively.
 
 ## Usage
 
@@ -198,7 +198,7 @@ cannot record their key and value types in JSON; wrap a map in a class.
 
 ### Tests
 
-`operaton-plugin-typed-variables-test` adds AssertJ assertions that work with `ProcessEngineExtension`:
+`typed-variables-plugin-test` adds AssertJ assertions that work with `ProcessEngineExtension`:
 
 ```java
 import static org.assertj.core.api.Assertions.assertThat;
@@ -251,15 +251,15 @@ used by two delegates, an execution listener, the service that starts the proces
 
 ```bash
 ./mvnw -B -pl plugins/typed-variables -amd verify                                    # both modules and the example (Docker for the IT)
-./mvnw -B -pl plugins/typed-variables/operaton-plugin-typed-variables -am verify -Doperaton.version=2.1.6   # another Operaton version
+./mvnw -B -pl plugins/typed-variables/typed-variables-plugin -am verify -Doperaton.version=2.1.6   # another Operaton version
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
 
 ### Layout and decisions
 
-- **Two released modules.** `operaton-plugin-typed-variables` (the API, `provided` engine, no AssertJ) and
-  `operaton-plugin-typed-variables-test` (AssertJ assertions). The split keeps AssertJ off the production classpath and
+- **Two released modules.** `typed-variables-plugin` (the API, `provided` engine, no AssertJ) and
+  `typed-variables-plugin-test` (AssertJ assertions). The split keeps AssertJ off the production classpath and
   lets the assertions evolve without touching the API. There is **no Spring Boot starter**: nothing needs registering or
   configuring, and the declarations are static constants. A starter would only be a dependency that re-exports the jar.
 - **No engine plugin.** The extension is kind `plugin` for the catalog, but it is a library. It has no

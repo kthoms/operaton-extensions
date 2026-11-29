@@ -23,8 +23,8 @@ Plain engine or any JVM application:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-connector-aws-sqs-sns</artifactId>
+  <groupId>org.operaton.connector.aws-sqs-sns</groupId>
+  <artifactId>aws-sqs-sns-connector</artifactId>
   <version>0.1.0</version>
 </dependency>
 ```
@@ -46,15 +46,15 @@ Spring Boot:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-connector-aws-sqs-sns-spring-boot-starter</artifactId>
+  <groupId>org.operaton.connector.aws-sqs-sns</groupId>
+  <artifactId>aws-sqs-sns-connector-spring-boot-starter</artifactId>
   <version>0.1.0</version>
 </dependency>
 ```
 
 and configure at least one connection under `operaton.extensions.connector.aws-sqs-sns.connections` (the application refuses to start without one; `enabled: false` switches the integration off). The starter brings `operaton-engine-plugin-connect`, which the Operaton starter registers, so the connectors work in BPMN without further setup.
 
-Shared engine: put `operaton-connector-aws-sqs-sns` and its dependencies (AWS SDK `sqs`, `sns`, `apache-client`) into the shared `lib/` and add `org.operaton.extensions.connector.awssqssns.AwsSqsSnsConnectorPlugin` as a process engine plugin in `bpm-platform.xml` with the properties of the table below. The connectors find their connections through the plugin of the engine that runs the task, so several engines in one JVM work.
+Shared engine: put `aws-sqs-sns-connector` and its dependencies (AWS SDK `sqs`, `sns`, `apache-client`) into the shared `lib/` and add `org.operaton.extensions.connector.awssqssns.AwsSqsSnsConnectorPlugin` as a process engine plugin in `bpm-platform.xml` with the properties of the table below. The connectors find their connections through the plugin of the engine that runs the task, so several engines in one JVM work.
 
 ## Usage
 
@@ -191,7 +191,7 @@ The starter is built against the Spring Boot version of the parent POM.
 
 ```bash
 ./mvnw -B -pl connectors/aws-sqs-sns -amd verify                                   # needs Docker
-./mvnw -B -pl connectors/aws-sqs-sns/operaton-connector-aws-sqs-sns -am verify -Doperaton.version=2.1.6
+./mvnw -B -pl connectors/aws-sqs-sns/aws-sqs-sns-connector -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests use LocalStack (`localstack/localstack:3.8`, the tag of the S3 connector) through Testcontainers and an embedded engine on H2.

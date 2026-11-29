@@ -14,8 +14,8 @@ Plain engine:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-connector-chat</artifactId>
+  <groupId>org.operaton.connector.chat</groupId>
+  <artifactId>chat-connector</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
@@ -45,13 +45,13 @@ Spring Boot: the starter registers the plugin, the registry and the delegate bea
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-connector-chat-spring-boot-starter</artifactId>
+  <groupId>org.operaton.connector.chat</groupId>
+  <artifactId>chat-connector-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
 
-Shared engine / distribution: put `operaton-connector-chat.jar` into the engine's `lib/` and add the plugin to the engine configuration as above.
+Shared engine / distribution: put `chat-connector.jar` into the engine's `lib/` and add the plugin to the engine configuration as above.
 
 ## Usage
 
@@ -167,7 +167,7 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ```bash
 ./mvnw -B -pl connectors/chat -amd verify     # whole extension including the example (Docker needed)
-./mvnw -B -pl connectors/chat/operaton-connector-chat -am verify -Doperaton.version=2.1.6
+./mvnw -B -pl connectors/chat/chat-connector -am verify -Doperaton.version=2.1.6
 ```
 
 Design notes and best-guess decisions:

@@ -22,8 +22,8 @@ Spring Boot (servlet web application with the Operaton starter):
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-connector-webhook-spring-boot-starter</artifactId>
+  <groupId>org.operaton.connector.webhook</groupId>
+  <artifactId>webhook-connector-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
@@ -32,8 +32,8 @@ Plain engine (core only; Jackson is the only third-party dependency):
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-connector-webhook</artifactId>
+  <groupId>org.operaton.connector.webhook</groupId>
+  <artifactId>webhook-connector</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
@@ -201,7 +201,7 @@ The starter and the example are built against Spring Boot 4.1 (Operaton 2.2).
 
 ```bash
 ./mvnw -B -pl connectors/webhook -amd verify
-./mvnw -B -pl connectors/webhook/operaton-connector-webhook -am verify -Doperaton.version=2.0.0   # another Operaton version
+./mvnw -B -pl connectors/webhook/webhook-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
 ```
 
 Design decisions and best guesses:

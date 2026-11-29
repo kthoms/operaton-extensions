@@ -23,8 +23,8 @@ Plain engine or any other embedding:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-plugin-custom-batch</artifactId>
+  <groupId>org.operaton.plugin.custom-batch</groupId>
+  <artifactId>custom-batch-plugin</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
@@ -41,8 +41,8 @@ Spring Boot: the starter registers every handler bean through a `CustomBatchPlug
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-plugin-custom-batch-spring-boot-starter</artifactId>
+  <groupId>org.operaton.plugin.custom-batch</groupId>
+  <artifactId>custom-batch-plugin-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
@@ -181,7 +181,7 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ```bash
 ./mvnw -B -pl plugins/custom-batch -amd verify                                              # whole extension incl. example (Docker needed)
-./mvnw -B -pl plugins/custom-batch/operaton-plugin-custom-batch -am verify -Doperaton.version=2.0.0   # one Operaton version
+./mvnw -B -pl plugins/custom-batch/custom-batch-plugin -am verify -Doperaton.version=2.0.0   # one Operaton version
 ```
 
 Tests: engine tests on embedded H2 (`ProcessEngineExtension`) step through the seed, batch and monitor jobs by hand and also let the real job executor run a batch with parallel jobs; they cover several jobs per batch, the split defaults, tenant/priority/exclusive, failing chunks and failing items (including incidents, failed job reporting and the retry after a fix), deletion and suspension, and restart safety (an engine is closed in the middle of a batch and rebuilt on the same database; an engine without the handler fails loudly and leaves the batch intact). The starter has context runner tests, the example has a PostgreSQL integration test that also runs an item handler through Spring transactions.

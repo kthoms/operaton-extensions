@@ -45,13 +45,13 @@ decision instances and identity links are not indexed (they are logs, not curren
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-plugin-history-opensearch-spring-boot-starter</artifactId>
+  <groupId>org.operaton.plugin.history-opensearch</groupId>
+  <artifactId>history-opensearch-plugin-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
 
-**Plain engine**: add `operaton-plugin-history-opensearch` (the starter is optional) and register the plugin:
+**Plain engine**: add `history-opensearch-plugin` (the starter is optional) and register the plugin:
 
 ```java
 HistoryOpenSearchPlugin plugin = new HistoryOpenSearchPlugin();
@@ -190,7 +190,7 @@ by customer, open tasks, orders per state with the average duration). Run it wit
 
 ```bash
 ./mvnw -B -pl plugins/history-opensearch -amd verify            # needs Docker (Colima: export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
-./mvnw -B -pl plugins/history-opensearch/operaton-plugin-history-opensearch -am verify -Doperaton.version=2.1.6
+./mvnw -B -pl plugins/history-opensearch/history-opensearch-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 Tests: engine tests (H2) against a real OpenSearch 2.19 in Testcontainers (documents after commit, nothing on

@@ -10,7 +10,8 @@
   </parent>
 
   <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
-  <artifactId>operaton-plugin-identity-scim-parent</artifactId>
+  <groupId>org.operaton.plugin.identity-scim</groupId>
+  <artifactId>identity-scim-plugin-parent</artifactId>
   <version>0.1.0-SNAPSHOT</version>
   <packaging>pom</packaging>
 
@@ -18,8 +19,8 @@
   <description>Resolves Operaton users, groups and group membership from a SCIM 2.0 server (Microsoft Entra ID, Okta, Keycloak and others) as a read-only identity provider.</description>
 
   <modules>
-    <module>operaton-plugin-identity-scim</module>
-    <module>operaton-plugin-identity-scim-spring-boot-starter</module>
+    <module>identity-scim-plugin</module>
+    <module>identity-scim-plugin-spring-boot-starter</module>
     <module>example</module>
   </modules>
 

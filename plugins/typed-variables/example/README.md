@@ -8,7 +8,7 @@ variable and is used by two delegates, an execution listener, the service that s
 - One declaration per variable (`ORDER`, `STATUS`, `TOTAL_CENTS`, ...) in [`OrderVariables`](src/main/java/org/operaton/extensions/plugin/typedvariables/example/OrderVariables.java), with names that the BPMN conditions (`${valid}`, `${needsApproval}`, `${approved}`) share.
 - The order as a JSON object variable through Spin, a list of validation errors, an enum status, a date and booleans, all read and written without casts.
 - A missing variable failing loudly: a process started without the order ends in an incident that names the variable and the activity.
-- Tests asserting on variables with the same constants (`operaton-plugin-typed-variables-test`).
+- Tests asserting on variables with the same constants (`typed-variables-plugin-test`).
 
 ## Process model
 

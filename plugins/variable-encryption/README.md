@@ -60,15 +60,15 @@ Java type name, for files the file name, mime type and encoding, for strings the
 
 ```xml
 <dependency>
-  <groupId>org.operaton.extensions</groupId>
-  <artifactId>operaton-plugin-variable-encryption-spring-boot-starter</artifactId>
+  <groupId>org.operaton.plugin.variable-encryption</groupId>
+  <artifactId>variable-encryption-plugin-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
 
 then set the properties, see [Configuration](#configuration). Without a key the application does not start.
 
-**Plain engine**: add `operaton-plugin-variable-encryption` and register the plugin:
+**Plain engine**: add `variable-encryption-plugin` and register the plugin:
 
 ```java
 VariableEncryptionPlugin plugin = new VariableEncryptionPlugin();
@@ -244,7 +244,7 @@ ciphertext detected. Run it with `docker compose up -d --wait`, `../../../mvnw s
 
 ```bash
 ./mvnw -B -pl plugins/variable-encryption -amd verify            # the example IT needs Docker (Colima: export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
-./mvnw -B -pl plugins/variable-encryption/operaton-plugin-variable-encryption -am verify -Doperaton.version=2.1.6
+./mvnw -B -pl plugins/variable-encryption/variable-encryption-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 Tests: unit tests of the envelope (every flipped byte is detected, random IVs, rotation, wrong key, name binding), the
