@@ -24,6 +24,7 @@
     <module>typed-variables</module>
     <module>variable-encryption</module>
     <module>identity-scim</module>
+    <module>custom-batch</module>
     <!-- extensions:end -->
   </modules>
 </project>
