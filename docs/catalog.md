@@ -29,6 +29,7 @@ Status is `incubating`, `stable` or `deprecated`. "Operaton" is the supported mi
 | Extension | What it does | Operaton | Status |
 |---|---|---|---|
 | [AI LLM connector](../connectors/ai-llm/README.md) | Calls large language models from BPMN processes - prompts, schema-validated structured extraction and a bounded tool-calling agent, built on LangChain4j. | 2.0, 2.1, 2.2 | incubating |
+| [Chat Connector](../connectors/chat/README.md) | Sends messages from BPMN processes to Slack, Microsoft Teams, Mattermost and generic JSON webhooks. | 2.0, 2.1, 2.2 | incubating |
 | [JDBC connector](../connectors/jdbc/README.md) | Run parameterised SQL queries and updates against relational databases from BPMN processes. | 2.0, 2.1, 2.2 | incubating |
 | [Kafka connector](../connectors/kafka/README.md) | Produce to and consume from Apache Kafka in Operaton processes: send records after the engine transaction commits, start processes and correlate messages from records. | 2.0, 2.1, 2.2 | incubating |
 | [Mail connector](../connectors/mail/README.md) | Sends, polls and deletes mail over SMTP/IMAP from BPMN, and starts or correlates processes from incoming mail. | 2.0, 2.1, 2.2 | incubating |
