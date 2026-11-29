@@ -1,0 +1,8 @@
+kind: connector
+name: sftp
+title: SFTP Connector
+description: Transfer, list, move and delete files on SFTP servers from BPMN processes and start processes from files that arrive on a server.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sftp-delegates" targetNamespace="http://operaton.org/extensions/sftp/test">
+  <bpmn:process id="sftp-delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="mkdir" name="mkdir" operaton:class="org.operaton.extensions.connector.sftp.delegate.SftpMkdirDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="path">${dir}/d</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="put" name="put" operaton:class="org.operaton.extensions.connector.sftp.delegate.SftpPutDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="path">${dir}/d/${name}</operaton:inputParameter>
+          <operaton:inputParameter name="contentVariable">document</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="list" name="list" operaton:class="org.operaton.extensions.connector.sftp.delegate.SftpListDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="path">${dir}/d</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">listing</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="get" name="get" operaton:class="org.operaton.extensions.connector.sftp.delegate.SftpGetDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="path">${dir}/d/${name}</operaton:inputParameter>
+          <operaton:inputParameter name="targetVariable">fetched</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="move" name="move" operaton:class="org.operaton.extensions.connector.sftp.delegate.SftpMoveDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="source">${dir}/d/${name}</operaton:inputParameter>
+          <operaton:inputParameter name="target">${dir}/d/moved.csv</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">mv</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="delete" name="delete" operaton:class="org.operaton.extensions.connector.sftp.delegate.SftpDeleteDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="path">${dir}/d/moved.csv</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">del</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="mkdir"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="mkdir" targetRef="put"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="put" targetRef="list"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="list" targetRef="get"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="get" targetRef="move"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="move" targetRef="delete"/>
+    <bpmn:sequenceFlow id="fe" sourceRef="delete" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>
