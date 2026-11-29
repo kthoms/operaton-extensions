@@ -23,6 +23,7 @@
     <module>micrometer-metrics</module>
     <module>typed-variables</module>
     <module>variable-encryption</module>
+    <module>identity-scim</module>
     <!-- extensions:end -->
   </modules>
 </project>
