@@ -24,6 +24,7 @@
     <module>amqp</module>
     <module>chat</module>
     <module>webhook</module>
+    <module>aws-sqs-sns</module>
     <!-- extensions:end -->
   </modules>
 </project>
