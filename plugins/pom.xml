@@ -22,6 +22,7 @@
     <module>history-kafka</module>
     <module>micrometer-metrics</module>
     <module>typed-variables</module>
+    <module>variable-encryption</module>
     <!-- extensions:end -->
   </modules>
 </project>
