@@ -23,6 +23,7 @@
     <module>ai-llm</module>
     <module>amqp</module>
     <module>chat</module>
+    <module>webhook</module>
     <!-- extensions:end -->
   </modules>
 </project>
