@@ -1,0 +1,9 @@
+{
+  "request": { "method": "POST", "url": "/api/chat.postMessage" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "ok": true, "channel": "C0APPROVALS", "ts": "{{now format='epoch'}}.000100" },
+    "transformers": ["response-template"]
+  }
+}

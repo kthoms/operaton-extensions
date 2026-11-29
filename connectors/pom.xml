@@ -22,6 +22,7 @@
     <module>jdbc</module>
     <module>ai-llm</module>
     <module>amqp</module>
+    <module>chat</module>
     <!-- extensions:end -->
   </modules>
 </project>
