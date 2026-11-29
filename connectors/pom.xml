@@ -21,6 +21,7 @@
     <module>kafka</module>
     <module>jdbc</module>
     <module>ai-llm</module>
+    <module>aws-sqs-sns</module>
     <!-- extensions:end -->
   </modules>
 </project>
