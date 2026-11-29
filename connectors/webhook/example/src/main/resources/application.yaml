@@ -1,0 +1,43 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      webhook:
+        enabled: true
+        base-path: /operaton-webhooks
+        idempotency:
+          store: jdbc            # duplicate deliveries are detected across restarts and nodes
+          initialize-schema: true
+        routes:
+          # POST /operaton-webhooks/github-push : a push starts the approval process (business key = commit SHA)
+          github-push:
+            preset: github       # X-Hub-Signature-256 (sha256=...), duplicates by X-GitHub-Delivery
+            signature:
+              secret: ${GITHUB_WEBHOOK_SECRET:demo-github-secret}
+            process-definition-key: deployment-approval
+            business-key: "$.after"
+            variables:
+              repository: "$.repository.full_name"
+              branch: "$.ref"
+              pusher: "$.pusher.name"
+              event: "header:X-GitHub-Event"
+          # POST /operaton-webhooks/payments : the payment confirmation releases the waiting process
+          payments:
+            preset: stripe       # Stripe-Signature (t=...,v1=...), 5 minute replay window, duplicates by event id
+            signature:
+              secret: ${PAYMENT_WEBHOOK_SECRET:demo-payment-secret}
+            message-name: payment_succeeded
+            business-key: "$.data.object.metadata.commit"
+            variables:
+              paymentId: "$.data.object.id"
+              amount: "$.data.object.amount"
