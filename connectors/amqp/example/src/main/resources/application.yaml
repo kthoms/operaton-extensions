@@ -10,3 +10,33 @@ operaton:
       password: demo
     database:
       schema-update: true
+  extensions:
+    connector:
+      amqp:
+        brokers:
+          main:
+            host: localhost
+            port: 5672
+            username: operaton
+            password: operaton
+        subscriptions:
+          # a payment.requested message starts the payment process
+          - name: payment-requests
+            queue: payment-requested
+            declare-queue: true
+            bindings:
+              - exchange: payments
+                routing-key: payment.requested
+                exchange-type: topic
+            action: start-process
+            process-definition-key: payment-process
+            business-key: "$.paymentId"
+            variables:
+              paymentId: "$.paymentId"
+              amount: "$.amount"
+              customer: "$.customer"
+              traceparent: "header:traceparent?"
+            prefetch: 5
+            max-attempts: 5
+            on-poison: dead-letter
+            # default dead-letter target: the default exchange, queue payment-requested.dlq (declared with the queue)

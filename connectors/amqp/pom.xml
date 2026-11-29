@@ -15,12 +15,19 @@
   <packaging>pom</packaging>
 
   <name>Operaton AMQP connector</name>
-  <description>TODO same sentence as extension.yml</description>
+  <description>Publish to and consume from RabbitMQ (AMQP 0-9-1) in Operaton processes: publish with confirms after the engine transaction commits, start processes and correlate messages from queues with acknowledgement only after the engine call succeeded.</description>
 
   <modules>
     <module>operaton-connector-amqp</module>
+    <module>operaton-connector-amqp-spring-boot-starter</module>
     <module>example</module>
   </modules>
+
+  <properties>
+    <!-- RabbitMQ Java client the artifact is built and tested with -->
+    <amqp-client.version>5.38.0</amqp-client.version>
+    <jackson.version>2.22.1</jackson.version>
+  </properties>
 
   <build>
     <plugins>

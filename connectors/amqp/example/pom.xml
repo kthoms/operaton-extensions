@@ -35,7 +35,7 @@
   <dependencies>
     <dependency>
       <groupId>org.operaton.extensions</groupId>
-      <artifactId>operaton-connector-amqp</artifactId>
+      <artifactId>operaton-connector-amqp-spring-boot-starter</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>
@@ -65,6 +65,11 @@
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-rabbitmq</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

@@ -1,21 +1,49 @@
 # AMQP connector — example
 
-TODO: the scenario in two sentences (who does what, and where the extension comes in).
+A payment process driven by RabbitMQ: a `payment.requested` message starts it, an approver decides, and a `payment.completed` or `payment.rejected` message is published after the engine transaction committed.
+
+## What it shows
+
+- an inbound subscription that declares the queue and its binding, starts the process, and takes business key, variables and the `traceparent` header from the message (`application.yaml`);
+- the `amqp-publish` connector publishing after commit with publisher confirms, process headers and the propagated trace context (`payment-process.bpmn`);
+- a poison message (not JSON) going to the dead-letter queue `payment-requested.dlq`.
+
+Process model: `src/main/resources/bpmn/payment-process.bpmn` (start, approve payment, gateway, book payment, publish event, two end events); open it in bpmn.io or Cockpit to see it.
+
+## Prerequisites
+
+JDK 21, Docker.
 
 ## Run it
 
 ```bash
-docker compose up -d --wait   # PostgreSQL (and the services the scenario needs)
+chmod +x ../../../mvnw
+docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), RabbitMQ 5672, management UI 15672 (operaton/operaton)
 ../../../mvnw spring-boot:run
-# Cockpit / Tasklist: http://localhost:8080 (demo / demo)
+# Cockpit / Tasklist: http://localhost:8080 (demo / demo); approver: alice / alice
 ```
+
+Request a payment with the management UI (http://localhost:15672, exchange `payments`, routing key `payment.requested`) or the command line:
+
+```bash
+docker compose exec rabbitmq rabbitmqadmin -u operaton -p operaton publish exchange=payments routing_key=payment.requested \
+  payload='{"paymentId":"p-1","amount":250,"customer":"alice"}'
+```
+
+Approve the task in Tasklist (log in as `alice`, set the variable `approved` to `true` when completing it) and read the result from the queue `payment-events`. A rejection (`approved` = `false`) ends in `payment.rejected`; a payload that is not JSON ends in `payment-requested.dlq`.
+
+## How it works
+
+| Where | What |
+|---|---|
+| `application.yaml`, `operaton.extensions.connector.amqp` | broker and the `payment-requests` subscription |
+| `payment-process.bpmn`, `Task_PublishCompleted` / `Task_PublishRejected` | the `amqp-publish` connector |
+| `PaymentTopology` | the exchange `payments` and the queue `payment-events` that receives the events |
+| `PaymentService` | the booking step and the event payload |
+| `SeedUsers` | the approver `alice` |
 
 ## Test it
 
 ```bash
-../../../mvnw verify          # Testcontainers integration tests, Docker required
+../../../mvnw verify          # Testcontainers (PostgreSQL, RabbitMQ) integration test, Docker required
 ```
-
-## What to look at
-
-TODO: the BPMN file, the configuration and the code that use the extension.
