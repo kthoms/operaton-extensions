@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_chat-delegate" targetNamespace="http://operaton.org/extensions/chat/test">
+  <bpmn:process id="chat-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="root" name="root" operaton:class="org.operaton.extensions.connector.chat.delegate.ChatSendDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="config">slack</operaton:inputParameter>
+          <operaton:inputParameter name="text">Started ${orderId}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">root</operaton:inputParameter>
+          <operaton:inputParameter name="token">a local variable named like a secret is not a parameter of the delegate</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="reply" name="reply" operaton:class="org.operaton.extensions.connector.chat.delegate.ChatSendDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="config">slack</operaton:inputParameter>
+          <operaton:inputParameter name="text">Done ${orderId}</operaton:inputParameter>
+          <operaton:inputParameter name="threadId">${rootThreadId}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="root"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="root" targetRef="reply"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="reply" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

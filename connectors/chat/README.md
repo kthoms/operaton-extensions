@@ -1,0 +1,185 @@
+# Chat Connector
+
+Sends messages from BPMN processes to Slack, Microsoft Teams, Mattermost and generic JSON webhooks through the Connect SPI connector `chat-send` or a `JavaDelegate`.
+
+## When to use
+
+Use it when a process has to talk to a team chat: announce an overdue approval, report a failed batch, reply in the same thread when the work is done. One normalised message (text, title, severity, fields, links, mentions, thread) is rendered to each system's native format: Slack Block Kit, a Teams Adaptive Card, Mattermost message attachments, or plain JSON.
+
+Not for: receiving chat messages or button clicks (this is send-only), interactive Slack apps, file uploads, editing or deleting messages. For a plain HTTP call to an arbitrary API use the Operaton HTTP connector. The [incident notifier](../../plugins/incident-notifier) plugin is the choice for notifying operators about engine incidents without modelling anything.
+
+## Installation
+
+Plain engine:
+
+```xml
+<dependency>
+  <groupId>org.operaton.extensions</groupId>
+  <artifactId>operaton-connector-chat</artifactId>
+  <version>VERSION</version>
+</dependency>
+```
+
+Register the Connect plugin and the chat plugin (`operaton-engine-plugin-connect` must be on the classpath):
+
+```xml
+<property name="processEnginePlugins">
+  <list>
+    <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
+    <bean class="org.operaton.extensions.connector.chat.ChatConnectorPlugin">
+      <property name="channels">
+        <map>
+          <entry key="ops"><bean class="org.operaton.extensions.connector.chat.ChatChannelConfig">
+            <property name="provider" value="slack-api"/>
+            <property name="token" value="#{systemEnvironment['SLACK_BOT_TOKEN']}"/>
+            <property name="defaultChannel" value="C0123456789"/>
+          </bean></entry>
+        </map>
+      </property>
+    </bean>
+  </list>
+</property>
+```
+
+Spring Boot: the starter registers the plugin, the registry and the delegate bean `chatSendDelegate` from the properties below.
+
+```xml
+<dependency>
+  <groupId>org.operaton.extensions</groupId>
+  <artifactId>operaton-connector-chat-spring-boot-starter</artifactId>
+  <version>VERSION</version>
+</dependency>
+```
+
+Shared engine / distribution: put `operaton-connector-chat.jar` into the engine's `lib/` and add the plugin to the engine configuration as above.
+
+## Usage
+
+Connector in BPMN (`operaton:connectorId` is `chat-send`; parameters are input parameters):
+
+```xml
+<bpmn:serviceTask id="alert" name="Alert Slack">
+  <bpmn:extensionElements>
+    <operaton:connector>
+      <operaton:inputOutput>
+        <operaton:inputParameter name="config">ops-slack</operaton:inputParameter>
+        <operaton:inputParameter name="title">Approval ${requestId} is overdue</operaton:inputParameter>
+        <operaton:inputParameter name="text">**${requester}** is waiting.</operaton:inputParameter>
+        <operaton:inputParameter name="severity">warning</operaton:inputParameter>
+        <operaton:inputParameter name="mentions"><operaton:list><operaton:value>@here</operaton:value></operaton:list></operaton:inputParameter>
+        <operaton:inputParameter name="fields">
+          <operaton:list>
+            <operaton:map><operaton:entry key="title">Amount</operaton:entry><operaton:entry key="value">${amount}</operaton:entry></operaton:map>
+          </operaton:list>
+        </operaton:inputParameter>
+        <operaton:inputParameter name="links">
+          <operaton:map><operaton:entry key="Open task">https://ops.example/tasks/${requestId}</operaton:entry></operaton:map>
+        </operaton:inputParameter>
+        <operaton:outputParameter name="slackThreadId">${threadId}</operaton:outputParameter>
+      </operaton:inputOutput>
+      <operaton:connectorId>chat-send</operaton:connectorId>
+    </operaton:connector>
+  </bpmn:extensionElements>
+</bpmn:serviceTask>
+```
+
+To reply in the thread later, pass the saved id as `threadId` (see the [example](example/)). Delegate alternative: `operaton:delegateExpression="${chatSendDelegate}"` (Spring Boot) or `operaton:class="org.operaton.extensions.connector.chat.delegate.ChatSendDelegate"`, same parameters, results as process variables `chatOk`, `chatMessageId`, `chatThreadId`, `chatChannel`, `chatStatus`, `chatProvider`, `chatResponseBody` (prefix changeable with the delegate-only parameter `resultPrefix`). From Java: `ChatChannelRegistry.channel("ops").send(ChatMessage.builder().text("hi").build())`.
+
+### Call parameters
+
+| Parameter | Meaning |
+|---|---|
+| `config` | Name of the channel configuration; optional with one channel or a `default-config`. |
+| `channel` | Room: Slack channel id (or webhook override), Mattermost channel id or, with `team` configured, its URL name. Defaults to `default-channel`. A Teams webhook is bound to one channel and rejects it. |
+| `text` | The message. At least one of `text`, `title`, `fields` is required. |
+| `format` | `markdown` (default) or `plain`. |
+| `title` | Headline. |
+| `severity` | `info`, `success`, `warning`, `error` (aliases `warn`, `critical`, `good`). |
+| `color` | Hex colour `#RRGGBB`, overrides the severity colour (not on Teams). |
+| `links` | List of `{label|text|title, url}`, a map label to URL, or JSON text. http(s) only. |
+| `fields` | List of `{title|key|name, value, short}`, a map key to value, or JSON text. |
+| `mentions` | List, comma-separated text or JSON array. |
+| `threadId` | Id of the message to reply to (`threadId` of an earlier result). Slack API and Mattermost API only. |
+| `broadcast` | Slack: also show the thread reply in the channel. |
+
+Tokens, webhook URLs, base URLs and headers are never accepted as call parameters (the call fails); unknown parameter names fail the connector too.
+
+### Results
+
+`ok` (always true; failures throw), `messageId` (Slack `ts`, Mattermost post id, `null` for webhooks), `threadId` (the id to reply to), `channel`, `status` (HTTP status), `provider`, `responseBody`.
+
+### Rendering per provider
+
+| Provider | Rendering | Threads | Notes |
+|---|---|---|---|
+| `slack-api` | Block Kit: header, mentions, text, field sections (10 per block), link buttons (25 per block); with severity/colour the blocks sit in an attachment (colour bar) | `thread_ts`, `reply_broadcast` | Markdown is translated to mrkdwn (bold, links, strike, headings, bullets). Mentions: `U012ABC` becomes `<@U012ABC>`, `S012ABC` a user group, `here`/`channel`/`everyone` special mentions. Slack answers `ok:false` with HTTP 200: that is a failure. |
+| `slack-webhook` | same payload, no token | no | Returns no message id. `channel` only works on legacy webhooks. |
+| `teams-webhook` | Adaptive Card 1.4 in a `message` envelope: title, mentions, text, FactSet, `Action.OpenUrl` | no | Severity colours the title. Mentions by e-mail (`alice@example.com` or `Alice <alice@example.com>`). The Workflows webhook answers 202 before the flow ran; flow errors are not visible. TextBlocks always interpret a Markdown subset. |
+| `mattermost-webhook` | one attachment (title, colour, text, fields, links as Markdown); mentions stay in the message text | no | Mattermost always renders Markdown. |
+| `mattermost-api` | `POST /api/v4/posts` with `props.attachments` | `root_id` | `threadId` is the root post id. |
+| `generic-webhook` | `{channel,title,text,format,severity,color,threadId,mentions,fields:[{title,value}],links:[{label,url}]}`, only the parts set | passed through | Optional bearer `token` and `headers`. |
+
+A part a provider cannot express fails the call instead of being dropped (a thread on a webhook, a channel on Teams). Provider limits (Slack 3000 characters per section, 150 per header) are not worked around; the provider's rejection is the error.
+
+### Failures and rate limits
+
+Every failure throws and reaches the engine (the job fails, retries, creates an incident): `ChatSendException` (HTTP 4xx/5xx or Slack `ok:false`, with `getHttpStatus()` and `getProviderError()`), `ChatRateLimitedException`, `ChatException` (configuration, parameters, transport). HTTP 429 is retried `max-retries` times, waiting for `Retry-After` (seconds or HTTP date; Mattermost `X-RateLimit-Reset`; else `retry-delay`); a longer wait than `max-retry-wait` fails at once. Nothing else is retried, because a repeated post would duplicate the message. The waiting blocks the job executor thread. Messages never contain tokens or webhook URLs (only the channel name, provider and the provider's own error text, with configured secrets masked).
+
+## Configuration
+
+Spring Boot prefix `operaton.extensions.connector.chat.`; on a plain engine the same names are the setters of `ChatConnectorPlugin` (`channels`, `defaultConfig`) and `ChatChannelConfig`.
+
+| Property | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Switches the auto-configuration off. |
+| `default-config` | | Channel configuration used when a call names none; optional with exactly one channel. |
+| `channels.<name>.provider` | required | `slack-webhook`, `slack-api`, `teams-webhook`, `mattermost-webhook`, `mattermost-api`, `generic-webhook`. |
+| `channels.<name>.webhook-url` | | Webhook providers: the complete URL (a secret). |
+| `channels.<name>.token` | | API providers (required): bot or access token; `generic-webhook`: optional bearer token. A secret. |
+| `channels.<name>.base-url` | `https://slack.com` for `slack-api` | Server URL; required for `mattermost-api`. |
+| `channels.<name>.default-channel` | | Room used when a call names none (not for Teams). |
+| `channels.<name>.team` | | Mattermost team name: lets calls name channels by URL name (looked up once, cached). |
+| `channels.<name>.username`, `icon-emoji`, `icon-url` | | Sender appearance (Slack, Mattermost webhook). |
+| `channels.<name>.headers` | | `generic-webhook`: extra request headers (secrets). |
+| `channels.<name>.connect-timeout` | `PT10S` | Connect timeout. |
+| `channels.<name>.request-timeout` | `PT30S` | Timeout per request, answer included. |
+| `channels.<name>.max-retries` | `3` | Retries on HTTP 429 (0 to 10). |
+| `channels.<name>.max-retry-wait` | `PT30S` | Longest `Retry-After` that is waited for. |
+| `channels.<name>.retry-delay` | `PT1S` | Wait after a 429 without `Retry-After`. |
+
+Configuration is validated at startup; an unused or contradictory setting (a token on a webhook, `team` on Slack, a Teams `default-channel`) stops the start. Keep secrets in the environment or a secret store, for example `token: ${SLACK_BOT_TOKEN}`.
+
+## Compatibility
+
+Verified in CI against these Operaton versions (from `extension.yml`):
+
+| Operaton | Verified with |
+|---|---|
+| 2.0 | 2.0.x (latest patch) |
+| 2.1 | 2.1.x (latest patch) |
+| 2.2 | 2.2.x (latest patch) |
+
+## Example
+
+[`example/`](example/): an approval that becomes overdue is announced in Slack and Mattermost; when it is handled, the reply goes into the same threads. `docker compose up -d --wait` starts PostgreSQL, Mattermost and a WireMock standing in for Slack; `./mvnw verify` runs the process against WireMock-backed Slack, Teams and Mattermost, and against a real Mattermost server.
+
+## Development
+
+```bash
+./mvnw -B -pl connectors/chat -amd verify     # whole extension including the example (Docker needed)
+./mvnw -B -pl connectors/chat/operaton-connector-chat -am verify -Doperaton.version=2.1.6
+```
+
+Design notes and best-guess decisions:
+
+- Only `java.net.http`; the JSON reader/writer is a small internal class (no JSON library). Rendering is deterministic (fixed key order), and the tests assert the posted JSON exactly against WireMock stubs of the Slack, Teams and Mattermost endpoints.
+- One connector (`chat-send`) for all providers; the provider is a property of the named channel configuration, not of the call, so a process can switch from Slack to Mattermost by configuration. The call parameter `config` selects the configuration; `channel` is the room.
+- Secrets and endpoints are configuration only; call parameters with such names fail. Unknown connector parameters fail (typos); the delegate reads only the parameters it knows from the local variables.
+- Only HTTP 429 is retried; other failures are not, to avoid duplicate messages.
+- Webhooks cannot thread (no message id to thread under); this fails loudly. Slack webhook `channel` is passed through but modern Slack apps ignore it.
+- Teams: Adaptive Card version 1.4; custom hex colours are rejected, severity only.
+- Plain text on Mattermost and Teams is sent as is (both render Markdown); only Slack has a real plain mode.
+- Slack's single-asterisk Markdown italics are not translated (Slack shows bold).
+- Mattermost `latest` images are amd64 only: the example IT against a real server runs emulated on Apple silicon (about two minutes) and natively on CI.
+- Verified against WireMock stubs written from the providers' public API documentation, and for Mattermost additionally against a real `mattermost-team-edition` server; Slack and Teams were not exercised against the real services.
+- Ideas for the feature scope come from the n8n Slack, Teams and Mattermost nodes; no code was copied (no ported code, no NOTICE entry).

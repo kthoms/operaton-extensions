@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_approval_escalation" targetNamespace="http://operaton.org/extensions/connector/chat/example">
+  <bpmn:process id="approval-escalation" name="Approval with escalation" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Approval requested">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="approve" name="Approve request" operaton:candidateGroups="approvers">
+      <bpmn:documentation>Approve or reject request ${requestId} of ${requester} (${amount}).</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="decision" label="Decision" type="enum">
+            <operaton:value id="approved" name="Approved"/>
+            <operaton:value id="rejected" name="Rejected"/>
+          </operaton:formField>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="overdue" name="Overdue" cancelActivity="false" attachedToRef="approve">
+      <bpmn:outgoing>e1</bpmn:outgoing>
+      <bpmn:timerEventDefinition>
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${overdueAfter}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="alertSlack" name="Alert Slack">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="config">ops-slack</operaton:inputParameter>
+            <operaton:inputParameter name="title">Approval ${requestId} is overdue</operaton:inputParameter>
+            <operaton:inputParameter name="text">**${requester}** is waiting for the approval of ${amount}.</operaton:inputParameter>
+            <operaton:inputParameter name="severity">warning</operaton:inputParameter>
+            <operaton:inputParameter name="mentions"><operaton:list><operaton:value>@here</operaton:value></operaton:list></operaton:inputParameter>
+            <operaton:inputParameter name="fields">
+              <operaton:list>
+                <operaton:map><operaton:entry key="title">Request</operaton:entry><operaton:entry key="value">${requestId}</operaton:entry></operaton:map>
+                <operaton:map><operaton:entry key="title">Requester</operaton:entry><operaton:entry key="value">${requester}</operaton:entry></operaton:map>
+                <operaton:map><operaton:entry key="title">Amount</operaton:entry><operaton:entry key="value">${amount}</operaton:entry></operaton:map>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="links">
+              <operaton:map><operaton:entry key="Open Tasklist">http://localhost:8080/operaton/app/tasklist/</operaton:entry></operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="slackThreadId">${threadId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>chat-send</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e1</bpmn:incoming>
+      <bpmn:outgoing>e2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="alertMattermost" name="Alert Mattermost">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="config">ops-mattermost</operaton:inputParameter>
+            <operaton:inputParameter name="title">Approval ${requestId} is overdue</operaton:inputParameter>
+            <operaton:inputParameter name="text">**${requester}** is waiting for the approval of ${amount}.</operaton:inputParameter>
+            <operaton:inputParameter name="severity">warning</operaton:inputParameter>
+            <operaton:inputParameter name="mentions"><operaton:list><operaton:value>@here</operaton:value></operaton:list></operaton:inputParameter>
+            <operaton:inputParameter name="fields">
+              <operaton:list>
+                <operaton:map><operaton:entry key="title">Request</operaton:entry><operaton:entry key="value">${requestId}</operaton:entry></operaton:map>
+                <operaton:map><operaton:entry key="title">Requester</operaton:entry><operaton:entry key="value">${requester}</operaton:entry></operaton:map>
+                <operaton:map><operaton:entry key="title">Amount</operaton:entry><operaton:entry key="value">${amount}</operaton:entry></operaton:map>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="links">
+              <operaton:map><operaton:entry key="Open Tasklist">http://localhost:8080/operaton/app/tasklist/</operaton:entry></operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="mattermostThreadId">${threadId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>chat-send</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>e2</bpmn:incoming>
+      <bpmn:outgoing>e3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="escalated" name="Escalation sent">
+      <bpmn:incoming>e3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="wasEscalated" name="Escalated?" default="f4">
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="replySlack" name="Reply in Slack thread">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="config">ops-slack</operaton:inputParameter>
+            <operaton:inputParameter name="text">Approval ${requestId} was handled: **${decision}**.</operaton:inputParameter>
+            <operaton:inputParameter name="severity">success</operaton:inputParameter>
+            <operaton:inputParameter name="threadId">${slackThreadId}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>chat-send</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="replyMattermost" name="Reply in Mattermost thread" operaton:delegateExpression="${chatSendDelegate}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="config">ops-mattermost</operaton:inputParameter>
+          <operaton:inputParameter name="text">Approval ${requestId} was handled: **${decision}**.</operaton:inputParameter>
+          <operaton:inputParameter name="severity">success</operaton:inputParameter>
+          <operaton:inputParameter name="threadId">${mattermostThreadId}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="handledLate" name="Handled after escalation">
+      <bpmn:incoming>f6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="handledInTime" name="Handled in time">
+      <bpmn:incoming>f4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="approve"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="approve" targetRef="wasEscalated"/>
+    <bpmn:sequenceFlow id="f3" name="escalated" sourceRef="wasEscalated" targetRef="replySlack">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${execution.hasVariable('slackThreadId') &amp;&amp; execution.hasVariable('mattermostThreadId')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f4" name="in time" sourceRef="wasEscalated" targetRef="handledInTime"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="replySlack" targetRef="replyMattermost"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="replyMattermost" targetRef="handledLate"/>
+    <bpmn:sequenceFlow id="e1" sourceRef="overdue" targetRef="alertSlack"/>
+    <bpmn:sequenceFlow id="e2" sourceRef="alertSlack" targetRef="alertMattermost"/>
+    <bpmn:sequenceFlow id="e3" sourceRef="alertMattermost" targetRef="escalated"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="approval-escalation">
+      <bpmndi:BPMNShape id="S_start" bpmnElement="start"><dc:Bounds x="152" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="128" y="185" width="84" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_approve" bpmnElement="approve"><dc:Bounds x="240" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_overdue" bpmnElement="overdue"><dc:Bounds x="272" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="312" y="215" width="40" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_wasEscalated" bpmnElement="wasEscalated" isMarkerVisible="true"><dc:Bounds x="395" y="135" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="396" y="111" width="48" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_replySlack" bpmnElement="replySlack"><dc:Bounds x="500" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_replyMattermost" bpmnElement="replyMattermost"><dc:Bounds x="650" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_handledLate" bpmnElement="handledLate"><dc:Bounds x="802" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="780" y="185" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_handledInTime" bpmnElement="handledInTime"><dc:Bounds x="402" y="22" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="382" y="65" width="76" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_alertSlack" bpmnElement="alertSlack"><dc:Bounds x="240" y="280" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_alertMattermost" bpmnElement="alertMattermost"><dc:Bounds x="390" y="280" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_escalated" bpmnElement="escalated"><dc:Bounds x="542" y="302" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="526" y="345" width="68" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_f1" bpmnElement="f1"><di:waypoint x="188" y="160"/><di:waypoint x="240" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f2" bpmnElement="f2"><di:waypoint x="340" y="160"/><di:waypoint x="395" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f3" bpmnElement="f3"><di:waypoint x="445" y="160"/><di:waypoint x="500" y="160"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="448" y="142" width="48" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f4" bpmnElement="f4"><di:waypoint x="420" y="135"/><di:waypoint x="420" y="58"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="426" y="88" width="40" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f5" bpmnElement="f5"><di:waypoint x="600" y="160"/><di:waypoint x="650" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f6" bpmnElement="f6"><di:waypoint x="750" y="160"/><di:waypoint x="802" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_e1" bpmnElement="e1"><di:waypoint x="290" y="218"/><di:waypoint x="290" y="280"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_e2" bpmnElement="e2"><di:waypoint x="340" y="320"/><di:waypoint x="390" y="320"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_e3" bpmnElement="e3"><di:waypoint x="490" y="320"/><di:waypoint x="542" y="320"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

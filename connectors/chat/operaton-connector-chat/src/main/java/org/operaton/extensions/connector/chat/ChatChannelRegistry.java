@@ -1,0 +1,140 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package org.operaton.extensions.connector.chat;
+
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.context.Context;
+
+/**
+ * The named chat channels of one process engine. Validated when constructed; the HTTP clients are
+ * created on first use of a channel.
+ *
+ * <p>Thread-safe: the configuration is copied and never mutated, channels are created atomically.
+ */
+public final class ChatChannelRegistry implements AutoCloseable {
+
+    private final Map<String, ChatChannelConfig> configs;
+    private final String defaultChannel;
+    private final Map<String, ChatClient> clients = new ConcurrentHashMap<>();
+    private volatile boolean closed;
+
+    /**
+     * @param configs the channels by name; at least one
+     * @param defaultChannel the channel used when a call names none; may be {@code null} when there
+     *     is exactly one channel
+     * @throws ChatException for an empty or invalid configuration
+     */
+    public ChatChannelRegistry(Map<String, ChatChannelConfig> configs, String defaultChannel) {
+        if (configs == null || configs.isEmpty()) {
+            throw new ChatException(
+                    "No chat channel configured: define at least one under operaton.extensions.connector.chat.channels");
+        }
+        configs.forEach((name, config) -> {
+            if (name == null || name.isBlank()) {
+                throw new ChatException("A chat channel needs a non-blank name");
+            }
+            if (config == null) {
+                throw new ChatException("Chat channel '" + name + "' has no configuration");
+            }
+            config.validate(name);
+        });
+        if (defaultChannel != null && !defaultChannel.isBlank() && !configs.containsKey(defaultChannel)) {
+            throw new ChatException("The default chat channel '" + defaultChannel + "' is not configured; configured: "
+                    + configs.keySet());
+        }
+        this.configs = new LinkedHashMap<>(configs);
+        this.defaultChannel = defaultChannel == null || defaultChannel.isBlank() ? null : defaultChannel;
+    }
+
+    /**
+     * The registry of the engine that executes the current command.
+     *
+     * @throws ChatException when called outside a command or when {@link ChatConnectorPlugin} is
+     *     not registered with the engine
+     */
+    public static ChatChannelRegistry current() {
+        ProcessEngineConfigurationImpl configuration;
+        try {
+            configuration = Context.getProcessEngineConfiguration();
+        } catch (IllegalStateException e) {
+            throw new ChatException(
+                    "No chat channel registry: the chat connector must run inside a process engine command", e);
+        }
+        if (configuration == null) {
+            throw new ChatException(
+                    "No chat channel registry: the chat connector must run inside a process engine command");
+        }
+        ChatConnectorPlugin found = find(configuration.getProcessEnginePlugins());
+        if (found != null) {
+            return found.getRegistry();
+        }
+        throw new ChatException("ChatConnectorPlugin is not registered with process engine '"
+                + configuration.getProcessEngineName() + "': add it to the engine's processEnginePlugins");
+    }
+
+    /** Finds the plugin, also inside the composite plugin that Spring Boot wraps plugins in. */
+    private static ChatConnectorPlugin find(List<ProcessEnginePlugin> plugins) {
+        for (ProcessEnginePlugin plugin : plugins) {
+            if (plugin instanceof ChatConnectorPlugin chatPlugin) {
+                return chatPlugin;
+            }
+            if (plugin instanceof CompositeProcessEnginePlugin composite) {
+                ChatConnectorPlugin nested = find(composite.getPlugins());
+                if (nested != null) {
+                    return nested;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The channel with the given name, or the default channel when {@code name} is {@code null}.
+     *
+     * @throws ChatException for an unknown name, or when no default can be determined
+     */
+    public ChatClient channel(String name) {
+        if (closed) {
+            throw new ChatException("The chat channel registry is closed");
+        }
+        String resolved = name;
+        if (resolved == null || resolved.isBlank()) {
+            resolved = defaultChannel;
+            if (resolved == null && configs.size() == 1) {
+                resolved = configs.keySet().iterator().next();
+            }
+            if (resolved == null) {
+                throw new ChatException(
+                        "No 'config' given and no default chat channel configured; configured channels: "
+                                + configs.keySet());
+            }
+        }
+        ChatChannelConfig config = configs.get(resolved);
+        if (config == null) {
+            throw new ChatException(
+                    "Unknown chat channel configuration '" + resolved + "'; configured: " + configs.keySet());
+        }
+        return clients.computeIfAbsent(resolved, n -> new ChatClient(n, config));
+    }
+
+    /** The names of the configured channels, in configuration order. */
+    public Set<String> names() {
+        return Collections.unmodifiableSet(configs.keySet());
+    }
+
+    @Override
+    public void close() {
+        closed = true;
+        clients.clear();
+    }
+}
