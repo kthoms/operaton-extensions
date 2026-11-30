@@ -16,7 +16,7 @@
   <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/sftp</url>
 
   <properties>
-    <jackson.test.version>2.22.1</jackson.test.version>
+    <jackson.test.version>2.23.0</jackson.test.version>
     <mina-sshd.version>2.20.1</mina-sshd.version>
     <bouncycastle.version>1.87</bouncycastle.version>
   </properties>
