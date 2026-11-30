@@ -204,10 +204,17 @@ jobs:
                     owner: context.repo.owner, repo: context.repo.repo, pull_number: pr.number, per_page: 100
                   });
                   if (!reviews.some(r => r.user.login === 'github-actions[bot]' && r.state === 'APPROVED')) {
-                    await github.rest.pulls.createReview({
-                      owner: context.repo.owner, repo: context.repo.repo, pull_number: pr.number, event: 'APPROVE',
-                      body: '✅ Auto-approved by auto-merge workflow - all checks passed and the PR matches .github/auto-merge.config.yml.'
-                    });
+                    try {
+                      await github.rest.pulls.createReview({
+                        owner: context.repo.owner, repo: context.repo.repo, pull_number: pr.number, event: 'APPROVE',
+                        body: '✅ Auto-approved by auto-merge workflow - all checks passed and the PR matches .github/auto-merge.config.yml.'
+                      });
+                    } catch (e) {
+                      // "Allow GitHub Actions to create and approve pull requests" is off: the
+                      // approval is optional unless the branch protection demands one, in which
+                      // case the merge below fails with its own clear message.
+                      console.log(`  ⚠️  Could not approve (${e.message}), merging without approval`);
+                    }
                   }
                 }
                 const body = pr.body || '';
