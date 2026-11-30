@@ -17,7 +17,7 @@
 
   <properties>
     <jackson.test.version>2.22.1</jackson.test.version>
-    <aws-sdk.version>2.42.30</aws-sdk.version>
+    <aws-sdk.version>2.59.7</aws-sdk.version>
   </properties>
 
   <dependencyManagement>
