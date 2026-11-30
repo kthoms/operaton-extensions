@@ -1,6 +1,7 @@
 # Dependabot configuration. See docs/conventions/repository-design.md#dependency-updates-dependabot
 #
-# - develop: Maven (minor and patch) for parent/, every Java extension and its example; npm, pip,
+# - develop: Maven (minor and patch) for parent/, every Java extension and its example, one pull
+#   request per library across all of them; npm, pip,
 #   gomod and cargo for the clients and their examples; GitHub Actions.
 # - compatibility/*: patch updates of the pinned Operaton version only, so each folder always
 #   names the newest patch of its minor (new minors come from compatibility-new-minor.yml).
@@ -35,19 +36,13 @@ updates:
       # (compatibility-new-minor.yml + the extensions' manifests), so only patches here.
       - dependency-name: "org.operaton.bpm:*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    # One pull request per library across all extensions, examples and the parent (group-by
+    # dependency-name): without it Dependabot opens one pull request per library per folder.
     groups:
-      maven-plugins:
+      libraries:
+        group-by: dependency-name
         patterns:
-          - "org.apache.maven.plugins:*"
-          - "org.codehaus.mojo:*"
-          - "com.diffplug.spotless:*"
-          - "org.jacoco:*"
-      spring-boot:
-        patterns:
-          - "org.springframework.boot:*"
-      testcontainers:
-        patterns:
-          - "org.testcontainers:*"
+          - "*"
 
   # ---------------------------------------------------------------- compatibility/*: patches only
   - package-ecosystem: "maven"

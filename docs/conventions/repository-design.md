@@ -199,8 +199,9 @@ secret). Without them a release runs as a dry run. Every release workflow has a
 
 ## Dependency updates (Dependabot)
 
-- `develop`: Maven updates (minor and patch) for `parent/`, every Java extension and its example;
-  npm, pip, gomod and cargo updates for each client; GitHub Actions updates.
+- `develop`: Maven updates (minor and patch) for `parent/`, every Java extension and its example, as
+  **one pull request per library** across all of them (`group-by: dependency-name`); npm, pip, gomod
+  and cargo updates for each client; GitHub Actions updates.
 - `compatibility/*`: patch updates only (keeps each minor on its latest patch).
 - Each `release/**` branch: one entry, patch updates only, for its extension folder, added by the
   release workflow.
