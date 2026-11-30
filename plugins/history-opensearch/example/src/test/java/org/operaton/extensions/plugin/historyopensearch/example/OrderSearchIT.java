@@ -124,29 +124,33 @@ class OrderSearchIT {
         assertThat(done.startTime()).isEqualTo(active.startTime());
         assertThat(done.endTime()).isNotNull();
         assertThat(done.durationInMillis()).isGreaterThanOrEqualTo(0);
-        assertThat(search.openTasks())
-                .extracting(OrderSearch.OpenTask::processInstanceId)
-                .doesNotContain(instance.getId());
-        // one document per entity, merged from its start and end events
-        JsonNode activities = rawSearch(
-                "activity-instances",
-                "{\"size\":50,\"query\":{\"term\":{\"processInstanceId\":\"" + instance.getId() + "\"}}}");
-        assertThat(activities.path("hits").path("hits").findValues("activityId"))
-                .extracting(JsonNode::asText)
-                .containsExactlyInAnyOrder(
-                        "order-received", "check-stock", "in-stock", "pack-order", "ship-order", "order-shipped");
-        // the tracking number set by the process is a searchable variable
-        JsonNode tracking = rawSearch(
-                "variables",
-                "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"processInstanceId\":\"" + instance.getId()
-                        + "\"}},{\"term\":{\"variableName\":\"trackingNumber\"}}]}}}");
-        assertThat(tracking.path("hits")
-                        .path("hits")
-                        .get(0)
-                        .path("_source")
-                        .path("valueText")
-                        .asText())
-                .isEqualTo("TRK-" + instance.getId());
+        // the documents of each kind sit in their own index, which refreshes on its own schedule:
+        // everything below is eventually visible, not immediately
+        awaitSearch().atMost(Duration.ofSeconds(60)).untilAsserted(() -> {
+            assertThat(search.openTasks())
+                    .extracting(OrderSearch.OpenTask::processInstanceId)
+                    .doesNotContain(instance.getId());
+            // one document per entity, merged from its start and end events
+            JsonNode activities = rawSearch(
+                    "activity-instances",
+                    "{\"size\":50,\"query\":{\"term\":{\"processInstanceId\":\"" + instance.getId() + "\"}}}");
+            assertThat(activities.path("hits").path("hits").findValues("activityId"))
+                    .extracting(JsonNode::asText)
+                    .containsExactlyInAnyOrder(
+                            "order-received", "check-stock", "in-stock", "pack-order", "ship-order", "order-shipped");
+            // the tracking number set by the process is a searchable variable
+            JsonNode tracking = rawSearch(
+                    "variables",
+                    "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"processInstanceId\":\"" + instance.getId()
+                            + "\"}},{\"term\":{\"variableName\":\"trackingNumber\"}}]}}}");
+            assertThat(tracking.path("hits")
+                            .path("hits")
+                            .get(0)
+                            .path("_source")
+                            .path("valueText")
+                            .asText())
+                    .isEqualTo("TRK-" + instance.getId());
+        });
     }
 
     @Test
