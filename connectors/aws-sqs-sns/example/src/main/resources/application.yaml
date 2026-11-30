@@ -1,0 +1,38 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      aws-sqs-sns:
+        default-connection: aws
+        connections:
+          aws:
+            # LocalStack from compose.yaml; omit endpoint and keys for AWS (default credentials chain)
+            endpoint: http://localhost:4566
+            region: us-east-1
+            access-key: test
+            secret-key: test
+        subscriptions:
+          # an order-placed message starts the order process
+          - name: orders
+            queue: order-placed
+            action: start-process
+            process-definition-key: order-process
+            business-key: "$.orderId"
+            variables:
+              orderId: "$.orderId"
+              amount: "$.amount"
+              customer: "$.customer"
+            wait-time: 5s
+            # undecodable or unmappable messages are kept for inspection; the queue's redrive policy
+            # (maxReceiveCount 5, see localstack/init-aws.sh) bounds the retries of failing ones
+            dead-letter-queue: order-placed-dlq

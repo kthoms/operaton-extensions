@@ -1,0 +1,57 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package org.operaton.extensions.connector.chat.connector;
+
+import java.util.Map;
+import java.util.Set;
+import org.operaton.connect.impl.AbstractConnector;
+import org.operaton.connect.impl.AbstractRequestInvocation;
+import org.operaton.extensions.connector.chat.ChatChannelRegistry;
+import org.operaton.extensions.connector.chat.ChatException;
+import org.operaton.extensions.connector.chat.ChatMessage;
+import org.operaton.extensions.connector.chat.internal.ChatParams;
+
+/**
+ * The {@code chat-send} connector. Stateless apart from its interceptors, so the single instance
+ * that the Connect SPI hands to every service task is safe under the job executor.
+ */
+public final class ChatSendConnector extends AbstractConnector<ChatRequest, ChatResponse> {
+
+    /** The connector id used in {@code operaton:connectorId}. */
+    public static final String ID = "chat-send";
+
+    ChatSendConnector() {
+        super(ID);
+    }
+
+    @Override
+    public ChatRequest createRequest() {
+        return new ChatRequest(this);
+    }
+
+    @Override
+    public ChatResponse execute(ChatRequest request) {
+        AbstractRequestInvocation<ChatSendConnector> invocation =
+                new AbstractRequestInvocation<>(this, request, requestInterceptors) {
+                    @Override
+                    public Object invokeTarget() {
+                        ChatMessage message = ChatParams.message(request.getRequestParameters(), true, Set.of());
+                        return ChatParams.resultMap(ChatChannelRegistry.current()
+                                .channel(message.config())
+                                .send(message));
+                    }
+                };
+        try {
+            @SuppressWarnings("unchecked")
+            Map<String, Object> result = (Map<String, Object>) invocation.proceed();
+            return new ChatResponse(result);
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ChatException(
+                    "Connector '" + ID + "' failed: " + e.getClass().getSimpleName(), e);
+        }
+    }
+}

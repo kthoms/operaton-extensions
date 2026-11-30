@@ -1,0 +1,8 @@
+kind: connector
+name: aws-sqs-sns
+title: AWS SQS and SNS connector
+description: Send to Amazon SQS and publish to SNS from BPMN after the engine transaction commits, and start processes or correlate messages from SQS queues.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

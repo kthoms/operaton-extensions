@@ -1,0 +1,30 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      chat:
+        default-config: ops-slack
+        channels:
+          ops-slack:
+            # WireMock from compose.yaml plays Slack; use https://slack.com and a real bot token in a real setup
+            provider: slack-api
+            base-url: ${SLACK_BASE_URL:http://localhost:8089}
+            token: ${SLACK_BOT_TOKEN:xoxb-demo-token}
+            default-channel: C0APPROVALS
+          ops-mattermost:
+            # eval "$(mattermost/setup.sh)" creates the team, channel and token for the Mattermost of compose.yaml
+            provider: mattermost-api
+            base-url: ${MATTERMOST_URL:http://localhost:8065}
+            token: ${MATTERMOST_TOKEN:run-mattermost-setup-first}
+            team: demo
+            default-channel: approvals

@@ -1,0 +1,2 @@
+org.operaton.extensions.connector.awssqssns.connector.SqsSendConnectorProvider
+org.operaton.extensions.connector.awssqssns.connector.SnsPublishConnectorProvider
