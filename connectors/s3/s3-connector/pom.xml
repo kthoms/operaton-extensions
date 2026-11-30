@@ -16,7 +16,7 @@
   <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/s3</url>
 
   <properties>
-    <jackson.test.version>2.22.1</jackson.test.version>
+    <jackson.test.version>2.23.0</jackson.test.version>
     <aws-sdk.version>2.42.30</aws-sdk.version>
   </properties>
 
