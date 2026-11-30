@@ -30,6 +30,13 @@ auto-merge-rules:
     includes: ['*']
     update-types: ['patch', 'minor']
 
+  # zizmorcore/zizmor-action: explicitly allowed, whatever labels Dependabot managed to apply
+  - author: 'dependabot[bot]'
+    base: ['develop']
+    labels: ['dependencies']
+    includes: ['*zizmorcore/zizmor-action*']
+    update-types: ['patch', 'minor']
+
   # Dependabot patch updates on release branches (any ecosystem)
   - author: 'dependabot[bot]'
     base: ['release/**']
@@ -42,5 +49,9 @@ auto-merge-rules:
     base: ['develop']
     labels: ['auto-merge']
 
+# The Dependabot labels `dependencies:<ecosystem>` must exist in the repository (Dependabot does
+# not create labels); they are created once via the GitHub API / settings. Without them the label
+# based rules above never match.
+#
 # Note: client ecosystems (npm, pip, gomod, cargo) on develop and Dependabot PRs on
 #       compatibility/* (new Operaton patches) are not auto-merged: they need a human look.
