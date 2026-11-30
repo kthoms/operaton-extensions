@@ -84,8 +84,18 @@ class OrderSearchIT {
         return taskService.createTaskQuery().processInstanceId(instance.getId()).singleResult();
     }
 
+    /**
+     * A freshly created index answers with HTTP 503 ("all shards failed") until its shards are started:
+     * that is the only error these waits retry; every other error fails the test.
+     */
+    private static org.awaitility.core.ConditionFactory awaitSearch() {
+        return Awaitility.await()
+                .ignoreExceptionsMatching(e -> e instanceof IllegalStateException
+                        && String.valueOf(e.getMessage()).contains("HTTP 503"));
+    }
+
     private OrderSearch.OrderView awaitOrder(String customer, String state) {
-        Awaitility.await()
+        awaitSearch()
                 .atMost(Duration.ofSeconds(60))
                 .untilAsserted(() -> assertThat(search.findByCustomer(customer))
                         .singleElement()
@@ -101,7 +111,7 @@ class OrderSearchIT {
         assertThat(active.processInstanceId()).isEqualTo(instance.getId());
         assertThat(active.amount()).isEqualTo(120L);
         assertThat(active.endTime()).isNull();
-        Awaitility.await()
+        awaitSearch()
                 .atMost(Duration.ofSeconds(60))
                 .untilAsserted(() -> assertThat(search.openTasks())
                         .extracting(OrderSearch.OpenTask::name, OrderSearch.OpenTask::processInstanceId)
@@ -114,36 +124,40 @@ class OrderSearchIT {
         assertThat(done.startTime()).isEqualTo(active.startTime());
         assertThat(done.endTime()).isNotNull();
         assertThat(done.durationInMillis()).isGreaterThanOrEqualTo(0);
-        assertThat(search.openTasks())
-                .extracting(OrderSearch.OpenTask::processInstanceId)
-                .doesNotContain(instance.getId());
-        // one document per entity, merged from its start and end events
-        JsonNode activities = rawSearch(
-                "activity-instances",
-                "{\"size\":50,\"query\":{\"term\":{\"processInstanceId\":\"" + instance.getId() + "\"}}}");
-        assertThat(activities.path("hits").path("hits").findValues("activityId"))
-                .extracting(JsonNode::asText)
-                .containsExactlyInAnyOrder(
-                        "order-received", "check-stock", "in-stock", "pack-order", "ship-order", "order-shipped");
-        // the tracking number set by the process is a searchable variable
-        JsonNode tracking = rawSearch(
-                "variables",
-                "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"processInstanceId\":\"" + instance.getId()
-                        + "\"}},{\"term\":{\"variableName\":\"trackingNumber\"}}]}}}");
-        assertThat(tracking.path("hits")
-                        .path("hits")
-                        .get(0)
-                        .path("_source")
-                        .path("valueText")
-                        .asText())
-                .isEqualTo("TRK-" + instance.getId());
+        // the documents of each kind sit in their own index, which refreshes on its own schedule:
+        // everything below is eventually visible, not immediately
+        awaitSearch().atMost(Duration.ofSeconds(60)).untilAsserted(() -> {
+            assertThat(search.openTasks())
+                    .extracting(OrderSearch.OpenTask::processInstanceId)
+                    .doesNotContain(instance.getId());
+            // one document per entity, merged from its start and end events
+            JsonNode activities = rawSearch(
+                    "activity-instances",
+                    "{\"size\":50,\"query\":{\"term\":{\"processInstanceId\":\"" + instance.getId() + "\"}}}");
+            assertThat(activities.path("hits").path("hits").findValues("activityId"))
+                    .extracting(JsonNode::asText)
+                    .containsExactlyInAnyOrder(
+                            "order-received", "check-stock", "in-stock", "pack-order", "ship-order", "order-shipped");
+            // the tracking number set by the process is a searchable variable
+            JsonNode tracking = rawSearch(
+                    "variables",
+                    "{\"query\":{\"bool\":{\"filter\":[{\"term\":{\"processInstanceId\":\"" + instance.getId()
+                            + "\"}},{\"term\":{\"variableName\":\"trackingNumber\"}}]}}}");
+            assertThat(tracking.path("hits")
+                            .path("hits")
+                            .get(0)
+                            .path("_source")
+                            .path("valueText")
+                            .asText())
+                    .isEqualTo("TRK-" + instance.getId());
+        });
     }
 
     @Test
     void anOutOfStockOrderWaitsForTheBackorderAndTheSummaryCountsIt() {
         ProcessInstance instance = order("globex-1", "OUT-77", 9_900);
         awaitOrder("globex-1", "ACTIVE");
-        Awaitility.await()
+        awaitSearch()
                 .atMost(Duration.ofSeconds(60))
                 .untilAsserted(() -> assertThat(search.openTasks())
                         .extracting(OrderSearch.OpenTask::name)
@@ -154,7 +168,7 @@ class OrderSearchIT {
 
         OrderSearch.OrderView done = awaitOrder("globex-1", "COMPLETED");
         assertThat(done.amount()).isEqualTo(9_900L);
-        Awaitility.await().atMost(Duration.ofSeconds(60)).untilAsserted(() -> {
+        awaitSearch().atMost(Duration.ofSeconds(60)).untilAsserted(() -> {
             OrderSearch.Summary summary = search.summary();
             assertThat(summary.byState()).containsKey("COMPLETED");
             assertThat(summary.total()).isGreaterThanOrEqualTo(1);
@@ -177,7 +191,7 @@ class OrderSearchIT {
         ProcessInstance later = order("initech-1", "PEN-1", 5);
         awaitOrder("initech-1", "ACTIVE");
         assertThat(search.findByCustomer("ghost-customer")).isEmpty();
-        Awaitility.await()
+        awaitSearch()
                 .atMost(Duration.ofSeconds(60))
                 .untilAsserted(() -> assertThat(search.openTasks())
                         .extracting(OrderSearch.OpenTask::processInstanceId)
