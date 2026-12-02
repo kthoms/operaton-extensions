@@ -27,7 +27,7 @@
   <properties>
     <!-- RabbitMQ Java client the artifact is built and tested with -->
     <amqp-client.version>5.38.0</amqp-client.version>
-    <jackson.version>2.22.1</jackson.version>
+    <jackson.version>2.23.0</jackson.version>
   </properties>
 
   <build>

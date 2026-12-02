@@ -17,7 +17,7 @@
 
   <properties>
     <!-- The Jackson the plugin is compiled against; the host application provides the runtime -->
-    <jackson.version>2.22.1</jackson.version>
+    <jackson.version>2.23.0</jackson.version>
   </properties>
 
   <dependencies>
