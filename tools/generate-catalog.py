@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # Copyright the Operaton contributors.
 # SPDX-License-Identifier: Apache-2.0
-"""Regenerates the extension tables of docs/catalog.md from the extension.yml manifests.
+"""Regenerates the extension catalog in README.md from the extension.yml manifests.
 
 Usage: tools/generate-catalog.py [--check]
 
-The Plugins, Connectors and Clients tables sit between marker comments
-(<!-- catalog:plugins:begin --> ... <!-- catalog:plugins:end -->, same for connectors and clients) and are
-rewritten from the manifests of plugins/*, connectors/* and clients/*. With --check nothing is written; the
+The Plugins, Connectors and Clients tables and the summary line sit between marker comments
+(<!-- catalog:plugins:begin --> ... <!-- catalog:plugins:end -->, same for connectors, clients and summary) and
+are rewritten from the manifests of plugins/*, connectors/* and clients/*. With --check nothing is written; the
 exit status is 1 when the file is out of date (CI and the release check use it). Standard library only.
 """
 import glob
@@ -16,7 +16,8 @@ import re
 import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-CATALOG = os.path.join(ROOT, "docs", "catalog.md")
+CATALOG = os.path.join(ROOT, "README.md")
+CATALOG_NAME = "README.md"
 
 CLIENT_PACKAGE = {
     "js": "`@kthoms/operaton-external-task-client` (npm)",
@@ -56,14 +57,21 @@ def table(kind, rows):
         out = ["| Language | Package | What it does | Operaton | Status |", "|---|---|---|---|---|"]
         for d in sorted(rows, key=lambda x: CLIENT_ORDER.index(x["name"]) if x["name"] in CLIENT_ORDER else 99):
             out.append(
-                f"| [{CLIENT_LANGUAGE.get(d['name'], d['title'])}](../{d['folder']}/README.md) | "
+                f"| [{CLIENT_LANGUAGE.get(d['name'], d['title'])}]({d['folder']}/README.md) | "
                 f"{CLIENT_PACKAGE.get(d['name'], '')} | {d['description']} | {d['compat']} | {d['status']} |"
             )
     else:
         out = ["| Extension | What it does | Operaton | Status |", "|---|---|---|---|"]
         for d in sorted(rows, key=lambda x: x["title"].lower()):
-            out.append(f"| [{d['title']}](../{d['folder']}/README.md) | {d['description']} | {d['compat']} | {d['status']} |")
+            out.append(f"| [{d['title']}]({d['folder']}/README.md) | {d['description']} | {d['compat']} | {d['status']} |")
     return "\n".join(out)
+
+
+def summary(rows):
+    minors = sorted({m.strip() for group in rows.values() for d in group for m in d["compat"].split(",")},
+                    key=lambda v: [int(x) for x in v.split(".")])
+    counts = " · ".join(f"{len(rows[k])} {k}s" for k in ("plugin", "connector", "client"))
+    return f"**{counts}** for Operaton {', '.join(minors)}, each tested against every Operaton minor it supports."
 
 
 def main():
@@ -74,16 +82,21 @@ def main():
         begin, end = f"<!-- catalog:{group}:begin -->", f"<!-- catalog:{group}:end -->"
         pattern = re.compile(re.escape(begin) + r"\n.*?\n" + re.escape(end), re.S)
         if not pattern.search(text):
-            sys.exit(f"docs/catalog.md: markers {begin} / {end} not found")
+            sys.exit(f"{CATALOG_NAME}: markers {begin} / {end} not found")
         text = pattern.sub(lambda _m: f"{begin}\n{table(kind, rows[kind])}\n{end}", text, count=1)
+    begin, end = "<!-- catalog:summary:begin -->", "<!-- catalog:summary:end -->"
+    pattern = re.compile(re.escape(begin) + r"\n.*?\n" + re.escape(end), re.S)
+    if not pattern.search(text):
+        sys.exit(f"{CATALOG_NAME}: markers {begin} / {end} not found")
+    text = pattern.sub(lambda _m: f"{begin}\n{summary(rows)}\n{end}", text, count=1)
     if text == original:
-        print("docs/catalog.md is up to date")
+        print(f"{CATALOG_NAME} is up to date")
         return 0
     if check:
-        print("docs/catalog.md is out of date: run tools/generate-catalog.py", file=sys.stderr)
+        print(f"{CATALOG_NAME} is out of date: run tools/generate-catalog.py", file=sys.stderr)
         return 1
     open(CATALOG, "w", encoding="utf-8").write(text)
-    print("docs/catalog.md updated")
+    print(f"{CATALOG_NAME} updated")
     return 0
 
 

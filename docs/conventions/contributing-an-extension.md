@@ -1,6 +1,6 @@
 # Contributing an extension
 
-1. **Check the catalog.** Look in [the catalog](../catalog.md), including "Proposed / backlog", and
+1. **Check the catalog.** Look in [the catalog](../../README.md#extension-catalog) and the [backlog](../backlog.md), and
    open issues. Extend an existing extension rather than duplicating it. For a new one, open an
    issue first (or comment on the backlog entry) to agree on name and scope.
 2. **Check the sources' licenses** if you intend to reuse or port anything
@@ -20,7 +20,7 @@
 7. **Document**: the README with all required sections ([documentation.md](documentation.md)), plus
    `docs/` where useful.
 8. **Example**: a runnable `example/` with Testcontainers ITs ([examples.md](examples.md)).
-9. **Catalog entry**: run `tools/generate-catalog.py` (the tables of [docs/catalog.md](../catalog.md) are
+9. **Catalog entry**: run `tools/generate-catalog.py` (the catalog tables of the [README](../../README.md#extension-catalog) are
    generated from `extension.yml`) and remove the backlog entry, if any.
 10. **Open the PR** against `develop` from a `feature/*` branch. Title in Conventional Commit form,
     for example `feat(connector-kafka): add Kafka connector` or `feat(client-go): add extendLock`. State sources and licenses of

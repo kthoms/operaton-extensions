@@ -311,7 +311,7 @@ Repository-wide docs live under `docs/`; everything about one extension lives in
 ```
 docs/
 ├── conventions/      — the central rules (repository-design.md is the spec; structure, code, docs, clients, licensing, release)
-├── catalog.md        — the extension catalog and backlog ("Is there an extension for …?")
+├── backlog.md        — extension ideas not built yet (the catalog is in the root README.md)
 ├── claude-details.md — this file
 ├── sessions/         — session summaries capturing "why," not just "what" (checkpoint writes them)
 ├── plans/            — archived approved plans (checkpoint)

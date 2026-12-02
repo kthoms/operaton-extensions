@@ -11,7 +11,7 @@ then the implementation.
   used from BPMN, Java) and **clients** (external task clients for other languages: JS/TS, Python,
   Go, Rust, talking to the engine's REST API).
 - "Is there an extension for …?" should, over time, be answered with yes: see
-  [the catalog](../catalog.md).
+  [the catalog](../../README.md#extension-catalog).
 - Every extension has **its own lifecycle**: its own version, its own releases, its own release
   branches. Releases are frequent and touch only what changed.
 - Every extension **declares and verifies** the Operaton versions it supports.
@@ -28,7 +28,7 @@ connectors/pom.xml               aggregator of all connectors
 connectors/<name>/               one connector
 clients/<language>/              one external task client (not part of the Maven reactor)
 compatibility/operaton-<minor>/  one tiny POM per supported Operaton minor (Dependabot keeps the patch current)
-docs/catalog.md                  the extension catalog
+docs/backlog.md                  extension ideas not built yet (the catalog is in README.md)
 docs/conventions/                central rules (this file, structure, code, docs, licensing, release)
 tools/extension-template/        the skeleton a new extension is created from
 tools/new-extension.sh           creates a new extension from the template

@@ -695,8 +695,8 @@ inside, recent edits, uncommitted changes or commits not in the base branch is s
 
 ## Reference
 
-- **Documentation tree:** `docs/conventions/` (central rules), `docs/catalog.md` (the extension
-  catalog), each extension's own `README.md` and `docs/`:
+- **Documentation tree:** `docs/conventions/` (central rules), `README.md` (the extension
+  catalog, generated), `docs/backlog.md` (ideas), each extension's own `README.md` and `docs/`:
   `docs/claude-details.md#documentation-structure`.
 - **Hooks:** the hooks pack in `.claude/hooks/` (`protected-file-guard.sh`, `commit-check.sh`, `pending-question-reprint.sh`, `review-nudge.sh`; values in `.claude/hooks/hooks.env`), wired in `.claude/settings.json`, warn-only for now; what each does, the session-start check and how to reinstall at
   `docs/claude-details.md#context-optimization-hooks`.
