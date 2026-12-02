@@ -16,7 +16,7 @@
   <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/history-kafka</url>
 
   <properties>
-    <kafka-clients.version>4.2.1</kafka-clients.version>
+    <kafka-clients.version>4.4.0</kafka-clients.version>
     <jackson.version>2.22.1</jackson.version>
   </properties>
 
