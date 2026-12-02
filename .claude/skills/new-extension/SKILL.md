@@ -19,7 +19,7 @@ the rules.
 
 ## Steps
 
-1. **Check it does not exist.** `docs/catalog.md`, `ls plugins connectors clients`, and Operaton
+1. **Check it does not exist.** the catalog in `README.md`, `docs/backlog.md`, `ls plugins connectors clients`, and Operaton
    core (`connect/`, `engine-plugins/`, `spring-boot-starter/` in operaton/operaton). An existing
    equivalent → stop and report it instead.
 2. **Branch.** A worktree on `feature/<kind>-<name>` from `origin/develop` (worktree skill, or
@@ -47,7 +47,7 @@ the rules.
    running the process end to end), per `docs/conventions/examples.md`.
 9. **Document.** README with the seven required sections; more under `docs/` when needed.
    `.github/scripts/check-structure.sh <kinds>/<name>` must pass.
-10. **Catalog.** Run `tools/generate-catalog.py` (the catalog tables are generated from `extension.yml`) and remove the idea from the backlog in `docs/catalog.md`.
+10. **Catalog.** Run `tools/generate-catalog.py` (the catalog tables are generated from `extension.yml`) and remove the idea from `docs/backlog.md`.
 11. **Verify the whole extension once:** `./mvnw -B -pl <kinds>/<name> -amd verify` (Docker
     needed for the example; on Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`).
 12. **Review, commit, PR.** Run the code review (review-code skill) and fix what it finds;

@@ -1,41 +1,166 @@
+<div align="center">
+
 # Operaton Extensions
 
-Plugins, connectors and external task clients ("extensions") for the
-[Operaton](https://operaton.org) BPMN engine. Each extension is a separate module with its own version and release, declares and verifies the
-Operaton versions it supports, and ships documentation and a runnable example.
+**Plugins, connectors and external task clients for the [Operaton](https://operaton.org) BPMN engine.**
 
-**Is there an extension for …?** See the [catalog](docs/catalog.md).
+Connect your processes to Kafka, S3, LLMs, mail and databases, see them in OpenTelemetry and
+Micrometer, encrypt their variables, and work on external tasks from TypeScript, Python, Go or
+Rust: tested against every supported Operaton version, documented, and released one by one.
+
+[![Build](https://github.com/kthoms/operaton-extensions/actions/workflows/build.yml/badge.svg?branch=develop)](https://github.com/kthoms/operaton-extensions/actions/workflows/build.yml)
+[![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
+[![Operaton](https://img.shields.io/badge/Operaton-2.0%20%7C%202.1%20%7C%202.2-orange.svg)](docs/conventions/compatibility.md)
+[![Java](https://img.shields.io/badge/Java-17%2B-blue.svg)](docs/conventions/module-structure.md)
+
+[Catalog](#extension-catalog) · [Quick start](#quick-start) · [Why this repository](#why-this-repository) · [Contributing](#contributing)
+
+</div>
+
+---
+
+> **Is there an extension for …?** Look below. If the answer is no, it might be on the
+> [backlog](docs/backlog.md), or [open an issue](https://github.com/kthoms/operaton-extensions/issues/new)
+> and propose it.
+
+## Extension catalog
+
+<!-- catalog:summary:begin -->
+**10 plugins · 10 connectors · 4 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+<!-- catalog:summary:end -->
+
+- **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
+- **Connectors** integrate external systems for use from BPMN: service tasks, delegates, and
+  inbound triggers that start processes or correlate messages.
+- **Clients** are external task clients for languages other than Java.
+
+Every entry links to its README: when to use it, how to install it, how to use it, and a runnable
+example. Status is `incubating`, `stable` or `deprecated`.
+
+### 🔌 Connectors
+
+<!-- catalog:connectors:begin -->
+| Extension | What it does | Operaton | Status |
+|---|---|---|---|
+| [AI LLM connector](connectors/ai-llm/README.md) | Calls large language models from BPMN processes - prompts, schema-validated structured extraction and a bounded tool-calling agent, built on LangChain4j. | 2.0, 2.1, 2.2 | incubating |
+| [AMQP connector](connectors/amqp/README.md) | Publish to and consume from RabbitMQ (AMQP 0-9-1) in Operaton processes: publish with confirms after the engine transaction commits, start processes and correlate messages from queues with acknowledgement only after the engine call succeeded. | 2.0, 2.1, 2.2 | incubating |
+| [AWS SQS and SNS connector](connectors/aws-sqs-sns/README.md) | Send to Amazon SQS and publish to SNS from BPMN after the engine transaction commits, and start processes or correlate messages from SQS queues. | 2.0, 2.1, 2.2 | incubating |
+| [Chat Connector](connectors/chat/README.md) | Sends messages from BPMN processes to Slack, Microsoft Teams, Mattermost and generic JSON webhooks. | 2.0, 2.1, 2.2 | incubating |
+| [JDBC connector](connectors/jdbc/README.md) | Run parameterised SQL queries and updates against relational databases from BPMN processes. | 2.0, 2.1, 2.2 | incubating |
+| [Kafka connector](connectors/kafka/README.md) | Produce to and consume from Apache Kafka in Operaton processes: send records after the engine transaction commits, start processes and correlate messages from records. | 2.0, 2.1, 2.2 | incubating |
+| [Mail connector](connectors/mail/README.md) | Sends, polls and deletes mail over SMTP/IMAP from BPMN, and starts or correlates processes from incoming mail. | 2.0, 2.1, 2.2 | incubating |
+| [S3 Connector](connectors/s3/README.md) | Store, fetch, list, copy, delete and presign objects on S3-compatible storage from BPMN processes. | 2.0, 2.1, 2.2 | incubating |
+| [SFTP Connector](connectors/sftp/README.md) | Transfer, list, move and delete files on SFTP servers from BPMN processes and start processes from files that arrive on a server. | 2.0, 2.1, 2.2 | incubating |
+| [Webhook connector](connectors/webhook/README.md) | Starts Operaton processes and correlates messages from signed inbound HTTP webhooks (GitHub, Stripe and any other sender), with HMAC and token verification and idempotent delivery. | 2.0, 2.1, 2.2 | incubating |
+<!-- catalog:connectors:end -->
+
+### 🧩 Plugins
+
+<!-- catalog:plugins:begin -->
+| Extension | What it does | Operaton | Status |
+|---|---|---|---|
+| [Custom Batch Plugin](plugins/custom-batch/README.md) | Framework for custom batch operations on the Operaton engine: typed batch job handlers, a builder, progress tracking, failure handling and cleanup. | 2.0, 2.1, 2.2 | incubating |
+| [History Kafka Plugin](plugins/history-kafka/README.md) | Publishes Operaton history events to Apache Kafka after the engine transaction commits. | 2.0, 2.1, 2.2 | incubating |
+| [History OpenSearch Plugin](plugins/history-opensearch/README.md) | Indexes Operaton history as current-state documents into OpenSearch after the engine transaction commits. | 2.0, 2.1, 2.2 | incubating |
+| [Identity SCIM Plugin](plugins/identity-scim/README.md) | Resolves Operaton users, groups and group membership from a SCIM 2.0 server (Microsoft Entra ID, Okta, Keycloak and others) as a read-only identity provider. | 2.0, 2.1, 2.2 | incubating |
+| [Incident Notifier Plugin](plugins/incident-notifier/README.md) | Notifies operators about Operaton incidents by mail, webhook, Slack and Microsoft Teams with throttling. | 2.0, 2.1, 2.2 | incubating |
+| [Micrometer Metrics Plugin](plugins/micrometer-metrics/README.md) | Exposes Operaton engine metrics, job backlog, incidents and process instance counters through Micrometer. | 2.0, 2.1, 2.2 | incubating |
+| [OpenTelemetry Tracing](plugins/opentelemetry-tracing/README.md) | Creates OpenTelemetry spans for process instances, activities, jobs and external tasks and propagates the trace context through the process instance. | 2.0, 2.1, 2.2 | incubating |
+| [Process Test Coverage](plugins/process-test-coverage/README.md) | Measures which BPMN flow nodes and sequence flows your process tests execute, asserts a minimum coverage and writes an HTML and JSON report. | 2.0, 2.1, 2.2 | incubating |
+| [Typed Variables](plugins/typed-variables/README.md) | Declares process variable names and types once and gives delegates, listeners, external task workers and tests type-safe access to them. | 2.0, 2.1, 2.2 | incubating |
+| [Variable Encryption Plugin](plugins/variable-encryption/README.md) | Encrypts selected process variables at rest with AES-256-GCM, transparently to the engine API, including their history. | 2.0, 2.1, 2.2 | incubating |
+<!-- catalog:plugins:end -->
+
+### 🌐 External task clients
+
+<!-- catalog:clients:begin -->
+| Language | Package | What it does | Operaton | Status |
+|---|---|---|---|---|
+| [TypeScript / JavaScript](clients/js/README.md) | `@kthoms/operaton-external-task-client` (npm) | External task client for Operaton in TypeScript for Node.js 22+ with long polling, typed variables and graceful shutdown. | 2.0, 2.1, 2.2 | incubating |
+| [Python](clients/python/README.md) | `operaton-external-task-client` (PyPI) | External task client for Operaton in Python (PyPI operaton-external-task-client) with sync and asyncio workers, typed variables, filters, retries, BPMN errors and back-off. | 2.0, 2.1, 2.2 | incubating |
+| [Go](clients/go/README.md) | `github.com/kthoms/operaton-extensions/clients/go` | External task client for Operaton in Go - long-polling fetch-and-lock, typed variables, retries and BPMN errors, graceful shutdown, standard library only. | 2.0, 2.1, 2.2 | incubating |
+| [Rust](clients/rust/README.md) | `operaton-external-task-client` (crates.io) | Async external task client for Operaton in Rust (crates.io operaton-external-task-client) on tokio and reqwest, with typed variables, filters, retries, BPMN errors, back-off and graceful shutdown. | 2.0, 2.1, 2.2 | incubating |
+<!-- catalog:clients:end -->
 
 ## Quick start
 
-Java extensions (plugins and connectors): the Maven coordinates follow one pattern, and all modules
-of an extension share its groupId:
+### A connector or plugin (Java)
+
+All modules of an extension share one groupId; the coordinates follow one pattern:
 
 | Kind | groupId | artifactId | Spring Boot starter (optional) |
 |---|---|---|---|
 | Plugin | `org.operaton.plugin.<name>` | `<name>-plugin` | `<name>-plugin-spring-boot-starter` |
 | Connector | `org.operaton.connector.<name>` | `<name>-connector` | `<name>-connector-spring-boot-starter` |
 
+For example, the Kafka connector with Spring Boot:
+
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.<name></groupId>
-  <artifactId><name>-connector</artifactId>
+  <groupId>org.operaton.connector.kafka</groupId>
+  <artifactId>kafka-connector-spring-boot-starter</artifactId>
   <version><!-- see the extension's README --></version>
 </dependency>
 ```
 
-Clients (other languages) are installed from their registry:
+Then publish a record from a service task once the engine transaction commits:
 
-| Language | Package |
+```xml
+<serviceTask id="publish" name="Publish order-confirmed">
+  <extensionElements>
+    <operaton:connector>
+      <operaton:inputOutput>
+        <operaton:inputParameter name="topic">order-confirmed</operaton:inputParameter>
+        <operaton:inputParameter name="key">${execution.processBusinessKey}</operaton:inputParameter>
+        <operaton:inputParameter name="value">${confirmation}</operaton:inputParameter>
+      </operaton:inputOutput>
+      <operaton:connectorId>kafka-produce</operaton:connectorId>
+    </operaton:connector>
+  </extensionElements>
+</serviceTask>
+```
+
+Each extension also works without Spring Boot, on a plain or shared engine; its README shows how.
+
+### An external task client (TypeScript, Python, Go, Rust)
+
+| Language | Install |
 |---|---|
-| JavaScript/TypeScript | npm `@kthoms/operaton-external-task-client` |
-| Python | PyPI `operaton-external-task-client` |
+| TypeScript / JavaScript | `npm install @kthoms/operaton-external-task-client` |
+| Python | `pip install operaton-external-task-client` |
 | Go | `go get github.com/kthoms/operaton-extensions/clients/go` |
-| Rust | crates.io `operaton-external-task-client` |
+| Rust | `cargo add operaton-external-task-client` |
 
-Registration, configuration and the verified Operaton versions are in each extension's README.
+```ts
+import { Client, Variables } from "@kthoms/operaton-external-task-client";
 
-## Layout
+const client = new Client({ baseUrl: "http://localhost:8080/engine-rest", workerId: "shipper" });
+
+client.subscribe("ship-order", async ({ task, taskService }) => {
+  const orderId = task.variables.get("orderId");
+  await taskService.complete(Variables.from({ trackingNumber: `TRK-${orderId}` }));
+});
+
+client.start();
+```
+
+All four support long polling, typed variables, failures with retries and BPMN errors.
+
+## Why this repository
+
+- **Verified compatibility.** Every extension declares the Operaton minors it supports
+  (`extension.yml`), and CI builds and tests it against the latest patch of each of them on every
+  change. Dependabot keeps the patch levels current.
+- **Released on its own.** Each extension has its own version, changelog and release: you only
+  update what you use, and a fix ships without waiting for the rest.
+- **Maintained.** Release branches get patch-only dependency updates and a monthly patch release
+  when something changed.
+- **Documented the same way.** Every extension answers when to use it, how to install it and how to
+  use it, and comes with a near-real-world example you can run.
+- **Clean provenance.** Code ported from other projects (Camunda 7 community extensions, CIB seven)
+  is used only when its license allows, and is attributed in [NOTICE](NOTICE).
+
+## Repository layout
 
 | Path | Content |
 |---|---|
@@ -44,14 +169,15 @@ Registration, configuration and the verified Operaton versions are in each exten
 | `<extension>/extension.yml` | manifest of every extension: kind, compatibility, status |
 | `parent/` | the shared parent POM |
 | `compatibility/` | one POM per supported Operaton minor |
-| `docs/` | [catalog](docs/catalog.md) and [conventions](docs/conventions/README.md) |
-| `tools/` | extension template and `new-extension.sh` |
-| `.github/` | workflows and scripts |
+| `docs/` | [conventions](docs/conventions/README.md) and the [backlog](docs/backlog.md) |
+| `tools/` | extension template, `new-extension.sh`, `generate-catalog.py` |
+| `.github/` | workflows and scripts: change-based build matrix, per-extension releases |
 
-## Build
+## Building
 
-Requires JDK 21 (bytecode targets Java 17) and Docker (integration tests). Clients are not in the
-Maven reactor; build them with their own toolchain ([clients.md](docs/conventions/clients.md)).
+Requires JDK 21 (bytecode targets Java 17) and Docker (integration tests use Testcontainers).
+Clients are not in the Maven reactor; build them with their own toolchain
+([clients.md](docs/conventions/clients.md)).
 
 ```bash
 ./mvnw -B verify                              # everything
@@ -62,12 +188,20 @@ Maven reactor; build them with their own toolchain ([clients.md](docs/convention
 Building against another Operaton version:
 [docs/conventions/compatibility.md](docs/conventions/compatibility.md).
 
-## Documentation
+## Contributing
 
+New extensions, fixes and ideas are welcome.
+
+- [Contributing](CONTRIBUTING.md) and [contributing an extension](docs/conventions/contributing-an-extension.md)
 - [Conventions](docs/conventions/README.md), starting with the
   [repository design](docs/conventions/repository-design.md)
-- [Contributing](CONTRIBUTING.md) and [contributing an extension](docs/conventions/contributing-an-extension.md)
+- [Backlog](docs/backlog.md): ideas waiting for an owner
+
+The catalog tables above are generated from the `extension.yml` manifests: run
+`tools/generate-catalog.py` after adding or changing an extension.
 
 ## License
 
 [Apache License 2.0](LICENSE). Third-party code is listed in [NOTICE](NOTICE).
+Operaton is a project of the [Operaton community](https://github.com/operaton/operaton); this
+repository is a community effort and not part of the Operaton distribution.
