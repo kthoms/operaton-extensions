@@ -25,7 +25,7 @@
   </modules>
 
   <properties>
-    <hikaricp.version>7.0.2</hikaricp.version>
+    <hikaricp.version>7.1.0</hikaricp.version>
     <postgresql.version>42.7.15</postgresql.version>
   </properties>
 
