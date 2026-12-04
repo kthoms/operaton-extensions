@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+camel:
+  springboot:
+    name: order-routes
+order:
+  # JSON orders dropped here start the process; processed files move to .done, invalid ones to .failed
+  inbox: ./target/orders/inbox
+  # the external task route writes the shipping labels here
+  outbox: ./target/orders/outbox
