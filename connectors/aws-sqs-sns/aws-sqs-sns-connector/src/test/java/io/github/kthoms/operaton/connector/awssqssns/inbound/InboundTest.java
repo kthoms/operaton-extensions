@@ -193,9 +193,10 @@ class InboundTest {
         String dlq = LocalStackSupport.createQueue("poison-dlq");
         start(startOrders(url).deadLetterQueue(LocalStackSupport.queueName(dlq)).build());
 
+        assertParserWouldQuote("{\"secret\": hunter2}");
         LocalStackSupport.sqs()
                 .sendMessage(b -> b.queueUrl(url)
-                        .messageBody("this is not json")
+                        .messageBody("{\"secret\": hunter2}")
                         .messageAttributes(Map.of("x-keep", text("me"))));
         send(url, "{\"orderId\":\"o-2\",\"amount\":1,\"customer\":{\"name\":\"Bob\"}}");
 
@@ -203,12 +204,14 @@ class InboundTest {
         List<Message> dead = LocalStackSupport.drain(dlq, 1);
         assertThat(dead).hasSize(1);
         Message message = dead.get(0);
-        assertThat(message.body()).isEqualTo("this is not json");
+        assertThat(message.body()).isEqualTo("{\"secret\": hunter2}");
         assertThat(message.messageAttributes().get("x-keep").stringValue()).isEqualTo("me");
         assertThat(message.messageAttributes()
                         .get(SqsProcessConsumer.DLQ_REASON)
                         .stringValue())
-                .contains("not valid JSON");
+                .contains("not valid JSON")
+                .contains("JsonParseException at line 1, column 12")
+                .doesNotContain("hunter2");
         assertThat(message.messageAttributes()
                         .get(SqsProcessConsumer.DLQ_SUBSCRIPTION)
                         .stringValue())
@@ -403,5 +406,15 @@ class InboundTest {
                 Duration.ofSeconds(5));
 
         assertThatThrownBy(missing::start).hasMessageContaining("Queue 'no-such-queue-at-all' does not exist");
+    }
+
+    /** Proves the test can fail: Jackson itself quotes the unquoted token in its message. */
+    private static void assertParserWouldQuote(String body) {
+        try {
+            new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
+            throw new AssertionError("expected invalid JSON: " + body);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            assertThat(e.getOriginalMessage()).contains("hunter2");
+        }
     }
 }

@@ -179,6 +179,8 @@ with the validation errors and tries again, at most `retries` times (default 2);
 task fails with `LlmOutputValidationException`, so the engine retries the job and finally raises an
 incident.
 
+A JSON error in the answer (or in tool arguments) is reported to the model, the log and the incident as the exception class plus line and column only, never the answer text.
+
 ### `llm-agent`
 
 ```xml

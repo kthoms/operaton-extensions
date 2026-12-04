@@ -410,10 +410,8 @@ public final class SqsProcessConsumer implements AutoCloseable {
                 try {
                     root = Values.MAPPER.readTree(body);
                 } catch (JsonProcessingException e) {
-                    throw new MappingException(
-                            "message %s: the body is not JSON, so it is no SNS notification: %s"
-                                    .formatted(message.messageId(), e.getOriginalMessage()),
-                            e);
+                    throw new MappingException("message %s: the body is not JSON, so it is no SNS notification: %s"
+                            .formatted(message.messageId(), Values.describeJsonError(e)));
                 }
                 snsEnvelope = SnsEnvelope.parse(root);
                 body = snsEnvelope.message();

@@ -27,6 +27,7 @@
     <module>custom-batch</module>
     <module>history-opensearch</module>
     <module>scenario-testing</module>
+    <module>correlation-inbox</module>
     <!-- extensions:end -->
   </modules>
 </project>
