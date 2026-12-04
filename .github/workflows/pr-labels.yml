@@ -8,7 +8,7 @@
 # the cause is outside the workflow file). Pull requests from forks and from Dependabot get a
 # read-only token under pull_request and are skipped: Dependabot sets its labels in
 # .github/dependabot.yml.
-name: Label PR
+name: Apply PR labels
 
 on:
   pull_request:
