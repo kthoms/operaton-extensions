@@ -218,13 +218,17 @@ class InboundTest {
         String dlq = RabbitBroker.queue("poison-dlq");
         start(startOrders("poison", queue).deadLetterRoutingKey(dlq).build());
 
-        RabbitBroker.publishToQueue(queue, "this is not json");
+        assertParserWouldQuote("{\"secret\": hunter2}");
+        RabbitBroker.publishToQueue(queue, "{\"secret\": hunter2}");
         RabbitBroker.publishToQueue(queue, "{\"amount\":1}");
         RabbitBroker.publish("", queue, "{\"orderId\":\"after\",\"amount\":2,\"customer\":{\"name\":\"bob\"}}", null);
 
         List<Received> dead = RabbitBroker.read(dlq, Duration.ofSeconds(5));
-        assertThat(dead).extracting(Received::body).containsExactly("this is not json", "{\"amount\":1}");
-        assertThat(dead.get(0).header(AmqpProcessConsumer.DLT_REASON)).contains("not valid JSON");
+        assertThat(dead).extracting(Received::body).containsExactly("{\"secret\": hunter2}", "{\"amount\":1}");
+        assertThat(dead.get(0).header(AmqpProcessConsumer.DLT_REASON))
+                .contains("not valid JSON")
+                .contains("JsonParseException at line 1, column 12")
+                .doesNotContain("hunter2");
         assertThat(dead.get(1).header(AmqpProcessConsumer.DLT_REASON)).contains("yields no value");
         // the stream goes on after poison messages
         await().atMost(Duration.ofSeconds(10))
@@ -347,5 +351,15 @@ class InboundTest {
                                     .count())
                             .isPositive();
                 });
+    }
+
+    /** Proves the test can fail: Jackson itself quotes the unquoted token in its message. */
+    private static void assertParserWouldQuote(String body) {
+        try {
+            new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
+            throw new AssertionError("expected invalid JSON: " + body);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            assertThat(e.getOriginalMessage()).contains("hunter2");
+        }
     }
 }

@@ -1,0 +1,15 @@
+# Ported from https://github.com/camunda-community-hub/camunda-platform-7-graphql (Apache-2.0)
+
+"An executable process definition."
+type ProcessDefinition {
+    id: ID!
+    key: String!
+    name: String
+    description: String
+    version: Int!
+    versionTag: String
+    deploymentId: String
+    resourceName: String
+    tenantId: String
+    suspended: Boolean!
+}

@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_loan" targetNamespace="http://operaton.org/extensions/graphql-api-example">
+  <bpmn:message id="Message_documents" name="documents-received"/>
+  <bpmn:process id="loan-application" name="Loan application" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="application-received" name="Application received">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:intermediateCatchEvent id="documents-received" name="Documents received">
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_documents"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="review-application" name="Review application" operaton:candidateGroups="underwriters">
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="approved-gateway" name="Approved?" default="f5">
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="loan-approved" name="Loan approved">
+      <bpmn:incoming>f4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="loan-rejected" name="Loan rejected">
+      <bpmn:incoming>f5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="application-received" targetRef="documents-received"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="documents-received" targetRef="review-application"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="review-application" targetRef="approved-gateway"/>
+    <bpmn:sequenceFlow id="f4" name="Yes" sourceRef="approved-gateway" targetRef="loan-approved">
+      <bpmn:conditionExpression>${approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f5" name="No" sourceRef="approved-gateway" targetRef="loan-rejected"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="loan-application">
+      <bpmndi:BPMNShape id="S_start" bpmnElement="application-received">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="132" y="145" width="76" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_docs" bpmnElement="documents-received">
+        <dc:Bounds x="252" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="231" y="145" width="78" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_review" bpmnElement="review-application">
+        <dc:Bounds x="340" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_gw" bpmnElement="approved-gateway" isMarkerVisible="true">
+        <dc:Bounds x="495" y="95" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="498" y="65" width="45" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_ok" bpmnElement="loan-approved">
+        <dc:Bounds x="612" y="62" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="593" y="105" width="75" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_no" bpmnElement="loan-rejected">
+        <dc:Bounds x="612" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="595" y="185" width="70" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_f1" bpmnElement="f1">
+        <di:waypoint x="188" y="120"/><di:waypoint x="252" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f2" bpmnElement="f2">
+        <di:waypoint x="288" y="120"/><di:waypoint x="340" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f3" bpmnElement="f3">
+        <di:waypoint x="440" y="120"/><di:waypoint x="495" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f4" bpmnElement="f4">
+        <di:waypoint x="520" y="95"/><di:waypoint x="520" y="80"/><di:waypoint x="612" y="80"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="550" y="62" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f5" bpmnElement="f5">
+        <di:waypoint x="520" y="145"/><di:waypoint x="520" y="160"/><di:waypoint x="612" y="160"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="550" y="142" width="15" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -44,7 +44,9 @@ the rules.
    work is removed from `compatibility` (never claimed). Clients: unit tests plus integration
    tests against `operaton/operaton:<pin>`.
 8. **Example.** A near-real-world scenario in `example/` (BPMN, compose.yaml, Testcontainers IT
-   running the process end to end), per `docs/conventions/examples.md`.
+   running the process end to end), per `docs/conventions/examples.md`. Render the BPMN to a PNG
+   next to the `.bpmn` file with `tools/render-bpmn.sh <extension>` and embed it in the example
+   README under "Process model".
 9. **Document.** README with the seven required sections; more under `docs/` when needed.
    `.github/scripts/check-structure.sh <kinds>/<name>` must pass.
 10. **Catalog.** Run `tools/generate-catalog.py` (the catalog tables are generated from `extension.yml`) and remove the idea from `docs/backlog.md`.

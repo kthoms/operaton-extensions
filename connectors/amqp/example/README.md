@@ -8,7 +8,11 @@ A payment process driven by RabbitMQ: a `payment.requested` message starts it, a
 - the `amqp-publish` connector publishing after commit with publisher confirms, process headers and the propagated trace context (`payment-process.bpmn`);
 - a poison message (not JSON) going to the dead-letter queue `payment-requested.dlq`.
 
-Process model: `src/main/resources/bpmn/payment-process.bpmn` (start, approve payment, gateway, book payment, publish event, two end events); open it in bpmn.io or Cockpit to see it.
+## Process model
+
+![Payment process](src/main/resources/bpmn/payment-process.png)
+
+`src/main/resources/bpmn/payment-process.bpmn` (open it in bpmn.io or Cockpit): Payment requested, Approve payment (group `approvers`), gateway "Payment approved?", then Book payment, Publish payment-completed and Payment completed, or Publish payment-rejected and Payment rejected.
 
 ## Prerequisites
 

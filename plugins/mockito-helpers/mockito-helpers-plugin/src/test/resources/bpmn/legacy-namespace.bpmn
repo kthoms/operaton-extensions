@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:camunda="http://camunda.org/schema/1.0/bpmn"
+             targetNamespace="http://operaton.org/extensions/mockito-helpers/test">
+  <process id="legacy" isExecutable="true" camunda:historyTimeToLive="1">
+    <startEvent id="start" />
+    <sequenceFlow id="f1" sourceRef="start" targetRef="legacyTask" />
+    <serviceTask id="legacyTask" camunda:delegateExpression="${legacyDelegate}">
+      <extensionElements>
+        <camunda:executionListener event="end" delegateExpression="${legacyListener}" />
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="legacyTask" targetRef="end" />
+    <endEvent id="end" />
+  </process>
+</definitions>

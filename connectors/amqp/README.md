@@ -117,7 +117,7 @@ Topology: the queue must exist (checked at start) unless `declare-queue` is set 
 
 Failure handling:
 
-- A message that is not valid UTF-8 or JSON where a path needs it, or lacks a required value, is **poison**.
+- A message that is not valid UTF-8 or JSON where a path needs it, or lacks a required value, is **poison**. A JSON parse error names only the exception class and the line and column (for example `JsonParseException at line 1, column 14`), never the text of the payload, which may hold secrets.
 - An **engine failure** (no process waits for the message, the process throws, optimistic locking) leaves the message unacknowledged and is retried in place with exponential back-off (`initial-backoff` x `backoff-multiplier`, up to `max-backoff`), in order, up to `max-attempts` (default 5); then it is poison. A shutdown requeues a message that is waiting for a retry.
 - **Poison** with `on-poison: dead-letter` (default): a copy with `x-dlt-reason`, `x-dlt-subscription`, `x-dlt-original-queue`, `x-dlt-original-exchange` and `x-dlt-original-routing-key` headers is published (confirmed) to `dead-letter-exchange` (default: the default exchange) with `dead-letter-routing-key` (default `<queue>.dlq`, declared with the queue when `declare-queue` is set), then the original is acknowledged. If that publish fails the original is requeued. With `on-poison: reject` the message is rejected without requeue, and the broker dead-letters it when the queue has an `x-dead-letter-exchange` (queue argument or policy) and drops it otherwise.
 - **Shutdown** cancels the consumers, finishes the messages in progress and acknowledges them, requeues prefetched ones, closes the channels.

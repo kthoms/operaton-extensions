@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    job-execution:
+      # look for due jobs every half second, so that a retry is not delayed by the executor's idle backoff
+      wait-time-in-millis: 500
+      max-wait: 1000
+    filter:
+      create: All tasks
+  extensions:
+    plugin:
+      correlation-inbox:
+        initial-delay: PT2S
+        backoff-multiplier: 2.0
+        max-delay: PT1M
+        max-attempts: 30

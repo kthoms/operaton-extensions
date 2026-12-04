@@ -68,7 +68,7 @@ public final class ProcessVariableTool implements LlmTool {
             }
             name = nameNode.asText();
         } catch (JsonProcessingException e) {
-            throw new ToolRefusedException("The arguments are not a JSON object: " + e.getOriginalMessage());
+            throw new ToolRefusedException("The arguments are not a JSON object: " + Values.describeJsonError(e));
         }
         if (!allowed.contains(name)) {
             throw new ToolRefusedException("Variable '" + name + "' may not be read. Readable variables: " + allowed);

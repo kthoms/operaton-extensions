@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+             targetNamespace="http://operaton.org/extensions/mockito-helpers/test">
+  <message id="wakeUp" name="wake" />
+  <process id="message-waiter" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start" />
+    <sequenceFlow id="f1" sourceRef="start" targetRef="waitForWake" />
+    <intermediateCatchEvent id="waitForWake">
+      <messageEventDefinition messageRef="wakeUp" />
+    </intermediateCatchEvent>
+    <sequenceFlow id="f2" sourceRef="waitForWake" targetRef="end" />
+    <endEvent id="end" />
+  </process>
+</definitions>

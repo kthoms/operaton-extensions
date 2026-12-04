@@ -9,7 +9,11 @@ An order process driven by SQS and SNS: an `order-placed` message on an SQS queu
 - SNS to SQS fan-out: the notification queue has raw message delivery, the audit queue receives the SNS envelope (`localstack/init-aws.sh`);
 - a message that is not an order going to the dead-letter queue `order-placed-dlq` with `x-dlq-*` attributes, while the queue's redrive policy bounds the retries of messages that fail in the engine.
 
-Process model: `src/main/resources/bpmn/order-process.bpmn` (start, charge payment, gateway, publish event, two end events); open it in bpmn.io or Cockpit to see it.
+## Process model
+
+![Order process](src/main/resources/bpmn/order-process.png)
+
+`src/main/resources/bpmn/order-process.bpmn` (open it in bpmn.io or Cockpit): Order placed, Charge payment, gateway "Payment approved?", then Publish order-confirmed event and Order confirmed, or Publish order-rejected event and Order rejected.
 
 ## Prerequisites
 

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_customer-notification" targetNamespace="http://operaton.org/examples/scenario-testing">
+  <bpmn:process id="customer-notification" name="Customer notification" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="notificationRequested" name="Notification requested">
+      <bpmn:outgoing>n1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="sendConfirmation" name="Send confirmation email" operaton:type="external" operaton:topic="send-confirmation-email">
+      <bpmn:incoming>n1</bpmn:incoming>
+      <bpmn:outgoing>n2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="customerNotified" name="Customer notified">
+      <bpmn:incoming>n2</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="n1" sourceRef="notificationRequested" targetRef="sendConfirmation"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="n2" sourceRef="sendConfirmation" targetRef="customerNotified"></bpmn:sequenceFlow>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="customer-notification">
+      <bpmndi:BPMNShape id="notificationRequested_di" bpmnElement="notificationRequested">
+        <dc:Bounds x="154" y="82" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="132" y="122" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sendConfirmation_di" bpmnElement="sendConfirmation">
+        <dc:Bounds x="240" y="60" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="customerNotified_di" bpmnElement="customerNotified">
+        <dc:Bounds x="422" y="82" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="400" y="122" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="n1_di" bpmnElement="n1">
+        <di:waypoint x="190" y="100" />
+        <di:waypoint x="240" y="100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="n2_di" bpmnElement="n2">
+        <di:waypoint x="340" y="100" />
+        <di:waypoint x="422" y="100" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,2 @@
+io.github.kthoms.operaton.connector.jms.connector.JmsSendConnectorProvider
+io.github.kthoms.operaton.connector.jms.connector.JmsRequestConnectorProvider
