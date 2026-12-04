@@ -126,7 +126,7 @@ Ids (`spreadsheetId`, `fileId`, `folderId`, `parentId`) accept letters, digits, 
 | Operation | Parameters |
 |---|---|
 | `sheets.read` | `spreadsheetId`, `range` (A1 notation, for example `Sheet1!A1:D100`); `header` (default `false`; `true` treats row 1 as the header and returns `rows` as maps); `valueRenderOption` (`FORMATTED_VALUE`, `UNFORMATTED_VALUE`, `FORMULA`) |
-| `sheets.append` | `spreadsheetId`, `range`, `values`; for maps: `columns` or `header`; `valueInputOption` (`USER_ENTERED` default, `RAW`; see the warning below); `insertDataOption` (`INSERT_ROWS` default, `OVERWRITE`) |
+| `sheets.append` | `spreadsheetId`, `range`, `values`; for maps: `columns` or `header`; `valueInputOption` (`RAW` default, `USER_ENTERED`; see the note below); `insertDataOption` (`INSERT_ROWS` default, `OVERWRITE`) |
 | `sheets.update` | `spreadsheetId`, `range`, `values`, `columns`/`header`, `valueInputOption` |
 | `drive.upload` | `name`, `content` (a file variable, `byte[]`, `ByteBuffer`, `InputStream` or text, UTF-8), `parentId` (folder; default the service account's own Drive root), `mimeType` (default `application/octet-stream` for bytes, files and streams, `text/plain` for text; a text default is sent with `charset=UTF-8` on the content part, the Drive file gets the bare type), `description` |
 | `drive.download` | `fileId`; `exportMimeType` to export a Google Doc, Sheet or Slide (for example `application/pdf`) |
@@ -137,7 +137,7 @@ Ids (`spreadsheetId`, `fileId`, `folderId`, `parentId`) accept letters, digits, 
 
 `values` for `sheets.append` and `sheets.update` is a list of rows (each a list of cells), a list of maps, a single map, or a JSON text of one of those (a process variable holding JSON text works). Cells are text, numbers, booleans or dates (ISO-8601 text); `null` becomes an empty cell. For maps the column order comes from `columns` (list or comma-separated) or, with `header=true`, from row 1 of the sheet named in `range` (read before writing); a key that is not a column fails the call, a missing key is an empty cell. One call writes at most 500,000 cells; more fails the call.
 
-**Warning, formulas:** with the default `valueInputOption=USER_ENTERED` Sheets interprets what it is given as if typed: a text starting with `=` (also `+`, `-`, `@` in some locales) becomes a formula, for example `=IMPORTDATA(...)` or `=HYPERLINK(...)`, which can send other cells to a third party. Never write text from users or external systems with `USER_ENTERED`: set `valueInputOption=RAW`, which stores the text as given.
+**Formulas and `valueInputOption`:** the default is `RAW`: Sheets stores the text as given, so a process value such as `=HYPERLINK(...)` stays text, and numbers and booleans keep their type. `USER_ENTERED` is an explicit opt-in per task: Sheets then interprets what it is given as if typed, so dates are parsed and a text starting with `=` (also `+`, `-`, `@` in some locales) becomes a formula, for example `=IMPORTDATA(...)`, which can send other cells to a third party. Set `USER_ENTERED` only for values you build yourself, never for text from users or external systems.
 
 ### Results
 

@@ -17,7 +17,7 @@ Built the new `google-workspace` connector end to end: scaffold from the templat
 ## Pending Tasks
 
 - Checkpoint commit, push, PR to `develop` and ship (review and docs steps are done; commit not made).
-- Decision needed from the user: the default `valueInputOption` for Sheets writes is still `USER_ENTERED`, so a cell value starting with `=`, `+`, `-` or `@` is evaluated as a formula. The connector logs a formula-injection warning, but the default is unchanged until the user decides whether it becomes `RAW`.
+- Decision taken (user): the default `valueInputOption` for `sheets.append` and `sheets.update` is `RAW`; `USER_ENTERED` is an explicit per-task opt-in. Implemented in the working tree (code, tests, README, design decisions); not committed.
 - Release is the user's decision (never from this flow).
 
 ## Key Decisions
@@ -32,7 +32,7 @@ Built the new `google-workspace` connector end to end: scaffold from the templat
 | `drive.list` wraps the caller's `query` as `<folder> and (<query>)` and rejects a query that is not self-contained (unterminated single-quoted string, unbalanced or early-closing parentheses, a double quote outside a string) before any request | A query like `x') or (trashed = true or trashed = false` would otherwise list every file the service account can see | Accept a raw query; escape it (would break legitimate clauses) | `RegressionFindingsTest`: rejected variants send zero requests; valid clauses are sent wrapped |
 | `token_uri` (key file and override) must be an absolute https URI (http only for localhost/127.0.0.1/[::1]) and is validated at engine start | An http URI would send the signed assertion in clear text; a malformed one used to fail only at the first call | Trust the file | `theKeysTokenUriIsValidatedAtStartup`, `theTokenUriOverrideFollowsTheSameRule` |
 | `drive.share` guard against public edit access (anyone-with-link or anyone writer) | A process variable must not make a file publicly editable by accident | Allow any permission type | Guard tests; explicit opt-in documented |
-| Formula-injection warning on Sheets writes; default `valueInputOption` still `USER_ENTERED`; the example writes `RAW` | Changing the default is a behaviour decision for the user | Switch to `RAW` now | README warning and example; decision pending (see Pending Tasks) |
+| Default `valueInputOption` is `RAW` for Sheets writes; `USER_ENTERED` is opt-in | Process data must not be able to inject formulas; user decision (option A) | Keep `USER_ENTERED` and warn | `SheetsOperationsTest`: default sends RAW on append and update, explicit `USER_ENTERED` is sent as given, unknown values rejected |
 
 ## Files Changed
 

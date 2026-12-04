@@ -78,7 +78,7 @@ final class SheetsOperations {
         String range = p.required("range");
         List<List<Object>> rows = rows(p, range, spreadsheetId);
         Map<String, String> query = new LinkedHashMap<>();
-        query.put("valueInputOption", choice(p, "valueInputOption", VALUE_INPUT, "USER_ENTERED"));
+        query.put("valueInputOption", choice(p, "valueInputOption", VALUE_INPUT, "RAW"));
         query.put("insertDataOption", choice(p, "insertDataOption", INSERT_DATA, "INSERT_ROWS"));
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("majorDimension", "ROWS");
@@ -103,7 +103,7 @@ final class SheetsOperations {
         String range = p.required("range");
         List<List<Object>> rows = rows(p, range, spreadsheetId);
         Map<String, String> query = new LinkedHashMap<>();
-        query.put("valueInputOption", choice(p, "valueInputOption", VALUE_INPUT, "USER_ENTERED"));
+        query.put("valueInputOption", choice(p, "valueInputOption", VALUE_INPUT, "RAW"));
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("range", range);
         payload.put("majorDimension", "ROWS");

@@ -189,14 +189,14 @@ class SheetsOperationsTest {
                 .containsEntry("updatedRows", 1L)
                 .containsEntry("updatedCells", 4L);
         wm.verify(postRequestedFor(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/Sheet1!A1:append"))
-                .withQueryParam("valueInputOption", equalTo("USER_ENTERED"))
+                .withQueryParam("valueInputOption", equalTo("RAW"))
                 .withQueryParam("insertDataOption", equalTo("INSERT_ROWS"))
                 .withRequestBody(equalToJson(
                         "{\"majorDimension\":\"ROWS\",\"values\":[[\"Hinge\",2.5,true,\"2026-03-01\",\"\"]]}")));
     }
 
     @Test
-    void appendAcceptsJsonTextAndRawInputOption() {
+    void appendAcceptsJsonTextAndAnExplicitUserEnteredInputOption() {
         wm.stubFor(post(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/Sheet1!A1:append"))
                 .willReturn(aResponse().withBody("{\"updates\":{\"updatedRows\":2}}")));
 
@@ -211,14 +211,14 @@ class SheetsOperationsTest {
                         "values",
                         "[[\"=1+1\"],[\"b\"]]",
                         "valueInputOption",
-                        "RAW",
+                        "USER_ENTERED",
                         "insertDataOption",
                         "OVERWRITE"),
                 true);
 
         assertThat(result).containsEntry("updatedRows", 2L).containsEntry("tableRange", null);
         wm.verify(postRequestedFor(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/Sheet1!A1:append"))
-                .withQueryParam("valueInputOption", equalTo("RAW"))
+                .withQueryParam("valueInputOption", equalTo("USER_ENTERED"))
                 .withQueryParam("insertDataOption", equalTo("OVERWRITE"))
                 .withRequestBody(equalToJson("{\"values\":[[\"=1+1\"],[\"b\"]]}", false, true)));
     }
@@ -374,14 +374,51 @@ class SheetsOperationsTest {
                         "values",
                         List.of(List.of(1, 2), List.of(3, 4)),
                         "valueInputOption",
-                        "RAW"),
+                        "USER_ENTERED"),
                 true);
 
         assertThat(result).containsEntry("updatedRange", "Sheet1!B2:C3").containsEntry("updatedCells", 4L);
         wm.verify(putRequestedFor(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/Sheet1!B2:C3"))
-                .withQueryParam("valueInputOption", equalTo("RAW"))
+                .withQueryParam("valueInputOption", equalTo("USER_ENTERED"))
                 .withRequestBody(equalToJson(
                         "{\"range\":\"Sheet1!B2:C3\",\"majorDimension\":\"ROWS\",\"values\":[[1,2],[3,4]]}")));
+    }
+
+    @Test
+    void updateDefaultsToRawAndRejectsUnknownInputOptions() {
+        wm.stubFor(put(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/Sheet1!B2"))
+                .willReturn(aResponse().withBody("{\"updatedRange\":\"Sheet1!B2\",\"updatedCells\":1}")));
+
+        client.execute(
+                Fixture.params(
+                        "operation",
+                        "sheets.update",
+                        "spreadsheetId",
+                        "SHEET1",
+                        "range",
+                        "Sheet1!B2",
+                        "values",
+                        List.of(List.of("=1+1"))),
+                true);
+
+        wm.verify(putRequestedFor(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/Sheet1!B2"))
+                .withQueryParam("valueInputOption", equalTo("RAW")));
+        for (String operation : new String[] {"sheets.append", "sheets.update"}) {
+            assertThatThrownBy(() -> client.execute(
+                            Fixture.params(
+                                    "operation",
+                                    operation,
+                                    "spreadsheetId",
+                                    "SHEET1",
+                                    "range",
+                                    "Sheet1!B2",
+                                    "values",
+                                    List.of(List.of("a")),
+                                    "valueInputOption",
+                                    "user_entered"),
+                            true))
+                    .hasMessageContaining("parameter 'valueInputOption' must be one of");
+        }
     }
 
     @Test

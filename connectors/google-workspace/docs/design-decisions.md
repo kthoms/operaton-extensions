@@ -28,7 +28,7 @@ A BPMN error without a catching boundary event ends the execution silently, whic
 
 ## Guesses
 
-- Sheets values are written with `USER_ENTERED` by default (as typing into the sheet: dates and formulas are interpreted); `RAW` is available. A text from users or external systems that starts with `=` is then evaluated as a formula; the README warns, and the example writes form data `RAW`.
+- Sheets values are written with `RAW` by default (decided by the user): process text such as `=HYPERLINK(...)` stays text, so process data cannot inject formulas. `USER_ENTERED` (dates parsed, formulas evaluated) is an explicit opt-in per task; the README explains the risk. The example keeps its explicit `RAW`.
 - `drive.list` wraps `query` in parentheses and rejects an unbalanced or unterminated one; `drive.share` with `type=anyone` accepts only read-only roles unless the account sets `allow-public-edit-share`.
 - The effective token URI (key or override) is validated at startup (https, http only for loopback); a token answer without a positive `expires_in` fails the call; a Gmail scope without `subject` fails at startup (a service account sends mail only as an impersonated user).
 - A `null` cell is written as an empty string (Sheets would skip a JSON `null` and keep the old value on update).

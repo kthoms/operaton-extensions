@@ -36,7 +36,7 @@ Google is played by WireMock on http://localhost:8089; the requests it received 
 
 Start an onboarding from code, for example a controller or a test: `OnboardingService.onboard("Ada Lovelace", "ada@example.com", "Engineering", "2026-03-02")`.
 
-The roster row is written with `valueInputOption=RAW`: the values come from a form, and the default `USER_ENTERED` would evaluate a text starting with `=` as a formula.
+The roster row is written with the default `valueInputOption=RAW` (set explicitly in the BPMN): the values come from a form, and `USER_ENTERED` would evaluate a text starting with `=` as a formula.
 
 1. Happy path: the row `Ada Lovelace, ada@example.com, Engineering, 2026-03-02` is appended to `Roster`, the folder `Onboarding Ada Lovelace` is created below the root folder, the letter is uploaded into it and the folder is shared read-only with `ada@example.com` (Google sends the notification). The ids and links are process variables (`folderId`, `folderLink`, `letterFileId`, `permissionId`).
 2. Roster missing: Google answers 404, the BPMN error `GOOGLE_NOT_FOUND` ends the process in "Roster sheet missing" before Drive is touched.
