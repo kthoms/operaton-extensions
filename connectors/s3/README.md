@@ -58,7 +58,7 @@ All operations take the optional parameters `store` (name of a configured store;
 | Connector id | Parameters | Response parameters |
 |---|---|---|
 | `s3-put` | `key`*, `content`* (file variable, `byte[]`, `String`, `InputStream`), `contentType`, `metadata` (map) | `bucket`, `key`, `etag`, `versionId` |
-| `s3-get` | `key`*, `versionId`, `maxSize` (bytes) | `download`, `bucket`, `key`, `contentType`, `contentLength`, `etag`, `versionId`, `lastModified`, `metadata`, `metadataJson` |
+| `s3-get` | `key`*, `versionId`, `maxSize` (bytes, 1 to 2147483631) | `download`, `bucket`, `key`, `contentType`, `contentLength`, `etag`, `versionId`, `lastModified`, `metadata`, `metadataJson` |
 | `s3-list` | `prefix`, `maxKeys` (1-1000), `delimiter`, `continuationToken` | `keys`, `keysJson`, `objects`, `objectsJson`, `commonPrefixes`, `commonPrefixesJson`, `count`, `truncated`, `nextContinuationToken` |
 | `s3-copy` | `sourceKey`*, `targetKey`*, `sourceBucket`, `targetBucket`, `sourceVersionId`, `move` (delete the source afterwards), `contentType`, `metadata` (both replace the source's) | `sourceBucket`, `sourceKey`, `bucket`, `key`, `etag`, `versionId`, `moved` |
 | `s3-delete` | `key`*, `versionId` (deleting a missing key succeeds, as in S3) | `bucket`, `key`, `versionId`, `deleteMarker` |
@@ -115,7 +115,7 @@ Stores are configured by name; a call selects one with `store`. Properties of th
 | `stores.<name>.path-style-access` | `true` with an endpoint, else `false` | Path-style addressing (MinIO and most others need it) |
 | `stores.<name>.access-key`, `secret-key`, `session-token` | none | Static credentials (set `access-key` and `secret-key` together) |
 | `stores.<name>.profile` | none | Named profile of the shared AWS config/credentials files (not together with `access-key`) |
-| `stores.<name>.max-download-bytes` | `10485760` | `s3-get` fails above this size; a call may pass `maxSize` |
+| `stores.<name>.max-download-bytes` | `10485760` | `s3-get` fails above this size; a call may pass `maxSize`. Both must be between 1 and 2147483631 (`Integer.MAX_VALUE - 16`, downloads are held in memory); a larger value is rejected, never silently truncated |
 | `stores.<name>.presign-expiry` | `PT15M` | Default lifetime of presigned URLs (max 7 days) |
 | `stores.<name>.connect-timeout` | `PT10S` | HTTP connect timeout |
 | `stores.<name>.socket-timeout` | `PT60S` | HTTP read timeout |

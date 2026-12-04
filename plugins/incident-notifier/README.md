@@ -31,7 +31,7 @@ Plain engine:
 </dependency>
 ```
 
-Register the plugin (properties are strings in `bpm-platform.xml`):
+Register the plugin (the engine converts a plugin property of `bpm-platform.xml` to `int`, `long`, `float` or `boolean` where the setter has that type and otherwise passes the text on, so every setting works there; the header map has the text property `webhookHeadersLines`; property texts are read as written, not trimmed, and `${name}` is resolved against the JVM's system properties, an undefined name becoming the empty string, as checked in the engine sources of 2.0, 2.1 and 2.2):
 
 ```xml
 <plugin>
@@ -126,7 +126,7 @@ Plugin property (Java / `bpm-platform.xml`) and Spring Boot property (prefix `op
 | `mailSsl` | `email.ssl` | `false` | Implicit TLS (SMTPS). |
 | `mailTimeoutMillis` | `email.timeout` | 10 s | Connect/read/write timeout. |
 | `webhookUrl` | `webhook.url` | none | Generic webhook; enables the channel. |
-| `webhookHeaders` (Map) | `webhook.headers.<name>` | none | Extra headers, e.g. `Authorization` (Java/Spring only). |
+| `webhookHeaders` (Map; `webhookHeadersLines` in `bpm-platform.xml`: one `Name=value` per line, blank and `#` lines ignored) | `webhook.headers.<name>` | none | Extra headers, e.g. `Authorization`. |
 | `webhookTimeoutMillis` | `webhook.timeout` | 10 s | Timeout of all webhook channels (Spring Boot: `webhook.timeout`). |
 | `slackWebhookUrl` | `slack.url` | none | Slack incoming webhook. |
 | `teamsWebhookUrl` | `teams.url` | none | Teams webhook. |
@@ -163,7 +163,7 @@ Tests: unit tests (renderer, JSON, dispatcher, configuration validation), embedd
 - Throttle key is the process definition key (all versions together). Windows, buffers and the sender queue are bounded; overflow is counted as dropped and mentioned in the digest.
 - The engine has no shutdown hook for plugins: close the plugin (the starter registers it as a bean `close()`), otherwise the daemon threads end with the JVM and buffered digests are lost.
 - JSON is written by a small internal writer so the artifact has no JSON library dependency (the starter works with Jackson 2 and 3 alike).
-- Guesses: Teams uses the Adaptive Card message format of Workflows webhooks (the retired Office 365 connector cards are not produced); mail is plain text; default STARTTLS is opportunistic, set `mailStartTlsRequired` to enforce it; webhook headers can only be set from Java/Spring, not from `bpm-platform.xml`.
+- Guesses: Teams uses the Adaptive Card message format of Workflows webhooks (the retired Office 365 connector cards are not produced); mail is plain text; default STARTTLS is opportunistic, set `mailStartTlsRequired` to enforce it; webhook headers are set from `bpm-platform.xml` with `webhookHeadersLines`.
 - Known limitations: no retry of failed deliveries, no persistence of pending digests, one plugin instance per engine, the starter is built against the parent's Spring Boot version and only the artifact module is verified on each Operaton minor.
 
 ### Sources and attribution

@@ -256,6 +256,14 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
         this.customHeaders = customHeaders == null ? Map.of() : Map.copyOf(customHeaders);
     }
 
+    /**
+     * {@link #setCustomHeaders} for {@code bpm-platform.xml}, which can only pass text (the engine converts only int,
+     * long, float and boolean properties): one {@code Name=value} per line.
+     */
+    public void setCustomHeadersLines(String lines) {
+        setCustomHeaders(PropertyText.lines("customHeadersLines", lines));
+    }
+
     /** {@code unsupported} (default) or {@code oauth-password}; see {@link ScimPasswordCheck}. */
     public void setPasswordCheck(String passwordCheck) {
         this.passwordCheck = passwordCheck;

@@ -130,10 +130,12 @@ Plugin property (Java / `bpm-platform.xml`) and Spring Boot property (prefix `op
 | `maxPageSize` | `max-page-size` | `1000` | Largest `maxResults` and largest nested list; must be at least the default, else the engine refuses to start. |
 | `maxQueryDepth` | `max-query-depth` | `15` | Deepest selection nesting; deeper operations are rejected before they run. Raise it if a client sends deeper operations. |
 | `maxQueryComplexity` | `max-query-complexity` | `5000` | Highest estimated cost of an operation (see Concepts). |
-| `allowedObjectTypes` | `allowed-object-types` | empty | Class names an OBJECT variable may be set with; empty rejects OBJECT input. |
+| `allowedObjectTypes` (`allowedObjectTypesCsv` in `bpm-platform.xml`) | `allowed-object-types` | empty | Class names an OBJECT variable may be set with; empty rejects OBJECT input. |
 | `allowWithoutAuthorization` | `allow-without-authorization` | `false` | Start although the engine has authorization disabled. |
 | | `authentication.basic.enabled` | `true` | HTTP Basic filter, used only when Spring Security is not on the classpath. |
 | | `authentication.basic.realm` | `Operaton GraphQL` | Realm of the `WWW-Authenticate` challenge. |
+
+In `bpm-platform.xml` the engine converts a plugin property only to `int`, `long`, `float` or `boolean` and otherwise passes the text on; the set of class names therefore has the text property `allowedObjectTypesCsv`, a comma-separated list (a malformed list stops startup with a message that names the property and the element, never the value). The engine reads each `<property>` text as written, so it is not trimmed (`<property name="maxAttempts"> 5 </property>` fails with a number format error; the text setters below strip their own elements), and it resolves `${name}` against the JVM's system properties (an undefined name becomes the empty string); this was checked in the engine sources of 2.0, 2.1 and 2.2.
 
 All other `spring.graphql.*` properties (GraphiQL, introspection, CORS, WebSocket) apply as in Spring for GraphQL; `spring.graphql.schema.introspection.enabled` defaults to `false` here. A host with its own GraphQL server registers `plugin.instrumentation()` (the depth and complexity limits) with its `GraphQL` instance.
 
