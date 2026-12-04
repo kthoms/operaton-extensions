@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**10 plugins · 10 connectors · 4 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**11 plugins · 10 connectors · 4 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -60,6 +60,7 @@ example. Status is `incubating`, `stable` or `deprecated`.
 | Extension | What it does | Operaton | Status |
 |---|---|---|---|
 | [Custom Batch Plugin](plugins/custom-batch/README.md) | Framework for custom batch operations on the Operaton engine: typed batch job handlers, a builder, progress tracking, failure handling and cleanup. | 2.0, 2.1, 2.2 | incubating |
+| [DMN from Excel](plugins/dmn-xlsx/README.md) | Converts Excel sheets into DMN decision tables, at deployment time in the engine or standalone. | 2.0, 2.1, 2.2 | incubating |
 | [History Kafka Plugin](plugins/history-kafka/README.md) | Publishes Operaton history events to Apache Kafka after the engine transaction commits. | 2.0, 2.1, 2.2 | incubating |
 | [History OpenSearch Plugin](plugins/history-opensearch/README.md) | Indexes Operaton history as current-state documents into OpenSearch after the engine transaction commits. | 2.0, 2.1, 2.2 | incubating |
 | [Identity SCIM Plugin](plugins/identity-scim/README.md) | Resolves Operaton users, groups and group membership from a SCIM 2.0 server (Microsoft Entra ID, Okta, Keycloak and others) as a read-only identity provider. | 2.0, 2.1, 2.2 | incubating |

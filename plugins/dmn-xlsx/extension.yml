@@ -1,0 +1,8 @@
+kind: plugin
+name: dmn-xlsx
+title: DMN from Excel
+description: Converts Excel sheets into DMN decision tables, at deployment time in the engine or standalone.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
