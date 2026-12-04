@@ -439,8 +439,15 @@ class ExternalTaskTest {
         appender.start();
         logger.addAppender(appender);
         try {
-            ProcessInstance first = startProcess("slow", Map.of("x", 1));
-            ProcessInstance second = startProcess("slow", Map.of("x", 2));
+            // both instances in ONE transaction: a poll sees both external tasks or none, so one fetch locks both
+            // (the route polls continuously: two separate starts could land in two polls and nothing would be skipped)
+            java.util.List<ProcessInstance> started = ((org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl)
+                            CE.engine().getProcessEngineConfiguration())
+                    .getCommandExecutorTxRequired()
+                    .execute(commandContext -> java.util.List.of(
+                            startProcess("slow", Map.of("x", 1)), startProcess("slow", Map.of("x", 2))));
+            ProcessInstance first = started.get(0);
+            ProcessInstance second = started.get(1);
 
             await().atMost(Duration.ofSeconds(15)).until(() -> ended(first) && ended(second));
 
