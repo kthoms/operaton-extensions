@@ -78,6 +78,16 @@ public class HistoryKafkaPlugin extends AbstractProcessEnginePlugin implements A
         this.producerProperties = producerProperties == null ? Map.of() : Map.copyOf(producerProperties);
     }
 
+    /**
+     * {@link #setProducerProperties} for {@code bpm-platform.xml}: one {@code key=value} per line, for example
+     * {@code <property name="producerPropertiesLines">security.protocol=SASL_SSL}, a line break, then
+     * {@code sasl.mechanism=PLAIN}. The engine converts only int, long, float and boolean properties, so the map
+     * setter cannot be reached from the XML.
+     */
+    public void setProducerPropertiesLines(String lines) {
+        setProducerProperties(PropertyText.lines("producerPropertiesLines", lines));
+    }
+
     /** One topic for all events. Without it, events go to {@code topicPrefix + category}. */
     public void setTopic(String topic) {
         this.topic = topic;
@@ -91,6 +101,31 @@ public class HistoryKafkaPlugin extends AbstractProcessEnginePlugin implements A
     /** Explicit topic per category ({@code process-instance}) or category and event ({@code process-instance.end}). */
     public void setTopicMapping(Map<String, String> topicMapping) {
         this.topicMapping = topicMapping == null ? Map.of() : Map.copyOf(topicMapping);
+    }
+
+    /** {@link #setTopicMapping} for {@code bpm-platform.xml}: one {@code key=value} per line. */
+    public void setTopicMappingLines(String lines) {
+        setTopicMapping(PropertyText.lines("topicMappingLines", lines));
+    }
+
+    /** {@link #setEventTypes} for {@code bpm-platform.xml}: a comma-separated list. */
+    public void setEventTypesCsv(String csv) {
+        setEventTypes(PropertyText.csv("eventTypesCsv", csv));
+    }
+
+    /** {@link #setFormat} for {@code bpm-platform.xml}: {@code json} or {@code cloudevents}. */
+    public void setFormatName(String name) {
+        setFormat(PropertyText.enumValue("formatName", PayloadFormat.class, name));
+    }
+
+    /** {@link #setFailurePolicy} for {@code bpm-platform.xml}: {@code fail} or {@code log-and-count}. */
+    public void setFailurePolicyName(String name) {
+        setFailurePolicy(PropertyText.enumValue("failurePolicyName", FailurePolicy.class, name));
+    }
+
+    /** {@link #setSendMode} for {@code bpm-platform.xml}: {@code async} or {@code sync}. */
+    public void setSendModeName(String name) {
+        setSendMode(PropertyText.enumValue("sendModeName", SendMode.class, name));
     }
 
     /**
