@@ -1,6 +1,6 @@
 # Labels pull requests by the paths they change (.github/labels/gh-labeler.yml) and by their
 # Conventional Commits title (.github/labels/pr-labeler.yml).
-name: Label PR
+name: Apply PR labels
 
 on:  # zizmor: ignore[dangerous-triggers] pull_request_target: only sparse-checks out the base ref's .github/labels (never PR head) with persist-credentials: false
   pull_request_target:
