@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="send-connector" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <serviceTask id="send" name="Send event">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="destination">${destination}</operaton:inputParameter>
+            <operaton:inputParameter name="destinationType">${execution.getVariable('destinationType')}</operaton:inputParameter>
+            <operaton:inputParameter name="body">${payload}</operaton:inputParameter>
+            <operaton:inputParameter name="correlationId">${execution.processBusinessKey}</operaton:inputParameter>
+            <operaton:inputParameter name="jmsType">order-event</operaton:inputParameter>
+            <operaton:inputParameter name="priority">7</operaton:inputParameter>
+            <operaton:inputParameter name="timeToLiveMs">60000</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>jms-send</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="send" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

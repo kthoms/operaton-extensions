@@ -19,7 +19,7 @@ contributor picks one, opens an issue, and moves it to the tables above with the
 | plugin | `mockito-helpers` | holunda-io c7-mockito (Apache-2.0): port |
 | plugin | `correlation-inbox` (message inbox/outbox) | idea from holunda camunda-bpm-correlate |
 | plugin | `history-archive-s3` | fresh |
-| connector | `redis`, `mongodb`, `jms`, `aws-lambda` | fresh |
+| connector | `redis`, `mongodb`, `aws-lambda` | fresh |
 | connector | `msgraph` (Outlook, SharePoint, Teams), `google-workspace` (Sheets, Drive) | fresh |
 | connector | `pdf` (templated documents), `cloudevents` | fresh |
 | connector | `vector-store` (knowledge ingestion) | cibseven `KnowledgeIngestor` (Apache-2.0) |
