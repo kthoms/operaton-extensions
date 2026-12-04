@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    # the GraphQL API runs as the calling user: the engine's authorization decides what that user sees; the
+    # plugin refuses to start without it (operaton.extensions.plugin.graphql-api.allow-without-authorization)
+    authorization:
+      enabled: true
+  extensions:
+    plugin:
+      graphql-api:
+        path: /api/graphql
+        default-page-size: 50
+        max-page-size: 500

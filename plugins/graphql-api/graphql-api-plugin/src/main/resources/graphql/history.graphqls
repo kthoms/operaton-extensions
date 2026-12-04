@@ -1,0 +1,109 @@
+# Ported from https://github.com/camunda-community-hub/camunda-platform-7-graphql (Apache-2.0)
+
+type HistoricProcessInstance {
+    id: ID!
+    businessKey: String
+    processDefinitionKey: String
+    processDefinitionId: String
+    processDefinitionName: String
+    processDefinitionVersion: Int
+    startTime: DateTime
+    endTime: DateTime
+    removalTime: DateTime
+    durationInMillis: Long
+    startUserId: String
+    startActivityId: String
+    superProcessInstanceId: String
+    rootProcessInstanceId: String
+    tenantId: String
+    "ACTIVE, SUSPENDED, COMPLETED, EXTERNALLY_TERMINATED or INTERNALLY_TERMINATED."
+    state: String
+    activityInstances: [HistoricActivityInstance!]!
+    incidents: [HistoricIncident!]!
+    variables(names: [String!]): [HistoricVariable!]!
+}
+
+type HistoricActivityInstance {
+    id: ID!
+    parentActivityInstanceId: String
+    activityId: String
+    activityName: String
+    activityType: String
+    processDefinitionKey: String
+    processDefinitionId: String
+    rootProcessInstanceId: String
+    processInstanceId: String
+    executionId: String
+    taskId: String
+    calledProcessInstanceId: String
+    assignee: String
+    startTime: DateTime
+    endTime: DateTime
+    durationInMillis: Long
+    canceled: Boolean!
+    completeScope: Boolean!
+    tenantId: String
+    removalTime: DateTime
+}
+
+type HistoricTaskInstance {
+    id: ID!
+    name: String
+    description: String
+    assignee: String
+    owner: String
+    processDefinitionKey: String
+    processDefinitionId: String
+    processInstanceId: String
+    executionId: String
+    activityInstanceId: String
+    taskDefinitionKey: String
+    startTime: DateTime
+    endTime: DateTime
+    durationInMillis: Long
+    dueDate: DateTime
+    followUpDate: DateTime
+    deleteReason: String
+    priority: Int!
+    tenantId: String
+    removalTime: DateTime
+}
+
+type HistoricIncident {
+    id: ID!
+    createTime: DateTime
+    endTime: DateTime
+    incidentType: String
+    incidentMessage: String
+    executionId: String
+    activityId: String
+    rootProcessInstanceId: String
+    processInstanceId: String
+    processDefinitionId: String
+    processDefinitionKey: String
+    causeIncidentId: String
+    rootCauseIncidentId: String
+    configuration: String
+    historyConfiguration: String
+    open: Boolean!
+    deleted: Boolean!
+    resolved: Boolean!
+    tenantId: String
+    jobDefinitionId: String
+    removalTime: DateTime
+}
+
+type HistoricVariable {
+    id: ID!
+    key: String!
+    value: String
+    valueType: VariableValueType!
+    processInstanceId: String
+    processDefinitionId: String
+    executionId: String
+    taskId: String
+    activityInstanceId: String
+    createTime: DateTime
+    removalTime: DateTime
+    tenantId: String
+}

@@ -54,6 +54,11 @@ see docs/conventions/licensing-and-attribution.md.
   Apache-2.0
   Used in: plugins/custom-batch (CustomBatchBuilder, CustomBatchJobHandler, AbstractCustomBatchJobHandler, CustomBatchConfiguration, CustomBatchPlugin, ItemCustomBatchJobHandler, internal/ConfigurationCodec), adapted to org.operaton and reworked; see plugins/custom-batch/NOTICE
 
+- camunda-community-hub/camunda-platform-7-graphql
+  https://github.com/camunda-community-hub/camunda-platform-7-graphql
+  Apache-2.0
+  Used in: plugins/graphql-api (GraphQL schema files graphql-api-plugin/src/main/resources/graphql/*.graphqls, ported; the Java code is not copied); see plugins/graphql-api/NOTICE
+
 - camunda-community-hub/camunda-platform-7-mockito
   https://github.com/camunda-community-hub/camunda-platform-7-mockito
   Apache-2.0
