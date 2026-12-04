@@ -11,6 +11,8 @@ A shop starts an order process that waits for the payment provider's confirmatio
 
 ## Process model
 
+![Order fulfilment](src/main/resources/bpmn/order-fulfilment.png)
+
 `src/main/resources/bpmn/order-fulfilment.bpmn`: Order placed, Confirm order (user task, alice), Payment received (message catch event `payment-received`), Ship order (user task, bob), Order shipped. Open it in bpmn.io or Cockpit.
 
 ## Prerequisites

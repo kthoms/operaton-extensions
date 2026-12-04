@@ -11,6 +11,8 @@ A nightly order file import: a trading partner drops `orders-YYYYMMDD.csv` on an
 
 ## Process model
 
+![Order file import](src/main/resources/bpmn/order-file-import.png)
+
 `src/main/resources/bpmn/order-file-import.bpmn`: Order file arrived (async), Import order rows (`OrderImporter`), Upload result report (`sftp-put`), Order file imported. Open it in bpmn.io or Cockpit.
 
 ## Prerequisites

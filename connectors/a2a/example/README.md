@@ -15,8 +15,19 @@ market-research process and a human expense approval as A2A skills that other ag
 By default the "remote" agent is the application itself, so no second system is needed. Set `RESEARCH_AGENT_URL` and
 `RESEARCH_AGENT_TOKEN` to delegate to a real agent.
 
-Process models: `src/main/resources/product-brief.bpmn` (start, delegate research, review, boundary error to manual
-research), `market-research.bpmn`, `expense-approval.bpmn`; open them in bpmn.io or Cockpit.
+## Process model
+
+Product brief (`src/main/resources/product-brief.bpmn`): Brief requested, Delegate research to remote agent (async, `a2a` connector) with the boundary error Agent failed or refused leading to Research manually, then Review brief (group `product`) and Brief done; Brief done manually after the manual research. Open the models in bpmn.io or Cockpit.
+
+![Product brief](src/main/resources/product-brief.png)
+
+Market research (`src/main/resources/market-research.bpmn`), exposed as the skill `research-summary`: Research requested, Summarize market, Summary ready.
+
+![Market research](src/main/resources/market-research.png)
+
+Expense approval (`src/main/resources/expense-approval.bpmn`), exposed as the skill `approve-expense`: Expense requested, Approve expense (group `managers`), Decision made.
+
+![Expense approval](src/main/resources/expense-approval.png)
 
 ## Prerequisites
 
