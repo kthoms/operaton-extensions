@@ -26,6 +26,7 @@
     <module>webhook</module>
     <module>aws-sqs-sns</module>
     <module>sftp</module>
+    <module>mongodb</module>
     <!-- extensions:end -->
   </modules>
 </project>

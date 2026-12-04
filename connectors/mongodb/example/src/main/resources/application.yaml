@@ -1,0 +1,23 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      mongodb:
+        connections:
+          # the business database; the engine's own database is configured above
+          default:
+            uri: mongodb://localhost:27017/business?authSource=admin
+            username: operaton
+            password: operaton
+            max-pool-size: 5
+            default-timeout: 10s
