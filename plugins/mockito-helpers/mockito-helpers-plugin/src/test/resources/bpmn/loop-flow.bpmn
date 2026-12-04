@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+             targetNamespace="http://operaton.org/extensions/mockito-helpers/test">
+  <process id="loop-flow" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start" />
+    <sequenceFlow id="f1" sourceRef="start" targetRef="step" />
+    <serviceTask id="step" operaton:delegateExpression="${stepDelegate}" />
+    <sequenceFlow id="f2" sourceRef="step" targetRef="finished" />
+    <exclusiveGateway id="finished" default="again" />
+    <sequenceFlow id="exit" sourceRef="finished" targetRef="end">
+      <conditionExpression>${done}</conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="again" sourceRef="finished" targetRef="step" />
+    <endEvent id="end" />
+  </process>
+</definitions>

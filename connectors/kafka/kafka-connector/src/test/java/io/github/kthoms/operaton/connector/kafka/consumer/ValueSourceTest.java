@@ -64,6 +64,20 @@ class ValueSourceTest {
     }
 
     @Test
+    void invalidJsonErrorNamesLineAndColumnButNeverThePayload() {
+        String bad = "{\"secret\": hunter2}";
+        assertParserWouldQuote(bad);
+        InboundRecord record = new InboundRecord("t", 0, 0, 0, null, bad, List.of());
+
+        assertThatThrownBy(() -> ValueSource.parse("$.a").extract(record))
+                .isInstanceOf(MappingException.class)
+                .hasNoCause()
+                .message()
+                .endsWith(": the value is not valid JSON: JsonParseException at line 1, column 12")
+                .doesNotContain("hunter2");
+    }
+
+    @Test
     void nonJsonValueFailsJsonPaths() {
         InboundRecord text = new InboundRecord("t", 0, 0, 0, null, "plain text", List.of());
 
@@ -77,6 +91,16 @@ class ValueSourceTest {
     void malformedExpressionsAreRejected() {
         for (String bad : List.of("", "foo", "header:", "$.", "$[x]", "$[1", "$a")) {
             assertThatThrownBy(() -> ValueSource.parse(bad)).as(bad).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    /** Proves the test can fail: Jackson itself quotes the unquoted token in its message. */
+    private static void assertParserWouldQuote(String body) {
+        try {
+            new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
+            throw new AssertionError("expected invalid JSON: " + body);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            assertThat(e.getOriginalMessage()).contains("hunter2");
         }
     }
 }

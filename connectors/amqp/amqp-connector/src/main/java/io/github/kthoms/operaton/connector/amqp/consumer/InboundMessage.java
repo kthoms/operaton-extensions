@@ -115,9 +115,8 @@ public final class InboundMessage {
             try {
                 json = Values.MAPPER.readTree(body);
             } catch (JsonProcessingException e) {
-                throw new MappingException(
-                        "message from %s: the body is not valid JSON: %s".formatted(describe(), e.getOriginalMessage()),
-                        e);
+                throw new MappingException("message from %s: the body is not valid JSON: %s"
+                        .formatted(describe(), Values.describeJsonError(e)));
             }
             if (json == null) {
                 throw new MappingException("message from %s: the body is empty, not JSON".formatted(describe()));

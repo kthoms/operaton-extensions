@@ -12,7 +12,7 @@ variable and is used by two delegates, an execution listener, the service that s
 
 ## Process model
 
-![Order processing](docs/order-processing.png)
+![Order processing](src/main/resources/bpmn/order-processing.png)
 
 `src/main/resources/bpmn/order-processing.bpmn`: Order received, Validate order (async, one try), gateway "Order valid?", Price
 order, gateway "Large order?" (total above 1000.00 goes to the user task Approve order for the group `managers`), gateway

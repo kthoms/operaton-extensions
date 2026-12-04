@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_order-fulfilment" targetNamespace="http://operaton.org/extensions/correlation-inbox">
+  <bpmn:message id="Message_payment" name="payment-received" />
+  <bpmn:process id="order-fulfilment" name="Order fulfilment" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="orderPlaced" name="Order placed">
+      <bpmn:outgoing>toConfirm</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="confirmOrder" name="Confirm order" operaton:assignee="alice">
+      <bpmn:incoming>toConfirm</bpmn:incoming>
+      <bpmn:outgoing>toPayment</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:intermediateCatchEvent id="paymentReceived" name="Payment received">
+      <bpmn:incoming>toPayment</bpmn:incoming>
+      <bpmn:outgoing>toShip</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_payment" messageRef="Message_payment" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="shipOrder" name="Ship order" operaton:assignee="bob">
+      <bpmn:incoming>toShip</bpmn:incoming>
+      <bpmn:outgoing>toEnd</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="orderShipped" name="Order shipped">
+      <bpmn:incoming>toEnd</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="toConfirm" sourceRef="orderPlaced" targetRef="confirmOrder" />
+    <bpmn:sequenceFlow id="toPayment" sourceRef="confirmOrder" targetRef="paymentReceived" />
+    <bpmn:sequenceFlow id="toShip" sourceRef="paymentReceived" targetRef="shipOrder" />
+    <bpmn:sequenceFlow id="toEnd" sourceRef="shipOrder" targetRef="orderShipped" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-fulfilment">
+      <bpmndi:BPMNShape id="orderPlaced_di" bpmnElement="orderPlaced">
+        <dc:Bounds x="152" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="136" y="145" width="68" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="confirmOrder_di" bpmnElement="confirmOrder">
+        <dc:Bounds x="240" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="paymentReceived_di" bpmnElement="paymentReceived">
+        <dc:Bounds x="392" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="368" y="145" width="84" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shipOrder_di" bpmnElement="shipOrder">
+        <dc:Bounds x="480" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderShipped_di" bpmnElement="orderShipped">
+        <dc:Bounds x="632" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="614" y="145" width="72" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toConfirm_di" bpmnElement="toConfirm">
+        <di:waypoint x="188" y="120" /><di:waypoint x="240" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toPayment_di" bpmnElement="toPayment">
+        <di:waypoint x="340" y="120" /><di:waypoint x="392" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toShip_di" bpmnElement="toShip">
+        <di:waypoint x="428" y="120" /><di:waypoint x="480" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toEnd_di" bpmnElement="toEnd">
+        <di:waypoint x="580" y="120" /><di:waypoint x="632" y="120" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

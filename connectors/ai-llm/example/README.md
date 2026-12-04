@@ -17,6 +17,8 @@ to the team lead (urgent), to billing or to first-level support.
 
 ## Process model
 
+![Support e-mail triage](src/main/resources/support-email-triage.png)
+
 [`src/main/resources/support-email-triage.bpmn`](src/main/resources/support-email-triage.bpmn)
 (open it in the Operaton Modeler, bpmn.io or Cockpit):
 

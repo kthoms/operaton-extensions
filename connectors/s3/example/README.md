@@ -11,6 +11,8 @@ A document review process: an author submits a document, it is stored in S3, a r
 
 ## Process model
 
+![Document review](src/main/resources/bpmn/document-review.png)
+
 `src/main/resources/bpmn/document-review.bpmn`: Document submitted, Store document (async), Create review link, Review document (candidate group `reviewers`), Approved?, then Archive document or Delete rejected document. Open the file in bpmn.io or Cockpit to see it.
 
 ## Prerequisites

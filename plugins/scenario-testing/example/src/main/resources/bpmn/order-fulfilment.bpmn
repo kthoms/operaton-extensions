@@ -1,0 +1,266 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_order-fulfilment" targetNamespace="http://operaton.org/examples/scenario-testing">
+  <bpmn:message id="Message_shipment" name="shipment-confirmed" />
+  <bpmn:process id="order-fulfilment" name="Order fulfilment" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="orderReceived" name="Order received">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="reserveStock" name="Reserve stock" operaton:delegateExpression="${reserveStockDelegate}">
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="stockAvailable" name="Stock available?">
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f_instock</bpmn:outgoing>
+      <bpmn:outgoing>f_nostock</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="orderRejected" name="Order rejected">
+      <bpmn:incoming>f_nostock</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="highValue" name="High value?" default="f_lowvalue">
+      <bpmn:incoming>f_instock</bpmn:incoming>
+      <bpmn:outgoing>f_high</bpmn:outgoing>
+      <bpmn:outgoing>f_lowvalue</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="reviewOrder" name="Review order" operaton:candidateGroups="sales">
+      <bpmn:incoming>f_high</bpmn:incoming>
+      <bpmn:outgoing>f_reviewed</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="orderApproved" name="Approved?" default="f_declined">
+      <bpmn:incoming>f_reviewed</bpmn:incoming>
+      <bpmn:outgoing>f_approved</bpmn:outgoing>
+      <bpmn:outgoing>f_declined</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="merge">
+      <bpmn:incoming>f_lowvalue</bpmn:incoming>
+      <bpmn:incoming>f_approved</bpmn:incoming>
+      <bpmn:outgoing>f_charge</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="chargePayment" name="Charge payment" operaton:type="external" operaton:topic="charge-payment">
+      <bpmn:incoming>f_charge</bpmn:incoming>
+      <bpmn:outgoing>f_await</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:eventBasedGateway id="awaitShipment" name="Shipment confirmed or 3 days passed?">
+      <bpmn:incoming>f_await</bpmn:incoming>
+      <bpmn:outgoing>f_shipped</bpmn:outgoing>
+      <bpmn:outgoing>f_timeout</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="shipmentConfirmed" name="Shipment confirmed">
+      <bpmn:incoming>f_shipped</bpmn:incoming>
+      <bpmn:outgoing>f_notify</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_shipment" messageRef="Message_shipment" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:callActivity id="notifyCustomer" name="Notify customer" calledElement="customer-notification">
+      <bpmn:incoming>f_notify</bpmn:incoming>
+      <bpmn:outgoing>f_done</bpmn:outgoing>
+    </bpmn:callActivity>
+    <bpmn:endEvent id="orderCompleted" name="Order completed">
+      <bpmn:incoming>f_done</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:intermediateCatchEvent id="shipmentTimeout" name="No shipment in 3 days">
+      <bpmn:incoming>f_timeout</bpmn:incoming>
+      <bpmn:outgoing>f_cancel</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerEventDefinition_3d"><bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P3D</bpmn:timeDuration></bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="cancelOrder" name="Cancel order and release stock" operaton:delegateExpression="${cancelOrderDelegate}">
+      <bpmn:incoming>f_declined</bpmn:incoming>
+      <bpmn:incoming>f_cancel</bpmn:incoming>
+      <bpmn:outgoing>f_cancelled</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="orderCancelled" name="Order cancelled">
+      <bpmn:incoming>f_cancelled</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="orderReceived" targetRef="reserveStock"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f2" sourceRef="reserveStock" targetRef="stockAvailable"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_instock" sourceRef="stockAvailable" targetRef="highValue" name="yes">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${stockReserved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_nostock" sourceRef="stockAvailable" targetRef="orderRejected" name="no">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!stockReserved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_high" sourceRef="highValue" targetRef="reviewOrder" name="amount &gt; 1000">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${amount &gt; 1000}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_lowvalue" sourceRef="highValue" targetRef="merge"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_reviewed" sourceRef="reviewOrder" targetRef="orderApproved"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_approved" sourceRef="orderApproved" targetRef="merge" name="yes">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_declined" sourceRef="orderApproved" targetRef="cancelOrder" name="no"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_charge" sourceRef="merge" targetRef="chargePayment"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_await" sourceRef="chargePayment" targetRef="awaitShipment"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_shipped" sourceRef="awaitShipment" targetRef="shipmentConfirmed"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_notify" sourceRef="shipmentConfirmed" targetRef="notifyCustomer"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_done" sourceRef="notifyCustomer" targetRef="orderCompleted"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_timeout" sourceRef="awaitShipment" targetRef="shipmentTimeout"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_cancel" sourceRef="shipmentTimeout" targetRef="cancelOrder"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f_cancelled" sourceRef="cancelOrder" targetRef="orderCancelled"></bpmn:sequenceFlow>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-fulfilment">
+      <bpmndi:BPMNShape id="orderReceived_di" bpmnElement="orderReceived">
+        <dc:Bounds x="154" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="132" y="262" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reserveStock_di" bpmnElement="reserveStock">
+        <dc:Bounds x="240" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="stockAvailable_di" bpmnElement="stockAvailable" isMarkerVisible="true">
+        <dc:Bounds x="405" y="215" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="390" y="185" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderRejected_di" bpmnElement="orderRejected">
+        <dc:Bounds x="412" y="362" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="390" y="402" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="highValue_di" bpmnElement="highValue" isMarkerVisible="true">
+        <dc:Bounds x="515" y="215" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="500" y="185" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reviewOrder_di" bpmnElement="reviewOrder">
+        <dc:Bounds x="630" y="340" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderApproved_di" bpmnElement="orderApproved" isMarkerVisible="true">
+        <dc:Bounds x="795" y="355" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="780" y="325" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="merge_di" bpmnElement="merge" isMarkerVisible="true">
+        <dc:Bounds x="875" y="215" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="chargePayment_di" bpmnElement="chargePayment">
+        <dc:Bounds x="970" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="awaitShipment_di" bpmnElement="awaitShipment" isMarkerVisible="true">
+        <dc:Bounds x="1135" y="215" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shipmentConfirmed_di" bpmnElement="shipmentConfirmed">
+        <dc:Bounds x="1272" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1250" y="262" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="notifyCustomer_di" bpmnElement="notifyCustomer">
+        <dc:Bounds x="1370" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderCompleted_di" bpmnElement="orderCompleted">
+        <dc:Bounds x="1542" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1520" y="262" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="shipmentTimeout_di" bpmnElement="shipmentTimeout">
+        <dc:Bounds x="1272" y="502" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1250" y="542" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="cancelOrder_di" bpmnElement="cancelOrder">
+        <dc:Bounds x="1370" y="480" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderCancelled_di" bpmnElement="orderCancelled">
+        <dc:Bounds x="1542" y="502" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1520" y="542" width="80" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
+        <di:waypoint x="190" y="240" />
+        <di:waypoint x="240" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2">
+        <di:waypoint x="340" y="240" />
+        <di:waypoint x="405" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_instock_di" bpmnElement="f_instock">
+        <di:waypoint x="455" y="240" />
+        <di:waypoint x="515" y="240" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="455" y="220" width="60" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_nostock_di" bpmnElement="f_nostock">
+        <di:waypoint x="430" y="265" />
+        <di:waypoint x="430" y="362" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="400" y="293" width="60" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_high_di" bpmnElement="f_high">
+        <di:waypoint x="540" y="265" />
+        <di:waypoint x="540" y="380" />
+        <di:waypoint x="630" y="380" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="555" y="302" width="60" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_lowvalue_di" bpmnElement="f_lowvalue">
+        <di:waypoint x="565" y="240" />
+        <di:waypoint x="875" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_reviewed_di" bpmnElement="f_reviewed">
+        <di:waypoint x="730" y="380" />
+        <di:waypoint x="795" y="380" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_approved_di" bpmnElement="f_approved">
+        <di:waypoint x="845" y="380" />
+        <di:waypoint x="900" y="380" />
+        <di:waypoint x="900" y="265" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="842" y="302" width="60" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_declined_di" bpmnElement="f_declined">
+        <di:waypoint x="820" y="405" />
+        <di:waypoint x="820" y="600" />
+        <di:waypoint x="1420" y="600" />
+        <di:waypoint x="1420" y="560" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1090" y="462" width="60" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_charge_di" bpmnElement="f_charge">
+        <di:waypoint x="925" y="240" />
+        <di:waypoint x="970" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_await_di" bpmnElement="f_await">
+        <di:waypoint x="1070" y="240" />
+        <di:waypoint x="1135" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_shipped_di" bpmnElement="f_shipped">
+        <di:waypoint x="1185" y="240" />
+        <di:waypoint x="1272" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_notify_di" bpmnElement="f_notify">
+        <di:waypoint x="1308" y="240" />
+        <di:waypoint x="1370" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_done_di" bpmnElement="f_done">
+        <di:waypoint x="1470" y="240" />
+        <di:waypoint x="1542" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_timeout_di" bpmnElement="f_timeout">
+        <di:waypoint x="1160" y="265" />
+        <di:waypoint x="1160" y="520" />
+        <di:waypoint x="1272" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_cancel_di" bpmnElement="f_cancel">
+        <di:waypoint x="1308" y="520" />
+        <di:waypoint x="1370" y="520" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f_cancelled_di" bpmnElement="f_cancelled">
+        <di:waypoint x="1470" y="520" />
+        <di:waypoint x="1542" y="520" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

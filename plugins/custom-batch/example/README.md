@@ -11,6 +11,8 @@ After a tax data fix the stored totals of 1000 invoices in PostgreSQL are wrong;
 
 ## Process model
 
+![Invoice recalculation](src/main/resources/bpmn/invoice-recalculation.png)
+
 `src/main/resources/bpmn/invoice-recalculation.bpmn`: Invoice totals outdated, Start recalculation batch (service task), Batch started. Open it in bpmn.io or Cockpit.
 
 ## Prerequisites
