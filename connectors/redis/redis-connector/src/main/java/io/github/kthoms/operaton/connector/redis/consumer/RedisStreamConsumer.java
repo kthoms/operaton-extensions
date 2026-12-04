@@ -309,7 +309,14 @@ public final class RedisStreamConsumer implements AutoCloseable {
                 return true;
             }
             try {
-                return ended.await(Math.max(0, deadlineNanos - System.nanoTime()), TimeUnit.NANOSECONDS);
+                if (!ended.await(Math.max(0, deadlineNanos - System.nanoTime()), TimeUnit.NANOSECONDS)) {
+                    return false;
+                }
+                // the latch fires inside run(), before the thread is dead: join, so isRunning() is false
+                // for the caller as soon as close() returns
+                long remainingMillis = Math.max(1, TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime()));
+                thread.join(remainingMillis);
+                return !thread.isAlive();
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return false;

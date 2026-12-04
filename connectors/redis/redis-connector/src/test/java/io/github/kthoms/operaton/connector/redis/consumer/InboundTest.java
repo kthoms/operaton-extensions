@@ -324,6 +324,25 @@ class InboundTest {
     }
 
     @Test
+    void isRunningIsFalseTheMomentCloseReturns() {
+        for (int cycle = 0; cycle < 50; cycle++) {
+            StreamSubscription sub = startOrders("stoprace" + cycle, RedisServer.key("orders-stoprace" + cycle))
+                    .concurrency(2)
+                    .build();
+            start(sub);
+            assertThat(consumer.isRunning())
+                    .as("running after start, cycle %d", cycle)
+                    .isTrue();
+
+            consumer.close();
+
+            assertThat(consumer.isRunning())
+                    .as("isRunning right after close(), cycle %d", cycle)
+                    .isFalse();
+        }
+    }
+
+    @Test
     void commandTimeoutMustExceedThePollTimeout() {
         StreamSubscription sub = StreamSubscription.builder("slow").stream(RedisServer.key("orders"))
                 .startProcess("wait-task")
