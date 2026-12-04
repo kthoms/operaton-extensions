@@ -46,8 +46,44 @@ class HandlerFailureModesTest {
 
     private RuntimeService runtime;
 
+    private io.github.kthoms.operaton.connector.cloudevents.LogCapture log;
+
+    @org.junit.jupiter.api.AfterEach
+    void closeLog() {
+        log.close();
+    }
+
+    /** A 500 target error names neither the key, message name nor tenant layout; the log has them under the errorId. */
+    private void assertGenericBody(DeliveryResponse r, String... details) {
+        assertThat(r.code()).isEqualTo("target_not_found");
+        assertThat(r.errorId()).isNotBlank();
+        assertThat(r.body()).contains(r.errorId()).doesNotContain("tenantId").doesNotContain("tenant-");
+        for (String detail : details) {
+            assertThat(r.body()).as("body must not contain " + detail).doesNotContain(detail);
+        }
+        assertThat(log.events())
+                .anySatisfy(e -> assertThat(e.getFormattedMessage())
+                        .contains(r.errorId())
+                        .contains(details));
+    }
+
+    /** A correlation refusal names neither the message nor the keys nor the tenant; the log has them under the errorId. */
+    private void assertGenericCorrelation(DeliveryResponse r, String messageName, String... keys) {
+        assertThat(r.errorId()).isNotBlank();
+        assertThat(r.body()).contains(r.errorId()).doesNotContain(messageName).doesNotContain("tenant");
+        for (String key : keys) {
+            assertThat(r.body()).as("body must not contain " + key).doesNotContain(key);
+        }
+        assertThat(log.events())
+                .anySatisfy(e -> assertThat(e.getFormattedMessage())
+                        .contains(r.errorId())
+                        .contains(messageName)
+                        .contains(keys));
+    }
+
     @BeforeEach
     void setUp() {
+        log = new io.github.kthoms.operaton.connector.cloudevents.LogCapture();
         runtime = engine.getProcessEngine().getRuntimeService();
         runtime.createProcessInstanceQuery().list().forEach(pi -> runtime.deleteProcessInstance(pi.getId(), "test"));
     }
@@ -81,6 +117,7 @@ class HandlerFailureModesTest {
 
         assertThat(r.status()).isEqualTo(409);
         assertThat(r.code()).isEqualTo("ambiguous_correlation_target");
+        assertGenericCorrelation(r, "order_paid", "order-dup");
         assertThat(runtime.createExecutionQuery().activityId("Wait").count()).isEqualTo(2);
         // the claim was released: after one instance is gone the same event is processed, not a duplicate
         runtime.deleteProcessInstance(
@@ -134,6 +171,7 @@ class HandlerFailureModesTest {
         DeliveryResponse message = h.handle(paidEvent("t-1", "order-t", "{}"));
         assertThat(message.status()).isEqualTo(404);
         assertThat(message.code()).isEqualTo("no_correlation_target");
+        assertGenericCorrelation(message, "order_paid", "order-t", "acme");
         assertThat(runtime.createExecutionQuery().activityId("Wait").count()).isEqualTo(1);
 
         DeliveryResponse start = h.handle(Events.binary(
@@ -274,7 +312,7 @@ class HandlerFailureModesTest {
                 .build());
 
         assertThat(r.status()).isEqualTo(500);
-        assertThat(r.code()).isEqualTo("target_not_found");
+        assertGenericBody(r, "no_such_start_message");
     }
 
     @Test
@@ -310,6 +348,7 @@ class HandlerFailureModesTest {
         DeliveryResponse unknown = h.handle(bothEvent("b-1", "order-9"));
         assertThat(unknown.status()).isEqualTo(404);
         assertThat(unknown.code()).isEqualTo("no_correlation_target");
+        assertGenericCorrelation(unknown, "start_or_continue", "order-9");
         assertThat(runtime.createProcessInstanceQuery()
                         .processDefinitionKey("starts-on-both")
                         .count())
@@ -349,6 +388,7 @@ class HandlerFailureModesTest {
         DeliveryResponse two = h.handle(bothEvent("n-1", "twice"));
         assertThat(two.status()).isEqualTo(409);
         assertThat(two.code()).isEqualTo("ambiguous_correlation_target");
+        assertGenericCorrelation(two, "start_or_continue", "twice");
         assertThat(runtime.createExecutionQuery().activityId("BothWait").count())
                 .isEqualTo(2);
     }
@@ -369,8 +409,7 @@ class HandlerFailureModesTest {
             DeliveryResponse ambiguous =
                     handler(new InMemoryIdempotencyStore(), route.build()).handle(request);
             assertThat(ambiguous.status()).isEqualTo(500);
-            assertThat(ambiguous.code()).isEqualTo("ambiguous_start_target");
-            assertThat(ambiguous.errorId()).isNotBlank();
+            assertGenericBody(ambiguous, "tenant_start_message");
             assertThat(runtime.createProcessInstanceQuery().count()).isZero();
 
             // naming the tenant resolves it
@@ -427,8 +466,7 @@ class HandlerFailureModesTest {
         try {
             DeliveryResponse r = tenantFailing(null);
             assertThat(r.status()).isEqualTo(500);
-            assertThat(r.code()).isEqualTo("ambiguous_start_target");
-            assertThat(r.message()).contains("tenantId");
+            assertGenericBody(r, "tenant-failing");
             // naming the tenant resolves the ambiguity: the start is attempted and fails on its own
             assertThat(tenantFailing("tenant-b").code()).isEqualTo("engine_failure");
         } finally {
@@ -448,7 +486,7 @@ class HandlerFailureModesTest {
             // three versions, one tenant: its own failure
             assertThat(tenantFailing(null).code()).isEqualTo("engine_failure");
             deployments.add(deployForTenant(repository, "tenant-b", "bpmn/tenant-failing.bpmn"));
-            assertThat(tenantFailing(null).code()).isEqualTo("ambiguous_start_target");
+            assertThat(tenantFailing(null).code()).isEqualTo("target_not_found");
         } finally {
             deployments.forEach(id -> repository.deleteDeployment(id, true));
         }

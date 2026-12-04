@@ -96,6 +96,46 @@ class JdbcIdempotencyStoreTest {
         assertThat(autoCommitAtClose).hasSize(4).containsOnly(false);
     }
 
+    @Test
+    void aConnectionThatFailsToCloseAfterTheInsertDoesNotLeaveAnOrphanedClaim() {
+        java.util.concurrent.atomic.AtomicBoolean failClose = new java.util.concurrent.atomic.AtomicBoolean();
+        String url = "jdbc:h2:mem:" + unique() + ";DB_CLOSE_DELAY=-1";
+        DataSource ds = (DataSource) java.lang.reflect.Proxy.newProxyInstance(
+                JdbcIdempotencyStoreTest.class.getClassLoader(),
+                new Class<?>[] {DataSource.class},
+                (proxy, method, args) -> {
+                    Connection real = DriverManager.getConnection(url);
+                    real.setAutoCommit(false);
+                    return java.lang.reflect.Proxy.newProxyInstance(
+                            JdbcIdempotencyStoreTest.class.getClassLoader(),
+                            new Class<?>[] {Connection.class},
+                            (p, m, a) -> {
+                                if (m.getName().equals("close") && failClose.get()) {
+                                    real.close();
+                                    throw new SQLException("close failed");
+                                }
+                                try {
+                                    return m.invoke(real, a);
+                                } catch (java.lang.reflect.InvocationTargetException e) {
+                                    throw e.getCause();
+                                }
+                            });
+                });
+        JdbcIdempotencyStore store = new JdbcIdempotencyStore(ds, "close_t", true, Clock.systemUTC());
+
+        failClose.set(true);
+        // the claim row is inserted, then the connection fails to close: the caller learns nothing of a claim,
+        // so the claim must not stay behind and block the sender's retry for the processing timeout
+        // (the release needs its own connection, which fails to close too, after its delete went through)
+        assertThatThrownBy(() -> store.claim("r", "k", Duration.ofMinutes(5)))
+                .isInstanceOf(IdempotencyStoreException.class)
+                .hasMessageContaining("cannot claim");
+        failClose.set(false);
+
+        IdempotencyClaim next = store.claim("r", "k", Duration.ofMinutes(5));
+        assertThat(next.acquired()).as("the retry wins: no orphaned claim").isTrue();
+    }
+
     private static void dropTable(DataSource ds, String table) {
         try (Connection c = ds.getConnection();
                 Statement s = c.createStatement()) {

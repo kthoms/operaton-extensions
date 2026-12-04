@@ -515,19 +515,13 @@ public final class CloudEventsHandler {
         if (startKey == StartKey.AMBIGUOUS) {
             return targetNotFound(
                     where,
-                    "ambiguous_start_target",
                     "the process definition key '%s' is deployed for more than one tenant: set the route's tenantId"
                             .formatted(route.processDefinitionKey()),
                     errorId,
                     failure);
         }
         if (failure instanceof NotFoundException || startKey == StartKey.MISSING) {
-            return targetNotFound(
-                    where,
-                    "target_not_found",
-                    "the route's process definition or message is not deployed",
-                    errorId,
-                    failure);
+            return targetNotFound(where, "the route's process definition or message is not deployed", errorId, failure);
         }
         if (failure instanceof ProcessEngineException) {
             LOG.error("{}: the engine failed the event (errorId {})", where, errorId, failure);
@@ -551,11 +545,21 @@ public final class CloudEventsHandler {
                 errorId);
     }
 
+    /**
+     * The route's target cannot be reached. The response is generic (code and errorId): the process definition key,
+     * message name and tenant layout are configuration the sender must not learn; they are in the log under the
+     * errorId. Missing and ambiguous targets (several tenants) share the code; the log says which.
+     */
     private static RequestRejectedException targetNotFound(
-            String where, String code, String what, String errorId, RuntimeException failure) {
-        LOG.error("{}: {} (errorId {})", where, what, errorId, failure);
+            String where, String detail, String errorId, RuntimeException failure) {
+        LOG.error("{}: {} (errorId {})", where, detail, errorId, failure);
         return new RequestRejectedException(
-                500, code, "%s (errorId %s)".formatted(what, errorId), Map.of(), failure, errorId);
+                500,
+                "target_not_found",
+                "the route's target cannot be started or reached, see the log under errorId %s".formatted(errorId),
+                Map.of(),
+                failure,
+                errorId);
     }
 
     private enum StartKey {
@@ -603,25 +607,30 @@ public final class CloudEventsHandler {
         String message = route.messageName();
         if (route.correlates()) {
             long waiting = waitingExecutions(route, mapped);
-            if (waiting == 0) {
+            if (waiting == 0 || waiting > 1) {
+                // the response is generic (the message name, business key and tenant are configuration or data the
+                // sender must not learn from an error); the log has them under the errorId
+                String errorId = UUID.randomUUID().toString();
+                boolean none = waiting == 0;
+                LOG.warn(
+                        "CloudEvents route '{}': {} process instance(s) wait for message '{}' with business key '{}' and correlation keys {}{} (errorId {})",
+                        route.id(),
+                        waiting,
+                        message,
+                        mapped == null ? null : mapped.businessKey(),
+                        mapped == null ? null : mapped.correlationKeys().keySet(),
+                        route.tenantId() == null ? "" : " in tenant '" + route.tenantId() + "'",
+                        errorId);
                 return new RequestRejectedException(
-                        404,
-                        "no_correlation_target",
-                        "no process instance is waiting for message '%s' with the event's business key and correlation keys"
-                                .formatted(message),
+                        none ? 404 : 409,
+                        none ? "no_correlation_target" : "ambiguous_correlation_target",
+                        (none
+                                        ? "no process instance is waiting for this event's business key and correlation keys"
+                                        : "more than one process instance is waiting for this event's business key and correlation keys")
+                                + " (errorId %s)".formatted(errorId),
                         Map.of(),
                         mismatch,
-                        null);
-            }
-            if (waiting > 1) {
-                return new RequestRejectedException(
-                        409,
-                        "ambiguous_correlation_target",
-                        "more than one process instance is waiting for message '%s' with the event's business key and correlation keys"
-                                .formatted(message),
-                        Map.of(),
-                        mismatch,
-                        null);
+                        errorId);
             }
             return null;
         }
@@ -631,7 +640,6 @@ public final class CloudEventsHandler {
         if (starting == 0) {
             return targetNotFound(
                     where,
-                    "target_not_found",
                     "no deployed, active process definition starts on message '%s'".formatted(message),
                     errorId,
                     mismatch);
@@ -639,7 +647,6 @@ public final class CloudEventsHandler {
         if (starting > 1) {
             return targetNotFound(
                     where,
-                    "ambiguous_start_target",
                     "%d process definitions start on message '%s' (one per tenant?): set the route's tenantId"
                             .formatted(starting, message),
                     errorId,

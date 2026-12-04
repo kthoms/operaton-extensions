@@ -207,6 +207,7 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
     @Override
     public IdempotencyClaim claim(String route, String key, Duration processingTimeout) {
         long now = clock.millis();
+        String[] wonToken = new String[1];
         try (Session session = open()) {
             Connection connection = session.connection();
             if (sincePurge.incrementAndGet() >= PURGE_EVERY) {
@@ -224,7 +225,8 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
                 if (insert(connection, route, key, expiresAt)) {
                     // the expiry identifies the claim: a later claim of the key only exists after this one expired,
                     // so it expires later
-                    return IdempotencyClaim.won(Long.toString(expiresAt));
+                    wonToken[0] = Long.toString(expiresAt);
+                    return IdempotencyClaim.won(wonToken[0]);
                 }
                 IdempotencyClaim existing = select(connection, route, key);
                 if (existing != null) {
@@ -236,7 +238,23 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
                     "cannot claim idempotency key of route '%s': the row keeps appearing and disappearing"
                             .formatted(route));
         } catch (SQLException e) {
-            throw new IdempotencyStoreException("cannot claim idempotency key of route '" + route + "'", e);
+            IdempotencyStoreException failure =
+                    new IdempotencyStoreException("cannot claim idempotency key of route '" + route + "'", e);
+            if (wonToken[0] != null) {
+                // The row was inserted, then handing the connection back failed. The caller gets this exception and
+                // so never learns it owns the claim: treat the claim as not acquired and free it now, instead of
+                // holding the sender's retries back until it expires.
+                try {
+                    release(route, key, wonToken[0]);
+                } catch (RuntimeException releaseFailure) {
+                    failure.addSuppressed(releaseFailure);
+                    LOG.error(
+                            "CloudEvents idempotency claim of route '{}' could not be released after its connection failed to close; retries are held back until it expires",
+                            route,
+                            failure);
+                }
+            }
+            throw failure;
         }
     }
 
