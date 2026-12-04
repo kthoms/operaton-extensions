@@ -14,9 +14,11 @@ administers the engine.
 Deviation from the example conventions: there is no `operaton.bpm.admin-user`, because the identity
 service is read-only; `demo` (password `demo`) is a member of the SCIM group `operaton-admin`.
 
-Process model: [`expense-approval.bpmn`](src/main/resources/bpmn/expense-approval.bpmn) (PNG not
-rendered yet; open it in Cockpit or bpmn.io): expense submitted, approve (group `approvers`), then
-pay out (group `finance`) or end rejected.
+## Process model
+
+![Expense approval](src/main/resources/bpmn/expense-approval.png)
+
+[`expense-approval.bpmn`](src/main/resources/bpmn/expense-approval.bpmn) (open it in Cockpit or bpmn.io): Expense submitted, Approve expense (group `approvers`), then Book payout (group `finance`) and Expense paid, or Expense rejected.
 
 ## Prerequisites
 
