@@ -26,6 +26,7 @@
     <module>webhook</module>
     <module>aws-sqs-sns</module>
     <module>sftp</module>
+    <module>mongodb</module>
     <module>redis</module>
     <module>a2a</module>
     <!-- extensions:end -->

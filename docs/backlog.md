@@ -13,7 +13,6 @@ contributor picks one, opens an issue, and moves it to the tables above with the
 |---|---|---|
 | connector | `camel` | camunda-platform-7-camel (Apache-2.0): port |
 | plugin | `history-archive-s3` | fresh |
-| connector | `mongodb`, `jms`, `aws-lambda` | fresh |
 | connector | `msgraph` (Outlook, SharePoint, Teams), `google-workspace` (Sheets, Drive) | fresh |
 | connector | `pdf` (templated documents), `cloudevents` | fresh |
 | connector | `vector-store` (knowledge ingestion) | cibseven `KnowledgeIngestor` (Apache-2.0) |

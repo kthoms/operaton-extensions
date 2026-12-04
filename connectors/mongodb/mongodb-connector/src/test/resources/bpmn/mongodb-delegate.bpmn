@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_mongodb_delegate" targetNamespace="http://operaton.org/extensions/mongodb/test">
+  <bpmn:process id="delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="insert"/>
+    <bpmn:serviceTask id="insert" operaton:class="io.github.kthoms.operaton.connector.mongodb.delegate.MongoInsertDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="collection"><operaton:string>people</operaton:string></operaton:field>
+        <operaton:field name="documents"><operaton:expression>${people}</operaton:expression></operaton:field>
+        <operaton:field name="insertedCountVariable"><operaton:string>inserted</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="insert" targetRef="find"/>
+    <bpmn:serviceTask id="find" operaton:class="io.github.kthoms.operaton.connector.mongodb.delegate.MongoFindDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="collection"><operaton:string>people</operaton:string></operaton:field>
+        <operaton:field name="filter"><operaton:string>{"age": {"$gte": {"$param": "minAge"}}}</operaton:string></operaton:field>
+        <operaton:field name="sort"><operaton:string>{"_id": 1}</operaton:string></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>adults</operaton:string></operaton:field>
+        <operaton:field name="countVariable"><operaton:string>adultCount</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="find" targetRef="update"/>
+    <bpmn:serviceTask id="update" operaton:class="io.github.kthoms.operaton.connector.mongodb.delegate.MongoUpdateDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="collection"><operaton:string>people</operaton:string></operaton:field>
+        <operaton:field name="filter"><operaton:string>{"_id": "p1"}</operaton:string></operaton:field>
+        <operaton:field name="update"><operaton:string>{"$set": {"name": {"$param": "newName"}}}</operaton:string></operaton:field>
+        <operaton:field name="parameters"><operaton:expression>${renames}</operaton:expression></operaton:field>
+        <operaton:field name="modifiedCountVariable"><operaton:string>modified</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="update" targetRef="count"/>
+    <bpmn:serviceTask id="count" operaton:class="io.github.kthoms.operaton.connector.mongodb.delegate.MongoCountDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="collection"><operaton:string>people</operaton:string></operaton:field>
+        <operaton:field name="countVariable"><operaton:string>total</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="count" targetRef="aggregate"/>
+    <bpmn:serviceTask id="aggregate" operaton:class="io.github.kthoms.operaton.connector.mongodb.delegate.MongoAggregateDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="collection"><operaton:string>people</operaton:string></operaton:field>
+        <operaton:field name="pipeline"><operaton:string>[{"$group": {"_id": null, "avg": {"$avg": "$age"}}}]</operaton:string></operaton:field>
+        <operaton:field name="resultFormat"><operaton:string>SINGLE_DOCUMENT</operaton:string></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>stats</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f6" sourceRef="aggregate" targetRef="delete"/>
+    <bpmn:serviceTask id="delete" operaton:class="io.github.kthoms.operaton.connector.mongodb.delegate.MongoDeleteDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="collection"><operaton:string>people</operaton:string></operaton:field>
+        <operaton:field name="filter"><operaton:string>{"age": {"$lt": 18}}</operaton:string></operaton:field>
+        <operaton:field name="many"><operaton:string>true</operaton:string></operaton:field>
+        <operaton:field name="deletedCountVariable"><operaton:string>deleted</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f7" sourceRef="delete" targetRef="wait"/>
+    <bpmn:userTask id="wait"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="wait" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+
+  <bpmn:process id="delegate-injection" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="s"/>
+    <bpmn:sequenceFlow id="i1" sourceRef="s" targetRef="bad"/>
+    <bpmn:serviceTask id="bad" operaton:class="io.github.kthoms.operaton.connector.mongodb.delegate.MongoCountDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="collection"><operaton:string>people</operaton:string></operaton:field>
+        <operaton:field name="filter"><operaton:expression>{"name": "${name}"}</operaton:expression></operaton:field>
+        <operaton:field name="countVariable"><operaton:string>total</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="i2" sourceRef="bad" targetRef="e"/>
+    <bpmn:endEvent id="e"/>
+  </bpmn:process>
+
+  <bpmn:process id="delegate-null-filter" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="ns"/>
+    <bpmn:sequenceFlow id="m1" sourceRef="ns" targetRef="nullCount"/>
+    <bpmn:serviceTask id="nullCount" operaton:class="io.github.kthoms.operaton.connector.mongodb.delegate.MongoCountDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="collection"><operaton:string>people</operaton:string></operaton:field>
+        <operaton:field name="filter"><operaton:expression>${filterVar}</operaton:expression></operaton:field>
+        <operaton:field name="countVariable"><operaton:string>total</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="m2" sourceRef="nullCount" targetRef="ne"/>
+    <bpmn:endEvent id="ne"/>
+  </bpmn:process>
+</bpmn:definitions>
