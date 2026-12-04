@@ -1,0 +1,50 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    filter:
+      create: All tasks
+  extensions:
+    connector:
+      a2a:
+        # Outbound: the agent the product-brief process delegates research to. By default it is this
+        # application's own endpoint; set RESEARCH_AGENT_URL / RESEARCH_AGENT_TOKEN for a real agent.
+        # allowed-urls limits the `url` input of the connector (a process variable); this example calls the
+        # agent through the named connection below, so the list only names the agent for illustration.
+        allowed-urls:
+          - ${RESEARCH_AGENT_URL:http://localhost:8080}
+        connections:
+          research:
+            url: ${RESEARCH_AGENT_URL:http://localhost:8080}
+            bearer-token: ${RESEARCH_AGENT_TOKEN:demo-agent-token}
+        # Inbound: two processes exposed as A2A skills at /a2a (Agent Card: /.well-known/agent-card.json)
+        server:
+          enabled: true
+          name: Operaton demo agent
+          description: Researches markets and approves expenses.
+          bearer-tokens: ${AGENT_TOKEN:demo-agent-token}
+          skills:
+            research-summary:
+              process-definition-key: market-research
+              name: Market research
+              description: Summarizes the market for a topic given as plain text.
+              tags: [research, market]
+              examples: ["Summarize the market for e-bikes"]
+              output-variables: result
+            approve-expense:
+              process-definition-key: expense-approval
+              name: Expense approval
+              description: Asks a manager to approve an expense request given as plain text; completes when the manager decided.
+              tags: [approval, finance]
+              output-variables: approved, comment
+logging:
+  level:
+    io.github.kthoms.operaton.connector.a2a: debug
