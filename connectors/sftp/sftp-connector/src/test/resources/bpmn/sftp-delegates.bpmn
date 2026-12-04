@@ -2,14 +2,14 @@
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sftp-delegates" targetNamespace="http://operaton.org/extensions/sftp/test">
   <bpmn:process id="sftp-delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="start"/>
-    <bpmn:serviceTask id="mkdir" name="mkdir" operaton:class="org.operaton.extensions.connector.sftp.delegate.SftpMkdirDelegate">
+    <bpmn:serviceTask id="mkdir" name="mkdir" operaton:class="io.github.kthoms.operaton.connector.sftp.delegate.SftpMkdirDelegate">
       <bpmn:extensionElements>
         <operaton:inputOutput>
           <operaton:inputParameter name="path">${dir}/d</operaton:inputParameter>
         </operaton:inputOutput>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="put" name="put" operaton:class="org.operaton.extensions.connector.sftp.delegate.SftpPutDelegate">
+    <bpmn:serviceTask id="put" name="put" operaton:class="io.github.kthoms.operaton.connector.sftp.delegate.SftpPutDelegate">
       <bpmn:extensionElements>
         <operaton:inputOutput>
           <operaton:inputParameter name="path">${dir}/d/${name}</operaton:inputParameter>
@@ -17,7 +17,7 @@
         </operaton:inputOutput>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="list" name="list" operaton:class="org.operaton.extensions.connector.sftp.delegate.SftpListDelegate">
+    <bpmn:serviceTask id="list" name="list" operaton:class="io.github.kthoms.operaton.connector.sftp.delegate.SftpListDelegate">
       <bpmn:extensionElements>
         <operaton:inputOutput>
           <operaton:inputParameter name="path">${dir}/d</operaton:inputParameter>
@@ -25,7 +25,7 @@
         </operaton:inputOutput>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="get" name="get" operaton:class="org.operaton.extensions.connector.sftp.delegate.SftpGetDelegate">
+    <bpmn:serviceTask id="get" name="get" operaton:class="io.github.kthoms.operaton.connector.sftp.delegate.SftpGetDelegate">
       <bpmn:extensionElements>
         <operaton:inputOutput>
           <operaton:inputParameter name="path">${dir}/d/${name}</operaton:inputParameter>
@@ -33,7 +33,7 @@
         </operaton:inputOutput>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="move" name="move" operaton:class="org.operaton.extensions.connector.sftp.delegate.SftpMoveDelegate">
+    <bpmn:serviceTask id="move" name="move" operaton:class="io.github.kthoms.operaton.connector.sftp.delegate.SftpMoveDelegate">
       <bpmn:extensionElements>
         <operaton:inputOutput>
           <operaton:inputParameter name="source">${dir}/d/${name}</operaton:inputParameter>
@@ -42,7 +42,7 @@
         </operaton:inputOutput>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="delete" name="delete" operaton:class="org.operaton.extensions.connector.sftp.delegate.SftpDeleteDelegate">
+    <bpmn:serviceTask id="delete" name="delete" operaton:class="io.github.kthoms.operaton.connector.sftp.delegate.SftpDeleteDelegate">
       <bpmn:extensionElements>
         <operaton:inputOutput>
           <operaton:inputParameter name="path">${dir}/d/moved.csv</operaton:inputParameter>

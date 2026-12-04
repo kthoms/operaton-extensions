@@ -31,7 +31,7 @@ is not included.
 
 ```xml
 <dependency>
-  <groupId>org.operaton.plugin.history-kafka</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.history-kafka</groupId>
   <artifactId>history-kafka-plugin-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -49,7 +49,7 @@ or in `operaton.cfg.xml`:
 
 ```xml
 <property name="processEnginePlugins"><list>
-  <bean class="org.operaton.extensions.plugin.historykafka.HistoryKafkaPlugin">
+  <bean class="io.github.kthoms.operaton.plugin.historykafka.HistoryKafkaPlugin">
     <property name="bootstrapServers" value="broker:9092"/>
   </bean>
 </list></property>

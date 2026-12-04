@@ -57,8 +57,8 @@ curl -s 'localhost:9200/operaton-*/_search?q=processDefinitionKey:order-fulfilme
 ## How it works
 
 * Plugin settings: [`application.yaml`](src/main/resources/application.yaml)
-* Delegates (stock check with the failure path, shipment): [`StockCheck`](src/main/java/org/operaton/extensions/plugin/historyopensearch/example/StockCheck.java), [`ShipOrder`](src/main/java/org/operaton/extensions/plugin/historyopensearch/example/ShipOrder.java)
-* The queries: [`OrderSearch`](src/main/java/org/operaton/extensions/plugin/historyopensearch/example/OrderSearch.java), served by `OrderSearchController`
+* Delegates (stock check with the failure path, shipment): [`StockCheck`](src/main/java/io/github/kthoms/operaton/plugin/historyopensearch/example/StockCheck.java), [`ShipOrder`](src/main/java/io/github/kthoms/operaton/plugin/historyopensearch/example/ShipOrder.java)
+* The queries: [`OrderSearch`](src/main/java/io/github/kthoms/operaton/plugin/historyopensearch/example/OrderSearch.java), served by `OrderSearchController`
 
 ## Run the tests
 

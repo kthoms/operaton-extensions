@@ -17,7 +17,7 @@ Spring Boot:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.plugin.opentelemetry-tracing</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.opentelemetry-tracing</groupId>
   <artifactId>opentelemetry-tracing-plugin-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -35,7 +35,7 @@ Plain engine:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.plugin.opentelemetry-tracing</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.opentelemetry-tracing</groupId>
   <artifactId>opentelemetry-tracing-plugin</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -48,7 +48,7 @@ configuration.getProcessEnginePlugins().add(plugin);
 ```
 
 Shared engine / distribution: put the plugin jar and `opentelemetry-api` (plus SDK) on the engine class path (for
-example `lib/`) and add `org.operaton.extensions.plugin.opentelemetrytracing.OpenTelemetryTracingPlugin` as a plugin in
+example `lib/`) and add `io.github.kthoms.operaton.plugin.opentelemetrytracing.OpenTelemetryTracingPlugin` as a plugin in
 `bpm-platform.xml`.
 
 ## Usage
@@ -94,7 +94,7 @@ Plugin properties (setters of `OpenTelemetryTracingPlugin`) and, in the starter,
 |---|---|---|---|
 | `enabled` (starter only) | boolean | `true` | Register the plugin. |
 | `openTelemetry` (plugin only) | `OpenTelemetry` | `GlobalOpenTelemetry.get()` | The OpenTelemetry instance. The starter injects the `OpenTelemetry` bean. |
-| `instrumentationScopeName` | string | `org.operaton.extensions.opentelemetry-tracing` | Instrumentation scope of the spans. |
+| `instrumentationScopeName` | string | `io.github.kthoms.operaton.opentelemetry-tracing` | Instrumentation scope of the spans. |
 | `traceparentVariable` | string | `_traceparent` | Process variable holding the `traceparent`. |
 | `storeTraceparent` | boolean | `true` | Store the variable. When `false`, jobs and later commands only continue the trace while the process span is open in the same JVM. |
 | `traceProcessInstances` | boolean | `true` | Span per process instance. |

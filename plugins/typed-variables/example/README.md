@@ -5,7 +5,7 @@ variable and is used by two delegates, an execution listener, the service that s
 
 ## What it shows
 
-- One declaration per variable (`ORDER`, `STATUS`, `TOTAL_CENTS`, ...) in [`OrderVariables`](src/main/java/org/operaton/extensions/plugin/typedvariables/example/OrderVariables.java), with names that the BPMN conditions (`${valid}`, `${needsApproval}`, `${approved}`) share.
+- One declaration per variable (`ORDER`, `STATUS`, `TOTAL_CENTS`, ...) in [`OrderVariables`](src/main/java/io/github/kthoms/operaton/plugin/typedvariables/example/OrderVariables.java), with names that the BPMN conditions (`${valid}`, `${needsApproval}`, `${approved}`) share.
 - The order as a JSON object variable through Spin, a list of validation errors, an enum status, a date and booleans, all read and written without casts.
 - A missing variable failing loudly: a process started without the order ends in an incident that names the variable and the activity.
 - Tests asserting on variables with the same constants (`typed-variables-plugin-test`).
@@ -56,11 +56,11 @@ Watch the instance in Cockpit (History) and its variables, including the `order`
 
 ## How it works
 
-- [`OrderVariables`](src/main/java/org/operaton/extensions/plugin/typedvariables/example/OrderVariables.java): the declarations. `OrderVariables.ALL` is a `VariableSet` built from the class.
-- [`OrderController`](src/main/java/org/operaton/extensions/plugin/typedvariables/example/OrderController.java): `POST /orders`, the shop's entry point.
-- [`OrderService`](src/main/java/org/operaton/extensions/plugin/typedvariables/example/OrderService.java): starts the process with `TypedVariables.builder().set(ORDER, order).build()`.
-- [`ValidateOrderDelegate`](src/main/java/org/operaton/extensions/plugin/typedvariables/example/ValidateOrderDelegate.java) and [`PriceOrderDelegate`](src/main/java/org/operaton/extensions/plugin/typedvariables/example/PriceOrderDelegate.java): `ORDER.get(execution)`, `VALID.set(execution, ...)`, `TOTAL_CENTS.set(execution, ...)`.
-- [`OrderStatusListener`](src/main/java/org/operaton/extensions/plugin/typedvariables/example/OrderStatusListener.java): an execution listener on the start and end events (status from the `status` field in the BPMN).
+- [`OrderVariables`](src/main/java/io/github/kthoms/operaton/plugin/typedvariables/example/OrderVariables.java): the declarations. `OrderVariables.ALL` is a `VariableSet` built from the class.
+- [`OrderController`](src/main/java/io/github/kthoms/operaton/plugin/typedvariables/example/OrderController.java): `POST /orders`, the shop's entry point.
+- [`OrderService`](src/main/java/io/github/kthoms/operaton/plugin/typedvariables/example/OrderService.java): starts the process with `TypedVariables.builder().set(ORDER, order).build()`.
+- [`ValidateOrderDelegate`](src/main/java/io/github/kthoms/operaton/plugin/typedvariables/example/ValidateOrderDelegate.java) and [`PriceOrderDelegate`](src/main/java/io/github/kthoms/operaton/plugin/typedvariables/example/PriceOrderDelegate.java): `ORDER.get(execution)`, `VALID.set(execution, ...)`, `TOTAL_CENTS.set(execution, ...)`.
+- [`OrderStatusListener`](src/main/java/io/github/kthoms/operaton/plugin/typedvariables/example/OrderStatusListener.java): an execution listener on the start and end events (status from the `status` field in the BPMN).
 - `application.yaml`: the datasource, history level `full` (the test asserts on the historic instance) and the approval threshold.
 - Spin (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`) is a dependency of the example, which makes `customVariable` and `listVariable` store JSON.
 

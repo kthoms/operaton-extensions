@@ -23,7 +23,7 @@ Plain engine or any JVM application:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.kafka</groupId>
+  <groupId>io.github.kthoms.operaton.connector.kafka</groupId>
   <artifactId>kafka-connector</artifactId>
   <version>0.1.0</version>
 </dependency>
@@ -44,7 +44,7 @@ Spring Boot:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.kafka</groupId>
+  <groupId>io.github.kthoms.operaton.connector.kafka</groupId>
   <artifactId>kafka-connector-spring-boot-starter</artifactId>
   <version>0.1.0</version>
 </dependency>
@@ -52,7 +52,7 @@ Spring Boot:
 
 and set `operaton.extensions.connector.kafka.bootstrap-servers`. The starter brings `operaton-engine-plugin-connect`, which the Operaton starter registers, so `kafka-produce` works in BPMN without further setup.
 
-Shared engine: put `kafka-connector` and its dependencies (`kafka-clients`, `jackson-databind`) into the shared `lib/` and add `org.operaton.extensions.connector.kafka.KafkaConnectorPlugin` as a process engine plugin in `bpm-platform.xml` with the properties of the table below. The Operaton Connect SPI keeps connectors in a JVM-wide registry: the `kafka-produce` connector uses the producer of the last plugin started in the JVM.
+Shared engine: put `kafka-connector` and its dependencies (`kafka-clients`, `jackson-databind`) into the shared `lib/` and add `io.github.kthoms.operaton.connector.kafka.KafkaConnectorPlugin` as a process engine plugin in `bpm-platform.xml` with the properties of the table below. The Operaton Connect SPI keeps connectors in a JVM-wide registry: the `kafka-produce` connector uses the producer of the last plugin started in the JVM.
 
 ## Usage
 

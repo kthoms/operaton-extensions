@@ -23,7 +23,7 @@ Plain engine or any JVM application:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.aws-sqs-sns</groupId>
+  <groupId>io.github.kthoms.operaton.connector.aws-sqs-sns</groupId>
   <artifactId>aws-sqs-sns-connector</artifactId>
   <version>0.1.0</version>
 </dependency>
@@ -46,7 +46,7 @@ Spring Boot:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.aws-sqs-sns</groupId>
+  <groupId>io.github.kthoms.operaton.connector.aws-sqs-sns</groupId>
   <artifactId>aws-sqs-sns-connector-spring-boot-starter</artifactId>
   <version>0.1.0</version>
 </dependency>
@@ -54,7 +54,7 @@ Spring Boot:
 
 and configure at least one connection under `operaton.extensions.connector.aws-sqs-sns.connections` (the application refuses to start without one; `enabled: false` switches the integration off). The starter brings `operaton-engine-plugin-connect`, which the Operaton starter registers, so the connectors work in BPMN without further setup.
 
-Shared engine: put `aws-sqs-sns-connector` and its dependencies (AWS SDK `sqs`, `sns`, `apache-client`) into the shared `lib/` and add `org.operaton.extensions.connector.awssqssns.AwsSqsSnsConnectorPlugin` as a process engine plugin in `bpm-platform.xml` with the properties of the table below. The connectors find their connections through the plugin of the engine that runs the task, so several engines in one JVM work.
+Shared engine: put `aws-sqs-sns-connector` and its dependencies (AWS SDK `sqs`, `sns`, `apache-client`) into the shared `lib/` and add `io.github.kthoms.operaton.connector.awssqssns.AwsSqsSnsConnectorPlugin` as a process engine plugin in `bpm-platform.xml` with the properties of the table below. The connectors find their connections through the plugin of the engine that runs the task, so several engines in one JVM work.
 
 ## Usage
 

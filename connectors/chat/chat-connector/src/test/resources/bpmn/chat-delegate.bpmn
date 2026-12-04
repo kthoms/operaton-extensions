@@ -2,7 +2,7 @@
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_chat-delegate" targetNamespace="http://operaton.org/extensions/chat/test">
   <bpmn:process id="chat-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="start"/>
-    <bpmn:serviceTask id="root" name="root" operaton:class="org.operaton.extensions.connector.chat.delegate.ChatSendDelegate">
+    <bpmn:serviceTask id="root" name="root" operaton:class="io.github.kthoms.operaton.connector.chat.delegate.ChatSendDelegate">
       <bpmn:extensionElements>
         <operaton:inputOutput>
           <operaton:inputParameter name="config">slack</operaton:inputParameter>
@@ -12,7 +12,7 @@
         </operaton:inputOutput>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="reply" name="reply" operaton:class="org.operaton.extensions.connector.chat.delegate.ChatSendDelegate">
+    <bpmn:serviceTask id="reply" name="reply" operaton:class="io.github.kthoms.operaton.connector.chat.delegate.ChatSendDelegate">
       <bpmn:extensionElements>
         <operaton:inputOutput>
           <operaton:inputParameter name="config">slack</operaton:inputParameter>

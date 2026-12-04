@@ -16,7 +16,7 @@ Plain engine or any application that registers engine plugins:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.sftp</groupId>
+  <groupId>io.github.kthoms.operaton.connector.sftp</groupId>
   <artifactId>sftp-connector</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -39,13 +39,13 @@ Spring Boot (auto-configuration, delegate beans, inbound pollers):
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.sftp</groupId>
+  <groupId>io.github.kthoms.operaton.connector.sftp</groupId>
   <artifactId>sftp-connector-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
 
-Shared engine / distribution: put `sftp-connector` with its dependencies (`sshd-sftp`, `sshd-core`, `sshd-common`, `bcprov-jdk18on`, `bcpkix-jdk18on`) into the engine's `lib/` and register `org.operaton.extensions.connector.sftp.SftpConnectorPlugin` in `bpm-platform.xml` (properties `servers`, `defaultServer`).
+Shared engine / distribution: put `sftp-connector` with its dependencies (`sshd-sftp`, `sshd-core`, `sshd-common`, `bcprov-jdk18on`, `bcpkix-jdk18on`) into the engine's `lib/` and register `io.github.kthoms.operaton.connector.sftp.SftpConnectorPlugin` in `bpm-platform.xml` (properties `servers`, `defaultServer`).
 
 ## Usage
 

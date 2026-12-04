@@ -43,9 +43,9 @@ Watch `GET http://localhost:8080/api/loan-analytics` (the view) and the topic:
 ## How it works
 
 * Plugin settings: [`application.yaml`](src/main/resources/application.yaml)
-* Delegate with the failure path: [`CreditCheck`](src/main/java/org/operaton/extensions/plugin/historykafka/example/CreditCheck.java)
-* Consumer thread: [`LoanHistoryConsumer`](src/main/java/org/operaton/extensions/plugin/historykafka/example/LoanHistoryConsumer.java)
-* The view: [`LoanAnalytics`](src/main/java/org/operaton/extensions/plugin/historykafka/example/LoanAnalytics.java), served by `LoanAnalyticsController`
+* Delegate with the failure path: [`CreditCheck`](src/main/java/io/github/kthoms/operaton/plugin/historykafka/example/CreditCheck.java)
+* Consumer thread: [`LoanHistoryConsumer`](src/main/java/io/github/kthoms/operaton/plugin/historykafka/example/LoanHistoryConsumer.java)
+* The view: [`LoanAnalytics`](src/main/java/io/github/kthoms/operaton/plugin/historykafka/example/LoanAnalytics.java), served by `LoanAnalyticsController`
 
 ## Run the tests
 

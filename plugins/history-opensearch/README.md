@@ -45,7 +45,7 @@ decision instances and identity links are not indexed (they are logs, not curren
 
 ```xml
 <dependency>
-  <groupId>org.operaton.plugin.history-opensearch</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.history-opensearch</groupId>
   <artifactId>history-opensearch-plugin-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -65,7 +65,7 @@ or in `operaton.cfg.xml`:
 
 ```xml
 <property name="processEnginePlugins"><list>
-  <bean class="org.operaton.extensions.plugin.historyopensearch.HistoryOpenSearchPlugin">
+  <bean class="io.github.kthoms.operaton.plugin.historyopensearch.HistoryOpenSearchPlugin">
     <property name="uris"><list><value>http://search:9200</value></list></property>
   </bean>
 </list></property>

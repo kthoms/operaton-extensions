@@ -1,3 +1,3 @@
-org.operaton.extensions.connector.mail.send.SendMailProvider
-org.operaton.extensions.connector.mail.poll.PollMailProvider
-org.operaton.extensions.connector.mail.delete.DeleteMailProvider
+io.github.kthoms.operaton.connector.mail.send.SendMailProvider
+io.github.kthoms.operaton.connector.mail.poll.PollMailProvider
+io.github.kthoms.operaton.connector.mail.delete.DeleteMailProvider

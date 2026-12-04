@@ -90,14 +90,14 @@ All modules of an extension share one groupId; the coordinates follow one patter
 
 | Kind | groupId | artifactId | Spring Boot starter (optional) |
 |---|---|---|---|
-| Plugin | `org.operaton.plugin.<name>` | `<name>-plugin` | `<name>-plugin-spring-boot-starter` |
-| Connector | `org.operaton.connector.<name>` | `<name>-connector` | `<name>-connector-spring-boot-starter` |
+| Plugin | `io.github.kthoms.operaton.plugin.<name>` | `<name>-plugin` | `<name>-plugin-spring-boot-starter` |
+| Connector | `io.github.kthoms.operaton.connector.<name>` | `<name>-connector` | `<name>-connector-spring-boot-starter` |
 
 For example, the Kafka connector with Spring Boot:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.kafka</groupId>
+  <groupId>io.github.kthoms.operaton.connector.kafka</groupId>
   <artifactId>kafka-connector-spring-boot-starter</artifactId>
   <version><!-- see the extension's README --></version>
 </dependency>

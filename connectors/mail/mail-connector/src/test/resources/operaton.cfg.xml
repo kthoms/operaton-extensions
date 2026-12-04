@@ -11,7 +11,7 @@
     <property name="processEnginePlugins">
       <list>
         <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin" />
-        <bean class="org.operaton.extensions.connector.mail.MailConnectorPlugin">
+        <bean class="io.github.kthoms.operaton.connector.mail.MailConnectorPlugin">
           <property name="configLocation" value="classpath:mail-config.properties" />
         </bean>
       </list>

@@ -16,7 +16,7 @@
       </extensionElements>
     </serviceTask>
     <sequenceFlow id="f2" sourceRef="send" targetRef="fail"/>
-    <serviceTask id="fail" name="Fail" operaton:class="org.operaton.extensions.connector.kafka.FailingDelegate"/>
+    <serviceTask id="fail" name="Fail" operaton:class="io.github.kthoms.operaton.connector.kafka.FailingDelegate"/>
     <sequenceFlow id="f3" sourceRef="fail" targetRef="end"/>
     <endEvent id="end"/>
   </process>

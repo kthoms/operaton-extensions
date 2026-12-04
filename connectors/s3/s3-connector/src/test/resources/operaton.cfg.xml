@@ -12,15 +12,15 @@
     <property name="processEnginePlugins">
       <list>
         <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
-        <bean class="org.operaton.extensions.connector.s3.S3ConnectorPlugin">
+        <bean class="io.github.kthoms.operaton.connector.s3.S3ConnectorPlugin">
           <property name="defaultStore" value="docs"/>
           <property name="stores">
             <map>
               <entry key="docs">
-                <bean class="org.operaton.extensions.connector.s3.TestStores" factory-method="docs"/>
+                <bean class="io.github.kthoms.operaton.connector.s3.TestStores" factory-method="docs"/>
               </entry>
               <entry key="other">
-                <bean class="org.operaton.extensions.connector.s3.TestStores" factory-method="other"/>
+                <bean class="io.github.kthoms.operaton.connector.s3.TestStores" factory-method="other"/>
               </entry>
             </map>
           </property>

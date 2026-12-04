@@ -1,1 +1,1 @@
-org.operaton.extensions.connector.s3.spring.S3ConnectorAutoConfiguration
+io.github.kthoms.operaton.connector.s3.spring.S3ConnectorAutoConfiguration

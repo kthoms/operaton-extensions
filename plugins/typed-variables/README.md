@@ -29,14 +29,14 @@ Maven (plain engine, Spring Boot, shared engine; there is nothing to register or
 
 ```xml
 <dependency>
-  <groupId>org.operaton.plugin.typed-variables</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.typed-variables</groupId>
   <artifactId>typed-variables-plugin</artifactId>
   <version>VERSION</version>
 </dependency>
 
 <!-- optional: AssertJ assertions for tests -->
 <dependency>
-  <groupId>org.operaton.plugin.typed-variables</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.typed-variables</groupId>
   <artifactId>typed-variables-plugin-test</artifactId>
   <version>VERSION</version>
   <scope>test</scope>
@@ -59,7 +59,7 @@ Maven (plain engine, Spring Boot, shared engine; there is nothing to register or
 One class per process (or per bounded set of variables) holds the declarations:
 
 ```java
-import static org.operaton.extensions.plugin.typedvariables.TypedVariables.*;
+import static io.github.kthoms.operaton.plugin.typedvariables.TypedVariables.*;
 
 public final class OrderVariables {
     public static final VariableFactory<Order> ORDER = customVariable("order", Order.class);          // JSON via Spin
@@ -202,7 +202,7 @@ cannot record their key and value types in JSON; wrap a map in a class.
 
 ```java
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.operaton.extensions.plugin.typedvariables.test.TypedVariablesAssertions.assertThat;
+import static io.github.kthoms.operaton.plugin.typedvariables.test.TypedVariablesAssertions.assertThat;
 
 assertThat(processInstance)                       // finds the one engine registered in ProcessEngines
         .hasVariable(ORDER_ID)

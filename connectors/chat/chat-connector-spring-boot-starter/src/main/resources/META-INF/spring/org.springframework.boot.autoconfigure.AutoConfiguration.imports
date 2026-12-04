@@ -1,1 +1,1 @@
-org.operaton.extensions.connector.chat.spring.ChatConnectorAutoConfiguration
+io.github.kthoms.operaton.connector.chat.spring.ChatConnectorAutoConfiguration

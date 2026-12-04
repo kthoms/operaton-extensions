@@ -33,4 +33,4 @@ operaton:
 logging:
   level:
     # token usage of every model call
-    org.operaton.extensions.connector.aillm: debug
+    io.github.kthoms.operaton.connector.aillm: debug

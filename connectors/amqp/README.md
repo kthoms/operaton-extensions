@@ -24,7 +24,7 @@ Plain engine or any JVM application:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.amqp</groupId>
+  <groupId>io.github.kthoms.operaton.connector.amqp</groupId>
   <artifactId>amqp-connector</artifactId>
   <version>0.1.0</version>
 </dependency>
@@ -45,7 +45,7 @@ Spring Boot:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.amqp</groupId>
+  <groupId>io.github.kthoms.operaton.connector.amqp</groupId>
   <artifactId>amqp-connector-spring-boot-starter</artifactId>
   <version>0.1.0</version>
 </dependency>
@@ -53,7 +53,7 @@ Spring Boot:
 
 and configure at least one broker under `operaton.extensions.connector.amqp.brokers.<name>`. The starter brings `operaton-engine-plugin-connect`, so `amqp-publish` works in BPMN without further setup.
 
-Shared engine: put `amqp-connector` and its dependencies (`amqp-client`, `jackson-databind`) into the shared `lib/` and add `org.operaton.extensions.connector.amqp.AmqpConnectorPlugin` as a process engine plugin in `bpm-platform.xml`. The Operaton Connect SPI keeps connectors in a JVM-wide registry: `amqp-publish` uses the brokers of the last plugin started in the JVM.
+Shared engine: put `amqp-connector` and its dependencies (`amqp-client`, `jackson-databind`) into the shared `lib/` and add `io.github.kthoms.operaton.connector.amqp.AmqpConnectorPlugin` as a process engine plugin in `bpm-platform.xml`. The Operaton Connect SPI keeps connectors in a JVM-wide registry: `amqp-publish` uses the brokers of the last plugin started in the JVM.
 
 ## Usage
 

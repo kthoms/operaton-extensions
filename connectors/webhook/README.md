@@ -22,7 +22,7 @@ Spring Boot (servlet web application with the Operaton starter):
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.webhook</groupId>
+  <groupId>io.github.kthoms.operaton.connector.webhook</groupId>
   <artifactId>webhook-connector-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -32,13 +32,13 @@ Plain engine (core only; Jackson is the only third-party dependency):
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.webhook</groupId>
+  <groupId>io.github.kthoms.operaton.connector.webhook</groupId>
   <artifactId>webhook-connector</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
 
-Register `org.operaton.extensions.connector.webhook.WebhookConnectorPlugin` in `processEnginePlugins`, give it the routes and set `serverEnabled` to start the built-in server. In a servlet container without Spring, call `plugin.getHandler()` from your own servlet: read the body with `handler.readBody(routeId, in)` and pass a `WebhookRequest`.
+Register `io.github.kthoms.operaton.connector.webhook.WebhookConnectorPlugin` in `processEnginePlugins`, give it the routes and set `serverEnabled` to start the built-in server. In a servlet container without Spring, call `plugin.getHandler()` from your own servlet: read the body with `handler.readBody(routeId, in)` and pass a `WebhookRequest`.
 
 Shared engine: put the jar in the engine's `lib/` and register the plugin in `bpm-platform.xml`.
 
@@ -132,7 +132,7 @@ A route must have at least one of `token` or `signature`, or say `allow-unauthen
 `idempotency.key` (a source expression) makes a route skip deliveries it has seen: a claim is stored before the engine call, completed after it, and released when the engine call fails, so the sender's retry is processed. Stores:
 
 - `memory` (default): TTL map in the JVM; lost on restart, not shared between nodes.
-- `jdbc`: a small table `OPERATON_WEBHOOK_IDEMPOTENCY` in the engine's database, using the engine's `DataSource` with its own auto-commit statements. Create it with `webhook-idempotency.sql` (Oracle: `webhook-idempotency-oracle.sql`, both in the jar under `org/operaton/extensions/connector/webhook/idempotency/`) or set `initialize-schema: true`.
+- `jdbc`: a small table `OPERATON_WEBHOOK_IDEMPOTENCY` in the engine's database, using the engine's `DataSource` with its own auto-commit statements. Create it with `webhook-idempotency.sql` (Oracle: `webhook-idempotency-oracle.sql`, both in the jar under `io/github/kthoms/operaton/connector/webhook/idempotency/`) or set `initialize-schema: true`.
 - Your own: implement `IdempotencyStore` (`claim`, `complete`, `release`) and expose it as a bean.
 
 `idempotency.variable` additionally sets the key as a process variable so the process can detect duplicates itself.

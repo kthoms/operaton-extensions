@@ -3,7 +3,7 @@
   <process id="sns-publish-class-delegate" isExecutable="true" operaton:historyTimeToLive="1">
     <startEvent id="start"/>
     <sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
-    <serviceTask id="send" name="Publish message" operaton:class="org.operaton.extensions.connector.awssqssns.delegate.SnsPublishDelegate">
+    <serviceTask id="send" name="Publish message" operaton:class="io.github.kthoms.operaton.connector.awssqssns.delegate.SnsPublishDelegate">
       <extensionElements>
         <operaton:inputOutput>
             <operaton:inputParameter name="connection">aws</operaton:inputParameter>

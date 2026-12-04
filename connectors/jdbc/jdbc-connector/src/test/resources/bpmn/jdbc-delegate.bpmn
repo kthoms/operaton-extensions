@@ -6,7 +6,7 @@
   <bpmn:process id="delegate-query" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="delegate-query-start"/>
     <bpmn:sequenceFlow id="delegate-query-f1" sourceRef="delegate-query-start" targetRef="delegate-query-step"/>
-    <bpmn:serviceTask id="delegate-query-step" name="Run SQL" operaton:class="org.operaton.extensions.connector.jdbc.delegate.JdbcQueryDelegate">
+    <bpmn:serviceTask id="delegate-query-step" name="Run SQL" operaton:class="io.github.kthoms.operaton.connector.jdbc.delegate.JdbcQueryDelegate">
       <bpmn:extensionElements>
           <operaton:field name="sql"><operaton:string>SELECT id, name FROM customer WHERE id = :customerId</operaton:string></operaton:field>
           <operaton:field name="resultFormat"><operaton:string>SINGLE_ROW</operaton:string></operaton:field>
@@ -23,7 +23,7 @@
   <bpmn:process id="delegate-update" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="delegate-update-start"/>
     <bpmn:sequenceFlow id="delegate-update-f1" sourceRef="delegate-update-start" targetRef="delegate-update-step"/>
-    <bpmn:serviceTask id="delegate-update-step" name="Run SQL" operaton:class="org.operaton.extensions.connector.jdbc.delegate.JdbcUpdateDelegate">
+    <bpmn:serviceTask id="delegate-update-step" name="Run SQL" operaton:class="io.github.kthoms.operaton.connector.jdbc.delegate.JdbcUpdateDelegate">
       <bpmn:extensionElements>
           <operaton:field name="sql"><operaton:string>INSERT INTO orders (customer_id, total) VALUES (:customerId, :total)</operaton:string></operaton:field>
           <operaton:field name="generatedKeyVariable"><operaton:string>orderId</operaton:string></operaton:field>
@@ -39,7 +39,7 @@
   <bpmn:process id="delegate-dynamic-sql" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="delegate-dynamic-sql-start"/>
     <bpmn:sequenceFlow id="delegate-dynamic-sql-f1" sourceRef="delegate-dynamic-sql-start" targetRef="delegate-dynamic-sql-step"/>
-    <bpmn:serviceTask id="delegate-dynamic-sql-step" name="Run SQL" operaton:class="org.operaton.extensions.connector.jdbc.delegate.JdbcQueryDelegate">
+    <bpmn:serviceTask id="delegate-dynamic-sql-step" name="Run SQL" operaton:class="io.github.kthoms.operaton.connector.jdbc.delegate.JdbcQueryDelegate">
       <bpmn:extensionElements>
           <operaton:field name="sql"><operaton:expression>${sqlText}</operaton:expression></operaton:field>
           <operaton:field name="resultVariable"><operaton:string>out</operaton:string></operaton:field>
@@ -54,7 +54,7 @@
   <bpmn:process id="delegate-missing-param" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="delegate-missing-param-start"/>
     <bpmn:sequenceFlow id="delegate-missing-param-f1" sourceRef="delegate-missing-param-start" targetRef="delegate-missing-param-step"/>
-    <bpmn:serviceTask id="delegate-missing-param-step" name="Run SQL" operaton:class="org.operaton.extensions.connector.jdbc.delegate.JdbcQueryDelegate">
+    <bpmn:serviceTask id="delegate-missing-param-step" name="Run SQL" operaton:class="io.github.kthoms.operaton.connector.jdbc.delegate.JdbcQueryDelegate">
       <bpmn:extensionElements>
           <operaton:field name="sql"><operaton:string>SELECT id FROM customer WHERE id = :nothing</operaton:string></operaton:field>
           <operaton:field name="resultVariable"><operaton:string>out</operaton:string></operaton:field>

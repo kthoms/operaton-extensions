@@ -1,1 +1,1 @@
-org.operaton.extensions.plugin.incidentnotifier.spring.IncidentNotifierAutoConfiguration
+io.github.kthoms.operaton.plugin.incidentnotifier.spring.IncidentNotifierAutoConfiguration

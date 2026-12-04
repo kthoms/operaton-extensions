@@ -9,7 +9,7 @@
   <bpmn:process id="invoice-approval" name="Invoice approval" isExecutable="true" operaton:historyTimeToLive="P30D">
     <bpmn:startEvent id="start" name="Invoice received"/>
     <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="check"/>
-    <bpmn:serviceTask id="check" name="Check invoice" operaton:class="org.operaton.extensions.plugin.processtestcoverage.example.CheckInvoiceDelegate"/>
+    <bpmn:serviceTask id="check" name="Check invoice" operaton:class="io.github.kthoms.operaton.plugin.processtestcoverage.example.CheckInvoiceDelegate"/>
     <bpmn:sequenceFlow id="f2" sourceRef="check" targetRef="gwApproval"/>
     <bpmn:exclusiveGateway id="gwApproval" name="Approval needed?" default="fNoApproval"/>
     <bpmn:sequenceFlow id="fNoApproval" name="no" sourceRef="gwApproval" targetRef="book"/>
@@ -23,7 +23,7 @@
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="fRejected" name="no" sourceRef="gwApproved" targetRef="endRejected"/>
-    <bpmn:serviceTask id="book" name="Book invoice" operaton:class="org.operaton.extensions.plugin.processtestcoverage.example.BookInvoiceDelegate"/>
+    <bpmn:serviceTask id="book" name="Book invoice" operaton:class="io.github.kthoms.operaton.plugin.processtestcoverage.example.BookInvoiceDelegate"/>
     <bpmn:sequenceFlow id="f4" sourceRef="book" targetRef="endBooked"/>
     <bpmn:endEvent id="endBooked" name="Invoice booked"/>
     <bpmn:endEvent id="endRejected" name="Invoice rejected"/>
