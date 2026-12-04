@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_gw-drive-upload" targetNamespace="http://operaton.org/extensions/google-workspace/test">
+  <bpmn:process id="gw-drive-upload" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="call" name="call">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">drive.upload</operaton:inputParameter>
+            <operaton:inputParameter name="name">${fileName}</operaton:inputParameter>
+            <operaton:inputParameter name="parentId">${folderId}</operaton:inputParameter>
+            <operaton:inputParameter name="content">${document}</operaton:inputParameter>
+            <operaton:inputParameter name="mimeType">application/pdf</operaton:inputParameter>
+            <operaton:outputParameter name="fileId">${fileId}</operaton:outputParameter>
+            <operaton:outputParameter name="link">${webViewLink}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>google-workspace</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="call"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="call" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
