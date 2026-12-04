@@ -41,6 +41,12 @@ class OpenTelemetryTracingAutoConfigurationTest {
     }
 
     @Test
+    void defaultInstrumentationScopeNameIsTheExtensionNamespace() {
+        assertThat(new OpenTelemetryTracingProperties().getInstrumentationScopeName())
+                .isEqualTo("io.github.kthoms.operaton.opentelemetry-tracing");
+    }
+
+    @Test
     void registersThePluginAndUsesTheOpenTelemetryBean() {
         SdkConfig.EXPORTER.reset();
         runner.withUserConfiguration(SdkConfig.class)

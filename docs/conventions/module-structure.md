@@ -12,6 +12,7 @@ lower-case kebab-case, starting with a letter (`kafka`, `history-cleanup-metrics
 |---|---|---|
 | Folder | `<kinds>/<name>/` | `connectors/kafka/` |
 | groupId (all modules of the extension) | `io.github.kthoms.operaton.<kind>.<name>` | `io.github.kthoms.operaton.connector.kafka` |
+| groupId of the shared parent, the root aggregator and the compatibility pins | `io.github.kthoms.operaton.extensions` (pins: `.compatibility`) | `io.github.kthoms.operaton.extensions:operaton-extensions-parent` |
 | Aggregator artifactId | `<name>-<kind>-parent` | `kafka-connector-parent` |
 | Artifact (released) | `<name>-<kind>` | `kafka-connector` |
 | Starter (optional, released) | `<name>-<kind>-spring-boot-starter` | `kafka-connector-spring-boot-starter` |

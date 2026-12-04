@@ -94,7 +94,7 @@ Plugin properties (setters of `OpenTelemetryTracingPlugin`) and, in the starter,
 |---|---|---|---|
 | `enabled` (starter only) | boolean | `true` | Register the plugin. |
 | `openTelemetry` (plugin only) | `OpenTelemetry` | `GlobalOpenTelemetry.get()` | The OpenTelemetry instance. The starter injects the `OpenTelemetry` bean. |
-| `instrumentationScopeName` | string | `io.github.kthoms.operaton.opentelemetry-tracing` | Instrumentation scope of the spans. |
+| `instrumentationScopeName` | string | `io.github.kthoms.operaton.opentelemetry-tracing` | Instrumentation scope of the spans. Dashboards and processors that filter on the scope name use this value; set the property to keep a different one. |
 | `traceparentVariable` | string | `_traceparent` | Process variable holding the `traceparent`. |
 | `storeTraceparent` | boolean | `true` | Store the variable. When `false`, jobs and later commands only continue the trace while the process span is open in the same JVM. |
 | `traceProcessInstances` | boolean | `true` | Span per process instance. |

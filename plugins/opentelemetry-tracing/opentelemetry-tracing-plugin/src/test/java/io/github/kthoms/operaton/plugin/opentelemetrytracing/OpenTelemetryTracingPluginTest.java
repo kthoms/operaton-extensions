@@ -89,6 +89,16 @@ class OpenTelemetryTracingPluginTest {
     }
 
     @Test
+    void spansUseTheDefaultInstrumentationScopeName() {
+        deploy(process("scoped").startEvent().endEvent().done());
+
+        engine.getRuntimeService().startProcessInstanceByKey("scoped");
+
+        assertThat(otel.single("process scoped").getInstrumentationScopeInfo().getName())
+                .isEqualTo("io.github.kthoms.operaton.opentelemetry-tracing");
+    }
+
+    @Test
     void traceparentIsStoredInTheProcessVariable() {
         deploy(process("waiting").startEvent().userTask("approve").endEvent().done());
 

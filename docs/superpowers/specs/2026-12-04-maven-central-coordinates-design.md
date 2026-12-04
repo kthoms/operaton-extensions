@@ -65,6 +65,8 @@ Package rule: groupId, dashes removed (`history-kafka` becomes `historykafka`, a
   a Java or Maven name; changing it breaks users' config for no Central need. 98 files stay as is.
 - The SPI service file *names* (`org.operaton.connect.spi.ConnectorProvider`) stay: they name the
   engine's interface. Only the implementation class names inside change.
+- Wire and event values that name engine concepts stay: the history-kafka CloudEvents type prefix `org.operaton.history.` (`EventSerializer.java`) is a payload value, not a Java name.
+- The OpenTelemetry `instrumentationScopeName` default and the bare logger root `org.operaton.extensions` are rewritten by meaning: to `io.github.kthoms.operaton.opentelemetry-tracing` and `io.github.kthoms.operaton` (the scope name is runtime-visible; nothing was released).
 - The old `org.operaton.extensions` string is rewritten only where it is this repository's own
   package or groupId, never by blind replace: `org.operaton.bpm`, `.spin`, `.connect` are untouched.
 
