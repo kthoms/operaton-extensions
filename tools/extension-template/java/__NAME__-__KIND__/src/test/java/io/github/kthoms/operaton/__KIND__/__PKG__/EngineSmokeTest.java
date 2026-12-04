@@ -2,7 +2,7 @@
  * Copyright 2026 the Operaton Extensions contributors
  * SPDX-License-Identifier: Apache-2.0
  */
-package org.operaton.extensions.__KIND__.__PKG__;
+package io.github.kthoms.operaton.__KIND__.__PKG__;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
