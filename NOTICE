@@ -54,6 +54,11 @@ see docs/conventions/licensing-and-attribution.md.
   Apache-2.0
   Used in: plugins/custom-batch (CustomBatchBuilder, CustomBatchJobHandler, AbstractCustomBatchJobHandler, CustomBatchConfiguration, CustomBatchPlugin, ItemCustomBatchJobHandler, internal/ConfigurationCodec), adapted to org.operaton and reworked; see plugins/custom-batch/NOTICE
 
+- camunda-community-hub/camunda-platform-7-mockito
+  https://github.com/camunda-community-hub/camunda-platform-7-mockito
+  Apache-2.0
+  Used in: plugins/mockito-helpers (Expressions, DelegateExpressions, ProcessExpressions, QueryMocks, the fluent delegate/listener mocks, the verifications, CallActivityMock, the query mocks, NameForType), adapted to org.operaton and reworked; see plugins/mockito-helpers/NOTICE
+
 - camunda-community-hub/camunda-dmn-xlsx
   https://github.com/camunda-community-hub/camunda-dmn-xlsx
   Apache-2.0, Copyright Camunda Services GmbH and contributors
