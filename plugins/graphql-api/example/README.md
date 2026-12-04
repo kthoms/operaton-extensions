@@ -10,7 +10,9 @@ A loan desk: a clerk starts loan applications and reports the received documents
 
 ## Process model
 
-`src/main/resources/bpmn/loan-application.bpmn`: Application received, Documents received (message `documents-received`), Review application (candidate group `underwriters`), Approved? (variable `approved`), Loan approved / Loan rejected. Open it in bpmn.io or Cockpit for the picture.
+![Loan application](src/main/resources/bpmn/loan-application.png)
+
+`src/main/resources/bpmn/loan-application.bpmn`: Application received, Documents received (message `documents-received`), Review application (candidate group `underwriters`), Approved? (variable `approved`), Loan approved / Loan rejected. Open it in bpmn.io or Cockpit.
 
 ## Prerequisites
 

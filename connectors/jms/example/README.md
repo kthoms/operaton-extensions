@@ -9,7 +9,11 @@ Order intake from a legacy JMS queue: an order message starts the `order-intake`
 - the `jms-send` connector publishing the status to a topic after the commit, with `JMSType`, correlation id and message properties a subscriber can select on (`Task_PublishAccepted`, `Task_PublishDeclined`);
 - that the application only defines a `ConnectionFactory` bean: the connector uses it as it is.
 
-Process model: `src/main/resources/bpmn/order-intake.bpmn` (start, check credit, gateway; an approved order is published at once, a declined one is first reviewed by an order clerk in Tasklist, then published; two end events); open it in bpmn.io or Cockpit to see it.
+## Process model
+
+![Order intake](src/main/resources/bpmn/order-intake.png)
+
+`src/main/resources/bpmn/order-intake.bpmn`: Order received from legacy queue, *Check credit (request/reply)*, gateway *Credit approved?*; an approved order is published at once (*Publish status ACCEPTED*, Order accepted), a declined one is first reviewed by an order clerk in Tasklist (*Review declined order*, group `orderClerks`), then published (*Publish status DECLINED*, Order declined). Open it in bpmn.io or Cockpit.
 
 ## Prerequisites
 
