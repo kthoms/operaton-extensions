@@ -4,13 +4,13 @@
                   targetNamespace="http://operaton.org/extensions/typed-variables-test">
   <bpmn:process id="typed-variables-test" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="start"/>
-    <bpmn:serviceTask id="price" name="Price order" operaton:class="org.operaton.extensions.plugin.typedvariables.TestDelegates$PriceDelegate"/>
+    <bpmn:serviceTask id="price" name="Price order" operaton:class="io.github.kthoms.operaton.plugin.typedvariables.TestDelegates$PriceDelegate"/>
     <bpmn:subProcess id="packing" name="Pack order">
       <bpmn:extensionElements>
-        <operaton:executionListener event="start" class="org.operaton.extensions.plugin.typedvariables.TestDelegates$StepListener"/>
+        <operaton:executionListener event="start" class="io.github.kthoms.operaton.plugin.typedvariables.TestDelegates$StepListener"/>
       </bpmn:extensionElements>
       <bpmn:startEvent id="packingStart"/>
-      <bpmn:serviceTask id="pack" name="Pick items" operaton:class="org.operaton.extensions.plugin.typedvariables.TestDelegates$PackDelegate"/>
+      <bpmn:serviceTask id="pack" name="Pick items" operaton:class="io.github.kthoms.operaton.plugin.typedvariables.TestDelegates$PackDelegate"/>
       <bpmn:userTask id="wait" name="Wait for pickup"/>
       <bpmn:endEvent id="packingEnd"/>
       <bpmn:sequenceFlow id="p1" sourceRef="packingStart" targetRef="pack"/>

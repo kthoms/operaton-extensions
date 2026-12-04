@@ -25,7 +25,7 @@ Plain engine:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.plugin.incident-notifier</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.incident-notifier</groupId>
   <artifactId>incident-notifier-plugin</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -35,7 +35,7 @@ Register the plugin (properties are strings in `bpm-platform.xml`):
 
 ```xml
 <plugin>
-  <class>org.operaton.extensions.plugin.incidentnotifier.IncidentNotifierPlugin</class>
+  <class>io.github.kthoms.operaton.plugin.incidentnotifier.IncidentNotifierPlugin</class>
   <properties>
     <property name="mailHost">smtp.example.org</property>
     <property name="mailFrom">operaton@example.org</property>
@@ -51,7 +51,7 @@ Spring Boot (the Operaton starter picks up the plugin bean):
 
 ```xml
 <dependency>
-  <groupId>org.operaton.plugin.incident-notifier</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.incident-notifier</groupId>
   <artifactId>incident-notifier-plugin-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>

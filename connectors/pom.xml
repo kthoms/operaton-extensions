@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <!-- Aggregator of all connectors. Never released. tools/new-extension.sh adds each new extension folder below. -->
-  <groupId>org.operaton.extensions</groupId>
+  <groupId>io.github.kthoms.operaton.extensions</groupId>
   <artifactId>operaton-extensions-connectors</artifactId>
   <version>1-SNAPSHOT</version>
   <packaging>pom</packaging>

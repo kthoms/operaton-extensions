@@ -6,7 +6,7 @@
     <bpmn:startEvent id="start"/>
     <bpmn:subProcess id="sub">
       <bpmn:extensionElements>
-        <operaton:executionListener event="start" class="org.operaton.extensions.plugin.typedvariables.test.AssertionsTest$LocalListener"/>
+        <operaton:executionListener event="start" class="io.github.kthoms.operaton.plugin.typedvariables.test.AssertionsTest$LocalListener"/>
       </bpmn:extensionElements>
       <bpmn:startEvent id="subStart"/>
       <bpmn:userTask id="wait" name="Wait"/>

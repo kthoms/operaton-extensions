@@ -27,7 +27,7 @@ example/
   src/test/java/...                   *IT classes (Testcontainers)
 ```
 
-The Java package is `org.operaton.extensions.<kind>.<name without dashes>.example`.
+The Java package is `io.github.kthoms.operaton.<kind>.<name without dashes>.example`.
 
 ## Rules
 

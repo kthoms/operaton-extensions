@@ -16,7 +16,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.s3</groupId>
+  <groupId>io.github.kthoms.operaton.connector.s3</groupId>
   <artifactId>s3-connector-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -32,7 +32,7 @@ Configure at least one store (see Configuration); the application refuses to sta
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.s3</groupId>
+  <groupId>io.github.kthoms.operaton.connector.s3</groupId>
   <artifactId>s3-connector</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -49,7 +49,7 @@ configuration.getProcessEnginePlugins().add(s3);
 // after the engine is closed: s3.close();
 ```
 
-**Shared engine / distribution**: put `s3-connector-VERSION.jar` and the AWS SDK jars it depends on into the engine's `lib/` and add `org.operaton.extensions.connector.s3.S3ConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`.
+**Shared engine / distribution**: put `s3-connector-VERSION.jar` and the AWS SDK jars it depends on into the engine's `lib/` and add `io.github.kthoms.operaton.connector.s3.S3ConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`.
 
 ## Usage
 
@@ -94,7 +94,7 @@ A file variable reaches the connector as a stream, so its file name and content 
 
 **Lists.** Lists and maps are not storable as variables unless Java serialization is enabled, so `s3-list` also returns `keysJson` and `objectsJson` as JSON text (use Spin, `${S(keysJson)}`, to iterate); `keys` and `objects` are available to expressions.
 
-**Delegates.** `S3PutDelegate`, `S3GetDelegate`, `S3ListDelegate`, `S3CopyDelegate`, `S3DeleteDelegate` and `S3PresignDelegate` (package `org.operaton.extensions.connector.s3.delegate`) take the same parameters from the service task's input parameters and write the responses as process variables `<resultPrefix><Name>` (default prefix `s3`: `s3Etag`, `s3KeysJson`, ...; only text, number and boolean results). Extra parameters: `resultPrefix`; `contentVariable` (put: name of the variable to upload; a file variable keeps its file name and content type); `targetVariable` (get: file variable that receives the object, default `s3Content`). Use `operaton:class="org.operaton.extensions.connector.s3.delegate.S3PutDelegate"` or, with the starter, `operaton:delegateExpression="${s3PutDelegate}"`. Declare the parameters as input parameters; without `operaton:inputOutput` the delegate would read all variables of the scope.
+**Delegates.** `S3PutDelegate`, `S3GetDelegate`, `S3ListDelegate`, `S3CopyDelegate`, `S3DeleteDelegate` and `S3PresignDelegate` (package `io.github.kthoms.operaton.connector.s3.delegate`) take the same parameters from the service task's input parameters and write the responses as process variables `<resultPrefix><Name>` (default prefix `s3`: `s3Etag`, `s3KeysJson`, ...; only text, number and boolean results). Extra parameters: `resultPrefix`; `contentVariable` (put: name of the variable to upload; a file variable keeps its file name and content type); `targetVariable` (get: file variable that receives the object, default `s3Content`). Use `operaton:class="io.github.kthoms.operaton.connector.s3.delegate.S3PutDelegate"` or, with the starter, `operaton:delegateExpression="${s3PutDelegate}"`. Declare the parameters as input parameters; without `operaton:inputOutput` the delegate would read all variables of the scope.
 
 **Errors.** Every failure is an exception that reaches the engine (job retries and incident, or the caller of a synchronous start): `S3ObjectNotFoundException`, `S3ObjectTooLargeException`, `S3ConnectorException` (unknown store, missing parameter, S3 error with bucket, key and error code). Nothing is turned into an empty result.
 

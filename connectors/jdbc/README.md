@@ -28,7 +28,7 @@ Plain engine:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.jdbc</groupId>
+  <groupId>io.github.kthoms.operaton.connector.jdbc</groupId>
   <artifactId>jdbc-connector</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -54,14 +54,14 @@ Spring Boot:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.jdbc</groupId>
+  <groupId>io.github.kthoms.operaton.connector.jdbc</groupId>
   <artifactId>jdbc-connector-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
 
 Shared engine / distribution: put the jar, HikariCP and the driver in the shared `lib/` and add
-`org.operaton.extensions.connector.jdbc.JdbcConnectorPlugin` to the engine's `<plugins>` in `bpm-platform.xml` with
+`io.github.kthoms.operaton.connector.jdbc.JdbcConnectorPlugin` to the engine's `<plugins>` in `bpm-platform.xml` with
 JNDI data sources (`jndi-name`). Java properties of the plugin: `dataSources` (map of `JdbcDataSourceProperties`)
 and `dataSourceInstances`.
 
@@ -110,7 +110,7 @@ field.
 ### Delegates
 
 ```xml
-<serviceTask id="lookup" operaton:class="org.operaton.extensions.connector.jdbc.delegate.JdbcQueryDelegate">
+<serviceTask id="lookup" operaton:class="io.github.kthoms.operaton.connector.jdbc.delegate.JdbcQueryDelegate">
   <extensionElements>
     <operaton:field name="sql"><operaton:string>SELECT * FROM customer WHERE id = :customerId</operaton:string></operaton:field>
     <operaton:field name="resultFormat"><operaton:string>SINGLE_ROW</operaton:string></operaton:field>

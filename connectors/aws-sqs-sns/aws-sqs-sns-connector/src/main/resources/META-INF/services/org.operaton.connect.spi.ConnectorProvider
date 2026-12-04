@@ -1,2 +1,2 @@
-org.operaton.extensions.connector.awssqssns.connector.SqsSendConnectorProvider
-org.operaton.extensions.connector.awssqssns.connector.SnsPublishConnectorProvider
+io.github.kthoms.operaton.connector.awssqssns.connector.SqsSendConnectorProvider
+io.github.kthoms.operaton.connector.awssqssns.connector.SnsPublishConnectorProvider

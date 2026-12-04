@@ -11,13 +11,14 @@ lower-case kebab-case, starting with a letter (`kafka`, `history-cleanup-metrics
 | Item | Pattern | Example (`connector`, `kafka`) |
 |---|---|---|
 | Folder | `<kinds>/<name>/` | `connectors/kafka/` |
-| groupId (all modules of the extension) | `org.operaton.<kind>.<name>` | `org.operaton.connector.kafka` |
+| groupId (all modules of the extension) | `io.github.kthoms.operaton.<kind>.<name>` | `io.github.kthoms.operaton.connector.kafka` |
+| groupId of the shared parent, the root aggregator and the compatibility pins | `io.github.kthoms.operaton.extensions` (pins: `.compatibility`) | `io.github.kthoms.operaton.extensions:operaton-extensions-parent` |
 | Aggregator artifactId | `<name>-<kind>-parent` | `kafka-connector-parent` |
 | Artifact (released) | `<name>-<kind>` | `kafka-connector` |
 | Starter (optional, released) | `<name>-<kind>-spring-boot-starter` | `kafka-connector-spring-boot-starter` |
 | Module folder | the artifactId | `connectors/kafka/kafka-connector/` |
-| Java package | `org.operaton.extensions.<kind>.<name without dashes>` | `org.operaton.extensions.connector.kafka` |
-| Package for `history-cleanup-metrics` | | `org.operaton.extensions.plugin.historycleanupmetrics` |
+| Java package | `io.github.kthoms.operaton.<kind>.<name without dashes>` | `io.github.kthoms.operaton.connector.kafka` |
+| Package for `history-cleanup-metrics` | | `io.github.kthoms.operaton.plugin.historycleanupmetrics` |
 | Tag | `<kinds>/<name>/v<version>` | `connectors/kafka/v1.3.0` |
 | Property prefix | `operaton.extensions.<kind>.<name>.` | `operaton.extensions.connector.kafka.` |
 

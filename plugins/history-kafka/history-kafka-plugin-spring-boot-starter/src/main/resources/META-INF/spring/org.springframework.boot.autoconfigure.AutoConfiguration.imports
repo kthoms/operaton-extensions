@@ -1,1 +1,1 @@
-org.operaton.extensions.plugin.historykafka.spring.HistoryKafkaAutoConfiguration
+io.github.kthoms.operaton.plugin.historykafka.spring.HistoryKafkaAutoConfiguration

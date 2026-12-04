@@ -14,7 +14,7 @@ Plain engine:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.chat</groupId>
+  <groupId>io.github.kthoms.operaton.connector.chat</groupId>
   <artifactId>chat-connector</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -26,10 +26,10 @@ Register the Connect plugin and the chat plugin (`operaton-engine-plugin-connect
 <property name="processEnginePlugins">
   <list>
     <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
-    <bean class="org.operaton.extensions.connector.chat.ChatConnectorPlugin">
+    <bean class="io.github.kthoms.operaton.connector.chat.ChatConnectorPlugin">
       <property name="channels">
         <map>
-          <entry key="ops"><bean class="org.operaton.extensions.connector.chat.ChatChannelConfig">
+          <entry key="ops"><bean class="io.github.kthoms.operaton.connector.chat.ChatChannelConfig">
             <property name="provider" value="slack-api"/>
             <property name="token" value="#{systemEnvironment['SLACK_BOT_TOKEN']}"/>
             <property name="defaultChannel" value="C0123456789"/>
@@ -45,7 +45,7 @@ Spring Boot: the starter registers the plugin, the registry and the delegate bea
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.chat</groupId>
+  <groupId>io.github.kthoms.operaton.connector.chat</groupId>
   <artifactId>chat-connector-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -83,7 +83,7 @@ Connector in BPMN (`operaton:connectorId` is `chat-send`; parameters are input p
 </bpmn:serviceTask>
 ```
 
-To reply in the thread later, pass the saved id as `threadId` (see the [example](example/)). Delegate alternative: `operaton:delegateExpression="${chatSendDelegate}"` (Spring Boot) or `operaton:class="org.operaton.extensions.connector.chat.delegate.ChatSendDelegate"`, same parameters, results as process variables `chatOk`, `chatMessageId`, `chatThreadId`, `chatChannel`, `chatStatus`, `chatProvider`, `chatResponseBody` (prefix changeable with the delegate-only parameter `resultPrefix`). From Java: `ChatChannelRegistry.channel("ops").send(ChatMessage.builder().text("hi").build())`.
+To reply in the thread later, pass the saved id as `threadId` (see the [example](example/)). Delegate alternative: `operaton:delegateExpression="${chatSendDelegate}"` (Spring Boot) or `operaton:class="io.github.kthoms.operaton.connector.chat.delegate.ChatSendDelegate"`, same parameters, results as process variables `chatOk`, `chatMessageId`, `chatThreadId`, `chatChannel`, `chatStatus`, `chatProvider`, `chatResponseBody` (prefix changeable with the delegate-only parameter `resultPrefix`). From Java: `ChatChannelRegistry.channel("ops").send(ChatMessage.builder().text("hi").build())`.
 
 ### Call parameters
 

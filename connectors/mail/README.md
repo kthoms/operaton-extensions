@@ -26,7 +26,7 @@ Plain engine or any application that registers engine plugins:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.mail</groupId>
+  <groupId>io.github.kthoms.operaton.connector.mail</groupId>
   <artifactId>mail-connector</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -48,14 +48,14 @@ Spring Boot (adds auto-configuration and the inbound poller):
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.mail</groupId>
+  <groupId>io.github.kthoms.operaton.connector.mail</groupId>
   <artifactId>mail-connector-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
 ```
 
 Shared engine / distribution: put `mail-connector`, `jakarta.mail-api` and `angus-mail` into the engine's
-`lib/` and register `org.operaton.extensions.connector.mail.MailConnectorPlugin` in `bpm-platform.xml`
+`lib/` and register `io.github.kthoms.operaton.connector.mail.MailConnectorPlugin` in `bpm-platform.xml`
 (plugin property `configLocation`).
 
 ## Usage

@@ -42,7 +42,7 @@ native user queries, `potentialStarter` and tenant criteria.
 
 ```xml
 <dependency>
-  <groupId>org.operaton.plugin.identity-scim</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.identity-scim</groupId>
   <artifactId>identity-scim-plugin-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -65,7 +65,7 @@ or in `operaton.cfg.xml`:
 
 ```xml
 <property name="processEnginePlugins"><list>
-  <bean class="org.operaton.extensions.plugin.identityscim.ScimIdentityProviderPlugin">
+  <bean class="io.github.kthoms.operaton.plugin.identityscim.ScimIdentityProviderPlugin">
     <property name="baseUrl" value="https://scim.example.com/v2"/>
     <property name="bearerToken" value="${scim.token}"/>
   </bean>

@@ -9,7 +9,7 @@
 # some fields; project.name and project.description are not among them, so they are filled in here
 # from the manifest:
 #   __PROJECT_NAME__              <name>-<kind> for Java extensions (e.g. kafka-connector), operaton-client-<language> for clients
-#   __GROUP_ID__                  org.operaton.<kind>.<name> (Java extensions)
+#   __GROUP_ID__                  io.github.kthoms.operaton.<kind>.<name> (Java extensions)
 #   __PROJECT_DESCRIPTION__       extension.yml description
 #   __PROJECT_LONG_DESCRIPTION__  extension.yml title
 #   __EXTENSION_PATH__            <kinds>/<name> (inserted as is, for use inside quoted URLs)
@@ -28,7 +28,7 @@ DESCRIPTION="$(manifest_get "$EXT" description)" || die "$EXT: extension.yml has
 echo "$EXT" | grep -Eq '^(plugins|connectors|clients)/[a-z0-9]+(-[a-z0-9]+)*$' || die "'$EXT' is not an extension path"
 KIND="$(kind_of_path "$EXT")"
 if [ "$KIND" = client ]; then NAME="operaton-client-${EXT#*/}"; else NAME="${EXT#*/}-$KIND"; fi
-GROUP_ID="org.operaton.$KIND.${EXT#*/}"
+GROUP_ID="io.github.kthoms.operaton.$KIND.${EXT#*/}"
 
 mkdir -p "$(dirname "$OUT")"
 GROUP_ID="$GROUP_ID" NAME="$NAME" TITLE="$TITLE" DESCRIPTION="$DESCRIPTION" EXT="$EXT" python3 - "$TEMPLATE" "$OUT" <<'PY'

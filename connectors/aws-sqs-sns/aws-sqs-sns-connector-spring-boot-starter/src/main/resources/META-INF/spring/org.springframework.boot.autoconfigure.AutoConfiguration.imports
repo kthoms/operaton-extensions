@@ -1,1 +1,1 @@
-org.operaton.extensions.connector.awssqssns.spring.AwsSqsSnsConnectorAutoConfiguration
+io.github.kthoms.operaton.connector.awssqssns.spring.AwsSqsSnsConnectorAutoConfiguration

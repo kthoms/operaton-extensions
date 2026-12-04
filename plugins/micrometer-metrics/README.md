@@ -25,7 +25,7 @@ deliberately never used as a tag.
 
 ```xml
 <dependency>
-  <groupId>org.operaton.plugin.micrometer-metrics</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.micrometer-metrics</groupId>
   <artifactId>micrometer-metrics-plugin-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -38,7 +38,7 @@ every `ProcessEnginePlugin` bean to the engine.
 
 ```xml
 <dependency>
-  <groupId>org.operaton.plugin.micrometer-metrics</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.micrometer-metrics</groupId>
   <artifactId>micrometer-metrics-plugin</artifactId>
   <version>VERSION</version>
 </dependency>

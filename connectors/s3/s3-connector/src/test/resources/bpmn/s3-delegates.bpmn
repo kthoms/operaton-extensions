@@ -2,7 +2,7 @@
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_s3-delegates" targetNamespace="http://operaton.org/extensions/s3/test">
   <bpmn:process id="s3-delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="start"/>
-    <bpmn:serviceTask id="put" name="put" operaton:class="org.operaton.extensions.connector.s3.delegate.S3PutDelegate">
+    <bpmn:serviceTask id="put" name="put" operaton:class="io.github.kthoms.operaton.connector.s3.delegate.S3PutDelegate">
       <bpmn:extensionElements>
       <operaton:inputOutput>
           <operaton:inputParameter name="key">${objectKey}</operaton:inputParameter>
@@ -12,7 +12,7 @@
         </operaton:inputOutput>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="presign" name="presign" operaton:class="org.operaton.extensions.connector.s3.delegate.S3PresignDelegate">
+    <bpmn:serviceTask id="presign" name="presign" operaton:class="io.github.kthoms.operaton.connector.s3.delegate.S3PresignDelegate">
       <bpmn:extensionElements>
       <operaton:inputOutput>
           <operaton:inputParameter name="key">${objectKey}</operaton:inputParameter>
@@ -21,14 +21,14 @@
         </operaton:inputOutput>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="list" name="list" operaton:class="org.operaton.extensions.connector.s3.delegate.S3ListDelegate">
+    <bpmn:serviceTask id="list" name="list" operaton:class="io.github.kthoms.operaton.connector.s3.delegate.S3ListDelegate">
       <bpmn:extensionElements>
       <operaton:inputOutput>
           <operaton:inputParameter name="prefix">${prefix}</operaton:inputParameter>
         </operaton:inputOutput>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="get" name="get" operaton:class="org.operaton.extensions.connector.s3.delegate.S3GetDelegate">
+    <bpmn:serviceTask id="get" name="get" operaton:class="io.github.kthoms.operaton.connector.s3.delegate.S3GetDelegate">
       <bpmn:extensionElements>
       <operaton:inputOutput>
           <operaton:inputParameter name="key">${objectKey}</operaton:inputParameter>
@@ -36,7 +36,7 @@
         </operaton:inputOutput>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="copy" name="copy" operaton:class="org.operaton.extensions.connector.s3.delegate.S3CopyDelegate">
+    <bpmn:serviceTask id="copy" name="copy" operaton:class="io.github.kthoms.operaton.connector.s3.delegate.S3CopyDelegate">
       <bpmn:extensionElements>
       <operaton:inputOutput>
           <operaton:inputParameter name="sourceKey">${objectKey}</operaton:inputParameter>
@@ -46,7 +46,7 @@
         </operaton:inputOutput>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="delete" name="delete" operaton:class="org.operaton.extensions.connector.s3.delegate.S3DeleteDelegate">
+    <bpmn:serviceTask id="delete" name="delete" operaton:class="io.github.kthoms.operaton.connector.s3.delegate.S3DeleteDelegate">
       <bpmn:extensionElements>
       <operaton:inputOutput>
           <operaton:inputParameter name="key">archive/${documentName}</operaton:inputParameter>

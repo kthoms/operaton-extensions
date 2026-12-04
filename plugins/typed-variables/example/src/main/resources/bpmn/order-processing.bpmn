@@ -9,7 +9,7 @@
   <bpmn:process id="order-processing" name="Order processing" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="order-received" name="Order received">
       <bpmn:extensionElements>
-        <operaton:executionListener event="end" class="org.operaton.extensions.plugin.typedvariables.example.OrderStatusListener">
+        <operaton:executionListener event="end" class="io.github.kthoms.operaton.plugin.typedvariables.example.OrderStatusListener">
           <operaton:field name="status">
             <operaton:string>RECEIVED</operaton:string>
           </operaton:field>
@@ -71,7 +71,7 @@
     </bpmn:sequenceFlow>
     <bpmn:endEvent id="order-accepted" name="Order accepted">
       <bpmn:extensionElements>
-        <operaton:executionListener event="start" class="org.operaton.extensions.plugin.typedvariables.example.OrderStatusListener">
+        <operaton:executionListener event="start" class="io.github.kthoms.operaton.plugin.typedvariables.example.OrderStatusListener">
           <operaton:field name="status">
             <operaton:string>ACCEPTED</operaton:string>
           </operaton:field>
@@ -82,7 +82,7 @@
     </bpmn:endEvent>
     <bpmn:endEvent id="order-rejected" name="Order rejected">
       <bpmn:extensionElements>
-        <operaton:executionListener event="start" class="org.operaton.extensions.plugin.typedvariables.example.OrderStatusListener">
+        <operaton:executionListener event="start" class="io.github.kthoms.operaton.plugin.typedvariables.example.OrderStatusListener">
           <operaton:field name="status">
             <operaton:string>REJECTED</operaton:string>
           </operaton:field>

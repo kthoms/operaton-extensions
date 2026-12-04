@@ -23,7 +23,7 @@ Plain engine or any other embedding:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.plugin.custom-batch</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.custom-batch</groupId>
   <artifactId>custom-batch-plugin</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -41,7 +41,7 @@ Spring Boot: the starter registers every handler bean through a `CustomBatchPlug
 
 ```xml
 <dependency>
-  <groupId>org.operaton.plugin.custom-batch</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.custom-batch</groupId>
   <artifactId>custom-batch-plugin-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>

@@ -47,7 +47,7 @@ Variants for Java extensions:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.kafka</groupId>
+  <groupId>io.github.kthoms.operaton.connector.kafka</groupId>
   <artifactId>kafka-connector</artifactId>
   <version>1.0.0</version>
 </dependency>

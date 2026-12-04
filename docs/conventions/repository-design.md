@@ -62,14 +62,14 @@ kebab-case (`kafka`, `history-cleanup-metrics`).
 ```
 <kinds>/<name>/
   extension.yml                            the manifest
-  pom.xml                                  extension aggregator (groupId org.operaton.<kind>.<name>, artifactId <name>-<kind>-parent): version
+  pom.xml                                  extension aggregator (groupId io.github.kthoms.operaton.<kind>.<name>, artifactId <name>-<kind>-parent): version
   README.md                                user documentation (required sections: conventions/documentation.md)
   CHANGELOG.md                             generated at release time; do not edit by hand
   NOTICE                                   only when code was ported from another project (attribution)
   docs/                                    further user and developer documentation, as needed
   <name>-<kind>/                           the released artifact (jar)
     pom.xml
-    src/main/java/org/operaton/extensions/<kind>/<name-without-dashes>/
+    src/main/java/io/github/kthoms/operaton/<kind>/<name-without-dashes>/
     src/main/resources/
     src/test/java/...                      unit and engine tests (embedded engine, H2)
   <name>-<kind>-spring-boot-starter/       optional: Spring Boot auto-configuration

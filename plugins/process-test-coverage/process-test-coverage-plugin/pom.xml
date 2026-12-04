@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>org.operaton.plugin.process-test-coverage</groupId>
+    <groupId>io.github.kthoms.operaton.plugin.process-test-coverage</groupId>
     <artifactId>process-test-coverage-plugin-parent</artifactId>
     <version>0.1.0-SNAPSHOT</version>
   </parent>

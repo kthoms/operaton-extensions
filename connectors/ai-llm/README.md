@@ -42,7 +42,7 @@ When not to use it:
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.ai-llm</groupId>
+  <groupId>io.github.kthoms.operaton.connector.ai-llm</groupId>
   <artifactId>ai-llm-connector-spring-boot-starter</artifactId>
   <version><version></version>
 </dependency>
@@ -73,7 +73,7 @@ Add `ai-llm-connector` and `operaton-engine-plugin-connect`, and register both p
 
 ```xml
 <dependency>
-  <groupId>org.operaton.connector.ai-llm</groupId>
+  <groupId>io.github.kthoms.operaton.connector.ai-llm</groupId>
   <artifactId>ai-llm-connector</artifactId>
   <version><version></version>
 </dependency>
@@ -85,11 +85,11 @@ Add `ai-llm-connector` and `operaton-engine-plugin-connect`, and register both p
   <property name="processEnginePlugins">
     <list>
       <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
-      <bean class="org.operaton.extensions.connector.aillm.AiLlmPlugin">
+      <bean class="io.github.kthoms.operaton.connector.aillm.AiLlmPlugin">
         <property name="models">
           <map>
             <entry key="default">
-              <bean class="org.operaton.extensions.connector.aillm.LlmModelConfig">
+              <bean class="io.github.kthoms.operaton.connector.aillm.LlmModelConfig">
                 <property name="provider" value="openai"/>
                 <property name="baseUrl" value="http://localhost:11434/v1"/>
                 <property name="model" value="qwen2.5:1.5b"/>
@@ -114,7 +114,7 @@ lists them) into the server's `lib/` folder and add the plugin to `bpm-platform.
 
 ```xml
 <plugin>
-  <class>org.operaton.extensions.connector.aillm.AiLlmPlugin</class>
+  <class>io.github.kthoms.operaton.connector.aillm.AiLlmPlugin</class>
   <properties>
     <property name="defaultModel">default</property>
   </properties>
@@ -211,7 +211,7 @@ the task. Reaching `maxIterations` model calls without an answer fails the task 
 ### Delegates
 
 ```xml
-<bpmn:serviceTask id="ExtractAddress" operaton:class="org.operaton.extensions.connector.aillm.delegate.LlmExtractDelegate">
+<bpmn:serviceTask id="ExtractAddress" operaton:class="io.github.kthoms.operaton.connector.aillm.delegate.LlmExtractDelegate">
   <bpmn:extensionElements>
     <operaton:field name="userPrompt"><operaton:string>Extract the address from: {{letter}}</operaton:string></operaton:field>
     <operaton:field name="jsonSchema"><operaton:string>{"type":"object","required":["city"],"properties":{"city":{"type":"string"}}}</operaton:string></operaton:field>
@@ -260,7 +260,7 @@ refused with an explanation: keys are configuration, never process data.
 | `modelCalls` | all | integer | Number of model calls. |
 
 Every model call logs model, token usage and finish reason at DEBUG
-(`org.operaton.extensions.connector.aillm`); prompts, answers and keys are never logged.
+(`io.github.kthoms.operaton.connector.aillm`); prompts, answers and keys are never logged.
 
 ## Configuration
 

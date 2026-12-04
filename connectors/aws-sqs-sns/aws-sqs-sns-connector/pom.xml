@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>org.operaton.connector.aws-sqs-sns</groupId>
+    <groupId>io.github.kthoms.operaton.connector.aws-sqs-sns</groupId>
     <artifactId>aws-sqs-sns-connector-parent</artifactId>
     <version>0.1.0-SNAPSHOT</version>
   </parent>

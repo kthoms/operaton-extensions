@@ -15,9 +15,9 @@
 #   - example/README.md
 #   - NOTICE when a source file says "Ported from" or "Derived from"
 # Java extensions (plugins, connectors; build: maven):
-#   - pom.xml (groupId org.operaton.<kind>.<name>, artifactId <name>-<kind>-parent), example/pom.xml
+#   - pom.xml (groupId io.github.kthoms.operaton.<kind>.<name>, artifactId <name>-<kind>-parent), example/pom.xml
 #   - <name>-<kind>/pom.xml with src/test/java and the package folder
-#     src/main/java/org/operaton/extensions/<kind>/<name-without-dashes>/
+#     src/main/java/io/github/kthoms/operaton/<kind>/<name-without-dashes>/
 # Clients (clients/<language>; build: npm | python | go | cargo):
 #   - the native project file (package.json | pyproject.toml | go.mod | Cargo.toml)
 #   - tests (the language's usual test location)
@@ -136,7 +136,7 @@ for c in root:
 PY
 )"
     if [ "$aid" = "$artifact-parent" ]; then ok "pom.xml artifactId $aid"; else err "pom.xml: artifactId is '$aid', expected '$artifact-parent'"; fi
-    if [ "$gid" = "org.operaton.$KIND.$NAME" ]; then ok "pom.xml groupId $gid"; else err "pom.xml: groupId is '${gid:-(inherited)}', expected 'org.operaton.$KIND.$NAME'"; fi
+    if [ "$gid" = "io.github.kthoms.operaton.$KIND.$NAME" ]; then ok "pom.xml groupId $gid"; else err "pom.xml: groupId is '${gid:-(inherited)}', expected 'io.github.kthoms.operaton.$KIND.$NAME'"; fi
   fi
   [ ! -d "$EXT/example" ] || [ -f "$EXT/example/pom.xml" ] || err "example/pom.xml is missing"
   if [ ! -f "$EXT/$artifact/pom.xml" ]; then
@@ -145,11 +145,11 @@ PY
   fi
   ok "artifact module $artifact"
   if [ -d "$EXT/$artifact/src/test/java" ]; then ok "$artifact/src/test/java"; else err "$artifact/src/test/java is missing (unit and engine tests)"; fi
-  pkg="org/operaton/extensions/$KIND/$(echo "$NAME" | tr -d -)"
+  pkg="io/github/kthoms/operaton/$KIND/$(echo "$NAME" | tr -d -)"
   if [ -d "$EXT/$artifact/src/main/java/$pkg" ]; then
     ok "package $pkg"
   else
-    err "$artifact/src/main/java/$pkg/ is missing (package org.operaton.extensions.$KIND.$(echo "$NAME" | tr -d -))"
+    err "$artifact/src/main/java/$pkg/ is missing (package io.github.kthoms.operaton.$KIND.$(echo "$NAME" | tr -d -))"
   fi
 }
 

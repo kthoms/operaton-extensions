@@ -8,7 +8,7 @@ administers the engine.
 
 * The Spring Boot starter configuring the plugin (`application.yaml`): bearer token, 30 s cache, password check at a token endpoint.
 * The engine's identity service resolving users, groups and candidate groups from SCIM. WireMock stands in for the SCIM server of Entra ID, Okta or Keycloak with the users `alice` and `carol` (approvers), `bob` (finance) and `demo` (administrator); the mappings are in [`compose/wiremock/mappings/scim.json`](compose/wiremock/mappings/scim.json).
-* Authorizations granted to SCIM group ids ([`ExpenseAuthorizations`](src/main/java/org/operaton/extensions/plugin/identityscim/example/ExpenseAuthorizations.java)) applying to whoever the directory lists as members.
+* Authorizations granted to SCIM group ids ([`ExpenseAuthorizations`](src/main/java/io/github/kthoms/operaton/plugin/identityscim/example/ExpenseAuthorizations.java)) applying to whoever the directory lists as members.
 * An unavailable directory failing the lookup loudly.
 
 Deviation from the example conventions: there is no `operaton.bpm.admin-user`, because the identity
@@ -44,7 +44,7 @@ this scenario; other requests (for example Cockpit's user search) return an empt
 ## How it works
 
 * Plugin settings: [`application.yaml`](src/main/resources/application.yaml)
-* Group authorizations and the administrator group: [`ExpenseAuthorizations`](src/main/java/org/operaton/extensions/plugin/identityscim/example/ExpenseAuthorizations.java)
+* Group authorizations and the administrator group: [`ExpenseAuthorizations`](src/main/java/io/github/kthoms/operaton/plugin/identityscim/example/ExpenseAuthorizations.java)
 * The SCIM directory: [`scim.json`](compose/wiremock/mappings/scim.json)
 
 ## Run the tests

@@ -60,7 +60,7 @@ Java type name, for files the file name, mime type and encoding, for strings the
 
 ```xml
 <dependency>
-  <groupId>org.operaton.plugin.variable-encryption</groupId>
+  <groupId>io.github.kthoms.operaton.plugin.variable-encryption</groupId>
   <artifactId>variable-encryption-plugin-spring-boot-starter</artifactId>
   <version>VERSION</version>
 </dependency>
@@ -82,7 +82,7 @@ or in `operaton.cfg.xml`:
 
 ```xml
 <property name="processEnginePlugins"><list>
-  <bean class="org.operaton.extensions.plugin.variableencryption.VariableEncryptionPlugin">
+  <bean class="io.github.kthoms.operaton.plugin.variableencryption.VariableEncryptionPlugin">
     <property name="keys"><map><entry key="2026-01" value="env:VARIABLE_KEY"/></map></property>
     <property name="activeKeyId" value="2026-01"/>
     <property name="variableNames"><list><value>iban</value><value>birthDate</value></list></property>

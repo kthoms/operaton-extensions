@@ -12,16 +12,16 @@
     <property name="processEnginePlugins">
       <list>
         <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
-        <bean class="org.operaton.extensions.connector.chat.ChatConnectorPlugin">
+        <bean class="io.github.kthoms.operaton.connector.chat.ChatConnectorPlugin">
           <property name="defaultConfig" value="slack"/>
           <property name="channels">
             <map>
-              <entry key="slack"><bean class="org.operaton.extensions.connector.chat.TestChannels" factory-method="slack"/></entry>
-              <entry key="slack-hook"><bean class="org.operaton.extensions.connector.chat.TestChannels" factory-method="slackHook"/></entry>
-              <entry key="teams"><bean class="org.operaton.extensions.connector.chat.TestChannels" factory-method="teams"/></entry>
-              <entry key="mattermost"><bean class="org.operaton.extensions.connector.chat.TestChannels" factory-method="mattermost"/></entry>
-              <entry key="generic"><bean class="org.operaton.extensions.connector.chat.TestChannels" factory-method="generic"/></entry>
-              <entry key="flaky"><bean class="org.operaton.extensions.connector.chat.TestChannels" factory-method="flaky"/></entry>
+              <entry key="slack"><bean class="io.github.kthoms.operaton.connector.chat.TestChannels" factory-method="slack"/></entry>
+              <entry key="slack-hook"><bean class="io.github.kthoms.operaton.connector.chat.TestChannels" factory-method="slackHook"/></entry>
+              <entry key="teams"><bean class="io.github.kthoms.operaton.connector.chat.TestChannels" factory-method="teams"/></entry>
+              <entry key="mattermost"><bean class="io.github.kthoms.operaton.connector.chat.TestChannels" factory-method="mattermost"/></entry>
+              <entry key="generic"><bean class="io.github.kthoms.operaton.connector.chat.TestChannels" factory-method="generic"/></entry>
+              <entry key="flaky"><bean class="io.github.kthoms.operaton.connector.chat.TestChannels" factory-method="flaky"/></entry>
             </map>
           </property>
         </bean>

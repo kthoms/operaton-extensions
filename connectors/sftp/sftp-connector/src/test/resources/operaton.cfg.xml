@@ -12,12 +12,12 @@
     <property name="processEnginePlugins">
       <list>
         <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
-        <bean class="org.operaton.extensions.connector.sftp.SftpConnectorPlugin">
+        <bean class="io.github.kthoms.operaton.connector.sftp.SftpConnectorPlugin">
           <property name="defaultServer" value="main"/>
           <property name="servers">
             <map>
-              <entry key="main"><bean class="org.operaton.extensions.connector.sftp.TestServers" factory-method="main"/></entry>
-              <entry key="pinned-wrong"><bean class="org.operaton.extensions.connector.sftp.TestServers" factory-method="pinnedWrong"/></entry>
+              <entry key="main"><bean class="io.github.kthoms.operaton.connector.sftp.TestServers" factory-method="main"/></entry>
+              <entry key="pinned-wrong"><bean class="io.github.kthoms.operaton.connector.sftp.TestServers" factory-method="pinnedWrong"/></entry>
             </map>
           </property>
         </bean>

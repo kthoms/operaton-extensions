@@ -76,7 +76,7 @@ A larger local model (`qwen2.5:7b`, `llama3.1:8b`) classifies more reliably than
 | Model `triage` | `operaton.extensions.connector.ai-llm.models.triage.*` in [`application.yaml`](src/main/resources/application.yaml) |
 | Route by classification | conditions on `classification.urgency` and `classification.category` |
 | JSON variable | Spin JSON (`operaton-engine-plugin-spin`) and `operaton.bpm.default-serialization-format: application/json` |
-| Users and groups | [`SeedUsers`](src/main/java/org/operaton/extensions/connector/aillm/example/SeedUsers.java) |
+| Users and groups | [`SeedUsers`](src/main/java/io/github/kthoms/operaton/connector/aillm/example/SeedUsers.java) |
 
 ## Run the tests
 
@@ -84,7 +84,7 @@ A larger local model (`qwen2.5:7b`, `llama3.1:8b`) classifies more reliably than
 ../../../mvnw verify
 ```
 
-[`SupportTriageIT`](src/test/java/org/operaton/extensions/connector/aillm/example/SupportTriageIT.java)
+[`SupportTriageIT`](src/test/java/io/github/kthoms/operaton/connector/aillm/example/SupportTriageIT.java)
 runs the process end to end on PostgreSQL (Testcontainers): escalation, billing, a prose answer that
 is retried and then routed, and an answer that never validates and ends in an incident. The model is
 a local fake of the chat completions API (`FakeChatCompletionsServer`) that classifies by keywords,

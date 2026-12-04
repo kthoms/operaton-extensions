@@ -3,7 +3,7 @@
   <modelVersion>4.0.0</modelVersion>
 
   <parent>
-    <groupId>org.operaton.connector.sftp</groupId>
+    <groupId>io.github.kthoms.operaton.connector.sftp</groupId>
     <artifactId>sftp-connector-parent</artifactId>
     <version>0.1.0-SNAPSHOT</version>
   </parent>
@@ -34,7 +34,7 @@
 
   <dependencies>
     <dependency>
-      <groupId>org.operaton.connector.sftp</groupId>
+      <groupId>io.github.kthoms.operaton.connector.sftp</groupId>
       <artifactId>sftp-connector-spring-boot-starter</artifactId>
       <version>${project.version}</version>
     </dependency>
