@@ -27,6 +27,10 @@
     <module>custom-batch</module>
     <module>history-opensearch</module>
     <module>graphql-api</module>
+    <module>mockito-helpers</module>
+    <module>dmn-xlsx</module>
+    <module>scenario-testing</module>
+    <module>correlation-inbox</module>
     <!-- extensions:end -->
   </modules>
 </project>

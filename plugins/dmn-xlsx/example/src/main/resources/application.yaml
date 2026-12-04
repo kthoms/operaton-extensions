@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    # auto-deploy the BPMN model and the Excel decision table (the default pattern has no *.dmn.xlsx)
+    deployment-resource-pattern:
+      - classpath*:**/*.bpmn
+      - classpath*:**/*.dmn.xlsx
+  extensions:
+    plugin:
+      dmn-xlsx:
+        history-time-to-live: P30D

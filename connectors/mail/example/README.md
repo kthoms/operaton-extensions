@@ -11,8 +11,9 @@ reply by mail.
 
 ## Process model
 
-Support mail received, Answer ticket (user task, group `agents`), Send reply mail (`mail-send`), Ticket answered.
-See `src/main/resources/support-ticket.bpmn` (open it in bpmn.io or Cockpit).
+![Support ticket](src/main/resources/support-ticket.png)
+
+`src/main/resources/support-ticket.bpmn` (open it in bpmn.io or Cockpit): Support mail received, Answer ticket (user task, group `agents`), Send reply mail (`mail-send`), Ticket answered.
 
 ## Run it
 

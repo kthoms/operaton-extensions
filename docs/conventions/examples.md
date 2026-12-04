@@ -60,6 +60,24 @@ rendered from the BPMN, no Mermaid); prerequisites (JDK 21, Docker); run it (`ch
 (happy and error path); how it works (links from model elements to code); run the tests
 (`./mvnw verify`).
 
+### Process model PNG
+
+Every `.bpmn` file of an example has a PNG of the same name next to it
+(`src/main/resources/bpmn/order-process.bpmn` and `.../order-process.png`), rendered from the BPMN
+source with `bpmn-to-image`, as in operaton-examples. Mermaid and hand-drawn diagrams are not used:
+they drift from the model. The README embeds the PNG right after the `## Process model` heading:
+
+```markdown
+## Process model
+
+![Order process](src/main/resources/bpmn/order-process.png)
+```
+
+Render with `tools/render-bpmn.sh` (all examples, or one: `tools/render-bpmn.sh connectors/kafka`).
+It uses `bpmn-to-image` when it is installed and otherwise runs it in a Docker container, so nothing
+is installed on the machine. Commit the PNG together with every change of the `.bpmn` file; the
+diagram must show the model that the README describes.
+
 ## Differences from operaton-examples
 
 Maven only (no Gradle build); the example's version and parent are the extension aggregator's;

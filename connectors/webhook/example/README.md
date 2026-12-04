@@ -10,6 +10,8 @@ A push to the repository (a signed GitHub webhook) starts a deployment-approval 
 
 ## Process model
 
+![Deployment approval](src/main/resources/deployment-approval.png)
+
 `src/main/resources/deployment-approval.bpmn`: Push received, Approve deployment (user task, `alice`), Payment succeeded (message catch event), Deploy release (`DeploymentService`), Release deployed.
 
 ## Prerequisites

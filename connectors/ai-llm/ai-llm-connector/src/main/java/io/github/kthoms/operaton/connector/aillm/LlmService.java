@@ -257,7 +257,7 @@ public final class LlmService {
         try {
             parsed = Values.JSON.readValue(schema.schemaText(), Map.class);
         } catch (JsonProcessingException e) {
-            throw new AiLlmException("jsonSchema cannot be read: " + e.getOriginalMessage(), e);
+            throw new AiLlmException("jsonSchema cannot be read: " + Values.describeJsonError(e));
         }
         Map<String, Object> jsonSchema = new LinkedHashMap<>();
         jsonSchema.put("name", "result");

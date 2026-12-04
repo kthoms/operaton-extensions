@@ -12,6 +12,8 @@ An approval request waits for a decision; when it becomes overdue the process al
 
 ## Process model
 
+![Approval with escalation](src/main/resources/bpmn/approval-escalation.png)
+
 `src/main/resources/bpmn/approval-escalation.bpmn`: Approval requested, Approve request (candidate group `approvers`) with the non-interrupting timer Overdue (`overdueAfter`) leading to Alert Slack, Alert Mattermost and Escalation sent; after the decision the gateway Escalated? leads to Reply in Slack thread, Reply in Mattermost thread, or ends right away when handled in time. Open it in bpmn.io or Cockpit.
 
 ## Prerequisites

@@ -15,9 +15,11 @@ delegate and the clerk keep working with the plain values.
 * A delegate (`IbanValidator`) that reads the plain IBAN: encryption is transparent to process code.
 * Tampering with the stored ciphertext is detected: reading the variable fails with an integrity error.
 
-Process model: [`account-application.bpmn`](src/main/resources/bpmn/account-application.bpmn) (PNG not rendered
-yet; open it in Cockpit or bpmn.io): application received, validate IBAN, then reject (invalid IBAN) or review by a clerk
-(group `clerks`, user `alice`), who approves (account opened) or rejects.
+## Process model
+
+![Account application](src/main/resources/bpmn/account-application.png)
+
+[`account-application.bpmn`](src/main/resources/bpmn/account-application.bpmn) (open it in Cockpit or bpmn.io): Application received, Validate IBAN, then Application rejected (invalid IBAN) or Review application by the group `clerks`, who approve (Account opened) or reject.
 
 ## Prerequisites
 
