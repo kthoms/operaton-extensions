@@ -28,6 +28,22 @@
     <jackson.version>2.22.1</jackson.version>
   </properties>
 
+  <dependencyManagement>
+    <dependencies>
+      <!-- One version for every Jackson 2 module: the engine's FEEL implementation brings
+           jackson-module-scala, which refuses to load next to a newer jackson-databind.
+           Governs the connector module; the starter and the example import Spring Boot's
+           dependencies first, so Spring Boot's (equally aligned) Jackson line wins there -->
+      <dependency>
+        <groupId>com.fasterxml.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
+        <version>${jackson.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <build>
     <plugins>
       <plugin>
