@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+             targetNamespace="http://operaton.org/extensions/mockito-helpers/test">
+  <message id="notice" name="notice" />
+  <process id="auto-mock" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start" />
+    <sequenceFlow id="f1" sourceRef="start" targetRef="work" />
+    <serviceTask id="work" operaton:delegateExpression="${workDelegate}">
+      <extensionElements>
+        <operaton:executionListener event="start" delegateExpression="#{workListener}" />
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="work" targetRef="inform" />
+    <sendTask id="inform" operaton:delegateExpression="${informDelegate}" />
+    <sequenceFlow id="f3" sourceRef="inform" targetRef="announce" />
+    <intermediateThrowEvent id="announce">
+      <messageEventDefinition messageRef="notice" operaton:delegateExpression="${announceDelegate}" />
+    </intermediateThrowEvent>
+    <sequenceFlow id="f4" sourceRef="announce" targetRef="approve" />
+    <userTask id="approve">
+      <extensionElements>
+        <operaton:taskListener event="create" delegateExpression="${approveListener}" />
+      </extensionElements>
+    </userTask>
+    <sequenceFlow id="f5" sourceRef="approve" targetRef="end" />
+    <endEvent id="end" />
+  </process>
+</definitions>

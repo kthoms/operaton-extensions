@@ -1,0 +1,18 @@
+Operaton Mockito Helpers
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+Third-party code
+================
+
+Ported from camunda-platform-7-mockito
+  https://github.com/camunda-community-hub/camunda-platform-7-mockito
+  Original authors: Jan Galinski, Holisticon AG, and the camunda-platform-7-mockito contributors
+  License: Apache-2.0
+  Files (adapted to org.operaton, JUnit 5 and Mockito 5, and reworked):
+    Expressions.java, DelegateExpressions.java, ProcessExpressions.java, QueryMocks.java,
+    function/NameForType.java, internal/DelegateExpressionParser.java (from ParseDelegateExpressions),
+    mock/FluentMock.java, mock/FluentJavaDelegateMock.java, mock/FluentExecutionListenerMock.java,
+    mock/FluentTaskListenerMock.java, verify/*.java, process/CallActivityMock.java,
+    query/AbstractQueryMock.java and the query/*QueryMock.java classes
