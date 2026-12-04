@@ -1,9 +1,17 @@
 # Labels pull requests by the paths they change (.github/labels/gh-labeler.yml) and by their
 # Conventional Commits title (.github/labels/pr-labeler.yml).
+#
+# Triggered by pull_request, not pull_request_target: the dangerous trigger is not needed because
+# only pull requests from branches of this repository are labeled (their token may write labels),
+# and since 2026-12-02 every pull_request_target run of this repository ends in a startup_failure
+# before any job starts, even for a workflow that only echoes (bisected with minimal variants;
+# the cause is outside the workflow file). Pull requests from forks and from Dependabot get a
+# read-only token under pull_request and are skipped: Dependabot sets its labels in
+# .github/dependabot.yml.
 name: Label PR
 
-on:  # zizmor: ignore[dangerous-triggers] pull_request_target: only sparse-checks out the base ref's .github/labels (never PR head) with persist-credentials: false
-  pull_request_target:
+on:
+  pull_request:
     types:
       - opened
       - synchronize
@@ -19,12 +27,14 @@ concurrency:
 jobs:
   label:
     name: Apply labels
+    # a read-only token cannot label: skip fork and Dependabot pull requests instead of failing
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
     steps:
-      - name: Checkout the label configuration (base branch)
+      - name: Checkout the label configuration
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
