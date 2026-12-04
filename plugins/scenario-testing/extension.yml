@@ -1,0 +1,8 @@
+kind: plugin
+name: scenario-testing
+title: Scenario Testing
+description: Runs a process from start to end against scenarios that define how each wait state behaves, then asserts the path taken, including deferred actions and time jumps.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

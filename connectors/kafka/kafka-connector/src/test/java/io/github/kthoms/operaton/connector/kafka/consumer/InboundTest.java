@@ -181,7 +181,8 @@ class InboundTest {
                 startOrders("poison", topic).deadLetterTopic(dlt).build();
         start(sub);
 
-        KafkaBroker.send(topic, "bad", "this is not json", Map.of("x-keep", "me"));
+        assertParserWouldQuote("{\"secret\": hunter2}");
+        KafkaBroker.send(topic, "bad", "{\"secret\": hunter2}", Map.of("x-keep", "me"));
         KafkaBroker.send(topic, "good", "{\"orderId\":\"o-2\",\"amount\":1,\"customer\":{\"name\":\"Bob\"}}");
 
         await().atMost(Duration.ofSeconds(30))
@@ -197,9 +198,12 @@ class InboundTest {
         assertThat(dead).hasSize(1);
         ConsumerRecord<String, String> record = dead.get(0);
         assertThat(record.key()).isEqualTo("bad");
-        assertThat(record.value()).isEqualTo("this is not json");
+        assertThat(record.value()).isEqualTo("{\"secret\": hunter2}");
         assertThat(text(record, "x-keep")).isEqualTo("me");
-        assertThat(text(record, KafkaProcessConsumer.DLT_REASON)).contains("not valid JSON");
+        assertThat(text(record, KafkaProcessConsumer.DLT_REASON))
+                .contains("not valid JSON")
+                .contains("JsonParseException at line 1, column 12")
+                .doesNotContain("hunter2");
         assertThat(text(record, KafkaProcessConsumer.DLT_ORIGINAL_TOPIC)).isEqualTo(topic);
         assertThat(text(record, KafkaProcessConsumer.DLT_ORIGINAL_OFFSET)).isEqualTo("0");
     }
@@ -268,5 +272,15 @@ class InboundTest {
     private static String text(ConsumerRecord<String, String> record, String header) {
         var h = record.headers().lastHeader(header);
         return h == null ? null : new String(h.value(), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /** Proves the test can fail: Jackson itself quotes the unquoted token in its message. */
+    private static void assertParserWouldQuote(String body) {
+        try {
+            new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
+            throw new AssertionError("expected invalid JSON: " + body);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            assertThat(e.getOriginalMessage()).contains("hunter2");
+        }
     }
 }

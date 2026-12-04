@@ -15,6 +15,12 @@ rejected) whose tests must together execute every element of the model, enforced
 
 Per-method coverage of the three tests: 56%, 81%, 69%; together 100%.
 
+## Process model
+
+![Invoice approval](src/main/resources/bpmn/invoice-approval.png)
+
+Invoice received, Check invoice, gateway "Approval needed?" (no: straight to Book invoice; yes: Approve invoice by the group `accounting`, then gateway "Approved?"), Book invoice and Invoice booked, or Invoice rejected.
+
 ## Run it
 
 ```bash
