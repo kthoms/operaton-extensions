@@ -176,7 +176,12 @@ public final class BsonConverter {
                     || value.getClass().isArray()) {
                 return fromJava(what, value, false);
             }
-        } catch (JsonParseException | BSONException | IllegalArgumentException | CodecConfigurationException e) {
+        } catch (JsonParseException e) {
+            // the parser's message quotes the offending token of the text (which may come from a process variable):
+            // neither the message nor the cause (it would be logged with the stack trace) goes into the error
+            throw new MongoConnectorException(
+                    "'" + what + "' is not valid MongoDB JSON (" + e.getClass().getSimpleName() + ")");
+        } catch (BSONException | IllegalArgumentException | CodecConfigurationException e) {
             throw new MongoConnectorException("'" + what + "' is not valid MongoDB JSON: " + e.getMessage(), e);
         }
         throw new MongoConnectorException("'" + what + "' must be JSON text, a map or a list, but is "

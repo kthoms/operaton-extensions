@@ -218,6 +218,20 @@ class BsonConverterTest {
     }
 
     @Test
+    void parseErrorKeepsTheOffendingTextOutOfTheMessage() {
+        var text = "{\"secret\": hunter2}";
+        // precondition: the parser's own message quotes the offending token, so this test can fail
+        assertThatThrownBy(() -> org.bson.Document.parse(text))
+                .isInstanceOf(org.bson.json.JsonParseException.class)
+                .hasMessageContaining("hunter2");
+
+        assertThatThrownBy(() -> BsonConverter.document("filter", text, none()))
+                .isInstanceOf(MongoConnectorException.class)
+                .hasMessage("'filter' is not valid MongoDB JSON (JsonParseException)")
+                .hasNoCause();
+    }
+
+    @Test
     void failsLoudlyOnBadInput() {
         assertThatThrownBy(() -> BsonConverter.document("f", null, none())).hasMessageContaining("'f' is required");
         assertThatThrownBy(() -> BsonConverter.document("f", 42, none())).hasMessageContaining("java.lang.Integer");
