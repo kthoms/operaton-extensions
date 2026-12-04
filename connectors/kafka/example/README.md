@@ -8,7 +8,11 @@ An order process driven by Kafka: an `order-placed` record starts it, a payment 
 - the `kafka-produce` connector publishing after commit, with process headers and the propagated trace context (`order-process.bpmn`);
 - a poison record (not JSON) going to the dead-letter topic `order-placed.dlt`.
 
-Process model: `src/main/resources/bpmn/order-process.bpmn` (start, charge payment, gateway, publish event, two end events); open it in bpmn.io or Cockpit to see it.
+## Process model
+
+![Order process](src/main/resources/bpmn/order-process.png)
+
+`src/main/resources/bpmn/order-process.bpmn` (open it in bpmn.io or Cockpit): Order placed, Charge payment, gateway "Payment approved?", then Publish order-confirmed and Order confirmed, or Publish order-rejected and Order rejected.
 
 ## Prerequisites
 

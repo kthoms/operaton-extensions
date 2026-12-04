@@ -121,7 +121,7 @@ public final class BeanMethodTool implements LlmTool {
         try {
             arguments = Values.JSON.readTree(argumentsJson == null || argumentsJson.isBlank() ? "{}" : argumentsJson);
         } catch (JsonProcessingException e) {
-            throw new ToolRefusedException("The arguments are not a JSON object: " + e.getOriginalMessage());
+            throw new ToolRefusedException("The arguments are not a JSON object: " + Values.describeJsonError(e));
         }
         if (!arguments.isObject()) {
             throw new ToolRefusedException("The arguments must be a JSON object");

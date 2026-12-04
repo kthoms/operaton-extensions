@@ -8,7 +8,11 @@ An order fulfilment process: a Spring Boot application validates an order, lets 
 - the span hierarchy: process > activities > job > activities, external task fetch and complete as children of the shipping task;
 - the error path: a declined card is a BPMN error that routes to "Order cancelled" within the same trace.
 
-Process model: [`src/main/resources/order-fulfilment.bpmn`](src/main/resources/order-fulfilment.bpmn) (open it in Cockpit or bpmn.io).
+## Process model
+
+![Order fulfilment](src/main/resources/order-fulfilment.png)
+
+[`src/main/resources/order-fulfilment.bpmn`](src/main/resources/order-fulfilment.bpmn) (open it in Cockpit or bpmn.io): Order received, Validate order, gateway "High value order?" (yes: Approve order by the group `sales`), Charge payment (async) with the boundary error Payment declined leading to Order cancelled, Ship order (external task), Order fulfilled.
 
 ## Prerequisites
 

@@ -112,7 +112,7 @@ Every response is JSON: `{"status":"accepted|correlated|duplicate|error", "route
 | 409 | `ambiguous_correlation_target` | more than one instance matches |
 | 413 | `payload_too_large` | body over `max-body-size` |
 | 415 | `unsupported_content_type` | the route reads JSON fields but the body is neither JSON nor form |
-| 422 | `unmappable_payload`, `invalid_json`, `invalid_form` | the body does not fit the mapping |
+| 422 | `unmappable_payload`, `invalid_json`, `invalid_form` | the body does not fit the mapping; `invalid_json` names only the parser exception class and the line and column, never the body text |
 | 500 | `engine_failure`, `target_not_found`, `internal_error` | engine failure; the response carries an `errorId` that is also in the log |
 | 503 | `engine_unavailable`, `idempotency_store_unavailable` | retrying may succeed (`Retry-After` is set): optimistic locking, transient database failure, idempotency store down |
 

@@ -9,7 +9,9 @@ A payment process charges an order; when the payment gateway declines a large am
 
 ## Process model
 
-`src/main/resources/bpmn/payment-processing.bpmn`: Order received, Charge payment (async, one attempt, then incident), Order paid. Open it in bpmn.io or Cockpit for the picture.
+![Payment processing](src/main/resources/bpmn/payment-processing.png)
+
+`src/main/resources/bpmn/payment-processing.bpmn`: Order received, Charge payment (async, one attempt, then incident), Order paid. Open it in bpmn.io or Cockpit.
 
 ## Prerequisites
 

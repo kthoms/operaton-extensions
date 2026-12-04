@@ -13,9 +13,6 @@ contributor picks one, opens an issue, and moves it to the tables above with the
 |---|---|---|
 | connector | `camel` | camunda-platform-7-camel (Apache-2.0): port |
 | plugin | `graphql-api` | camunda-platform-7-graphql (Apache-2.0): port |
-| plugin | `dmn-xlsx` (DMN from spreadsheets) | camunda-dmn-xlsx (Apache-2.0): port |
-| plugin | `scenario-testing` | camunda-platform-scenario (Apache-2.0): port |
-| plugin | `correlation-inbox` (message inbox/outbox) | idea from holunda camunda-bpm-correlate |
 | plugin | `history-archive-s3` | fresh |
 | connector | `redis`, `mongodb`, `jms`, `aws-lambda` | fresh |
 | connector | `msgraph` (Outlook, SharePoint, Teams), `google-workspace` (Sheets, Drive) | fresh |

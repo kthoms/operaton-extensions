@@ -98,9 +98,8 @@ public final class InboundRecord {
             try {
                 json = Values.MAPPER.readTree(value);
             } catch (JsonProcessingException e) {
-                throw new MappingException(
-                        "record %s: the value is not valid JSON: %s".formatted(coordinates(), e.getOriginalMessage()),
-                        e);
+                throw new MappingException("record %s: the value is not valid JSON: %s"
+                        .formatted(coordinates(), Values.describeJsonError(e)));
             }
             if (json == null) {
                 throw new MappingException("record %s: the value is empty, not JSON".formatted(coordinates()));
