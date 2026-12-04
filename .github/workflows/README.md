@@ -34,10 +34,12 @@ into `run:` blocks through `env:`.
   - `build-result`: **the single required status check**. Green when every job succeeded or was
     skipped (nothing changed), red when any failed or was cancelled.
 
-### Label PR (`label-pr.yml`)
+### Apply PR labels (`pr-labels.yml`)
 
-- **Trigger**: `pull_request_target` (opened, synchronize, reopened, edited). It only sparse-checks
-  out `.github/labels` of the base branch, never the PR head.
+- **Trigger**: `pull_request` (opened, synchronize, reopened, edited), for pull requests from
+  branches of this repository only (fork and Dependabot PRs have a read-only token and are
+  skipped; Dependabot sets its labels in `dependabot.yml`). Formerly `label-pr.yml`, renamed when
+  that workflow identity began to fail at startup on every run.
 - Adds labels by path ([`labels/gh-labeler.yml`](../labels/gh-labeler.yml): `plugin`, `connector`,
   `client`, `compatibility`, `build`, `ci`, `docs`; synced) and by Conventional Commits title
   ([`labels/pr-labeler.yml`](../labels/pr-labeler.yml): the same plus `dependencies` and
