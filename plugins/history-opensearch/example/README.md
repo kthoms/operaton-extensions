@@ -13,9 +13,11 @@ orders are in which state, and how long do they take" from the indices (plus opt
 * Nothing is indexed for a rolled-back transaction: an order without a SKU fails in the delegate, rolls back and is
   never searchable.
 
-Process model: [`order-fulfilment.bpmn`](src/main/resources/bpmn/order-fulfilment.bpmn) (PNG not rendered yet; open it
-in Cockpit or bpmn.io): order received, check stock, then pack the order (warehouse) and ship it, or arrange a backorder
-(purchasing) when the SKU is out of stock.
+## Process model
+
+![Order fulfilment](src/main/resources/bpmn/order-fulfilment.png)
+
+[`order-fulfilment.bpmn`](src/main/resources/bpmn/order-fulfilment.bpmn) (open it in Cockpit or bpmn.io): Order received, Check stock, gateway "In stock?", then Pack order (group `warehouse`) and Ship order, or Arrange backorder (group `purchasing`) when the SKU is out of stock.
 
 ## Prerequisites
 

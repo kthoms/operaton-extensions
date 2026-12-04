@@ -11,6 +11,8 @@ instance counters on `/actuator/prometheus`, Prometheus scrapes them and a provi
 
 ## Process model
 
+![Order fulfillment](src/main/resources/bpmn/order-fulfillment.png)
+
 `src/main/resources/bpmn/order-fulfillment.bpmn`: Order received, Validate order (async service task, one try), gateway
 "Large order?" (amount above 1000 goes to the user task Approve order), Ship order, Order shipped. Open it in bpmn.io or Cockpit.
 

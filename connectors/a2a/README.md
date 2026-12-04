@@ -106,7 +106,7 @@ longer than `max-result-chars` fails the call.
 Every incident is retried by the engine with the same `messageId` (task in a job), so a retry does not start a second
 remote task at an agent that deduplicates by `messageId`; an agent that does not deduplicate starts one task per retry
 (default 3 retries), so set the task's retries (`operaton:failedJobRetryTimeCycle`) accordingly. Error texts show at
-most 200 characters of an agent's answer, with the connection's credentials replaced by `[redacted]`.
+most 200 characters of an agent's answer, with the connection's credentials replaced by `[redacted]`. A successful (2xx) answer that is not JSON is reported as the exception class plus line and column only.
 
 Before a BPMN error is thrown, the variables `a2aTaskId`, `a2aContextId`, `a2aState`, `a2aStatusMessage`
 (prefix: `errorVariablePrefix`) are set, so an error path can ask the user and send `taskId` and `contextId`

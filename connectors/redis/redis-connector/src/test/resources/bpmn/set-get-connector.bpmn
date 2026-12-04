@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="set-get-connector" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="set"/>
+    <serviceTask id="set" name="Cache the rate">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">SET</operaton:inputParameter>
+            <operaton:inputParameter name="key">${key}</operaton:inputParameter>
+            <operaton:inputParameter name="value">${rate}</operaton:inputParameter>
+            <operaton:inputParameter name="ttlSeconds">60</operaton:inputParameter>
+            <operaton:outputParameter name="stored">${applied}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>redis</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="set" targetRef="get"/>
+    <serviceTask id="get" name="Read it back">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">GET</operaton:inputParameter>
+            <operaton:inputParameter name="key">${key}</operaton:inputParameter>
+            <operaton:outputParameter name="fetched">${value}</operaton:outputParameter>
+            <operaton:outputParameter name="found">${found}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>redis</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f3" sourceRef="get" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

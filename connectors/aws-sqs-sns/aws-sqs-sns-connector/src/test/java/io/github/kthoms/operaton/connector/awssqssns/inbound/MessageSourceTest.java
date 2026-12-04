@@ -75,6 +75,18 @@ class MessageSourceTest {
     }
 
     @Test
+    void invalidJsonErrorNamesLineAndColumnButNeverThePayload() {
+        String bad = "{\"secret\": hunter2}";
+        assertParserWouldQuote(bad);
+        assertThatThrownBy(() -> extract("$.id", message(bad)))
+                .isInstanceOf(MappingException.class)
+                .hasNoCause()
+                .message()
+                .endsWith(": the body is not valid JSON: JsonParseException at line 1, column 12")
+                .doesNotContain("hunter2");
+    }
+
+    @Test
     void snsSourcesNeedAnEnvelope() {
         assertThatThrownBy(() -> extract("sns:topicArn", message("{}"))).isInstanceOf(MappingException.class);
         SnsEnvelope envelope = new SnsEnvelope("arn:t", "id", "subj", "ts", "{}", Map.of());
@@ -87,6 +99,16 @@ class MessageSourceTest {
     void malformedExpressionsAreRejected() {
         for (String bad : new String[] {"", "foo", "$.", "$[", "$[x]", "header:x", "attribute:", "sns:nope"}) {
             assertThatThrownBy(() -> MessageSource.parse(bad)).as(bad).isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    /** Proves the test can fail: Jackson itself quotes the unquoted token in its message. */
+    private static void assertParserWouldQuote(String body) {
+        try {
+            new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
+            throw new AssertionError("expected invalid JSON: " + body);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            assertThat(e.getOriginalMessage()).contains("hunter2");
         }
     }
 }

@@ -12,9 +12,11 @@ outcomes, average step durations).
   rolls back and never reaches Kafka.
 * A consumer joining `start` and `end` events (history events are deltas) and de-duplicating by event id.
 
-Process model: [`loan-application.bpmn`](src/main/resources/bpmn/loan-application.bpmn) (PNG not
-rendered yet; open it in Cockpit or bpmn.io): application received, check credit, then reject (high
-risk), approve automatically (low risk, up to 10000) or review by an underwriter, who approves or rejects.
+## Process model
+
+![Loan application](src/main/resources/bpmn/loan-application.png)
+
+[`loan-application.bpmn`](src/main/resources/bpmn/loan-application.bpmn) (open it in Cockpit or bpmn.io): Application received, Check credit, then Loan rejected (high risk), Loan approved automatically (low risk, amount up to 10000) or Review application by the group `underwriters`, who approve or reject.
 
 ## Prerequisites
 

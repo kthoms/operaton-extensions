@@ -107,6 +107,17 @@ class ValueSourceTest {
                 .isInstanceOfSatisfying(
                         RequestRejectedException.class,
                         e -> assertThat(e.code()).isEqualTo("invalid_json"));
+        assertParserWouldQuote("{\"secret\": hunter2}");
+        WebhookRequest secret = WebhookRequest.builder("t")
+                .header("Content-Type", "application/json")
+                .body("{\"secret\": hunter2}")
+                .build();
+        assertThatThrownBy(() -> ParsedRequest.parse(secret, BodyFormat.AUTO, false, Instant.now()))
+                .isInstanceOfSatisfying(RequestRejectedException.class, e -> {
+                    assertThat(e.getMessage())
+                            .isEqualTo("the body is not valid JSON: JsonParseException at line 1, column 12");
+                    assertThat(e.getCause()).isNull();
+                });
         WebhookRequest forced = WebhookRequest.builder("t")
                 .header("Content-Type", "text/plain")
                 .body("{\"a\":1}")
@@ -118,5 +129,15 @@ class ValueSourceTest {
                 .isInstanceOfSatisfying(
                         RequestRejectedException.class,
                         e -> assertThat(e.code()).isEqualTo("invalid_form"));
+    }
+
+    /** Proves the test can fail: Jackson itself quotes the unquoted token in its message. */
+    private static void assertParserWouldQuote(String body) {
+        try {
+            new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
+            throw new AssertionError("expected invalid JSON: " + body);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            assertThat(e.getOriginalMessage()).contains("hunter2");
+        }
     }
 }

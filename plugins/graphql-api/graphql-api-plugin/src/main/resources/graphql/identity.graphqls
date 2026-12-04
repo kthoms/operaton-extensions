@@ -1,0 +1,16 @@
+# Ported from https://github.com/camunda-community-hub/camunda-platform-7-graphql (Apache-2.0)
+
+type User {
+    id: ID!
+    firstName: String
+    lastName: String
+    email: String
+    groups: [Group!]!
+}
+
+type Group {
+    id: ID!
+    name: String
+    type: String
+    members: [User!]!
+}
