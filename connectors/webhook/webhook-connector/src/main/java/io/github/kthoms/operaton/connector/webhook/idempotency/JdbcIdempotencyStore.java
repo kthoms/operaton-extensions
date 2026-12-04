@@ -95,14 +95,14 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
     }
 
     private boolean tableExists() {
-        try (Connection connection = open();
-                Statement statement = connection.createStatement()) {
+        try (Session session = open();
+                Statement statement = session.connection().createStatement()) {
             statement.execute("SELECT 1 FROM " + table + " WHERE 1 = 0");
             return true;
         } catch (SQLException probeFailure) {
             // Most databases report a missing table as an SQLException of this probe. Tell it from an unreachable
             // database by asking for a connection again: when that fails the database is the problem.
-            try (Connection connection = open()) {
+            try (Session session = open()) {
                 LOG.debug("idempotency table '{}' not found: {}", table, probeFailure.getMessage());
                 return false;
             } catch (SQLException unreachable) {
@@ -115,16 +115,17 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
 
     private void createTable() {
         String script;
-        try (Connection connection = open()) {
-            String product = connection.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT);
+        try (Session session = open()) {
+            String product =
+                    session.connection().getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT);
             script = readScript(
                     product.contains("oracle") ? "webhook-idempotency-oracle.sql" : "webhook-idempotency.sql");
         } catch (SQLException e) {
             throw new IdempotencyStoreException("cannot determine the database to create the idempotency table", e);
         }
         String indexName = table.replace('.', '_') + "_EXP";
-        try (Connection connection = open();
-                Statement statement = connection.createStatement()) {
+        try (Session session = open();
+                Statement statement = session.connection().createStatement()) {
             for (String sql : script.split(";")) {
                 String trimmed = sql.trim();
                 if (!trimmed.isEmpty()) {
@@ -151,17 +152,47 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
         }
     }
 
-    /** A connection in auto-commit mode; closing it restores the setting the pool handed out. */
-    private Connection open() throws SQLException {
+    /**
+     * A connection in auto-commit mode; closing the session restores the auto-commit setting the pool handed out (on
+     * every path, including a failed statement) and returns the connection.
+     */
+    private Session open() throws SQLException {
         Connection connection = dataSource.getConnection();
         try {
-            if (!connection.getAutoCommit()) {
+            boolean original = connection.getAutoCommit();
+            if (!original) {
                 connection.setAutoCommit(true);
             }
-            return connection;
+            return new Session(connection, original);
         } catch (SQLException e) {
             closeAfterFailure(connection, e);
             throw e;
+        }
+    }
+
+    /** A pooled connection used in auto-commit mode, handed back in the state it was received in. */
+    private static final class Session implements AutoCloseable {
+        private final Connection connection;
+        private final boolean originalAutoCommit;
+
+        private Session(Connection connection, boolean originalAutoCommit) {
+            this.connection = connection;
+            this.originalAutoCommit = originalAutoCommit;
+        }
+
+        Connection connection() {
+            return connection;
+        }
+
+        @Override
+        public void close() throws SQLException {
+            try {
+                if (connection.getAutoCommit() != originalAutoCommit) {
+                    connection.setAutoCommit(originalAutoCommit);
+                }
+            } finally {
+                connection.close();
+            }
         }
     }
 
@@ -176,7 +207,9 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
     @Override
     public IdempotencyClaim claim(String route, String key, Duration processingTimeout) {
         long now = clock.millis();
-        try (Connection connection = open()) {
+        String[] wonToken = new String[1];
+        try (Session session = open()) {
+            Connection connection = session.connection();
             if (sincePurge.incrementAndGet() >= PURGE_EVERY) {
                 sincePurge.set(0);
                 purge(connection, now);
@@ -188,8 +221,12 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
                         route,
                         key,
                         now);
-                if (insert(connection, route, key, now + processingTimeout.toMillis())) {
-                    return IdempotencyClaim.won();
+                long expiresAt = now + processingTimeout.toMillis();
+                if (insert(connection, route, key, expiresAt)) {
+                    // the expiry identifies the claim: a later claim of the key only exists after this one expired,
+                    // so it expires later
+                    wonToken[0] = Long.toString(expiresAt);
+                    return IdempotencyClaim.won(wonToken[0]);
                 }
                 IdempotencyClaim existing = select(connection, route, key);
                 if (existing != null) {
@@ -201,7 +238,23 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
                     "cannot claim idempotency key of route '%s': the row keeps appearing and disappearing"
                             .formatted(route));
         } catch (SQLException e) {
-            throw new IdempotencyStoreException("cannot claim idempotency key of route '" + route + "'", e);
+            IdempotencyStoreException failure =
+                    new IdempotencyStoreException("cannot claim idempotency key of route '" + route + "'", e);
+            if (wonToken[0] != null) {
+                // The row was inserted, then handing the connection back failed. The caller gets this exception and
+                // so never learns it owns the claim: treat the claim as not acquired and free it now, instead of
+                // holding the sender's retries back until it expires.
+                try {
+                    release(route, key, wonToken[0]);
+                } catch (RuntimeException releaseFailure) {
+                    failure.addSuppressed(releaseFailure);
+                    LOG.error(
+                            "Webhook idempotency claim of route '{}' could not be released after its connection failed to close; retries are held back until it expires",
+                            route,
+                            failure);
+                }
+            }
+            throw failure;
         }
     }
 
@@ -255,7 +308,8 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
             throw new IllegalArgumentException("idempotency result is longer than " + MAX_RESULT + " characters");
         }
         long expiresAt = clock.millis() + ttl.toMillis();
-        try (Connection connection = open()) {
+        try (Session session = open()) {
+            Connection connection = session.connection();
             int rows = update(
                     connection,
                     "UPDATE " + table + " SET STATE_ = ?, RESULT_ = ?, EXPIRES_ = ? WHERE ROUTE_ = ? AND KEY_ = ?",
@@ -296,14 +350,22 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
     }
 
     @Override
-    public void release(String route, String key) {
-        try (Connection connection = open()) {
+    public void release(String route, String key, String token) {
+        long claimExpiry;
+        try {
+            claimExpiry = Long.parseLong(token);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("not a claim token of this store: '" + token + "'", e);
+        }
+        try (Session session = open()) {
+            // only the unfinished claim this delivery owns: its expiry is the token
             update(
-                    connection,
-                    "DELETE FROM " + table + " WHERE ROUTE_ = ? AND KEY_ = ? AND STATE_ = ?",
+                    session.connection(),
+                    "DELETE FROM " + table + " WHERE ROUTE_ = ? AND KEY_ = ? AND STATE_ = ? AND EXPIRES_ = ?",
                     route,
                     key,
-                    PROCESSING);
+                    PROCESSING,
+                    claimExpiry);
         } catch (SQLException e) {
             throw new IdempotencyStoreException("cannot release the idempotency claim of route '" + route + "'", e);
         }
@@ -311,8 +373,8 @@ public final class JdbcIdempotencyStore implements IdempotencyStore {
 
     /** Deletes all expired rows. Also done automatically every few hundred claims. */
     public void purgeExpired() {
-        try (Connection connection = open()) {
-            purge(connection, clock.millis());
+        try (Session session = open()) {
+            purge(session.connection(), clock.millis());
         } catch (SQLException e) {
             throw new IdempotencyStoreException("cannot purge expired idempotency keys", e);
         }

@@ -73,7 +73,12 @@ class WebhookHandlerEngineTest {
 
     private WebhookHandler handler(WebhookRoute... routes) {
         return new WebhookHandler(
-                runtime, List.of(routes), new InMemoryIdempotencyStore(), Duration.ofMinutes(5), CLOCK);
+                runtime,
+                engine.getProcessEngine().getRepositoryService(),
+                List.of(routes),
+                new InMemoryIdempotencyStore(),
+                Duration.ofMinutes(5),
+                CLOCK);
     }
 
     private static WebhookRequest.Builder signedPush(String body, String delivery) {
@@ -293,6 +298,7 @@ class WebhookHandlerEngineTest {
         InMemoryIdempotencyStore store = new InMemoryIdempotencyStore();
         WebhookHandler h = new WebhookHandler(
                 runtime,
+                engine.getProcessEngine().getRepositoryService(),
                 List.of(WebhookRoute.builder("fail")
                         .processDefinitionKey("failing")
                         .idempotencyKey("header:X-Id")
@@ -336,9 +342,15 @@ class WebhookHandlerEngineTest {
             public void complete(String route, String key, String result, Duration ttl) {}
 
             @Override
-            public void release(String route, String key) {}
+            public void release(String route, String key, String token) {}
         };
-        WebhookHandler h = new WebhookHandler(runtime, List.of(push().build()), broken, Duration.ofMinutes(5), CLOCK);
+        WebhookHandler h = new WebhookHandler(
+                runtime,
+                engine.getProcessEngine().getRepositoryService(),
+                List.of(push().build()),
+                broken,
+                Duration.ofMinutes(5),
+                CLOCK);
         WebhookResponse r =
                 h.handle(signedPush("{\"ref\":\"r\",\"after\":\"s\"}", "d").build());
         assertThat(r.status()).isEqualTo(503);
@@ -378,7 +390,8 @@ class WebhookHandlerEngineTest {
 
     @Test
     void constructorRejectsInconsistentSetups() {
-        assertThatThrownBy(() -> new WebhookHandler(runtime, List.of(push().build()), null))
+        assertThatThrownBy(() -> new WebhookHandler(
+                        runtime, engine.getProcessEngine().getRepositoryService(), List.of(push().build()), null))
                 .hasMessageContaining("idempotency store");
         assertThatThrownBy(() -> handler(payment().build(), payment().build())).hasMessageContaining("twice");
         assertThatThrownBy(() -> handler()).hasMessageContaining("at least one");

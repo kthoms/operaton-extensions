@@ -1,0 +1,20 @@
+<html>
+<head><title>Invoice {{orderId}}</title></head>
+<body>
+<h1>Invoice {{orderId}}</h1>
+<p>Date: {{date}}</p>
+<p>Customer: <strong>{{customer}}</strong></p>
+<table>
+<thead><tr><th>Description</th><th align="right">Quantity</th><th align="right">Unit price</th><th align="right">Amount</th></tr></thead>
+<tbody>
+{{#lines}}<tr><td>{{description}}</td><td align="right">{{quantity}}</td><td align="right">{{unitPrice}}</td><td align="right">{{amount}}</td></tr>
+{{/lines}}
+</tbody>
+</table>
+<p align="right">Net: {{net}}</p>
+<p align="right">VAT 19%: {{vat}}</p>
+<h3 align="right">Total: {{total}}</h3>
+<hr>
+<p>Payable within 14 days of the invoice date.</p>
+</body>
+</html>

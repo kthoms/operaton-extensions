@@ -32,6 +32,7 @@
     <module>redis</module>
     <module>a2a</module>
     <module>cloudevents</module>
+    <module>pdf</module>
     <!-- extensions:end -->
   </modules>
 </project>

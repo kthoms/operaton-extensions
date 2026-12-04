@@ -196,6 +196,19 @@ class SftpSessionTest {
     }
 
     @Test
+    void theLargestConfigurableLimitStillReadsTheFileInsteadOfAnEmptyOne() {
+        String dir = dir();
+        SftpServerConfig widest = SftpContainerSupport.demo();
+        widest.setMaxDownloadBytes(SftpServerConfig.MAX_DOWNLOAD_BYTES_CEILING);
+        try (SftpServer wide = new SftpServer("widest", widest);
+                SftpSession s = wide.open()) {
+            s.put(dir + "/small.txt", bytes("content"), true, true, true, null);
+            assertThat(s.get(dir + "/small.txt", Long.MAX_VALUE, false).content())
+                    .isEqualTo(bytes("content"));
+        }
+    }
+
+    @Test
     void deleteAfterDownloadRemovesTheFileOnlyAfterReadingIt() {
         String dir = dir();
         try (SftpSession s = server.open()) {

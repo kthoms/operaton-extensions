@@ -47,6 +47,8 @@ class SftpServerConfigTest {
         rejects(c -> c.setKnownHosts("/nonexistent/known_hosts"), "mutually exclusive");
         rejects(c -> c.setHostKeyFingerprint("SHA256:short"), "host-key-fingerprint must look like");
         rejects(c -> c.setMaxDownloadBytes(0), "max-download-bytes");
+        rejects(c -> c.setMaxDownloadBytes(Long.MAX_VALUE), "max-download-bytes");
+        rejects(c -> c.setMaxDownloadBytes(SftpServerConfig.MAX_DOWNLOAD_BYTES_CEILING + 1), "max-download-bytes");
         rejects(c -> c.setMaxListEntries(0), "max-list-entries");
         rejects(c -> c.setConnectTimeout(Duration.ZERO), "connect-timeout");
         rejects(c -> c.setOperationTimeout(Duration.ofSeconds(-1)), "operation-timeout");
