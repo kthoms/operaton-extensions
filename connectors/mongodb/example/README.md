@@ -17,9 +17,13 @@ PostgreSQL, the business documents in MongoDB. The write steps are safe to run a
 
 ## Process model
 
+![Order intake](src/main/resources/bpmn/order-intake.png)
+
 Source: [`src/main/resources/bpmn/order-intake.bpmn`](src/main/resources/bpmn/order-intake.bpmn) (open it in bpmn.io
-or the Operaton Modeler). The model has full diagram information, so Cockpit also shows it. A rendered PNG is not
-committed.
+or the Operaton Modeler). The model has full diagram information, so Cockpit also shows it. Order received, *Look up
+customer*, gateway *Customer known and active?* (no: Rejected: customer unknown or inactive), gateway *Within credit
+limit?* (no: Rejected: credit limit exceeded), *Insert order (once per order number)*, *Summarise the customer's
+orders*, *Set customer statistics*, Order placed.
 
 ## Prerequisites
 
