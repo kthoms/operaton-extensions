@@ -53,3 +53,8 @@ see docs/conventions/licensing-and-attribution.md.
   https://github.com/camunda-community-hub/camunda-platform-7-custom-batch
   Apache-2.0
   Used in: plugins/custom-batch (CustomBatchBuilder, CustomBatchJobHandler, AbstractCustomBatchJobHandler, CustomBatchConfiguration, CustomBatchPlugin, ItemCustomBatchJobHandler, internal/ConfigurationCodec), adapted to org.operaton and reworked; see plugins/custom-batch/NOTICE
+
+- camunda-community-hub/camunda-platform-scenario
+  https://github.com/camunda-community-hub/camunda-platform-scenario
+  Apache-2.0, Copyright the camunda-platform-scenario authors (Martin Schimak, plexiti GmbH)
+  Used in: plugins/scenario-testing (Scenario, ProcessScenario, the act/defer/delegate/run API packages and the internal runner, ported from the project's runner module; see plugins/scenario-testing/NOTICE)
