@@ -1,0 +1,209 @@
+# Google Cloud Pub/Sub connector
+
+Publish to Google Cloud Pub/Sub topics from BPMN after the engine transaction commits, and start processes or correlate messages from pull subscriptions.
+
+## When to use
+
+- A process must **publish an event to a Pub/Sub topic** (with attributes and an optional ordering key), and the message must only exist if the process state it announces was committed.
+- Pub/Sub messages must **start process instances or correlate messages** to waiting instances, with business key, correlation keys and variables taken from the message data (JSON), attributes or metadata. The message is acknowledged only after the engine call succeeded; a failed call is negatively acknowledged, so Pub/Sub redelivers it and, with a dead-letter policy on the subscription, moves it to a dead-letter topic.
+
+Not for: exactly-once end to end (delivery is at-least-once, see below; use a transactional outbox when a lost message is not acceptable), push subscriptions, BigQuery or Cloud Storage subscriptions, binary payloads (message data is read and written as UTF-8 text), and Camunda 8 connectors (this is a fresh implementation for Operaton).
+
+### Delivery semantics
+
+| Side | Guarantee |
+|---|---|
+| Outbound, `AFTER_COMMIT` (default) | The publish is started by a transaction listener on `COMMITTED`: nothing is published when the transaction rolls back. The message is validated (size and attribute limits) and the topic name is resolved while the task runs, so a bad message fails the task and rolls back. The listener runs while the engine still holds its database connection and the job thread, so it never waits for Pub/Sub: the message is handed to the Pub/Sub client, and its outcome (up to `publish-timeout` later) is reported on a client thread. The commit and the publish are not atomic: if the JVM dies in between, or Pub/Sub is unreachable for longer than `publish-timeout`, the message is lost. The failure is logged at ERROR (topic and status code, never the payload) and passed to the `DeliveryFailureHandler`, which must not block; it cannot reach the caller of the engine command, which has returned. There is no result (the message id is not known yet). |
+| Outbound, `IMMEDIATE` | Published synchronously inside the transaction; `messageId` is available; a failure fails the task; a rollback does not recall the message. |
+| Ordering keys | Messages with the same `orderingKey` published through the same connection are delivered in the order their publish calls were made, if the subscription has message ordering enabled. If a publish with an ordering key fails, the client library would refuse every later message with that key; the connector resumes the key right after reporting the failure, so the next message is published again. The failed message is not retried: later messages of the key may then be delivered without it. Messages that were queued behind the failed one are cancelled by the client without being sent; the connector sends each of them once more after the key was resumed. **That resend can reorder:** another publish with the same key (from another job thread) may go out between the resume and the resend, so a cancelled message can be delivered after a later one. The ordering guarantee therefore holds only while no publish with the key fails; after a failure, ordered consumers must tolerate one out-of-order message per failure. Publish with ordering keys through a regional endpoint (`endpoint: europe-west1-pubsub.googleapis.com:443`) when the guarantee must hold across publishers. |
+| Inbound | At-least-once. A message is acknowledged only after the engine call succeeded (or it was dead-lettered or dropped as poison). A crash between the engine call and the acknowledgement, an acknowledgement that Pub/Sub does not apply, or an engine call that outlasts `max-ack-extension` processes the message again: make starts idempotent (business key) and correlation tolerant. |
+
+## Installation
+
+Plain engine or any JVM application:
+
+```xml
+<dependency>
+  <groupId>io.github.kthoms.operaton.connector.gcp-pubsub</groupId>
+  <artifactId>gcp-pubsub-connector</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+Register the plugin with the connect plugin, then close it after the engine:
+
+```java
+GcpConnectionConfig gcp = new GcpConnectionConfig();
+gcp.setProjectId("my-project");                       // credentials: Application Default Credentials
+GcpPubSubConnectorPlugin plugin = new GcpPubSubConnectorPlugin();
+plugin.setConnections(Map.of("gcp", gcp));
+plugin.setSubscriptions(List.of(InboundSubscription.builder("orders")
+    .subscription("order-placed-engine").startProcess("order-process").businessKey("$.orderId").build()));
+configuration.setProcessEnginePlugins(List.of(new ConnectProcessEnginePlugin(), plugin));
+// ... after the engine is closed: plugin.close();
+```
+
+Spring Boot:
+
+```xml
+<dependency>
+  <groupId>io.github.kthoms.operaton.connector.gcp-pubsub</groupId>
+  <artifactId>gcp-pubsub-connector-spring-boot-starter</artifactId>
+  <version>0.1.0</version>
+</dependency>
+```
+
+and configure at least one connection under `operaton.extensions.connector.gcp-pubsub.connections` (the application refuses to start without one; `enabled: false` switches the integration off). The starter brings `operaton-engine-plugin-connect`, which the Operaton starter registers, so the connector works in BPMN without further setup.
+
+Shared engine: put `gcp-pubsub-connector` and its dependencies (`google-cloud-pubsub` and its gRPC and Protobuf libraries) into the shared `lib/`. The plugin's connections and subscriptions are objects, and the engine's `bpm-platform.xml` converts plugin properties only to `int`, `long`, `float` and `boolean`, so they cannot be set there: add a small subclass of `GcpPubSubConnectorPlugin` whose constructor calls `setConnections` and `setSubscriptions`, and name that class in `bpm-platform.xml`. The connector finds its connections through the plugin of the engine that runs the task, so several engines in one JVM work.
+
+The Google client brings its own gRPC, Protobuf and Guava versions; in an application server that provides other versions, use the isolation of the server's module system or the shaded `google-cloud-pubsub` setup of your deployment.
+
+## Usage
+
+### Publish: connector `pubsub-publish`
+
+```xml
+<serviceTask id="notify" name="Publish order event">
+  <extensionElements>
+    <operaton:connector>
+      <operaton:inputOutput>
+        <operaton:inputParameter name="topic">order-events</operaton:inputParameter>
+        <operaton:inputParameter name="message">${event}</operaton:inputParameter>
+        <operaton:inputParameter name="orderingKey">${customer}</operaton:inputParameter>
+        <operaton:inputParameter name="attributes">
+          <operaton:map><operaton:entry key="status">confirmed</operaton:entry></operaton:map>
+        </operaton:inputParameter>
+      </operaton:inputOutput>
+      <operaton:connectorId>pubsub-publish</operaton:connectorId>
+    </operaton:connector>
+  </extensionElements>
+</serviceTask>
+```
+
+| Parameter | Meaning |
+|---|---|
+| `connection` | name of the Google Cloud connection; default: the default connection |
+| `topic` | required: a topic name (in the connection's project) or `projects/<project>/topics/<topic>` |
+| `message` | required: text; a map, list or bean is written as JSON, a Spin value as its JSON/XML text; at most 9,000,000 bytes (larger fails, never truncates) |
+| `attributes` | map of name to value, values are sent as text; at most 100 including the process attributes, names up to 256 bytes (not starting with `goog`), values up to 1,024 bytes |
+| `orderingKey` | optional, up to 1,024 bytes |
+| `deliveryMode` | `AFTER_COMMIT` (default) or `IMMEDIATE` |
+| `processAttributes` | add the attributes below, default `true` |
+
+Attributes added by default: `operaton-process-instance-id`, `operaton-process-definition-id`, `operaton-business-key`, `operaton-activity-id`. Explicit `attributes` win. Unknown parameters fail the connector call.
+
+Output parameters of the connector: `deliveryMode`, `topic` (the full name) and, for `IMMEDIATE`, `messageId`.
+
+### Delegate
+
+`operaton:delegateExpression="${pubsubPublish}"` (Spring bean from the starter, expression bean registered by the plugin on plain engines), or `operaton:class` with `PubSubPublishDelegate` (it finds the connections through the engine). The parameters are the same, given as input parameters of the service task; the delegate reads only the parameters it knows and ignores other local variables of the task (the connector, in contrast, rejects unknown parameters). For `IMMEDIATE` it sets the process variable `<prefix>MessageId`; the prefix is the parameter `resultPrefix`, default `pubsub`.
+
+### Consume: subscriptions
+
+A subscription pulls one existing Pub/Sub subscription (it must exist; the start fails otherwise) and per message either starts a process (`start-process`) or correlates a message (`correlate-message`). Values come from **source expressions**:
+
+| Source | Value |
+|---|---|
+| `body` | the message data as UTF-8 text |
+| `messageId`, `subscription` | the Pub/Sub message id, the full subscription name |
+| `publishTime` | the time Pub/Sub accepted the message, epoch milliseconds |
+| `orderingKey` | the ordering key (absent for unordered messages, so use `orderingKey?`) |
+| `attribute:<name>` | a message attribute as text |
+| `$`, `$.a.b[0]`, `$['a.b']` | a path in the JSON body: text, number or boolean for scalars, compact JSON text for objects and arrays |
+| `const:<text>` | a constant |
+
+A trailing `?` makes a source optional: the value is then absent. A required source without a value makes the message poison. **A configured business key and every correlation key must have a value**: an optional (`?`) source that yields nothing there is poison as well, because starting or correlating without the key would widen the match. Without `variables`, the whole body is set as `payload`.
+
+Failure handling:
+
+- A message whose data is not UTF-8 or JSON where JSON is needed, or that lacks a required value, is **poison**. `on-poison: drop` (default without a dead-letter topic) logs it at ERROR (message id and reason, never the payload) and acknowledges it, so it is lost. `on-poison: dead-letter` (default with `dead-letter-topic`) publishes the original data and attributes plus `x-dlq-reason`, `x-dlq-subscription` and `x-dlq-message-id` to the dead-letter topic and then acknowledges it. The copy obeys the Pub/Sub publish limits (100 attributes, keys up to 256 bytes, values up to 1,024 bytes, 10 MB): room is reserved for the three `x-dlq-*` attributes, so at most 97 original attributes are copied (96 plus the marker below when some do not fit), the reason is cut to 1,024 bytes, and when original attributes are dropped or values shortened the copy carries `x-dlq-truncated` (`dropped=<n>,shortened=<m>`; attributes starting with `goog` are client metadata and are never copied). **A failed dead-letter publish** (topic deleted, permission denied, a schema or any other rejection by the topic, timeout) negatively acknowledges the original: it comes back, and the failure is logged at ERROR with the status code, the exception class and the stack trace. The redelivery is bounded only by the subscription's own retry and dead-letter policy, so fix the topic; the messages are still on the subscription. The one case that is **acknowledged and lost** is a copy that exceeds the 10 MB message limit even after the `x-dlq-*` attributes are added (it can never be published, and a retry would loop); it is logged at ERROR with the full subscription name, the message id and the publish time (never the payload). To be able to recover such messages, and the ones dropped with `on-poison: drop`, enable **`retain-acked-messages`** on the subscription and `seek` it to the logged publish time. A dead-letter topic with a **schema** is refused when the consumer starts (poison messages do not conform to one). `on-poison: nack` negatively acknowledges it. A JSON parse error names only the exception class and the line and column, never the text of the payload, which may hold secrets. The dead-letter topic must exist, and it must not be the topic of the consumed subscription (that would feed the dead letters back into the consumer): both are checked at start.
+- An **engine failure** (no process waits for the message, the process throws, optimistic locking) negatively acknowledges the message. Pub/Sub redelivers it according to the **retry policy of the subscription** (minimum and maximum backoff, set on the subscription in Google Cloud; without a retry policy it is redelivered immediately) until it succeeds. To bound the retries, configure a **dead-letter policy on the subscription** (`maxDeliveryAttempts`, 5 to 100): Pub/Sub then moves the message to that dead-letter topic. Without it a message that always fails is redelivered forever. Engine failures are logged at WARN with the message id and the exception class, and the stack trace is attached; its first line carries the exception's own message (for example the message name of a failed correlation), which the engine, not this connector, writes.
+- **Acknowledgement deadline.** The client extends the deadline of a message in progress up to `max-ack-extension` (default 10 minutes, 10 seconds to 1 hour). An engine call that takes longer is redelivered and runs twice.
+- **Ordering.** On a subscription with message ordering enabled, messages with the same ordering key are handled one after the other in publish order, also with `concurrency > 1`; a nacked message blocks later messages of its key until it is redelivered.
+- **Concurrency and flow control.** `concurrency` handler threads (the connector's own executor, never a shared client thread) handle messages; at most `max-outstanding-messages` unacknowledged messages are held, the subscriber pauses pulling beyond that.
+- **Shutdown** stops pulling; messages received but not yet handled are negatively acknowledged, the message in progress finishes (up to `shutdown-timeout`).
+- A subscriber that stops on an unrecoverable error is logged at ERROR and reported by `PubSubProcessConsumer#failures()`.
+
+## Configuration
+
+Spring Boot properties `operaton.extensions.connector.gcp-pubsub.*` (the plugin's setters have the same names in camel case, see `GcpPubSubConnectorPlugin`):
+
+| Property | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | switches the starter off |
+| `default-connection` | | connection used when a call names none; optional with exactly one connection |
+| `connections.<name>.project-id` | project of the environment | project for short topic and subscription names |
+| `connections.<name>.credentials-file` | | path of a service-account JSON key (other credential types, such as `authorized_user` or `external_account` files, are rejected); without it: the Application Default Credentials (`GOOGLE_APPLICATION_CREDENTIALS`, gcloud login, workload identity, metadata server). Never accepted per call, never logged |
+| `connections.<name>.emulator-host` | | `host:port` of a Pub/Sub emulator: plain-text channel without credentials (not with `credentials-file` or `endpoint`); only for local development and tests |
+| `connections.<name>.endpoint` | `pubsub.googleapis.com:443` | `host:port` of another service endpoint, for example a regional one |
+| `connections.<name>.publish-timeout` | `30s` | longest a publish may take, retries included; at least `10s` (a limit of the Pub/Sub client) |
+| `connections.<name>.trust-store`, `trust-store-password`, `trust-store-type` | JVM default, `PKCS12` | CA certificates to trust instead of the JVM's, for a private endpoint, a TLS proxy or a TLS emulator |
+| `connections.<name>.key-store`, `key-store-password`, `key-store-type` | none, `PKCS12` | client certificate and key for mutual TLS |
+| `consumer.shutdown-timeout` | `30s` | wait for the message in progress on stop |
+| `subscriptions[n].name` | required | unique name (threads, logs) |
+| `subscriptions[n].connection` | default | Google Cloud connection |
+| `subscriptions[n].subscription` | required | subscription name or `projects/<project>/subscriptions/<subscription>` |
+| `subscriptions[n].action` | required | `start-process` or `correlate-message` |
+| `subscriptions[n].process-definition-key` | | for `start-process` |
+| `subscriptions[n].message-name` | | for `correlate-message` |
+| `subscriptions[n].tenant-id` | | tenant of the definition or message |
+| `subscriptions[n].business-key` | | source of the business key |
+| `subscriptions[n].correlation-keys.<variable>` | | sources for message correlation |
+| `subscriptions[n].variables.<variable>` | `payload: body` | sources of the variables to set |
+| `subscriptions[n].body-format` | `JSON` | `JSON` or `TEXT` (no `$` paths) |
+| `subscriptions[n].concurrency` | `1` | messages handled at the same time |
+| `subscriptions[n].max-outstanding-messages` | `100` | at least `concurrency` |
+| `subscriptions[n].max-ack-extension` | `10m` | 10s to 1h |
+| `subscriptions[n].on-poison` | `dead-letter` with a topic, else `drop` | `drop`, `dead-letter` or `nack` |
+| `subscriptions[n].dead-letter-topic` | | topic name or full name for poison messages |
+
+Invalid values (negative or zero numbers, malformed `host:port`, unreadable stores, inconsistent combinations) stop the start with a message that names the connection or subscription and the property.
+
+Plain engine plugin properties: `connections`, `defaultConnection`, `deliveryFailureHandler`, `subscriptions` (list of `InboundSubscription`), `shutdownTimeoutMillis`, `autoStartConsumers`, `registerDelegateBeans`.
+
+### Credentials and IAM
+
+The identity needs `roles/pubsub.publisher` on the topics that are published to and `roles/pubsub.subscriber` on the consumed subscriptions; reading the subscription and the dead-letter topic at start needs `pubsub.subscriptions.get` and `pubsub.topics.get` (`roles/pubsub.viewer`). Pub/Sub itself needs `roles/pubsub.publisher` on the dead-letter topic and `roles/pubsub.subscriber` on the subscription for its own dead-letter policy.
+
+## Compatibility
+
+Verified in CI against these Operaton versions (from `extension.yml`):
+
+| Operaton | Verified |
+|---|---|
+| 2.0 | yes |
+| 2.1 | yes |
+| 2.2 | yes |
+
+The starter is built against the Spring Boot version of the parent POM.
+
+### Libraries and licenses
+
+The connector's runtime dependencies come from `google-cloud-pubsub` (versions pinned by the Google Cloud `libraries-bom`) and are licensed Apache-2.0, except: `re2j` (Go License, BSD-3-style), `threetenbp` and `threeten-extra` (BSD-3-Clause). `javax.annotation:javax.annotation-api` (CDDL + GPLv2 with classpath exception) is excluded: none of the Pub/Sub libraries uses its classes at runtime. No GPL, LGPL or AGPL library is on the runtime classpath (check with `./mvnw -pl connectors/gcp-pubsub/gcp-pubsub-connector dependency:tree`).
+
+## Example
+
+[`example/`](example/): an order process on Spring Boot, PostgreSQL and the Pub/Sub emulator. An `order-placed` message starts it, a payment step decides, and an order event is published to a topic after the commit, with the customer as ordering key, and delivered to two ordered subscriptions. A message that is not an order goes to a dead-letter topic.
+
+## Development
+
+```bash
+./mvnw -B -pl connectors/gcp-pubsub -amd verify                                   # needs Docker
+./mvnw -B -pl connectors/gcp-pubsub/gcp-pubsub-connector -am verify -Doperaton.version=2.1.6
+```
+
+On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests use the Pub/Sub emulator (`gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators`) through the Testcontainers `gcloud` module and an embedded engine on H2; the TLS test runs a gRPC server of the Publisher service with a self-signed certificate (created with `keytool`) that requires a client certificate.
+
+Design decisions and best guesses:
+
+- Fresh implementation; no code was ported. Ideas follow the sibling connectors of this repository (Connect SPI registration, plugin with named connections, source expressions, poison handling), copied and adapted, not shared, as extensions are self-contained. The official `google-cloud-pubsub` Java client (Apache-2.0) is used, with its `Publisher` per topic and the streaming `Subscriber`; dependency versions come from the Google Cloud `libraries-bom`.
+- One connector, `pubsub-publish`. The connector is a stateless singleton and finds the connections through the plugin of the engine that runs the task.
+- After-commit publishes are asynchronous (see the table) because blocking inside the `COMMITTED` listener would hold a database connection and the job thread. The price: a failure cannot be thrown to the caller, so there is no `THROW` mode; use `deliveryFailureHandler` (or an outbox) for failures that must trigger something.
+- Retries of failing messages are left to Pub/Sub (retry policy and dead-letter policy of the subscription) instead of a client-side attempt counter: the delivery attempt of a message is only available with a dead-letter policy and not through the streaming client's callback.
+- Poison messages default to `drop` without a dead-letter topic, like the sibling connectors; configure a dead-letter topic in production.
+- Message data is text only (UTF-8). Binary payloads are rejected as poison on the way in and not offered on the way out.
+- The publisher always enables message ordering (the library requires it for messages with ordering keys); unordered messages are unaffected. The publish timeout minimum of 10 seconds comes from the client library.
+- A failed `PubSubProcessConsumer#start()` stops its subscriber again, so it can be called again to retry. The plugin never holds a lock while it starts or stops consumers (a stop during a start ends the start early, a second start while one runs is refused, and `getRegistry()` fails once the plugin is closed): `getRegistry()` is lock-free once the registry exists, because a handler thread that publishes needs it while a shutdown waits for that handler.
+- Dead-letter publishing and the start check use short-lived admin clients; the emulator and the TLS paths create one channel per client; the Google clients do not close a channel they are given, so the connection closes the channels of its publishers and subscribers on `close()` and the admin channels right after use.
+- Known limitations: no outbox, no batch publishing (every message is sent at once), no schema or Avro/Protobuf topic support, no exactly-once subscriptions (acknowledgement failures are not surfaced), no trace context propagation, and custom TLS for the real service (`trust-store`, `key-store`, `endpoint`) is tested against a TLS endpoint through the emulator-host path only; it uses the same TLS context on the Netty channel of the client.

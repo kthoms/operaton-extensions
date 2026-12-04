@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="pubsub-publish-class-delegate" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <serviceTask id="send" name="Publish message" operaton:class="io.github.kthoms.operaton.connector.gcppubsub.delegate.PubSubPublishDelegate">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="connection">gcp</operaton:inputParameter>
+          <operaton:inputParameter name="topic">${topic}</operaton:inputParameter>
+          <operaton:inputParameter name="message">${payload}</operaton:inputParameter>
+          <operaton:inputParameter name="attributes">${execution.getVariable('attributes')}</operaton:inputParameter>
+          <operaton:inputParameter name="orderingKey">${execution.getVariable('orderingKey')}</operaton:inputParameter>
+          <operaton:inputParameter name="deliveryMode">IMMEDIATE</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="send" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>
