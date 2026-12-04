@@ -332,7 +332,7 @@ stays off (it would log document text).
 | `timeout` | `30s` | Connect and socket timeout of the database connection. |
 | `ssl-mode` | driver default (`prefer`: TLS if the server offers it, without verifying the certificate, and plain text if it does not) | `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`. Set `verify-full` (with `ssl-root-cert`) for every database that is not on the same host: the default neither verifies the server nor refuses an unencrypted connection. |
 | `ssl-root-cert` | | PEM file with the CA(s) that sign the server certificate (the driver does not use the JVM trust store). |
-| `ssl-cert`, `ssl-key`, `ssl-key-password` | | Client certificate (PEM) and key (PKCS-8) for mutual TLS. |
+| `ssl-cert`, `ssl-key`, `ssl-key-password` | | Client certificate (PEM) and key (PKCS-8) for mutual TLS. The PostgreSQL driver refuses a key file that group or others can access on POSIX systems: `chmod 0600` it (a mounted Kubernetes secret needs `defaultMode: 0600`). |
 
 The pgvector table is created by LangChain4j with the columns `embedding_id` (UUID), `embedding`,
 `text` and `metadata` (JSONB). Rows that this connector did not write make a search fail loudly.

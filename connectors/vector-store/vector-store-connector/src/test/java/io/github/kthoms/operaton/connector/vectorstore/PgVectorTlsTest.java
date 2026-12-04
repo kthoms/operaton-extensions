@@ -9,12 +9,18 @@ import static io.github.kthoms.operaton.connector.vectorstore.Support.search;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.IOException;
+import java.nio.file.FileSystems;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.testcontainers.containers.GenericContainer;
 
 /**
@@ -102,12 +108,18 @@ class PgVectorTlsTest {
     }
 
     @Test
-    void aClientCertificateIsPresentedForMutualTls() {
+    void aClientCertificateIsPresentedForMutualTls(@TempDir Path dir) throws IOException {
+        // pgjdbc refuses a key file with group or world access on POSIX systems: use a 0600 copy
+        Path key = dir.resolve("client.pk8");
+        Files.copy(Support.resource("tls/client.pk8"), key);
+        if (FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            Files.setPosixFilePermissions(key, PosixFilePermissions.fromString("rw-------"));
+        }
         assertWorks(service(mutual, c -> {
             c.setSslMode("verify-full");
             c.setSslRootCert(ca());
             c.setSslCert(Support.resource("tls/client.crt").toString());
-            c.setSslKey(Support.resource("tls/client.pk8").toString());
+            c.setSslKey(key.toString());
         }));
     }
 
