@@ -169,7 +169,8 @@ class InboundV3Test {
                     .build());
 
             assertThat(appender.list)
-                    .filteredOn(event -> event.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .filteredOn(event -> event.getLevel() == ch.qos.logback.classic.Level.WARN
+                            && event.getFormattedMessage().contains("cannot be detected"))
                     .singleElement()
                     .satisfies(event -> assertThat(event.getFormattedMessage())
                             .contains("'v3warn'")
@@ -178,6 +179,58 @@ class InboundV3Test {
                             .contains(dlt));
         } finally {
             logger.detachAppender(appender);
+        }
+    }
+
+    @Test
+    void startingAnMqtt311SubscriptionWarnsThatTheBrokersMessageSizeLimitMustBeSet() {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(MqttProcessConsumer.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            start(MqttSubscription.builder("v3size")
+                    .topicFilter(MosquittoBroker.unique("v3size"))
+                    .startProcess("wait-task")
+                    .onPoison(PoisonHandling.DISCARD)
+                    .maxBodyBytes(1234)
+                    .build());
+
+            assertThat(appender.list)
+                    .filteredOn(event -> event.getLevel() == ch.qos.logback.classic.Level.WARN
+                            && event.getFormattedMessage().contains("maximum packet size"))
+                    .singleElement()
+                    .satisfies(event -> assertThat(event.getFormattedMessage())
+                            .contains("'v3size'")
+                            .contains("MQTT 3.1.1")
+                            .contains("1234")
+                            .contains("message_size_limit"));
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    @Test
+    @Deployment(resources = "bpmn/wait-task.bpmn")
+    void onMqtt311AMessageAboveTheLimitIsStoppedAfterReceiptAndDeadLettered() {
+        String topic = MosquittoBroker.unique("v3over");
+        String dlt = MosquittoBroker.unique("v3over-dlt");
+        try (Collector dead = MosquittoBroker.collect(dlt)) {
+            start(MqttSubscription.builder("v3over")
+                    .topicFilter(topic)
+                    .startProcess("wait-task")
+                    .maxBodyBytes(16)
+                    .deadLetterTopic(dlt)
+                    .build());
+
+            MosquittoBroker.publish(topic, "x".repeat(200));
+
+            await().atMost(Duration.ofSeconds(10)).until(() -> !dead.messages().isEmpty());
+            assertThat(dead.messages().get(0).getPayloadAsBytes()).isEmpty();
+            assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
+                    .isZero();
         }
     }
 }

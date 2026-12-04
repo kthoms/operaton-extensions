@@ -37,10 +37,16 @@ import java.util.function.Consumer;
 /** An MQTT 5 connection. */
 final class V5Session extends AbstractSession {
 
+    /** The largest packet MQTT allows (268,435,455 remaining length bytes plus the fixed header). */
+    private static final long MAX_PACKET_SIZE = 268_435_460L;
+
     private volatile Mqtt5AsyncClient client;
 
-    V5Session(BrokerConfig config, String clientId, Consumer<ReceivedMessage> onMessage) {
+    private final int maximumPacketSize;
+
+    V5Session(BrokerConfig config, String clientId, Consumer<ReceivedMessage> onMessage, long maximumPacketSize) {
         super(config, clientId, onMessage);
+        this.maximumPacketSize = (int) Math.min(Math.max(maximumPacketSize, 0), MAX_PACKET_SIZE);
         this.client = newClient(0, false);
     }
 
@@ -109,8 +115,13 @@ final class V5Session extends AbstractSession {
             client = newClient(currentEpoch(), true);
             discard(old.disconnect());
         }
-        return client.connectWith()
-                .cleanStart(cleanStart)
+        var connect = client.connectWith();
+        if (maximumPacketSize > 0) {
+            // the broker then does not send a larger packet to this client at all
+            connect =
+                    connect.restrictions().maximumPacketSize(maximumPacketSize).applyRestrictions();
+        }
+        return connect.cleanStart(cleanStart)
                 .keepAlive((int) config.keepAlive().toSeconds())
                 .sessionExpiryInterval(cleanStart ? 0 : config.sessionExpiry().toSeconds())
                 .send();

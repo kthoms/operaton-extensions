@@ -325,7 +325,10 @@ public final class MqttSubscription {
         return maxAttempts;
     }
 
-    /** Largest payload accepted; a larger message is poison. */
+    /**
+     * Largest payload accepted. With MQTT 5 it is sent to the broker as the maximum packet size (plus room for the
+     * headers), so a larger message is never delivered; with MQTT 3.1.1 a larger message is poison after receipt.
+     */
     public long maxBodyBytes() {
         return maxBodyBytes;
     }
@@ -498,7 +501,7 @@ public final class MqttSubscription {
             return this;
         }
 
-        /** Largest payload accepted, default 10 MiB; a larger message is poison. */
+        /** Largest payload accepted, default 10 MiB; see {@link MqttSubscription#maxBodyBytes()}. */
         public Builder maxBodyBytes(long maxBodyBytes) {
             this.maxBodyBytes = maxBodyBytes;
             return this;

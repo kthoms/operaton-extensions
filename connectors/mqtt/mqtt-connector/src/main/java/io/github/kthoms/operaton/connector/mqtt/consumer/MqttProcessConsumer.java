@@ -133,7 +133,26 @@ public final class MqttProcessConsumer implements AutoCloseable {
         Objects.requireNonNull(broker, "broker");
         Objects.requireNonNull(runtimeService, "runtimeService");
         Objects.requireNonNull(shutdownTimeout, "shutdownTimeout");
-        return new MqttProcessConsumer(subscription, broker, runtimeService, shutdownTimeout, broker::openSession);
+        return new MqttProcessConsumer(
+                subscription,
+                broker,
+                runtimeService,
+                shutdownTimeout,
+                (id, sink) -> broker.openSession(id, sink, maximumPacketSize(subscription.maxBodyBytes())));
+    }
+
+    /**
+     * Room for what comes with the payload in an MQTT 5 packet: the fixed header (at most 5 bytes), the topic (at most
+     * 65,535 bytes and its 2 length bytes), the packet identifier (2), the properties length (at most 4) and 8 KiB of
+     * properties (content type, user properties, subscription identifier ...). A message whose topic and properties
+     * need more than this is not delivered even though its payload fits, so the allowance is generous; a payload
+     * above {@code maxBodyBytes} that still fits it is stopped by the check after receipt.
+     */
+    static final long PACKET_OVERHEAD = 5 + 2 + 65_535 + 2 + 4 + 8_192;
+
+    /** The maximum packet size sent in CONNECT for a subscription (MQTT 5): payload limit plus {@link #PACKET_OVERHEAD}. */
+    static long maximumPacketSize(long maxBodyBytes) {
+        return Math.min(maxBodyBytes + PACKET_OVERHEAD, 268_435_460L);
     }
 
     /** As {@link #create}, with the sessions made by {@code sessions}: a seam for tests that decorate a real session. */
@@ -177,6 +196,13 @@ public final class MqttProcessConsumer implements AutoCloseable {
                     subscription.name(),
                     broker.config().describe(),
                     subscription.deadLetterTopic());
+        }
+        if (broker.config().version() == MqttVersion.V3_1_1) {
+            LOG.warn(
+                    "MQTT subscription '{}': on broker {} (MQTT 3.1.1) the client cannot tell the broker a maximum packet size, so maxBodyBytes ({}) does not stop a large message from being received into memory (up to prefetch x message size, then it is dead-lettered or discarded); set the broker's message size limit (Mosquitto message_size_limit / max_packet_size, other brokers: their equivalent)",
+                    subscription.name(),
+                    broker.config().describe(),
+                    subscription.maxBodyBytes());
         }
         session = sessions.apply(clientId(), this::enqueue);
         try {

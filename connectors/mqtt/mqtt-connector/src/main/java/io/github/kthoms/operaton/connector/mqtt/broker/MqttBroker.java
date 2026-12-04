@@ -36,7 +36,7 @@ public final class MqttBroker implements AutoCloseable {
         this.config = Objects.requireNonNull(config, "config");
         String publisherId =
                 config.clientIdPrefix() + "-pub-" + UUID.randomUUID().toString().substring(0, 8);
-        this.publishSession = newSession(publisherId, null);
+        this.publishSession = newSession(publisherId, null, 0);
         this.publisher = new MqttPublisher(this, publishSession, failureHandler);
     }
 
@@ -60,12 +60,23 @@ public final class MqttBroker implements AutoCloseable {
      *     that only publishes
      */
     public MqttSession openSession(String clientId, Consumer<ReceivedMessage> onMessage) {
-        return newSession(clientId, onMessage);
+        return newSession(clientId, onMessage, 0);
     }
 
-    private MqttSession newSession(String clientId, Consumer<ReceivedMessage> onMessage) {
+    /**
+     * As {@link #openSession(String, Consumer)}, announcing a maximum packet size to the broker (MQTT 5 CONNECT): the
+     * broker does not deliver a larger packet to this client. MQTT 3.1.1 has no such field and ignores it.
+     *
+     * @param maximumPacketSize the largest packet (fixed header, variable header, properties and payload) the client
+     *     accepts, in bytes; 0 for no limit
+     */
+    public MqttSession openSession(String clientId, Consumer<ReceivedMessage> onMessage, long maximumPacketSize) {
+        return newSession(clientId, onMessage, maximumPacketSize);
+    }
+
+    private MqttSession newSession(String clientId, Consumer<ReceivedMessage> onMessage, long maximumPacketSize) {
         return config.version() == MqttVersion.V5
-                ? new V5Session(config, clientId, onMessage)
+                ? new V5Session(config, clientId, onMessage, maximumPacketSize)
                 : new V3Session(config, clientId, onMessage);
     }
 
