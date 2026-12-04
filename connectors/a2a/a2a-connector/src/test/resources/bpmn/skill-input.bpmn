@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="definitions" targetNamespace="http://operaton.org/extensions/test">
+  <bpmn:process id="skill-input" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="ask"/>
+    <bpmn:serviceTask id="ask" name="Ask back" operaton:expression="${execution.setVariable('a2aPrompt', 'Which year?')}"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="ask" targetRef="wait"/>
+    <bpmn:intermediateCatchEvent id="wait" name="Answer received">
+      <bpmn:messageEventDefinition messageRef="answerMsg"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="f3" sourceRef="wait" targetRef="finish"/>
+    <bpmn:serviceTask id="finish" name="Finish" operaton:expression="${execution.setVariable('result', 'Year ' .concat(a2aText))}"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="finish" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+  <bpmn:message id="answerMsg" name="more-info"/>
+</bpmn:definitions>
