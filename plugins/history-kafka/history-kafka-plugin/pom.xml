@@ -20,6 +20,20 @@
     <jackson.version>2.22.1</jackson.version>
   </properties>
 
+  <dependencyManagement>
+    <dependencies>
+      <!-- One version for every Jackson 2 module: the engine's FEEL implementation brings
+           jackson-module-scala, which refuses to load next to a newer jackson-databind -->
+      <dependency>
+        <groupId>com.fasterxml.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
+        <version>${jackson.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
   <dependencies>
     <!-- The host application provides the engine: Operaton is always 'provided' -->
     <dependency>
