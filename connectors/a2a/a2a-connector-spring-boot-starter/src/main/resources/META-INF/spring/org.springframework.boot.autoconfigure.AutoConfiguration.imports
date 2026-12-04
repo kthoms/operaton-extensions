@@ -1,0 +1,2 @@
+io.github.kthoms.operaton.connector.a2a.spring.A2aConnectorAutoConfiguration
+io.github.kthoms.operaton.connector.a2a.spring.A2aServerAutoConfiguration

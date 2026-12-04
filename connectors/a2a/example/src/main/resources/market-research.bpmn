@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions" targetNamespace="http://operaton.org/extensions/a2a/example">
+  <bpmn:process id="market-research" name="Market research" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="Start" name="Research requested"/>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="Task_Summarize"/>
+    <bpmn:serviceTask id="Task_Summarize" name="Summarize market" operaton:expression="${execution.setVariable('result', researchService.summarize(a2aText))}"/>
+    <bpmn:sequenceFlow id="F2" sourceRef="Task_Summarize" targetRef="End"/>
+    <bpmn:endEvent id="End" name="Summary ready"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="market-research">
+      <bpmndi:BPMNShape id="S_Start" bpmnElement="Start"><dc:Bounds x="152" y="102" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Summarize" bpmnElement="Task_Summarize"><dc:Bounds x="240" y="80" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_End" bpmnElement="End"><dc:Bounds x="422" y="102" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_F1" bpmnElement="F1"><di:waypoint x="188" y="120"/><di:waypoint x="240" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_F2" bpmnElement="F2"><di:waypoint x="360" y="120"/><di:waypoint x="422" y="120"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
