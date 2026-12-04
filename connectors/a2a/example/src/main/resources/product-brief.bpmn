@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions" targetNamespace="http://operaton.org/extensions/a2a/example">
+  <bpmn:process id="product-brief" name="Product brief" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="Start" name="Brief requested"/>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="Task_Research"/>
+    <bpmn:serviceTask id="Task_Research" name="Delegate research to remote agent" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>a2a</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">research</operaton:inputParameter>
+            <operaton:inputParameter name="metadata">{"skillId":"research-summary"}</operaton:inputParameter>
+            <operaton:inputParameter name="message">Summarize the market for ${topic}</operaton:inputParameter>
+            <operaton:inputParameter name="waitTimeout">PT30S</operaton:inputParameter>
+            <operaton:inputParameter name="pollInterval">PT0.2S</operaton:inputParameter>
+            <operaton:outputParameter name="research">${text}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="F2" sourceRef="Task_Research" targetRef="Task_Review"/>
+    <bpmn:userTask id="Task_Review" name="Review brief" operaton:candidateGroups="product"/>
+    <bpmn:sequenceFlow id="F3" sourceRef="Task_Review" targetRef="End"/>
+    <bpmn:endEvent id="End" name="Brief done"/>
+    <bpmn:boundaryEvent id="Boundary_ResearchFailed" name="Agent failed or refused" attachedToRef="Task_Research">
+      <bpmn:errorEventDefinition id="ErrorDef" operaton:errorCodeVariable="researchError" operaton:errorMessageVariable="researchErrorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="F4" sourceRef="Boundary_ResearchFailed" targetRef="Task_Manual"/>
+    <bpmn:userTask id="Task_Manual" name="Research manually" operaton:candidateGroups="product"/>
+    <bpmn:sequenceFlow id="F5" sourceRef="Task_Manual" targetRef="End_Manual"/>
+    <bpmn:endEvent id="End_Manual" name="Brief done manually"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram">
+    <bpmndi:BPMNPlane id="Plane" bpmnElement="product-brief">
+      <bpmndi:BPMNShape id="S_Start" bpmnElement="Start"><dc:Bounds x="152" y="102" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Research" bpmnElement="Task_Research"><dc:Bounds x="240" y="80" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Review" bpmnElement="Task_Review"><dc:Bounds x="420" y="80" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_End" bpmnElement="End"><dc:Bounds x="602" y="102" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Boundary" bpmnElement="Boundary_ResearchFailed"><dc:Bounds x="282" y="142" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_Manual" bpmnElement="Task_Manual"><dc:Bounds x="360" y="200" width="120" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_EndManual" bpmnElement="End_Manual"><dc:Bounds x="542" y="222" width="36" height="36"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_F1" bpmnElement="F1"><di:waypoint x="188" y="120"/><di:waypoint x="240" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_F2" bpmnElement="F2"><di:waypoint x="360" y="120"/><di:waypoint x="420" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_F3" bpmnElement="F3"><di:waypoint x="540" y="120"/><di:waypoint x="602" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_F4" bpmnElement="F4"><di:waypoint x="300" y="178"/><di:waypoint x="300" y="240"/><di:waypoint x="360" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_F5" bpmnElement="F5"><di:waypoint x="480" y="240"/><di:waypoint x="542" y="240"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
