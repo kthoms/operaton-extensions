@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="definitions" targetNamespace="http://operaton.org/extensions/test">
+  <bpmn:process id="a2a-loop" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="ask"/>
+    <bpmn:serviceTask id="ask" name="Ask agent" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:executionListener event="end" expression="${execution.setVariable('visits', visits + 1)}"/>
+        <operaton:connector>
+          <operaton:connectorId>a2a</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="url">${agentUrl}</operaton:inputParameter>
+            <operaton:inputParameter name="message">${question}</operaton:inputParameter>
+            <operaton:outputParameter name="answer">${text}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="ask" targetRef="again"/>
+    <bpmn:exclusiveGateway id="again" default="done"/>
+    <bpmn:sequenceFlow id="repeat" sourceRef="again" targetRef="ask">
+      <bpmn:conditionExpression>${visits &lt; 2}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="done" sourceRef="again" targetRef="review"/>
+    <bpmn:userTask id="review" name="Review answer"/>
+  </bpmn:process>
+</bpmn:definitions>
