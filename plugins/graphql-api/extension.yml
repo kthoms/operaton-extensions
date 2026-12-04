@@ -1,0 +1,8 @@
+kind: plugin
+name: graphql-api
+title: GraphQL API
+description: Exposes the Operaton engine as a GraphQL API with queries, mutations and engine authorization.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

@@ -1,0 +1,68 @@
+# Ported from https://github.com/camunda-community-hub/camunda-platform-7-graphql (Apache-2.0)
+
+"A running (or just ended) execution of a process definition."
+type ProcessInstance {
+    id: ID!
+    processDefinitionId: String!
+    businessKey: String
+    tenantId: String
+    suspended: Boolean!
+    ended: Boolean!
+    processDefinition: ProcessDefinition
+    "Runtime variables; an ended instance has none, use historicVariables."
+    variables(names: [String!]): [Variable!]!
+    tasks: [Task!]!
+    incidents: [Incident!]!
+}
+
+"A user task."
+type Task {
+    id: ID!
+    name: String
+    description: String
+    priority: Int!
+    owner: String
+    "User id of the assignee."
+    assignee: String
+    assigneeUser: User
+    processInstanceId: String
+    executionId: String
+    processDefinitionId: String
+    taskDefinitionKey: String
+    parentTaskId: String
+    createTime: DateTime
+    dueDate: DateTime
+    followUpDate: DateTime
+    suspended: Boolean!
+    formKey: String
+    tenantId: String
+    delegationState: String
+    processInstance: ProcessInstance
+    processDefinition: ProcessDefinition
+    variables(names: [String!]): [Variable!]!
+}
+
+type Incident {
+    id: ID!
+    incidentTimestamp: DateTime
+    incidentType: String
+    incidentMessage: String
+    executionId: String
+    activityId: String
+    processInstanceId: String
+    processDefinitionId: String
+    causeIncidentId: String
+    rootCauseIncidentId: String
+    configuration: String
+    tenantId: String
+    jobDefinitionId: String
+}
+
+"How a correlated message was delivered."
+type MessageCorrelationResult {
+    "Execution (a waiting execution was continued) or ProcessDefinition (a message start event started a new instance)."
+    resultType: String!
+    processInstanceId: String
+    executionId: String
+    processInstance: ProcessInstance
+}
