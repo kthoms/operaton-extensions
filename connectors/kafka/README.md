@@ -110,7 +110,7 @@ A trailing `?` makes a source optional; a missing required value makes the recor
 
 Failure handling:
 
-- A record that cannot be decoded as UTF-8, is not JSON where a path needs it, or lacks a required value is **poison**: it is published to the dead-letter topic with `x-dlt-reason`, `x-dlt-subscription`, `x-dlt-original-topic`, `-partition`, `-offset` headers (`on-poison: dead-letter`, default) or logged and skipped (`skip`).
+- A record that cannot be decoded as UTF-8, is not JSON where a path needs it, or lacks a required value is **poison**: it is published to the dead-letter topic with `x-dlt-reason`, `x-dlt-subscription`, `x-dlt-original-topic`, `-partition`, `-offset` headers (`on-poison: dead-letter`, default) or logged and skipped (`skip`). A JSON parse error names only the exception class and the line and column (for example `JsonParseException at line 1, column 14`), never the text of the payload, which may hold secrets.
 - An **engine failure** (no process waits for the message, the process throws, optimistic locking) does not commit the offset: the partition is rewound to the record, paused for `retry-backoff` (polling continues, so the consumer stays in the group) and the record is retried, in order. After `max-attempts` (default 0 = never) it is poison.
 - **Shutdown** wakes the consumers, finishes the record in progress, commits its offset and leaves the group.
 

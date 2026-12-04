@@ -61,7 +61,7 @@ public final class JsonSchemaCheck {
         try {
             node = Values.JSON.readTree(schemaText);
         } catch (JsonProcessingException e) {
-            throw new AiLlmException("jsonSchema is not valid JSON: " + e.getOriginalMessage(), e);
+            throw new AiLlmException("jsonSchema is not valid JSON: " + Values.describeJsonError(e));
         }
         if (!node.isObject()) {
             throw new AiLlmException("jsonSchema must be a JSON object, was " + node.getNodeType());
@@ -77,8 +77,10 @@ public final class JsonSchemaCheck {
                     SchemaValidatorsConfig.builder().locale(Locale.ENGLISH).build());
             compiled.initializeValidators();
             return new JsonSchemaCheck(Values.JSON.writeValueAsString(node), compiled);
-        } catch (JsonSchemaException | JsonProcessingException e) {
+        } catch (JsonSchemaException e) {
             throw new AiLlmException("jsonSchema is not a usable JSON Schema: " + e.getMessage(), e);
+        } catch (JsonProcessingException e) {
+            throw new AiLlmException("jsonSchema cannot be written as JSON: " + e.getOriginalMessage(), e);
         }
     }
 
@@ -105,7 +107,7 @@ public final class JsonSchemaCheck {
         try {
             document = Values.JSON.readTree(text);
         } catch (JsonProcessingException e) {
-            return Outcome.invalid(List.of("the answer is not valid JSON: " + e.getOriginalMessage()));
+            return Outcome.invalid(List.of("the answer is not valid JSON: " + Values.describeJsonError(e)));
         }
         Set<ValidationMessage> messages = schema.validate(document);
         if (!messages.isEmpty()) {
