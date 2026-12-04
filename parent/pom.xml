@@ -31,7 +31,9 @@
     </developer>
   </developers>
 
-  <scm>
+  <!-- The extensions inherit these URLs unchanged: without the three attributes Maven appends the
+       module's artifactId path to each of them, and the published POM links to a page that does not exist. -->
+  <scm child.scm.connection.inherit.append.path="false" child.scm.developerConnection.inherit.append.path="false" child.scm.url.inherit.append.path="false">
     <connection>scm:git:https://github.com/kthoms/operaton-extensions.git</connection>
     <developerConnection>scm:git:git@github.com:kthoms/operaton-extensions.git</developerConnection>
     <url>https://github.com/kthoms/operaton-extensions</url>
