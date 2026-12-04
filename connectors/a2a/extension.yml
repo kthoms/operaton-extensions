@@ -1,0 +1,8 @@
+kind: connector
+name: a2a
+title: Agent2Agent (A2A)
+description: Calls remote agents over the Agent2Agent (A2A) protocol from BPMN service tasks and exposes selected processes as A2A agents.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
