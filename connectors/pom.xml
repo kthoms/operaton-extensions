@@ -27,6 +27,7 @@
     <module>aws-sqs-sns</module>
     <module>sftp</module>
     <module>jms</module>
+    <module>a2a</module>
     <!-- extensions:end -->
   </modules>
 </project>
