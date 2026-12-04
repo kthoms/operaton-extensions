@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**15 plugins · 16 connectors · 4 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**15 plugins · 17 connectors · 4 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -48,6 +48,7 @@ example. Status is `incubating`, `stable` or `deprecated`.
 | [Apache Camel connector](connectors/camel/README.md) | Connect Apache Camel to Operaton processes: send process variables to any Camel endpoint from a service task, and start processes, correlate messages, signal and work external tasks from Camel routes with the operaton-bpm component. | 2.0, 2.1, 2.2 | incubating |
 | [AWS SQS and SNS connector](connectors/aws-sqs-sns/README.md) | Send to Amazon SQS and publish to SNS from BPMN after the engine transaction commits, and start processes or correlate messages from SQS queues. | 2.0, 2.1, 2.2 | incubating |
 | [Chat Connector](connectors/chat/README.md) | Sends messages from BPMN processes to Slack, Microsoft Teams, Mattermost and generic JSON webhooks. | 2.0, 2.1, 2.2 | incubating |
+| [CloudEvents connector](connectors/cloudevents/README.md) | Emits CloudEvents 1.0 over HTTP (binary or structured mode) from BPMN after the engine transaction commits, and starts processes or correlates messages from CloudEvents received over HTTP, matched by event type and subject, with idempotency on the event id. | 2.0, 2.1, 2.2 | incubating |
 | [JDBC connector](connectors/jdbc/README.md) | Run parameterised SQL queries and updates against relational databases from BPMN processes. | 2.0, 2.1, 2.2 | incubating |
 | [JMS connector](connectors/jms/README.md) | Jakarta Messaging (JMS 3.x) for Operaton processes, independent of the broker: send to queues and topics after the engine transaction committed, request/reply over a temporary queue, and listeners that start processes or correlate messages and commit the JMS session only after the engine call succeeded. | 2.0, 2.1, 2.2 | incubating |
 | [Kafka connector](connectors/kafka/README.md) | Produce to and consume from Apache Kafka in Operaton processes: send records after the engine transaction commits, start processes and correlate messages from records. | 2.0, 2.1, 2.2 | incubating |
