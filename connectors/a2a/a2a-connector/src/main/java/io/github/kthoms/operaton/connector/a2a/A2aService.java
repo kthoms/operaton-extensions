@@ -357,7 +357,8 @@ public final class A2aService {
             if (reply.status() / 100 != 2) {
                 throw httpError(reply, method, target.connection());
             }
-            throw new A2aException("The agent's answer to " + method + " is not valid JSON", e);
+            throw new A2aException(
+                    "The agent's answer to " + method + " is not valid JSON: " + Json.describeJsonError(e));
         }
         if (body != null && body.isObject() && body.has("error")) {
             return body;

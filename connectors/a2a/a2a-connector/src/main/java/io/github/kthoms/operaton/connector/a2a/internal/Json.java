@@ -4,10 +4,12 @@
  */
 package io.github.kthoms.operaton.connector.a2a.internal;
 
+import com.fasterxml.jackson.core.JsonLocation;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.kthoms.operaton.connector.a2a.A2aException;
+import java.io.IOException;
 
 /** The one JSON mapper of the connector (thread-safe once configured) and its error handling. */
 public final class Json {
@@ -16,12 +18,30 @@ public final class Json {
 
     private Json() {}
 
+    /**
+     * Describes a JSON failure without the parser's text: Jackson quotes a fragment of the input in its
+     * messages, and a payload may hold secrets. Only the exception class and the line and column are named.
+     */
+    public static String describeJsonError(IOException e) {
+        StringBuilder text = new StringBuilder(e.getClass().getSimpleName());
+        if (e instanceof JsonProcessingException jackson) {
+            JsonLocation at = jackson.getLocation();
+            if (at != null && at.getLineNr() >= 0) {
+                text.append(" at line ")
+                        .append(at.getLineNr())
+                        .append(", column ")
+                        .append(at.getColumnNr());
+            }
+        }
+        return text.toString();
+    }
+
     /** Parses JSON. @throws A2aException if {@code text} is not valid JSON */
     public static JsonNode parse(String text, String what) {
         try {
             return MAPPER.readTree(text);
         } catch (JsonProcessingException e) {
-            throw new A2aException(what + " is not valid JSON: " + e.getOriginalMessage(), e);
+            throw new A2aException(what + " is not valid JSON: " + describeJsonError(e));
         }
     }
 
