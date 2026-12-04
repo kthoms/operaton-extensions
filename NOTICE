@@ -54,6 +54,11 @@ see docs/conventions/licensing-and-attribution.md.
   Apache-2.0
   Used in: plugins/custom-batch (CustomBatchBuilder, CustomBatchJobHandler, AbstractCustomBatchJobHandler, CustomBatchConfiguration, CustomBatchPlugin, ItemCustomBatchJobHandler, internal/ConfigurationCodec), adapted to org.operaton and reworked; see plugins/custom-batch/NOTICE
 
+- camunda-community-hub/camunda-dmn-xlsx
+  https://github.com/camunda-community-hub/camunda-dmn-xlsx
+  Apache-2.0, Copyright Camunda Services GmbH and contributors
+  Used in: plugins/dmn-xlsx (converter/XlsxConverter, converter/TableLayout, converter/FeelEntries, converter/Grid, XlsxDeployer, XlsxDmnPlugin, SidecarSettings, cli/XlsxToDmnCli), reimplemented on Apache POI; see plugins/dmn-xlsx/NOTICE
+
 - camunda-community-hub/camunda-platform-scenario
   https://github.com/camunda-community-hub/camunda-platform-scenario
   Apache-2.0, Copyright the camunda-platform-scenario authors (Martin Schimak, plexiti GmbH)
