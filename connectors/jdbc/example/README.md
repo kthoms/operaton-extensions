@@ -13,7 +13,9 @@ The business data lives in its own database (`business`) next to the engine's (`
 
 ## Process model
 
-Source: [`src/main/resources/bpmn/order-intake.bpmn`](src/main/resources/bpmn/order-intake.bpmn) (open it in Cockpit or bpmn.io).
+![Order intake](src/main/resources/bpmn/order-intake.png)
+
+[`src/main/resources/bpmn/order-intake.bpmn`](src/main/resources/bpmn/order-intake.bpmn) (open it in Cockpit or bpmn.io): Order received, Look up customer, gateway "Customer known and active?" (otherwise Rejected: customer unknown or inactive), gateway "Within credit limit?" (otherwise Rejected: credit limit exceeded), Insert order, Order placed.
 
 ## Prerequisites
 
