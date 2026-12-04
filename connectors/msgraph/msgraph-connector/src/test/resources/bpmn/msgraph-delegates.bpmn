@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_msgraph-delegates" targetNamespace="http://operaton.org/extensions/msgraph/test">
+  <bpmn:process id="msgraph-delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="upload" name="upload" operaton:class="io.github.kthoms.operaton.connector.msgraph.delegate.DriveUploadDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="path">Delegates/${name}</operaton:inputParameter>
+          <operaton:inputParameter name="contentVariable">document</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">up</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="download" name="download" operaton:class="io.github.kthoms.operaton.connector.msgraph.delegate.DriveDownloadDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="itemId">${upItemId}</operaton:inputParameter>
+          <operaton:inputParameter name="driveId">b!defaultDrive</operaton:inputParameter>
+          <operaton:inputParameter name="targetVariable">downloaded</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="mail" name="mail" operaton:class="io.github.kthoms.operaton.connector.msgraph.delegate.MailSendDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="to">${recipient}</operaton:inputParameter>
+          <operaton:inputParameter name="subject">Delegate mail</operaton:inputParameter>
+          <operaton:inputParameter name="body">See attachment</operaton:inputParameter>
+          <operaton:inputParameter name="attachmentVariables">document</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">mail</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="upload"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="upload" targetRef="download"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="download" targetRef="mail"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="mail" targetRef="end"/>
+
+  </bpmn:process>
+</bpmn:definitions>
