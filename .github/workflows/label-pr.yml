@@ -10,8 +10,6 @@ on:  # zizmor: ignore[dangerous-triggers] pull_request_target: only sparse-check
       - reopened
       - edited
 
-permissions: {}
-
 concurrency:
   group: "${{ github.workflow }}-${{ github.event.pull_request.number }}"
   cancel-in-progress: true
