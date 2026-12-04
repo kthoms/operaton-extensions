@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      pdf:
+        templates:
+          invoice: classpath:templates/invoice.html
+          terms: classpath:templates/terms.html
+        page-size: A4
+        margin: 20

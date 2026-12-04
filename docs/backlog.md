@@ -13,7 +13,7 @@ contributor picks one, opens an issue, and moves it to the tables above with the
 |---|---|---|
 | plugin | `history-archive-s3` | fresh |
 | connector | `msgraph` (Outlook, SharePoint, Teams), `google-workspace` (Sheets, Drive) | fresh |
-| connector | `pdf` (templated documents), `cloudevents` | fresh |
+| connector | `cloudevents` | fresh |
 | connector | `vector-store` (knowledge ingestion) | cibseven `KnowledgeIngestor` (Apache-2.0) |
 | plugin | `grpc-external-tasks` | camunda-platform-7-grpc-external-task (Apache-2.0): port |
 
