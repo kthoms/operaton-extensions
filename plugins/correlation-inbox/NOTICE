@@ -1,0 +1,18 @@
+Operaton Correlation Inbox Plugin
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+Inspiration (no code taken)
+===========================
+
+The idea of a persistent message store that correlates messages to processes with retries, an inbox
+pattern and error handling modes comes from
+
+- holunda-io/camunda-bpm-correlate
+  https://github.com/holunda-io/camunda-bpm-correlate
+  Apache-2.0, Copyright Holisticon AG and contributors
+
+This plugin is a new, much smaller design (a job handler, one table in the engine database, optimistic
+locking, no ingress adapters, no Spring-only code, no cockpit plugin). No source file, query or
+configuration of that project was copied or translated.

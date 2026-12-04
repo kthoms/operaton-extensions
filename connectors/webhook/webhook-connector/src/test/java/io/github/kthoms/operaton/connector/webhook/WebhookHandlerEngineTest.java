@@ -277,7 +277,14 @@ class WebhookHandlerEngineTest {
         WebhookResponse unmappable = handler.handle(signedPush(noAfter, "u").build());
         assertThat(unmappable.status()).isEqualTo(422);
         assertThat(unmappable.code()).isEqualTo("unmappable_payload");
-        assertThat(handler.handle(signedPush("{broken", "j").build()).status()).isEqualTo(422);
+        assertParserWouldQuote("{\"secret\": hunter2}");
+        WebhookResponse broken =
+                handler.handle(signedPush("{\"secret\": hunter2}", "j").build());
+        assertThat(broken.status()).isEqualTo(422);
+        assertThat(broken.code()).isEqualTo("invalid_json");
+        assertThat(broken.body())
+                .contains("the body is not valid JSON: JsonParseException at line 1, column 12")
+                .doesNotContain("hunter2");
         assertThat(runtime.createProcessInstanceQuery().count()).isZero();
     }
 
@@ -375,5 +382,15 @@ class WebhookHandlerEngineTest {
                 .hasMessageContaining("idempotency store");
         assertThatThrownBy(() -> handler(payment().build(), payment().build())).hasMessageContaining("twice");
         assertThatThrownBy(() -> handler()).hasMessageContaining("at least one");
+    }
+
+    /** Proves the test can fail: Jackson itself quotes the unquoted token in its message. */
+    private static void assertParserWouldQuote(String body) {
+        try {
+            new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
+            throw new AssertionError("expected invalid JSON: " + body);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            assertThat(e.getOriginalMessage()).contains("hunter2");
+        }
     }
 }

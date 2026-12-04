@@ -1,0 +1,15 @@
+Operaton Scenario Testing
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+Third-party code
+================
+
+Ported from camunda-platform-scenario
+  https://github.com/camunda-community-hub/camunda-platform-scenario
+  Copyright the camunda-platform-scenario authors (Martin Schimak, plexiti GmbH)
+  License: Apache-2.0
+  Files (runner module, adapted to Operaton and reworked): all main classes of this module
+    (Scenario, ProcessScenario, act/, defer/, delegate/, run/ and internal/, the latter being the
+    original impl/ package)

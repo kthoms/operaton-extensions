@@ -276,6 +276,20 @@ class A2aOutboundEngineTest {
     }
 
     @Test
+    void anAnswerThatIsNotJsonNeverEchoesItsTextIntoTheError() {
+        A2aService service = servicePlugin();
+        assertParserWouldQuote("{\"secret\": hunter2}");
+        AGENT.httpReply("SendMessage", 200, "{\"secret\": hunter2}");
+        Map<String, Object> inputs = Map.of("url", AGENT.baseUrl(), "message", "x");
+        assertThatThrownBy(() -> A2aOperation.SEND.execute(inputs, service, null))
+                .isInstanceOf(A2aException.class)
+                .hasNoCause()
+                .message()
+                .endsWith("JsonParseException at line 1, column 12")
+                .doesNotContain("hunter2");
+    }
+
+    @Test
     void getTaskAndCancelTaskReadWithoutPolling() {
         A2aService service = servicePlugin();
         AGENT.result("GetTask", FakeAgent.task("t-1", "WORKING", null, null));
@@ -515,5 +529,15 @@ class A2aOutboundEngineTest {
     private static A2aService servicePlugin() {
         return A2aPlugin.serviceOf((org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl)
                 ENGINE.getProcessEngineConfiguration());
+    }
+
+    /** Proves the test can fail: Jackson itself quotes the unquoted token in its message. */
+    private static void assertParserWouldQuote(String body) {
+        try {
+            new com.fasterxml.jackson.databind.ObjectMapper().readTree(body);
+            throw new AssertionError("expected invalid JSON: " + body);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            assertThat(e.getOriginalMessage()).contains("hunter2");
+        }
     }
 }
