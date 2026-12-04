@@ -78,3 +78,8 @@ see docs/conventions/licensing-and-attribution.md.
   https://github.com/camunda-community-hub/camunda-platform-scenario
   Apache-2.0, Copyright the camunda-platform-scenario authors (Martin Schimak, plexiti GmbH)
   Used in: plugins/scenario-testing (Scenario, ProcessScenario, the act/defer/delegate/run API packages and the internal runner, ported from the project's runner module; see plugins/scenario-testing/NOTICE)
+
+- camunda-community-hub/camunda-platform-7-grpc-external-task
+  https://github.com/camunda-community-hub/camunda-platform-7-grpc-external-task
+  Apache-2.0, commit 5577280; its NOTICE reads "Camunda" / "Copyright 2019-2022 Camunda Services GmbH"
+  Used in: plugins/grpc-external-tasks (operaton_external_task.proto, adapted; internal/WireValues.java and internal/VariableConverter.java, ported; the server, client and starter are written for this repository); see plugins/grpc-external-tasks/NOTICE

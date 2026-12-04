@@ -15,7 +15,6 @@ contributor picks one, opens an issue, and moves it to the tables above with the
 | connector | `msgraph` (Outlook, SharePoint, Teams), `google-workspace` (Sheets, Drive) | fresh |
 | connector | `pdf` (templated documents), `cloudevents` | fresh |
 | connector | `vector-store` (knowledge ingestion) | cibseven `KnowledgeIngestor` (Apache-2.0) |
-| plugin | `grpc-external-tasks` | camunda-platform-7-grpc-external-task (Apache-2.0): port |
 
 Not planned: Keycloak identity (exists as operaton/operaton-keycloak), REST/SOAP connectors
 (in Operaton core), anything whose source license forbids reuse is only reimplemented from the
