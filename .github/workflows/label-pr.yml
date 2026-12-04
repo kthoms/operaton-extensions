@@ -2,7 +2,7 @@
 # Conventional Commits title (.github/labels/pr-labeler.yml).
 name: Label PR
 
-on:  # zizmor: ignore[dangerous-triggers] pull_request_target: only sparse-checks out the base ref's .github/labels (never PR head) with persist-credentials: false
+on:
   pull_request_target:
     types:
       - opened
