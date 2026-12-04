@@ -26,7 +26,7 @@
 
   <properties>
     <!-- Micrometer the plugin is compiled against (the one of Spring Boot 4.1); the host application provides the runtime -->
-    <micrometer.version>1.17.3</micrometer.version>
+    <micrometer.version>1.18.0</micrometer.version>
   </properties>
 
   <dependencyManagement>
