@@ -12,7 +12,6 @@ contributor picks one, opens an issue, and moves it to the tables above with the
 | Kind | Extension | Source / reuse |
 |---|---|---|
 | connector | `a2a` (Agent2Agent protocol) | idea from operaton/operaton#3480: fresh |
-| connector | `camel` | camunda-platform-7-camel (Apache-2.0): port |
 | plugin | `graphql-api` | camunda-platform-7-graphql (Apache-2.0): port |
 | plugin | `dmn-xlsx` (DMN from spreadsheets) | camunda-dmn-xlsx (Apache-2.0): port |
 | plugin | `scenario-testing` | camunda-platform-scenario (Apache-2.0): port |

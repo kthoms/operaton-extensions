@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.extensions</groupId>
+    <artifactId>operaton-extensions-parent</artifactId>
+    <version>1-SNAPSHOT</version>
+    <relativePath>../../parent/pom.xml</relativePath>
+  </parent>
+
+  <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
+  <groupId>io.github.kthoms.operaton.connector.camel</groupId>
+  <artifactId>camel-connector-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>Operaton Apache Camel connector</name>
+  <description>Connect Apache Camel to Operaton processes: send process variables to any Camel endpoint from a service task, and start processes, correlate messages, signal and work external tasks from Camel routes with the operaton-bpm component.</description>
+
+  <modules>
+    <module>camel-connector</module>
+    <module>camel-connector-spring-boot-starter</module>
+    <module>example</module>
+  </modules>
+
+  <properties>
+    <!-- Camel line the artifact is built and tested with. 4.19 is the first Camel release built on Spring Boot 4
+         (camel-parent 4.19.0: spring-boot-version 4.0.5; 4.18.x still uses Spring Boot 3.5) -->
+    <camel.version>4.19.0</camel.version>
+    <!-- Jackson 2 line of the engine's FEEL (jackson-module-scala): it must not be overridden by Camel's BOM -->
+    <jackson.version>2.22.1</jackson.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- first, so that it wins over the Jackson version Camel's BOM manages -->
+      <dependency>
+        <groupId>com.fasterxml.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
+        <version>${jackson.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.camel</groupId>
+        <artifactId>camel-bom</artifactId>
+        <version>${camel.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.apache.camel.springboot</groupId>
+        <artifactId>camel-spring-boot-bom</artifactId>
+        <version>${camel.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-deploy-plugin</artifactId>
+        <inherited>false</inherited>
+        <configuration>
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

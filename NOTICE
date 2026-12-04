@@ -19,6 +19,11 @@ see docs/conventions/licensing-and-attribution.md.
   Apache-2.0, Copyright (C) 2019 - 2024 Camunda
   Used in: plugins/process-test-coverage (internal/CoverageExecutionListener.java, internal/CoverageParseListener.java, internal/CompensationCoverageHandler.java, model/ProcessModel.java, ProcessTestCoverageExtension.java, ExcludeFromProcessCoverage.java)
 
+- camunda-community-hub/camunda-platform-7-camel
+  https://github.com/camunda-community-hub/camunda-platform-7-camel
+  Apache-2.0
+  Used in: connectors/camel (the operaton-bpm component, endpoint, producers, external task consumer and outcome, retry policy, constants and the send service; see connectors/camel/NOTICE), adapted to Operaton and Camel 4
+
 - camunda-community-hub/camunda-platform-7-mail
   https://github.com/camunda-community-hub/camunda-platform-7-mail
   Apache-2.0
