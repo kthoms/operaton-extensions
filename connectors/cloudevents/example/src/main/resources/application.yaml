@@ -1,0 +1,48 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      cloudevents:
+        # Sending: events the process announces. The notifications service is WireMock in compose.yaml.
+        targets:
+          notifications:
+            url: ${NOTIFICATIONS_URL:http://localhost:8089/events}
+            default-source: /operaton/shop/order-fulfillment
+            mode: structured          # application/cloudevents+json; the default is binary (ce-* headers)
+            max-attempts: 3
+        # Receiving: events other services send to POST /operaton-cloudevents
+        inbound:
+          enabled: true
+          path: /operaton-cloudevents
+          token: ${CLOUDEVENTS_TOKEN:demo-cloudevents-token}   # senders present "Authorization: Bearer <token>"
+          idempotency:
+            store: jdbc               # an event id is processed once, across restarts and nodes
+            initialize-schema: true
+          routes:
+            # an order starts the fulfilment process (business key = order id)
+            order-placed:
+              type: com.example.shop.order.placed
+              process-definition-key: order-fulfillment
+              business-key: $.orderId
+              variables:
+                orderId: $.orderId
+                customer: $.customer
+                quantity: $.quantity
+            # the payment releases the waiting process: the event subject is the order id
+            payment-received:
+              type: com.example.shop.payment.received
+              message-name: payment_received
+              business-key: subject
+              variables:
+                paymentId: $.paymentId
+                amount: $.amount

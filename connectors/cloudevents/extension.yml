@@ -1,0 +1,8 @@
+kind: connector
+name: cloudevents
+title: CloudEvents connector
+description: Emits CloudEvents 1.0 over HTTP (binary or structured mode) from BPMN after the engine transaction commits, and starts processes or correlates messages from CloudEvents received over HTTP, matched by event type and subject, with idempotency on the event id.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

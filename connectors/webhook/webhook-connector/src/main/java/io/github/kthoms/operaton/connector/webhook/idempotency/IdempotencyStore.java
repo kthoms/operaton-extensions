@@ -14,6 +14,10 @@ import java.time.Duration;
  * {@link #complete} when the engine call succeeded, or {@link #release} when it failed, so that the sender's retry is
  * processed. A claim that is neither completed nor released (the JVM died in between) expires after the processing
  * timeout. Implementations are thread-safe and throw {@link IdempotencyStoreException} when they cannot decide.
+ *
+ * <p>A claim is owned: {@link #claim} hands the winner a token and {@link #release} frees only the processing claim
+ * that carries it. A claim that expired and was won again by a later delivery, or that was completed, is therefore
+ * never freed by the late failure of an earlier delivery.
  */
 public interface IdempotencyStore {
 
@@ -35,6 +39,12 @@ public interface IdempotencyStore {
      */
     void complete(String route, String key, String result, Duration ttl);
 
-    /** Forgets a claim whose processing failed, so that the next delivery of the key is processed. */
-    void release(String route, String key);
+    /**
+     * Forgets a claim whose processing failed, so that the next delivery of the key is processed. Frees only the
+     * unfinished claim that {@code token} identifies: a completed key, or a claim that another delivery owns by now
+     * (this one expired), is left alone.
+     *
+     * @param token the {@link IdempotencyClaim#token() token} of the winning claim
+     */
+    void release(String route, String key, String token);
 }

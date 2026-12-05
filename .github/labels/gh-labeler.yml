@@ -1,4 +1,4 @@
-# Path-based PR labels for actions/labeler (.github/workflows/label-pr.yml).
+# Path-based PR labels for actions/labeler (.github/workflows/pr-labels.yml).
 # sync-labels: true in the workflow removes a label of this file when its paths no longer match.
 
 plugin:

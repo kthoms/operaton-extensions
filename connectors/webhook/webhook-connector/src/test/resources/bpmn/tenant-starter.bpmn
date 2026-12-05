@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/webhook/test">
+  <bpmn:message id="Msg_Tenant" name="tenant_start_message"/>
+  <!-- deployed once per tenant by the tests: several definitions share the start message -->
+  <bpmn:process id="tenant-starter" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="TStart"><bpmn:outgoing>TT1</bpmn:outgoing><bpmn:messageEventDefinition messageRef="Msg_Tenant"/></bpmn:startEvent>
+    <bpmn:userTask id="TReview" name="Review"><bpmn:incoming>TT1</bpmn:incoming></bpmn:userTask>
+    <bpmn:sequenceFlow id="TT1" sourceRef="TStart" targetRef="TReview"/>
+  </bpmn:process>
+</bpmn:definitions>

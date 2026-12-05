@@ -218,4 +218,17 @@ public class MicrometerMetricsPlugin extends AbstractProcessEnginePlugin impleme
     public void setIncidentTypes(List<String> incidentTypes) {
         this.incidentTypes = List.copyOf(new ArrayList<>(Objects.requireNonNull(incidentTypes, "incidentTypes")));
     }
+
+    /**
+     * {@link #setIncidentTypes} for {@code bpm-platform.xml}, which can only pass text (the engine converts only int,
+     * long, float and boolean properties): a comma-separated list.
+     */
+    public void setIncidentTypesCsv(String csv) {
+        setIncidentTypes(PropertyText.csv("incidentTypesCsv", csv));
+    }
+
+    /** The incident types counted individually. */
+    public List<String> getIncidentTypes() {
+        return incidentTypes;
+    }
 }

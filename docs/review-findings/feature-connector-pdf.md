@@ -1,0 +1,11 @@
+## 2026-12-04 — feature/connector-pdf — new PDF connector (generate, extract text, merge)
+- Mode: mediated — Verdict: APPROVE-CONVERGENCE — Reviewers completed: 4/4 (connector+license, security+release, test+docs, zero-context) plus requirement fidelity
+- CRITICAL: 1 | WARNING: 15 | SUGGESTION: 12 | NOTE: 18 — Fixed: all CRITICAL and WARNING | Deferred: 0
+- Per reviewer: connector+license: 4 RC round 1, 1 RC round 2, 1 BLOCK + 1 RC second pass, 1 RC second pass round 2; security+release: 4 RC; test+docs: 1 WARNING + 4 docs warnings; zero-context: 1 BLOCK (downgraded to RC in round 2, same behaviour as the redis and aws-sqs-sns delegates) + 7 RC
+- Per source (actionable/total): fidelity 1/4, second-opinion-intent NOT_RUN (not configured), external tools NOT_RUN (none configured), connector 8/14, security 4/15, test 5/9, zero-context 8/22, second-opinion-gate NOT_RUN (not configured)
+- Top patterns:
+  - process data, parameter values and PDFBox parser text reaching exception messages and stored stack traces (class of merged fix #96; now 2nd fix of this shape, below the guard threshold of 7, class-level MessageHygieneTest instead of a guard)
+  - unbounded work driven by process data (merge count and size, extracted text length, rendered HTML length, line fitting on long tokens)
+  - NaN and Infinity passing range checks
+  - template partials escaping the error contract
+- Root cause + prevention: new extension, not a bug fix. The lessons were fed to the extensions built after this one (pdf was the first of the batch).

@@ -55,9 +55,16 @@ class InMemoryIdempotencyStoreTest {
     void unfinishedClaimExpiresAndReleaseAllowsRetry() {
         store.claim("r", "k", Duration.ofMinutes(5));
         clock.now.set(clock.now.get().plus(Duration.ofMinutes(6)));
+        IdempotencyClaim second = store.claim("r", "k", Duration.ofMinutes(5));
+        assertThat(second.acquired()).isTrue();
+        store.release("r", "k", second.token());
         assertThat(store.claim("r", "k", Duration.ofMinutes(5)).acquired()).isTrue();
-        store.release("r", "k");
-        assertThat(store.claim("r", "k", Duration.ofMinutes(5)).acquired()).isTrue();
+    }
+
+    @Test
+    void releaseFreesOnlyTheClaimItOwns() {
+        IdempotencyStoreContract.assertReleaseIsOwnedAndNeverTouchesCompletedKeys(
+                store, () -> clock.now.set(clock.now.get().plus(Duration.ofMinutes(6))));
     }
 
     @Test

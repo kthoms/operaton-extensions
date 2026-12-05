@@ -12,7 +12,11 @@ An order intake driven by a Redis Stream: an entry in `orders` starts the proces
 - `XADD` after commit for the outcome event;
 - an entry without an `orderId` going to the dead-letter stream `orders.dlq`.
 
-Process model: `src/main/resources/bpmn/order-intake.bpmn`; open it in bpmn.io or Cockpit to see it.
+## Process model
+
+![Order intake](src/main/resources/bpmn/order-intake.png)
+
+`src/main/resources/bpmn/order-intake.bpmn`: Order placed, *Count requests of the customer (rate limit)* and a gateway *Within the limit?* (throttled: *Publish order throttled*, Order throttled), *Look up customer tier in the cache* and a gateway *In the cache?* (miss: *Fetch customer from the directory*, *Cache the tier for 5 minutes*), *Lock the customer (30 s lease)*, *Reserve credit*, *Release the lock*, *Publish order confirmed*, Order confirmed. Open it in bpmn.io or Cockpit.
 
 ## Prerequisites
 
