@@ -1,0 +1,177 @@
+// Copyright Camunda Services GmbH and/or licensed to Camunda Services GmbH
+// under one or more contributor license agreements. See the NOTICE file
+// distributed with this work for additional information regarding copyright
+// ownership. Camunda licenses this file to you under the Apache License,
+// Version 2.0; you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+//
+// Ported from https://github.com/camunda-community-hub/camunda-platform-7-grpc-external-task (Apache-2.0),
+// core/src/main/proto/externalTask.proto at commit 5577280. Changed: package, service and message names
+// (the wire contract of the original is not kept), the single-task fetch became maxTasks, the status
+// responses became empty messages, variables are TypedValue messages, getLocalBinaryVariable is
+// GetBinaryVariable by execution id.
+
+syntax = "proto3";
+
+package operaton.externaltask.v1;
+
+import "google/protobuf/any.proto";
+import "google/protobuf/timestamp.proto";
+
+option java_multiple_files = true;
+option java_package = "io.github.kthoms.operaton.plugin.grpcexternaltasks.proto";
+option java_outer_classname = "ExternalTaskProto";
+
+// The external tasks of an Operaton engine. Every call runs as the user the server authenticated
+// (bearer token or client certificate); the engine's authorization applies to that user.
+service ExternalTaskService {
+  // Long polling fetch-and-lock. Every FetchAndLockRequest on the stream is one pending request: the
+  // server answers it with exactly one FetchAndLockResponse holding the tasks it locked (at least one, at
+  // most max_tasks) as soon as tasks are available, and the request is then done. A request that finds
+  // nothing stays pending, without holding an engine database connection, until a task is created or
+  // becomes available again or the stream ends. Send the next request when the worker has capacity.
+  // The stream is completed by the server when the client half-closes it and its last request has been
+  // answered.
+  rpc FetchAndLock (stream FetchAndLockRequest) returns (stream FetchAndLockResponse);
+
+  rpc Complete (CompleteRequest) returns (CompleteResponse);
+  rpc Unlock (UnlockRequest) returns (UnlockResponse);
+  rpc HandleFailure (HandleFailureRequest) returns (HandleFailureResponse);
+  rpc HandleBpmnError (HandleBpmnErrorRequest) returns (HandleBpmnErrorResponse);
+  rpc ExtendLock (ExtendLockRequest) returns (ExtendLockResponse);
+
+  // The content of a local binary (bytes or file) variable of an execution, which a LockedTask does
+  // not carry. Fails when the content is larger than the server's limit.
+  rpc GetBinaryVariable (GetBinaryVariableRequest) returns (GetBinaryVariableResponse);
+}
+
+message FetchAndLockRequest {
+  message Topic {
+    string topic_name = 1;
+    string business_key = 2;
+    string process_definition_id = 3;
+    repeated string process_definition_id_in = 4;
+    string process_definition_key = 5;
+    repeated string process_definition_key_in = 6;
+    string process_definition_version_tag = 7;
+    // milliseconds, required, at most the server's maximum lock duration
+    int64 lock_duration = 8;
+    // must be false: values are always sent serialized
+    bool deserialize_values = 9;
+    bool local_variables = 10;
+    bool without_tenant_id = 11;
+    repeated string tenant_id_in = 12;
+    bool include_extension_properties = 13;
+    // empty: all variables
+    repeated string variables = 14;
+  }
+
+  string worker_id = 1;
+  bool use_priority = 2;
+  repeated Topic topic = 3;
+  // 1 when unset; at most the server's maximum
+  int32 max_tasks = 4;
+}
+
+message FetchAndLockResponse {
+  repeated LockedTask tasks = 1;
+}
+
+// A task the server locked for the worker.
+message LockedTask {
+  string id = 1;
+  string worker_id = 2;
+  string topic_name = 3;
+  string activity_id = 4;
+  string activity_instance_id = 5;
+  string error_message = 6;
+  string error_details = 7;
+  string execution_id = 8;
+  google.protobuf.Timestamp lock_expiration_time = 9;
+  string process_definition_key = 10;
+  string process_definition_version_tag = 11;
+  string process_instance_id = 12;
+  // remaining retries; 0 when the task never failed (a task with 0 retries has an incident and is not fetched)
+  int32 retries = 13;
+  string tenant_id = 14;
+  int64 priority = 15;
+  string business_key = 16;
+  map<string, string> extension_properties = 17;
+  string process_definition_id = 18;
+  map<string, TypedValue> variables = 19;
+}
+
+message CompleteRequest {
+  string id = 1;
+  string worker_id = 2;
+  map<string, TypedValue> variables = 3;
+  map<string, TypedValue> local_variables = 4;
+}
+message CompleteResponse {}
+
+message UnlockRequest {
+  string id = 1;
+}
+message UnlockResponse {}
+
+message HandleFailureRequest {
+  string id = 1;
+  string worker_id = 2;
+  string error_message = 3;
+  string error_details = 4;
+  // remaining retries; 0 creates an incident
+  int32 retries = 5;
+  // milliseconds until the task can be fetched again
+  int64 retry_timeout = 6;
+}
+message HandleFailureResponse {}
+
+message HandleBpmnErrorRequest {
+  string id = 1;
+  string worker_id = 2;
+  string error_code = 3;
+  string error_message = 4;
+  map<string, TypedValue> variables = 5;
+}
+message HandleBpmnErrorResponse {}
+
+message ExtendLockRequest {
+  string id = 1;
+  string worker_id = 2;
+  // milliseconds from now
+  int64 duration = 3;
+}
+message ExtendLockResponse {}
+
+message GetBinaryVariableRequest {
+  string execution_id = 1;
+  string variable_name = 2;
+}
+message GetBinaryVariableResponse {
+  bytes data = 1;
+}
+
+// A variable with its Operaton value type ("String", "Long", "Json", "Object", ...; the REST API's
+// names). value holds a Int32Value, Int64Value, DoubleValue, FloatValue, BoolValue, StringValue or
+// BytesValue; Date is a StringValue "yyyy-MM-dd'T'HH:mm:ss.SSSZ"; Json, Xml and Object are the
+// serialized StringValue; Null is Empty. An empty type on input lets the engine infer the type.
+message TypedValue {
+  string type = 1;
+  google.protobuf.Any value = 2;
+  map<string, google.protobuf.Any> value_info = 3;
+}
+
+message ListValue {
+  repeated google.protobuf.Any values = 1;
+}
+message MapValue {
+  map<string, google.protobuf.Any> values = 1;
+}
