@@ -1,0 +1,8 @@
+kind: connector
+name: mongodb
+title: MongoDB connector
+description: Run find, insert, update, delete, aggregate and count operations against MongoDB from BPMN processes.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

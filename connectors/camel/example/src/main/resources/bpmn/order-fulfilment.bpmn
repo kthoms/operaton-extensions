@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_OrderFulfilment" targetNamespace="http://operaton.org/extensions/camel/example">
+  <bpmn:error id="Error_CustomerBlocked" name="Customer blocked" errorCode="CUSTOMER_BLOCKED"/>
+  <bpmn:error id="Error_InvalidAddress" name="Invalid address" errorCode="INVALID_ADDRESS"/>
+  <bpmn:process id="order-fulfilment" name="Order fulfilment" isExecutable="true" operaton:historyTimeToLive="30">
+    <bpmn:startEvent id="Start_OrderReceived" name="Order received">
+      <bpmn:outgoing>Flow_Start</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Task_CheckCredit" name="Check credit" operaton:delegateExpression="${camelSend}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="endpoint">direct:check-credit</operaton:inputParameter>
+          <operaton:inputParameter name="variables">customer,total</operaton:inputParameter>
+          <operaton:inputParameter name="replyAsVariables">true</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Start</bpmn:incoming>
+      <bpmn:outgoing>Flow_CreditChecked</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="Boundary_CustomerBlocked" name="Customer blocked" attachedToRef="Task_CheckCredit">
+      <bpmn:outgoing>Flow_Blocked</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorDef_CustomerBlocked" errorRef="Error_CustomerBlocked"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="End_CreditRefused" name="Credit refused">
+      <bpmn:incoming>Flow_Blocked</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_ApprovalNeeded" name="Approval needed?" default="Flow_NoApproval">
+      <bpmn:incoming>Flow_CreditChecked</bpmn:incoming>
+      <bpmn:outgoing>Flow_NeedsApproval</bpmn:outgoing>
+      <bpmn:outgoing>Flow_NoApproval</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_ApproveOrder" name="Approve order" operaton:candidateGroups="approvers">
+      <bpmn:incoming>Flow_NeedsApproval</bpmn:incoming>
+      <bpmn:outgoing>Flow_Approval</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Approved" name="Approved?" default="Flow_NotApproved">
+      <bpmn:incoming>Flow_Approval</bpmn:incoming>
+      <bpmn:outgoing>Flow_Approved</bpmn:outgoing>
+      <bpmn:outgoing>Flow_NotApproved</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="End_OrderRejected" name="Order rejected">
+      <bpmn:incoming>Flow_NotApproved</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_ShipOrder" name="Ship order" operaton:type="external" operaton:topic="ship-order">
+      <bpmn:incoming>Flow_NoApproval</bpmn:incoming>
+      <bpmn:incoming>Flow_Approved</bpmn:incoming>
+      <bpmn:incoming>Flow_AddressFixed</bpmn:incoming>
+      <bpmn:outgoing>Flow_Shipped</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="Boundary_InvalidAddress" name="Invalid address" attachedToRef="Task_ShipOrder">
+      <bpmn:outgoing>Flow_BadAddress</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorDef_InvalidAddress" errorRef="Error_InvalidAddress"/>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="Task_CorrectAddress" name="Correct address" operaton:candidateGroups="support">
+      <bpmn:incoming>Flow_BadAddress</bpmn:incoming>
+      <bpmn:outgoing>Flow_AddressFixed</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="End_OrderShipped" name="Order shipped">
+      <bpmn:incoming>Flow_Shipped</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Start" sourceRef="Start_OrderReceived" targetRef="Task_CheckCredit"/>
+    <bpmn:sequenceFlow id="Flow_CreditChecked" sourceRef="Task_CheckCredit" targetRef="Gateway_ApprovalNeeded"/>
+    <bpmn:sequenceFlow id="Flow_Blocked" sourceRef="Boundary_CustomerBlocked" targetRef="End_CreditRefused"/>
+    <bpmn:sequenceFlow id="Flow_NeedsApproval" name="yes" sourceRef="Gateway_ApprovalNeeded" targetRef="Task_ApproveOrder">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approvalNeeded}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_NoApproval" name="no" sourceRef="Gateway_ApprovalNeeded" targetRef="Task_ShipOrder"/>
+    <bpmn:sequenceFlow id="Flow_Approval" sourceRef="Task_ApproveOrder" targetRef="Gateway_Approved"/>
+    <bpmn:sequenceFlow id="Flow_Approved" name="yes" sourceRef="Gateway_Approved" targetRef="Task_ShipOrder">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_NotApproved" name="no" sourceRef="Gateway_Approved" targetRef="End_OrderRejected"/>
+    <bpmn:sequenceFlow id="Flow_Shipped" sourceRef="Task_ShipOrder" targetRef="End_OrderShipped"/>
+    <bpmn:sequenceFlow id="Flow_BadAddress" sourceRef="Boundary_InvalidAddress" targetRef="Task_CorrectAddress"/>
+    <bpmn:sequenceFlow id="Flow_AddressFixed" sourceRef="Task_CorrectAddress" targetRef="Task_ShipOrder"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-fulfilment">
+      <bpmndi:BPMNShape id="Start_OrderReceived_di" bpmnElement="Start_OrderReceived">
+        <dc:Bounds x="152" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="126" y="225" width="88" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CheckCredit_di" bpmnElement="Task_CheckCredit">
+        <dc:Bounds x="240" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_CustomerBlocked_di" bpmnElement="Boundary_CustomerBlocked">
+        <dc:Bounds x="272" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="316" y="258" width="80" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_CreditRefused_di" bpmnElement="End_CreditRefused">
+        <dc:Bounds x="272" y="312" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="250" y="355" width="80" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_ApprovalNeeded_di" bpmnElement="Gateway_ApprovalNeeded">
+        <dc:Bounds x="395" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="376" y="232" width="88" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ApproveOrder_di" bpmnElement="Task_ApproveOrder">
+        <dc:Bounds x="500" y="40" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Approved_di" bpmnElement="Gateway_Approved">
+        <dc:Bounds x="655" y="55" width="50" height="50"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="662" y="112" width="36" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_OrderRejected_di" bpmnElement="End_OrderRejected">
+        <dc:Bounds x="982" y="62" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="960" y="105" width="80" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ShipOrder_di" bpmnElement="Task_ShipOrder">
+        <dc:Bounds x="760" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Boundary_InvalidAddress_di" bpmnElement="Boundary_InvalidAddress">
+        <dc:Bounds x="792" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="836" y="258" width="80" height="27"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CorrectAddress_di" bpmnElement="Task_CorrectAddress">
+        <dc:Bounds x="760" y="290" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_OrderShipped_di" bpmnElement="End_OrderShipped">
+        <dc:Bounds x="952" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="932" y="225" width="76" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Start_di" bpmnElement="Flow_Start">
+        <di:waypoint x="188" y="200"/>
+        <di:waypoint x="240" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_CreditChecked_di" bpmnElement="Flow_CreditChecked">
+        <di:waypoint x="340" y="200"/>
+        <di:waypoint x="395" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Blocked_di" bpmnElement="Flow_Blocked">
+        <di:waypoint x="290" y="258"/>
+        <di:waypoint x="290" y="312"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NoApproval_di" bpmnElement="Flow_NoApproval">
+        <di:waypoint x="445" y="200"/>
+        <di:waypoint x="760" y="200"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="560" y="182" width="68" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NeedsApproval_di" bpmnElement="Flow_NeedsApproval">
+        <di:waypoint x="420" y="175"/>
+        <di:waypoint x="420" y="80"/>
+        <di:waypoint x="500" y="80"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="428" y="95" width="22" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Approval_di" bpmnElement="Flow_Approval">
+        <di:waypoint x="600" y="80"/>
+        <di:waypoint x="655" y="80"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Approved_di" bpmnElement="Flow_Approved">
+        <di:waypoint x="705" y="80"/>
+        <di:waypoint x="810" y="80"/>
+        <di:waypoint x="810" y="160"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="740" y="62" width="22" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NotApproved_di" bpmnElement="Flow_NotApproved">
+        <di:waypoint x="680" y="55"/>
+        <di:waypoint x="680" y="20"/>
+        <di:waypoint x="1000" y="20"/>
+        <di:waypoint x="1000" y="62"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="840" y="2" width="22" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Shipped_di" bpmnElement="Flow_Shipped">
+        <di:waypoint x="860" y="200"/>
+        <di:waypoint x="952" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_BadAddress_di" bpmnElement="Flow_BadAddress">
+        <di:waypoint x="810" y="258"/>
+        <di:waypoint x="810" y="290"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AddressFixed_di" bpmnElement="Flow_AddressFixed">
+        <di:waypoint x="760" y="330"/>
+        <di:waypoint x="700" y="330"/>
+        <di:waypoint x="700" y="215"/>
+        <di:waypoint x="760" y="215"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

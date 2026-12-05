@@ -1,0 +1,6 @@
+io.github.kthoms.operaton.connector.mongodb.connect.MongoConnectorProviders$Find
+io.github.kthoms.operaton.connector.mongodb.connect.MongoConnectorProviders$Insert
+io.github.kthoms.operaton.connector.mongodb.connect.MongoConnectorProviders$Update
+io.github.kthoms.operaton.connector.mongodb.connect.MongoConnectorProviders$Delete
+io.github.kthoms.operaton.connector.mongodb.connect.MongoConnectorProviders$Aggregate
+io.github.kthoms.operaton.connector.mongodb.connect.MongoConnectorProviders$Count

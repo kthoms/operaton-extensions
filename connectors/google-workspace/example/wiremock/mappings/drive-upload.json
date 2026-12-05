@@ -1,0 +1,8 @@
+{
+  "request": { "method": "POST", "urlPath": "/upload/drive/v3/files" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "id": "1LetterFile", "name": "Welcome letter.txt", "mimeType": "text/plain", "webViewLink": "https://drive.google.com/file/d/1LetterFile/view" }
+  }
+}

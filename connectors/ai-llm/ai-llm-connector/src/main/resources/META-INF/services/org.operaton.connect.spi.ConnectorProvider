@@ -1,0 +1,3 @@
+io.github.kthoms.operaton.connector.aillm.connect.LlmPromptConnectorProvider
+io.github.kthoms.operaton.connector.aillm.connect.LlmExtractConnectorProvider
+io.github.kthoms.operaton.connector.aillm.connect.LlmAgentConnectorProvider

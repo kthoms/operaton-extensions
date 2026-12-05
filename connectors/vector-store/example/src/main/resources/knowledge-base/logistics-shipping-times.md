@@ -1,0 +1,2 @@
+# Shipping times and tracking
+Parcels leave our warehouse within two working days and arrive by courier within three to five working days inside the country and within ten working days abroad. As soon as the parcel is handed to the courier you receive an e-mail with a tracking number. If the tracking page shows no movement for five days, contact support and we start a parcel search with the courier.

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="definitions-knowledge-base-import"
+                  targetNamespace="http://operaton.org/extensions/examples/vector-store">
+  <bpmn:process id="knowledge-base-import" name="Knowledge base import" isExecutable="true"
+                operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="ImportRequested" name="Import requested">
+      <bpmn:outgoing>FlowToIngest</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="FlowToIngest" sourceRef="ImportRequested" targetRef="IngestArticle"/>
+    <bpmn:serviceTask id="IngestArticle" name="Ingest article">
+      <bpmn:documentation>Splits one article into chunks, embeds them and stores them with title and category.
+        Ingesting the same article again replaces its chunks.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>vector-store-ingest</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="store">kb</operaton:inputParameter>
+            <operaton:inputParameter name="documentId">${article.documentId}</operaton:inputParameter>
+            <operaton:inputParameter name="text">${article.text}</operaton:inputParameter>
+            <operaton:inputParameter name="chunkSize">600</operaton:inputParameter>
+            <operaton:inputParameter name="chunkOverlap">60</operaton:inputParameter>
+            <operaton:inputParameter name="metadata">
+              <operaton:map>
+                <operaton:entry key="title">${article.title}</operaton:entry>
+                <operaton:entry key="category">${article.category}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>FlowToIngest</bpmn:incoming>
+      <bpmn:outgoing>FlowToEnd</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics isSequential="true" operaton:collection="${articles}"
+                                             operaton:elementVariable="article"/>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="FlowToEnd" sourceRef="IngestArticle" targetRef="KnowledgeBaseImported"/>
+    <bpmn:endEvent id="KnowledgeBaseImported" name="Knowledge base imported">
+      <bpmn:incoming>FlowToEnd</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram-knowledge-base-import">
+    <bpmndi:BPMNPlane id="plane-knowledge-base-import" bpmnElement="knowledge-base-import">
+      <bpmndi:BPMNShape id="ImportRequested_di" bpmnElement="ImportRequested">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="129" y="145" width="82" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="IngestArticle_di" bpmnElement="IngestArticle">
+        <dc:Bounds x="250" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="KnowledgeBaseImported_di" bpmnElement="KnowledgeBaseImported">
+        <dc:Bounds x="412" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="391" y="145" width="78" height="40"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="FlowToIngest_di" bpmnElement="FlowToIngest">
+        <di:waypoint x="188" y="120"/><di:waypoint x="250" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="FlowToEnd_di" bpmnElement="FlowToEnd">
+        <di:waypoint x="350" y="120"/><di:waypoint x="412" y="120"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

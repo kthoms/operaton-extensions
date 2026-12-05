@@ -1,0 +1,3 @@
+io.github.kthoms.operaton.connector.mail.send.SendMailProvider
+io.github.kthoms.operaton.connector.mail.poll.PollMailProvider
+io.github.kthoms.operaton.connector.mail.delete.DeleteMailProvider

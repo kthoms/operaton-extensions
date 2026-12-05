@@ -1,0 +1,13 @@
+## 2026-12-04 — feature/connector-msgraph — new Microsoft Graph connector (mail, SharePoint/OneDrive, Teams, Planner, To Do)
+- Mode: mediated — Verdict: APPROVE-CONVERGENCE — Reviewers completed: 4/4 (connector-engineer, security-reviewer, test-engineer, zero-context), round 1, round 2 and second pass
+- BLOCK: 1 | REQUEST_CHANGES: fixed (upload retry rule, `maxSize` raising `max-download-bytes`, refresh token kept in memory only, empty 2xx bodies, README drift) | Fixed: the BLOCK and the REQUEST_CHANGES | Deferred: 0 in this change
+- BLOCK: size-limit int-cast overflow (`(int) Math.min(maxBytes + 1, ...)` read zero bytes, an empty file could overwrite a document). The same shape exists in `s3` and `sftp`; it is fixed separately on `fix/sibling-defects-from-extension-batch`.
+- Second pass: connector-engineer verified the fixes by reading and raised follow-ups (configured refresh token vs stored token precedence, redirect hop resolution, lock time vs job lock), which were addressed; security-reviewer and test-engineer confirmed their round-1 items in round 2. Second-opinion gate and external tools: NOT_RUN (not configured).
+- Top patterns:
+  - a size or limit taken from process data or configuration that is not bounded by what the code can hold (class "limit overflow", with `s3` and `sftp` as siblings)
+  - retry behavior of non-idempotent operations (POST, uploads with `fail` or `rename`) versus repeatable ones
+  - credentials and tokens: refresh token rotation and lifetime, https-only endpoints and redirects
+  - a call that can outlive the job lock and run twice on another node
+  - README claims that drifted from the code (download `$select`, `truncated`, idempotent upload)
+- Open note for the user: a POST 503 is not retried in-call (trade-off recorded by the reviewers; the engine's own job retry applies).
+- Root cause + prevention: new extension, not a bug fix. Lessons from the google-workspace, cloudevents and pdf reviews (message hygiene) were carried over from the start.

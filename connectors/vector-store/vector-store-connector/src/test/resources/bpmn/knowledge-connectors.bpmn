@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="definitions" targetNamespace="http://operaton.org/extensions/test">
+  <bpmn:process id="knowledge-connectors" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="ingest"/>
+    <bpmn:serviceTask id="ingest" name="Ingest article">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>vector-store-ingest</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="documentId">${docId}</operaton:inputParameter>
+            <operaton:inputParameter name="text">${docText}</operaton:inputParameter>
+            <operaton:inputParameter name="chunkSize">${chunkSize}</operaton:inputParameter>
+            <operaton:inputParameter name="chunkOverlap">0</operaton:inputParameter>
+            <operaton:inputParameter name="metadata">
+              <operaton:map>
+                <operaton:entry key="category">${category}</operaton:entry>
+                <operaton:entry key="revision">3</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="chunks">${chunkCount}</operaton:outputParameter>
+            <operaton:outputParameter name="ingestModel">${embeddingModel}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="ingest" targetRef="search"/>
+    <bpmn:serviceTask id="search" name="Find related articles">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>vector-store-search</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">${question}</operaton:inputParameter>
+            <operaton:inputParameter name="maxResults">3</operaton:inputParameter>
+            <operaton:inputParameter name="filter">
+              <operaton:map>
+                <operaton:entry key="category">${category}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">hits</operaton:inputParameter>
+            <operaton:outputParameter name="hitCount">${matchCount}</operaton:outputParameter>
+            <operaton:outputParameter name="hitTexts">${texts}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="search" targetRef="review"/>
+    <bpmn:userTask id="review" name="Review answer"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="review" targetRef="delete"/>
+    <bpmn:serviceTask id="delete" name="Remove article">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>vector-store-delete</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="documentId">${docId}</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="delete" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

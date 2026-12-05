@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="definitions-support-ticket"
+                  targetNamespace="http://operaton.org/extensions/examples/vector-store">
+  <bpmn:process id="support-ticket" name="Support ticket" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="TicketReceived" name="Ticket received">
+      <bpmn:outgoing>FlowToSearch</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="FlowToSearch" sourceRef="TicketReceived" targetRef="FindRelatedArticles"/>
+    <bpmn:serviceTask id="FindRelatedArticles" name="Find related articles" operaton:asyncBefore="true">
+      <bpmn:documentation>Finds the knowledge base chunks closest to the ticket. The matches are stored as the JSON
+        variable articles; relatedCount says how many there are. Retried once after a second when the
+        embedding service or the database fails, then an incident.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:connectorId>vector-store-search</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="store">kb</operaton:inputParameter>
+            <operaton:inputParameter name="query">${subject} ${description}</operaton:inputParameter>
+            <operaton:inputParameter name="maxResults">3</operaton:inputParameter>
+            <operaton:inputParameter name="minScore">0.6</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">articles</operaton:inputParameter>
+            <operaton:outputParameter name="relatedCount">${matchCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>FlowToSearch</bpmn:incoming>
+      <bpmn:outgoing>FlowToGateway</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="FlowToGateway" sourceRef="FindRelatedArticles" targetRef="ArticlesFound"/>
+    <bpmn:exclusiveGateway id="ArticlesFound" name="Related articles found?" default="FlowNone">
+      <bpmn:incoming>FlowToGateway</bpmn:incoming>
+      <bpmn:outgoing>FlowYes</bpmn:outgoing>
+      <bpmn:outgoing>FlowNone</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="FlowYes" name="yes" sourceRef="ArticlesFound" targetRef="ReplyWithArticles">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${relatedCount &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="FlowNone" name="no" sourceRef="ArticlesFound" targetRef="EscalateTicket"/>
+    <bpmn:userTask id="ReplyWithArticles" name="Reply with suggested articles" operaton:candidateGroups="support">
+      <bpmn:incoming>FlowYes</bpmn:incoming>
+      <bpmn:outgoing>FlowToAnswered</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="EscalateTicket" name="Answer ticket without suggestions" operaton:candidateGroups="leads">
+      <bpmn:incoming>FlowNone</bpmn:incoming>
+      <bpmn:outgoing>FlowToEscalated</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="FlowToAnswered" sourceRef="ReplyWithArticles" targetRef="TicketAnswered"/>
+    <bpmn:sequenceFlow id="FlowToEscalated" sourceRef="EscalateTicket" targetRef="TicketAnsweredByLead"/>
+    <bpmn:endEvent id="TicketAnswered" name="Ticket answered">
+      <bpmn:incoming>FlowToAnswered</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="TicketAnsweredByLead" name="Ticket answered by lead">
+      <bpmn:incoming>FlowToEscalated</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="diagram-support-ticket">
+    <bpmndi:BPMNPlane id="plane-support-ticket" bpmnElement="support-ticket">
+      <bpmndi:BPMNShape id="TicketReceived_di" bpmnElement="TicketReceived">
+        <dc:Bounds x="152" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="134" y="225" width="73" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="FindRelatedArticles_di" bpmnElement="FindRelatedArticles">
+        <dc:Bounds x="250" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ArticlesFound_di" bpmnElement="ArticlesFound" isMarkerVisible="true">
+        <dc:Bounds x="405" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="338" y="140" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReplyWithArticles_di" bpmnElement="ReplyWithArticles">
+        <dc:Bounds x="520" y="60" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EscalateTicket_di" bpmnElement="EscalateTicket">
+        <dc:Bounds x="520" y="280" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="TicketAnswered_di" bpmnElement="TicketAnswered">
+        <dc:Bounds x="682" y="82" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="661" y="125" width="78" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="TicketAnsweredByLead_di" bpmnElement="TicketAnsweredByLead">
+        <dc:Bounds x="682" y="302" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="662" y="345" width="76" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="FlowToSearch_di" bpmnElement="FlowToSearch">
+        <di:waypoint x="188" y="200"/><di:waypoint x="250" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="FlowToGateway_di" bpmnElement="FlowToGateway">
+        <di:waypoint x="350" y="200"/><di:waypoint x="405" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="FlowYes_di" bpmnElement="FlowYes">
+        <di:waypoint x="430" y="175"/><di:waypoint x="430" y="100"/><di:waypoint x="520" y="100"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="437" y="130" width="25" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="FlowNone_di" bpmnElement="FlowNone">
+        <di:waypoint x="430" y="225"/><di:waypoint x="430" y="320"/><di:waypoint x="520" y="320"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="437" y="270" width="14" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="FlowToAnswered_di" bpmnElement="FlowToAnswered">
+        <di:waypoint x="620" y="100"/><di:waypoint x="682" y="100"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="FlowToEscalated_di" bpmnElement="FlowToEscalated">
+        <di:waypoint x="620" y="320"/><di:waypoint x="682" y="320"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

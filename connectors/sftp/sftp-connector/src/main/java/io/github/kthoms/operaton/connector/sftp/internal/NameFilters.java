@@ -1,0 +1,102 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.sftp.internal;
+
+import io.github.kthoms.operaton.connector.sftp.SftpConnectorException;
+import io.github.kthoms.operaton.connector.sftp.SftpResults.Entry;
+import java.util.function.Predicate;
+import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
+
+/** Glob and regular expression filters for listings and the inbound poller. Not API. */
+public final class NameFilters {
+
+    private NameFilters() {}
+
+    /**
+     * A filter for entries: {@code glob} is matched against the file name, or against the path
+     * relative to the listed directory when it contains a {@code /}; {@code regex} must match the
+     * whole file name. Both given: both must match. Neither: everything matches.
+     *
+     * @throws SftpConnectorException for an invalid pattern
+     */
+    public static Predicate<Entry> of(String glob, String regex) {
+        Predicate<Entry> filter = entry -> true;
+        if (glob != null && !glob.isBlank()) {
+            Pattern pattern = globToRegex(glob.trim());
+            boolean onPath = glob.contains("/");
+            filter = filter.and(entry -> pattern.matcher(onPath ? entry.relativePath() : entry.name())
+                    .matches());
+        }
+        if (regex != null && !regex.isBlank()) {
+            Pattern pattern = compile("regex", regex);
+            filter = filter.and(entry -> pattern.matcher(entry.name()).matches());
+        }
+        return filter;
+    }
+
+    /** Compiles a regular expression, naming the property in the error. */
+    public static Pattern compile(String property, String regex) {
+        try {
+            return Pattern.compile(regex);
+        } catch (PatternSyntaxException e) {
+            throw new SftpConnectorException("'" + property + "' is not a valid regular expression: " + regex, e);
+        }
+    }
+
+    /** Converts a glob ({@code *}, {@code **}, {@code ?}, {@code [a-z]}, {@code {a,b}}) to a regular expression. */
+    static Pattern globToRegex(String glob) {
+        StringBuilder regex = new StringBuilder();
+        int braces = 0;
+        for (int i = 0; i < glob.length(); i++) {
+            char c = glob.charAt(i);
+            switch (c) {
+                case '*' -> {
+                    if (i + 1 < glob.length() && glob.charAt(i + 1) == '*') {
+                        regex.append(".*");
+                        i++;
+                    } else {
+                        regex.append("[^/]*");
+                    }
+                }
+                case '?' -> regex.append("[^/]");
+                case '{' -> {
+                    braces++;
+                    regex.append("(?:");
+                }
+                case '}' -> {
+                    if (braces == 0) {
+                        throw new SftpConnectorException("'glob' has an unbalanced '}': " + glob);
+                    }
+                    braces--;
+                    regex.append(')');
+                }
+                case ',' -> regex.append(braces > 0 ? "|" : ",");
+                case '[' -> {
+                    int end = glob.indexOf(']', i + 1);
+                    if (end < 0) {
+                        throw new SftpConnectorException("'glob' has an unclosed '[': " + glob);
+                    }
+                    String set = glob.substring(i + 1, end);
+                    regex.append('[')
+                            .append(set.startsWith("!") ? "^" + set.substring(1) : set)
+                            .append(']');
+                    i = end;
+                }
+                case '\\' -> {
+                    if (i + 1 >= glob.length()) {
+                        throw new SftpConnectorException("'glob' ends with a lone backslash: " + glob);
+                    }
+                    regex.append(Pattern.quote(String.valueOf(glob.charAt(++i))));
+                }
+                default -> regex.append(Pattern.quote(String.valueOf(c)));
+            }
+        }
+        if (braces != 0) {
+            throw new SftpConnectorException("'glob' has an unclosed '{': " + glob);
+        }
+        return compile("glob", regex.toString());
+    }
+}

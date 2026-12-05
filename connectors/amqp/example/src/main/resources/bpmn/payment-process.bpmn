@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_Payment" targetNamespace="http://operaton.org/extensions/amqp/example">
+  <bpmn:process id="payment-process" name="Payment process" isExecutable="true" operaton:historyTimeToLive="30">
+    <bpmn:startEvent id="Start_PaymentRequested" name="Payment requested">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="Task_ApprovePayment" name="Approve payment" operaton:candidateGroups="approvers">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="Gateway_Approved" name="Payment approved?" default="Flow_Rejected">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_Approved</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Rejected</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_BookPayment" name="Book payment" operaton:delegateExpression="${paymentService}">
+      <bpmn:incoming>Flow_Approved</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_PublishCompleted" name="Publish payment-completed">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="exchange">payments</operaton:inputParameter>
+            <operaton:inputParameter name="routingKey">payment.completed</operaton:inputParameter>
+            <operaton:inputParameter name="messageId">${execution.processBusinessKey}-completed</operaton:inputParameter>
+            <operaton:inputParameter name="body">${paymentService.event(execution, 'completed')}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>amqp-publish</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_PublishRejected" name="Publish payment-rejected">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="exchange">payments</operaton:inputParameter>
+            <operaton:inputParameter name="routingKey">payment.rejected</operaton:inputParameter>
+            <operaton:inputParameter name="messageId">${execution.processBusinessKey}-rejected</operaton:inputParameter>
+            <operaton:inputParameter name="body">${paymentService.event(execution, 'rejected')}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>amqp-publish</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Rejected</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Completed" name="Payment completed">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Rejected" name="Payment rejected">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_PaymentRequested" targetRef="Task_ApprovePayment"/>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_ApprovePayment" targetRef="Gateway_Approved"/>
+    <bpmn:sequenceFlow id="Flow_Approved" name="approved" sourceRef="Gateway_Approved" targetRef="Task_BookPayment">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${approved == true}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Rejected" name="rejected" sourceRef="Gateway_Approved" targetRef="Task_PublishRejected"/>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_BookPayment" targetRef="Task_PublishCompleted"/>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_PublishCompleted" targetRef="End_Completed"/>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_PublishRejected" targetRef="End_Rejected"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="payment-process">
+      <bpmndi:BPMNShape id="Start_PaymentRequested_di" bpmnElement="Start_PaymentRequested">
+        <dc:Bounds x="152" y="100" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="132" y="143" width="76" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ApprovePayment_di" bpmnElement="Task_ApprovePayment">
+        <dc:Bounds x="240" y="78" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Approved_di" bpmnElement="Gateway_Approved" isMarkerVisible="true">
+        <dc:Bounds x="395" y="93" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="376" y="63" width="88" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_BookPayment_di" bpmnElement="Task_BookPayment">
+        <dc:Bounds x="500" y="78" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PublishCompleted_di" bpmnElement="Task_PublishCompleted">
+        <dc:Bounds x="650" y="78" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PublishRejected_di" bpmnElement="Task_PublishRejected">
+        <dc:Bounds x="500" y="218" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Completed_di" bpmnElement="End_Completed">
+        <dc:Bounds x="802" y="100" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="780" y="143" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Rejected_di" bpmnElement="End_Rejected">
+        <dc:Bounds x="652" y="240" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="632" y="283" width="76" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="188" y="118"/><di:waypoint x="240" y="118"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="340" y="118"/><di:waypoint x="395" y="118"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Approved_di" bpmnElement="Flow_Approved">
+        <di:waypoint x="445" y="118"/><di:waypoint x="500" y="118"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="451" y="100" width="42" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Rejected_di" bpmnElement="Flow_Rejected">
+        <di:waypoint x="420" y="143"/><di:waypoint x="420" y="258"/><di:waypoint x="500" y="258"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="428" y="190" width="38" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="600" y="118"/><di:waypoint x="650" y="118"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="750" y="118"/><di:waypoint x="802" y="118"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="600" y="258"/><di:waypoint x="652" y="258"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

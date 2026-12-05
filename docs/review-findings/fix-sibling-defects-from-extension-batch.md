@@ -1,0 +1,9 @@
+## 2026-12-04 — fix/sibling-defects-from-extension-batch — defects in merged extensions found by the review of ten new ones
+- Mode: mediated — Verdict: APPROVE-CONVERGENCE — Reviewers completed: 4/4 (connector+security, plugin, test+docs, zero-context) + 1 focused second pass
+- BLOCK: 1 (unguarded engine queries in the webhook error path lost the original failure; reproduced by ClassificationQueryFailureTest) — fixed. Zero-context BLOCK (late complete() of an expired delivery) disputed with evidence: same idempotency key = same event; README states it.
+- REQUEST_CHANGES fixed: generic 404/409/500 bodies (keys, message names, tenants only in the log under errorId); JDBC close failure after a claim insert releases the claim; custom-batch missed by the bpm-platform.xml sweep; real XML parse tests and README notes on untrimmed values and ${…} resolution; class-loading in custom-batch without static initialisation; JDBC store contract through the handler.
+- Classes and counts:
+  - webhook in-flight duplicates / claim ownership / auto-commit / status by message text / correlation start fallback: same defects as fixed in the new cloudevents connector (2nd fix of each shape, below the guard threshold of 7).
+  - size-limit int overflow: s3 (real bug: Long.MAX_VALUE limit read 0 bytes as success), sftp (latent); 2nd fix of this shape after the msgraph connector; below 7.
+  - bpm-platform.xml unconvertible setters: history-kafka, history-opensearch, identity-scim, graphql-api, variable-encryption, incident-notifier, micrometer-metrics, correlation-inbox, custom-batch (class: 9 plugins); 2nd fix of this shape after history-archive-s3; below 7; class-level setter tests per module instead of a guard.
+- Not in this PR (proposed as follow-ups): correlating routes without executionsOnly in mail, sftp, camel, kafka, aws-sqs-sns, redis, a2a, amqp, jms; plugin lock held during consumer start/stop in aws-sqs-sns and kafka.

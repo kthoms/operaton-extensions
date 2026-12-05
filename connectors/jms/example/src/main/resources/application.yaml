@@ -1,0 +1,37 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+app:
+  artemis:
+    url: tcp://localhost:61616
+    user: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      jms:
+        # the application's only ConnectionFactory bean is the broker "default": nothing to configure for it
+        subscriptions:
+          # an order message from the legacy system starts the order process
+          - name: legacy-orders
+            destination: legacy.orders
+            action: start-process
+            process-definition-key: order-intake
+            business-key: "$.orderNumber"
+            variables:
+              orderNumber: "$.orderNumber"
+              customer: "$.customer"
+              total: "$.total"
+              legacyMessageId: "messageId"
+            concurrency: 2
+            max-attempts: 5
+            on-poison: dead-letter
+            # default dead-letter target: the queue legacy.orders.dlq

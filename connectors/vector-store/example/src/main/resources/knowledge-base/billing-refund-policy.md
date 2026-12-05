@@ -1,0 +1,2 @@
+# Refunds for damaged or wrong goods
+If goods arrive damaged, broken or different from your order, you receive a full refund or a free replacement within 14 days. Send photos of the damaged parcel and the goods to support, together with your order number. We refund to the original payment method. Goods that you simply do not like can be returned unused within 30 days; the refund is issued when the return arrives at our warehouse.

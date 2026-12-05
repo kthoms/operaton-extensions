@@ -1,0 +1,253 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_Order" targetNamespace="http://operaton.org/extensions/redis/example">
+  <bpmn:process id="order-intake" name="Order intake" isExecutable="true" operaton:historyTimeToLive="30">
+    <bpmn:startEvent id="Start_OrderPlaced" name="Order placed">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Task_CountRequests" name="Count requests of the customer (rate limit)" operaton:asyncAfter="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">INCREMENT</operaton:inputParameter>
+            <operaton:inputParameter name="key">ratelimit:${customer}</operaton:inputParameter>
+            <operaton:inputParameter name="ttlSeconds">60</operaton:inputParameter>
+            <operaton:outputParameter name="requests">${value}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>redis</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_Allowed" name="Within the limit?" default="Flow_Throttled">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_Allowed</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Throttled</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_PublishThrottled" name="Publish order throttled">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">XADD</operaton:inputParameter>
+            <operaton:inputParameter name="key">order-events</operaton:inputParameter>
+            <operaton:inputParameter name="fields">
+              <operaton:map>
+                <operaton:entry key="orderId">${orderId}</operaton:entry>
+                <operaton:entry key="status">throttled</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="maxLength">10000</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>redis</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Throttled</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Throttled" name="Order throttled">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="Task_LookupCustomer" name="Look up customer tier in the cache">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">GET</operaton:inputParameter>
+            <operaton:inputParameter name="key">customer:${customer}</operaton:inputParameter>
+            <operaton:outputParameter name="customerTier">${value}</operaton:outputParameter>
+            <operaton:outputParameter name="cacheHit">${found}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>redis</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Allowed</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_CacheHit" name="In the cache?" default="Flow_Miss">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+      <bpmn:outgoing>Flow_Hit</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Miss</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_FetchCustomer" name="Fetch customer from the directory" operaton:delegateExpression="${customerDirectory}">
+      <bpmn:incoming>Flow_Miss</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_CacheCustomer" name="Cache the tier for 5 minutes">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">SET</operaton:inputParameter>
+            <operaton:inputParameter name="key">customer:${customer}</operaton:inputParameter>
+            <operaton:inputParameter name="value">${customerTier}</operaton:inputParameter>
+            <operaton:inputParameter name="ttlSeconds">300</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>redis</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+      <bpmn:outgoing>Flow_6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_Join">
+      <bpmn:incoming>Flow_Hit</bpmn:incoming>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_Lock" name="Lock the customer (30 s lease)" operaton:asyncAfter="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">LOCK</operaton:inputParameter>
+            <operaton:inputParameter name="key">lock:customer:${customer}</operaton:inputParameter>
+            <operaton:inputParameter name="leaseSeconds">30</operaton:inputParameter>
+            <operaton:inputParameter name="waitSeconds">10</operaton:inputParameter>
+            <operaton:outputParameter name="lockToken">${token}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>redis</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_7</bpmn:incoming>
+      <bpmn:outgoing>Flow_8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_ReserveCredit" name="Reserve credit" operaton:delegateExpression="${creditService}">
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_Unlock" name="Release the lock">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">UNLOCK</operaton:inputParameter>
+            <operaton:inputParameter name="key">lock:customer:${customer}</operaton:inputParameter>
+            <operaton:inputParameter name="token">${lockToken}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>redis</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_9</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_PublishConfirmed" name="Publish order confirmed">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">XADD</operaton:inputParameter>
+            <operaton:inputParameter name="key">order-events</operaton:inputParameter>
+            <operaton:inputParameter name="fields">
+              <operaton:map>
+                <operaton:entry key="orderId">${orderId}</operaton:entry>
+                <operaton:entry key="status">confirmed</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="maxLength">10000</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>redis</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Confirmed" name="Order confirmed">
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_OrderPlaced" targetRef="Task_CountRequests"/>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_CountRequests" targetRef="Gateway_Allowed"/>
+    <bpmn:sequenceFlow id="Flow_Allowed" name="within the limit" sourceRef="Gateway_Allowed" targetRef="Task_LookupCustomer">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${requests le 3}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Throttled" name="throttled" sourceRef="Gateway_Allowed" targetRef="Task_PublishThrottled"/>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_PublishThrottled" targetRef="End_Throttled"/>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_LookupCustomer" targetRef="Gateway_CacheHit"/>
+    <bpmn:sequenceFlow id="Flow_Hit" name="hit" sourceRef="Gateway_CacheHit" targetRef="Gateway_Join">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${cacheHit}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Miss" name="miss" sourceRef="Gateway_CacheHit" targetRef="Task_FetchCustomer"/>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="Task_FetchCustomer" targetRef="Task_CacheCustomer"/>
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Task_CacheCustomer" targetRef="Gateway_Join"/>
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Gateway_Join" targetRef="Task_Lock"/>
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Task_Lock" targetRef="Task_ReserveCredit"/>
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_ReserveCredit" targetRef="Task_Unlock"/>
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_Unlock" targetRef="Task_PublishConfirmed"/>
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Task_PublishConfirmed" targetRef="End_Confirmed"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-intake">
+      <bpmndi:BPMNShape id="Start_OrderPlaced_di" bpmnElement="Start_OrderPlaced">
+        <dc:Bounds x="152" y="202" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="132" y="244" width="76" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CountRequests_di" bpmnElement="Task_CountRequests">
+        <dc:Bounds x="240" y="180" width="110" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Allowed_di" bpmnElement="Gateway_Allowed" isMarkerVisible="true">
+        <dc:Bounds x="410" y="195" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="385" y="163" width="100" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PublishThrottled_di" bpmnElement="Task_PublishThrottled">
+        <dc:Bounds x="410" y="330" width="110" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Throttled_di" bpmnElement="End_Throttled">
+        <dc:Bounds x="600" y="352" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="580" y="394" width="76" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_LookupCustomer_di" bpmnElement="Task_LookupCustomer">
+        <dc:Bounds x="520" y="180" width="110" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_CacheHit_di" bpmnElement="Gateway_CacheHit" isMarkerVisible="true">
+        <dc:Bounds x="690" y="195" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="665" y="163" width="100" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_FetchCustomer_di" bpmnElement="Task_FetchCustomer">
+        <dc:Bounds x="660" y="330" width="110" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CacheCustomer_di" bpmnElement="Task_CacheCustomer">
+        <dc:Bounds x="830" y="330" width="110" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Join_di" bpmnElement="Gateway_Join" isMarkerVisible="true">
+        <dc:Bounds x="1010" y="195" width="50" height="50"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Lock_di" bpmnElement="Task_Lock">
+        <dc:Bounds x="1100" y="180" width="110" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ReserveCredit_di" bpmnElement="Task_ReserveCredit">
+        <dc:Bounds x="1250" y="180" width="110" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Unlock_di" bpmnElement="Task_Unlock">
+        <dc:Bounds x="1400" y="180" width="110" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PublishConfirmed_di" bpmnElement="Task_PublishConfirmed">
+        <dc:Bounds x="1550" y="180" width="110" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Confirmed_di" bpmnElement="End_Confirmed">
+        <dc:Bounds x="1710" y="202" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1690" y="244" width="76" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="188" y="220"/><di:waypoint x="240" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="350" y="220"/><di:waypoint x="410" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Allowed_di" bpmnElement="Flow_Allowed">
+        <di:waypoint x="460" y="220"/><di:waypoint x="520" y="220"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="466" y="224" width="70" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Throttled_di" bpmnElement="Flow_Throttled">
+        <di:waypoint x="435" y="245"/><di:waypoint x="435" y="370"/><di:waypoint x="410" y="370"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="441" y="249" width="70" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="520" y="370"/><di:waypoint x="600" y="370"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="630" y="220"/><di:waypoint x="690" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Hit_di" bpmnElement="Flow_Hit">
+        <di:waypoint x="740" y="220"/><di:waypoint x="1010" y="220"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="746" y="224" width="70" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Miss_di" bpmnElement="Flow_Miss">
+        <di:waypoint x="715" y="245"/><di:waypoint x="715" y="370"/><di:waypoint x="660" y="370"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="721" y="249" width="70" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="770" y="370"/><di:waypoint x="830" y="370"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
+        <di:waypoint x="940" y="370"/><di:waypoint x="1035" y="370"/><di:waypoint x="1035" y="245"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
+        <di:waypoint x="1060" y="220"/><di:waypoint x="1100" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
+        <di:waypoint x="1210" y="220"/><di:waypoint x="1250" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
+        <di:waypoint x="1360" y="220"/><di:waypoint x="1400" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1510" y="220"/><di:waypoint x="1550" y="220"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
+        <di:waypoint x="1660" y="220"/><di:waypoint x="1710" y="220"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

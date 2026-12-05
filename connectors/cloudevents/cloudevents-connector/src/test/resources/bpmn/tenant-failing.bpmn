@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/cloudevents/test">
+  <!-- deployed per tenant by the tests; its start fails for a reason that has nothing to do with deployment -->
+  <bpmn:process id="tenant-failing" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="XS"><bpmn:outgoing>XF1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:serviceTask id="Boom" operaton:class="io.github.kthoms.operaton.connector.cloudevents.inbound.HandlerFailureModesTest$DeployedTextDelegate"><bpmn:incoming>XF1</bpmn:incoming><bpmn:outgoing>XF2</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:endEvent id="XE"><bpmn:incoming>XF2</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="XF1" sourceRef="XS" targetRef="Boom"/>
+    <bpmn:sequenceFlow id="XF2" sourceRef="Boom" targetRef="XE"/>
+  </bpmn:process>
+</bpmn:definitions>

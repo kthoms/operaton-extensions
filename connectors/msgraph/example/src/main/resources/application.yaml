@@ -1,0 +1,40 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      msgraph:
+        default-account: contracts
+        accounts:
+          # Files and mail run as the application (app-only token, client credentials).
+          contracts:
+            tenant-id: ${MSGRAPH_TENANT_ID:contoso-tenant}
+            client-id: ${MSGRAPH_CLIENT_ID:11112222-bbbb-3333-cccc-4444dddd5555}
+            client-secret: ${MSGRAPH_CLIENT_SECRET:stub-client-secret}
+            # without these two the example talks to the WireMock stub of compose.yaml
+            authority: ${MSGRAPH_AUTHORITY:http://localhost:8089}
+            base-url: ${MSGRAPH_BASE_URL:http://localhost:8089/v1.0}
+            default-site-id: ${MSGRAPH_SITE_ID:contoso.sharepoint.com,0f0f0f0f-0000-0000-0000-000000000001,0f0f0f0f-0000-0000-0000-000000000002}
+            default-user: ${MSGRAPH_MAIL_USER:contracts@contoso.com}
+          # Teams channel messages need a signed-in user: Graph offers no application permission for them,
+          # so this account renews a refresh token of a service user instead (delegated access).
+          teams:
+            tenant-id: ${MSGRAPH_TENANT_ID:contoso-tenant}
+            client-id: ${MSGRAPH_CLIENT_ID:11112222-bbbb-3333-cccc-4444dddd5555}
+            client-secret: ${MSGRAPH_CLIENT_SECRET:stub-client-secret}
+            refresh-token: ${MSGRAPH_TEAMS_REFRESH_TOKEN:stub-refresh-token}
+            authority: ${MSGRAPH_AUTHORITY:http://localhost:8089}
+            base-url: ${MSGRAPH_BASE_URL:http://localhost:8089/v1.0}
+contracts:
+  teams:
+    team-id: ${MSGRAPH_TEAM_ID:fbe2bf47-16c8-47cf-b4a5-4b9b187c508b}
+    channel-id: ${MSGRAPH_CHANNEL_ID:19:4a95f7d8db4c4e7fae857bcebe0623e6@thread.tacv2}

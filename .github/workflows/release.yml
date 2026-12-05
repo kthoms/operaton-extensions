@@ -1,0 +1,163 @@
+# Releases, started by hand (and the monthly patch releases). Merging or pushing to main releases
+# nothing. See docs/conventions/repository-design.md#release.
+#
+# Run it from (the "Use workflow from" branch):
+#   main                                       minor release of `extension`, or of every extension
+#                                              changed since its last tag when `extension` is empty
+#   release/<kinds>/<name>/<major>.<minor>.x   patch release of that extension (`extension` empty
+#                                              or the same extension)
+#   main with "Patch Release All"              patch release of every release branch with changes
+#                                              since the last tag of its line; also monthly
+#
+#   detect   what to release (release-targets.sh) and, for minor releases, the plans
+#   release  one release-extension.yml call per extension and branch (matrix)
+#   develop  minor releases only: each released extension's next minor development version, its
+#            CHANGELOG.md, and the Dependabot entry for its new release branch, on develop
+name: Release
+
+on:
+  schedule:
+    - cron: '0 4 1 * *' # Patch Release All, monthly
+  workflow_dispatch:
+    inputs:
+      extension:
+        description: 'Extension to release, e.g. connectors/aws-sqs-sns (empty: every changed extension on main; on a release branch, its extension)'
+        type: string
+        required: false
+        default: ''
+      patch_release_all:
+        description: 'Patch Release All: release every release branch with changes (run from main, extension empty)'
+        type: boolean
+        required: false
+        default: false
+      dry_run:
+        description: 'Dry run: build and prepare everything, push and publish nothing'
+        type: boolean
+        required: true
+        default: true
+
+permissions: {}
+
+# One group for every real release run (main, release branches, Patch Release All, the schedule): a
+# run detects what to release only after the previous run has finished, so two runs never release
+# the same branch. Dry runs push nothing and get a group of their own, so they never displace a
+# pending real release (GitHub keeps one pending run per group and cancels the older one).
+concurrency:
+  group: "${{ (github.event_name == 'schedule' || inputs.dry_run == false) && 'release' || format('release-dry-run-{0}', github.run_id) }}"
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: Detect what to release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      mode: ${{ steps.detect.outputs.mode }}
+      targets: ${{ steps.detect.outputs.targets }}
+      plans: ${{ steps.detect.outputs.plans }}
+      dry_run: ${{ steps.detect.outputs.dry_run }}
+    steps:
+      - name: Checkout ${{ github.ref_name }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # all branches (origin/release/**) and tags
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Detect
+        id: detect
+        env:
+          EVENT: ${{ github.event_name }}
+          EVENT_REF: ${{ github.ref }}
+          EXTENSION: ${{ inputs.extension }}
+          PATCH_ALL: ${{ inputs.patch_release_all == true }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+        run: |
+          .github/scripts/release-targets.sh "$EVENT" "$EVENT_REF" "$EXTENSION" "$PATCH_ALL" origin > "$RUNNER_TEMP/targets"
+          cat "$RUNNER_TEMP/targets" >> "$GITHUB_OUTPUT"
+          echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
+          MODE="$(sed -n 's/^mode=//p' "$RUNNER_TEMP/targets")"
+          TARGETS="$(sed -n 's/^targets=//p' "$RUNNER_TEMP/targets")"
+          PLANS="$(sed -n 's/^plans=//p' "$RUNNER_TEMP/targets")"
+          {
+            echo "### Release ($MODE, dry run: $DRY_RUN)"
+            echo
+            if [ "$MODE" = minor ]; then
+              echo "$PLANS" | jq -r 'if length == 0 then "_nothing to release_" else .[] | "- `\(.extension)` \(.version) (`\(.tag)`)" end'
+            else
+              echo "$TARGETS" | jq -r 'if length == 0 then "_nothing to release_" else .[] | "- `\(.extension)` from `\(.branch)`" end'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: Release
+    needs: detect
+    if: needs.detect.outputs.targets != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.detect.outputs.targets) }}
+    permissions:
+      contents: write
+      id-token: write # npm provenance and PyPI trusted publishing in release-extension.yml
+    uses: $/.github/workflows/release-extension.yml
+    with:
+      extension: ${{ matrix.extension }}
+      ref: ${{ matrix.branch }}
+      dry_run: ${{ needs.detect.outputs.dry_run == 'true' }}
+    secrets:
+      GPG_PUBLIC_KEY: ${{ secrets.GPG_PUBLIC_KEY }}
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+      MAVENCENTRAL_USERNAME: ${{ secrets.MAVENCENTRAL_USERNAME }}
+      MAVENCENTRAL_PASSWORD: ${{ secrets.MAVENCENTRAL_PASSWORD }}
+      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+
+  # Minor releases only. Runs after all releases, also when some of them failed: every extension
+  # whose tag now exists is prepared on develop. Reusable-workflow outputs of a matrix cannot be
+  # told apart, so the released extensions are recognised by their tags.
+  develop:
+    name: Prepare develop
+    needs:
+      - detect
+      - release
+    if: >-
+      always() && needs.detect.result == 'success' && needs.detect.outputs.mode == 'minor'
+      && needs.detect.outputs.targets != '[]'
+      && needs.detect.outputs.dry_run != 'true' && needs.release.result != 'cancelled'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push to develop
+    steps:
+      - name: Checkout develop
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false # pushes go through .github/scripts/git-remote.sh
+
+      - name: Next development versions and Dependabot entries
+        id: prepare
+        env:
+          PLANS: ${{ needs.detect.outputs.plans }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          .github/scripts/prepare-develop.sh "$PLANS"
+
+      - name: Push to develop
+        if: steps.prepare.outputs.commit == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for attempt in 1 2 3; do
+            if .github/scripts/git-remote.sh push HEAD:refs/heads/develop; then exit 0; fi
+            echo "develop moved, rebasing (attempt $attempt)"
+            .github/scripts/git-remote.sh fetch develop
+            git rebase -q origin/develop
+          done
+          echo "::error::Could not push to develop"
+          exit 1

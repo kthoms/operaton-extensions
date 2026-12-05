@@ -1,0 +1,6 @@
+io.github.kthoms.operaton.connector.s3.connector.S3PutConnectorProvider
+io.github.kthoms.operaton.connector.s3.connector.S3GetConnectorProvider
+io.github.kthoms.operaton.connector.s3.connector.S3ListConnectorProvider
+io.github.kthoms.operaton.connector.s3.connector.S3DeleteConnectorProvider
+io.github.kthoms.operaton.connector.s3.connector.S3CopyConnectorProvider
+io.github.kthoms.operaton.connector.s3.connector.S3PresignConnectorProvider

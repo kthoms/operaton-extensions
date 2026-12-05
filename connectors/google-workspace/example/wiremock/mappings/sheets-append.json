@@ -1,0 +1,12 @@
+{
+  "request": { "method": "POST", "urlPathPattern": "/v4/spreadsheets/[A-Za-z0-9_-]+/values/Roster!A1:append" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "spreadsheetId": "1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms",
+      "tableRange": "Roster!A1:D3",
+      "updates": { "updatedRange": "Roster!A4:D4", "updatedRows": 1, "updatedColumns": 4, "updatedCells": 4 }
+    }
+  }
+}
