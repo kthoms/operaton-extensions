@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_Order" targetNamespace="http://operaton.org/extensions/nats/example">
+  <bpmn:process id="order-intake" name="Order intake" isExecutable="true" operaton:historyTimeToLive="30">
+    <bpmn:startEvent id="Start_OrderReceived" name="Order received from JetStream">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Task_CheckCredit" name="Check credit (request/reply)" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="subject">credit.check</operaton:inputParameter>
+            <operaton:inputParameter name="body">${orderService.creditRequest(execution)}</operaton:inputParameter>
+            <operaton:inputParameter name="timeoutMs">5000</operaton:inputParameter>
+            <operaton:outputParameter name="creditDecision">${replyBody}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>nats-request</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_Approved" name="Credit approved?" default="Flow_Declined">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_Approved</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Declined</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_PublishAccepted" name="Publish status ACCEPTED">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="subject">orders.status.accepted</operaton:inputParameter>
+            <operaton:inputParameter name="jetStream">true</operaton:inputParameter>
+            <operaton:inputParameter name="stream">ORDER_STATUS</operaton:inputParameter>
+            <operaton:inputParameter name="messageId">${orderNumber}-ACCEPTED</operaton:inputParameter>
+            <operaton:inputParameter name="processHeaders">true</operaton:inputParameter>
+            <operaton:inputParameter name="body">${orderService.status(execution, 'ACCEPTED')}</operaton:inputParameter>
+            <operaton:inputParameter name="headers">
+              <operaton:map>
+                <operaton:entry key="Order-Number">${orderNumber}</operaton:entry>
+                <operaton:entry key="Order-Status">ACCEPTED</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>nats-publish</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Approved</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Task_ReviewDeclined" name="Review declined order" operaton:candidateGroups="orderClerks">
+      <bpmn:incoming>Flow_Declined</bpmn:incoming>
+      <bpmn:outgoing>Flow_Reviewed</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="Task_PublishDeclined" name="Publish status DECLINED">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="subject">orders.status.declined</operaton:inputParameter>
+            <operaton:inputParameter name="jetStream">true</operaton:inputParameter>
+            <operaton:inputParameter name="stream">ORDER_STATUS</operaton:inputParameter>
+            <operaton:inputParameter name="messageId">${orderNumber}-DECLINED</operaton:inputParameter>
+            <operaton:inputParameter name="processHeaders">true</operaton:inputParameter>
+            <operaton:inputParameter name="body">${orderService.status(execution, 'DECLINED')}</operaton:inputParameter>
+            <operaton:inputParameter name="headers">
+              <operaton:map>
+                <operaton:entry key="Order-Number">${orderNumber}</operaton:entry>
+                <operaton:entry key="Order-Status">DECLINED</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>nats-publish</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_Reviewed</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Accepted" name="Order accepted">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Declined" name="Order declined">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_OrderReceived" targetRef="Task_CheckCredit"/>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_CheckCredit" targetRef="Gateway_Approved"/>
+    <bpmn:sequenceFlow id="Flow_Approved" name="approved" sourceRef="Gateway_Approved" targetRef="Task_PublishAccepted">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${creditDecision == 'APPROVED'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Declined" name="declined" sourceRef="Gateway_Approved" targetRef="Task_ReviewDeclined"/>
+    <bpmn:sequenceFlow id="Flow_Reviewed" sourceRef="Task_ReviewDeclined" targetRef="Task_PublishDeclined"/>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_PublishAccepted" targetRef="End_Accepted"/>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_PublishDeclined" targetRef="End_Declined"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-intake">
+      <bpmndi:BPMNShape id="Start_OrderReceived_di" bpmnElement="Start_OrderReceived">
+        <dc:Bounds x="152" y="100" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="143" width="80" height="40"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CheckCredit_di" bpmnElement="Task_CheckCredit">
+        <dc:Bounds x="240" y="78" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Approved_di" bpmnElement="Gateway_Approved" isMarkerVisible="true">
+        <dc:Bounds x="395" y="93" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="380" y="63" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PublishAccepted_di" bpmnElement="Task_PublishAccepted">
+        <dc:Bounds x="500" y="78" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_ReviewDeclined_di" bpmnElement="Task_ReviewDeclined">
+        <dc:Bounds x="500" y="218" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PublishDeclined_di" bpmnElement="Task_PublishDeclined">
+        <dc:Bounds x="650" y="218" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Accepted_di" bpmnElement="End_Accepted">
+        <dc:Bounds x="652" y="100" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="632" y="143" width="76" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Declined_di" bpmnElement="End_Declined">
+        <dc:Bounds x="802" y="240" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="782" y="283" width="76" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1"><di:waypoint x="188" y="118"/><di:waypoint x="240" y="118"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2"><di:waypoint x="340" y="118"/><di:waypoint x="395" y="118"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Approved_di" bpmnElement="Flow_Approved">
+        <di:waypoint x="445" y="118"/><di:waypoint x="500" y="118"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="451" y="100" width="42" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Declined_di" bpmnElement="Flow_Declined">
+        <di:waypoint x="420" y="143"/><di:waypoint x="420" y="258"/><di:waypoint x="500" y="258"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="428" y="190" width="38" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3"><di:waypoint x="600" y="118"/><di:waypoint x="652" y="118"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Reviewed_di" bpmnElement="Flow_Reviewed"><di:waypoint x="600" y="258"/><di:waypoint x="650" y="258"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4"><di:waypoint x="750" y="258"/><di:waypoint x="802" y="258"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
