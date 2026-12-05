@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_order_fulfillment" targetNamespace="http://operaton.org/extensions/cloudevents/example">
+  <bpmn:message id="Message_payment" name="payment_received"/>
+  <bpmn:error id="Error_out_of_stock" name="Out of stock" errorCode="OUT_OF_STOCK"/>
+  <bpmn:process id="order-fulfillment" name="Order fulfillment" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="OrderPlaced" name="Order placed">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="ReserveStock" name="Reserve stock" operaton:delegateExpression="${stockService}">
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="OutOfStock" name="Out of stock" attachedToRef="ReserveStock">
+      <bpmn:outgoing>Flow_reject</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_out_of_stock"/>
+    </bpmn:boundaryEvent>
+    <bpmn:intermediateCatchEvent id="PaymentReceived" name="Payment received">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_payment"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="AnnounceShipment" name="Announce shipment" operaton:delegateExpression="${cloudevents}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="type">com.example.shop.order.shipped</operaton:inputParameter>
+          <operaton:inputParameter name="subject">${orderId}</operaton:inputParameter>
+          <operaton:inputParameter name="data">{"orderId":"${orderId}","reservationId":"${reservationId}","paymentId":"${paymentId}"}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="OrderShipped" name="Order shipped">
+      <bpmn:incoming>Flow_4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="AnnounceRejection" name="Announce rejection" operaton:delegateExpression="${cloudevents}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="type">com.example.shop.order.rejected</operaton:inputParameter>
+          <operaton:inputParameter name="subject">${orderId}</operaton:inputParameter>
+          <operaton:inputParameter name="data">{"orderId":"${orderId}","reason":"out of stock"}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_reject</bpmn:incoming>
+      <bpmn:outgoing>Flow_5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="OrderRejected" name="Order rejected">
+      <bpmn:incoming>Flow_5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="OrderPlaced" targetRef="ReserveStock"/>
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="ReserveStock" targetRef="PaymentReceived"/>
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="PaymentReceived" targetRef="AnnounceShipment"/>
+    <bpmn:sequenceFlow id="Flow_4" sourceRef="AnnounceShipment" targetRef="OrderShipped"/>
+    <bpmn:sequenceFlow id="Flow_reject" name="not enough stock" sourceRef="OutOfStock" targetRef="AnnounceRejection"/>
+    <bpmn:sequenceFlow id="Flow_5" sourceRef="AnnounceRejection" targetRef="OrderRejected"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-fulfillment">
+      <bpmndi:BPMNShape id="OrderPlaced_di" bpmnElement="OrderPlaced">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="138" y="145" width="65" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReserveStock_di" bpmnElement="ReserveStock">
+        <dc:Bounds x="240" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PaymentReceived_di" bpmnElement="PaymentReceived">
+        <dc:Bounds x="392" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="370" y="145" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AnnounceShipment_di" bpmnElement="AnnounceShipment">
+        <dc:Bounds x="480" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderShipped_di" bpmnElement="OrderShipped">
+        <dc:Bounds x="632" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="615" y="145" width="70" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AnnounceRejection_di" bpmnElement="AnnounceRejection">
+        <dc:Bounds x="360" y="220" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OrderRejected_di" bpmnElement="OrderRejected">
+        <dc:Bounds x="512" y="242" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="494" y="285" width="72" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="OutOfStock_di" bpmnElement="OutOfStock">
+        <dc:Bounds x="272" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="316" y="178" width="60" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="188" y="120"/><di:waypoint x="240" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="340" y="120"/><di:waypoint x="392" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="428" y="120"/><di:waypoint x="480" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
+        <di:waypoint x="580" y="120"/><di:waypoint x="632" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_reject_di" bpmnElement="Flow_reject">
+        <di:waypoint x="290" y="178"/><di:waypoint x="290" y="260"/><di:waypoint x="360" y="260"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="195" y="216" width="82" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
+        <di:waypoint x="460" y="260"/><di:waypoint x="512" y="260"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

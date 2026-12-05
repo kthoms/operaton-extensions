@@ -114,6 +114,14 @@ public class IncidentNotifierPlugin extends AbstractProcessEnginePlugin implemen
         this.webhookHeaders = webhookHeaders == null ? new LinkedHashMap<>() : new LinkedHashMap<>(webhookHeaders);
     }
 
+    /**
+     * {@link #setWebhookHeaders} for {@code bpm-platform.xml}, which can only pass text (the engine converts only int,
+     * long, float and boolean properties): one {@code Name=value} per line.
+     */
+    public void setWebhookHeadersLines(String lines) {
+        setWebhookHeaders(PropertyText.lines("webhookHeadersLines", lines));
+    }
+
     /** Comma separated incident types to observe. */
     public String getIncidentTypes() {
         return incidentTypes;

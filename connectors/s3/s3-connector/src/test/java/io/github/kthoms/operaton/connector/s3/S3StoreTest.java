@@ -87,6 +87,25 @@ class S3StoreTest {
     }
 
     @Test
+    void aSizeLimitThatCannotBeHeldInMemoryIsRejectedNotWrappedAround() {
+        store.put(null, "limit/object.bin", bytes("content"), "application/octet-stream", null);
+
+        // Long.MAX_VALUE + 1 used to wrap to a negative read length: nothing was read and an empty download succeeded
+        for (long limit :
+                new long[] {Long.MAX_VALUE, Integer.MAX_VALUE, S3StoreConfig.MAX_DOWNLOAD_BYTES_CEILING + 1}) {
+            assertThatThrownBy(() -> store.get(null, "limit/object.bin", null, limit))
+                    .isInstanceOf(S3ConnectorException.class)
+                    .hasMessageContaining("size limit must be between 1 and");
+        }
+        assertThat(store.get(null, "limit/object.bin", null, S3StoreConfig.MAX_DOWNLOAD_BYTES_CEILING)
+                        .content())
+                .isEqualTo(bytes("content"));
+        assertThat(store.get(null, "limit/object.bin", null, 7L).content()).isEqualTo(bytes("content"));
+        assertThatThrownBy(() -> store.get(null, "limit/object.bin", null, 6L))
+                .isInstanceOf(S3ObjectTooLargeException.class);
+    }
+
+    @Test
     void getOfAMissingKeyIsNotFound() {
         assertThatThrownBy(() -> store.get(null, "nothing/here", null, null))
                 .isInstanceOf(S3ObjectNotFoundException.class)

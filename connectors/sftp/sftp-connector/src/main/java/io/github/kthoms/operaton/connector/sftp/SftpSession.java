@@ -214,7 +214,7 @@ public final class SftpSession implements AutoCloseable {
             }
             byte[] content;
             try (InputStream in = sftp.read(path)) {
-                content = in.readNBytes((int) limit + 1);
+                content = in.readNBytes(readLength(limit));
             }
             if (content.length > limit) {
                 throw tooLarge(path, content.length, limit);
@@ -226,6 +226,19 @@ public final class SftpSession implements AutoCloseable {
         } catch (IOException e) {
             throw failure("get", path, e);
         }
+    }
+
+    /**
+     * How many bytes to read to tell a file within {@code limit} from one above it: the limit plus one. The limit is
+     * checked against {@link SftpServerConfig#MAX_DOWNLOAD_BYTES_CEILING} first, so the sum and the cast to
+     * {@code int} cannot overflow (a wrapped value would read nothing and report an empty download as success).
+     */
+    static int readLength(long limit) {
+        if (limit <= 0 || limit > SftpServerConfig.MAX_DOWNLOAD_BYTES_CEILING) {
+            throw new IllegalArgumentException("the size limit must be between 1 and "
+                    + SftpServerConfig.MAX_DOWNLOAD_BYTES_CEILING + ", was " + limit);
+        }
+        return Math.toIntExact(Math.addExact(limit, 1L));
     }
 
     private SftpFileTooLargeException tooLarge(String path, long size, long limit) {

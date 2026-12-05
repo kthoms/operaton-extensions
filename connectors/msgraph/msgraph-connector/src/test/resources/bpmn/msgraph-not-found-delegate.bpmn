@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_msgraph-not-found-delegate" targetNamespace="http://operaton.org/extensions/msgraph/test">
+  <bpmn:error id="Err" name="Err" errorCode="MSGRAPH_NOT_FOUND"/>
+  <bpmn:process id="msgraph-not-found-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="download" name="download" operaton:class="io.github.kthoms.operaton.connector.msgraph.delegate.DriveDownloadDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="path">Contracts/missing.pdf</operaton:inputParameter>
+          <operaton:inputParameter name="bpmnErrorOn">NOT_FOUND</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:boundaryEvent id="notFound" attachedToRef="download">
+      <bpmn:outgoing>fErr</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Err" operaton:errorMessageVariable="problem"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="handled"/>
+    <bpmn:sequenceFlow id="fErr" sourceRef="notFound" targetRef="handled"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="download"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="download" targetRef="end"/>
+
+  </bpmn:process>
+</bpmn:definitions>

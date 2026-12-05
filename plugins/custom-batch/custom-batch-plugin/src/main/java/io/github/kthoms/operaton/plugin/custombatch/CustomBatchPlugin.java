@@ -77,13 +77,61 @@ public class CustomBatchPlugin extends AbstractProcessEnginePlugin {
     }
 
     /**
-     * Replaces the handlers; for configuration by property (XML).
+     * Replaces the handlers. Handler objects can only be passed from code (or a Spring XML bean definition); in
+     * {@code bpm-platform.xml} use {@link #setHandlerClassesCsv}.
      *
      * @param handlers the handlers
      */
     public void setHandlers(List<AbstractCustomBatchJobHandler<?>> handlers) {
         this.handlers.clear();
         this.handlers.addAll(handlers);
+    }
+
+    /**
+     * {@link #setHandlers} for {@code bpm-platform.xml}, which can only pass text (the engine converts only int, long,
+     * float and boolean properties): a comma-separated list of handler class names. Each class must extend
+     * {@link AbstractCustomBatchJobHandler} and have a public constructor without arguments; it is loaded with the
+     * thread's context class loader, else this plugin's.
+     *
+     * @param classNames the class names
+     */
+    public void setHandlerClassesCsv(String classNames) {
+        List<AbstractCustomBatchJobHandler<?>> created = new ArrayList<>();
+        for (String className : PropertyText.csv("handlerClassesCsv", classNames)) {
+            created.add(instantiate(className));
+        }
+        setHandlers(created);
+    }
+
+    private static AbstractCustomBatchJobHandler<?> instantiate(String className) {
+        ClassLoader context = Thread.currentThread().getContextClassLoader();
+        Class<?> loaded;
+        try {
+            // not initialised: the static initializer of a class that turns out to be the wrong type must not run
+            loaded = Class.forName(
+                    className, false, context != null ? context : CustomBatchPlugin.class.getClassLoader());
+        } catch (ClassNotFoundException e) {
+            try {
+                loaded = Class.forName(className, false, CustomBatchPlugin.class.getClassLoader());
+            } catch (ClassNotFoundException second) {
+                second.addSuppressed(e);
+                throw new IllegalArgumentException(
+                        "handlerClassesCsv: cannot load the class '" + className + "'", second);
+            }
+        }
+        Class<? extends AbstractCustomBatchJobHandler> type;
+        try {
+            type = loaded.asSubclass(AbstractCustomBatchJobHandler.class);
+        } catch (ClassCastException e) {
+            throw new IllegalArgumentException("handlerClassesCsv: '" + className + "' does not extend "
+                    + AbstractCustomBatchJobHandler.class.getName());
+        }
+        try {
+            return type.getConstructor().newInstance();
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalArgumentException(
+                    "handlerClassesCsv: '" + className + "' needs a public constructor without arguments", e);
+        }
     }
 
     /** The registered handlers; an unmodifiable view. */
@@ -102,6 +150,14 @@ public class CustomBatchPlugin extends AbstractProcessEnginePlugin {
     public void setHistoryTimeToLive(Map<String, String> historyTimeToLive) {
         this.historyTimeToLive.clear();
         this.historyTimeToLive.putAll(historyTimeToLive);
+    }
+
+    /**
+     * {@link #setHistoryTimeToLive} for {@code bpm-platform.xml}: one {@code type=duration} per line, for example
+     * {@code recalculate-totals=P30D}.
+     */
+    public void setHistoryTimeToLiveLines(String lines) {
+        setHistoryTimeToLive(PropertyText.lines("historyTimeToLiveLines", lines));
     }
 
     /** The configured history time to live by batch type; an unmodifiable copy. */

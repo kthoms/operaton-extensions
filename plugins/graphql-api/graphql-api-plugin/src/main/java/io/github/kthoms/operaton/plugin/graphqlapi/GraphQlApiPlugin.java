@@ -75,6 +75,14 @@ public class GraphQlApiPlugin extends AbstractProcessEnginePlugin {
     }
 
     /**
+     * {@link #setAllowedObjectTypes} for {@code bpm-platform.xml}, which can only pass text (the engine converts only
+     * int, long, float and boolean properties): a comma-separated list of class names.
+     */
+    public void setAllowedObjectTypesCsv(String csv) {
+        setAllowedObjectTypes(Set.copyOf(PropertyText.csv("allowedObjectTypesCsv", csv)));
+    }
+
+    /**
      * Lets the plugin start on an engine with authorization disabled. Then every authenticated user can read
      * and change everything; leave it off unless the API is only reachable by fully trusted callers.
      */

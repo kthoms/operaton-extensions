@@ -51,7 +51,10 @@ configuration.getProcessEnginePlugins().add(new MicrometerMetricsPlugin(meterReg
 
 **Shared engine / distribution**: put the jar and `micrometer-core` on the engine's classpath (e.g. `lib/`) and register
 the plugin in `bpm-platform.xml` / `processes.xml`; the registry has to be set from code
-(`setMeterRegistry`), so use a small `ProcessEnginePlugin` subclass or a Spring-managed engine there.
+(`setMeterRegistry`), so use a small `ProcessEnginePlugin` subclass or a Spring-managed engine there. The engine
+converts a plugin property only to `int`, `long`, `float` or `boolean` and otherwise passes the text on, so every
+other setting works in `bpm-platform.xml`, the list `incidentTypes` as the comma-separated text property
+`incidentTypesCsv`. The engine reads each `<property>` text as written, so it is not trimmed (`<property name="maxAttempts"> 5 </property>` fails with a number format error; the text setters below strip their own elements), and it resolves `${name}` against the JVM's system properties (an undefined name becomes the empty string); this was checked in the engine sources of 2.0, 2.1 and 2.2.
 
 ## Usage
 
@@ -117,7 +120,7 @@ Plugin properties (setters on `MicrometerMetricsPlugin`); with the starter the s
 | `pollIntervalSeconds` | `poll-interval` (duration) | long / `Duration` | 30 s | time between poll cycles; whole seconds, at least 1 |
 | `maxProcessDefinitionKeys` | `max-process-definition-keys` | int | `100` | limit of `process_definition_key` values |
 | `maxIncidentTypes` | `max-incident-types` | int | `20` | limit of `incident_type` values |
-| `incidentTypes` | `incident-types` | list | `failedJob`, `failedExternalTask` | incident types counted individually by `operaton.incidents.open`, the rest is `other` |
+| `incidentTypes` (`incidentTypesCsv` in `bpm-platform.xml`) | `incident-types` | list | `failedJob`, `failedExternalTask` | incident types counted individually by `operaton.incidents.open`, the rest is `other` |
 
 Invalid values (no registry, interval below one second, limits below one, blank incident types) stop the engine from starting.
 Use one plugin instance per engine and unique engine names per registry.

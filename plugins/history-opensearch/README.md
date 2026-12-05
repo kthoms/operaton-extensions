@@ -132,7 +132,24 @@ curl -s localhost:9200/operaton-process-instances-*/_search -H 'content-type: ap
 ## Configuration
 
 Spring Boot prefix `operaton.extensions.plugin.history-opensearch.`; the plugin's setters have the same names
-in camelCase (durations are `...Millis` setters). Invalid values (unknown category, bad index name, both
+in camelCase (durations are `...Millis` setters).
+
+**`bpm-platform.xml`**: the engine converts a plugin property only to `int`, `long`, `float` or `boolean` and
+otherwise passes the XML text to a single setter, so the list and enum settings and the two optional `Integer`
+settings have text setters with their own names there (the Spring XML `<list>` of `operaton.cfg.xml` above is not
+available in `bpm-platform.xml`). Every other setting is set by its plain name.
+
+| `bpm-platform.xml` property | Same as | Text form |
+|---|---|---|
+| `urisCsv` | `uris` | comma-separated |
+| `eventTypesCsv` | `eventTypes` | comma-separated |
+| `failurePolicyName` | `failurePolicy` | `fail` or `log-and-count` |
+| `sendModeName` | `sendMode` | `async` or `sync` |
+| `numberOfShardsCount`, `numberOfReplicasCount` | `numberOfShards`, `numberOfReplicas` | a number; leave the property out for the cluster's default |
+
+A malformed text stops startup with a message that names the property and the element, never the value. The engine reads each `<property>` text as written, so it is not trimmed (`<property name="maxAttempts"> 5 </property>` fails with a number format error; the text setters below strip their own elements), and it resolves `${name}` against the JVM's system properties (an undefined name becomes the empty string); this was checked in the engine sources of 2.0, 2.1 and 2.2.
+
+Invalid values (unknown category, bad index name, both
 password and API key, ...) stop startup.
 
 | Property | Default | Meaning |

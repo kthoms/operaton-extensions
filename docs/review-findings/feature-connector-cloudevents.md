@@ -1,0 +1,12 @@
+## 2026-12-04 — feature/connector-cloudevents — new CloudEvents connector (emit after commit, receive over HTTP)
+- Mode: mediated — Verdict: APPROVE-CONVERGENCE — Reviewers completed: 4/4 (connector+license, security+release, test+docs, zero-context), two rounds plus second passes
+- CRITICAL: 4 | WARNING: 15 | SUGGESTION: 14 | NOTE: 23 — Fixed: all CRITICAL and WARNING | Deferred: 0 (counts de-duplicated by the lead across rounds; escalations counted once at their final severity)
+- Per reviewer: connector+license: 2 BLOCK (start-message route mislabelled 409; payload fragments in the outbound JSON error) plus 1 BLOCK escalated (after-commit retries holding the engine connection), 7 RC, 8 SUGGEST; security+release: 1 RC (payload echo, escalated to BLOCK in round 2), 1 RC (claim release without owner), 3 SUGGEST; test+docs: 3 WARNING, 1 docs imprecision, 9 tests added, 2 deliberately red tests that proved the production bugs; zero-context: 1 BLOCK (in-flight duplicate answered 200) + 6 RC (one disputed) + 4 SUGGEST
+- Per source (actionable/total): fidelity NOT_RUN as a lane here (flagged items checked, 1 disputed), second-opinion-intent NOT_RUN (not configured), external tools NOT_RUN (none configured), connector 17/23, security 5/13, test 4/8, zero-context 12/22, second-opinion-gate NOT_RUN (not configured)
+- Top patterns:
+  - payload fragments reaching exception messages, WARN logs and stored stack traces (class of merged fix #96; 2nd fix of this shape for cloudevents, the pdf connector's count is separate, below the guard threshold of 7: class-level PayloadFragmentsTest instead of a guard)
+  - HTTP status decided by engine message text instead of engine state (wrong 409 on a missing message start event)
+  - idempotency claim handling: in-flight duplicate answered as done, release without claim ownership (class has a sibling in connectors/webhook, fixed on fix/sibling-defects-from-extension-batch)
+  - after-commit work running on the engine thread with unbounded back-off, and abandoned events lost without per-event reporting
+  - documented failure branches without a test (`unsupported_specversion`, `engine_failure`, redirects, origin allow list)
+- Root cause + prevention: new extension, not a bug fix. The idempotency and payload-fragment lessons were carried over from the webhook template and the pdf review; webhook still carries the idempotency defects and is being fixed on its own branch.
