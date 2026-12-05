@@ -68,6 +68,14 @@ class S3StoreConfigTest {
         size.setMaxDownloadBytes(0);
         assertThatThrownBy(() -> size.validate("s")).hasMessageContaining("max-download-bytes");
 
+        S3StoreConfig huge = valid();
+        huge.setMaxDownloadBytes(Long.MAX_VALUE);
+        assertThatThrownBy(() -> huge.validate("s")).hasMessageContaining("max-download-bytes");
+        huge.setMaxDownloadBytes(S3StoreConfig.MAX_DOWNLOAD_BYTES_CEILING + 1);
+        assertThatThrownBy(() -> huge.validate("s")).hasMessageContaining("max-download-bytes");
+        huge.setMaxDownloadBytes(S3StoreConfig.MAX_DOWNLOAD_BYTES_CEILING);
+        huge.validate("s");
+
         S3StoreConfig expiry = valid();
         expiry.setPresignExpiry(Duration.ofDays(8));
         assertThatThrownBy(() -> expiry.validate("s")).hasMessageContaining("7 days");

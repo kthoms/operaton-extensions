@@ -1,0 +1,4 @@
+{
+  "request": { "method": "POST", "url": "/events" },
+  "response": { "status": 202 }
+}

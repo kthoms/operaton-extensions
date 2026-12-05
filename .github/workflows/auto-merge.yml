@@ -101,9 +101,17 @@ jobs:
                 const { data: status } = await github.rest.repos.getCombinedStatusForRef({
                   owner: context.repo.owner, repo: context.repo.repo, ref: sha
                 });
-                const checkRuns = await github.paginate(github.rest.checks.listForRef, {
+                const allCheckRuns = await github.paginate(github.rest.checks.listForRef, {
                   owner: context.repo.owner, repo: context.repo.repo, ref: sha, per_page: 100
                 });
+                // The same commit can carry several runs of one check (re-runs, reopened PR): only the newest
+                // run of each check name counts, an older failed or orphaned queued run must not block the merge.
+                const newestByName = new Map();
+                for (const run of allCheckRuns) {
+                  const seen = newestByName.get(run.name);
+                  if (!seen || run.id > seen.id) newestByName.set(run.name, run);
+                }
+                const checkRuns = [...newestByName.values()];
                 const hasStatusChecks = status.total_count > 0;
                 if (hasStatusChecks && status.state !== 'success') {
                   console.log(`  ⏳/❌ Commit status is ${status.state}`);

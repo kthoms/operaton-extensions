@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_msgraph-not-found-unmapped" targetNamespace="http://operaton.org/extensions/msgraph/test">
+  <bpmn:process id="msgraph-not-found-unmapped" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="download" name="download">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="path">Contracts/missing.pdf</operaton:inputParameter>
+          <operaton:outputParameter name="text">${download.text}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>msgraph-drive-download</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="download"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="download" targetRef="end"/>
+
+  </bpmn:process>
+</bpmn:definitions>

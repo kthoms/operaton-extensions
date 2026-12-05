@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_invoice_bundle" targetNamespace="http://operaton.org/extensions/pdf-example">
+  <bpmn:process id="invoice-bundle" name="Invoice bundle" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="orderConfirmed" name="Order confirmed">
+      <bpmn:outgoing>flowToInvoice</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="flowToInvoice" sourceRef="orderConfirmed" targetRef="generateInvoice"/>
+    <bpmn:serviceTask id="generateInvoice" name="Generate invoice">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">GENERATE</operaton:inputParameter>
+            <operaton:inputParameter name="templateName">invoice</operaton:inputParameter>
+            <operaton:inputParameter name="data">${invoiceData.forOrder(orderId, customer, product, quantity, unitPrice)}</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">invoice.pdf</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">invoice</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>pdf</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToInvoice</bpmn:incoming>
+      <bpmn:outgoing>flowToTerms</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToTerms" sourceRef="generateInvoice" targetRef="generateTerms"/>
+    <bpmn:serviceTask id="generateTerms" name="Generate terms" operaton:delegateExpression="${pdf}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">GENERATE</operaton:inputParameter>
+          <operaton:inputParameter name="templateName">terms</operaton:inputParameter>
+          <operaton:inputParameter name="fileName">terms.pdf</operaton:inputParameter>
+          <operaton:inputParameter name="resultVariable">terms</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToTerms</bpmn:incoming>
+      <bpmn:outgoing>flowToMerge</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToMerge" sourceRef="generateTerms" targetRef="mergeBundle"/>
+    <bpmn:serviceTask id="mergeBundle" name="Merge invoice and terms">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">MERGE</operaton:inputParameter>
+            <operaton:inputParameter name="documentVariables">invoice, terms</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">invoice-bundle.pdf</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">bundle</operaton:inputParameter>
+            <operaton:outputParameter name="bundlePages">${pages}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>pdf</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToMerge</bpmn:incoming>
+      <bpmn:outgoing>flowToExtract</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToExtract" sourceRef="mergeBundle" targetRef="extractArchiveText"/>
+    <bpmn:serviceTask id="extractArchiveText" name="Extract archive text">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">EXTRACT_TEXT</operaton:inputParameter>
+            <operaton:inputParameter name="document">${bundle}</operaton:inputParameter>
+            <operaton:outputParameter name="archiveText">${text}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>pdf</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToExtract</bpmn:incoming>
+      <bpmn:outgoing>flowToReview</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToReview" sourceRef="extractArchiveText" targetRef="reviewBundle"/>
+    <bpmn:userTask id="reviewBundle" name="Review invoice bundle" operaton:candidateGroups="accounting">
+      <bpmn:incoming>flowToReview</bpmn:incoming>
+      <bpmn:outgoing>flowToEnd</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="flowToEnd" sourceRef="reviewBundle" targetRef="bundleReviewed"/>
+    <bpmn:endEvent id="bundleReviewed" name="Bundle reviewed">
+      <bpmn:incoming>flowToEnd</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_invoice_bundle">
+    <bpmndi:BPMNPlane id="Plane_invoice_bundle" bpmnElement="invoice-bundle">
+      <bpmndi:BPMNShape id="Shape_orderConfirmed" bpmnElement="orderConfirmed">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="145" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_generateInvoice" bpmnElement="generateInvoice">
+        <dc:Bounds x="240" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_generateTerms" bpmnElement="generateTerms">
+        <dc:Bounds x="390" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_mergeBundle" bpmnElement="mergeBundle">
+        <dc:Bounds x="540" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_extractArchiveText" bpmnElement="extractArchiveText">
+        <dc:Bounds x="690" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_reviewBundle" bpmnElement="reviewBundle">
+        <dc:Bounds x="840" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_bundleReviewed" bpmnElement="bundleReviewed">
+        <dc:Bounds x="992" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="969" y="145" width="82" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_flowToInvoice" bpmnElement="flowToInvoice">
+        <di:waypoint x="188" y="120"/><di:waypoint x="240" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToTerms" bpmnElement="flowToTerms">
+        <di:waypoint x="340" y="120"/><di:waypoint x="390" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToMerge" bpmnElement="flowToMerge">
+        <di:waypoint x="490" y="120"/><di:waypoint x="540" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToExtract" bpmnElement="flowToExtract">
+        <di:waypoint x="640" y="120"/><di:waypoint x="690" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToReview" bpmnElement="flowToReview">
+        <di:waypoint x="790" y="120"/><di:waypoint x="840" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToEnd" bpmnElement="flowToEnd">
+        <di:waypoint x="940" y="120"/><di:waypoint x="992" y="120"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -134,7 +134,7 @@ poller.start();   // poller.close() on shutdown
 | `connect-timeout` | `PT10S` | TCP and SSH transport |
 | `auth-timeout` | `PT15S` | Authentication |
 | `operation-timeout` | `PT60S` | A connection without traffic for this long is closed |
-| `max-download-bytes` | `10485760` | Largest file `sftp-get` and the poller load |
+| `max-download-bytes` | `10485760` | Largest file `sftp-get` and the poller load; between 1 and 2147483631 (`Integer.MAX_VALUE - 16`, downloads are held in memory) |
 | `max-list-entries` | `10000` | Cap of one listing |
 
 Spring only: `default-server`, `enabled` (default `true`). Plugin: `defaultServer`. All settings are validated at startup and the engine or application refuses to start on invalid values. The host key is verified before any credential is sent; the user's `~/.ssh` is never read; secrets are never logged and never in exception messages or `toString()`.

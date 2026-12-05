@@ -1,0 +1,126 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.pdf.spring;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.kthoms.operaton.connector.pdf.PdfConnectorPlugin;
+import io.github.kthoms.operaton.connector.pdf.connector.PdfDelegate;
+import io.github.kthoms.operaton.connector.pdf.document.PageSize;
+import io.github.kthoms.operaton.connector.pdf.document.PdfService;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+
+/** Auto-configuration and property binding; no engine is needed. */
+class PdfConnectorAutoConfigurationTest {
+
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(PdfConnectorAutoConfiguration.class));
+
+    @Test
+    void defaultsAreAppliedWithoutAnyProperty() {
+        runner.run(context -> {
+            assertThat(context).hasSingleBean(PdfConnectorPlugin.class);
+            assertThat(context.getBean("pdf")).isInstanceOf(PdfDelegate.class);
+            PdfService.Settings settings = context.getBean(PdfService.class).settings();
+            assertThat(settings.pageSize()).isEqualTo(PageSize.A4);
+            assertThat(settings.marginMillimetres()).isEqualTo(20);
+            assertThat(settings.pageNumbers()).isFalse();
+            assertThat(settings.maxDocumentBytes()).isEqualTo(50L * 1024 * 1024);
+            assertThat(settings.maxPages()).isEqualTo(500);
+            assertThat(settings.maxMergeDocuments()).isEqualTo(50);
+            assertThat(settings.maxMergeBytes()).isEqualTo(100L * 1024 * 1024);
+            assertThat(settings.maxTextLength()).isEqualTo(10_000_000);
+            assertThat(settings.maxHtmlLength()).isEqualTo(5_000_000);
+        });
+    }
+
+    @Test
+    void propertiesAreBoundOntoTheService() {
+        runner.withPropertyValues(
+                        "operaton.extensions.connector.pdf.templates.invoice=classpath:templates/invoice.html",
+                        "operaton.extensions.connector.pdf.page-size=letter",
+                        "operaton.extensions.connector.pdf.margin=25",
+                        "operaton.extensions.connector.pdf.page-numbers=true",
+                        "operaton.extensions.connector.pdf.max-document-size=2MB",
+                        "operaton.extensions.connector.pdf.max-pages=12",
+                        "operaton.extensions.connector.pdf.max-merge-documents=7",
+                        "operaton.extensions.connector.pdf.max-merge-size=3MB",
+                        "operaton.extensions.connector.pdf.max-text-length=1234",
+                        "operaton.extensions.connector.pdf.max-html-length=4321")
+                .run(context -> {
+                    PdfService service = context.getBean(PdfService.class);
+                    assertThat(service.templates().names()).containsExactly("invoice");
+                    assertThat(service.settings().pageSize()).isEqualTo(PageSize.LETTER);
+                    assertThat(service.settings().marginMillimetres()).isEqualTo(25);
+                    assertThat(service.settings().pageNumbers()).isTrue();
+                    assertThat(service.settings().maxDocumentBytes()).isEqualTo(2L * 1024 * 1024);
+                    assertThat(service.settings().maxPages()).isEqualTo(12);
+                    assertThat(service.settings().maxMergeDocuments()).isEqualTo(7);
+                    assertThat(service.settings().maxMergeBytes()).isEqualTo(3L * 1024 * 1024);
+                    assertThat(service.settings().maxTextLength()).isEqualTo(1234);
+                    assertThat(service.settings().maxHtmlLength()).isEqualTo(4321);
+                });
+    }
+
+    @Test
+    void disabledConfiguresNothing() {
+        runner.withPropertyValues("operaton.extensions.connector.pdf.enabled=false")
+                .run(context -> assertThat(context).doesNotHaveBean(PdfConnectorPlugin.class));
+    }
+
+    @Test
+    void missingTemplateFileStopsTheStartup() {
+        runner.withPropertyValues("operaton.extensions.connector.pdf.templates.a=classpath:nope.html")
+                .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("Template 'a'"));
+    }
+
+    @Test
+    void invalidMarginStopsTheStartup() {
+        runner.withPropertyValues("operaton.extensions.connector.pdf.margin=2")
+                .run(context ->
+                        assertThat(context).hasFailed().getFailure().hasStackTraceContaining("between 10 and 60"));
+    }
+
+    @Test
+    void nonFiniteMarginStopsTheStartup() {
+        for (String margin : new String[] {"NaN", "Infinity", "-Infinity"}) {
+            runner.withPropertyValues("operaton.extensions.connector.pdf.margin=" + margin)
+                    .run(context ->
+                            assertThat(context).hasFailed().getFailure().hasStackTraceContaining("between 10 and 60"));
+        }
+    }
+
+    @Test
+    void invalidLimitsStopTheStartup() {
+        for (String property :
+                new String[] {"max-merge-documents=1", "max-merge-size=0B", "max-text-length=0", "max-html-length=0"}) {
+            runner.withPropertyValues("operaton.extensions.connector.pdf." + property)
+                    .run(context -> assertThat(context).as(property).hasFailed());
+        }
+    }
+
+    @Test
+    void partialInANamedTemplateStopsTheStartup(@org.junit.jupiter.api.io.TempDir java.nio.file.Path directory)
+            throws java.io.IOException {
+        java.nio.file.Path template = directory.resolve("t.html");
+        java.nio.file.Files.writeString(template, "<p>{{> footer}}</p>");
+        runner.withPropertyValues("operaton.extensions.connector.pdf.templates.t=" + template)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("partials are not supported: footer"));
+    }
+
+    @Test
+    void fontFilesNeedARegularFont() {
+        runner.withPropertyValues("operaton.extensions.connector.pdf.fonts.bold=/does/not/matter.ttf")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("needs a regular font file"));
+    }
+}

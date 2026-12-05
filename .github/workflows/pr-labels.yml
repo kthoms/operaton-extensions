@@ -1,9 +1,19 @@
 # Labels pull requests by the paths they change (.github/labels/gh-labeler.yml) and by their
 # Conventional Commits title (.github/labels/pr-labeler.yml).
-name: Label PR
+#
+# Triggered by pull_request: only pull requests from branches of this repository are labeled (their
+# token may write labels), so the dangerous pull_request_target trigger is not needed. Pull requests
+# from forks and from Dependabot get a read-only token under pull_request and are skipped instead of
+# failing; Dependabot sets its labels in .github/dependabot.yml.
+#
+# Named pr-labels.yml / "Apply PR labels" on purpose: the former label-pr.yml / "Label PR" ended in a
+# startup_failure ("workflow file issue", no job started) on every run from 2026-12-02 on, with an
+# unchanged, valid file (actionlint clean, same content runs under another name and trigger). Only
+# its identity was affected, so it was renamed.
+name: Apply PR labels
 
-on:  # zizmor: ignore[dangerous-triggers] pull_request_target: only sparse-checks out the base ref's .github/labels (never PR head) with persist-credentials: false
-  pull_request_target:
+on:
+  pull_request:
     types:
       - opened
       - synchronize
@@ -19,12 +29,14 @@ concurrency:
 jobs:
   label:
     name: Apply labels
+    # a read-only token cannot label: skip fork and Dependabot pull requests instead of failing
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       pull-requests: write
     steps:
-      - name: Checkout the label configuration (base branch)
+      - name: Checkout the label configuration
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |

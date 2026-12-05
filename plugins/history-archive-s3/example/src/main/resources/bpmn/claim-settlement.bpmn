@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="claim-settlement-definitions" targetNamespace="https://github.com/kthoms/operaton-extensions/history-archive-s3">
+  <bpmn:process id="claim-settlement" name="Claim settlement" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="claim-reported" name="Claim reported">
+      <bpmn:outgoing>to-assess</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="to-assess" sourceRef="claim-reported" targetRef="assess-claim" />
+    <bpmn:serviceTask id="assess-claim" name="Assess claim" operaton:delegateExpression="${assessClaim}">
+      <bpmn:incoming>to-assess</bpmn:incoming>
+      <bpmn:outgoing>to-limit</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="to-limit" sourceRef="assess-claim" targetRef="above-limit" />
+    <bpmn:exclusiveGateway id="above-limit" name="Payout above limit?" default="within-limit">
+      <bpmn:incoming>to-limit</bpmn:incoming>
+      <bpmn:outgoing>needs-review</bpmn:outgoing>
+      <bpmn:outgoing>within-limit</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="needs-review" name="Yes" sourceRef="above-limit" targetRef="review-claim">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${risk == 'high'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="within-limit" name="No" sourceRef="above-limit" targetRef="pay-out-claim" />
+    <bpmn:userTask id="review-claim" name="Review claim" operaton:candidateGroups="claims">
+      <bpmn:incoming>needs-review</bpmn:incoming>
+      <bpmn:outgoing>reviewed</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="reviewed" sourceRef="review-claim" targetRef="pay-out-claim" />
+    <bpmn:serviceTask id="pay-out-claim" name="Pay out claim" operaton:delegateExpression="${payOutClaim}">
+      <bpmn:incoming>reviewed</bpmn:incoming>
+      <bpmn:incoming>within-limit</bpmn:incoming>
+      <bpmn:outgoing>to-end</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="to-end" sourceRef="pay-out-claim" targetRef="claim-settled" />
+    <bpmn:endEvent id="claim-settled" name="Claim settled">
+      <bpmn:incoming>to-end</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="claim-settlement-diagram">
+    <bpmndi:BPMNPlane id="claim-settlement-plane" bpmnElement="claim-settlement">
+      <bpmndi:BPMNShape id="claim-reported_di" bpmnElement="claim-reported">
+        <dc:Bounds x="152" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="132" y="145" width="76" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="assess-claim_di" bpmnElement="assess-claim">
+        <dc:Bounds x="240" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="above-limit_di" bpmnElement="above-limit" isMarkerVisible="true">
+        <dc:Bounds x="395" y="95" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="380" y="65" width="80" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="review-claim_di" bpmnElement="review-claim">
+        <dc:Bounds x="500" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="pay-out-claim_di" bpmnElement="pay-out-claim">
+        <dc:Bounds x="660" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="claim-settled_di" bpmnElement="claim-settled">
+        <dc:Bounds x="822" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="804" y="145" width="72" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="to-assess_di" bpmnElement="to-assess">
+        <di:waypoint x="188" y="120" /><di:waypoint x="240" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="to-limit_di" bpmnElement="to-limit">
+        <di:waypoint x="340" y="120" /><di:waypoint x="395" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="needs-review_di" bpmnElement="needs-review">
+        <di:waypoint x="445" y="120" /><di:waypoint x="500" y="120" />
+        <bpmndi:BPMNLabel><dc:Bounds x="463" y="102" width="20" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="within-limit_di" bpmnElement="within-limit">
+        <di:waypoint x="420" y="145" /><di:waypoint x="420" y="220" /><di:waypoint x="710" y="220" /><di:waypoint x="710" y="160" />
+        <bpmndi:BPMNLabel><dc:Bounds x="428" y="178" width="16" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="reviewed_di" bpmnElement="reviewed">
+        <di:waypoint x="600" y="120" /><di:waypoint x="660" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="to-end_di" bpmnElement="to-end">
+        <di:waypoint x="760" y="120" /><di:waypoint x="822" y="120" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

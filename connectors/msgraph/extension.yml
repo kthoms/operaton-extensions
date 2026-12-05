@@ -1,0 +1,8 @@
+kind: connector
+name: msgraph
+title: Microsoft Graph connector
+description: Sends Outlook mail, transfers SharePoint and OneDrive files, posts Teams messages and creates Planner and To Do tasks through Microsoft Graph from BPMN processes.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

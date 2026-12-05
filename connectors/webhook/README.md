@@ -74,11 +74,11 @@ operaton:
 
 ### What a delivery does
 
-The same dispatch order as the mail connector's routes:
+The dispatch order (the mail connector's routes use the same order, but they do not yet restrict a correlating route to waiting executions, so a message start event of the same message can still start a process there):
 
-1. `message-name` set and a business key or correlation keys present in the delivery: the message is correlated with the waiting instance (200).
+1. `message-name` set and a business key or correlation keys present in the delivery: the message is correlated with a *waiting* instance (200). A correlating route never starts a process: even when the same message also has a message start event, no waiting instance means 404. The connector restricts the correlation with `MessageCorrelationBuilderImpl#executionsOnly()`, a non-public engine class that exists on every supported minor (2.0, 2.1, 2.2; the tests of each cover it); any other builder class fails the delivery loudly.
 2. Otherwise with a `process-definition-key`: a process instance is started (202).
-3. Otherwise (only a `message-name`): the message starts a process through its message start event (202).
+3. Otherwise (only a `message-name`): the message starts a process through its message start event (202). When no active definition starts on the message the answer is 500 `target_not_found`; when several do (one per tenant), the answer is the same 500 `target_not_found` (set the route's `tenant-id`; the log under the `errorId` says which of the two it is).
 
 Without any `variables` mapping, the variable `payload` receives the body text.
 
@@ -103,7 +103,7 @@ Every response is JSON: `{"status":"accepted|correlated|duplicate|error", "route
 |---|---|---|
 | 202 | `accepted` | process started; the body has the instance id |
 | 200 | `correlated` | message correlated |
-| 409 or 200 | `duplicate` | the idempotency key was seen before; nothing started (200 when `on-duplicate: ok`) |
+| 409 or 200 | `duplicate` | the idempotency key was seen before and its first delivery completed; nothing started (200 when `on-duplicate: ok`) |
 | 401 | `missing_signature`, `missing_token`, `missing_timestamp` | credentials absent |
 | 403 | `invalid_signature`, `invalid_token`, `timestamp_out_of_tolerance`, `invalid_timestamp` | credentials wrong, or a replay outside the tolerance |
 | 404 | `unknown_route` | no such route |
@@ -113,8 +113,8 @@ Every response is JSON: `{"status":"accepted|correlated|duplicate|error", "route
 | 413 | `payload_too_large` | body over `max-body-size` |
 | 415 | `unsupported_content_type` | the route reads JSON fields but the body is neither JSON nor form |
 | 422 | `unmappable_payload`, `invalid_json`, `invalid_form` | the body does not fit the mapping; `invalid_json` names only the parser exception class and the line and column, never the body text |
-| 500 | `engine_failure`, `target_not_found`, `internal_error` | engine failure; the response carries an `errorId` that is also in the log |
-| 503 | `engine_unavailable`, `idempotency_store_unavailable` | retrying may succeed (`Retry-After` is set): optimistic locking, transient database failure, idempotency store down |
+| 500 | `engine_failure`, `target_not_found`, `internal_error` | engine failure, or a route whose target cannot be reached: no process definition for the route's key in its tenant, no active definition starting on its message, or the key or message ambiguous across tenants (`target_not_found`). A suspended latest version of a process definition key is not a missing target: the engine refuses the start and the answer is `engine_failure`. The body carries only the generic code and an `errorId`; the process definition key, message name and tenant layout are never in a response (also not in the 404 and 409 correlation answers, which carry an `errorId` as well), only in the log under that `errorId`. The kind is decided from the exception type and engine queries, never from the wording of an engine message; when a query itself fails, the original failure is logged (query failure attached) and the answer follows from the exception type alone |
+| 503 | `engine_unavailable`, `idempotency_store_unavailable`, `delivery_in_progress` | retrying may succeed (`Retry-After` is set): optimistic locking, transient database failure, idempotency store down, or a duplicate arrived while the first delivery with that key is still being processed |
 
 Rejections are logged at WARN, engine failures at ERROR with the same `errorId`. Secrets and payloads are never logged or returned.
 
@@ -129,11 +129,18 @@ A route must have at least one of `token` or `signature`, or say `allow-unauthen
 
 ### Idempotency
 
-`idempotency.key` (a source expression) makes a route skip deliveries it has seen: a claim is stored before the engine call, completed after it, and released when the engine call fails, so the sender's retry is processed. Stores:
+`idempotency.key` (a source expression) makes a route skip deliveries it has seen: a claim is stored before the engine call, completed after it, and released when the engine call fails, so the sender's retry is processed. Guarantees:
+
+- A duplicate of a delivery that is still being processed is *not* acknowledged: it gets 503 `delivery_in_progress` with `Retry-After`, because the first delivery may still fail. Only a completed delivery is answered as `duplicate`.
+- A claim is owned: `claim` returns a token and `release` frees only the unfinished claim that carries it. A late failure of a delivery whose claim expired (and was won again) or completed never frees another delivery's claim or forgets a completed key. The JDBC store uses the claim's expiry as the token, so the table is unchanged.
+- The JDBC store restores the auto-commit setting of every connection it borrows, also when a statement fails. If handing the connection back fails after a claim was inserted, the claim counts as not acquired: it is released at once and the delivery is answered 503 `idempotency_store_unavailable` with `Retry-After`.
+- `complete` is not guarded by the claim token: it records the outcome of the delivery under the key, and a late success of a delivery whose claim expired marks the key done even if another delivery has claimed it since. That is by design (the same event was processed, so a retry of it is a duplicate), and it is the reason the processing timeout should exceed the longest expected engine call.
+
+Stores:
 
 - `memory` (default): TTL map in the JVM; lost on restart, not shared between nodes.
 - `jdbc`: a small table `OPERATON_WEBHOOK_IDEMPOTENCY` in the engine's database, using the engine's `DataSource` with its own auto-commit statements. Create it with `webhook-idempotency.sql` (Oracle: `webhook-idempotency-oracle.sql`, both in the jar under `io/github/kthoms/operaton/connector/webhook/idempotency/`) or set `initialize-schema: true`.
-- Your own: implement `IdempotencyStore` (`claim`, `complete`, `release`) and expose it as a bean.
+- Your own: implement `IdempotencyStore` (`claim` returning an `IdempotencyClaim` with a token, `complete`, `release(route, key, token)`) and expose it as a bean.
 
 `idempotency.variable` additionally sets the key as a process variable so the process can detect duplicates itself.
 

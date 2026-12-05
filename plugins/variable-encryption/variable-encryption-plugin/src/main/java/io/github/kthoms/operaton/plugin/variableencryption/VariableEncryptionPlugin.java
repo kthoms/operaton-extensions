@@ -68,6 +68,14 @@ public class VariableEncryptionPlugin extends AbstractProcessEnginePlugin {
         this.keys = keys == null ? Map.of() : new LinkedHashMap<>(keys);
     }
 
+    /**
+     * {@link #setKeys} for {@code bpm-platform.xml}, which can only pass text (the engine converts only int, long,
+     * float and boolean properties): one {@code keyId=value} per line.
+     */
+    public void setKeysLines(String lines) {
+        setKeys(PropertyText.lines("keysLines", lines));
+    }
+
     /** The id of the key that encrypts new values (static keys and key store); all other keys only decrypt. */
     public void setActiveKeyId(String activeKeyId) {
         this.activeKeyId = activeKeyId;
@@ -95,6 +103,14 @@ public class VariableEncryptionPlugin extends AbstractProcessEnginePlugin {
      */
     public void setVariableNames(Collection<String> variableNames) {
         this.variableNames = variableNames == null ? List.of() : new ArrayList<>(variableNames);
+    }
+
+    /**
+     * {@link #setVariableNames} for {@code bpm-platform.xml}: one glob or {@code regex:} pattern per line (a regular
+     * expression may contain commas, so the list is not comma-separated).
+     */
+    public void setVariableNamesLines(String lines) {
+        setVariableNames(PropertyText.items("variableNamesLines", lines));
     }
 
     /** Whether values tagged with {@link EncryptedVariables} are encrypted; default {@code true}. */
