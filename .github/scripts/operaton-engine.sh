@@ -14,7 +14,7 @@ CONTAINER=operaton-engine
 case "${1:-}:$#" in
   start:2)
     VERSION="$2"
-    echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || die "'$VERSION' is not an Operaton version"
+    [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "'$VERSION' is not an Operaton version"
     docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
     docker run -d --name "$CONTAINER" -p 8080:8080 "operaton/operaton:$VERSION" >/dev/null
     URL="http://localhost:8080/engine-rest"
