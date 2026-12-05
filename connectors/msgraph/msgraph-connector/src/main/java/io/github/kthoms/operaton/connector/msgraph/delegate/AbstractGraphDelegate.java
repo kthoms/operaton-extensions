@@ -1,0 +1,102 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.msgraph.delegate;
+
+import io.github.kthoms.operaton.connector.msgraph.GraphAccountRegistry;
+import io.github.kthoms.operaton.connector.msgraph.GraphDownload;
+import io.github.kthoms.operaton.connector.msgraph.GraphException;
+import io.github.kthoms.operaton.connector.msgraph.internal.GraphAction;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import org.operaton.bpm.engine.delegate.DelegateExecution;
+import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.variable.value.FileValue;
+import org.operaton.bpm.engine.variable.value.TypedValue;
+
+/**
+ * Base of the Microsoft Graph delegates, the {@link JavaDelegate} alternative to the connectors.
+ * They take the same parameters as the connector of the same name, read from the service task's
+ * <em>input parameters</em> ({@code operaton:inputOutput}), and write the response parameters as
+ * process variables named {@code <resultPrefix><Name>} (default prefix {@code msgraph}, so {@code
+ * msgraphItemId}, {@code msgraphWebUrl}, ...). Only text, number and boolean results become
+ * variables; lists are available as their {@code ...Json} text.
+ *
+ * <p>Three parameters exist only for delegates, because a delegate can use typed variables directly:
+ * {@code contentVariable} (upload: the variable to upload, a file variable keeps its file name and
+ * content type), {@code attachmentVariables} (mail: comma-separated names of file variables to attach)
+ * and {@code targetVariable} (download: the file variable that receives the file, default {@code
+ * <resultPrefix>Content}).
+ *
+ * <p>Stateless and therefore safe as a singleton bean or when instantiated per class name. The
+ * no-argument constructor finds the accounts through the engine that runs the task. A failure that
+ * {@code bpmnErrorOn} selects is thrown as a {@link org.operaton.bpm.engine.delegate.BpmnError}.
+ */
+public abstract class AbstractGraphDelegate implements JavaDelegate {
+
+    private final GraphAction action;
+    private final GraphAccountRegistry registry;
+
+    protected AbstractGraphDelegate(GraphAction action, GraphAccountRegistry registry) {
+        this.action = action;
+        this.registry = registry;
+    }
+
+    @Override
+    public void execute(DelegateExecution execution) {
+        Map<String, Object> parameters = new HashMap<>(execution.getVariablesLocal());
+        String contentVariable = text(parameters.get("contentVariable"));
+        if (contentVariable != null) {
+            parameters.put("content", typedValue(execution, contentVariable));
+        }
+        String attachmentVariables = text(parameters.get("attachmentVariables"));
+        if (attachmentVariables != null) {
+            List<Object> attachments = new ArrayList<>();
+            for (String name : attachmentVariables.split("[,;]")) {
+                if (!name.isBlank()) {
+                    attachments.add(typedValue(execution, name.trim()));
+                }
+            }
+            parameters.put("attachments", attachments);
+        }
+        Map<String, Object> result =
+                registry != null ? action.execute(registry, parameters) : action.execute(parameters);
+
+        String prefix = text(parameters.get("resultPrefix")) != null ? text(parameters.get("resultPrefix")) : "msgraph";
+        for (Map.Entry<String, Object> entry : result.entrySet()) {
+            Object value = entry.getValue();
+            if (value instanceof GraphDownload download) {
+                String target = text(parameters.get("targetVariable")) != null
+                        ? text(parameters.get("targetVariable"))
+                        : prefix + "Content";
+                execution.setVariable(target, download.getFileValue());
+            } else if (value == null
+                    || value instanceof CharSequence
+                    || value instanceof Number
+                    || value instanceof Boolean) {
+                execution.setVariable(variableName(prefix, entry.getKey()), value);
+            }
+        }
+    }
+
+    private Object typedValue(DelegateExecution execution, String variable) {
+        TypedValue typed = execution.getVariableTyped(variable);
+        if (typed == null) {
+            throw new GraphException(
+                    action.id() + ": the variable '" + variable + "' does not exist in " + execution.getId());
+        }
+        return typed instanceof FileValue ? typed : typed.getValue();
+    }
+
+    private static String variableName(String prefix, String name) {
+        return prefix + name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
+    }
+
+    private static String text(Object value) {
+        return value == null || value.toString().isBlank() ? null : value.toString();
+    }
+}

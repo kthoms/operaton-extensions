@@ -1,0 +1,7 @@
+io.github.kthoms.operaton.connector.msgraph.connector.MailSendConnectorProvider
+io.github.kthoms.operaton.connector.msgraph.connector.DriveUploadConnectorProvider
+io.github.kthoms.operaton.connector.msgraph.connector.DriveDownloadConnectorProvider
+io.github.kthoms.operaton.connector.msgraph.connector.DriveListConnectorProvider
+io.github.kthoms.operaton.connector.msgraph.connector.TeamsPostMessageConnectorProvider
+io.github.kthoms.operaton.connector.msgraph.connector.PlannerCreateTaskConnectorProvider
+io.github.kthoms.operaton.connector.msgraph.connector.TodoCreateTaskConnectorProvider
