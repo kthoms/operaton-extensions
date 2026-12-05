@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/cloudevents/test">
+  <bpmn:message id="Msg_Placed" name="order_placed_message"/>
+  <bpmn:process id="starter" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="Start"><bpmn:outgoing>F1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:userTask id="Review" name="Review"><bpmn:incoming>F1</bpmn:incoming></bpmn:userTask>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="Review"/>
+  </bpmn:process>
+  <bpmn:process id="message-starter" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="MStart"><bpmn:outgoing>G1</bpmn:outgoing><bpmn:messageEventDefinition messageRef="Msg_Placed"/></bpmn:startEvent>
+    <bpmn:userTask id="MReview" name="Review"><bpmn:incoming>G1</bpmn:incoming></bpmn:userTask>
+    <bpmn:sequenceFlow id="G1" sourceRef="MStart" targetRef="MReview"/>
+  </bpmn:process>
+</bpmn:definitions>

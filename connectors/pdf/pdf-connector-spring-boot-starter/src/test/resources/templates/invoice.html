@@ -1,0 +1,15 @@
+<html>
+<head><title>Invoice {{number}}</title></head>
+<body>
+<h1>Invoice {{number}}</h1>
+<p>Customer: <strong>{{customer}}</strong></p>
+<table>
+<thead><tr><th>Item</th><th align="right">Amount</th></tr></thead>
+<tbody>
+{{#items}}<tr><td>{{name}}</td><td align="right">{{price}}</td></tr>
+{{/items}}
+</tbody>
+</table>
+<p>Total: {{total}}</p>
+</body>
+</html>

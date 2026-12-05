@@ -1,0 +1,28 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      google-workspace:
+        accounts:
+          hr:
+            # The key file is created by wiremock/generate-demo-key.sh for the fake Google of compose.yaml.
+            # In a real setup point it at the service account key of your project and drop the *-url overrides.
+            service-account-key-path: ${GOOGLE_SA_KEY_PATH:./demo-service-account.json}
+            # subject: hr-admin@example.com        # impersonate a user (domain-wide delegation), needed for gmail.send
+            sheets-base-url: ${GOOGLE_BASE_URL:http://localhost:8089}
+            drive-base-url: ${GOOGLE_BASE_URL:http://localhost:8089}
+            gmail-base-url: ${GOOGLE_BASE_URL:http://localhost:8089}
+            token-uri: ${GOOGLE_BASE_URL:http://localhost:8089}/token
+onboarding:
+  roster-sheet-id: ${ROSTER_SHEET_ID:1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms}
+  root-folder-id: ${ROOT_FOLDER_ID:0B7_RootFolderOfHr}

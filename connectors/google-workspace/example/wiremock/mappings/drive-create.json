@@ -1,0 +1,8 @@
+{
+  "request": { "method": "POST", "urlPath": "/drive/v3/files" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "id": "1FolderOnboardingAda", "name": "Onboarding", "webViewLink": "https://drive.google.com/drive/folders/1FolderOnboardingAda" }
+  }
+}

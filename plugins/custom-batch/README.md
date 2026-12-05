@@ -47,7 +47,22 @@ Spring Boot: the starter registers every handler bean through a `CustomBatchPlug
 </dependency>
 ```
 
-Shared engine or distribution: put the jar into the shared `lib/` folder next to the jar with your handlers, and register a subclass of the plugin that creates the handlers (`bpm-platform.xml` or `processes.xml` cannot inject a list of objects):
+Shared engine or distribution: put the jar into the shared `lib/` folder next to the jar with your handlers and register the plugin in `bpm-platform.xml`. The engine converts a plugin property only to `int`, `long`, `float` or `boolean` and otherwise passes the text on, so handler objects cannot be injected; instead `handlerClassesCsv` names the handler classes (comma-separated; each extends `AbstractCustomBatchJobHandler` and has a public constructor without arguments, loaded with the context class loader), and `historyTimeToLiveLines` sets `historyTimeToLive` (one `type=duration` per line):
+
+```xml
+<plugin>
+  <class>io.github.kthoms.operaton.plugin.custombatch.CustomBatchPlugin</class>
+  <properties>
+    <property name="handlerClassesCsv">com.acme.RecalculateTotalsHandler</property>
+    <property name="historyTimeToLiveLines">recalculate-totals=P30D</property>
+  </properties>
+</plugin>
+```
+The engine reads each `<property>` text as written, so it is not trimmed (`<property name="maxAttempts"> 5 </property>` fails with a number format error; the text setters below strip their own elements), and it resolves `${name}` against the JVM's system properties (an undefined name becomes the empty string); this was checked in the engine sources of 2.0, 2.1 and 2.2.
+
+With a shared engine the handler classes must be visible to the server's class loader: classes inside a process application (a WAR) are not, so put the handlers' jar into the server's `lib/`.
+
+A handler that needs constructor arguments (or other objects) is registered from code with a subclass of the plugin that creates the handlers:
 
 ```java
 public class InvoiceBatchPlugin extends CustomBatchPlugin {
@@ -154,7 +169,7 @@ Plugin (`CustomBatchPlugin`):
 | Property | Type | Default | Meaning |
 |---|---|---|---|
 | `handlers` | list of handlers | none | The handlers to register (constructor or `addHandler`) |
-| `historyTimeToLive` | map type to ISO 8601 duration | none | Adds entries to the engine's `batchOperationsForHistoryCleanup` |
+| `historyTimeToLive` (`historyTimeToLiveLines` in `bpm-platform.xml`) | map type to ISO 8601 duration | none | Adds entries to the engine's `batchOperationsForHistoryCleanup` |
 
 Spring Boot starter:
 

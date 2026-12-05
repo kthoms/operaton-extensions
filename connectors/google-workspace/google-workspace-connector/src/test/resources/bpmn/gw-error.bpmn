@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_gw-error" targetNamespace="http://operaton.org/extensions/google-workspace/test">
+  <bpmn:process id="gw-error" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="call" name="call">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">sheets.read</operaton:inputParameter>
+            <operaton:inputParameter name="spreadsheetId">${sheetId}</operaton:inputParameter>
+            <operaton:inputParameter name="range">A1</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrors">${raise}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>google-workspace</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="call"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="call" targetRef="end"/>
+    <bpmn:boundaryEvent id="notFound" attachedToRef="call">
+      <bpmn:errorEventDefinition errorRef="Error_nf"/>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="denied" attachedToRef="call">
+      <bpmn:errorEventDefinition errorRef="Error_pd"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="endNotFound"/>
+    <bpmn:endEvent id="endDenied"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="notFound" targetRef="endNotFound"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="denied" targetRef="endDenied"/>
+  </bpmn:process>
+  <bpmn:error id="Error_nf" name="not found" errorCode="GOOGLE_NOT_FOUND"/>
+  <bpmn:error id="Error_pd" name="denied" errorCode="GOOGLE_PERMISSION_DENIED"/>
+</bpmn:definitions>

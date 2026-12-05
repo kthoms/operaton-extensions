@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/cloudevents/test">
+  <bpmn:process id="locking" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="LS"><bpmn:outgoing>L1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:serviceTask id="Lock" operaton:class="io.github.kthoms.operaton.connector.cloudevents.inbound.HandlerFailureModesTest$LockingDelegate"><bpmn:incoming>L1</bpmn:incoming><bpmn:outgoing>L2</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:endEvent id="LE"><bpmn:incoming>L2</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="L1" sourceRef="LS" targetRef="Lock"/>
+    <bpmn:sequenceFlow id="L2" sourceRef="Lock" targetRef="LE"/>
+  </bpmn:process>
+  <bpmn:process id="transient" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="TS"><bpmn:outgoing>T1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:serviceTask id="Db" operaton:class="io.github.kthoms.operaton.connector.cloudevents.inbound.HandlerFailureModesTest$TransientDelegate"><bpmn:incoming>T1</bpmn:incoming><bpmn:outgoing>T2</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:endEvent id="TE"><bpmn:incoming>T2</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="T1" sourceRef="TS" targetRef="Db"/>
+    <bpmn:sequenceFlow id="T2" sourceRef="Db" targetRef="TE"/>
+  </bpmn:process>
+  <bpmn:process id="deployedtext" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="DS"><bpmn:outgoing>D1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:serviceTask id="Text" operaton:class="io.github.kthoms.operaton.connector.cloudevents.inbound.HandlerFailureModesTest$DeployedTextDelegate"><bpmn:incoming>D1</bpmn:incoming><bpmn:outgoing>D2</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:endEvent id="DE"><bpmn:incoming>D2</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="D1" sourceRef="DS" targetRef="Text"/>
+    <bpmn:sequenceFlow id="D2" sourceRef="Text" targetRef="DE"/>
+  </bpmn:process>
+</bpmn:definitions>

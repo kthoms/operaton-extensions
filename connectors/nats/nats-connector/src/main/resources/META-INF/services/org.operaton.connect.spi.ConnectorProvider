@@ -1,0 +1,2 @@
+io.github.kthoms.operaton.connector.nats.connector.NatsPublishConnectorProvider
+io.github.kthoms.operaton.connector.nats.connector.NatsRequestConnectorProvider

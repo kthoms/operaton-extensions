@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" id="fixture-rule-definitions" name="Fixture rule" namespace="test">
+  <decision id="fixture-rule" name="Fixture rule" operaton:historyTimeToLive="P1D" xmlns:operaton="http://operaton.org/schema/1.0/dmn">
+    <decisionTable id="table" hitPolicy="FIRST">
+      <input id="in" label="Amount"><inputExpression id="inExpr" typeRef="long"><text>amount</text></inputExpression></input>
+      <output id="out" label="Risk" name="risk" typeRef="string"/>
+      <rule id="low"><inputEntry id="lowIn"><text>&lt; 100</text></inputEntry><outputEntry id="lowOut"><text>"low"</text></outputEntry></rule>
+      <rule id="high"><inputEntry id="highIn"><text>-</text></inputEntry><outputEntry id="highOut"><text>"high"</text></outputEntry></rule>
+    </decisionTable>
+  </decision>
+</definitions>

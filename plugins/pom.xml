@@ -32,6 +32,7 @@
     <module>scenario-testing</module>
     <module>correlation-inbox</module>
     <module>grpc-external-tasks</module>
+    <module>history-archive-s3</module>
     <!-- extensions:end -->
   </modules>
 </project>

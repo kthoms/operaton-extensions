@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_gw-delegate-error" targetNamespace="http://operaton.org/extensions/google-workspace/test">
+  <bpmn:process id="gw-delegate-error" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="call" name="call" operaton:class="io.github.kthoms.operaton.connector.googleworkspace.delegate.GoogleWorkspaceDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+            <operaton:inputParameter name="operation">sheets.read</operaton:inputParameter>
+            <operaton:inputParameter name="spreadsheetId">${sheetId}</operaton:inputParameter>
+            <operaton:inputParameter name="range">A1</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrors">${raise}</operaton:inputParameter>
+            <operaton:inputParameter name="token">SECRET-FROM-VARIABLE</operaton:inputParameter>
+            <operaton:inputParameter name="unrelatedLocal">ignored</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="call"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="call" targetRef="end"/>
+    <bpmn:boundaryEvent id="notFound" attachedToRef="call">
+      <bpmn:errorEventDefinition errorRef="Error_nf"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="endNotFound"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="notFound" targetRef="endNotFound"/>
+  </bpmn:process>
+  <bpmn:error id="Error_nf" name="not found" errorCode="GOOGLE_NOT_FOUND"/>
+</bpmn:definitions>
