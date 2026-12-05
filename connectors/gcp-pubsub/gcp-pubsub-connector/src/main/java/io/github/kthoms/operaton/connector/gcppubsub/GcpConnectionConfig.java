@@ -24,11 +24,15 @@ public class GcpConnectionConfig {
     /** The shortest publish timeout the Pub/Sub client accepts. */
     public static final Duration MIN_PUBLISH_TIMEOUT = Duration.ofSeconds(10);
 
+    /** The default of {@link #getMaxQueuedMessagesPerKey()}. */
+    public static final int DEFAULT_MAX_QUEUED_MESSAGES_PER_KEY = 1000;
+
     private String projectId;
     private String emulatorHost;
     private String credentialsFile;
     private String endpoint;
     private Duration publishTimeout = Duration.ofSeconds(30);
+    private int maxQueuedMessagesPerKey = DEFAULT_MAX_QUEUED_MESSAGES_PER_KEY;
     private String trustStore;
     private String trustStorePassword;
     private String trustStoreType = "PKCS12";
@@ -93,6 +97,18 @@ public class GcpConnectionConfig {
 
     public void setPublishTimeout(Duration publishTimeout) {
         this.publishTimeout = publishTimeout;
+    }
+
+    /**
+     * How many messages of one ordering key may wait for the message in flight (they are published one at a time per
+     * key); a message that finds the queue full fails at once. Default {@value #DEFAULT_MAX_QUEUED_MESSAGES_PER_KEY}.
+     */
+    public int getMaxQueuedMessagesPerKey() {
+        return maxQueuedMessagesPerKey;
+    }
+
+    public void setMaxQueuedMessagesPerKey(int maxQueuedMessagesPerKey) {
+        this.maxQueuedMessagesPerKey = maxQueuedMessagesPerKey;
     }
 
     /**
@@ -183,6 +199,10 @@ public class GcpConnectionConfig {
         if (publishTimeout == null || publishTimeout.compareTo(MIN_PUBLISH_TIMEOUT) < 0) {
             throw new GcpPubSubException(where + "publish-timeout must be at least " + MIN_PUBLISH_TIMEOUT
                     + " (a limit of the Pub/Sub client), was " + publishTimeout);
+        }
+        if (maxQueuedMessagesPerKey < 1) {
+            throw new GcpPubSubException(
+                    where + "max-queued-messages-per-key must be at least 1, was " + maxQueuedMessagesPerKey);
         }
     }
 

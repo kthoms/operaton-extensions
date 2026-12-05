@@ -15,7 +15,15 @@ import com.google.pubsub.v1.TopicName;
 import io.github.kthoms.operaton.connector.gcppubsub.GcpConnection;
 import io.github.kthoms.operaton.connector.gcppubsub.GcpPubSubException;
 import io.github.kthoms.operaton.connector.gcppubsub.internal.Failures;
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -28,28 +36,107 @@ import org.slf4j.LoggerFactory;
 /**
  * Publishes messages to Pub/Sub, immediately or after the engine transaction committed.
  *
- * <p>Thread-safe: holds only the thread-safe failure handler; the publishers are those of the {@link GcpConnection}.
+ * <p>Thread-safe: holds only the thread-safe failure handler and the per-key queues; the publishers are those of the
+ * {@link GcpConnection}. One sender serves one connection registry: a second sender on the same connection would not
+ * share the per-key queues and so would not keep the order of an ordering key across the two.
  *
  * <p><b>Delivery semantics.</b> {@link #sendAfterCommit} registers the publish as a transaction listener on {@code
  * COMMITTED}: nothing is published when the transaction rolls back, and a message is only published for a state that
- * is durable in the engine database. The publish is handed to the client library without waiting (the listener runs while
- * the engine still holds its database connection and job thread); its outcome, at most {@code publish-timeout}
- * later, is reported to the {@link DeliveryFailureHandler} on a client thread, which must therefore not block. The commit and the publish are not atomic: if the JVM dies between
- * them, or Pub/Sub is unavailable beyond the publish timeout, the message is lost (reported to the {@link
- * DeliveryFailureHandler}); the client retries transient errors, so a message may also be delivered although the
- * call reported a timeout. Use an outbox table when that is not acceptable.
+ * is durable in the engine database. The publish is handed to the client library without waiting (the listener runs
+ * while the engine still holds its database connection and job thread); its outcome is reported to the {@link
+ * DeliveryFailureHandler} on a client thread, which must therefore not block. For a message without an ordering key
+ * the outcome arrives at most {@code publish-timeout} later; for a message with an ordering key it arrives after the
+ * outcomes of all messages ahead of it on the same key, so at most (messages ahead + 1) x {@code publish-timeout}
+ * later. The commit and the publish are not atomic: if the JVM dies between them, or Pub/Sub is unavailable beyond the
+ * publish timeout, the message is lost (reported to the {@link DeliveryFailureHandler}); the client retries transient
+ * errors, so a message may also be delivered although the call reported a timeout. Use an outbox table when that is
+ * not acceptable.
  *
- * <p><b>Ordering keys.</b> Messages with the same ordering key published through the same connection are delivered in
- * the order their publish calls return. When a publish with an ordering key fails, the client library pauses that key
- * so that later messages cannot overtake the failed one; this class resumes the key immediately after reporting the
- * failure, so the next message with that key is published again (the failed message is not retried and is reported to
- * the failure handler, see above).
+ * <p><b>Ordering keys.</b> Messages with the same ordering key published through the same connection are handed to
+ * Pub/Sub one at a time, in the order their publish calls were made: the next one is published when the previous one
+ * has completed (a publish with a key therefore costs one round trip per key at a time). The messages waiting for
+ * their turn are held here, at most {@code max-queued-messages-per-key} per key; a message that finds the queue full
+ * fails at once. When a publish with an ordering key fails, the client library pauses that key; this class resumes it
+ * right away, so the next message with that key is published normally. The failed message is not retried by this class
+ * and is reported with its own failure. That is a gap, not a guarantee: a failed {@link #sendNow} fails the engine job,
+ * and the engine's retry publishes the message again after the messages that went out behind it, so after a failure
+ * the order of that key may be broken and a message may arrive twice. The client's own queueing of messages behind a
+ * failed one is not used; a cancellation that still reaches this class (the client pausing the key just after the
+ * previous message completed) is resent once.
+ *
+ * <p><b>The failure handler delays its key.</b> The outcome of a message is reported (the handler runs) before the next
+ * message of the same key is handed to the client, on the thread that completed the publish. A slow handler therefore
+ * delays every later message of that key; a handler that waits for another publish of the same key from that thread
+ * waits for its own timeout. Hand slow work (an outbox write) to another thread. Draining a closed connection reports
+ * the waiting messages without stack traces and logs one summary line with one.
+ *
+ * <p>Not covered by a test: the resend of a cancellation that still reaches this class (the {@code Publisher} is final
+ * and the cancellation cannot be produced against the emulator); the branch is small and follows the code above.
+ *
+ * <p>When the connection is closed, a keyed publish that fails cannot resume its key (the client refuses once it shut
+ * down): every message still waiting for that key then fails with "connection closed before the message was sent".
  */
 public final class MessageSender {
 
     private static final Logger LOG = LoggerFactory.getLogger(MessageSender.class);
 
     private final DeliveryFailureHandler failureHandler;
+
+    /** An ordering key of a publisher. */
+    private record KeyOnPublisher(Publisher publisher, String orderingKey) {}
+
+    /** A message of a key waiting for its turn or in flight; {@code retried} marks the single resend. */
+    private record Pending(OutboundMessage message, CompletableFuture<String> result, boolean retried) {}
+
+    /**
+     * The messages of one ordering key on one publisher: at most one is handed to the client library at a time, the
+     * rest wait here in publish order. Guarded by its own monitor.
+     */
+    private static final class KeyQueue {
+        final ArrayDeque<Pending> waiting = new ArrayDeque<>();
+        final String description;
+        final int maxWaiting;
+        boolean busy;
+        boolean retired;
+        Throwable lastFailure;
+
+        KeyQueue(String description, int maxWaiting) {
+            this.description = description;
+            this.maxWaiting = maxWaiting;
+        }
+    }
+
+    private final ConcurrentMap<KeyOnPublisher, KeyQueue> queues = new ConcurrentHashMap<>();
+
+    /** A failure whose text is the reason (written by this class, never carrying the payload). */
+    private static final class Described extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        /** Without a stack trace: one of many identical failures that are reported together. */
+        final boolean quiet;
+
+        Described(String reason) {
+            super(reason);
+            this.quiet = false;
+        }
+
+        Described(String reason, Throwable cause) {
+            super(reason, cause);
+            this.quiet = false;
+        }
+
+        private Described(String reason, boolean quiet) {
+            super(reason, null, true, !quiet);
+            this.quiet = quiet;
+        }
+
+        static Described quiet(String reason) {
+            return new Described(reason, true);
+        }
+    }
+
+    /** A message handed to {@link #submit}: its outcome and a way to withdraw it while it still waits. */
+    private record Submission(CompletableFuture<String> result, Runnable withdraw) {}
 
     public MessageSender(DeliveryFailureHandler failureHandler) {
         this.failureHandler = Objects.requireNonNull(failureHandler, "failureHandler");
@@ -80,12 +167,73 @@ public final class MessageSender {
             // Runs before the command context closes its sessions, i.e. while the database connection and the job
             // thread are still held: never block here. The publish is handed to the client's own threads and its
             // outcome is reported to the failure handler when it arrives.
+            // report() logs whatever the handler throws and never lets the outcome vanish
+            sendAsync(connection, message).whenComplete((result, failure) -> {
+                if (failure != null) {
+                    report(connection, message, failure);
+                }
+            });
+        });
+    }
+
+    /**
+     * Publishes the message without waiting. The returned future completes with the result, or exceptionally with a
+     * {@link GcpDeliveryException} (never with the payload in its message).
+     */
+    public CompletableFuture<PublishResult> sendAsync(GcpConnection connection, OutboundMessage message) {
+        Objects.requireNonNull(connection, "connection");
+        Objects.requireNonNull(message, "message");
+        CompletableFuture<PublishResult> outcome = new CompletableFuture<>();
+        Publisher publisher;
+        try {
+            publisher = connection.publisher(connection.topic(message.topic()));
+        } catch (RuntimeException e) {
+            outcome.completeExceptionally(failure(connection, message, e, reasonOf(e)));
+            return outcome;
+        }
+        submit(connection, publisher, message).result().whenComplete((messageId, t) -> {
             try {
-                publishAsync(connection, message);
-            } catch (RuntimeException e) {
-                failureHandler.onFailure(message, failure(connection, message, e, Failures.reason(e)));
+                if (t == null) {
+                    LOG.debug("Published message {} to '{}'", messageId, message.topic());
+                    outcome.complete(new PublishResult(messageId));
+                } else {
+                    outcome.completeExceptionally(failure(connection, message, t, describe(t)));
+                }
+            } catch (Throwable e) {
+                // never leave the caller's future incomplete
+                outcome.completeExceptionally(e);
+                LOG.error(
+                        "Reporting the outcome of a message to topic '{}' (Google Cloud connection '{}') failed"
+                                + " unexpectedly",
+                        message.topic(),
+                        connection.name(),
+                        e);
             }
         });
+        return outcome;
+    }
+
+    /** Reports a failure to the handler; a handler that throws is logged and does not stop the sender. */
+    private void report(GcpConnection connection, OutboundMessage message, Throwable failure) {
+        GcpDeliveryException delivery = failure instanceof GcpDeliveryException d
+                ? d
+                : failure(connection, message, failure, describe(failure));
+        try {
+            failureHandler.onFailure(message, delivery);
+        } catch (Throwable e) {
+            // also an Error (a NoClassDefFoundError from the handler's classloader) or a sneakily thrown checked
+            // exception: the failure must not vanish, and the sender must go on with the next message of the key
+            LOG.error(
+                    "The delivery failure handler threw an exception for a message to topic '{}' (Google Cloud"
+                            + " connection '{}'); the delivery failure itself was: {}",
+                    message.topic(),
+                    connection.name(),
+                    delivery.getMessage(),
+                    e);
+            if (e instanceof VirtualMachineError vme) {
+                throw vme;
+            }
+        }
     }
 
     private static IllegalStateException noCommand(OutboundMessage message, Throwable cause) {
@@ -94,39 +242,218 @@ public final class MessageSender {
                 cause);
     }
 
-    private void publishAsync(GcpConnection connection, OutboundMessage message) {
-        publishAsync(connection, message, true);
+    /**
+     * Hands the message to the publisher. Messages with an ordering key are handed over one at a time per key and
+     * publisher: the client library cancels (with a bare {@code CancellationException}) every message queued behind a
+     * failed message of a key, and it never completes its shutdown wait for the batches it cancelled that way. With
+     * one message in flight per key nothing is queued inside the library, so every message reports its own outcome, in
+     * publish order.
+     */
+    private Submission submit(GcpConnection connection, Publisher publisher, OutboundMessage message) {
+        CompletableFuture<String> result = new CompletableFuture<>();
+        if (message.orderingKey() == null) {
+            run(publisher, null, null, new Pending(message, result, false));
+            return new Submission(result, () -> {});
+        }
+        KeyOnPublisher key = new KeyOnPublisher(publisher, message.orderingKey());
+        while (true) {
+            KeyQueue queue = queues.computeIfAbsent(
+                    key,
+                    k -> new KeyQueue(
+                            "topic '" + message.topic() + "' (Google Cloud connection '" + connection.name() + "')",
+                            connection.config().getMaxQueuedMessagesPerKey()));
+            boolean start;
+            synchronized (queue) {
+                if (queue.retired) {
+                    continue;
+                }
+                if (queue.busy) {
+                    if (queue.waiting.size() >= queue.maxWaiting) {
+                        result.completeExceptionally(new Described("the queue of its ordering key is full ("
+                                + queue.maxWaiting + " messages waiting, see max-queued-messages-per-key)"));
+                        return new Submission(result, () -> {});
+                    }
+                    queue.waiting.add(new Pending(message, result, false));
+                    start = false;
+                } else {
+                    queue.busy = true;
+                    start = true;
+                }
+            }
+            if (start) {
+                run(publisher, key, queue, new Pending(message, result, false));
+            }
+            return new Submission(result, () -> {
+                synchronized (queue) {
+                    queue.waiting.removeIf(pending -> pending.result() == result);
+                }
+            });
+        }
     }
 
-    private void publishAsync(GcpConnection connection, OutboundMessage message, boolean mayRetryCancelled) {
-        Publisher publisher = connection.publisher(connection.topic(message.topic()));
-        ApiFuture<String> future = publisher.publish(toPubsub(message));
-        ApiFutures.addCallback(
-                future,
-                new ApiFutureCallback<String>() {
-                    @Override
-                    public void onFailure(Throwable t) {
-                        resume(publisher, message);
-                        if (mayRetryCancelled && isCancelledBehindFailedMessage(message, t)) {
-                            // never sent: it was cancelled behind an earlier failed message of the same ordering key
-                            // whose pause was not yet lifted; the key is resumed now, so send it once more
-                            try {
-                                publishAsync(connection, message, false);
-                                return;
-                            } catch (RuntimeException e) {
-                                failureHandler.onFailure(message, failure(connection, message, e, Failures.reason(e)));
-                                return;
-                            }
-                        }
-                        failureHandler.onFailure(message, failure(connection, message, t, Failures.reason(t)));
-                    }
+    /** What the callback of one publish hands back to the loop in {@link #run}. */
+    private static final class Step {
+        boolean inline = true;
+        boolean completedInline;
+        Pending next;
+    }
 
-                    @Override
-                    public void onSuccess(String messageId) {
-                        LOG.debug("Published message {} to '{}'", messageId, message.topic());
-                    }
-                },
-                MoreExecutors.directExecutor());
+    /**
+     * Publishes {@code current} and, as each publish completes, the messages waiting behind it. A loop, not a
+     * recursion: a completion that arrives inside this call (a synchronous failure, an already completed future) is
+     * handed back through {@link Step} instead of calling {@code run} again, so the stack stays flat however many
+     * messages wait.
+     */
+    private void run(Publisher publisher, KeyOnPublisher key, KeyQueue queue, Pending first) {
+        Pending current = first;
+        while (current != null) {
+            Pending pending = current;
+            ApiFuture<String> future;
+            try {
+                future = publisher.publish(toPubsub(pending.message()));
+            } catch (RuntimeException e) {
+                // for example "Cannot publish on a shut-down publisher": nothing behind it can be sent either
+                // Assumption (google-cloud-pubsub 1.161.0): the only IllegalStateException of publish() is "Cannot
+                // publish on a shut-down publisher"; ordering is always enabled on our publishers
+                boolean closed = e instanceof IllegalStateException;
+                current = complete(
+                        key,
+                        queue,
+                        pending,
+                        null,
+                        closed ? new Described("connection closed before the message was sent", e) : e,
+                        closed);
+                continue;
+            }
+            Step step = new Step();
+            ApiFutures.addCallback(
+                    future,
+                    new ApiFutureCallback<String>() {
+                        @Override
+                        public void onFailure(Throwable t) {
+                            Pending next = failed(publisher, key, queue, pending, t);
+                            handBack(step, next, publisher, key, queue);
+                        }
+
+                        @Override
+                        public void onSuccess(String messageId) {
+                            if (key != null) {
+                                synchronized (queue) {
+                                    queue.lastFailure = null;
+                                }
+                            }
+                            handBack(
+                                    step, complete(key, queue, pending, messageId, null, false), publisher, key, queue);
+                        }
+                    },
+                    MoreExecutors.directExecutor());
+            synchronized (step) {
+                if (!step.completedInline) {
+                    step.inline = false;
+                    return;
+                }
+                current = step.next;
+            }
+        }
+    }
+
+    private void handBack(Step step, Pending next, Publisher publisher, KeyOnPublisher key, KeyQueue queue) {
+        synchronized (step) {
+            if (step.inline) {
+                step.completedInline = true;
+                step.next = next;
+                return;
+            }
+        }
+        if (next != null) {
+            run(publisher, key, queue, next);
+        }
+    }
+
+    /** The publish of {@code pending} failed: returns what is to be published next, if anything. */
+    private Pending failed(Publisher publisher, KeyOnPublisher key, KeyQueue queue, Pending pending, Throwable t) {
+        if (key == null) {
+            return complete(null, null, pending, null, t, false);
+        }
+        boolean closed = false;
+        try {
+            // the failure paused the key; lift it so that the next message can be published
+            publisher.resumePublish(key.orderingKey());
+        } catch (RuntimeException e) {
+            // the client refuses once it was shut down: the connection is closing, nothing can follow
+            closed = true;
+        }
+        Throwable reported = t;
+        if (t instanceof CancellationException) {
+            if (!pending.retried() && !closed) {
+                // never sent: the failure of the previous message paused the key just after that message completed;
+                // the key is resumed now, so send it once more
+                return new Pending(pending.message(), pending.result(), true);
+            }
+            Throwable known;
+            synchronized (queue) {
+                known = queue.lastFailure;
+            }
+            reported = new Described(
+                    known != null
+                            ? "not sent: an earlier message of the ordering key failed with " + Failures.reason(known)
+                            : "cancelled behind an earlier failed message of the ordering key (that failure was not"
+                                    + " seen)");
+        } else {
+            synchronized (queue) {
+                queue.lastFailure = t;
+            }
+        }
+        return complete(key, queue, pending, null, reported, closed);
+    }
+
+    /**
+     * Completes the result of {@code pending} and returns the message to publish next. When the publisher is closed,
+     * every waiting message of the key is failed instead.
+     */
+    private Pending complete(
+            KeyOnPublisher key,
+            KeyQueue queue,
+            Pending pending,
+            String messageId,
+            Throwable failure,
+            boolean publisherClosed) {
+        if (failure == null) {
+            pending.result().complete(messageId);
+        } else {
+            pending.result().completeExceptionally(failure);
+        }
+        if (key == null) {
+            return null;
+        }
+        List<Pending> drained = List.of();
+        Pending next = null;
+        synchronized (queue) {
+            if (publisherClosed) {
+                drained = new ArrayList<>(queue.waiting);
+                queue.waiting.clear();
+            } else {
+                next = queue.waiting.poll();
+            }
+            if (next == null) {
+                queue.busy = false;
+                queue.retired = true;
+                queues.remove(key, queue);
+            }
+        }
+        if (!drained.isEmpty()) {
+            LOG.error(
+                    "{} messages waiting for the ordering key on {} were NOT sent: the connection was closed before"
+                            + " they could be published",
+                    drained.size(),
+                    queue.description,
+                    // the one stack trace of this event: the failures below carry none
+                    new Described("connection closed before the message was sent"));
+            for (Pending lost : drained) {
+                lost.result().completeExceptionally(Described.quiet("connection closed before the message was sent"));
+            }
+        }
+        return next;
     }
 
     private static PubsubMessage toPubsub(OutboundMessage message) {
@@ -140,83 +467,69 @@ public final class MessageSender {
     }
 
     /**
-     * Publishes the message now and waits for the server. Not transactional: a rollback of the current engine
-     * transaction does not recall it.
+     * Publishes the message now and waits for the server, at most the publish timeout plus a margin (this includes the
+     * time a message with an ordering key waits behind earlier messages of the key). Not transactional: a rollback of
+     * the current engine transaction does not recall it. A message that times out while it still waits behind others
+     * is withdrawn and never published; once handed to the client it may still be delivered although the call
+     * reported a timeout.
      *
-     * @throws GcpDeliveryException when Pub/Sub rejects the message, cannot be reached within the publish timeout, or
-     *     the thread is interrupted
+     * @throws GcpDeliveryException when Pub/Sub rejects the message, cannot be reached within the publish timeout, the
+     *     queue of its ordering key is full, or the thread is interrupted
      */
     public PublishResult sendNow(GcpConnection connection, OutboundMessage message) {
         Objects.requireNonNull(connection, "connection");
+        return sendNow(
+                connection, message, connection.config().getPublishTimeout().plusSeconds(5));
+    }
+
+    /** As {@link #sendNow(GcpConnection, OutboundMessage)} with an explicit upper bound for the whole wait. */
+    public PublishResult sendNow(GcpConnection connection, OutboundMessage message, Duration maxWait) {
+        Objects.requireNonNull(connection, "connection");
         Objects.requireNonNull(message, "message");
+        Objects.requireNonNull(maxWait, "maxWait");
         TopicName topic = connection.topic(message.topic());
         Publisher publisher;
         try {
             publisher = connection.publisher(topic);
         } catch (RuntimeException e) {
-            // GcpPubSubException messages are written by this connector and never carry the payload
-            throw failure(
-                    connection,
-                    message,
-                    e,
-                    e instanceof GcpPubSubException ? String.valueOf(e.getMessage()) : Failures.reason(e));
+            throw failure(connection, message, e, reasonOf(e));
         }
-        long timeoutMillis = connection.config().getPublishTimeout().toMillis();
+        Submission submission = submit(connection, publisher, message);
         try {
-            return publishAndWait(publisher, message, timeoutMillis, true);
-        } catch (ExecutionException e) {
-            resume(publisher, message);
-            Throwable cause = e.getCause() != null ? e.getCause() : e;
-            throw failure(connection, message, cause, Failures.reason(cause));
-        } catch (TimeoutException e) {
-            resume(publisher, message);
-            throw failure(connection, message, e, "no answer within " + timeoutMillis + " ms");
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw failure(connection, message, e, "interrupted");
-        } catch (RuntimeException e) {
-            // for example "Cannot publish on a shut-down publisher" when the connection closes during the call
-            throw failure(connection, message, e, Failures.reason(e));
-        }
-    }
-
-    private static PublishResult publishAndWait(
-            Publisher publisher, OutboundMessage message, long timeoutMillis, boolean mayRetryCancelled)
-            throws ExecutionException, TimeoutException, InterruptedException {
-        try {
-            // the client enforces the publish timeout through its retry settings; the get() bound is a backstop
-            String messageId = publisher.publish(toPubsub(message)).get(timeoutMillis + 5_000, TimeUnit.MILLISECONDS);
+            String messageId = submission.result().get(maxWait.toMillis(), TimeUnit.MILLISECONDS);
             LOG.debug("Published message {} to '{}'", messageId, message.topic());
             return new PublishResult(messageId);
         } catch (ExecutionException e) {
-            if (mayRetryCancelled && isCancelledBehindFailedMessage(message, e.getCause())) {
-                // never sent, see publishAsync: lift the pause of the key and send it once more
-                resume(publisher, message);
-                return publishAndWait(publisher, message, timeoutMillis, false);
-            }
-            throw e;
+            Throwable cause = e.getCause() != null ? e.getCause() : e;
+            throw failure(connection, message, cause, describe(cause));
+        } catch (TimeoutException e) {
+            submission.withdraw().run();
+            throw failure(connection, message, e, "no answer within " + maxWait.toMillis() + " ms");
+        } catch (InterruptedException e) {
+            submission.withdraw().run();
+            Thread.currentThread().interrupt();
+            throw failure(connection, message, e, "interrupted");
         }
     }
 
-    /**
-     * Whether the failure is the client library cancelling a message of an ordering key because an earlier message of
-     * the key failed; such a message was not sent.
-     */
-    private static boolean isCancelledBehindFailedMessage(OutboundMessage message, Throwable failure) {
-        return message.orderingKey() != null && failure instanceof java.util.concurrent.CancellationException;
+    /** GcpPubSubException messages are written by this connector and never carry the payload. */
+    private static String reasonOf(RuntimeException e) {
+        return e instanceof GcpPubSubException ? String.valueOf(e.getMessage()) : Failures.reason(e);
     }
 
-    private static void resume(Publisher publisher, OutboundMessage message) {
-        if (message.orderingKey() != null) {
-            publisher.resumePublish(message.orderingKey());
-        }
+    private static String describe(Throwable failure) {
+        return failure instanceof Described ? failure.getMessage() : Failures.reason(failure);
     }
 
     private static GcpDeliveryException failure(
             GcpConnection connection, OutboundMessage message, Throwable cause, String reason) {
-        return new GcpDeliveryException(
+        GcpDeliveryException exception = new GcpDeliveryException(
                 "Publishing a message to topic '%s' via Google Cloud connection '%s' failed: %s"
                         .formatted(message.topic(), connection.name(), reason),
                 cause);
+        if (cause instanceof Described described && described.quiet) {
+            exception.setStackTrace(new StackTraceElement[0]);
+        }
+        return exception;
     }
 }

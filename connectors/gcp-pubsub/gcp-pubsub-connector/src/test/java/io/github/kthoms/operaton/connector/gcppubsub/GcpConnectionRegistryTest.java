@@ -67,6 +67,10 @@ class GcpConnectionRegistryTest {
         GcpConnectionConfig timeout = config();
         timeout.setPublishTimeout(Duration.ofSeconds(9));
         assertThatThrownBy(() -> registry(Map.of("a", timeout), null)).hasMessageContaining("publish-timeout");
+        GcpConnectionConfig queue = config();
+        queue.setMaxQueuedMessagesPerKey(0);
+        assertThatThrownBy(() -> registry(Map.of("a", queue), null))
+                .hasMessageContaining("max-queued-messages-per-key must be at least 1");
     }
 
     @Test
