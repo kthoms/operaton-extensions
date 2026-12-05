@@ -11,7 +11,6 @@ contributor picks one, opens an issue, and moves it to the tables above with the
 
 | Kind | Extension | Source / reuse |
 |---|---|---|
-| connector | `vector-store` (knowledge ingestion) | cibseven `KnowledgeIngestor` (Apache-2.0) |
 
 Not planned: Keycloak identity (exists as operaton/operaton-keycloak), REST/SOAP connectors
 (in Operaton core), anything whose source license forbids reuse is only reimplemented from the

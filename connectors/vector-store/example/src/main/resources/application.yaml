@@ -1,0 +1,52 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    filter:
+      create: All tasks
+    # the matches (a list of maps) are stored as JSON, readable in Cockpit and in expressions
+    default-serialization-format: application/json
+  extensions:
+    connector:
+      vector-store:
+        default-store: kb
+        embedding-models:
+          local:
+            # Ollama from compose.yaml, through its OpenAI-compatible API (no API key needed).
+            # For OpenAI: base-url https://api.openai.com/v1, model text-embedding-3-small,
+            # dimensions 768 (the store below needs the same size), api-key ${OPENAI_API_KEY}
+            provider: openai
+            base-url: ${EMBEDDING_BASE_URL:http://localhost:11434/v1}
+            model: ${EMBEDDING_MODEL:nomic-embed-text}
+            api-key: ${EMBEDDING_API_KEY:}
+            timeout: 60s
+        stores:
+          kb:
+            # pgvector in the postgres service of compose.yaml (its own table, next to the engine's tables)
+            type: pgvector
+            embedding-model: local
+            host: ${KB_DB_HOST:localhost}
+            port: ${KB_DB_PORT:5432}
+            database: operaton
+            user: operaton
+            password: operaton
+            table: kb_articles
+            # nomic-embed-text returns 768 numbers per text; the store needs the model's size
+            dimension: ${EMBEDDING_DIMENSIONS:768}
+example:
+  knowledge-base:
+    # Import the articles when the application starts. Off by default (the loader is opt-in so a shared
+    # deployment does not re-import on every start); this example turns it on. Safe to repeat: an article
+    # is written under stable chunk ids.
+    load-on-startup: true
+logging:
+  level:
+    io.github.kthoms.operaton.connector.vectorstore: debug
