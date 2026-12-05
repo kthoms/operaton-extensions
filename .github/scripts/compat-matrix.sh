@@ -39,7 +39,7 @@ while IFS= read -r ext; do
   IFS=',' read -r -a list <<<"$minors"
   for minor in "${list[@]}"; do
     minor="$(echo "$minor" | tr -d '[:space:]')"
-    if ! echo "$minor" | grep -Eq '^[0-9]+\.[0-9]+$'; then
+    if ! [[ "$minor" =~ ^[0-9]+\.[0-9]+$ ]]; then
       warn "$ext: compatibility entry '$minor' is not a minor version (x.y)"
       ERRORS=$((ERRORS + 1))
       continue
