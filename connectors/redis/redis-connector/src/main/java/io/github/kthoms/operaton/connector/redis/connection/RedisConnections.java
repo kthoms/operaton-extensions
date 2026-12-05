@@ -1,0 +1,94 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.redis.connection;
+
+import io.github.kthoms.operaton.connector.redis.delivery.DeliveryFailureHandler;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * The named connections of one engine. {@link #get(String)} resolves the connection of a BPMN task or subscription:
+ * by name, or, when no name is given, the default connection (the only one, or the one named by
+ * {@code defaultConnection}). Immutable map; the connections open lazily. Thread-safe.
+ */
+public final class RedisConnections implements AutoCloseable {
+
+    private final Map<String, RedisConnection> connections;
+    private final String defaultName;
+
+    /**
+     * @param configs the connection settings by logical name
+     * @param defaultName the connection used when none is named; may be {@code null} when there is exactly one
+     * @param failureHandler handles failed after-commit publishes and stream appends
+     * @throws IllegalArgumentException when there is no connection, the default is unknown or ambiguous
+     */
+    public RedisConnections(
+            Map<String, RedisConnectionConfig> configs, String defaultName, DeliveryFailureHandler failureHandler) {
+        Objects.requireNonNull(configs, "configs");
+        if (configs.isEmpty()) {
+            throw new IllegalArgumentException("Redis connector: at least one connection must be configured");
+        }
+        Map<String, RedisConnection> created = new LinkedHashMap<>();
+        configs.forEach((name, config) -> {
+            if (!name.equals(config.name())) {
+                throw new IllegalArgumentException("Redis connector: connection key '%s' differs from its name '%s'"
+                        .formatted(name, config.name()));
+            }
+            created.put(name, new RedisConnection(config, failureHandler));
+        });
+        if (defaultName != null && !defaultName.isBlank()) {
+            if (!created.containsKey(defaultName)) {
+                throw new IllegalArgumentException(
+                        "Redis connector: default connection '%s' is not configured; connections: %s"
+                                .formatted(defaultName, created.keySet()));
+            }
+            this.defaultName = defaultName;
+        } else if (created.size() == 1) {
+            this.defaultName = created.keySet().iterator().next();
+        } else {
+            this.defaultName = null;
+        }
+        this.connections = Map.copyOf(created);
+    }
+
+    /**
+     * The connection with this name, or the default connection for a {@code null} or blank name.
+     *
+     * @throws IllegalArgumentException when the name is unknown, or no name is given and there is no default
+     */
+    public RedisConnection get(String name) {
+        if (name == null || name.isBlank()) {
+            if (defaultName == null) {
+                throw new IllegalArgumentException(
+                        "Redis connector: several connections are configured %s: name one (parameter 'connection') or set the default connection"
+                                .formatted(names()));
+            }
+            return connections.get(defaultName);
+        }
+        RedisConnection connection = connections.get(name);
+        if (connection == null) {
+            throw new IllegalArgumentException(
+                    "Redis connector: unknown connection '%s'; configured: %s".formatted(name, names()));
+        }
+        return connection;
+    }
+
+    public List<String> names() {
+        return connections.keySet().stream().sorted().toList();
+    }
+
+    public Collection<RedisConnection> all() {
+        return connections.values();
+    }
+
+    /** Closes every connection. */
+    @Override
+    public void close() {
+        connections.values().forEach(RedisConnection::close);
+    }
+}

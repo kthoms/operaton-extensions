@@ -1,0 +1,17 @@
+Operaton Apache Camel connector
+
+Contains code ported from camunda-platform-7-camel (camunda-bpm-camel)
+  https://github.com/camunda-community-hub/camunda-platform-7-camel
+  License: Apache-2.0
+  Files: under camel-connector/src/main/java: OperatonBpmComponent, OperatonBpmEndpoint, OperatonBpmConstants,
+         CamelSender, CamelService, CamelServiceImpl, producer/ (StartProcessProducer, MessageProducer,
+         SignalProducer, Exchanges), externaltask/ (ExternalTaskConsumer, ExternalTaskProducer,
+         ExternalTaskOutcome, RetryPolicy, SetExternalTaskRetries, NoSuchExternalTaskException).
+         Adapted from org.camunda to org.operaton and from Camel 2/3 to Camel 4; the retry arithmetic, the
+         answer rules for external tasks follow the original, with these modifications: the exchange header names have
+         the prefix CamelOperatonBpm instead of CamundaBpm (Camel's header filters then drop them at transport
+         boundaries); a String reply of a route no longer raises a BPMN error (only a BpmnError exception or the
+         header CamelOperatonBpmErrorCode does); CamelSender sends only to allowed endpoint URI schemes; retries are
+         raised to at least 0; a task whose lock expired before its route could start is skipped.
+  Written new for this repository: OperatonBpmOperation, CamelSendDelegate, the Spring Boot starter, the example
+         and all tests.

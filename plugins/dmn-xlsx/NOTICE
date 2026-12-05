@@ -1,0 +1,15 @@
+Operaton DMN from Excel Plugin
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+This extension is a port of camunda-dmn-xlsx
+https://github.com/camunda-community-hub/camunda-dmn-xlsx
+Apache License 2.0, Copyright Camunda Services GmbH and contributors
+
+The converter was reimplemented on Apache POI (the original reads the workbook with docx4j) and
+the engine plugin was adapted to org.operaton. Ported files (original header kept, "Ported from"
+line added): XlsxConverter, TableLayout, FeelEntries, Grid (from XlsxConverter,
+XlsxWorksheetConverter, the input/output detection strategies, the cell content handlers and
+XlsxWorksheetContext), XlsxDeployer, XlsxDmnPlugin, SidecarSettings (from XlsxDeployer,
+XlsxDmnProcessEnginePlugin, XlsxDeploymentMetaData) and XlsxToDmnCli (from CommandLineConverter).

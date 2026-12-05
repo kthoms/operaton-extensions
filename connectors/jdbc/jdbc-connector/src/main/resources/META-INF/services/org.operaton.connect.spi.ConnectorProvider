@@ -1,0 +1,2 @@
+io.github.kthoms.operaton.connector.jdbc.connect.JdbcQueryConnectorProvider
+io.github.kthoms.operaton.connector.jdbc.connect.JdbcUpdateConnectorProvider

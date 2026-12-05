@@ -1,0 +1,8 @@
+kind: connector
+name: jms
+title: JMS connector
+description: Jakarta Messaging (JMS 3.x) for Operaton processes, independent of the broker: send to queues and topics after the engine transaction committed, request/reply over a temporary queue, and listeners that start processes or correlate messages and commit the JMS session only after the engine call succeeded.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

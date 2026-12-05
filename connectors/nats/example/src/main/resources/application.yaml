@@ -1,0 +1,41 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+app:
+  nats:
+    url: nats://localhost:4222
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      nats:
+        # the one server of this example; TLS and other client settings: an io.nats.client.Options bean (options-bean)
+        servers:
+          main:
+            urls: ${app.nats.url}
+        subscriptions:
+          # an order from the shop starts the order process; the durable consumer keeps the position while the engine is down
+          - name: shop-orders
+            stream: ORDERS
+            durable: order-intake
+            filter-subject: orders.received
+            action: start-process
+            process-definition-key: order-intake
+            business-key: "$.orderNumber"
+            variables:
+              orderNumber: "$.orderNumber"
+              customer: "$.customer"
+              total: "$.total"
+              streamSequence: "streamSequence"
+            concurrency: 2
+            max-attempts: 5
+            on-poison: dead-letter
+            # a stream (DEAD_LETTERS, created by JetStreamSetup) must store this subject
+            dead-letter-subject: dlq.orders

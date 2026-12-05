@@ -1,0 +1,149 @@
+# Ported from https://github.com/camunda-community-hub/camunda-platform-7-graphql (Apache-2.0)
+
+type Query {
+    "Process definitions; a page of at most maxResults (default and limit: plugin settings)."
+    processDefinitions(
+        key: String
+        nameLike: String
+        "Only the latest version of each key."
+        latest: Boolean
+        "true: only suspended, false: only active, omitted: both."
+        suspended: Boolean
+        tenantId: String
+        firstResult: Int
+        maxResults: Int
+    ): [ProcessDefinition!]!
+    processDefinition(id: ID!): ProcessDefinition
+
+    processInstances(
+        processInstanceId: String
+        processDefinitionKey: String
+        businessKey: String
+        "true: only suspended, false: only active, omitted: both."
+        suspended: Boolean
+        tenantId: String
+        firstResult: Int
+        maxResults: Int
+    ): [ProcessInstance!]!
+    processInstance(id: ID!): ProcessInstance
+
+    tasks(
+        assignee: String
+        "Only tasks without an assignee."
+        unassigned: Boolean
+        candidateUser: String
+        candidateGroup: String
+        name: String
+        "SQL LIKE pattern, for example %approve%."
+        nameLike: String
+        processInstanceId: String
+        processDefinitionKey: String
+        tenantId: String
+        firstResult: Int
+        maxResults: Int
+    ): [Task!]!
+    task(id: ID!): Task
+
+    incidents(
+        processInstanceId: String
+        processDefinitionId: String
+        incidentType: String
+        firstResult: Int
+        maxResults: Int
+    ): [Incident!]!
+
+    historicProcessInstances(
+        processInstanceId: String
+        processDefinitionKey: String
+        businessKey: String
+        startedBy: String
+        finished: Boolean
+        unfinished: Boolean
+        tenantId: String
+        firstResult: Int
+        maxResults: Int
+    ): [HistoricProcessInstance!]!
+    historicActivityInstances(
+        processInstanceId: String
+        activityType: String
+        taskAssignee: String
+        finished: Boolean
+        firstResult: Int
+        maxResults: Int
+    ): [HistoricActivityInstance!]!
+    historicTaskInstances(
+        processInstanceId: String
+        processDefinitionKey: String
+        assignee: String
+        finished: Boolean
+        firstResult: Int
+        maxResults: Int
+    ): [HistoricTaskInstance!]!
+    historicIncidents(
+        processInstanceId: String
+        processDefinitionKey: String
+        incidentType: String
+        firstResult: Int
+        maxResults: Int
+    ): [HistoricIncident!]!
+    historicVariables(
+        processInstanceId: String!
+        names: [String!]
+        firstResult: Int
+        maxResults: Int
+    ): [HistoricVariable!]!
+
+    users(
+        firstName: String
+        firstNameLike: String
+        lastName: String
+        memberOfGroup: String
+        firstResult: Int
+        maxResults: Int
+    ): [User!]!
+    user(id: ID!): User
+    groups(
+        name: String
+        nameLike: String
+        type: String
+        member: String
+        firstResult: Int
+        maxResults: Int
+    ): [Group!]!
+    group(id: ID!): Group
+}
+
+type Mutation {
+    "Starts an instance of the latest version of the process definition with the key."
+    startProcessInstance(
+        processDefinitionKey: String!
+        businessKey: String
+        variables: [VariableInput!]
+    ): ProcessInstance!
+
+    "Starts an instance through a message start event."
+    startProcessInstanceByMessage(
+        messageName: String!
+        businessKey: String
+        variables: [VariableInput!]
+    ): ProcessInstance!
+
+    "Correlates a message to exactly one waiting execution or start event; fails when none or several match."
+    correlateMessage(
+        messageName: String!
+        businessKey: String
+        processInstanceId: String
+        variables: [VariableInput!]
+    ): MessageCorrelationResult!
+
+    "Claims the task for userId; defaults to the authenticated user."
+    claimTask(taskId: ID!, userId: String): Task!
+
+    "Removes the assignee of the task."
+    unclaimTask(taskId: ID!): Task!
+
+    setAssignee(taskId: ID!, assignee: String!): Task!
+
+    "Completes the task. Returns the process instance, or null when it ended with this task."
+    completeTask(taskId: ID!, variables: [VariableInput!]): ProcessInstance
+}

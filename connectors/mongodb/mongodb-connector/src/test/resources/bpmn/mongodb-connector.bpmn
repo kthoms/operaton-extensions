@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_mongodb_connector" targetNamespace="http://operaton.org/extensions/mongodb/test">
+  <bpmn:process id="orders-crud" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="insertOrder"/>
+    <bpmn:serviceTask id="insertOrder" name="Insert order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>mongodb-insert</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="collection">orders</operaton:inputParameter>
+            <operaton:inputParameter name="document">{"customerId": {"$param": "customerId"}, "total": {"$param": "total"}, "status": "NEW", "items": {"$param": "items"}}</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:inputParameter name="total">${total}</operaton:inputParameter>
+            <operaton:inputParameter name="items">${items}</operaton:inputParameter>
+            <operaton:outputParameter name="orderId">${insertedId}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="insertOrder" targetRef="findOrder"/>
+    <bpmn:serviceTask id="findOrder" name="Find order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>mongodb-find</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="collection">orders</operaton:inputParameter>
+            <operaton:inputParameter name="filter">{"_id": {"$param": "id"}}</operaton:inputParameter>
+            <operaton:inputParameter name="id"><operaton:map><operaton:entry key="$oid">${orderId}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="resultFormat">SINGLE_DOCUMENT</operaton:inputParameter>
+            <operaton:outputParameter name="order">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="findOrder" targetRef="updateOrder"/>
+    <bpmn:serviceTask id="updateOrder" name="Ship order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>mongodb-update</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="collection">orders</operaton:inputParameter>
+            <operaton:inputParameter name="filter">{"_id": {"$param": "id"}}</operaton:inputParameter>
+            <operaton:inputParameter name="id"><operaton:map><operaton:entry key="$oid">${orderId}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="update">{"$set": {"status": "SHIPPED"}}</operaton:inputParameter>
+            <operaton:outputParameter name="modified">${modifiedCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="updateOrder" targetRef="countShipped"/>
+    <bpmn:serviceTask id="countShipped" name="Count shipped">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>mongodb-count</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="collection">orders</operaton:inputParameter>
+            <operaton:inputParameter name="filter">{"status": "SHIPPED"}</operaton:inputParameter>
+            <operaton:outputParameter name="shipped">${count}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="countShipped" targetRef="sumTotals"/>
+    <bpmn:serviceTask id="sumTotals" name="Sum totals">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>mongodb-aggregate</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="collection">orders</operaton:inputParameter>
+            <operaton:inputParameter name="pipeline">[{"$group": {"_id": "$customerId", "sum": {"$sum": "$total"}}}]</operaton:inputParameter>
+            <operaton:inputParameter name="resultFormat">SINGLE_DOCUMENT</operaton:inputParameter>
+            <operaton:inputParameter name="resultAs">json</operaton:inputParameter>
+            <operaton:outputParameter name="totals">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f6" sourceRef="sumTotals" targetRef="deleteOrder"/>
+    <bpmn:serviceTask id="deleteOrder" name="Delete order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>mongodb-delete</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="collection">orders</operaton:inputParameter>
+            <operaton:inputParameter name="filter">{"customerId": {"$param": "customerId"}}</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:inputParameter name="many">true</operaton:inputParameter>
+            <operaton:outputParameter name="deleted">${deletedCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f7" sourceRef="deleteOrder" targetRef="wait"/>
+    <bpmn:userTask id="wait" name="Wait"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="wait" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+
+  <bpmn:process id="order-lookup" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="lookupStart"/>
+    <bpmn:sequenceFlow id="l1" sourceRef="lookupStart" targetRef="lookup"/>
+    <bpmn:serviceTask id="lookup" name="Find order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>mongodb-find</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="collection">orders</operaton:inputParameter>
+            <operaton:inputParameter name="filter">{"_id": {"$param": "id"}}</operaton:inputParameter>
+            <operaton:inputParameter name="id">${orderId}</operaton:inputParameter>
+            <operaton:inputParameter name="resultFormat">SINGLE_DOCUMENT</operaton:inputParameter>
+            <operaton:inputParameter name="emptyResultErrorCode">NO_ORDER</operaton:inputParameter>
+            <operaton:outputParameter name="order">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="l2" sourceRef="lookup" targetRef="found"/>
+    <bpmn:userTask id="found" name="Order found"/>
+    <bpmn:sequenceFlow id="l3" sourceRef="found" targetRef="lookupEnd"/>
+    <bpmn:endEvent id="lookupEnd"/>
+    <bpmn:boundaryEvent id="noOrder" attachedToRef="lookup">
+      <bpmn:errorEventDefinition errorRef="noOrderError"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="l4" sourceRef="noOrder" targetRef="notFound"/>
+    <bpmn:userTask id="notFound" name="Order not found"/>
+    <bpmn:sequenceFlow id="l5" sourceRef="notFound" targetRef="notFoundEnd"/>
+    <bpmn:endEvent id="notFoundEnd"/>
+  </bpmn:process>
+  <bpmn:error id="noOrderError" errorCode="NO_ORDER"/>
+
+  <bpmn:process id="connector-injection" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="injStart"/>
+    <bpmn:sequenceFlow id="j1" sourceRef="injStart" targetRef="injCount"/>
+    <bpmn:serviceTask id="injCount" name="Count orders of a name">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>mongodb-count</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="collection">orders</operaton:inputParameter>
+            <operaton:inputParameter name="filter">{"name": "${name}"}</operaton:inputParameter>
+            <operaton:outputParameter name="total">${count}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="j2" sourceRef="injCount" targetRef="injWait"/>
+    <bpmn:userTask id="injWait" name="Wait"/>
+  </bpmn:process>
+
+  <bpmn:process id="connector-null-filter" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="nullStart"/>
+    <bpmn:sequenceFlow id="n1" sourceRef="nullStart" targetRef="nullCount"/>
+    <bpmn:serviceTask id="nullCount" name="Count with a filter variable">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>mongodb-count</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="collection">orders</operaton:inputParameter>
+            <operaton:inputParameter name="filter">${filterVar}</operaton:inputParameter>
+            <operaton:outputParameter name="total">${count}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="n2" sourceRef="nullCount" targetRef="nullEnd"/>
+    <bpmn:endEvent id="nullEnd"/>
+  </bpmn:process>
+</bpmn:definitions>

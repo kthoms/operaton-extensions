@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_inbound" targetNamespace="http://operaton.org/extensions/sftp/test">
+  <bpmn:message id="msgStart" name="file-arrived"/>
+  <bpmn:message id="msgUpdate" name="file-update"/>
+  <bpmn:process id="order-file" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start_order_file"/>
+    <bpmn:userTask id="review_order_file" name="review"/>
+    <bpmn:endEvent id="end_order_file"/>
+    <bpmn:sequenceFlow id="f1_order_file" sourceRef="start_order_file" targetRef="review_order_file"/>
+    <bpmn:sequenceFlow id="f2_order_file" sourceRef="review_order_file" targetRef="end_order_file"/>
+  </bpmn:process>
+  <bpmn:process id="order-message-start" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="mstart"><bpmn:messageEventDefinition messageRef="msgStart"/></bpmn:startEvent>
+    <bpmn:userTask id="review_order_message_start" name="review"/>
+    <bpmn:endEvent id="end_order_message_start"/>
+    <bpmn:sequenceFlow id="f1_order_message_start" sourceRef="mstart" targetRef="review_order_message_start"/>
+    <bpmn:sequenceFlow id="f2_order_message_start" sourceRef="review_order_message_start" targetRef="end_order_message_start"/>
+  </bpmn:process>
+  <bpmn:process id="order-waiting" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start_order_waiting"/>
+    <bpmn:intermediateCatchEvent id="wait_order_waiting"><bpmn:messageEventDefinition messageRef="msgUpdate"/></bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="end_order_waiting"/>
+    <bpmn:sequenceFlow id="f1_order_waiting" sourceRef="start_order_waiting" targetRef="wait_order_waiting"/>
+    <bpmn:sequenceFlow id="f2_order_waiting" sourceRef="wait_order_waiting" targetRef="end_order_waiting"/>
+  </bpmn:process>
+</bpmn:definitions>

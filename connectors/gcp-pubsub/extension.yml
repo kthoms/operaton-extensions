@@ -1,0 +1,8 @@
+kind: connector
+name: gcp-pubsub
+title: Google Cloud Pub/Sub connector
+description: Publish to Google Cloud Pub/Sub topics from BPMN after the engine transaction commits, and start processes or correlate messages from pull subscriptions.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

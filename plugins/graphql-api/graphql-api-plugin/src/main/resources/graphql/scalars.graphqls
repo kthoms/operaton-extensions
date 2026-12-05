@@ -1,0 +1,44 @@
+# Ported from https://github.com/camunda-community-hub/camunda-platform-7-graphql (Apache-2.0)
+
+"An instant in ISO-8601 format, for example 2026-03-01T10:15:30Z."
+scalar DateTime
+
+"A 64-bit integer."
+scalar Long
+
+"Value types of process and task variables."
+enum VariableValueType {
+    STRING
+    INTEGER
+    LONG
+    SHORT
+    DOUBLE
+    BOOLEAN
+    DATE
+    BYTES
+    OBJECT
+    JSON
+    XML
+    FILE
+    NULL
+}
+
+"A variable as stored by the engine; value is its string form (objects: the serialized value)."
+type Variable {
+    key: String!
+    value: String
+    valueType: VariableValueType!
+    "Only for OBJECT variables."
+    serializationDataFormat: String
+    "Only for OBJECT variables."
+    objectTypeName: String
+}
+
+"A variable to set. DATE values are ISO-8601 instants; OBJECT values are serialized in serializationDataFormat."
+input VariableInput {
+    key: String!
+    value: String
+    valueType: VariableValueType = STRING
+    serializationDataFormat: String
+    objectTypeName: String
+}

@@ -1,0 +1,13 @@
+Operaton GraphQL API Plugin
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+The GraphQL schema files (types, queries, mutations and the variable representation in
+graphql-api-plugin/src/main/resources/graphql/*.graphqls) are ported from
+camunda-platform-7-graphql
+https://github.com/camunda-community-hub/camunda-platform-7-graphql
+Apache License 2.0
+
+Ported files ("Ported from" line added): the *.graphqls schema files.
+The Java code is written for this repository and copies nothing from that project.

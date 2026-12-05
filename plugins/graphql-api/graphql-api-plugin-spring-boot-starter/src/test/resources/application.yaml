@@ -1,0 +1,10 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:graphql-starter;DB_CLOSE_DELAY=-1
+operaton:
+  bpm:
+    authorization:
+      enabled: true
+    # an in-memory test engine: do not start the job executor or the web apps
+    job-execution:
+      enabled: false

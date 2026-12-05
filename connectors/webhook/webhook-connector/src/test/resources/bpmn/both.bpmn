@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/webhook/test">
+  <bpmn:message id="Msg_Both" name="start_or_continue"/>
+  <!-- the same message name starts a process (message start event) and continues a waiting one (catch event) -->
+  <bpmn:process id="starts-on-both" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="BStart"><bpmn:outgoing>B1</bpmn:outgoing><bpmn:messageEventDefinition messageRef="Msg_Both"/></bpmn:startEvent>
+    <bpmn:userTask id="BReview" name="Review"><bpmn:incoming>B1</bpmn:incoming></bpmn:userTask>
+    <bpmn:sequenceFlow id="B1" sourceRef="BStart" targetRef="BReview"/>
+  </bpmn:process>
+  <bpmn:process id="waits-on-both" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="WS"><bpmn:outgoing>X1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:intermediateCatchEvent id="BothWait" name="Await"><bpmn:incoming>X1</bpmn:incoming><bpmn:outgoing>X2</bpmn:outgoing><bpmn:messageEventDefinition messageRef="Msg_Both"/></bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="BothAfter" name="After"><bpmn:incoming>X2</bpmn:incoming></bpmn:userTask>
+    <bpmn:sequenceFlow id="X1" sourceRef="WS" targetRef="BothWait"/>
+    <bpmn:sequenceFlow id="X2" sourceRef="BothWait" targetRef="BothAfter"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -1,0 +1,36 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      gcp-pubsub:
+        default-connection: pubsub
+        connections:
+          pubsub:
+            # the emulator from compose.yaml; for Google Cloud remove emulator-host and set project-id; the credentials
+            # are then taken from GOOGLE_APPLICATION_CREDENTIALS or the environment (or set credentials-file)
+            emulator-host: localhost:8085
+            project-id: demo
+        subscriptions:
+          # an order-placed message starts the order process
+          - name: orders
+            subscription: order-placed-engine
+            action: start-process
+            process-definition-key: order-process
+            business-key: "$.orderId"
+            variables:
+              orderId: "$.orderId"
+              amount: "$.amount"
+              customer: "$.customer"
+            # undecodable or unmappable messages are kept for inspection in the dead-letter topic; a message that fails
+            # in the engine is redelivered by Pub/Sub (retry policy of the subscription) until it succeeds
+            dead-letter-topic: order-placed-dlq

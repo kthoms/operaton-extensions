@@ -1,0 +1,40 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+  sql:
+    init:
+      mode: always
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      sftp:
+        default-server: partner
+        servers:
+          partner:
+            # the SFTP server of compose.yaml; its host key is the throwaway key in sftp/
+            host: localhost
+            port: 2222
+            username: partner
+            password: partner
+            host-key-fingerprint: SHA256:traxiSSHl22JfuG7P83Hc0PA1LxilWC4a2mbQH95LHk
+            max-download-bytes: 5242880
+        inbound:
+          orders:
+            server: partner
+            directory: /inbox
+            glob: "orders-*.csv"
+            poll-interval: PT10S
+            stable-polls: 2
+            completion: move
+            processed-directory: /archive
+            failed-directory: /rejected
+            process-definition-key: order-file-import
+            business-key-pattern: "(orders-.*)\\.csv"

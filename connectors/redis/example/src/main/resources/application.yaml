@@ -1,0 +1,32 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      redis:
+        connections:
+          main:
+            host: localhost
+            port: 6379
+        subscriptions:
+          # an entry in the "orders" stream starts the order process
+          - name: orders
+            stream: orders
+            action: start-process
+            process-definition-key: order-intake
+            business-key: "$.orderId"
+            variables:
+              orderId: "$.orderId"
+              customer: "$.customer"
+              amount: "$.amount"
+            on-poison: dead-letter
+            dead-letter-stream: orders.dlq

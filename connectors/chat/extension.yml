@@ -1,0 +1,8 @@
+kind: connector
+name: chat
+title: Chat Connector
+description: Sends messages from BPMN processes to Slack, Microsoft Teams, Mattermost and generic JSON webhooks.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

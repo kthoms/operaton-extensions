@@ -1,0 +1,6 @@
+io.github.kthoms.operaton.connector.sftp.connector.SftpPutConnectorProvider
+io.github.kthoms.operaton.connector.sftp.connector.SftpGetConnectorProvider
+io.github.kthoms.operaton.connector.sftp.connector.SftpListConnectorProvider
+io.github.kthoms.operaton.connector.sftp.connector.SftpMoveConnectorProvider
+io.github.kthoms.operaton.connector.sftp.connector.SftpDeleteConnectorProvider
+io.github.kthoms.operaton.connector.sftp.connector.SftpMkdirConnectorProvider

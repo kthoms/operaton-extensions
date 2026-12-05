@@ -1,0 +1,145 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.awssqssns;
+
+import io.github.kthoms.operaton.connector.awssqssns.outbound.DeliveryFailureHandler;
+import io.github.kthoms.operaton.connector.awssqssns.outbound.MessageSender;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.concurrent.ConcurrentHashMap;
+import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.context.Context;
+
+/**
+ * The named AWS connections of one process engine and the {@link MessageSender} that uses them. Validated when
+ * constructed; the SDK clients are created on first use of a connection and closed by {@link #close()}.
+ *
+ * <p>Thread-safe: the configuration is copied and never modified, connections are created atomically.
+ */
+public final class AwsConnectionRegistry implements AutoCloseable {
+
+    private final Map<String, AwsConnectionConfig> configs;
+    private final String defaultConnection;
+    private final MessageSender sender;
+    private final Map<String, AwsConnection> connections = new ConcurrentHashMap<>();
+    private volatile boolean closed;
+
+    /**
+     * @param configs the connections by name; at least one
+     * @param defaultConnection the connection used when a call names none; may be {@code null} when there is exactly
+     *     one connection
+     * @param failureHandler what happens when an after-commit send fails
+     * @throws AwsSqsSnsException for an invalid configuration
+     */
+    public AwsConnectionRegistry(
+            Map<String, AwsConnectionConfig> configs, String defaultConnection, DeliveryFailureHandler failureHandler) {
+        if (configs == null || configs.isEmpty()) {
+            throw new AwsSqsSnsException("No AWS connection configured: define at least one connection under"
+                    + " operaton.extensions.connector.aws-sqs-sns.connections");
+        }
+        configs.forEach((name, config) -> {
+            if (name == null || name.isBlank()) {
+                throw new AwsSqsSnsException("An AWS connection needs a non-blank name");
+            }
+            if (config == null) {
+                throw new AwsSqsSnsException("AWS connection '" + name + "' has no configuration");
+            }
+            config.validate(name);
+        });
+        if (defaultConnection != null && !defaultConnection.isBlank() && !configs.containsKey(defaultConnection)) {
+            throw new AwsSqsSnsException("The default AWS connection '" + defaultConnection
+                    + "' is not configured; configured: " + configs.keySet());
+        }
+        this.configs = new LinkedHashMap<>(configs);
+        this.defaultConnection = defaultConnection == null || defaultConnection.isBlank() ? null : defaultConnection;
+        this.sender = new MessageSender(Objects.requireNonNull(failureHandler, "failureHandler"));
+    }
+
+    /**
+     * The registry of the engine that executes the current command.
+     *
+     * @throws AwsSqsSnsException when called outside a command or when {@link AwsSqsSnsConnectorPlugin} is not
+     *     registered with the engine
+     */
+    public static AwsConnectionRegistry current() {
+        ProcessEngineConfigurationImpl configuration;
+        try {
+            configuration = Context.getProcessEngineConfiguration();
+        } catch (IllegalStateException e) {
+            throw new AwsSqsSnsException(
+                    "No AWS connection registry: the connector must run inside a process engine command", e);
+        }
+        if (configuration == null) {
+            throw new AwsSqsSnsException(
+                    "No AWS connection registry: the connector must run inside a process engine command");
+        }
+        AwsSqsSnsConnectorPlugin found = find(configuration.getProcessEnginePlugins());
+        if (found != null) {
+            return found.getRegistry();
+        }
+        throw new AwsSqsSnsException("AwsSqsSnsConnectorPlugin is not registered with process engine '"
+                + configuration.getProcessEngineName() + "': add it to the engine's processEnginePlugins");
+    }
+
+    /** Finds the plugin, also inside the composite plugin that Spring Boot wraps plugins in. */
+    private static AwsSqsSnsConnectorPlugin find(List<ProcessEnginePlugin> plugins) {
+        for (ProcessEnginePlugin plugin : plugins) {
+            if (plugin instanceof AwsSqsSnsConnectorPlugin found) {
+                return found;
+            }
+            if (plugin instanceof CompositeProcessEnginePlugin composite) {
+                AwsSqsSnsConnectorPlugin nested = find(composite.getPlugins());
+                if (nested != null) {
+                    return nested;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The connection with the given name, or the default connection when {@code name} is {@code null}.
+     *
+     * @throws AwsSqsSnsException for an unknown name, or when no default can be determined
+     */
+    public AwsConnection connection(String name) {
+        if (closed) {
+            throw new AwsSqsSnsException("The AWS connection registry is closed");
+        }
+        String resolved = name;
+        if (resolved == null || resolved.isBlank()) {
+            resolved = defaultConnection;
+            if (resolved == null && configs.size() == 1) {
+                resolved = configs.keySet().iterator().next();
+            }
+            if (resolved == null) {
+                throw new AwsSqsSnsException("No 'connection' given and no default connection configured;"
+                        + " configured connections: " + configs.keySet());
+            }
+        }
+        AwsConnectionConfig config = configs.get(resolved);
+        if (config == null) {
+            throw new AwsSqsSnsException(
+                    "Unknown AWS connection '" + resolved + "'; configured connections: " + configs.keySet());
+        }
+        return connections.computeIfAbsent(resolved, n -> new AwsConnection(n, config));
+    }
+
+    /** The sender for outbound messages, shared by all connections. */
+    public MessageSender sender() {
+        return sender;
+    }
+
+    @Override
+    public void close() {
+        closed = true;
+        connections.values().forEach(AwsConnection::close);
+        connections.clear();
+    }
+}
