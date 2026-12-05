@@ -1,0 +1,31 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    history-level: full
+    generic-properties:
+      properties:
+        # history cleanup runs at night; the archive sweep must have taken a claim long before its time to live ends
+        history-cleanup-batch-window-start-time: "01:00"
+        history-cleanup-batch-window-end-time: "05:00"
+  extensions:
+    plugin:
+      history-archive-s3:
+        bucket: claims-history
+        prefix: claims/                 # objects: claims/<processInstanceId>.json.gz
+        endpoint: http://localhost:4566 # LocalStack; remove for AWS S3 and set region and credentials the AWS way
+        region: us-east-1
+        access-key: test                # demo credentials; unset to use the AWS default credentials chain
+        secret-key: test
+        sweep-interval: PT15S           # demo value; in production minutes to hours, far below the history time to live
+        sweep-min-age: PT5S             # production: longer than the longest engine transaction
+        instances-per-job: 25
+        batch-history-time-to-live: P7D # the history of the archive batches themselves
