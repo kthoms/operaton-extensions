@@ -10,7 +10,9 @@ The sales team keeps the customer discount table in an Excel workbook; the order
 
 ## Process model
 
-`src/main/resources/bpmn/order-pricing.bpmn`: Order received, Determine discount (business rule task, decision `discount`), gateway Discount rule found?, end events Order priced with discount / Order priced at list price. Open it in bpmn.io or Cockpit for the picture. The decision table is `src/main/resources/dmn/discount.dmn.xlsx` (sheet `discount`: `tier`, `amount`, `discount`).
+![Order pricing](src/main/resources/bpmn/order-pricing.png)
+
+`src/main/resources/bpmn/order-pricing.bpmn`: Order received, Determine discount (business rule task, decision `discount`, result variable `discount`), gateway Discount rule found? (the variable `discount` is set: yes), end events Order priced with discount / Order priced at list price. Open it in bpmn.io or Cockpit. The decision table is `src/main/resources/dmn/discount.dmn.xlsx` (sheet `discount`: `tier`, `amount`, `discount`).
 
 ## Prerequisites
 

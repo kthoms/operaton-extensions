@@ -95,7 +95,12 @@ The plugin installs itself when the engine has been built, so it also wraps the 
 encrypted when the Spin plugin is present, and `EncryptedVariables.encrypted(...)` tags them only then.
 
 **Shared engine / distribution**: put the jar into the container's `lib/` and add the plugin class and its
-properties to the `process-engine` element of `bpm-platform.xml`.
+properties to the `process-engine` element of `bpm-platform.xml`. The engine converts a plugin property only
+to `int`, `long`, `float` or `boolean` and otherwise passes the text on, so the two collection settings have text
+properties there: `keysLines` (`keys`; one `keyId=value` per line, the value a Base64 key or `env:NAME`) and
+`variableNamesLines` (`variableNames`; one glob or `regex:` pattern per line, so a regular expression may contain
+commas). Blank lines and lines starting with `#` are ignored; a malformed text stops startup with a message that
+names the property and the line, never the value. A `keyProvider` object can only be set from code. The engine reads each `<property>` text as written, so it is not trimmed (`<property name="maxAttempts"> 5 </property>` fails with a number format error; the text setters below strip their own elements), and it resolves `${name}` against the JVM's system properties (an undefined name becomes the empty string); this was checked in the engine sources of 2.0, 2.1 and 2.2. Prefer `env:NAME` for the key values (and for `keyStorePassword`) over `${...}`: the secret then stays out of the XML file and the JVM's system properties (which are visible to every process that can list them).
 
 ## Usage
 

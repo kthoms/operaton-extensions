@@ -9,7 +9,11 @@ Order fulfilment with Camel routes around an Operaton process: JSON order files 
 - a route that **works an external task** (`from("operaton-bpm:poll-externalTasks?topic=ship-order...")`): its result completes the task, a `BpmnError` of the route raises the BPMN error `INVALID_ADDRESS` that sends the order to `bob` (route `ship-order`, `Task_ShipOrder`);
 - a file that is not a valid order moved to `.failed` with no process started.
 
-Process model: `src/main/resources/bpmn/order-fulfilment.bpmn` (start, check credit, approval gateway, approve order, approved gateway, ship order, correct address, four end events); open it in bpmn.io or Cockpit to see it.
+## Process model
+
+![Order fulfilment](src/main/resources/bpmn/order-fulfilment.png)
+
+`src/main/resources/bpmn/order-fulfilment.bpmn`: Order received, *Check credit* (boundary error *Customer blocked* ends in Credit refused), gateway *Approval needed?* (yes: user task *Approve order* for group `approvers`, then *Approved?*, no: Order rejected), *Ship order* (external task `ship-order`; boundary error *Invalid address* leads to the user task *Correct address* for group `support`, which returns to *Ship order*), Order shipped; three end events. Open it in bpmn.io or Cockpit.
 
 ## Prerequisites
 

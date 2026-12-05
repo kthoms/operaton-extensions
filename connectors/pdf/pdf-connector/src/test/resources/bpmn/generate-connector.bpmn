@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="generate-connector" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="task"/>
+    <serviceTask id="task" name="Render greeting">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">GENERATE</operaton:inputParameter>
+            <operaton:inputParameter name="template">&lt;h1&gt;Hello {{name}}&lt;/h1&gt;&lt;p&gt;Order {{order.id}} for {{order.total}}&lt;/p&gt;</operaton:inputParameter>
+            <operaton:inputParameter name="data">${data}</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">greeting.pdf</operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">greeting</operaton:inputParameter>
+            <operaton:outputParameter name="greetingBytes">${document}</operaton:outputParameter>
+            <operaton:outputParameter name="greetingPages">${pages}</operaton:outputParameter>
+            <operaton:outputParameter name="greetingSize">${size}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>pdf</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="task" targetRef="wait"/>
+    <userTask id="wait" name="Wait"/>
+    <sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

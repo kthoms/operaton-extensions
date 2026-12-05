@@ -22,6 +22,9 @@ public class S3StoreConfig {
     /** Default limit for {@code s3-get}: 10 MiB. */
     public static final long DEFAULT_MAX_DOWNLOAD_BYTES = 10L * 1024 * 1024;
 
+    /** The largest download limit that can be configured or passed to a call; downloads are held in a byte array. */
+    public static final long MAX_DOWNLOAD_BYTES_CEILING = Integer.MAX_VALUE - 16L;
+
     /** S3 does not allow presigned URLs that live longer than seven days. */
     public static final Duration MAX_PRESIGN_EXPIRY = Duration.ofDays(7);
 
@@ -165,8 +168,9 @@ public class S3StoreConfig {
         if (accessKey != null && profile != null) {
             throw new S3ConnectorException(where + "access-key and profile are mutually exclusive");
         }
-        if (maxDownloadBytes <= 0) {
-            throw new S3ConnectorException(where + "max-download-bytes must be positive, was " + maxDownloadBytes);
+        if (maxDownloadBytes <= 0 || maxDownloadBytes > MAX_DOWNLOAD_BYTES_CEILING) {
+            throw new S3ConnectorException(where + "max-download-bytes must be between 1 and "
+                    + MAX_DOWNLOAD_BYTES_CEILING + ", was " + maxDownloadBytes);
         }
         checkPositive(where, "presign-expiry", presignExpiry);
         if (presignExpiry.compareTo(MAX_PRESIGN_EXPIRY) > 0) {

@@ -11,7 +11,13 @@ An order fulfilment process tested with scenarios: stock is reserved, high-value
 
 ## Process model
 
-[`bpmn/order-fulfilment.bpmn`](src/main/resources/bpmn/order-fulfilment.bpmn): Order received, *Reserve stock* (Java delegate), *Review order* (user task for group `sales`, only above 1000), *Charge payment* (external task `charge-payment`), an event-based gateway *Shipment confirmed or 3 days passed?* with the message *Shipment confirmed* or the timer *No shipment in 3 days*, *Notify customer* (call activity of [`customer-notification`](src/main/resources/bpmn/customer-notification.bpmn)), and *Cancel order and release stock*. Open it in bpmn.io or Cockpit.
+![Order fulfilment](src/main/resources/bpmn/order-fulfilment.png)
+
+[`bpmn/order-fulfilment.bpmn`](src/main/resources/bpmn/order-fulfilment.bpmn): Order received, *Reserve stock* (Java delegate) and a gateway *Stock available?* (no: Order rejected), *Review order* (user task for group `sales`, only when the amount is above 1000; a declined order goes to *Cancel order and release stock*), *Charge payment* (external task `charge-payment`), an event-based gateway *Shipment confirmed or 3 days passed?* with the message *Shipment confirmed* (`shipment-confirmed`) or the timer *No shipment in 3 days* (`P3D`), *Notify customer* (call activity of `customer-notification`) and *Cancel order and release stock*. Open it in bpmn.io or Cockpit.
+
+![Customer notification](src/main/resources/bpmn/customer-notification.png)
+
+[`bpmn/customer-notification.bpmn`](src/main/resources/bpmn/customer-notification.bpmn), the called process: Notification requested, *Send confirmation email* (external task `send-confirmation-email`), Customer notified.
 
 ## Prerequisites
 

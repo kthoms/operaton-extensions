@@ -20,10 +20,13 @@ tests show how to test it in isolation with Mockito Helpers.
 
 ## Process model
 
-![Loan approval](docs/loan-approval.png)
+![Loan approval](src/main/resources/bpmn/loan-approval.png)
 
-`src/main/resources/bpmn/loan-approval.bpmn` calls `src/main/resources/bpmn/risk-assessment.bpmn`. Open
-them in bpmn.io or Cockpit.
+`src/main/resources/bpmn/loan-approval.bpmn`: Loan requested, *Check credit score* (delegate `creditScoreDelegate`; the boundary error *Credit record missing* leads to the user task *Check credit manually* for group `clerks`), call activity *Assess risk*, gateway *Risk class?* (low: *Approve loan*; medium: user task *Review application*, then *Approved?*; high: Loan declined), end events Loan approved / Loan rejected / Loan declined.
+
+![Risk assessment](src/main/resources/bpmn/risk-assessment.png)
+
+`src/main/resources/bpmn/risk-assessment.bpmn`, the called process: Assessment requested, *Classify risk* (delegate `riskClassifierDelegate`), Risk classified. Open them in bpmn.io or Cockpit.
 
 ## Prerequisites
 
