@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_ColdChain" targetNamespace="http://operaton.org/extensions/mqtt/example">
+  <bpmn:message id="Message_AlarmAcknowledged" name="alarm-acknowledged" />
+  <bpmn:process id="cold-chain-reading" name="Cold-chain reading" isExecutable="true" operaton:historyTimeToLive="30">
+    <bpmn:startEvent id="Start_ReadingReceived" name="Reading received from MQTT">
+      <bpmn:outgoing>Flow_Received</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:exclusiveGateway id="Gateway_AboveLimit" name="Above 8 °C?" default="Flow_WithinLimits">
+      <bpmn:incoming>Flow_Received</bpmn:incoming>
+      <bpmn:outgoing>Flow_AboveLimit</bpmn:outgoing>
+      <bpmn:outgoing>Flow_WithinLimits</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_PublishAlarm" name="Publish alarm">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="topic">coldchain/alerts</operaton:inputParameter>
+            <operaton:inputParameter name="qos">1</operaton:inputParameter>
+            <operaton:inputParameter name="body">
+              <operaton:map>
+                <operaton:entry key="readingId">${execution.processBusinessKey}</operaton:entry>
+                <operaton:entry key="sensor">${sensor}</operaton:entry>
+                <operaton:entry key="celsius">${celsius}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>mqtt-publish</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_AboveLimit</bpmn:incoming>
+      <bpmn:outgoing>Flow_AlarmPublished</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="Catch_AlarmAcknowledged" name="Alarm acknowledged">
+      <bpmn:incoming>Flow_AlarmPublished</bpmn:incoming>
+      <bpmn:outgoing>Flow_Acknowledged</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_Ack" messageRef="Message_AlarmAcknowledged" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="End_AlarmClosed" name="Alarm closed">
+      <bpmn:incoming>Flow_Acknowledged</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_WithinLimits" name="Reading within limits">
+      <bpmn:incoming>Flow_WithinLimits</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Received" sourceRef="Start_ReadingReceived" targetRef="Gateway_AboveLimit" />
+    <bpmn:sequenceFlow id="Flow_AboveLimit" name="above limit" sourceRef="Gateway_AboveLimit" targetRef="Task_PublishAlarm">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${celsius &gt; 8}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_WithinLimits" name="within limits" sourceRef="Gateway_AboveLimit" targetRef="End_WithinLimits" />
+    <bpmn:sequenceFlow id="Flow_AlarmPublished" sourceRef="Task_PublishAlarm" targetRef="Catch_AlarmAcknowledged" />
+    <bpmn:sequenceFlow id="Flow_Acknowledged" sourceRef="Catch_AlarmAcknowledged" targetRef="End_AlarmClosed" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_ColdChain">
+    <bpmndi:BPMNPlane id="BPMNPlane_ColdChain" bpmnElement="cold-chain-reading">
+      <bpmndi:BPMNShape id="Start_ReadingReceived_di" bpmnElement="Start_ReadingReceived">
+        <dc:Bounds x="152" y="122" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="129" y="165" width="83" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_AboveLimit_di" bpmnElement="Gateway_AboveLimit" isMarkerVisible="true">
+        <dc:Bounds x="245" y="115" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="238" y="85" width="64" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_PublishAlarm_di" bpmnElement="Task_PublishAlarm">
+        <dc:Bounds x="360" y="100" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Catch_AlarmAcknowledged_di" bpmnElement="Catch_AlarmAcknowledged">
+        <dc:Bounds x="522" y="122" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="503" y="165" width="74" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_AlarmClosed_di" bpmnElement="End_AlarmClosed">
+        <dc:Bounds x="622" y="122" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="607" y="165" width="66" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_WithinLimits_di" bpmnElement="End_WithinLimits">
+        <dc:Bounds x="252" y="252" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="231" y="295" width="78" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_Received_di" bpmnElement="Flow_Received">
+        <di:waypoint x="188" y="140" />
+        <di:waypoint x="245" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AboveLimit_di" bpmnElement="Flow_AboveLimit">
+        <di:waypoint x="295" y="140" />
+        <di:waypoint x="360" y="140" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="301" y="122" width="54" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_WithinLimits_di" bpmnElement="Flow_WithinLimits">
+        <di:waypoint x="270" y="165" />
+        <di:waypoint x="270" y="252" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="278" y="205" width="55" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AlarmPublished_di" bpmnElement="Flow_AlarmPublished">
+        <di:waypoint x="460" y="140" />
+        <di:waypoint x="522" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_Acknowledged_di" bpmnElement="Flow_Acknowledged">
+        <di:waypoint x="558" y="140" />
+        <di:waypoint x="622" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
