@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * Keeps idempotency keys in memory for their time to live. Fast and dependency-free, but private to one JVM and lost on
@@ -25,12 +26,14 @@ public final class InMemoryIdempotencyStore implements IdempotencyStore {
 
     private static final int PURGE_EVERY = 256;
 
-    private record Entry(String result, long expiresAtMillis) {}
+    /** {@code result} is {@code null} while the delivery is being processed; {@code token} identifies that claim. */
+    private record Entry(String result, long expiresAtMillis, String token) {}
 
     private final Map<String, Entry> entries = new ConcurrentHashMap<>();
     private final Clock clock;
     private final int maxEntries;
     private final AtomicInteger sincePurge = new AtomicInteger();
+    private final AtomicLong tokens = new AtomicLong();
 
     /** A store with the system clock and {@link #DEFAULT_MAX_ENTRIES}. */
     public InMemoryIdempotencyStore() {
@@ -61,7 +64,7 @@ public final class InMemoryIdempotencyStore implements IdempotencyStore {
             purgeExpired();
         }
         String id = compose(route, key);
-        Entry fresh = new Entry(null, now + processingTimeout.toMillis());
+        Entry fresh = new Entry(null, now + processingTimeout.toMillis(), Long.toString(tokens.incrementAndGet()));
         Entry[] existing = new Entry[1];
         entries.compute(id, (k, current) -> {
             if (current != null && current.expiresAtMillis() > now) {
@@ -82,17 +85,21 @@ public final class InMemoryIdempotencyStore implements IdempotencyStore {
                                 .formatted(maxEntries));
             }
         }
-        return IdempotencyClaim.won();
+        return IdempotencyClaim.won(fresh.token());
     }
 
     @Override
     public void complete(String route, String key, String result, Duration ttl) {
-        entries.put(compose(route, key), new Entry(result == null ? "" : result, clock.millis() + ttl.toMillis()));
+        entries.put(
+                compose(route, key), new Entry(result == null ? "" : result, clock.millis() + ttl.toMillis(), null));
     }
 
     @Override
-    public void release(String route, String key) {
-        entries.remove(compose(route, key));
+    public void release(String route, String key, String token) {
+        // only the unfinished claim this delivery owns: never a completed key, never another delivery's claim
+        entries.computeIfPresent(
+                compose(route, key),
+                (k, current) -> current.result() == null && current.token().equals(token) ? null : current);
     }
 
     /** Removes the expired entries; also done automatically every few hundred claims. */

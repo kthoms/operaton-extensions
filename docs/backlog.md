@@ -11,10 +11,6 @@ contributor picks one, opens an issue, and moves it to the tables above with the
 
 | Kind | Extension | Source / reuse |
 |---|---|---|
-| plugin | `history-archive-s3` | fresh |
-| connector | `msgraph` (Outlook, SharePoint, Teams), `google-workspace` (Sheets, Drive) | fresh |
-| connector | `pdf` (templated documents), `cloudevents` | fresh |
-| plugin | `grpc-external-tasks` | camunda-platform-7-grpc-external-task (Apache-2.0): port |
 
 Not planned: Keycloak identity (exists as operaton/operaton-keycloak), REST/SOAP connectors
 (in Operaton core), anything whose source license forbids reuse is only reimplemented from the

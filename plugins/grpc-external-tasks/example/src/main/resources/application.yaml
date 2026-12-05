@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    # every gRPC call runs as the user its token belongs to, so the engine's authorization decides what a worker
+    # may fetch and complete; the plugin refuses to start without it
+    # (operaton.extensions.plugin.grpc-external-tasks.allow-without-authorization)
+    authorization:
+      enabled: true
+  extensions:
+    plugin:
+      grpc-external-tasks:
+        # loopback and plaintext: fine here, the worker runs on the same machine. For a worker elsewhere set
+        # tls.key-store (and tls.client-auth for mutual TLS), see the README
+        host: 127.0.0.1
+        port: 9090
+        # throwaway token of the engine user "worker" (see WorkerSeed); real tokens come from a secret store
+        bearer-tokens:
+          worker: warehouse-worker-token-do-not-use-in-production

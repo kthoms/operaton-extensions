@@ -109,6 +109,23 @@ Invalid values (unknown category, bad topic name, ...) stop startup.
 | `include-variable-values` | `false` | Include variable values in `variable-instance` events. |
 | `producer.*` | | Kafka producer properties, passed through. Defaults: `acks=all`, `enable.idempotence=true`, String serializers (not overridable). |
 
+**`bpm-platform.xml`**: the engine converts a plugin property only to `int`, `long`, `float` or `boolean` and
+otherwise passes the XML text to a single setter, so the list, map and enum settings have text setters with their
+own names. Everything else (`bootstrapServers`, `topic`, `topicPrefix`, `cloudEventsSource`, `sendTimeoutMillis`,
+`keepDatabaseHandler`, `includeVariableValues`) is set by its plain name.
+
+| `bpm-platform.xml` property | Same as | Text form |
+|---|---|---|
+| `producerPropertiesLines` | `producerProperties` | one `key=value` per line (values may contain `,` and `;`); blank lines and `#` lines are ignored |
+| `topicMappingLines` | `topicMapping` | one `key=value` per line |
+| `eventTypesCsv` | `eventTypes` | comma-separated |
+| `formatName` | `format` | `json` or `cloudevents` |
+| `failurePolicyName` | `failurePolicy` | `fail` or `log-and-count` |
+| `sendModeName` | `sendMode` | `async` or `sync` |
+
+A malformed text stops startup with a message that names the property and the line, never the value. The engine reads each `<property>` text as written, so it is not trimmed (`<property name="maxAttempts"> 5 </property>` fails with a number format error; the text setters below strip their own elements), and it resolves `${name}` against the JVM's system properties (an undefined name becomes the empty string); this was checked in the engine sources of 2.0, 2.1 and 2.2.
+The supplied producer (`setProducer`) is an object and can only be set from code.
+
 Plugin API extras: `setProducer(Producer<String,String>)` supplies your own producer (never closed by the
 plugin), `getHandler()` exposes `getPublishedCount()`, `getFailedCount()`, `getDiscardedCount()` (events of rolled-back transactions).
 

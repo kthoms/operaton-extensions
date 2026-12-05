@@ -1,0 +1,8 @@
+kind: connector
+name: google-workspace
+title: Google Workspace connector
+description: Reads and writes Google Sheets, manages Google Drive files and sends Gmail from BPMN service tasks, with a service account.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

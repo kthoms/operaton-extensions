@@ -27,7 +27,7 @@
   <properties>
     <!-- Kafka client version the artifact is built and tested with (the one managed by the Spring Boot line used by the starter and the example) -->
     <kafka-clients.version>4.4.0</kafka-clients.version>
-    <jackson.version>2.22.1</jackson.version>
+    <jackson.version>2.23.0</jackson.version>
   </properties>
 
   <dependencyManagement>

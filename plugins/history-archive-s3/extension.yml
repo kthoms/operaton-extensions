@@ -1,0 +1,8 @@
+kind: plugin
+name: history-archive-s3
+title: History Archive S3 Plugin
+description: Archives the history of finished process instances as JSON documents on S3-compatible storage, so the engine database can be cleaned while the history stays retrievable.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.0
+status: incubating

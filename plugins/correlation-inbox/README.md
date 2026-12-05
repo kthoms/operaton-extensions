@@ -61,18 +61,20 @@ Spring Boot: the starter registers the plugin from properties and exposes a `Cor
 </dependency>
 ```
 
-Shared engine or distribution: put the jar into the shared `lib/` folder and register a subclass of the plugin that applies your settings in its constructor (the plugin properties of `bpm-platform.xml` are strings only, the settings are `Duration`s):
+Shared engine or distribution: put the jar into the shared `lib/` folder and register the plugin in `bpm-platform.xml`. The engine converts a plugin property only to `int`, `long`, `float` or `boolean` and otherwise passes the text on, and the `Duration`, `double` and `Boolean` setters cannot be reached that way, so each has a counterpart with its own name. The engine reads each `<property>` text as written, so it is not trimmed (`<property name="maxAttempts"> 5 </property>` fails with a number format error; the text setters below strip their own elements), and it resolves `${name}` against the JVM's system properties (an undefined name becomes the empty string); this was checked in the engine sources of 2.0, 2.1 and 2.2.
 
-```java
-public class OrderInboxPlugin extends CorrelationInboxPlugin {
-    public OrderInboxPlugin() {
-        setMaxAttempts(20);
-    }
-}
-```
 
 ```xml
-<plugin><class>com.acme.OrderInboxPlugin</class></plugin>
+<plugin>
+  <class>io.github.kthoms.operaton.plugin.correlationinbox.CorrelationInboxPlugin</class>
+  <properties>
+    <property name="maxAttempts">20</property>
+    <property name="initialDelayMillis">5000</property>
+    <property name="backoffMultiplierText">1.5</property>
+    <property name="maxDelayMillis">1800000</property>
+    <property name="defaultTtlMillis">172800000</property>
+  </properties>
+</plugin>
 ```
 
 The table: the plugin creates `OPR_CORRELATION_INBOX` (with the engine's `databaseTablePrefix` in front) in its `postInit`, i.e. before the engine and its job executor start, if the engine itself creates its schema (`databaseSchemaUpdate` is not `false`) or `createTable` is `true`. If the table is missing and creation is off, an existing table lacks a column, or (with creation off) the unique index on `MESSAGE_ID_` is missing, the engine refuses to start with the table name in the message. With creation on, the index statements (`IF NOT EXISTS`) run at every start, so a table left behind by an interrupted first start or created without the index is completed. The engine's schema scripts cannot be extended by a plugin; the plugin therefore runs its own DDL (`CREATE TABLE IF NOT EXISTS`) through the engine's data source. The DDL, for creating the table by hand (DBA-managed schemas):
@@ -162,13 +164,13 @@ Plugin (`CorrelationInboxPlugin` setters):
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
-| `initialDelay` | `Duration` | `PT10S` | Delay after the first attempt without a match |
-| `backoffMultiplier` | double | `2.0` | Factor between two delays, at least 1 |
-| `maxDelay` | `Duration` | `PT1H` | Upper bound of the delay |
+| `initialDelay` (`initialDelayMillis` in `bpm-platform.xml`) | `Duration` | `PT10S` | Delay after the first attempt without a match |
+| `backoffMultiplier` (`backoffMultiplierText`) | double | `2.0` | Factor between two delays, at least 1 |
+| `maxDelay` (`maxDelayMillis`) | `Duration` | `PT1H` | Upper bound of the delay |
 | `maxAttempts` | int | `10` | Attempts without a match until an entry is `DEAD` (`MAX_ATTEMPTS`) |
-| `defaultTtl` | `Duration` | none | Time to live of requests without their own; none means tried until `maxAttempts` |
+| `defaultTtl` (`defaultTtlMillis`) | `Duration` | none | Time to live of requests without their own; none means tried until `maxAttempts` |
 | `jobRetries` | int | `3` | Retries of a delivery job for failures other than "no match" |
-| `createTable` | `Boolean` | follow the engine | Create the table if missing; default creates unless `databaseSchemaUpdate` is `false` |
+| `createTable` (`createTableEnabled`) | `Boolean` | follow the engine | Create the table if missing; default creates unless `databaseSchemaUpdate` is `false` |
 
 Invalid values (non-positive durations, `maxAttempts < 1`, `maxDelay < initialDelay`, multiplier below 1) refuse to start the engine.
 

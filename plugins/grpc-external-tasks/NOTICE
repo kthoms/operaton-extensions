@@ -1,0 +1,50 @@
+Operaton gRPC External Tasks Plugin
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+Ported from
+===========
+
+camunda-platform-7-grpc-external-task
+https://github.com/camunda-community-hub/camunda-platform-7-grpc-external-task
+Apache License 2.0, commit 5577280aa7332f27b6f6a018368ecfc6d3f8dabb
+
+The NOTICE file of that project, reproduced as Apache License 2.0 section 4(d) requires:
+
+    Camunda
+    Copyright 2019-2022 Camunda Services GmbH
+
+Ported files (the original header, or for the .proto the standard Camunda Apache header, and a "Ported from"
+line with the changes are in each):
+
+- grpc-external-tasks-plugin/src/main/proto/operaton_external_task.proto
+  from core/src/main/proto/externalTask.proto: the service and message set, renamed (package, service,
+  messages), with a batch fetch (max_tasks, a response that carries a list of tasks), empty status
+  responses and GetBinaryVariable by execution id. The wire contract of the original is not kept.
+- grpc-external-tasks-plugin/src/main/java/.../internal/WireValues.java
+  from core/src/main/java/org/camunda/bpm/grpc/core/VariableUtils.java: the packing of variable values
+  into google.protobuf.Any wrappers, without engine types, with UTC dates, a nesting limit and error messages
+  that never contain a value.
+- grpc-external-tasks-plugin/src/main/java/.../internal/VariableConverter.java
+  from VariableUtils.java (fromTypedValue) and starter/src/main/java/org/camunda/bpm/spring/boot/starter/grpc/
+  externaltask/ExternalTaskServiceGrpc.java (fromTypedValueFields, toTypedValue): the conversion between engine
+  typed values and the messages, with checked number conversion, allowed object classes only, REST-style type
+  names and errors that never contain a value.
+
+Reimplemented (no code taken)
+=============================
+
+The original is a Spring Boot starter on a third-party gRPC starter (lognet) and Lombok; its server answers
+a waiting request with a reduced task, handles one task per request, ignores the variables of a BPMN error
+and has no authentication, TLS or limits. The server (plugin, dispatcher for long polling, authentication,
+service, status mapping), the Java client and the Spring Boot starter in this extension are written for this
+repository on the same idea (external tasks over a bidirectional gRPC stream) and on the Operaton API. No
+other source file of the original was copied or translated.
+
+Dependencies (not copied, used as libraries)
+============================================
+
+- grpc-java (io.grpc:grpc-api, grpc-stub, grpc-protobuf, grpc-netty-shaded, grpc-inprocess for tests),
+  Apache License 2.0
+- protobuf-java (com.google.protobuf), BSD-3-Clause

@@ -52,7 +52,12 @@ class WebhookHttpServerTest {
                         .build())
                 .build();
         WebhookHandler handler = new WebhookHandler(
-                runtime, List.of(route), new InMemoryIdempotencyStore(), Duration.ofMinutes(1), Clock.systemUTC());
+                runtime,
+                engine.getProcessEngine().getRepositoryService(),
+                List.of(route),
+                new InMemoryIdempotencyStore(),
+                Duration.ofMinutes(1),
+                Clock.systemUTC());
         server = WebhookHttpServer.builder(handler).port(0).build();
         server.start();
     }
