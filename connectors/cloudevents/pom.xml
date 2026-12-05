@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.extensions</groupId>
+    <artifactId>operaton-extensions-parent</artifactId>
+    <version>1-SNAPSHOT</version>
+    <relativePath>../../parent/pom.xml</relativePath>
+  </parent>
+
+  <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
+  <groupId>io.github.kthoms.operaton.connector.cloudevents</groupId>
+  <artifactId>cloudevents-connector-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>Operaton CloudEvents connector</name>
+  <description>Emits CloudEvents 1.0 over HTTP (binary or structured mode) from BPMN after the engine transaction commits, and starts processes or correlates messages from CloudEvents received over HTTP, matched by event type and subject, with idempotency on the event id.</description>
+
+  <modules>
+    <module>cloudevents-connector</module>
+    <module>cloudevents-connector-spring-boot-starter</module>
+    <module>example</module>
+  </modules>
+
+  <properties>
+    <jackson.version>2.22.1</jackson.version>
+    <cloudevents.version>5.1.0</cloudevents.version>
+    <wiremock.version>3.13.2</wiremock.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- One version for every Jackson 2 module: the engine's FEEL implementation brings
+           jackson-module-scala, which refuses to load next to a newer jackson-databind.
+           Governs the connector module; the starter and the example import Spring Boot's
+           dependencies first, so Spring Boot's (equally aligned) Jackson line wins there -->
+      <dependency>
+        <groupId>com.fasterxml.jackson</groupId>
+        <artifactId>jackson-bom</artifactId>
+        <version>${jackson.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-deploy-plugin</artifactId>
+        <inherited>false</inherited>
+        <configuration>
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

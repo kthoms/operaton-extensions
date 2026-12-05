@@ -82,6 +82,14 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
         this.uris = uris == null ? List.of() : List.copyOf(uris);
     }
 
+    /**
+     * {@link #setUris} for {@code bpm-platform.xml}, which can only pass text: a comma-separated list. The engine
+     * converts only int, long, float and boolean properties.
+     */
+    public void setUrisCsv(String csv) {
+        setUris(PropertyText.csv("urisCsv", csv));
+    }
+
     /** User name for basic authentication; needs {@link #setPassword(String)}. */
     public void setUsername(String username) {
         this.username = username;
@@ -160,6 +168,16 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
         this.numberOfShards = numberOfShards;
     }
 
+    /** {@link #setNumberOfShards} for {@code bpm-platform.xml}; leave the property out for the cluster's default. */
+    public void setNumberOfShardsCount(int numberOfShards) {
+        setNumberOfShards(numberOfShards);
+    }
+
+    /** {@link #setNumberOfReplicas} for {@code bpm-platform.xml}; leave the property out for the cluster's default. */
+    public void setNumberOfReplicasCount(int numberOfReplicas) {
+        setNumberOfReplicas(numberOfReplicas);
+    }
+
     /** Replicas of new indices; unset: the cluster's default. */
     public void setNumberOfReplicas(Integer numberOfReplicas) {
         this.numberOfReplicas = numberOfReplicas;
@@ -177,6 +195,21 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
      */
     public void setEventTypes(Collection<String> eventTypes) {
         this.eventTypes = eventTypes == null ? Set.of() : List.copyOf(eventTypes);
+    }
+
+    /** {@link #setEventTypes} for {@code bpm-platform.xml}: a comma-separated list. */
+    public void setEventTypesCsv(String csv) {
+        setEventTypes(PropertyText.csv("eventTypesCsv", csv));
+    }
+
+    /** {@link #setFailurePolicy} for {@code bpm-platform.xml}: {@code fail} or {@code log-and-count}. */
+    public void setFailurePolicyName(String name) {
+        setFailurePolicy(PropertyText.enumValue("failurePolicyName", FailurePolicy.class, name));
+    }
+
+    /** {@link #setSendMode} for {@code bpm-platform.xml}: {@code async} or {@code sync}. */
+    public void setSendModeName(String name) {
+        setSendMode(PropertyText.enumValue("sendModeName", SendMode.class, name));
     }
 
     /** Reaction to documents that cannot be written, default {@link FailurePolicy#FAIL}. */

@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/cloudevents/test">
+  <!-- every CloudEvents parameter comes from a process variable of the same name; an unset variable is null = default -->
+  <bpmn:process id="emit-delegate" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="S1"><bpmn:outgoing>A1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:serviceTask id="Emit" operaton:delegateExpression="${cloudevents}">
+      <bpmn:extensionElements><operaton:inputOutput>
+        <operaton:inputParameter name="target">${execution.getVariable('target')}</operaton:inputParameter>
+        <operaton:inputParameter name="type">${execution.getVariable('type')}</operaton:inputParameter>
+        <operaton:inputParameter name="source">${execution.getVariable('source')}</operaton:inputParameter>
+        <operaton:inputParameter name="id">${execution.getVariable('id')}</operaton:inputParameter>
+        <operaton:inputParameter name="subject">${execution.getVariable('subject')}</operaton:inputParameter>
+        <operaton:inputParameter name="time">${execution.getVariable('time')}</operaton:inputParameter>
+        <operaton:inputParameter name="data">${execution.getVariable('data')}</operaton:inputParameter>
+        <operaton:inputParameter name="dataContentType">${execution.getVariable('dataContentType')}</operaton:inputParameter>
+        <operaton:inputParameter name="dataSchema">${execution.getVariable('dataSchema')}</operaton:inputParameter>
+        <operaton:inputParameter name="extensions">${execution.getVariable('extensions')}</operaton:inputParameter>
+        <operaton:inputParameter name="processContext">${execution.getVariable('processContext')}</operaton:inputParameter>
+        <operaton:inputParameter name="mode">${execution.getVariable('mode')}</operaton:inputParameter>
+        <operaton:inputParameter name="deliveryMode">${execution.getVariable('deliveryMode')}</operaton:inputParameter>
+        <operaton:outputParameter name="eventId">${cloudeventsId}</operaton:outputParameter>
+        <operaton:outputParameter name="eventStatus">${execution.getVariableLocal('cloudeventsStatus')}</operaton:outputParameter>
+      </operaton:inputOutput></bpmn:extensionElements>
+      <bpmn:incoming>A1</bpmn:incoming><bpmn:outgoing>A2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Done" name="Done"><bpmn:incoming>A2</bpmn:incoming></bpmn:userTask>
+    <bpmn:sequenceFlow id="A1" sourceRef="S1" targetRef="Emit"/>
+    <bpmn:sequenceFlow id="A2" sourceRef="Emit" targetRef="Done"/>
+  </bpmn:process>
+
+  <bpmn:process id="emit-connector" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="S2"><bpmn:outgoing>C1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:serviceTask id="EmitConnector">
+      <bpmn:extensionElements><operaton:connector><operaton:inputOutput>
+        <operaton:inputParameter name="target">${execution.getVariable('target')}</operaton:inputParameter>
+        <operaton:inputParameter name="type">${execution.getVariable('type')}</operaton:inputParameter>
+        <operaton:inputParameter name="source">${execution.getVariable('source')}</operaton:inputParameter>
+        <operaton:inputParameter name="id">${execution.getVariable('id')}</operaton:inputParameter>
+        <operaton:inputParameter name="subject">${execution.getVariable('subject')}</operaton:inputParameter>
+        <operaton:inputParameter name="time">${execution.getVariable('time')}</operaton:inputParameter>
+        <operaton:inputParameter name="data">${execution.getVariable('data')}</operaton:inputParameter>
+        <operaton:inputParameter name="dataContentType">${execution.getVariable('dataContentType')}</operaton:inputParameter>
+        <operaton:inputParameter name="dataSchema">${execution.getVariable('dataSchema')}</operaton:inputParameter>
+        <operaton:inputParameter name="extensions">${execution.getVariable('extensions')}</operaton:inputParameter>
+        <operaton:inputParameter name="processContext">${execution.getVariable('processContext')}</operaton:inputParameter>
+        <operaton:inputParameter name="mode">${execution.getVariable('mode')}</operaton:inputParameter>
+        <operaton:inputParameter name="deliveryMode">${execution.getVariable('deliveryMode')}</operaton:inputParameter>
+        <operaton:outputParameter name="eventId">${id}</operaton:outputParameter>
+      </operaton:inputOutput><operaton:connectorId>cloudevents</operaton:connectorId></operaton:connector></bpmn:extensionElements>
+      <bpmn:incoming>C1</bpmn:incoming><bpmn:outgoing>C2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Done2" name="Done"><bpmn:incoming>C2</bpmn:incoming></bpmn:userTask>
+    <bpmn:sequenceFlow id="C1" sourceRef="S2" targetRef="EmitConnector"/>
+    <bpmn:sequenceFlow id="C2" sourceRef="EmitConnector" targetRef="Done2"/>
+  </bpmn:process>
+
+  <!-- the README example: data as an inline map of the connector -->
+  <bpmn:process id="emit-connector-map" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="S4"><bpmn:outgoing>M1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:serviceTask id="EmitMap">
+      <bpmn:extensionElements><operaton:connector><operaton:inputOutput>
+        <operaton:inputParameter name="type">com.acme.order.shipped</operaton:inputParameter>
+        <operaton:inputParameter name="subject">${orderId}</operaton:inputParameter>
+        <operaton:inputParameter name="data"><operaton:map>
+          <operaton:entry key="orderId">${orderId}</operaton:entry>
+          <operaton:entry key="carrier">${carrier}</operaton:entry>
+        </operaton:map></operaton:inputParameter>
+        <operaton:outputParameter name="eventId">${id}</operaton:outputParameter>
+      </operaton:inputOutput><operaton:connectorId>cloudevents</operaton:connectorId></operaton:connector></bpmn:extensionElements>
+      <bpmn:incoming>M1</bpmn:incoming><bpmn:outgoing>M2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Done4" name="Done"><bpmn:incoming>M2</bpmn:incoming></bpmn:userTask>
+    <bpmn:sequenceFlow id="M1" sourceRef="S4" targetRef="EmitMap"/>
+    <bpmn:sequenceFlow id="M2" sourceRef="EmitMap" targetRef="Done4"/>
+  </bpmn:process>
+
+  <bpmn:process id="emit-then-fail" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="S3"><bpmn:outgoing>R1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:serviceTask id="EmitBeforeFailure" operaton:delegateExpression="${cloudevents}">
+      <bpmn:extensionElements><operaton:inputOutput>
+        <operaton:inputParameter name="type">com.acme.order.shipped</operaton:inputParameter>
+        <operaton:inputParameter name="source">/orders</operaton:inputParameter>
+      </operaton:inputOutput></bpmn:extensionElements>
+      <bpmn:incoming>R1</bpmn:incoming><bpmn:outgoing>R2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Boom" operaton:expression="${missingBean.run()}"><bpmn:incoming>R2</bpmn:incoming><bpmn:outgoing>R3</bpmn:outgoing></bpmn:serviceTask>
+    <bpmn:endEvent id="E3"><bpmn:incoming>R3</bpmn:incoming></bpmn:endEvent>
+    <bpmn:sequenceFlow id="R1" sourceRef="S3" targetRef="EmitBeforeFailure"/>
+    <bpmn:sequenceFlow id="R2" sourceRef="EmitBeforeFailure" targetRef="Boom"/>
+    <bpmn:sequenceFlow id="R3" sourceRef="Boom" targetRef="E3"/>
+  </bpmn:process>
+</bpmn:definitions>

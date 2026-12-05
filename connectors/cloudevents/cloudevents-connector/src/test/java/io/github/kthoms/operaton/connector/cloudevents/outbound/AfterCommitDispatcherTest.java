@@ -1,0 +1,171 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.cloudevents.outbound;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import io.github.kthoms.operaton.connector.cloudevents.LogCapture;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
+
+class AfterCommitDispatcherTest {
+
+    @Test
+    void aFullQueueRejectsAtOnceAndNothingIsBufferedWithoutLimit() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        CountDownLatch running = new CountDownLatch(1);
+        try (AfterCommitDispatcher dispatcher = new AfterCommitDispatcher(1, 2, Duration.ofSeconds(5))) {
+            dispatcher.submit(() -> {
+                running.countDown();
+                await(release);
+            });
+            running.await();
+            dispatcher.submit(() -> {});
+            dispatcher.submit(() -> {});
+            assertThat(dispatcher.queued()).isEqualTo(2);
+
+            assertThatThrownBy(() -> dispatcher.submit(() -> {})).isInstanceOf(RejectedExecutionException.class);
+            release.countDown();
+        }
+    }
+
+    @Test
+    void closeDrainsPendingSendsWithinTheBoundAndThenRejects() {
+        AtomicInteger done = new AtomicInteger();
+        AfterCommitDispatcher dispatcher = new AfterCommitDispatcher(1, 10, Duration.ofSeconds(5));
+        for (int i = 0; i < 3; i++) {
+            dispatcher.submit(() -> {
+                sleep(50);
+                done.incrementAndGet();
+            });
+        }
+
+        dispatcher.close();
+
+        assertThat(done).hasValue(3);
+        assertThatThrownBy(() -> dispatcher.submit(() -> {})).isInstanceOf(RejectedExecutionException.class);
+        dispatcher.close(); // idempotent
+    }
+
+    @Test
+    void closeAbandonsWhatDoesNotFinishWithinTheBound() {
+        CountDownLatch never = new CountDownLatch(1);
+        AfterCommitDispatcher dispatcher = new AfterCommitDispatcher(1, 10, Duration.ofMillis(200));
+        dispatcher.submit(() -> await(never));
+        dispatcher.submit(() -> {});
+
+        long start = System.nanoTime();
+        dispatcher.close();
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
+    }
+
+    @Test
+    void closeReportsEachAbandonedEventByDescription() throws Exception {
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch never = new CountDownLatch(1);
+        List<String> reported = new CopyOnWriteArrayList<>();
+        AfterCommitDispatcher dispatcher = new AfterCommitDispatcher(1, 10, Duration.ofMillis(200));
+        dispatcher.submit(() -> {
+            running.countDown();
+            await(never);
+        });
+        running.await();
+        for (String id : List.of("evt-1", "evt-2", "evt-3")) {
+            dispatcher.submit(new AfterCommitDispatcher.Task() {
+                @Override
+                public void run() {
+                    throw new AssertionError("must not run");
+                }
+
+                @Override
+                public String description() {
+                    return "CloudEvent 'com.acme.x' (id " + id + ") to target 'crm'";
+                }
+
+                @Override
+                public void onAbandoned(RuntimeException reason) {
+                    reported.add(description() + " / " + reason.getMessage());
+                }
+            });
+        }
+
+        try (LogCapture log = new LogCapture()) {
+            dispatcher.close();
+            assertThat(log.text()).contains("evt-1", "evt-2", "evt-3").contains("NOT sent");
+        }
+
+        assertThat(reported).hasSize(3);
+        assertThat(reported).allSatisfy(r -> assertThat(r).contains("engine shut down"));
+        assertThat(reported.get(1)).contains("evt-2");
+    }
+
+    @Test
+    void aFailingReportOfAnAbandonedEventDoesNotStopTheOthers() throws Exception {
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch never = new CountDownLatch(1);
+        AtomicInteger reported = new AtomicInteger();
+        AfterCommitDispatcher dispatcher = new AfterCommitDispatcher(1, 10, Duration.ofMillis(100));
+        dispatcher.submit(() -> {
+            running.countDown();
+            await(never);
+        });
+        running.await();
+        for (int i = 0; i < 2; i++) {
+            dispatcher.submit(new AfterCommitDispatcher.Task() {
+                public void run() {}
+
+                public String description() {
+                    return "e";
+                }
+
+                public void onAbandoned(RuntimeException reason) {
+                    reported.incrementAndGet();
+                    throw new IllegalStateException("handler broke");
+                }
+            });
+        }
+        dispatcher.close();
+        assertThat(reported).hasValue(2);
+    }
+
+    @Test
+    void theSettingsAreValidated() {
+        assertThatThrownBy(() -> new AfterCommitDispatcher(0, 1, Duration.ofSeconds(1)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("threads");
+        assertThatThrownBy(() -> new AfterCommitDispatcher(1, 0, Duration.ofSeconds(1)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("queue capacity");
+        assertThatThrownBy(() -> new AfterCommitDispatcher(1, 1, Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("shutdown timeout");
+        assertThatThrownBy(() -> new AfterCommitDispatcher(1, 1, Duration.ofHours(1)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("shutdown timeout");
+    }
+
+    private static void await(CountDownLatch latch) {
+        try {
+            latch.await();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+}

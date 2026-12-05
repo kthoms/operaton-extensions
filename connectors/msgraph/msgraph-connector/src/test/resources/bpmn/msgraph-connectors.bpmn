@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_msgraph-connectors" targetNamespace="http://operaton.org/extensions/msgraph/test">
+  <bpmn:process id="msgraph-connectors" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="upload" name="upload">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="path">Contracts/${contractId}/signed.pdf</operaton:inputParameter>
+          <operaton:inputParameter name="content">${document}</operaton:inputParameter>
+          <operaton:inputParameter name="contentType">application/pdf</operaton:inputParameter>
+          <operaton:outputParameter name="itemId">${itemId}</operaton:outputParameter>
+          <operaton:outputParameter name="webUrl">${webUrl}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>msgraph-drive-upload</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="download" name="download">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="itemId">${itemId}</operaton:inputParameter>
+          <operaton:inputParameter name="driveId">b!defaultDrive</operaton:inputParameter>
+          <operaton:outputParameter name="downloadedText">${download.text}</operaton:outputParameter>
+          <operaton:outputParameter name="downloadedFile">${download.fileValue}</operaton:outputParameter>
+          <operaton:outputParameter name="downloadedName">${name}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>msgraph-drive-download</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="list" name="list">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="path">Contracts/${contractId}</operaton:inputParameter>
+          <operaton:outputParameter name="listCount">${count}</operaton:outputParameter>
+          <operaton:outputParameter name="listJson">${itemsJson}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>msgraph-drive-list</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="teams" name="teams">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="account">user</operaton:inputParameter>
+          <operaton:inputParameter name="teamId">${teamId}</operaton:inputParameter>
+          <operaton:inputParameter name="channelId">${channelId}</operaton:inputParameter>
+          <operaton:inputParameter name="content">Contract ${contractId} signed: ${webUrl}</operaton:inputParameter>
+          <operaton:outputParameter name="messageId">${messageId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>msgraph-teams-post-message</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="planner" name="planner">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="planId">${planId}</operaton:inputParameter>
+          <operaton:inputParameter name="title">File contract ${contractId}</operaton:inputParameter>
+          <operaton:inputParameter name="assignees">${assignee}</operaton:inputParameter>
+          <operaton:outputParameter name="plannerTaskId">${taskId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>msgraph-planner-create-task</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="todo" name="todo">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="account">user</operaton:inputParameter>
+          <operaton:inputParameter name="listId">${todoListId}</operaton:inputParameter>
+          <operaton:inputParameter name="title">Follow up ${contractId}</operaton:inputParameter>
+          <operaton:outputParameter name="todoTaskId">${taskId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>msgraph-todo-create-task</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="mail" name="mail">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="to">${recipient}</operaton:inputParameter>
+          <operaton:inputParameter name="subject">Contract ${contractId} signed</operaton:inputParameter>
+          <operaton:inputParameter name="body">The signed contract is attached.</operaton:inputParameter>
+          <operaton:inputParameter name="attachments"><operaton:list><operaton:map><operaton:entry key="name">signed.txt</operaton:entry><operaton:entry key="contentType">text/plain</operaton:entry><operaton:entry key="content">${downloadedText}</operaton:entry></operaton:map></operaton:list></operaton:inputParameter>
+          <operaton:outputParameter name="mailAccepted">${accepted}</operaton:outputParameter>
+          <operaton:outputParameter name="mailRequestId">${requestId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>msgraph-mail-send</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="upload"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="upload" targetRef="download"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="download" targetRef="list"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="list" targetRef="teams"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="teams" targetRef="planner"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="planner" targetRef="todo"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="todo" targetRef="mail"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="mail" targetRef="end"/>
+
+  </bpmn:process>
+</bpmn:definitions>

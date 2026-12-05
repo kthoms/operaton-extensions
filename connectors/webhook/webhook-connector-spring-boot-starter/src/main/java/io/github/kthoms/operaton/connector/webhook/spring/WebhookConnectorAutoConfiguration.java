@@ -71,6 +71,7 @@ public class WebhookConnectorAutoConfiguration {
         properties.getRoutes().forEach((id, route) -> routes.add(WebhookConnectorProperties.toRoute(id, route)));
         return new WebhookHandler(
                 processEngine.getRuntimeService(),
+                processEngine.getRepositoryService(),
                 routes,
                 store,
                 properties.getIdempotency().getProcessingTimeout(),

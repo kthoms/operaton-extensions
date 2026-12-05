@@ -62,14 +62,45 @@ public class CorrelationInboxPlugin extends AbstractProcessEnginePlugin {
         this.initialDelay = initialDelay;
     }
 
+    /**
+     * {@link #setInitialDelay} for {@code bpm-platform.xml}, in milliseconds. The engine applies a plugin's
+     * properties with a helper that converts only int, long, float and boolean (everything else is passed as text), so
+     * the {@code Duration}, {@code double} and {@code Boolean} settings have these counterparts with their own names.
+     */
+    public void setInitialDelayMillis(long millis) {
+        setInitialDelay(Duration.ofMillis(millis));
+    }
+
     /** Factor between two delays; default 2.0, at least 1.0. */
     public void setBackoffMultiplier(double backoffMultiplier) {
         this.backoffMultiplier = backoffMultiplier;
     }
 
+    /** {@link #setBackoffMultiplier} for {@code bpm-platform.xml}: the factor as text, for example {@code 1.5}. */
+    public void setBackoffMultiplierText(String multiplier) {
+        if (multiplier == null) {
+            throw new IllegalArgumentException("property 'backoffMultiplierText' needs a value");
+        }
+        try {
+            double parsed = Double.parseDouble(multiplier.strip());
+            if (!Double.isFinite(parsed)) {
+                throw new IllegalArgumentException("property 'backoffMultiplierText' must be a finite number");
+            }
+            setBackoffMultiplier(parsed);
+        } catch (NumberFormatException e) {
+            // no cause: the parser's message quotes the value
+            throw new IllegalArgumentException("property 'backoffMultiplierText' is not a number");
+        }
+    }
+
     /** Upper bound of the delay; default 1 hour. */
     public void setMaxDelay(Duration maxDelay) {
         this.maxDelay = maxDelay;
+    }
+
+    /** {@link #setMaxDelay} for {@code bpm-platform.xml}, in milliseconds. */
+    public void setMaxDelayMillis(long millis) {
+        setMaxDelay(Duration.ofMillis(millis));
     }
 
     /** Attempts without a match until an entry is dead; default 10. */
@@ -80,6 +111,11 @@ public class CorrelationInboxPlugin extends AbstractProcessEnginePlugin {
     /** Time to live of requests without their own; default none (an entry is tried until max attempts). */
     public void setDefaultTtl(Duration defaultTtl) {
         this.defaultTtl = defaultTtl;
+    }
+
+    /** {@link #setDefaultTtl} for {@code bpm-platform.xml}, in milliseconds. */
+    public void setDefaultTtlMillis(long millis) {
+        setDefaultTtl(Duration.ofMillis(millis));
     }
 
     /**
@@ -97,6 +133,14 @@ public class CorrelationInboxPlugin extends AbstractProcessEnginePlugin {
      */
     public void setCreateTable(Boolean createTable) {
         this.createTable = createTable;
+    }
+
+    /**
+     * {@link #setCreateTable} for {@code bpm-platform.xml}: {@code true} or {@code false}; leave the property out to
+     * follow the engine.
+     */
+    public void setCreateTableEnabled(boolean createTable) {
+        setCreateTable(createTable);
     }
 
     @Override
