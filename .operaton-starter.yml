@@ -7,7 +7,8 @@ repository:
     name: "Karsten Thoms"
     url: "https://github.com/kthoms"
 
-# Each entry has a `kind`: connector | plugin | client-sdk. Generated from the
+# Each entry has a `kind`: connector | plugin | client-sdk and install `coordinates`
+# (type: maven | npm | pypi | crates | go; maven names are groupId:artifactId). Generated from the
 # extension.yml descriptor next to each extension; keep in sync when adding extensions.
 extensions:
 
@@ -23,6 +24,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.a2a:a2a-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.a2a:a2a-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -40,6 +44,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.ai-llm:ai-llm-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.ai-llm:ai-llm-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -57,6 +64,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.amqp:amqp-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.amqp:amqp-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -74,6 +84,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.aws-sqs-sns:aws-sqs-sns-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.aws-sqs-sns:aws-sqs-sns-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -91,6 +104,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.camel:camel-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.camel:camel-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -108,6 +124,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.chat:chat-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.chat:chat-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -125,6 +144,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.cloudevents:cloudevents-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.cloudevents:cloudevents-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -142,6 +164,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.gcp-pubsub:gcp-pubsub-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.gcp-pubsub:gcp-pubsub-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -159,6 +184,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.google-workspace:google-workspace-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.google-workspace:google-workspace-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -176,6 +204,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.jdbc:jdbc-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.jdbc:jdbc-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -193,6 +224,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.jms:jms-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.jms:jms-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -210,6 +244,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.kafka:kafka-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.kafka:kafka-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -227,6 +264,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.mail:mail-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.mail:mail-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -244,6 +284,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.mongodb:mongodb-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.mongodb:mongodb-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -261,6 +304,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.mqtt:mqtt-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.mqtt:mqtt-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -278,6 +324,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.msgraph:msgraph-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.msgraph:msgraph-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -295,6 +344,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.nats:nats-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.nats:nats-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -312,6 +364,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.pdf:pdf-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.pdf:pdf-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -329,6 +384,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.redis:redis-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.redis:redis-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -346,6 +404,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.s3:s3-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.s3:s3-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -363,6 +424,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.sftp:sftp-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.sftp:sftp-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -380,6 +444,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.vector-store:vector-store-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.vector-store:vector-store-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -397,6 +464,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.connector.webhook:webhook-connector" }
+      - { type: maven, name: "io.github.kthoms.operaton.connector.webhook:webhook-connector-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -414,6 +484,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.correlation-inbox:correlation-inbox-plugin" }
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.correlation-inbox:correlation-inbox-plugin-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -431,6 +504,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.custom-batch:custom-batch-plugin" }
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.custom-batch:custom-batch-plugin-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -448,6 +524,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.dmn-xlsx:dmn-xlsx-plugin" }
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.dmn-xlsx:dmn-xlsx-plugin-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -465,6 +544,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.graphql-api:graphql-api-plugin" }
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.graphql-api:graphql-api-plugin-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -482,6 +564,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.grpc-external-tasks:grpc-external-tasks-plugin" }
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.grpc-external-tasks:grpc-external-tasks-plugin-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -499,6 +584,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.history-archive-s3:history-archive-s3-plugin" }
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.history-archive-s3:history-archive-s3-plugin-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -516,6 +604,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.history-kafka:history-kafka-plugin" }
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.history-kafka:history-kafka-plugin-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -533,6 +624,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.history-opensearch:history-opensearch-plugin" }
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.history-opensearch:history-opensearch-plugin-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -550,6 +644,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.identity-scim:identity-scim-plugin" }
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.identity-scim:identity-scim-plugin-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -567,6 +664,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.incident-notifier:incident-notifier-plugin" }
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.incident-notifier:incident-notifier-plugin-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -584,6 +684,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.micrometer-metrics:micrometer-metrics-plugin" }
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.micrometer-metrics:micrometer-metrics-plugin-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -601,6 +704,8 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.mockito-helpers:mockito-helpers-plugin" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -618,6 +723,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.opentelemetry-tracing:opentelemetry-tracing-plugin" }
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.opentelemetry-tracing:opentelemetry-tracing-plugin-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -635,6 +743,8 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.process-test-coverage:process-test-coverage-plugin" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -652,6 +762,8 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.scenario-testing:scenario-testing-plugin" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -669,6 +781,8 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.typed-variables:typed-variables-plugin" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -686,6 +800,9 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.variable-encryption:variable-encryption-plugin" }
+      - { type: maven, name: "io.github.kthoms.operaton.plugin.variable-encryption:variable-encryption-plugin-spring-boot-starter", label: "Spring Boot starter" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -702,6 +819,8 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: go, name: "github.com/kthoms/operaton-extensions/clients/go" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -718,6 +837,8 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: npm, name: "@kthoms/operaton-external-task-client" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -734,6 +855,8 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: pypi, name: "operaton-external-task-client" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
@@ -750,6 +873,8 @@ extensions:
       - { label: "Incubating", category: concept }
     operatonVersion: "2.2"
     requires: "Operaton 2.0, 2.1, 2.2"
+    coordinates:
+      - { type: crates, name: "operaton-external-task-client" }
     authors:
       - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
     license: "Apache-2.0"
