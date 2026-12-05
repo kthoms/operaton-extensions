@@ -60,26 +60,52 @@ into `run:` blocks through `env:`.
   GitHub Actions patch/minor updates on `develop`, Dependabot patch updates on `release/**`, and
   PRs by `kthoms` labelled `auto-merge` on `develop`.
 
-### Release (`release.yml`): minor releases
+### Release (`release.yml`)
 
-- **Triggers**: push to `main` (merging `develop` into `main`); manual dispatch on `main` with
-  `dry_run` (default `true`) and an optional `extensions` override (paths, comma- or
-  space-separated).
+- **Triggers**: manual dispatch and monthly (`0 4 1 * *`, Patch Release All). Merging or pushing
+  `develop` into `main` releases nothing. Inputs: `extension` (path, empty for all), `patch_release_all`
+  and `dry_run` (default `true`). What is released depends on the branch the run is started on
+  ("Use workflow from"):
+  - `main`: minor release of `extension`, or of every extension changed since its last tag when empty.
+  - `release/<kinds>/<name>/<major>.<minor>.x`: patch release of that extension (`extension` empty or
+    the same). The branch's own copy of `release.yml` and `.github/scripts` run.
+  - `main` with `patch_release_all` (`extension` empty) and the monthly schedule: patch release of every
+    release branch with changes since the last tag of its line. GitHub runs schedules from the default
+    branch, so the monthly run uses `develop`'s `release.yml` and scripts (the released code still
+    comes from each release branch).
+  - Any other branch, or an `extension` that does not match the release branch, is refused.
+  - A run whose selected extension (minor, from `main`) or release branch (patch) has no changes since
+    its last tag (of that line) is refused with an error; an extension without a tag always counts as
+    changed. "Patch Release All" and an empty-`extension` run from `main` release only what changed.
+  - Concurrency: real releases and the schedule share one group (`release`), dry runs get their own
+    group per run, so a dry run never displaces a pending real release. GitHub keeps one running and
+    one pending run per group: when a third real run is queued, the older pending one is cancelled
+    (shown as "cancelled" in the Actions list); start it again.
+  - The branch rule in `release-targets.sh` runs from the dispatched branch's own copy of the workflow,
+    so it stops mistakes, not someone with write access who edits `release.yml` on another branch. The
+    publishing secrets are repository secrets; restricting them to `main` and `release/**` needs a
+    protected environment (a repository setting).
+  - Release branches created before this change carry the `release.yml` they were cut with, so
+    dispatching from them runs that old file (none exist at the time of writing; Patch Release All from
+    `main` covers them).
 - **Jobs**:
-  - `detect`: `release-info.sh extensions-to-release`: every extension whose folder differs from
-    its last `x.y.0` tag (ignoring `CHANGELOG.md` and the release/`-SNAPSHOT` version bumps); an
-    extension without a tag is released. `release-info.sh plan` computes version, tag and branches.
-  - `release`: one `release-extension.yml` call per extension (matrix, `ref: main`).
-  - `develop`: for every extension whose tag now exists (so also after partial failures): set
-    the next minor development version, take `CHANGELOG.md` from the tag, append the Dependabot
-    entry of the new release branch (`dependabot-release-entry.sh`), and push one commit
+  - `detect`: `release-targets.sh` decides mode (`minor`, `patch`, `patch-all`), targets and plans.
+    Minor: `release-info.sh extensions-to-release` (every extension whose folder differs from its last
+    `x.y.0` tag, ignoring `CHANGELOG.md` and the release/`-SNAPSHOT` version bumps; an extension
+    without a tag is released) and `release-info.sh plans` (version, tag, branches of each; fails when any plan fails). Patch-all:
+    `release-info.sh patch-candidates`.
+  - `release`: one `release-extension.yml` call per extension and branch (matrix; `ref` is `main` or
+    the release branch).
+  - `develop` (minor releases only): for every extension whose tag now exists (so also after partial
+    failures): set the next minor development version, take `CHANGELOG.md` from the tag, append the
+    Dependabot entry of the new release branch (`dependabot-release-entry.sh`), and push one commit
     `chore(release): prepare next development versions` to `develop`. Not run in a dry run.
 
 ### Release check (`release-check.yml`): the release as a dry run on every pull request to `main`
 
-Merging `develop` into `main` releases, so the pull request proves the release is ready first. The
-check performs the whole release on the *result of the merge* and stops only before the remote
-writes (pushing tags and branches, publishing, creating GitHub releases, pushing to `develop`).
+A release is started by hand from `main`, so the pull request proves first that it would succeed. The
+check performs the whole minor release a run from `main` would do after the merge, on the *result of
+the merge*, and stops only before the remote writes (pushing tags and branches, publishing, creating GitHub releases, pushing to `develop`).
 
 - **Triggers**: pull requests to `main` (also drafts: the check is the reason to open one early);
   manual dispatch on any branch with an optional `extensions` override.
@@ -119,14 +145,6 @@ writes (pushing tags and branches, publishing, creating GitHub releases, pushing
   releases; the release version drops the suffix. Go has no version file: on `main` it is the next
   minor of the last tag (`0.1.0` for the first release, like the template), on a release branch the next patch.
 - **Tags**: `<kinds>/<name>/v<version>`; release branches `release/<kinds>/<name>/<x>.<y>.x`.
-
-### Release patches (`release-patches.yml`)
-
-- **Triggers**: monthly (`0 4 1 * *`); manual dispatch with `dry_run` (default `true`) and an
-  optional `branches` override.
-- `detect`: `release-info.sh patch-candidates`: every `release/**` branch with changes since the
-  last tag of its line; `release`: one `release-extension.yml` call per branch.
-- The release branch's own `.github/scripts` run (they are checked out with the branch).
 
 ### Compatibility - new Operaton minor (`compatibility-new-minor.yml`)
 
@@ -176,6 +194,7 @@ Repository settings the workflows rely on:
 | `extension-matrix.sh '<json>'` | full-build matrix (`extension`, `build`, `operaton_version`) |
 | `check-structure.sh <ext>` | layout, manifest, README headings, example, NOTICE, tests |
 | `release-info.sh <command>` | version arithmetic, tags, release branches, release detection, release plan |
+| `release-targets.sh <event> <ref> <ext> <patch-all> [<remote>]` | what a run of `release.yml` releases (mode, targets, plans); refuses other branches |
 | `changelog.sh <ext> <prev-tag> <version> [<notes>]` | Conventional-Commits changelog |
 | `set-version.sh <ext> <version>` | set the version in the extension's build file(s) |
 | `release-git.sh prepare\|commit-tag\|bump` | the local git steps of a release |

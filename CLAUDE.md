@@ -18,7 +18,7 @@ is doing real work; a paraphrase tends to lose the force of the rule within a fe
 DOMAIN-INVARIANT       — Every extension declares the Operaton minor versions it supports, and its build verifies each one (one check per minor, x.y.0 included, at that minor's latest patch); a version that is not verified is never claimed.
 INTEGRATION-BRANCH     — develop
 STAGING-BRANCH         — none (no environments)
-PROD-BRANCH            — main (a merge from develop releases the changed extensions; release/<kinds>/<name>/<major>.<minor>.x branches carry patch releases)
+PROD-BRANCH            — main (releases are started by hand with release.yml from main or an extension's release branch; a merge into main releases nothing; release/<kinds>/<name>/<major>.<minor>.x branches carry patch releases)
 FEATURE-PREFIX         — feature/<slug> (hand-named) and <issue>-<slug> (issue branches from the worktree skill)
 DOCS-ROOT              — docs/
 DETAILS-FILE           — docs/claude-details.md
@@ -589,9 +589,12 @@ hand-run force push, and abort only when resolution is genuinely impossible:
   hand-named, `<issue>-<slug>` from the worktree skill),
   `release/<kinds>/<name>/<major>.<minor>.x` (one per released extension minor, e.g.
   `release/connectors/kafka/1.3.x`: patch-only maintenance).
-- Promotion: feature → develop; develop → main releases every extension changed since its last
-  release, each on its own version; patch fixes and Dependabot patch updates land on the release
-  branch, which is released automatically once a month when it has changes.
+- Promotion: feature → develop → main. A merge into main releases nothing: a release is the
+  `release.yml` workflow run by hand from main (one extension, or every extension changed since
+  its last release when the extension is left empty, each on its own version) or from an
+  extension's release branch (a patch of that extension). Patch fixes and Dependabot patch updates
+  land on the release branch; "Patch Release All" (and a monthly schedule) releases every release
+  branch with changes.
 - **Always target `develop`** for PRs unless the user explicitly says
   otherwise. Branch off it. Wrong target → close and recreate, don't try to retarget in place.
 - Multiple PRs from one branch, merged-branch reuse and the rest of the flow:

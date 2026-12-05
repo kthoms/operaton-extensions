@@ -2,7 +2,7 @@
 #
 # A PR is merged (squash) when it matches one rule, every check is green and no review thread is
 # open. Whatever the rules say, only PRs targeting `develop` or a `release/**` branch are ever
-# merged; PRs to `main` (which release) never are.
+# merged; PRs to `main` never are.
 #
 # Rule fields (all given criteria must hold; a rule needs at least one of labels/includes/title):
 #   author:        GitHub login of the PR author (e.g. 'dependabot[bot]')

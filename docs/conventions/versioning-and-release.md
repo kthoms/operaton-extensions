@@ -20,7 +20,7 @@ covers what contributors need to know.
 | Branch | Use |
 |---|---|
 | `develop` | default; every feature PR targets it |
-| `main` | release trigger |
+| `main` | minor releases are started from it; merging into it releases nothing |
 | `feature/*` | one piece of work |
 | `release/<kinds>/<name>/<major>.<minor>.x` | patches for one released minor |
 
@@ -29,12 +29,14 @@ branch with `git cherry-pick -x`.
 
 ## Releasing
 
-- **Minor and major**: merging `develop` into `main` releases every extension changed since its last
-  tag; untouched extensions are not released.
+- **Minor and major**: the `Release` workflow run from `main` releases the given extension, or every
+  extension changed since its last tag when none is given; an unchanged extension is refused or skipped.
+  Merging `develop` into `main` releases nothing.
 - **Registries**: Java artifacts go to Maven Central; clients to their registry (npm with
   provenance, PyPI trusted publishing, crates.io; Go needs only the tag). Secrets and details:
   [repository-design.md](repository-design.md#release).
-- **Patch**: a monthly workflow (and a manual trigger) releases every release branch with new commits.
+- **Patch**: the `Release` workflow run from a release branch releases that extension (refused without changes since its last tag); "Patch Release All"
+  (from `main`) and the monthly run release every release branch with new commits.
 - **Dependabot**: updates on `develop` (minor and patch), on `compatibility/*` and on release
   branches (patch only). Green Dependabot PRs and eligible agent PRs are auto-merged by
   `auto-merge.yml`.
@@ -56,5 +58,5 @@ Must not:
 - tag, create releases, edit release workflows' inputs, or touch release secrets;
 - merge `develop` into `main` or trigger release workflows.
 
-Agents never release on their own: only a maintainer starts a release, by merging into `main` or
-dispatching a release workflow.
+Agents never release on their own: only a maintainer starts a release, by dispatching the
+`Release` workflow.

@@ -29,6 +29,8 @@
 #                                       <ext> from the checked-out <branch>: mode (minor|patch), build,
 #                                       version, tag, previous_tag, release_branch,
 #                                       next_branch_version, next_develop_version
+#   plans <branch> [<ext>...]           JSON array of the plans of <ext>... on <branch>, each with
+#                                       {extension}; fails when any plan fails
 #
 # Go clients have no version file: their release version is computed from the tags (the next
 # minor of the last tag on main, the next patch of the line on a release branch, $GO_INITIAL_VERSION
@@ -43,7 +45,7 @@ release_version() {
   local v="$1"
   v="${v%-SNAPSHOT}"
   v="$(echo "$v" | sed -E 's/\.dev[0-9]*$//')"
-  echo "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || die "'$1' is not a SemVer version (x.y.z with an optional -SNAPSHOT/.devN suffix)"
+  [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "'$1' is not a SemVer version (x.y.z with an optional -SNAPSHOT/.devN suffix)"
   echo "$v"
 }
 
@@ -89,7 +91,7 @@ differs_from_tag() {
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     [ "$f" = "$ext/CHANGELOG.md" ] && continue
-    if echo "$f" | grep -Eq "$VERSION_FILES_RE"; then
+    if [[ "$f" =~ $VERSION_FILES_RE ]]; then
       if git cat-file -e "$tag:$f" 2>/dev/null && git cat-file -e "$ref:$f" 2>/dev/null &&
         [ "$(git show "$tag:$f" | ext_py normalize "$tag_version")" = "$(git show "$ref:$f" | ext_py normalize "$ref_version")" ]; then
         continue
@@ -145,7 +147,7 @@ patch_candidates() {
     rest="${branch#release/}"
     line="${rest##*/}"
     ext="${rest%/*}"
-    if ! echo "$line" | grep -Eq '^[0-9]+\.[0-9]+\.x$' || ! echo "$ext" | grep -Eq '^(plugins|connectors|clients)/[^/]+$'; then
+    if ! [[ "$line" =~ ^[0-9]+\.[0-9]+\.x$ ]] || ! [[ "$ext" =~ ^(plugins|connectors|clients)/[^/]+$ ]]; then
       warn "ignoring $branch: not release/<kinds>/<name>/<major>.<minor>.x"
       continue
     fi
@@ -164,9 +166,9 @@ plan() {
   build="$(manifest_get "$ext" build)" || die "$ext: extension.yml has no 'build'"
   case "$branch" in
     release/*)
-      mode=patch
+      mode='patch'
       line="${branch##*/}"
-      [ "release/$ext/$line" = "$branch" ] && echo "$line" | grep -Eq '^[0-9]+\.[0-9]+\.x$' ||
+      { [ "release/$ext/$line" = "$branch" ] && [[ "$line" =~ ^[0-9]+\.[0-9]+\.x$ ]]; } ||
         die "branch '$branch' is not the release branch of $ext (release/$ext/<major>.<minor>.x)"
       line="${line%.x}" ;;
     *) mode=minor ;;
@@ -206,6 +208,20 @@ plan() {
   echo "next_develop_version=$next_develop"
 }
 
+# JSON array of the plans of <ext>... on <branch>, each with {extension}. Fails when any plan fails:
+# a plan computed inside a loop in a command substitution would otherwise drop out silently.
+plans() {
+  local branch="$1" ext out json all='[]'
+  shift
+  for ext in "$@"; do
+    out="$(plan "$ext" "$branch")" || die "$ext: no release plan on $branch"
+    json="$(printf '%s\n' "$out" | jq -R 'capture("^(?<k>[a-z_]+)=(?<v>.*)$") | {(.k): .v}' |
+      jq -cs --arg extension "$ext" 'add + {extension: $extension}')" || die "$ext: cannot read the release plan"
+    all="$(jq -c --argjson p "$json" '. + [$p]' <<<"$all")" || die "$ext: cannot collect the release plan"
+  done
+  echo "$all"
+}
+
 [ $# -ge 1 ] || die "usage: $0 <command> [args] (see the header of this script)"
 CMD="$1"
 shift
@@ -226,5 +242,6 @@ case "$CMD:$#" in
   extensions-to-release:0 | extensions-to-release:1) extensions_to_release "$@" ;;
   patch-candidates:0 | patch-candidates:1) patch_candidates "$@" ;;
   plan:2) plan "$1" "$2" ;;
+  plans:*) [ $# -ge 1 ] || die "usage: $0 plans <branch> [<ext>...]"; plans "$@" ;;
   *) die "unknown command or wrong number of arguments: $CMD $*" ;;
 esac
