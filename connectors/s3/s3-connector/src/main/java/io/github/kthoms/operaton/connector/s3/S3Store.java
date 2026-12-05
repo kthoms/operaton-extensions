@@ -148,9 +148,10 @@ public final class S3Store implements AutoCloseable {
         String b = bucket(bucket);
         requireKey("get", b, key);
         long limit = maxBytes != null ? maxBytes : config.getMaxDownloadBytes();
-        if (limit <= 0) {
-            throw new S3ConnectorException(
-                    "Cannot download " + uri(b, key) + ": the size limit must be positive, was " + limit);
+        if (limit <= 0 || limit > S3StoreConfig.MAX_DOWNLOAD_BYTES_CEILING) {
+            throw new S3ConnectorException("Cannot download " + uri(b, key)
+                    + ": the size limit must be between 1 and " + S3StoreConfig.MAX_DOWNLOAD_BYTES_CEILING
+                    + " bytes (downloads are held in memory), was " + limit);
         }
         GetObjectRequest.Builder request = GetObjectRequest.builder().bucket(b).key(key);
         if (versionId != null) {
@@ -163,7 +164,7 @@ public final class S3Store implements AutoCloseable {
                 stream.abort();
                 throw tooLarge(b, key, declared, limit);
             }
-            byte[] content = stream.readNBytes((int) Math.min(limit + 1, Integer.MAX_VALUE - 8));
+            byte[] content = stream.readNBytes(readLength(limit));
             if (content.length > limit) {
                 stream.abort();
                 throw tooLarge(b, key, content.length, limit);
@@ -186,6 +187,19 @@ public final class S3Store implements AutoCloseable {
         } catch (SdkException | IOException e) {
             throw failure("download from", b, key, e);
         }
+    }
+
+    /**
+     * How many bytes to read to tell an object within {@code limit} from one above it: the limit plus one. The limit
+     * is checked against {@link S3StoreConfig#MAX_DOWNLOAD_BYTES_CEILING} first, so the sum and the cast to {@code int}
+     * cannot overflow (a wrapped value would read nothing and report an empty download as success).
+     */
+    static int readLength(long limit) {
+        if (limit <= 0 || limit > S3StoreConfig.MAX_DOWNLOAD_BYTES_CEILING) {
+            throw new IllegalArgumentException("the size limit must be between 1 and "
+                    + S3StoreConfig.MAX_DOWNLOAD_BYTES_CEILING + ", was " + limit);
+        }
+        return Math.toIntExact(Math.addExact(limit, 1L));
     }
 
     /** Lists objects below {@code prefix}; {@code delimiter} groups keys into common prefixes. */

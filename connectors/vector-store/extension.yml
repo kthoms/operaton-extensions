@@ -1,0 +1,8 @@
+kind: connector
+name: vector-store
+title: Vector Store connector
+description: Ingests documents into a vector store and retrieves the most similar chunks from BPMN service tasks - chunking, embedding, similarity search with metadata filter and delete by document - on pgvector or in memory, built on LangChain4j.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

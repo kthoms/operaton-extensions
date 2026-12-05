@@ -91,7 +91,12 @@ public class WebhookConnectorPlugin extends AbstractProcessEnginePlugin implemen
         }
         IdempotencyStore store = idempotencyStore != null ? idempotencyStore : new InMemoryIdempotencyStore();
         handler = new WebhookHandler(
-                processEngine.getRuntimeService(), routes, store, processingTimeout, Clock.systemUTC());
+                processEngine.getRuntimeService(),
+                processEngine.getRepositoryService(),
+                routes,
+                store,
+                processingTimeout,
+                Clock.systemUTC());
         LOG.info("Webhook connector ready: routes {}", handler.routeIds());
         if (serverEnabled) {
             try {

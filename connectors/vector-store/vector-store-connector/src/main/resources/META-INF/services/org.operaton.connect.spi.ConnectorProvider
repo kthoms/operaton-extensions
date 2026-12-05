@@ -1,0 +1,3 @@
+io.github.kthoms.operaton.connector.vectorstore.connect.VectorStoreIngestConnectorProvider
+io.github.kthoms.operaton.connector.vectorstore.connect.VectorStoreSearchConnectorProvider
+io.github.kthoms.operaton.connector.vectorstore.connect.VectorStoreDeleteConnectorProvider

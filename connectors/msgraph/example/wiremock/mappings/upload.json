@@ -1,0 +1,19 @@
+{
+  "request": {
+    "method": "PUT",
+    "urlPathPattern": "/v1.0/(drives|sites)/.*/root:/.*:/content"
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": "01STUBITEM",
+      "name": "signed-contract",
+      "size": 0,
+      "webUrl": "https://contoso.sharepoint.com/sites/legal/Contracts/stub",
+      "file": {}
+    }
+  }
+}

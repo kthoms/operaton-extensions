@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/cloudevents/test">
+  <bpmn:message id="Msg_Paid" name="order_paid"/>
+  <bpmn:process id="waiter" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="S"><bpmn:outgoing>W1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:intermediateCatchEvent id="Wait" name="Await payment"><bpmn:incoming>W1</bpmn:incoming><bpmn:outgoing>W2</bpmn:outgoing><bpmn:messageEventDefinition messageRef="Msg_Paid"/></bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="After" name="After payment"><bpmn:incoming>W2</bpmn:incoming></bpmn:userTask>
+    <bpmn:sequenceFlow id="W1" sourceRef="S" targetRef="Wait"/>
+    <bpmn:sequenceFlow id="W2" sourceRef="Wait" targetRef="After"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -1,0 +1,43 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      mqtt:
+        brokers:
+          main:
+            host: localhost
+            port: 1883
+            # a different prefix on every engine node: the client identifiers must be unique on the broker
+            client-id-prefix: cold-chain
+        subscriptions:
+          # a reading from a sensor starts one process instance
+          - name: readings
+            topic-filter: "coldchain/+/reading"
+            qos: 1
+            action: start-process
+            process-definition-key: cold-chain-reading
+            business-key: "$.readingId"
+            variables:
+              celsius: "$.celsius"
+              sensor: "topic:1"
+            max-attempts: 5
+            on-poison: dead-letter
+            # default dead-letter target: the topic deadletter/readings
+          # a technician confirms an alarm: the message wakes the process that raised it
+          - name: acknowledgements
+            topic-filter: "coldchain/ack"
+            qos: 1
+            action: correlate-message
+            message-name: alarm-acknowledged
+            business-key: "$.readingId"
+            max-attempts: 5

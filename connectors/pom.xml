@@ -32,6 +32,13 @@
     <module>redis</module>
     <module>a2a</module>
     <module>gcp-pubsub</module>
+    <module>vector-store</module>
+    <module>nats</module>
+    <module>mqtt</module>
+    <module>msgraph</module>
+    <module>google-workspace</module>
+    <module>cloudevents</module>
+    <module>pdf</module>
     <!-- extensions:end -->
   </modules>
 </project>

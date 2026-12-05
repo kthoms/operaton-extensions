@@ -1,0 +1,8 @@
+kind: connector
+name: pdf
+title: PDF connector
+description: Generate PDF documents from templates and process variables, extract text from PDFs and merge PDFs in service tasks.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

@@ -49,7 +49,9 @@ configuration.getProcessEnginePlugins().add(plugin);
 
 Shared engine / distribution: put the plugin jar and `opentelemetry-api` (plus SDK) on the engine class path (for
 example `lib/`) and add `io.github.kthoms.operaton.plugin.opentelemetrytracing.OpenTelemetryTracingPlugin` as a plugin in
-`bpm-platform.xml`.
+`bpm-platform.xml`. The engine converts a plugin property only to `int`, `long`, `float` or `boolean` and
+otherwise passes the text on, which covers every setting except `openTelemetry` (an object): there the plugin
+uses `GlobalOpenTelemetry`, so register the SDK globally (or supply the instance from code). The engine reads each `<property>` text as written, so it is not trimmed (`<property name="maxAttempts"> 5 </property>` fails with a number format error; the text setters below strip their own elements), and it resolves `${name}` against the JVM's system properties (an undefined name becomes the empty string); this was checked in the engine sources of 2.0, 2.1 and 2.2.
 
 ## Usage
 

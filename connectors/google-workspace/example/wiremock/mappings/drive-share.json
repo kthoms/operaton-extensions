@@ -1,0 +1,8 @@
+{
+  "request": { "method": "POST", "urlPathPattern": "/drive/v3/files/[A-Za-z0-9_-]+/permissions" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "id": "perm-1", "type": "user", "role": "reader" }
+  }
+}

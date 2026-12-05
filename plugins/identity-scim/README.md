@@ -73,7 +73,11 @@ or in `operaton.cfg.xml`:
 ```
 
 **Shared engine / distribution**: put the jar into the container's `lib/` and add the plugin class
-and its simple-typed properties to the `process-engine` element of `bpm-platform.xml`. Jackson comes
+and its properties to the `process-engine` element of `bpm-platform.xml`. The engine converts a plugin
+property only to `int`, `long`, `float` or `boolean` and otherwise passes the text on, which covers every
+setting except `customHeaders`: there the property is `customHeadersLines`, one `Name=value` per line (blank
+lines and `#` lines are ignored; a malformed text stops startup with a message naming the property and the
+line, never the value). The engine reads each `<property>` text as written, so it is not trimmed (`<property name="maxAttempts"> 5 </property>` fails with a number format error; the text setters below strip their own elements), and it resolves `${name}` against the JVM's system properties (an undefined name becomes the empty string); this was checked in the engine sources of 2.0, 2.1 and 2.2. Jackson comes
 from the engine (the dependency is `provided`); there are no other dependencies. Use one plugin
 instance per engine.
 
@@ -153,7 +157,7 @@ Plugin properties (setters on `ScimIdentityProviderPlugin`; enumerations as stri
 | `cacheTtlMillis` (`cache.ttl`) | 60 s | Time to live of cached GET responses; `0` disables the cache. |
 | `cacheMaxEntries` (`cache.max-entries`) | `500` | Maximum cached responses; the oldest is evicted. |
 | `authorizationCheckEnabled` (`authorization-check-enabled`) | `true` | Filter user and group queries by READ permission when the engine's authorization is on. |
-| `customHeaders` (`custom-headers.<name>`) | none | Extra headers on every SCIM request. `Authorization` is rejected unless `authenticationType=none`. |
+| `customHeaders` (`custom-headers.<name>`; `customHeadersLines` in `bpm-platform.xml`) | none | Extra headers on every SCIM request. `Authorization` is rejected unless `authenticationType=none`. |
 | `passwordCheck` (`password-check.mode`) | `unsupported` | `unsupported` or `oauth-password`. |
 | `passwordTokenUrl`, `passwordClientId`, `passwordClientSecret`, `passwordScope` (`password-check.*`) | | Token endpoint and client of `oauth-password` (token URL and client id required). |
 | (`enabled`) | `true` | Spring Boot only: register the plugin. |

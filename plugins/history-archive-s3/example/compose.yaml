@@ -1,0 +1,27 @@
+# Local services for running the example: docker compose up -d --wait
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  s3:
+    image: localstack/localstack:3.8   # S3 on 4566, credentials test/test: throwaway demo only
+    environment:
+      SERVICES: s3
+    ports:
+      - "4566:4566"
+    volumes:
+      # creates the bucket "claims-history" once S3 is up, then marks the container ready
+      - ./localstack-init/10-create-bucket.sh:/etc/localstack/init/ready.d/10-create-bucket.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/bucket-created"]
+      interval: 5s
+      retries: 30

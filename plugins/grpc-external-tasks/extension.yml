@@ -1,0 +1,8 @@
+kind: plugin
+name: grpc-external-tasks
+title: gRPC External Tasks Plugin
+description: Serves Operaton external tasks over gRPC, with long polling, typed variables, TLS and engine authorization.
+build: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating

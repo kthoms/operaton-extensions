@@ -26,9 +26,12 @@ import java.util.UUID;
 import org.operaton.bpm.engine.MismatchingMessageCorrelationException;
 import org.operaton.bpm.engine.OptimisticLockingException;
 import org.operaton.bpm.engine.ProcessEngineException;
+import org.operaton.bpm.engine.RepositoryService;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.exception.NotFoundException;
-import org.operaton.bpm.engine.exception.NullValueException;
+import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
+import org.operaton.bpm.engine.repository.ProcessDefinitionQuery;
+import org.operaton.bpm.engine.runtime.ExecutionQuery;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.runtime.MessageCorrelationResult;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
@@ -60,19 +63,27 @@ public final class WebhookHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(WebhookHandler.class);
 
+    private static final String RETRY_AFTER_SECONDS = "5";
+
     private final RuntimeService runtimeService;
+    private final RepositoryService repositoryService;
     private final Map<String, WebhookRoute> routes;
     private final IdempotencyStore store;
     private final Duration processingTimeout;
     private final Clock clock;
 
     /** Creates a handler with the system clock and {@link #DEFAULT_PROCESSING_TIMEOUT}. */
-    public WebhookHandler(RuntimeService runtimeService, Collection<WebhookRoute> routes, IdempotencyStore store) {
-        this(runtimeService, routes, store, DEFAULT_PROCESSING_TIMEOUT, Clock.systemUTC());
+    public WebhookHandler(
+            RuntimeService runtimeService,
+            RepositoryService repositoryService,
+            Collection<WebhookRoute> routes,
+            IdempotencyStore store) {
+        this(runtimeService, repositoryService, routes, store, DEFAULT_PROCESSING_TIMEOUT, Clock.systemUTC());
     }
 
     /**
      * @param runtimeService the engine's runtime service
+     * @param repositoryService the engine's repository service (classifies failed deliveries by what is deployed)
      * @param routes the routes; ids must be unique
      * @param store the idempotency store; may be {@code null} when no route has an idempotency key
      * @param processingTimeout how long a claimed, unfinished delivery blocks its duplicates
@@ -81,11 +92,13 @@ public final class WebhookHandler {
      */
     public WebhookHandler(
             RuntimeService runtimeService,
+            RepositoryService repositoryService,
             Collection<WebhookRoute> routes,
             IdempotencyStore store,
             Duration processingTimeout,
             Clock clock) {
         this.runtimeService = Objects.requireNonNull(runtimeService, "runtimeService");
+        this.repositoryService = Objects.requireNonNull(repositoryService, "repositoryService");
         Map<String, WebhookRoute> byId = new LinkedHashMap<>();
         for (WebhookRoute route : routes) {
             if (byId.put(route.id(), route) != null) {
@@ -174,7 +187,7 @@ public final class WebhookHandler {
             }
         } catch (RuntimeException e) {
             // anything not anticipated by the checks above: still a response, and logged at ERROR with an errorId
-            rejection = toRejection(route, e);
+            rejection = toRejection(route, null, e);
         }
         return WebhookResponse.error(
                 rejection.status(),
@@ -203,26 +216,36 @@ public final class WebhookHandler {
         ParsedRequest parsed = ParsedRequest.parse(request, route.bodyFormat(), route.needsJson(), received);
         MappedRequest mapped = route.map(parsed);
 
-        boolean claimed = false;
+        IdempotencyClaim claim = null;
         if (mapped.idempotencyKey() != null) {
-            IdempotencyClaim claim = claim(route, mapped.idempotencyKey());
+            claim = claim(route, mapped.idempotencyKey());
+            if (claim.inFlight()) {
+                // The first delivery has not finished and may still fail (and release its claim): acknowledging this
+                // one as a duplicate would make the sender stop retrying a delivery that may never be processed.
+                LOG.info("Webhook route '{}': a duplicate arrived while the first delivery is in flight", route.id());
+                throw new RequestRejectedException(
+                        503,
+                        "delivery_in_progress",
+                        "a delivery with this idempotency key is being processed, retry later",
+                        Map.of("Retry-After", RETRY_AFTER_SECONDS),
+                        null);
+            }
             if (!claim.acquired()) {
                 LOG.info("Webhook route '{}': duplicate delivery ignored", route.id());
                 String original = claim.result() == null || claim.result().isEmpty() ? null : claim.result();
                 return WebhookResponse.duplicate(route.onDuplicate().status(), route.id(), original);
             }
-            claimed = true;
         }
         WebhookResponse response;
         try {
             response = dispatch(route, mapped);
         } catch (RuntimeException failure) {
-            if (claimed) {
-                release(route, mapped.idempotencyKey());
+            if (claim != null) {
+                release(route, mapped.idempotencyKey(), claim.token());
             }
-            throw toRejection(route, failure);
+            throw toRejection(route, mapped, failure);
         }
-        if (claimed) {
+        if (claim != null) {
             complete(route, mapped.idempotencyKey(), response.processInstanceId());
         }
         LOG.debug("Webhook route '{}': {} (instance {})", route.id(), response.code(), response.processInstanceId());
@@ -252,9 +275,9 @@ public final class WebhookHandler {
         }
     }
 
-    private void release(WebhookRoute route, String key) {
+    private void release(WebhookRoute route, String key, String token) {
         try {
-            store.release(route.id(), key);
+            store.release(route.id(), key, token);
         } catch (RuntimeException e) {
             LOG.error(
                     "Webhook route '{}': could not release the idempotency claim after a failed delivery; retries are held back for up to {}",
@@ -274,6 +297,10 @@ public final class WebhookHandler {
                 builder.processInstanceBusinessKey(mapped.businessKey());
             }
             mapped.correlationKeys().forEach(builder::processInstanceVariableEquals);
+            // A correlating route must only ever reach a waiting instance. Without this the engine falls back to a
+            // message START event of the same name when no execution matches, and a route that promises "correlate"
+            // would start a process (and answer 200).
+            executionsOnly(builder);
             MessageCorrelationResult result =
                     builder.setVariables(mapped.variables()).correlateWithResult();
             return WebhookResponse.correlated(route.id(), instanceId(result), mapped.businessKey());
@@ -298,6 +325,19 @@ public final class WebhookHandler {
         return WebhookResponse.accepted(route.id(), instance.getId(), null);
     }
 
+    /**
+     * Restricts the correlation to waiting executions. The public builder interface has no such switch; the
+     * implementation class has it on every supported minor (2.0, 2.1, 2.2, covered by the tests of each).
+     */
+    private static void executionsOnly(MessageCorrelationBuilder builder) {
+        if (!(builder instanceof MessageCorrelationBuilderImpl impl)) {
+            throw new IllegalStateException(
+                    "the engine's message correlation builder is a %s: only %s can be restricted to waiting executions, which correlating routes need"
+                            .formatted(builder.getClass().getName(), MessageCorrelationBuilderImpl.class.getName()));
+        }
+        impl.executionsOnly();
+    }
+
     private static String instanceId(MessageCorrelationResult result) {
         if (result.getExecution() != null) {
             return result.getExecution().getProcessInstanceId();
@@ -307,15 +347,35 @@ public final class WebhookHandler {
                 : result.getProcessInstance().getId();
     }
 
-    private RequestRejectedException toRejection(WebhookRoute route, RuntimeException failure) {
+    /**
+     * Turns a failure into the response. The status is decided by the failure's type and by the state of the engine
+     * (queries), never by the wording of an engine message.
+     */
+    private RequestRejectedException toRejection(WebhookRoute route, MappedRequest mapped, RuntimeException failure) {
         if (failure instanceof RequestRejectedException rejected) {
             return rejected;
         }
         if (failure instanceof IdempotencyStoreException store) {
             return unavailable(route, store);
         }
-        if (failure instanceof MismatchingMessageCorrelationException mismatch) {
-            return mismatch(route, mismatch);
+        try {
+            return classify(route, mapped, failure, true);
+        } catch (RuntimeException queryFailure) {
+            // the engine state could not be asked (the database failing right after the failed dispatch, a pool
+            // timeout): the failure that stopped the delivery must still be what is logged, with the query failure
+            // attached, and the answer is the one its type alone gives
+            failure.addSuppressed(queryFailure);
+            return classify(route, mapped, failure, false);
+        }
+    }
+
+    private RequestRejectedException classify(
+            WebhookRoute route, MappedRequest mapped, RuntimeException failure, boolean askEngineState) {
+        if (askEngineState && failure instanceof MismatchingMessageCorrelationException mismatch) {
+            RequestRejectedException classified = mismatch(route, mapped, mismatch);
+            if (classified != null) {
+                return classified;
+            }
         }
         String errorId = UUID.randomUUID().toString();
         if (failure instanceof OptimisticLockingException || hasTransientCause(failure)) {
@@ -324,23 +384,21 @@ public final class WebhookHandler {
                     503,
                     "engine_unavailable",
                     "the engine could not process the delivery right now, retry later (errorId %s)".formatted(errorId),
-                    Map.of("Retry-After", "5"),
+                    Map.of("Retry-After", RETRY_AFTER_SECONDS),
                     failure,
                     errorId);
         }
-        if (failure instanceof NotFoundException || isUndeployed(failure)) {
-            LOG.error(
-                    "Webhook route '{}': the engine does not know what the route targets (errorId {})",
-                    route.id(),
+        StartKey startKey = askEngineState ? startKeyState(route, failure) : StartKey.PRESENT;
+        if (startKey == StartKey.AMBIGUOUS) {
+            return targetNotFound(
+                    route,
+                    "the process definition key '%s' is deployed for more than one tenant: set the route's tenantId"
+                            .formatted(route.processDefinitionKey()),
                     errorId,
                     failure);
-            return new RequestRejectedException(
-                    500,
-                    "target_not_found",
-                    "the route's process definition or message is not deployed (errorId %s)".formatted(errorId),
-                    Map.of(),
-                    failure,
-                    errorId);
+        }
+        if (failure instanceof NotFoundException || startKey == StartKey.MISSING) {
+            return targetNotFound(route, "the route's process definition or message is not deployed", errorId, failure);
         }
         if (failure instanceof ProcessEngineException) {
             LOG.error("Webhook route '{}': the engine failed the delivery (errorId {})", route.id(), errorId, failure);
@@ -364,32 +422,137 @@ public final class WebhookHandler {
                 errorId);
     }
 
-    /** Starting an unknown definition key is a NullValueException saying "no processes deployed with key". */
-    private static boolean isUndeployed(RuntimeException failure) {
-        return failure instanceof NullValueException
-                && failure.getMessage() != null
-                && failure.getMessage().contains("deployed");
+    /**
+     * The route's target cannot be reached. The response is generic (code and errorId): the process definition key,
+     * message name and tenant layout are configuration the sender must not learn; they are in the log under the
+     * errorId.
+     */
+    private static RequestRejectedException targetNotFound(
+            WebhookRoute route, String detail, String errorId, RuntimeException failure) {
+        LOG.error("Webhook route '{}': {} (errorId {})", route.id(), detail, errorId, failure);
+        return new RequestRejectedException(
+                500,
+                "target_not_found",
+                "the route's target cannot be started or reached, see the log under errorId %s".formatted(errorId),
+                Map.of(),
+                failure,
+                errorId);
     }
 
-    private static RequestRejectedException mismatch(
-            WebhookRoute route, MismatchingMessageCorrelationException mismatch) {
-        String detail = mismatch.getMessage() == null ? "" : mismatch.getMessage();
-        if (detail.contains("No process definition or execution matches")) {
-            return new RequestRejectedException(
-                    404,
-                    "no_correlation_target",
-                    "no process instance is waiting for message '%s' with the delivery's business key and correlation keys"
-                            .formatted(route.messageName()),
-                    Map.of(),
+    private enum StartKey {
+        /** Not a failed start of a definition key, or the definition is there and the failure is another one. */
+        PRESENT,
+        MISSING,
+        /** Deployed for several tenants and the route names none: the engine refuses to choose. */
+        AMBIGUOUS
+    }
+
+    /**
+     * What the engine's state says about the key of a failed process start: asked of the engine, never read from the
+     * exception's text. A route with a tenant looks at that tenant; a route without one looks across all tenants, as
+     * the engine does when it starts by key.
+     */
+    private StartKey startKeyState(WebhookRoute route, RuntimeException failure) {
+        if (route.processDefinitionKey() == null || !(failure instanceof ProcessEngineException)) {
+            return StartKey.PRESENT;
+        }
+        ProcessDefinitionQuery query =
+                repositoryService.createProcessDefinitionQuery().processDefinitionKey(route.processDefinitionKey());
+        if (route.tenantId() != null) {
+            return query.tenantIdIn(route.tenantId()).count() == 0 ? StartKey.MISSING : StartKey.PRESENT;
+        }
+        long tenants = query.list().stream()
+                .map(definition -> String.valueOf(definition.getTenantId()))
+                .distinct()
+                .count();
+        if (tenants == 0) {
+            return StartKey.MISSING;
+        }
+        return tenants > 1 ? StartKey.AMBIGUOUS : StartKey.PRESENT;
+    }
+
+    /**
+     * Classifies a refused correlation by the engine's state: how many executions wait for the message (correlating
+     * route), or how many active process definitions start on it (message start route).
+     *
+     * @return the rejection, {@code null} when the state does not explain the failure (the caller reports an engine
+     *     failure then)
+     */
+    private RequestRejectedException mismatch(
+            WebhookRoute route, MappedRequest mapped, MismatchingMessageCorrelationException mismatch) {
+        String message = route.messageName();
+        if (mapped != null && route.correlates(mapped)) {
+            long waiting = waitingExecutions(route, mapped);
+            if (waiting == 0 || waiting > 1) {
+                // the response is generic (the message name is configuration the sender must not learn); the log has it
+                String errorId = UUID.randomUUID().toString();
+                boolean none = waiting == 0;
+                LOG.warn(
+                        "Webhook route '{}': {} process instance(s) wait for message '{}' with the delivery's business key and correlation keys (errorId {})",
+                        route.id(),
+                        waiting,
+                        message,
+                        errorId);
+                return new RequestRejectedException(
+                        none ? 404 : 409,
+                        none ? "no_correlation_target" : "ambiguous_correlation_target",
+                        none
+                                ? "no process instance is waiting for this delivery's business key and correlation keys (errorId %s)"
+                                        .formatted(errorId)
+                                : "more than one process instance is waiting for this delivery's business key and correlation keys (errorId %s)"
+                                        .formatted(errorId),
+                        Map.of(),
+                        mismatch,
+                        errorId);
+            }
+            return null;
+        }
+        long starting = startingDefinitions(route);
+        String errorId = UUID.randomUUID().toString();
+        if (starting == 0) {
+            return targetNotFound(
+                    route,
+                    "no deployed, active process definition starts on message '%s'".formatted(message),
+                    errorId,
                     mismatch);
         }
-        return new RequestRejectedException(
-                409,
-                "ambiguous_correlation_target",
-                "more than one process instance is waiting for message '%s' with the delivery's business key and correlation keys"
-                        .formatted(route.messageName()),
-                Map.of(),
-                mismatch);
+        if (starting > 1) {
+            return targetNotFound(
+                    route,
+                    "%d process definitions start on message '%s' (one per tenant?): set the route's tenantId"
+                            .formatted(starting, message),
+                    errorId,
+                    mismatch);
+        }
+        return null;
+    }
+
+    /** The executions the engine would correlate the route's message to: same criteria as its correlation. */
+    private long waitingExecutions(WebhookRoute route, MappedRequest mapped) {
+        ExecutionQuery query = runtimeService
+                .createExecutionQuery()
+                .messageEventSubscriptionName(route.messageName())
+                .active();
+        if (route.tenantId() != null) {
+            query.tenantIdIn(route.tenantId());
+        }
+        if (mapped.businessKey() != null) {
+            query.processInstanceBusinessKey(mapped.businessKey());
+        }
+        mapped.correlationKeys().forEach(query::processVariableValueEquals);
+        return query.count();
+    }
+
+    /** The active process definitions with a message start event for the route's message. */
+    private long startingDefinitions(WebhookRoute route) {
+        ProcessDefinitionQuery query = repositoryService
+                .createProcessDefinitionQuery()
+                .messageEventSubscriptionName(route.messageName())
+                .active();
+        if (route.tenantId() != null) {
+            query.tenantIdIn(route.tenantId());
+        }
+        return query.count();
     }
 
     private RequestRejectedException unavailable(WebhookRoute route, IdempotencyStoreException failure) {
@@ -403,7 +566,7 @@ public final class WebhookHandler {
                 503,
                 "idempotency_store_unavailable",
                 "duplicates cannot be detected right now, retry later (errorId %s)".formatted(errorId),
-                Map.of("Retry-After", "5"),
+                Map.of("Retry-After", RETRY_AFTER_SECONDS),
                 failure,
                 errorId);
     }
