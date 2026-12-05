@@ -1,5 +1,5 @@
-# Releases one extension from one branch. Called by release.yml (minor releases from main) and
-# release-patches.yml (patch releases from release/<kinds>/<name>/<major>.<minor>.x).
+# Releases one extension from one branch. Called by release.yml (minor releases from main, patch
+# releases from release/<kinds>/<name>/<major>.<minor>.x) and release-check.yml (dry run).
 # See docs/conventions/repository-design.md#release and .github/workflows/README.md.
 #
 #   release        plan, set the release version, build + test (+ stage the Maven artifacts),
@@ -80,7 +80,8 @@ jobs:
     permissions:
       contents: write # push the tag; JReleaser creates the GitHub release
     concurrency:
-      group: "release-${{ inputs.extension }}${{ inputs.check && '-check' || '' }}"
+      # dry runs and checks never share the group of a real release: they would displace its pending job
+      group: "release-${{ inputs.extension }}${{ inputs.check && '-check' || inputs.dry_run && format('-dry-run-{0}', github.run_id) || '' }}"
       cancel-in-progress: false
     outputs:
       dry_run: ${{ steps.mode.outputs.dry_run }}
@@ -99,8 +100,9 @@ jobs:
     steps:
       - name: Validate the inputs
         run: |
-          echo "$EXT" | grep -Eq '^(plugins|connectors|clients)/[a-z0-9]+(-[a-z0-9]+)*$' ||
-            { echo "::error::'$EXT' is not an extension path (<kinds>/<name>)"; exit 1; }
+          # [[ =~ ]] matches the whole value (a grep matches per line); the value is not echoed back
+          [[ "$EXT" =~ ^(plugins|connectors|clients)/[a-z0-9]+(-[a-z0-9]+)*$ ]] ||
+            { echo "::error::the extension input is not an extension path (<kinds>/<name>)"; exit 1; }
           case "$REF_NAME" in
             main | "release/$EXT/"[0-9]*.[0-9]*.x) ;;
             *) echo "::error::'$REF_NAME' is neither main nor a release branch of $EXT"; exit 1 ;;

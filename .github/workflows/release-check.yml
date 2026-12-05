@@ -1,9 +1,10 @@
-# Release check for pull requests to main: performs the release as a dry run on the result of the merge,
-# so that merging proves the release is ready — everything runs except the remote writes (pushing tags,
-# publishing, creating GitHub releases, pushing to develop).
+# Release check for pull requests to main: performs, on the result of the merge, the release that
+# release.yml run from main would then make (every changed extension), as a dry run. Merging releases
+# nothing; the check proves the release from main is ready — everything runs except the remote writes
+# (pushing tags, publishing, creating GitHub releases, pushing to develop).
 #
 #   source         the pull request must come from develop
-#   detect         the extensions the merge would release, and their release plans
+#   detect         the extensions a release from main would release after the merge, and their plans
 #   release        one dry-run release-extension.yml call per extension (check mode: throwaway signing
 #                  key, placeholder Maven Central credentials; builds, tests, stages, signs, changelog,
 #                  JReleaser validation, npm/cargo publish dry runs, local tag and release branch)
@@ -73,7 +74,7 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           if [ -n "$PR" ]; then
-            # the result of merging develop into main, as the real release will see it
+            # the result of merging develop into main, as a release from main will see it
             echo "merge_ref=refs/pull/$PR/merge" >> "$GITHUB_OUTPUT"
             echo "develop_ref=$HEAD_SHA" >> "$GITHUB_OUTPUT"
           else
@@ -107,16 +108,14 @@ jobs:
           else
             EXTENSIONS="$(.github/scripts/release-info.sh extensions-to-release HEAD)"
           fi
-          PLANS="$(for ext in $(echo "$EXTENSIONS" | jq -r '.[]'); do
-            .github/scripts/release-info.sh plan "$ext" main |
-              jq -R 'capture("^(?<k>[a-z_]+)=(?<v>.*)$") | {(.k): .v}' | jq -s --arg extension "$ext" 'add + {extension: $extension}'
-          done | jq -cs .)"
+          PLAN_EXTS=(); while IFS= read -r ext; do PLAN_EXTS+=("$ext"); done < <(echo "$EXTENSIONS" | jq -r '.[]')
+          PLANS="$(.github/scripts/release-info.sh plans main ${PLAN_EXTS[@]+"${PLAN_EXTS[@]}"})"
           {
             echo "extensions=$EXTENSIONS"
             echo "plans=$PLANS"
           } >> "$GITHUB_OUTPUT"
           {
-            echo "### The merge would release"
+            echo "### After the merge, a release from main would release"
             echo
             echo "$PLANS" | jq -r 'if length == 0 then "_nothing_" else .[] | "- `\(.extension)` \(.version) (`\(.tag)`)" end'
           } >> "$GITHUB_STEP_SUMMARY"

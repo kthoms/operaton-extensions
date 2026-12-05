@@ -144,7 +144,7 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
 | Branch | Purpose |
 |---|---|
 | `develop` | integration; every feature PR targets it; the default branch |
-| `main` | releases: merging `develop` into `main` releases every extension changed since its last release |
+| `main` | the line minor releases are started from (workflow `Release` run from `main`); merging into it releases nothing |
 | `feature/*` | one piece of work |
 | `release/<kinds>/<name>/<major>.<minor>.x` | patch line of one released extension minor, e.g. `release/connectors/kafka/1.3.x` |
 
@@ -166,10 +166,25 @@ Tags: `<kinds>/<name>/v<version>` (e.g. `connectors/kafka/v1.3.0`, `clients/go/v
 is also the tag form Go requires for a module in a subfolder). Versions follow SemVer; a
 `develop` POM always holds the **next minor** as `-SNAPSHOT`, a release branch the next patch.
 
-### Minor releases from `main` (`release.yml`, on push to `main`)
+`release.yml` (workflow `Release`) is the only release entry point: a manual dispatch or the
+monthly schedule (`0 4 1 * *`). Merging or pushing `develop` into `main` releases nothing. Inputs:
+`extension` (path such as `connectors/aws-sqs-sns`, empty for all), `patch_release_all` and
+`dry_run` (default `true`). `.github/scripts/release-targets.sh` decides from the branch the run
+was started on ("Use workflow from"): `main` is a minor release, `release/<kinds>/<name>/<major>.<minor>.x`
+a patch release of that extension (`extension` empty or the same), `main` with "Patch Release All"
+and the schedule a patch release of every release branch. Any other branch, or an `extension` that
+does not match the release branch, is refused. A run on a release branch uses that branch's own
+copy of `release.yml`; the schedule runs from the default branch, so it uses `develop`'s.
+A run whose extension or release branch has no changes since its last tag is refused (an extension
+without a tag counts as changed). Real releases share one concurrency group, so a run detects what
+to release only after the previous one finished; dry runs get their own, so a dry run never
+displaces a pending real release.
 
-1. Detect the extensions whose tree changed since their last tag (an extension without a tag is
-   new and is released).
+### Minor releases (`Release` run from `main`)
+
+1. Detect the extensions to release: the given `extension` (refused when unchanged since its last
+   tag), or, when empty, every extension whose tree changed since its last tag (an extension without
+   a tag is new and is released).
 2. For each, in a matrix, call the reusable `release-extension.yml`:
    1. set the release version (the `-SNAPSHOT` dropped), build, test, deploy the artifact modules
       into `<extension>/target/staging-deploy`;
@@ -184,11 +199,13 @@ is also the tag form Go requires for a module in a subfolder). Versions follow S
 3. A final job commits, on `develop`, each released extension's next minor `-SNAPSHOT` and the
    Dependabot entry for each new release branch (patch updates only, that folder only).
 
-### Patch releases (`release-patches.yml`, monthly and on demand)
+### Patch releases (`Release` run from a release branch, "Patch Release All", monthly)
 
-For every `release/**` branch with commits since its extension's last tag, call
-`release-extension.yml` for that branch: release the patch version, tag, and set the branch to the
-next patch `-SNAPSHOT`.
+Run from `release/<kinds>/<name>/<major>.<minor>.x`, it releases that extension (refused when the branch
+has no changes since its last tag); with "Patch Release
+All" (from `main`, `extension` empty) and on the monthly schedule it releases every `release/**`
+branch with commits since its extension's last tag. Each calls `release-extension.yml` for that
+branch: release the patch version, tag, and set the branch to the next patch `-SNAPSHOT`.
 
 ### Secrets
 
