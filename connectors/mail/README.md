@@ -28,7 +28,7 @@ Plain engine or any application that registers engine plugins:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.mail</groupId>
   <artifactId>mail-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -50,7 +50,7 @@ Spring Boot (adds auto-configuration and the inbound poller):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.mail</groupId>
   <artifactId>mail-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
