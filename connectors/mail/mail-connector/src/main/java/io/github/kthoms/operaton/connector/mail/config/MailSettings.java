@@ -25,7 +25,8 @@ import java.util.TreeSet;
  * <p>Instances are thread-safe. Credentials are never part of {@link #toString()}.
  *
  * <p>Extension keys in a properties file: `mail.sender`, `mail.sender.alias`, `mail.poll.folder` (default
- * `INBOX`), `mail.attachment.download` (default `true`), `mail.attachment.path` (default `attachments`).
+ * `INBOX`), `mail.attachment.download` (default `true`), `mail.attachment.path` (default `attachments`),
+ * `mail.attachment.base-directory` (no default: without it `mail-send` refuses the `fileNames` parameter).
  */
 public final class MailSettings {
 
@@ -34,6 +35,7 @@ public final class MailSettings {
     public static final String PROPERTY_POLL_FOLDER = "mail.poll.folder";
     public static final String PROPERTY_ATTACHMENT_DOWNLOAD = "mail.attachment.download";
     public static final String PROPERTY_ATTACHMENT_PATH = "mail.attachment.path";
+    public static final String PROPERTY_ATTACHMENT_BASE_DIRECTORY = "mail.attachment.base-directory";
 
     public static final String DEFAULT_POLL_FOLDER = "INBOX";
     public static final String DEFAULT_ATTACHMENT_PATH = "attachments";
@@ -54,6 +56,7 @@ public final class MailSettings {
     private final String pollFolder;
     private final boolean downloadAttachments;
     private final String attachmentPath;
+    private final String attachmentBaseDirectory;
 
     private MailSettings(Properties properties) {
         Properties copy = new Properties();
@@ -78,6 +81,7 @@ public final class MailSettings {
         this.downloadAttachments = Boolean.parseBoolean(copy.getProperty(PROPERTY_ATTACHMENT_DOWNLOAD, "true"));
         String path = blankToNull(copy.getProperty(PROPERTY_ATTACHMENT_PATH));
         this.attachmentPath = path == null ? DEFAULT_ATTACHMENT_PATH : path;
+        this.attachmentBaseDirectory = blankToNull(copy.getProperty(PROPERTY_ATTACHMENT_BASE_DIRECTORY));
         validate();
     }
 
@@ -193,6 +197,14 @@ public final class MailSettings {
         return attachmentPath;
     }
 
+    /**
+     * The only directory {@code mail-send} may attach files from through its {@code fileNames} parameter, or {@code
+     * null} when that parameter is refused (the default).
+     */
+    public String attachmentBaseDirectory() {
+        return attachmentBaseDirectory;
+    }
+
     @Override
     public String toString() {
         List<String> shown = new ArrayList<>();
@@ -271,6 +283,10 @@ public final class MailSettings {
 
         public Builder attachmentPath(String path) {
             return put(PROPERTY_ATTACHMENT_PATH, path);
+        }
+
+        public Builder attachmentBaseDirectory(String directory) {
+            return put(PROPERTY_ATTACHMENT_BASE_DIRECTORY, directory);
         }
 
         /** Any further Jakarta Mail property; overrides what the typed methods set. */

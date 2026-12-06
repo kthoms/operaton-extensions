@@ -39,6 +39,7 @@
     <module>google-workspace</module>
     <module>cloudevents</module>
     <module>pdf</module>
+    <module>github</module>
     <module>jira</module>
     <module>twilio</module>
     <!-- extensions:end -->

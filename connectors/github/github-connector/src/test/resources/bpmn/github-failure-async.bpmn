@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_github-failure-async" targetNamespace="http://operaton.org/extensions/github/test">
+  <bpmn:process id="github-failure-async" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="create" name="create" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="title">Created before the failure</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-issue-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="prGet" name="prGet" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="pullNumber">404</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-pr-get</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="create"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="create" targetRef="prGet"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="prGet" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

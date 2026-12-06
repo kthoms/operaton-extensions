@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_github-not-found-delegate" targetNamespace="http://operaton.org/extensions/github/test">
+  <bpmn:error id="Err" name="Err" errorCode="GITHUB_NOT_FOUND"/>
+  <bpmn:process id="github-not-found-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="prGet" name="prGet" operaton:class="io.github.kthoms.operaton.connector.github.delegate.PrGetDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="pullNumber">404</operaton:inputParameter>
+          <operaton:inputParameter name="bpmnErrorOn">NOT_FOUND</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">prGet</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:boundaryEvent id="boundary" attachedToRef="prGet">
+      <bpmn:errorEventDefinition errorRef="Err" operaton:errorMessageVariable="problem"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="handled"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="prGet"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="prGet" targetRef="end"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="boundary" targetRef="handled"/>
+  </bpmn:process>
+</bpmn:definitions>
