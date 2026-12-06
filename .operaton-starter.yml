@@ -36,6 +36,7 @@ extensions:
   - include: connectors/nats/extension.yml
   - include: connectors/opensearch/extension.yml
   - include: connectors/pdf/extension.yml
+  - include: connectors/pulsar/extension.yml
   - include: connectors/redis/extension.yml
   - include: connectors/s3/extension.yml
   - include: connectors/sftp/extension.yml
