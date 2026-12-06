@@ -89,7 +89,7 @@ class PluginLifecycleTest {
 
             ConnectorWiring.unwire(PLUGIN.getSender());
             assertThatThrownBy(() -> connector.createRequest().topic("t").execute())
-                    .hasMessageContaining("No Pulsar client configured");
+                    .hasMessageContaining("is closed");
         } finally {
             ConnectorWiring.wire(PLUGIN.getSender());
             other.close();

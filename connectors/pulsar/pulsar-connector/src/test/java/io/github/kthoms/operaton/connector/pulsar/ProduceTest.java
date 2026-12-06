@@ -262,9 +262,27 @@ class ProduceTest {
 
         connector.clearSender(sender);
 
-        assertThatThrownBy(() -> connector.createRequest().topic("t").execute())
-                .hasMessageContaining("No Pulsar client configured");
+        assertThatThrownBy(() -> connector.createRequest().topic("t").execute()).hasMessageContaining("is closed");
+        assertThatThrownBy(() -> connector
+                        .createRequest()
+                        .with("serviceUrl", BROKER.serviceUrl())
+                        .topic("t")
+                        .execute())
+                .hasMessageContaining("is closed");
         own.close();
+    }
+
+    @Test
+    void noPerRequestClientIsBuiltAfterTheConnectorWasClosed() {
+        PulsarProduceConnector connector = new PulsarProduceConnector();
+        connector.close();
+
+        assertThatThrownBy(() -> connector
+                        .createRequest()
+                        .with("serviceUrl", BROKER.serviceUrl())
+                        .topic("t")
+                        .execute())
+                .hasMessageContaining("is closed");
     }
 
     @Test

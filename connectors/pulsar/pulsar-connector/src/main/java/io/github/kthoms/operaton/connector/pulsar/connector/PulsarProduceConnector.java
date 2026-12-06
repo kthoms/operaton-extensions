@@ -14,8 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.CompletableFuture;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.impl.context.BpmnExecutionContext;
 import org.operaton.bpm.engine.impl.context.Context;
@@ -57,7 +56,12 @@ public class PulsarProduceConnector extends AbstractConnector<PulsarProduceReque
     private static final Set<String> KNOWN_PARAMETERS = knownParameters();
 
     private volatile PulsarMessageSender sender;
-    private final ConcurrentMap<String, PulsarMessageSender> adHocSenders = new ConcurrentHashMap<>();
+    /** Latch: once an engine plugin wired a sender, per-request clients stay refused for good. */
+    private volatile boolean engineManaged;
+
+    private final Object lock = new Object();
+    private final Map<String, CompletableFuture<PulsarMessageSender>> adHocSenders = new HashMap<>();
+    private boolean closed;
 
     public PulsarProduceConnector() {
         super(ID);
@@ -72,6 +76,9 @@ public class PulsarProduceConnector extends AbstractConnector<PulsarProduceReque
 
     /** Sets the sender used when a request does not select its own. The connector does not close it. */
     public void setSender(PulsarMessageSender sender) {
+        if (sender != null) {
+            engineManaged = true;
+        }
         this.sender = sender;
     }
 
@@ -135,28 +142,13 @@ public class PulsarProduceConnector extends AbstractConnector<PulsarProduceReque
                                     .formatted(ID, refused, new java.util.TreeSet<>(AD_HOC_CLIENT_PROPERTIES)));
                 }
             }
-            String url = Values.toText(serviceUrl);
-            String cacheKey = url + properties;
-            synchronized (adHocSenders) {
-                PulsarMessageSender existing = adHocSenders.get(cacheKey);
-                if (existing != null) {
-                    return existing;
-                }
-                if (adHocSenders.size() >= MAX_AD_HOC_CLIENTS) {
-                    throw new ConnectorRequestException(
-                            "Connector '%s': more than %d distinct per-request clients; configure the Pulsar client on the engine instead"
-                                    .formatted(ID, MAX_AD_HOC_CLIENTS));
-                }
-                PulsarMessageSender created = PulsarMessageSender.create(
-                        url,
-                        null,
-                        properties,
-                        Map.of(),
-                        PulsarMessageSender.DEFAULT_TIMEOUT,
-                        DeliveryFailureHandler.logging());
-                adHocSenders.put(cacheKey, created);
-                return created;
+            if (engineManaged) {
+                throw closedException();
             }
+            return adHocSender(Values.toText(serviceUrl), properties);
+        }
+        if (engineManaged) {
+            throw closedException();
         }
         if (configured == null) {
             throw new ConnectorRequestException(
@@ -169,6 +161,73 @@ public class PulsarProduceConnector extends AbstractConnector<PulsarProduceReque
         return configured;
     }
 
+    private ConnectorRequestException closedException() {
+        return new ConnectorRequestException(
+                "Connector '%s' is closed: the engine's Pulsar plugin was closed, per-request clients are not available"
+                        .formatted(ID));
+    }
+
+    /** The cached client for the URL; a free slot is reserved under the lock and the client is built outside it. */
+    private PulsarMessageSender adHocSender(String url, Map<String, Object> properties) {
+        String cacheKey = url + properties;
+        CompletableFuture<PulsarMessageSender> mine = null;
+        CompletableFuture<PulsarMessageSender> future;
+        synchronized (lock) {
+            if (closed) {
+                throw closedException();
+            }
+            future = adHocSenders.get(cacheKey);
+            if (future == null) {
+                if (adHocSenders.size() >= MAX_AD_HOC_CLIENTS) {
+                    throw new ConnectorRequestException(
+                            "Connector '%s': more than %d distinct per-request clients; configure the Pulsar client on the engine instead"
+                                    .formatted(ID, MAX_AD_HOC_CLIENTS));
+                }
+                mine = new CompletableFuture<>();
+                future = mine;
+                adHocSenders.put(cacheKey, mine);
+            }
+        }
+        if (mine != null) {
+            PulsarMessageSender created = null;
+            try {
+                created = PulsarMessageSender.create(
+                        url,
+                        null,
+                        properties,
+                        Map.of(),
+                        PulsarMessageSender.DEFAULT_TIMEOUT,
+                        DeliveryFailureHandler.logging());
+                synchronized (lock) {
+                    if (closed) {
+                        throw closedException();
+                    }
+                    mine.complete(created);
+                }
+            } catch (RuntimeException e) {
+                if (created != null) {
+                    created.close();
+                }
+                synchronized (lock) {
+                    adHocSenders.remove(cacheKey, mine);
+                }
+                mine.completeExceptionally(e);
+                throw e;
+            }
+        }
+        try {
+            return future.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ConnectorRequestException("Interrupted while waiting for the per-request client", e);
+        } catch (java.util.concurrent.ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException runtime) {
+                throw runtime;
+            }
+            throw new ConnectorRequestException("Cannot create the per-request client", e.getCause());
+        }
+    }
+
     private static DelegateExecution currentExecution() {
         BpmnExecutionContext context = Context.getBpmnExecutionContext();
         return context == null ? null : context.getExecution();
@@ -177,10 +236,18 @@ public class PulsarProduceConnector extends AbstractConnector<PulsarProduceReque
     /** Closes the clients created for requests that carried their own {@code serviceUrl}. */
     @Override
     public void close() {
-        synchronized (adHocSenders) {
-            List.copyOf(adHocSenders.values()).forEach(PulsarMessageSender::close);
+        List<CompletableFuture<PulsarMessageSender>> pending;
+        synchronized (lock) {
+            closed = true;
+            pending = List.copyOf(adHocSenders.values());
             adHocSenders.clear();
         }
+        // a client still being built closes itself when it finishes and finds the connector closed
+        pending.forEach(future -> {
+            if (future.isDone() && !future.isCompletedExceptionally()) {
+                future.join().close();
+            }
+        });
     }
 
     private static final class Invocation extends AbstractRequestInvocation<Map<String, Object>> {
