@@ -83,7 +83,7 @@ while IFS= read -r ext; do
     version="$(ext_py compat-version "$pom")" || { ERRORS=$((ERRORS + 1)); continue; }
     added=false # kept by --newest-only: a minor this change adds, or whose pin it changes
     if [ -n "$FROM" ]; then
-      if ! printf '%s\n' "$base_minors" | grep -qxF "$minor"; then
+      if ! grep -qxF "$minor" <<<"$base_minors"; then
         added=true
       elif [ -n "$(git diff --name-only "$FROM" HEAD -- "compatibility/operaton-$minor/")" ]; then
         added=true
