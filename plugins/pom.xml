@@ -34,6 +34,7 @@
     <module>grpc-external-tasks</module>
     <module>history-archive-s3</module>
     <module>bpmn-lint</module>
+    <module>business-calendar</module>
     <!-- extensions:end -->
   </modules>
 </project>
