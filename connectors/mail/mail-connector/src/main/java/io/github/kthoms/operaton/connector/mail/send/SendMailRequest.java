@@ -35,7 +35,9 @@ import org.operaton.connect.spi.Connector;
  *   <li>{@code subjectTemplate}, {@code textTemplate}, {@code htmlTemplate}, {@code templateVariables} (map) and
  *       {@code templateEngine} ({@code simple} or {@code freemarker}): rendered content, instead of the literal one
  *   <li>{@code inReplyTo}: the Message-ID of the mail this one answers (sets In-Reply-To and References)
- *   <li>{@code fileNames}: paths of files to attach; {@code files}: map of file name to {@code byte[]} or {@code
+ *   <li>{@code fileNames}: names of files to attach, relative to {@code mail.attachment.base-directory}
+ *       (refused when that setting is unset; read when the message is built, symbolic links and {@code ..} may not
+ *       leave the directory); {@code files}: map of file name to {@code byte[]} or {@code
  *       InputStream}; {@code attachments}: list of file values; {@code attachmentVariables}: names of process
  *       variables of type file
  * </ul>

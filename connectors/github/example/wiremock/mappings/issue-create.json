@@ -1,0 +1,18 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPath": "/repos/acme/platform/issues"
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": 1001,
+      "number": 57,
+      "state": "open",
+      "html_url": "https://github.com/acme/platform/issues/57"
+    }
+  }
+}

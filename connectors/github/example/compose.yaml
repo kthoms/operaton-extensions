@@ -1,0 +1,27 @@
+# Local services for running the example: docker compose up -d --wait
+# PostgreSQL 5432 and WireMock as a fake GitHub API on http://localhost:8089, recorded requests at
+# http://localhost:8089/__admin/requests. Skip the "github" service and set the GITHUB_* variables (see the
+# README) to run against a real repository.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  github:
+    image: wiremock/wiremock:3.13.2
+    ports:
+      - "8089:8080"
+    volumes:
+      - ./wiremock/mappings:/home/wiremock/mappings:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/__admin/health || exit 1"]
+      interval: 5s
+      retries: 10

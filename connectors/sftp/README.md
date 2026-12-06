@@ -55,7 +55,7 @@ Every connector takes a `server` (optional with one server or a default) and its
 
 | Connector | Input parameters | Response parameters |
 |---|---|---|
-| `sftp-put` | `path`, `content` (file variable, byte array, string, stream), `createParents` (false), `atomic` (true), `overwrite` (true), `permissions` (octal, e.g. `640`) | `path`, `size`, `atomic` |
+| `sftp-put` | `path`, `content` (file variable, `byte[]`, `String`, `InputStream`; a `java.io.File` or `java.nio.file.Path` is refused, it would read the engine host's disk), `createParents` (false), `atomic` (true), `overwrite` (true), `permissions` (octal, e.g. `640`) | `path`, `size`, `atomic` |
 | `sftp-get` | `path`, `maxSize` (bytes, can only lower the server limit), `deleteAfter` (false) | `download`, `path`, `fileName`, `size`, `modifiedTime`, `deleted` |
 | `sftp-list` | `path`, `glob`, `regex`, `depth` (1), `types` (`file`; also `directory`, `symlink`, `other`), `maxEntries` | `entries`, `entriesJson` (name, path, relativePath, type, size, modifiedTime, permissions), `names`, `namesJson`, `paths`, `pathsJson`, `count`, `truncated` |
 | `sftp-move` | `source`, `target`, `createParents` (false), `overwrite` (false) | `source`, `target` |

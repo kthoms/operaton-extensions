@@ -305,7 +305,7 @@ database fails the task, not the start.
 | `model` | | Embedding model (deployment name for Azure). Required. |
 | `api-key` | | Optional for `openai` (local servers need none), required for Azure. Never logged, never accepted as process data. |
 | `dimensions` | model's own | Shorten the vectors, for models that support it (OpenAI `text-embedding-3`). |
-| `timeout` | `60s` | Timeout of one embedding request. |
+| `timeout` | `60s` | Timeout of one embedding request. With the JDK HTTP client of langchain4j (always when `tls` is configured) it bounds the wait for the response headers only: langchain4j sets it as `HttpRequest.timeout` and sends with a blocking `send`, and its builder offers no hook to wrap that call, so a server that sends the headers and then stalls the body blocks the calling thread (a job-executor thread) until the connection drops. Put a gateway with a response-body timeout in front of the embedding server if it can stall. |
 | `max-retries` | 2 | HTTP retries of a failed request (0 to 10). |
 | `batch-size` | 64 | Chunks per request (1 to 2048). |
 | `tls.ca-certificate` | JVM default trust | PEM file with the CA(s) to trust for an https endpoint. |

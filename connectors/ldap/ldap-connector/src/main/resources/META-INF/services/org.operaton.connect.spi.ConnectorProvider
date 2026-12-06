@@ -1,0 +1,6 @@
+io.github.kthoms.operaton.connector.ldap.connect.LdapConnectorProviders$Search
+io.github.kthoms.operaton.connector.ldap.connect.LdapConnectorProviders$Read
+io.github.kthoms.operaton.connector.ldap.connect.LdapConnectorProviders$Add
+io.github.kthoms.operaton.connector.ldap.connect.LdapConnectorProviders$Modify
+io.github.kthoms.operaton.connector.ldap.connect.LdapConnectorProviders$Delete
+io.github.kthoms.operaton.connector.ldap.connect.LdapConnectorProviders$Authenticate

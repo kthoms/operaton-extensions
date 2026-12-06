@@ -1,0 +1,45 @@
+package io.github.kthoms.operaton.connector.ldap.connect;
+
+import java.util.HashMap;
+import java.util.Map;
+import org.operaton.connect.spi.ConnectorRequest;
+
+/**
+ * Request of an {@code ldap-*} connector: a map of input parameters, see
+ * {@link io.github.kthoms.operaton.connector.ldap.LdapParameters}. Not thread-safe; one request per call.
+ */
+public class LdapRequest implements ConnectorRequest<LdapResponse> {
+
+    private final LdapConnector connector;
+    private Map<String, Object> parameters = new HashMap<>();
+
+    LdapRequest(LdapConnector connector) {
+        this.connector = connector;
+    }
+
+    @Override
+    public void setRequestParameters(Map<String, Object> requestParameters) {
+        this.parameters = new HashMap<>(requestParameters);
+    }
+
+    @Override
+    public void setRequestParameter(String name, Object value) {
+        parameters.put(name, value);
+    }
+
+    @Override
+    public Map<String, Object> getRequestParameters() {
+        return parameters;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <V> V getRequestParameter(String name) {
+        return (V) parameters.get(name);
+    }
+
+    @Override
+    public LdapResponse execute() {
+        return connector.execute(this);
+    }
+}
