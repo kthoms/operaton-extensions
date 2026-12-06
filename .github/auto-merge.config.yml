@@ -37,12 +37,12 @@ auto-merge-rules:
     includes: ['*zizmorcore/zizmor-action*']
     update-types: ['patch', 'minor']
 
-  # Dependabot patch updates on release branches (any ecosystem)
+  # Dependabot minor and patch updates on release branches (any ecosystem; dependabot.yml ignores major)
   - author: 'dependabot[bot]'
     base: ['release/**']
     labels: ['dependencies']
     includes: ['*']
-    update-types: ['patch']
+    update-types: ['patch', 'minor']
 
   # Agent / maintainer PRs explicitly marked for auto-merge
   - author: 'kthoms'

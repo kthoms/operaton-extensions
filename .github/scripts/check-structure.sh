@@ -54,7 +54,7 @@ EOF
 else
   ok "extension.yml"
 fi
-BUILD="$(manifest_get "$EXT" build 2>/dev/null)" || BUILD=""
+BUILD="$(manifest_get "$EXT" buildSystem 2>/dev/null)" || BUILD=""
 MINORS="$(manifest_get "$EXT" compatibility 2>/dev/null)" || MINORS=""
 IFS=',' read -r -a MINOR_LIST <<<"$MINORS"
 for minor in ${MINOR_LIST[@]+"${MINOR_LIST[@]}"}; do

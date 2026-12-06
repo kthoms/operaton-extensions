@@ -1,8 +1,20 @@
+id: process-test-coverage
 kind: plugin
-name: process-test-coverage
-title: Process Test Coverage
-description: Measures which BPMN flow nodes and sequence flows your process tests execute, asserts a minimum coverage and writes an HTML and JSON report.
-build: maven
+title: "Process Test Coverage"
+shortDescription: "Measures which BPMN flow nodes and sequence flows your process tests execute, asserts a minimum coverage and writes an HTML and JSON report."
+icon: "🧩"
+buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]
 since: 2.2
 status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.process-test-coverage", artifactId: process-test-coverage-plugin }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/plugins/process-test-coverage/README.md"

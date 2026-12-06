@@ -1,8 +1,21 @@
+id: identity-scim
 kind: plugin
-name: identity-scim
-title: Identity SCIM Plugin
-description: Resolves Operaton users, groups and group membership from a SCIM 2.0 server (Microsoft Entra ID, Okta, Keycloak and others) as a read-only identity provider.
-build: maven
+title: "Identity SCIM Plugin"
+shortDescription: "Resolves Operaton users, groups and group membership from a SCIM 2.0 server (Microsoft Entra ID, Okta, Keycloak and others) as a read-only identity provider."
+icon: "🧩"
+buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]
 since: 2.0
 status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.identity-scim", artifactId: identity-scim-plugin }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.identity-scim", artifactId: identity-scim-plugin-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/plugins/identity-scim/README.md"

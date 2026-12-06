@@ -1,8 +1,20 @@
+id: __NAME__
 kind: __KIND__
-name: __NAME__
-title: __TITLE__
-description: TODO one sentence — what problem this extension solves for an Operaton user.
-build: maven
+title: "__TITLE__"
+shortDescription: "TODO one sentence — what problem this extension solves for an Operaton user."
+icon: "__ICON__"
+buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]
 since: 2.2
 status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.__KIND__.__NAME__", artifactId: __NAME__-__KIND__ }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/__KINDS__/__NAME__/README.md"

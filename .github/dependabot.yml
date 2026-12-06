@@ -5,7 +5,7 @@
 #   gomod and cargo for the clients and their examples; GitHub Actions.
 # - compatibility/*: patch updates of the pinned Operaton version only, so each folder always
 #   names the newest patch of its minor (new minors come from compatibility-new-minor.yml).
-# - release/** branches: one entry per branch, patch updates only, appended by the release
+# - release/** branches: one entry per branch, minor and patch updates (no major), appended by the release
 #   workflow between the markers at the end of this file. Do not edit that block by hand.
 #
 # Labels: auto-merge.yml relies on "dependencies:<ecosystem>" (see .github/auto-merge.config.yml).
@@ -161,7 +161,24 @@ updates:
           - "*"
 
   # ---------------------------------------------------------------- release branches
-  # One entry per release/<kinds>/<name>/<major>.<minor>.x branch: patch updates of that
+  # One entry per release/<kinds>/<name>/<major>.<minor>.x branch: minor and patch updates of that
   # extension's folder only. Appended by .github/scripts/dependabot-release-entry.sh.
   # >>> release branches (managed by release workflow) >>>
+  - package-ecosystem: "maven"
+    directory: "/connectors/s3"
+    target-branch: "release/connectors/s3/0.1.x"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "dependencies:maven"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      updates:
+        patterns:
+          - "*"
   # <<< release branches <<<

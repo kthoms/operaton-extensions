@@ -24,7 +24,7 @@ OUT="$3"
 cd_repo_root
 
 TITLE="$(manifest_get "$EXT" title)" || die "$EXT: extension.yml has no title"
-DESCRIPTION="$(manifest_get "$EXT" description)" || die "$EXT: extension.yml has no description"
+DESCRIPTION="$(manifest_get "$EXT" shortDescription)" || die "$EXT: extension.yml has no shortDescription"
 [[ "$EXT" =~ ^(plugins|connectors|clients)/[a-z0-9]+(-[a-z0-9]+)*$ ]] || die "'$EXT' is not an extension path"
 KIND="$(kind_of_path "$EXT")"
 if [ "$KIND" = client ]; then NAME="operaton-client-${EXT#*/}"; else NAME="${EXT#*/}-$KIND"; fi

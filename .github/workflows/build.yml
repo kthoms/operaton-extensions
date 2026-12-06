@@ -39,8 +39,10 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: The catalog is up to date
-        run: python3 tools/generate-catalog.py --check
+      - name: The catalog is up to date, the manifest and release-metadata scripts pass their tests
+        run: |
+          python3 tools/generate-catalog.py --check
+          python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 
       - name: Compute the build matrices
         id: changes
