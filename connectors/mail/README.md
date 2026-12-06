@@ -93,7 +93,7 @@ Shared engine / distribution: put `mail-connector`, `jakarta.mail-api` and `angu
 | `subject`, `text`, `html` | Literal content. `text` and `html` together give a multipart/alternative mail |
 | `subjectTemplate`, `textTemplate`, `htmlTemplate`, `templateVariables`, `templateEngine` | Rendered content (see below); a literal and its template are mutually exclusive |
 | `inReplyTo` | Message-ID of the mail being answered (sets `In-Reply-To` and `References`) |
-| `fileNames` | List of file paths to attach |
+| `fileNames` | List of file names to attach, resolved against `mail.attachment.base-directory`; refused when that setting is unset (see Security) |
 | `files` | Map file name to `byte[]` or `InputStream` |
 | `attachments` | List of file values (for example `${execution.getVariableTyped('invoice')}`) |
 | `attachmentVariables` | Names of process variables of type file; the file name and MIME type of the variable are used |
@@ -104,6 +104,8 @@ Inside a BPMN model the engine evaluates `${...}` itself before the connector se
 (or pass the template as a variable). FreeMarker needs `org.freemarker:freemarker` on the classpath (optional
 dependency of this artifact; Operaton's own FreeMarker template engine brings it); HTML templates are auto-escaped
 and `?new` / `?api` are disabled.
+
+**Security.** `fileNames` reads files of the engine host, and its values come from process variables or expressions, so anyone who can set a variable could mail out any file the engine can read. It is therefore off by default: without `mail.attachment.base-directory` a non-empty `fileNames` fails before anything is sent. With the setting, each entry is resolved against that directory and must end up, after `..` removal and following symbolic links, at a readable regular file inside it; anything else fails, naming the entry index and never the path. Prefer `files`, `attachments` or `attachmentVariables`, which do not touch the disk.
 
 `mail-send` has no output. A failure (invalid address, missing attachment, server unreachable) throws
 `MailConnectorException` and fails the service task like any other exception.
@@ -200,6 +202,7 @@ never logged (`MailSettings.toString()` masks them). Defaults added when absent:
 | `mail.poll.folder` | `INBOX` | Default folder of poll, delete and the inbound poller |
 | `mail.attachment.download` | `true` | Download attachments of polled mails |
 | `mail.attachment.path` | `attachments` | Download directory |
+| `mail.attachment.base-directory` | none | Directory `mail-send` may attach files from through `fileNames`; unset refuses `fileNames` |
 
 ### Spring Boot (`operaton.extensions.connector.mail.*`)
 
@@ -214,6 +217,7 @@ never logged (`MailSettings.toString()` masks them). Defaults added when absent:
 | `sender`, `sender-alias` | | Defaults for `mail-send` |
 | `folder` | `INBOX` | Default folder |
 | `download-attachments`, `attachment-path` | `true`, `attachments` | Attachment handling of `mail-poll` |
+| `attachment-base-directory` | | Directory `mail-send` may attach files from through `fileNames` (unset refuses `fileNames`) |
 | `properties.<jakarta.mail.property>` | | Any further Jakarta Mail property |
 | `inbound.enabled` | `false` | Start the inbound poller |
 | `inbound.folder` | `folder` | Folder to watch |

@@ -31,9 +31,7 @@ import jakarta.mail.internet.MimeMultipart;
 import jakarta.mail.util.ByteArrayDataSource;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -118,14 +116,7 @@ public class SendMailConnector extends AbstractMailConnector<SendMailRequest, Em
         message.setSubject(subject == null ? "" : subject, "UTF-8");
 
         List<OutgoingAttachment> attachments = collectAttachments(request);
-        List<Path> files = new ArrayList<>();
-        for (Object name : request.getFileNames()) {
-            Path path = Paths.get(String.valueOf(name));
-            if (!Files.isRegularFile(path)) {
-                throw new MailConnectorException("mail-send: attachment file not found: " + path.toAbsolutePath());
-            }
-            files.add(path);
-        }
+        List<Path> files = AttachmentFiles.resolve(service.settings(), request.getFileNames());
         setContent(message, text, html, attachments, files);
         return message;
     }
