@@ -156,7 +156,11 @@ jobs:
           # Maven Central rate-limits the runners (HTTP 429): the later attempts use Google's mirror of it
           for attempt in 1 2 3 4 5; do
             if [ "$attempt" -ge 3 ]; then export MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2; fi
-            ./mvnw -B -q -v && exit 0
+            if ./mvnw -B -q -v; then
+              # the wrapper keeps the distribution under a hash of its URL: later steps use the same one
+              if [ -n "${MVNW_REPOURL:-}" ]; then echo "MVNW_REPOURL=$MVNW_REPOURL" >> "$GITHUB_ENV"; fi
+              exit 0
+            fi
             echo "Maven download failed (attempt $attempt), retrying"; sleep $((attempt * 10))
           done
           exit 1
