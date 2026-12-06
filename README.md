@@ -80,7 +80,7 @@ yet shows its status, "Incubating".
 | Extension | What it does | Operaton | Status |
 |---|---|---|---|
 | [Correlation Inbox](plugins/correlation-inbox/README.md) | Persistent correlation inbox for Operaton: messages that arrive before the process waits for them are stored in the engine database and delivered by the job executor with retry, backoff, expiry and idempotency. | 2.0, 2.1, 2.2 | Incubating |
-| [Custom Batch Plugin](plugins/custom-batch/README.md) | Framework for custom batch operations on the Operaton engine: typed batch job handlers, a builder, progress tracking, failure handling and cleanup. | 2.0, 2.1, 2.2 | Incubating |
+| [Custom Batch Plugin](plugins/custom-batch/README.md) | Framework for custom batch operations on the Operaton engine: typed batch job handlers, a builder, progress tracking, failure handling and cleanup. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [DMN from Excel](plugins/dmn-xlsx/README.md) | Converts Excel sheets into DMN decision tables, at deployment time in the engine or standalone. | 2.0, 2.1, 2.2 | Incubating |
 | [GraphQL API](plugins/graphql-api/README.md) | Exposes the Operaton engine as a GraphQL API with queries, mutations and engine authorization. | 2.0, 2.1, 2.2 | Incubating |
 | [gRPC External Tasks Plugin](plugins/grpc-external-tasks/README.md) | Serves Operaton external tasks over gRPC, with long polling, typed variables, TLS and engine authorization. | 2.0, 2.1, 2.2 | Incubating |
