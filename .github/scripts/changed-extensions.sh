@@ -60,7 +60,7 @@ while IFS= read -r f; do
 $(printf '%s\n' "$ALL_EXTENSIONS" | grep "^$kinds/" || true)" ;;
     plugins/*/* | connectors/*/* | clients/*/*)
       ext="$(echo "$f" | cut -d/ -f1-2)"
-      if printf '%s\n' "$ALL_EXTENSIONS" | grep -qxF "$ext"; then
+      if grep -qxF "$ext" <<<"$ALL_EXTENSIONS"; then
         SELECTED="$SELECTED
 $ext"
       fi ;;

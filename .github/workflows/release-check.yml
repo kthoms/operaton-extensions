@@ -99,7 +99,7 @@ jobs:
             LIST=""
             for ext in $(echo "$OVERRIDE" | tr ',' ' '); do
               ext="${ext%/}"
-              echo "$ext" | grep -Eq '^(plugins|connectors|clients)/[a-z0-9]+(-[a-z0-9]+)*$' && [ -f "$ext/extension.yml" ] ||
+              [[ "$ext" =~ ^(plugins|connectors|clients)/[a-z0-9]+(-[a-z0-9]+)*$ ]] && [ -f "$ext/extension.yml" ] ||
                 { echo "::error::'$ext' is not an extension in this checkout"; exit 1; }
               LIST="$LIST $ext"
             done
