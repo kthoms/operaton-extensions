@@ -118,7 +118,7 @@ into `run:` blocks through `env:`.
   - `release`: one `release-extension.yml` call per extension (matrix; `ref` is `main` or
     `release`); the calls run in parallel and none of them pushes a branch.
   - `release-branch` (**Update release**, environment `release`): after all release jobs, also when
-    some failed; for every extension whose tag now exists (recognised by tags),
+    some failed; for every extension whose release finished (its tag and its GitHub release exist; lib.sh release_finished),
     `release-branch.sh` checks out `release` (from the first released tag when the remote has none)
     and applies one commit per extension: minor `release-git.sh sync`, patch `release-git.sh bump`.
     One push over SSH with the deploy key `DEVELOP_DEPLOY_KEY` and GitHub's pinned host keys (`gh api
@@ -128,7 +128,7 @@ into `run:` blocks through `env:`.
     with git's error. The push starts `build.yml` on `release`, which builds the synced tree against
     every declared Operaton minor. **Recovery**: fix the cause and use "Re-run failed jobs" on the
     run; this job (like `develop`) works from the tags, so it applies exactly what is missing.
-  - `develop`: for every extension whose tag now exists (so also after partial failures): record
+  - `develop`: for every extension whose release finished (its tag and its GitHub release exist, so also after partial failures): record
     its newest released version in the install metadata (`release-metadata.sh --if-newer`:
     `extension.yml` coordinates, the README's `<dependency>` snippets, the catalog's Status column);
     for minor releases also set the next minor development version and take `CHANGELOG.md` from the
@@ -164,7 +164,7 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
 
 - **Trigger**: `workflow_call` with `extension`, `ref` (`main` or `release`) and `dry_run`; the
   publishing secrets are passed explicitly.
-- **Outputs**: none (`release.yml` recognises the released extensions by their tags).
+- **Outputs**: none (`release.yml` recognises the released extensions by their tags and GitHub releases).
 - **Jobs**:
   - `release`: plan, dry-run decision, set the release version and write the changelog
     (`release-git.sh prepare`, `changelog.sh`), build and test (Java: `-Prelease deploy` into

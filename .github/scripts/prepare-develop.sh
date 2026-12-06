@@ -35,8 +35,8 @@ record_released() { # <ext> <version>: the install metadata on develop, only for
 PREPARED=""
 for row in $(echo "$PLANS" | jq -r '.[] | [.extension, .tag, .version, .next_develop_version] | join("|")'); do
   IFS='|' read -r EXT TAG VERSION NEXT <<< "$row"
-  if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-    echo "::warning::$TAG does not exist: $EXT was not released, develop is left unchanged for it"
+  if ! release_finished "$TAG"; then
+    echo "::warning::$TAG has no finished release (no tag, or no GitHub release): $EXT was not released, develop is left unchanged for it"
     continue
   fi
   if [ ! -f "$EXT/extension.yml" ]; then

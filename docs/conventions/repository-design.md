@@ -225,7 +225,7 @@ one finished; dry runs and the scheduled run get their own, so they never displa
 release.
 
 The update of `release` is one job of `release.yml`, "Update release", after all release jobs of
-the run (also when some failed): for every extension whose tag now exists (recognised by tags) it
+the run (also when some failed): for every extension whose release finished (its tag and its GitHub release exist; lib.sh release_finished) it
 applies, one commit per extension on one checkout, `release-git.sh sync` (minor) or `release-git.sh
 bump` (patch), and pushes once (`.github/scripts/release-branch.sh`). The push goes over SSH with
 the deploy key `DEVELOP_DEPLOY_KEY` (the bypass actor of the "Protect branches" ruleset, also used
@@ -235,7 +235,7 @@ branch, applying everything again (up to 5 attempts); any other push failure fai
 git's error. A push by the deploy key starts `build.yml` on `release`, so the synced tree is built
 and tested against every declared Operaton minor of every extension on it. **Recovery**: when the
 job fails (or the run stopped before it), fix the cause and use "Re-run failed jobs" on that run:
-the update is recognised by tags and idempotent.
+the update is recognised by tags and GitHub releases and idempotent.
 
 ### Minor releases (`Release` run from `main`)
 

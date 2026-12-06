@@ -20,6 +20,23 @@ die() {
   exit 1
 }
 
+# A release is finished when the GitHub release of its tag exists: the tag is pushed before the
+# registries are published, and JReleaser creates the GitHub release only after the Maven Central
+# deploy (clients: after the publish jobs). With REQUIRE_GITHUB_RELEASE=true (the jobs of release.yml
+# that run after the releases) a tag without its GitHub release counts as not released; otherwise
+# (dry runs, local use) the tag alone counts. Any error other than "not found" fails loudly.
+release_finished() { # <tag>
+  git rev-parse -q --verify "refs/tags/$1" >/dev/null || return 1
+  [ "${REQUIRE_GITHUB_RELEASE:-false}" = true ] || return 0
+  [ -n "${GITHUB_REPOSITORY:-}" ] || die "REQUIRE_GITHUB_RELEASE=true needs GITHUB_REPOSITORY"
+  local out
+  if out="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$1" --jq .tag_name 2>&1)"; then return 0; fi
+  case "$out" in
+    *"HTTP 404"*) return 1 ;;
+    *) die "cannot read the GitHub release of $1: $out" ;;
+  esac
+}
+
 warn() {
   if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning::$*" >&2; else echo "WARNING: $*" >&2; fi
 }

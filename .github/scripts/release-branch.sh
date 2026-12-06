@@ -20,7 +20,8 @@
 #                     tag);
 #   patch, patch-all: for every target whose patch tag exists, release-git.sh bump (its next patch
 #                     development version and the released version in its install metadata).
-# The released extensions are recognised by their tags, as prepare-develop.sh does: an extension
+# The released extensions are recognised by their finished releases (release_finished in lib.sh:
+# the tag and, in release.yml, its GitHub release), as prepare-develop.sh does: an extension
 # whose release failed or was skipped has no tag and is left as it is (with a notice). So the script
 # is idempotent: a retry after a rejected push, and "Re-run failed jobs" of the release run, apply it
 # again on the refetched branch and produce the same tree.
@@ -39,7 +40,6 @@ GIT_STEPS="$SCRIPTS_DIR/release-git.sh"
 INFO="$SCRIPTS_DIR/release-info.sh"
 cd_repo_root
 
-tag_exists() { git rev-parse -q --verify "refs/tags/$1" >/dev/null; }
 
 no_duplicates() { # <json array of objects with .extension>
   local dups
@@ -64,8 +64,8 @@ case "$MODE" in
     # fd 3: the steps below must not read the rows from stdin
     while IFS='|' read -r -u 3 EXT TAG NEXT; do
       [ -n "$EXT" ] || continue
-      if ! tag_exists "$TAG"; then
-        echo "::notice::$TAG does not exist: $EXT was not released, $RELEASE_BRANCH_NAME is left unchanged for it" >&2
+      if ! release_finished "$TAG"; then
+        echo "::notice::$TAG has no finished release (no tag, or no GitHub release yet): $EXT was not released, $RELEASE_BRANCH_NAME is left unchanged for it" >&2
         continue
       fi
       # the first released extension starts `release` from its tag when the remote has none
@@ -89,8 +89,8 @@ case "$MODE" in
         # the patch the run released is the release form of the version on the branch (its plan)
         RELEASE_VERSION="$("$INFO" release-version "$VERSION")" || die "$EXT: '$VERSION' is not a SemVer version"
         TAG="$("$INFO" tag "$EXT" "$RELEASE_VERSION")" || die "$EXT: cannot compute its tag"
-        if ! tag_exists "$TAG"; then
-          echo "::notice::$TAG does not exist: $EXT was not released (or $RELEASE_BRANCH_NAME already holds its next version), left unchanged" >&2
+        if ! release_finished "$TAG"; then
+          echo "::notice::$TAG has no finished release: $EXT was not released (or $RELEASE_BRANCH_NAME already holds its next version), left unchanged" >&2
           continue
         fi
         NEXT="$("$INFO" dev-version "$EXT" "$("$INFO" next-patch "$RELEASE_VERSION")")" ||
@@ -101,6 +101,10 @@ case "$MODE" in
         LINE="$("$INFO" line "$EXT" HEAD)" || die "$EXT: cannot read its line on $RELEASE_BRANCH_NAME"
         TAG="$("$INFO" last-tag "$EXT" "$LINE")"
         [ -n "$TAG" ] || die "$EXT: no tag of its line ${LINE:-?}.x"
+        if ! release_finished "$TAG"; then
+          echo "::notice::$TAG has no finished release: $EXT was not released, left unchanged" >&2
+          continue
+        fi
         NEXT=""
       fi
       "$GIT_STEPS" bump "$EXT" "$TAG" "$RELEASE_BRANCH_NAME" HEAD "$NEXT"

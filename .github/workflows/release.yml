@@ -157,7 +157,8 @@ jobs:
       CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
 
   # Runs after all releases, also when some of them failed: `release` is updated for every extension
-  # whose tag now exists (recognised by tags, like the develop job: the outputs of a reusable
+  # whose release finished (its tag and its GitHub release exist, lib.sh release_finished; like the
+  # develop job: the outputs of a reusable
   # workflow in a matrix cannot be told apart), one commit per extension on one checkout, and pushed
   # once. One job instead of one push per matrix job: no race between parallel pushes. After a
   # failure, "Re-run failed jobs" of the run applies it again (release-branch.sh is idempotent).
@@ -190,6 +191,7 @@ jobs:
         env:
           DEPLOY_KEY: ${{ secrets.DEVELOP_DEPLOY_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUIRE_GITHUB_RELEASE: 'true' # a tag counts only with its GitHub release (lib.sh release_finished)
           REPO: ${{ github.repository }}
           MODE: ${{ needs.detect.outputs.mode }}
           PLANS: ${{ needs.detect.outputs.plans }}
@@ -213,7 +215,7 @@ jobs:
           for attempt in 1 2 3 4 5; do
             # every attempt starts from the remote's current `release` and applies everything again
             STATUS=0
-            git ls-remote --exit-code --heads "$REMOTE" release > /dev/null || STATUS=$?
+            git ls-remote --exit-code "$REMOTE" refs/heads/release > /dev/null || STATUS=$?
             case "$STATUS" in
               0) git fetch -q "$REMOTE" "+refs/heads/release:refs/remotes/origin/release"; START=origin/release ;;
               2) START="" ;; # no `release` yet: the first released tag starts it
@@ -247,9 +249,9 @@ jobs:
           echo "::error::Could not push release after 5 attempts (it kept moving): the tags are released, release is not updated. Use \"Re-run failed jobs\" on this run"
           exit 1
 
-  # Runs after all releases, also when some of them failed: every extension whose tag now exists is
+  # Runs after all releases, also when some of them failed: every extension whose release finished (tag and GitHub release) is
   # prepared on develop. Reusable-workflow outputs of a matrix cannot be told apart, so the released
-  # extensions are recognised by their tags.
+  # extensions are recognised by their tags and GitHub releases (a tag is pushed before the registries are published).
   develop:
     name: Prepare develop
     needs:
@@ -275,6 +277,8 @@ jobs:
       - name: Next development versions
         id: prepare
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUIRE_GITHUB_RELEASE: 'true' # a tag counts only with its GitHub release (lib.sh release_finished)
           PLANS: ${{ needs.detect.outputs.plans }}
           TARGETS: ${{ needs.detect.outputs.targets }}
         run: |
