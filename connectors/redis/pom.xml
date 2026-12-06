@@ -26,7 +26,7 @@
 
   <properties>
     <!-- Lettuce version the artifact is built and tested with (the one managed by the Spring Boot line used by the starter and the example) -->
-    <lettuce.version>7.8.0.RELEASE</lettuce.version>
+    <lettuce.version>7.9.0.RELEASE</lettuce.version>
     <jackson.version>2.23.0</jackson.version>
   </properties>
 
