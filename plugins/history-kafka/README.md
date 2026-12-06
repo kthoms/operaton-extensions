@@ -33,7 +33,7 @@ is not included.
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.history-kafka</groupId>
   <artifactId>history-kafka-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
