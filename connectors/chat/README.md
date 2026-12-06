@@ -16,7 +16,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.chat</groupId>
   <artifactId>chat-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -47,7 +47,7 @@ Spring Boot: the starter registers the plugin, the registry and the delegate bea
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.chat</groupId>
   <artifactId>chat-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
