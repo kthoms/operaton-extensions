@@ -5,12 +5,15 @@
 package io.github.kthoms.operaton.connector.msgraph;
 
 import io.github.kthoms.operaton.connector.msgraph.internal.Limits;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.http.HttpClient;
 import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
@@ -19,7 +22,14 @@ import java.time.Duration;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Flow;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
 import org.slf4j.Logger;
@@ -152,15 +162,14 @@ final class HttpCaller {
 
     private Raw attempt(HttpRequest request, long maxBytes) throws TransportException {
         try {
-            HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            try (InputStream in = response.body()) {
-                byte[] body = Limits.readCapped(in, maxBytes);
-                if (body.length > maxBytes) {
-                    throw new GraphException(
-                            "The response of " + description + " is larger than the allowed " + maxBytes + " bytes");
-                }
-                return new Raw(response.statusCode(), response.headers(), body);
+            Limits.requireSupported("The read limit", maxBytes);
+            HttpResponse<byte[]> response = sendWithin(client, request, info -> new CappedBody((int) maxBytes + 1));
+            byte[] body = response.body();
+            if (body.length > maxBytes) {
+                throw new GraphException(
+                        "The response of " + description + " is larger than the allowed " + maxBytes + " bytes");
             }
+            return new Raw(response.statusCode(), response.headers(), body);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new GraphException("Interrupted while calling " + description, e);
@@ -208,6 +217,119 @@ final class HttpCaller {
                 LOG.warn("Ignoring an unparseable Retry-After value");
                 return null;
             }
+        }
+    }
+
+    /**
+     * Sends {@code request} and waits for the complete answer, body included, for at most the request's
+     * timeout. {@code HttpRequest.Builder.timeout} alone only bounds the wait for the response headers, so a
+     * server that sends them and then stalls the body would block the calling thread forever.
+     *
+     * @throws HttpTimeoutException when the whole answer does not arrive in time; the exchange is
+     *     cancelled, which closes its connection
+     */
+    private static <T> HttpResponse<T> sendWithin(
+            HttpClient client, HttpRequest request, HttpResponse.BodyHandler<T> handler)
+            throws IOException, InterruptedException {
+        Duration deadline = request.timeout()
+                .orElseThrow(() -> new IllegalArgumentException("the request has no timeout to bound the exchange"));
+        return awaitWithin(client.sendAsync(request, handler), deadline);
+    }
+
+    /**
+     * Waits for {@code exchange} for at most {@code deadline}. The deadline and the completion of the exchange
+     * exclude each other: {@link CompletableFuture#cancel} succeeds only on a future that is not complete yet,
+     * so an answer that arrived in full at the very moment the deadline passed is returned, never discarded
+     * (discarding it would make the caller repeat a request the server has already carried out).
+     */
+    static <T> HttpResponse<T> awaitWithin(CompletableFuture<HttpResponse<T>> exchange, Duration deadline)
+            throws IOException, InterruptedException {
+        try {
+            return exchange.get(deadline.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            if (exchange.cancel(true)) {
+                throw new HttpTimeoutException("request timed out: no complete response (headers and body) within "
+                        + deadline.toMillis() + " ms");
+            }
+            // lost the race: the exchange completed (or failed) before it could be cancelled, take its outcome
+            return outcome(exchange);
+        } catch (InterruptedException e) {
+            exchange.cancel(true);
+            throw e;
+        } catch (ExecutionException e) {
+            throw failure(e);
+        }
+    }
+
+    private static <T> HttpResponse<T> outcome(CompletableFuture<HttpResponse<T>> done)
+            throws IOException, InterruptedException {
+        try {
+            return done.get();
+        } catch (ExecutionException e) {
+            throw failure(e);
+        }
+    }
+
+    private static IOException failure(ExecutionException e) {
+        Throwable cause = e.getCause();
+        if (cause instanceof IOException io) {
+            return io;
+        }
+        if (cause instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        if (cause instanceof Error error) {
+            throw error;
+        }
+        return new IOException("the HTTP exchange failed", cause);
+    }
+
+    /** Collects the first {@code keep} bytes of a body, then cancels the rest of it. */
+    private static final class CappedBody implements HttpResponse.BodySubscriber<byte[]> {
+        private final int keep;
+        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        private final CompletableFuture<byte[]> result = new CompletableFuture<>();
+        private Flow.Subscription subscription;
+
+        CappedBody(int keep) {
+            this.keep = keep;
+        }
+
+        @Override
+        public void onSubscribe(Flow.Subscription subscription) {
+            this.subscription = subscription;
+            subscription.request(Long.MAX_VALUE);
+        }
+
+        @Override
+        public void onNext(List<ByteBuffer> buffers) {
+            for (ByteBuffer buffer : buffers) {
+                int take = Math.min(buffer.remaining(), keep - bytes.size());
+                if (take > 0) {
+                    byte[] chunk = new byte[take];
+                    buffer.get(chunk);
+                    bytes.write(chunk, 0, take);
+                }
+            }
+            if (bytes.size() >= keep) {
+                subscription.cancel();
+                result.complete(bytes.toByteArray());
+            }
+        }
+
+        @Override
+        public void onError(Throwable failure) {
+            result.completeExceptionally(failure);
+        }
+
+        @Override
+        public void onComplete() {
+            result.complete(bytes.toByteArray());
+        }
+
+        @Override
+        public CompletionStage<byte[]> getBody() {
+            return result;
         }
     }
 }

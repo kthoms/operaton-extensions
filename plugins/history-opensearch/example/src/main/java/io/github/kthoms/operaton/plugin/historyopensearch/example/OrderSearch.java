@@ -11,10 +11,16 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -42,7 +48,11 @@ public class OrderSearch {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    private final HttpClient http = HttpClient.newHttpClient();
+    /** Bounds connecting and, for each search, the whole answer including its body: the example must not hang on a stalled server. */
+    private static final Duration TIMEOUT = Duration.ofSeconds(10);
+
+    private final HttpClient http =
+            HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
     private final String baseUrl;
     private final String prefix;
 
@@ -147,11 +157,12 @@ public class OrderSearch {
     private JsonNode search(String kind, String body) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl + "/" + prefix + "-" + kind
                         + "-*/_search?ignore_unavailable=true&allow_no_indices=true"))
+                .timeout(TIMEOUT)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
         try {
-            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = sendWithin(http, request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != 200) {
                 throw new IllegalStateException("OpenSearch search in " + kind + " failed: HTTP "
                         + response.statusCode() + " " + response.body());
@@ -167,5 +178,69 @@ public class OrderSearch {
 
     private static String quote(String value) {
         return JSON.valueToTree(value).toString();
+    }
+
+    /**
+     * Sends {@code request} and waits for the complete answer, body included, for at most the request's
+     * timeout. {@code HttpRequest.Builder.timeout} alone only bounds the wait for the response headers, so a
+     * server that sends them and then stalls the body would block the calling thread forever.
+     *
+     * @throws HttpTimeoutException when the whole answer does not arrive in time; the exchange is
+     *     cancelled, which closes its connection
+     */
+    private static <T> HttpResponse<T> sendWithin(
+            HttpClient client, HttpRequest request, HttpResponse.BodyHandler<T> handler)
+            throws IOException, InterruptedException {
+        Duration deadline = request.timeout()
+                .orElseThrow(() -> new IllegalArgumentException("the request has no timeout to bound the exchange"));
+        return awaitWithin(client.sendAsync(request, handler), deadline);
+    }
+
+    /**
+     * Waits for {@code exchange} for at most {@code deadline}. The deadline and the completion of the exchange
+     * exclude each other: {@link CompletableFuture#cancel} succeeds only on a future that is not complete yet,
+     * so an answer that arrived in full at the very moment the deadline passed is returned, never discarded
+     * (discarding it would make the caller repeat a request the server has already carried out).
+     */
+    static <T> HttpResponse<T> awaitWithin(CompletableFuture<HttpResponse<T>> exchange, Duration deadline)
+            throws IOException, InterruptedException {
+        try {
+            return exchange.get(deadline.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            if (exchange.cancel(true)) {
+                throw new HttpTimeoutException("request timed out: no complete response (headers and body) within "
+                        + deadline.toMillis() + " ms");
+            }
+            // lost the race: the exchange completed (or failed) before it could be cancelled, take its outcome
+            return outcome(exchange);
+        } catch (InterruptedException e) {
+            exchange.cancel(true);
+            throw e;
+        } catch (ExecutionException e) {
+            throw failure(e);
+        }
+    }
+
+    private static <T> HttpResponse<T> outcome(CompletableFuture<HttpResponse<T>> done)
+            throws IOException, InterruptedException {
+        try {
+            return done.get();
+        } catch (ExecutionException e) {
+            throw failure(e);
+        }
+    }
+
+    private static IOException failure(ExecutionException e) {
+        Throwable cause = e.getCause();
+        if (cause instanceof IOException io) {
+            return io;
+        }
+        if (cause instanceof RuntimeException runtime) {
+            throw runtime;
+        }
+        if (cause instanceof Error error) {
+            throw error;
+        }
+        return new IOException("the HTTP exchange failed", cause);
     }
 }

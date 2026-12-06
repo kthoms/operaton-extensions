@@ -204,7 +204,7 @@ Spring Boot properties `operaton.extensions.connector.cloudevents.*` (the plugin
 | `targets.<name>.default-source` | none | `source` of events that name none |
 | `targets.<name>.mode` | `BINARY` | `BINARY` or `STRUCTURED` for events that name none |
 | `targets.<name>.connect-timeout` | `5s` | at most `1m` |
-| `targets.<name>.request-timeout` | `10s` | per request, at most `1m` |
+| `targets.<name>.request-timeout` | `10s` | per request, covering the whole exchange: the response headers and the complete body; at most `1m` |
 | `targets.<name>.max-attempts` | `3` | requests per event, 1-10 |
 | `targets.<name>.initial-backoff`, `.backoff-multiplier`, `.max-backoff` | `500ms`, `2.0`, `10s` | retry pauses, each pause at most `1m` |
 | `targets.<name>.allow-insecure-http` | `false` | allow credentials over plain `http` to a non-loopback host |

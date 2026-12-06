@@ -175,7 +175,7 @@ Accounts are configured by name; a call selects one with `account`. Properties o
 | `accounts.<name>.default-drive-id` | none | Drive for calls without a drive location |
 | `accounts.<name>.default-site-id` | none | SharePoint site (its default library) for calls without a drive location |
 | `accounts.<name>.connect-timeout` | `PT10S` | HTTP connect timeout |
-| `accounts.<name>.request-timeout` | `PT30S` | Timeout of one HTTP request |
+| `accounts.<name>.request-timeout` | `PT30S` | Timeout of one HTTP request, covering the whole exchange: the response headers and the complete body (a stalled body fails the attempt when it expires) |
 | `accounts.<name>.max-retries` | `2` | Retries of throttled and transient failures (0-10) |
 | `accounts.<name>.retry-delay` | `PT1S` | First retry wait when the service names none; doubles |
 | `accounts.<name>.max-retry-wait` | `PT20S` | A longer wait (for example a larger `Retry-After`) fails instead of waiting |
