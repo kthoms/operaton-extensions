@@ -130,8 +130,9 @@ jobs:
       && needs.detect.outputs.targets != '[]'
       && needs.detect.outputs.dry_run != 'true' && needs.release.result != 'cancelled'
     runs-on: ubuntu-latest
+    environment: release # holds DEVELOP_DEPLOY_KEY; deployable from main and release branches only
     permissions:
-      contents: write # push to develop
+      contents: read # the push to develop uses the deploy key
     steps:
       - name: Checkout develop
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -151,16 +152,30 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           .github/scripts/prepare-develop.sh "$PLANS" "$TARGETS"
 
+      # develop requires pull requests and GITHUB_TOKEN cannot bypass that rule, so this push uses a
+      # deploy key (write access) that is in the bypass list of the "Protect branches" ruleset.
       - name: Push to develop
         if: steps.prepare.outputs.commit == 'true'
         env:
+          DEPLOY_KEY: ${{ secrets.DEVELOP_DEPLOY_KEY }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
+          [ -n "$DEPLOY_KEY" ] || { echo "::error::The secret DEVELOP_DEPLOY_KEY is not set"; exit 1; }
+          KEY="$RUNNER_TEMP/develop_deploy_key"
+          KNOWN_HOSTS="$RUNNER_TEMP/known_hosts"
+          trap 'rm -f "$KEY" "$KNOWN_HOSTS"' EXIT
+          (umask 077; printf '%s\n' "$DEPLOY_KEY" > "$KEY")
+          # GitHub's published SSH host keys, fetched over HTTPS and pinned (no trust on first use)
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$KNOWN_HOSTS"
+          [ -s "$KNOWN_HOSTS" ] || { echo "::error::Could not read GitHub's SSH host keys"; exit 1; }
+          export GIT_SSH_COMMAND="ssh -i '$KEY' -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$KNOWN_HOSTS'"
+          REMOTE="git@github.com:$REPO.git"
           for attempt in 1 2 3; do
-            if .github/scripts/git-remote.sh push HEAD:refs/heads/develop; then exit 0; fi
+            if git push "$REMOTE" HEAD:refs/heads/develop; then exit 0; fi
             echo "develop moved, rebasing (attempt $attempt)"
-            .github/scripts/git-remote.sh fetch develop
-            git rebase -q origin/develop
+            git fetch "$REMOTE" develop
+            git rebase -q FETCH_HEAD
           done
           echo "::error::Could not push to develop"
           exit 1
