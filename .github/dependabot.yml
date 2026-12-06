@@ -164,4 +164,21 @@ updates:
   # One entry per release/<kinds>/<name>/<major>.<minor>.x branch: patch updates of that
   # extension's folder only. Appended by .github/scripts/dependabot-release-entry.sh.
   # >>> release branches (managed by release workflow) >>>
+  - package-ecosystem: "maven"
+    directory: "/connectors/s3"
+    target-branch: "release/connectors/s3/0.1.x"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "dependencies:maven"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    groups:
+      patches:
+        patterns:
+          - "*"
   # <<< release branches <<<
