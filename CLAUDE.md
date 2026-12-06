@@ -18,7 +18,7 @@ is doing real work; a paraphrase tends to lose the force of the rule within a fe
 DOMAIN-INVARIANT       — Every extension declares the Operaton minor versions it supports, and its build verifies each one (one check per minor, x.y.0 included, at that minor's latest patch); a version that is not verified is never claimed.
 INTEGRATION-BRANCH     — develop
 STAGING-BRANCH         — none (no environments)
-PROD-BRANCH            — main (releases are started by hand with release.yml from main or an extension's release branch; a merge into main releases nothing; release/<kinds>/<name>/<major>.<minor>.x branches carry patch releases)
+PROD-BRANCH            — main (releases are started by hand with release.yml from main or from the release branch; a merge into main releases nothing; the single long-lived branch release carries the patch releases of every released extension)
 FEATURE-PREFIX         — feature/<slug> (hand-named) and <issue>-<slug> (issue branches from the worktree skill)
 DOCS-ROOT              — docs/
 DETAILS-FILE           — docs/claude-details.md
@@ -345,11 +345,11 @@ targeting `develop` without asking, through the checkpoint and ship skills. ship
 into `develop` (squash) once the review gate and the configured checks pass. CI (`build.yml`,
 single required check `build-result`) arrives with the scaffold PR; until it exists, no build
 gates the merge. checkpoint and ship run only on a feature branch: on `develop`, `main` or
-`release/*` they stop. The manual checkpoint steps, for when no skill is installed:
+`release` they stop. The manual checkpoint steps, for when no skill is installed:
 `docs/claude-details.md#checkpoint-procedure`.
 
-**Releases stay the user's.** Never merge `develop` into `main`, push to `main` or a `release/*`
-branch, create a tag, or trigger a release workflow unless the user asks for that release.
+**Releases stay the user's.** Never merge `develop` into `main`, push to `main` or `release`,
+create a tag, or trigger a release workflow unless the user asks for that release.
 
 **Never bypass required checks or branch protection** — no admin merge, no force push to a
 protected branch, no `--no-verify`, no disabling a required check to get a merge through — unless
@@ -474,7 +474,7 @@ switch with "frugal", "max parallel" or "parallel --cap=N".
 | `connector-engineer` | mid tier | a new connector's error, retry or credentials model |
 | `client-engineer` | mid tier | a breaking change to a published client API (→ strongest tier) |
 | `test-engineer` | mid tier | a critical-path change (`parent/pom.xml`, `compatibility/**`, release workflows, JReleaser), or a flaky or concurrent test |
-| `release-engineer` | mid tier | a change to the release workflow, release branches or publishing |
+| `release-engineer` | mid tier | a change to the release workflow, the release branch or publishing |
 | `docs-writer` | cheapest tier | the doc states a contract, an install procedure or example code others run (→ mid tier) |
 | `license-reviewer` | mid tier | a direct copy or port from another project (→ strongest tier) |
 | `security-reviewer` | strongest tier | n/a |
@@ -587,14 +587,15 @@ hand-run force push, and abort only when resolution is genuinely impossible:
 
 - Branches: `develop` (integration), `main` (releases), feature branches (`feature/<slug>`
   hand-named, `<issue>-<slug>` from the worktree skill),
-  `release/<kinds>/<name>/<major>.<minor>.x` (one per released extension minor, e.g.
-  `release/connectors/kafka/1.3.x`: patch-only maintenance).
+  `release` (the one patch branch: every released extension at its latest released minor line,
+  e.g. `connectors/kafka` at `1.3.1-SNAPSHOT` after `1.3.0`).
 - Promotion: feature → develop → main. A merge into main releases nothing: a release is the
   `release.yml` workflow run by hand from main (one extension, or every extension changed since
-  its last release when the extension is left empty, each on its own version) or from an
-  extension's release branch (a patch of that extension). Patch fixes and Dependabot minor/patch updates
-  land on the release branch; "Patch Release All" (and a monthly schedule) releases every release
-  branch with changes.
+  its last release when the extension is left empty, each on its own version) or from `release`
+  (a patch of one extension, or of every changed released extension when the extension is left
+  empty). A minor release updates `release` (that extension at its next patch, plus the shared
+  tree). Patch fixes and Dependabot minor/patch updates land on `release`; "Patch Release All"
+  (and a monthly schedule) releases every extension on `release` with changes since its last tag.
 - **Always target `develop`** for PRs unless the user explicitly says
   otherwise. Branch off it. Wrong target → close and recreate, don't try to retarget in place.
 - Multiple PRs from one branch, merged-branch reuse and the rest of the flow:

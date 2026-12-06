@@ -176,11 +176,11 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
 | `develop` | integration; every feature PR targets it; the default branch |
 | `main` | the line minor releases are started from (workflow `Release` run from `main`); merging into it releases nothing |
 | `feature/*` | one piece of work |
-| `release/<kinds>/<name>/<major>.<minor>.x` | patch line of one released extension minor, e.g. `release/connectors/kafka/1.3.x` |
+| `release` | the one patch branch: every released extension at its latest released minor line, at the next patch `-SNAPSHOT` (e.g. `connectors/kafka` at `1.3.1-SNAPSHOT` after `1.3.0`); the shared tree as of the latest minor release |
 
 ## CI (`build.yml`)
 
-- Runs on pull requests to `develop`, `main` and `release/**`, and on pushes to them.
+- Runs on pull requests to `develop`, `main` and `release`, and on pushes to them.
 - `.github/scripts/changed-extensions.sh <base> <head>` lists the extensions whose tree changed.
   A change to `parent/`, `compatibility/`, the root `pom.xml` or the build workflow and its
   scripts selects **all** extensions.
@@ -194,19 +194,22 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
 
 Tags: `<kinds>/<name>/v<version>` (e.g. `connectors/kafka/v1.3.0`, `clients/go/v1.0.0` — which
 is also the tag form Go requires for a module in a subfolder). Versions follow SemVer; a
-`develop` POM always holds the **next minor** as `-SNAPSHOT`, a release branch the next patch.
+`develop` POM always holds the **next minor** as `-SNAPSHOT`, the `release` branch the next patch.
 
 `release.yml` (workflow `Release`) is the only release entry point: a manual dispatch or the
 monthly schedule (`0 4 1 * *`). Merging or pushing `develop` into `main` releases nothing. Inputs:
 `extension` (path such as `connectors/aws-sqs-sns`, empty for all), `patch_release_all` and
 `dry_run` (default `true`). `.github/scripts/release-targets.sh` decides from the branch the run
-was started on ("Use workflow from"): `main` is a minor release, `release/<kinds>/<name>/<major>.<minor>.x`
-a patch release of that extension (`extension` empty or the same), `main` with "Patch Release All"
-and the schedule a patch release of every release branch. Any other branch, or an `extension` that
-does not match the release branch, is refused. A run on a release branch uses that branch's own
-copy of `release.yml`; the schedule runs from the default branch, so it uses `develop`'s.
-A run whose extension or release branch has no changes since its last tag is refused (an extension
-without a tag counts as changed). Real releases share one concurrency group, so a run detects what
+was started on ("Use workflow from"): `main` is a minor release, `release` a patch release of
+`extension` (or of every patch candidate when `extension` is empty), `main` with "Patch Release All"
+and the schedule a patch release of every patch candidate on `release`. A patch candidate is an
+extension on `release` that has a tag of its line (the `major.minor` of the version in its build
+file; Go: of its highest tag) and changes since that tag; an extension `release` carries without
+ever having been released is never one. Any other branch is refused. A run on `release` uses that
+branch's own copy of `release.yml` (taken from `main` at every minor release); the schedule runs
+from the default branch, so it uses `develop`'s. A run whose extension has no changes since its last
+tag (of its line) is refused, and so is a patch of an extension without a tag of its line (on `main`
+an extension without a tag counts as changed). Real releases share one concurrency group, so a run detects what
 to release only after the previous one finished; dry runs get their own, so a dry run never
 displaces a pending real release.
 
@@ -228,20 +231,27 @@ displaces a pending real release.
       instead of the Maven Central deploy (PyPI trusted publishing, `cargo publish`; Go needs only
       the tag; npm: see [npm packages](#npm-packages-publish-npmyml)), and JReleaser creates only the
       GitHub release;
-   4. create `release/<kinds>/<name>/<major>.<minor>.x` from the tag and set it to the next patch
-      `-SNAPSHOT`.
-3. A final job commits, on `develop`, each released extension's next minor `-SNAPSHOT`, its released
-   version in the install metadata (`release-metadata.sh --if-newer`) and the
-   Dependabot entry for each new release branch (minor and patch updates, no major; that folder only).
+   4. update `release` (`release-git.sh sync`): start from `origin/release` (from the tag when the
+      branch does not exist yet) and take from the tag (a) the extension's folder, set to the next
+      patch `-SNAPSHOT`, (b) everything outside the extension folders (`parent/`, `compatibility/`,
+      the root and aggregator POMs, `.github/`, `docs/`, `README.md`, ...; files deleted at the tag
+      are deleted) and (c) every extension folder `release` does not have yet (carried as it is,
+      unreleased); the other extensions' folders on `release` stay as they are. Commit
+      `chore(release): <ext> <version> on release (next <next>)` and push; the extensions of one
+      run are released in parallel, so a rejected push refetches `release` and applies the update
+      again (up to 5 attempts).
+3. A final job commits, on `develop`, each released extension's next minor `-SNAPSHOT` and its
+   released version in the install metadata (`release-metadata.sh --if-newer`).
 
-### Patch releases (`Release` run from a release branch, "Patch Release All", monthly)
+### Patch releases (`Release` run from `release`, "Patch Release All", monthly)
 
-Run from `release/<kinds>/<name>/<major>.<minor>.x`, it releases that extension (refused when the branch
-has no changes since its last tag); with "Patch Release
-All" (from `main`, `extension` empty) and on the monthly schedule it releases every `release/**`
-branch with commits since its extension's last tag. Each calls `release-extension.yml` for that
-branch: release the patch version, tag, and set the branch to the next patch `-SNAPSHOT`, recording
-the released version in the install metadata on the branch (which lacks the release commit). A final
+Run from `release` with `extension` set, it releases that extension (refused when it has no tag of
+its line or no changes since that tag); with `extension` empty, and with "Patch Release All" (from
+`main`, `extension` empty) and on the monthly schedule, it releases every patch candidate on
+`release`. Each calls `release-extension.yml` for `release`: release the patch version, tag, and set
+the extension on `release` to its next patch `-SNAPSHOT` (`release-git.sh bump`, pushed with the same
+retries), recording the released version in the install metadata on the branch (which lacks the
+release commit). A final
 job records the newest released version on `develop` too, only when it is newer than the one
 `develop` already records.
 
@@ -251,25 +261,25 @@ An npm account with two-factor authentication needs a one-time code for every pu
 lives about 30 seconds: it cannot be typed when a release starts, because the build, the tests and
 the tag come first. So a release of an npm client (`release.yml`) builds, tests, tags and creates the
 GitHub release, and publishes nothing to npm (its `publish-npm` job is a dry run). The package is
-published afterwards by `publish-npm.yml`, started by hand from `main` (or the extension's release
-branch) with the extension, the released version, the id of the release run and a fresh code from the
+published afterwards by `publish-npm.yml`, started by hand from `main` (or `release`) with the extension, the released version, the id of the release run and a fresh code from the
 authenticator app. It builds nothing: it downloads the package the release run built, tested and tagged
 (its artifact, kept 30 days), checks it against the tag's GitHub release, and runs
 `npm publish --access public --ignore-scripts --provenance` with the code, so no repository code runs
 where `NPM_TOKEN` and the code are present and the code is used seconds after the dispatch. Its `dry_run`
 input (default `true`) needs no code. The release run's summary names the values to enter. Patch releases
 of an npm client (including "Patch Release All") are published the same way: the release run is tied to
-the tag by its head commit being the tag's parent, or, for a "Patch Release All" run on `main`, by its
-successful release and release-branch jobs for that extension and branch (only a real release has the
-latter), the tag's parent being on that branch
-and the release commit being made during the run.
+the tag by its head commit being the tag's parent, or, for a patch released from another commit (a
+"Patch Release All" run on `main`, or a run on `release` in which another extension's job advanced
+`release` first), by its successful release and release-branch jobs for that extension (only a real
+release has the latter), the tag's parent being on `release` and the release commit being made during
+the run.
 
 ### Secrets
 
 `GPG_PUBLIC_KEY`, `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `MAVENCENTRAL_USERNAME`,
 `MAVENCENTRAL_PASSWORD`, `CARGO_REGISTRY_TOKEN`; PyPI uses trusted publishing (no secret). Without
 them a release runs as a dry run. `NPM_TOKEN` is a secret of the environment `release` (deployable
-from `main` and release branches only), read by `publish-npm.yml` only; the token belongs to the npm
+from `main` and `release` only), read by `publish-npm.yml` only; the token belongs to the npm
 account that publishes and needs no 2FA bypass, because the code is typed at the run. Every release
 workflow has a `dry_run` input.
 
@@ -279,8 +289,10 @@ workflow has a `dry_run` input.
   **one pull request per library** across all of them (`group-by: dependency-name`); npm, pip, gomod
   and cargo updates for each client; GitHub Actions updates.
 - `compatibility/*`: patch updates only (keeps each minor on its latest patch).
-- Each `release/**` branch: one entry, minor and patch updates (major excluded), for its extension folder, added by the
-  release workflow.
+- `release`: static entries mirroring `develop` (Maven for `parent/`, the Java extensions and their
+  examples, grouped per library; npm, pip, gomod and cargo for the clients and their examples;
+  GitHub Actions), minor and patch updates only (major excluded); `compatibility/*` patch updates
+  only. Nothing is added per release. Auto-merged like `develop` except `compatibility/*`.
 - `auto-merge.yml` merges Dependabot PRs and agent PRs that match `.github/auto-merge.config.yml`
   once every check is green and no review thread is open.
 

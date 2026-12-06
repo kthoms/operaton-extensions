@@ -166,7 +166,7 @@ UNIT_TESTS_IN_REVIEW=none
 # follow-up: conditional checks. Candidates: .github/workflows/** -> zizmor .github/workflows ; **/pom.xml -> ./mvnw -B -q validate.
 CONDITIONAL_CHECKS=
 PROTECTED_FILES=see .claude/protected-files.txt
-PROTECTED_BRANCHES=^(main|master|develop|release/)
+PROTECTED_BRANCHES=^(main|master|develop|release$|release/)
 BASE_HEALTH_CMD=
 REMOTE_TEST_DISPATCH=
 DOCS_STEP=checkpoint

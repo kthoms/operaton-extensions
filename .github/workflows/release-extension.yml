@@ -1,5 +1,5 @@
 # Releases one extension from one branch. Called by release.yml (minor releases from main, patch
-# releases from release/<kinds>/<name>/<major>.<minor>.x) and release-check.yml (dry run).
+# releases from the single branch `release`) and release-check.yml (dry run).
 # See docs/conventions/repository-design.md#release and .github/workflows/README.md.
 #
 #   release        plan, set the release version, build + test (+ stage the Maven artifacts),
@@ -8,10 +8,13 @@
 #   publish-*      clients: npm (dry run only; publish-npm.yml publishes, with a one-time code), PyPI (trusted
 #                  publishing), crates.io; Go: tag only
 #   github-release clients: JReleaser creates the GitHub release
-#   finalize       create (minor) or advance (patch) the release branch to the next patch version
+#   finalize       update `release`: minor, sync the extension (at its next patch version) and the
+#                  shared tree from the tag (release-git.sh sync); patch, advance the extension to its
+#                  next patch version (release-git.sh bump). Pushed with retries (parallel releases)
 #
 # Dry run: when `dry_run` is true or a secret the extension's publishing needs is missing,
-# nothing is pushed or published; the release commit, tag and branch are only made locally.
+# nothing is pushed or published; the release commit, tag and the update of `release` are only
+# made locally.
 name: Release extension
 
 on:
@@ -22,7 +25,7 @@ on:
         type: string
         required: true
       ref:
-        description: 'Branch to release from: main (minor release) or release/<kinds>/<name>/<x>.<y>.x (patch release)'
+        description: 'Branch to release from: main (minor release) or release (patch release)'
         type: string
         required: true
       dry_run:
@@ -64,7 +67,7 @@ on:
         description: "'true' when the release was published (not a dry run)"
         value: ${{ jobs.finalize.outputs.released == 'true' }}
       release_branch:
-        description: 'The release branch created (minor) or advanced (patch)'
+        description: "The branch updated after the release (always 'release')"
         value: ${{ jobs.release.outputs.release_branch }}
       next_develop_version:
         description: 'The next minor development version for develop (minor releases; empty for Go)'
@@ -103,8 +106,8 @@ jobs:
           [[ "$EXT" =~ ^(plugins|connectors|clients)/[a-z0-9]+(-[a-z0-9]+)*$ ]] ||
             { echo "::error::the extension input is not an extension path (<kinds>/<name>)"; exit 1; }
           case "$REF_NAME" in
-            main | "release/$EXT/"[0-9]*.[0-9]*.x) ;;
-            *) echo "::error::'$REF_NAME' is neither main nor a release branch of $EXT"; exit 1 ;;
+            main | release) ;;
+            *) echo "::error::'$REF_NAME' is neither main nor release"; exit 1 ;;
           esac
 
       - name: Checkout ${{ inputs.source_ref || inputs.ref }}
@@ -118,7 +121,14 @@ jobs:
       - name: Plan the release
         id: plan
         run: |
-          .github/scripts/release-info.sh plan "$EXT" "$REF_NAME" | tee -a "$GITHUB_OUTPUT"
+          .github/scripts/release-info.sh plan "$EXT" "$REF_NAME" > "$RUNNER_TEMP/plan"
+          cat "$RUNNER_TEMP/plan"
+          # the scripts come from the checked-out branch: refuse a plan from scripts that predate the
+          # single release branch (they would release a patch as a minor or push another branch)
+          case "$REF_NAME" in main) WANT=minor ;; *) WANT=patch ;; esac
+          grep -qx "mode=$WANT" "$RUNNER_TEMP/plan" && grep -qx 'release_branch=release' "$RUNNER_TEMP/plan" ||
+            { echo "::error::the release plan of $EXT on $REF_NAME is not a $WANT release updating 'release': are .github/scripts on $REF_NAME up to date?"; exit 1; }
+          cat "$RUNNER_TEMP/plan" >> "$GITHUB_OUTPUT"
           echo "artifact=release-$(echo "$EXT" | tr '/' '-')" >> "$GITHUB_OUTPUT"
 
       - name: Dry run?
@@ -262,9 +272,15 @@ jobs:
           RELEASE_BRANCH: ${{ steps.plan.outputs.release_branch }}
           NEXT: ${{ steps.plan.outputs.next_branch_version }}
         run: |
-          if [ "$MODE" = minor ]; then START="$TAG"; else START="origin/$RELEASE_BRANCH"; fi
-          .github/scripts/release-git.sh bump "$EXT" "$TAG" "$RELEASE_BRANCH" "$START" "$NEXT"
+          if [ "$MODE" = minor ]; then
+            # the release branch from the tag when it does not exist yet
+            if git rev-parse -q --verify "refs/remotes/origin/$RELEASE_BRANCH" >/dev/null; then START="origin/$RELEASE_BRANCH"; else START="$TAG"; fi
+            .github/scripts/release-git.sh sync "$EXT" "$TAG" "$START" "$NEXT"
+          else
+            .github/scripts/release-git.sh bump "$EXT" "$TAG" "$RELEASE_BRANCH" "origin/$RELEASE_BRANCH" "$NEXT"
+          fi
           git log --oneline -3
+          git show --stat --format='%h %s' HEAD | tail -20
           git checkout -q --detach "$TAG"
 
       - name: Push the tag
@@ -468,7 +484,9 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false # pushes go through .github/scripts/git-remote.sh
-      - name: Create or advance the release branch
+      # The matrix of release.yml releases several extensions in parallel and each updates `release`:
+      # a rejected push refetches the branch and applies the (idempotent) update again.
+      - name: Update the release branch
         id: push
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -478,11 +496,26 @@ jobs:
           RELEASE_BRANCH: ${{ needs.release.outputs.release_branch }}
           NEXT: ${{ needs.release.outputs.next_branch_version }}
         run: |
-          if [ "$MODE" = minor ]; then START="$TAG"; else START="origin/$RELEASE_BRANCH"; fi
-          .github/scripts/release-git.sh bump "$EXT" "$TAG" "$RELEASE_BRANCH" "$START" "$NEXT"
-          .github/scripts/git-remote.sh push "HEAD:refs/heads/$RELEASE_BRANCH"
-          echo "released=true" >> "$GITHUB_OUTPUT"
-          echo "Released $TAG; $RELEASE_BRANCH is at ${NEXT:-the tag}" >> "$GITHUB_STEP_SUMMARY"
+          [ "$RELEASE_BRANCH" = release ] || { echo "::error::unexpected release branch '$RELEASE_BRANCH'"; exit 1; }
+          for attempt in 1 2 3 4 5; do
+            if [ "$MODE" = minor ]; then
+              # the release branch from the tag when it does not exist yet
+              if git rev-parse -q --verify "refs/remotes/origin/$RELEASE_BRANCH" >/dev/null; then START="origin/$RELEASE_BRANCH"; else START="$TAG"; fi
+              .github/scripts/release-git.sh sync "$EXT" "$TAG" "$START" "$NEXT"
+            else
+              .github/scripts/release-git.sh bump "$EXT" "$TAG" "$RELEASE_BRANCH" "origin/$RELEASE_BRANCH" "$NEXT"
+            fi
+            if .github/scripts/git-remote.sh push "HEAD:refs/heads/$RELEASE_BRANCH"; then
+              echo "released=true" >> "$GITHUB_OUTPUT"
+              echo "Released $TAG; $RELEASE_BRANCH holds $EXT at ${NEXT:-the tag}" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "$RELEASE_BRANCH moved, refetching and updating again (attempt $attempt)"
+            sleep $((attempt * 5))
+            .github/scripts/git-remote.sh fetch "+refs/heads/$RELEASE_BRANCH:refs/remotes/origin/$RELEASE_BRANCH"
+          done
+          echo "::error::Could not push $RELEASE_BRANCH after 5 attempts: $TAG is released, $RELEASE_BRANCH is not updated for $EXT"
+          exit 1
       - name: The npm package still has to be published
         if: needs.release.outputs.build == 'npm'
         env:

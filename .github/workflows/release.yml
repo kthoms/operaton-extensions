@@ -2,19 +2,20 @@
 # nothing. See docs/conventions/repository-design.md#release.
 #
 # Run it from (the "Use workflow from" branch):
-#   main                                       minor release of `extension`, or of every extension
-#                                              changed since its last tag when `extension` is empty
-#   release/<kinds>/<name>/<major>.<minor>.x   patch release of that extension (`extension` empty
-#                                              or the same extension)
-#   main with "Patch Release All"              patch release of every release branch with changes
-#                                              since the last tag of its line; also monthly
+#   main                            minor release of `extension`, or of every extension changed
+#                                   since its last tag when `extension` is empty
+#   release                         patch release of `extension`, or of every patch candidate on
+#                                   release when `extension` is empty
+#   main with "Patch Release All"   patch release of every patch candidate on release; also monthly
+#
+# `release` is the single long-lived branch holding every released extension at its latest released
+# minor line; a patch candidate is an extension on it with a tag of its line and changes since.
 #
 #   detect   what to release (release-targets.sh) and, for minor releases, the plans
-#   release  one release-extension.yml call per extension and branch (matrix)
+#   release  one release-extension.yml call per extension (matrix); each updates `release`
 #   develop  every released extension's released version in its install metadata (extension.yml
 #            coordinates, its README, the catalog), and for minor releases its next minor
-#            development version, its CHANGELOG.md and the Dependabot entry for its new release
-#            branch, on develop
+#            development version and its CHANGELOG.md, on develop
 name: Release
 
 on:
@@ -23,12 +24,12 @@ on:
   workflow_dispatch:
     inputs:
       extension:
-        description: 'Extension to release, e.g. connectors/aws-sqs-sns (empty: every changed extension on main; on a release branch, its extension)'
+        description: 'Extension to release, e.g. connectors/aws-sqs-sns (empty: every changed extension on main; on release, every patch candidate)'
         type: string
         required: false
         default: ''
       patch_release_all:
-        description: 'Patch Release All: release every release branch with changes (run from main, extension empty)'
+        description: 'Patch Release All: patch-release every extension with changes on the release branch (run from main, extension empty)'
         type: boolean
         required: false
         default: false
@@ -40,9 +41,9 @@ on:
 
 permissions: {}
 
-# One group for every real release run (main, release branches, Patch Release All, the schedule): a
-# run detects what to release only after the previous run has finished, so two runs never release
-# the same branch. Dry runs push nothing and get a group of their own, so they never displace a
+# One group for every real release run (main, release, Patch Release All, the schedule): a run
+# detects what to release only after the previous run has finished, so two runs never release the
+# same extension. Dry runs push nothing and get a group of their own, so they never displace a
 # pending real release (GitHub keeps one pending run per group and cancels the older one).
 concurrency:
   group: "${{ (github.event_name == 'schedule' || inputs.dry_run == false) && 'release' || format('release-dry-run-{0}', github.run_id) }}"
@@ -63,7 +64,7 @@ jobs:
       - name: Checkout ${{ github.ref_name }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # all branches (origin/release/**) and tags
+          fetch-depth: 0 # all branches (origin/release) and tags
           fetch-tags: true
           persist-credentials: false
 
@@ -129,7 +130,7 @@ jobs:
       && needs.detect.outputs.targets != '[]'
       && needs.detect.outputs.dry_run != 'true' && needs.release.result != 'cancelled'
     runs-on: ubuntu-latest
-    environment: release # holds DEVELOP_DEPLOY_KEY; deployable from main and release branches only
+    environment: release # holds DEVELOP_DEPLOY_KEY; deployable from main and the release branch only
     permissions:
       contents: read # the push to develop uses the deploy key
     steps:
@@ -141,7 +142,7 @@ jobs:
           fetch-tags: true
           persist-credentials: false # pushes go through .github/scripts/git-remote.sh
 
-      - name: Next development versions and Dependabot entries
+      - name: Next development versions
         id: prepare
         env:
           PLANS: ${{ needs.detect.outputs.plans }}

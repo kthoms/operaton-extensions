@@ -1,12 +1,12 @@
 # Auto-merge configuration, read by .github/workflows/auto-merge.yml.
 #
 # A PR is merged (squash) when it matches one rule, every check is green and no review thread is
-# open. Whatever the rules say, only PRs targeting `develop` or a `release/**` branch are ever
-# merged; PRs to `main` never are.
+# open. Whatever the rules say, only PRs targeting `develop` or `release` are ever merged; PRs to
+# `main` never are.
 #
 # Rule fields (all given criteria must hold; a rule needs at least one of labels/includes/title):
 #   author:        GitHub login of the PR author (e.g. 'dependabot[bot]')
-#   base:          list of base branch patterns ('*' wildcard, e.g. 'release/**' or 'release/*')
+#   base:          list of base branch patterns ('*' wildcard, e.g. 'develop' or 'feature/*')
 #   labels:        labels that must all be present on the PR
 #   includes:      title patterns ('*' wildcard, substring match); one must match
 #   excludes:      title patterns; none may match (overrides includes)
@@ -37,11 +37,13 @@ auto-merge-rules:
     includes: ['*zizmorcore/zizmor-action*']
     update-types: ['patch', 'minor']
 
-  # Dependabot minor and patch updates on release branches (any ecosystem; dependabot.yml ignores major)
+  # Dependabot minor and patch updates on the release branch (any ecosystem; dependabot.yml ignores
+  # major there, so these are the update types it produces)
   - author: 'dependabot[bot]'
-    base: ['release/**']
+    base: ['release']
     labels: ['dependencies']
     includes: ['*']
+    excludes: ['/compatibility/'] # new Operaton patches need a human look, as on develop
     update-types: ['patch', 'minor']
 
   # Agent / maintainer PRs explicitly marked for auto-merge

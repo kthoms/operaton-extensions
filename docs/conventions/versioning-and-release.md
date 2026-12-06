@@ -8,7 +8,8 @@ covers what contributors need to know.
 - Each extension has its own [SemVer](https://semver.org) version, held by its aggregator POM
   (shared by its modules) or, for clients, by `package.json`, `pyproject.toml` or `Cargo.toml`.
   A Go client has no version file: its version is the tag.
-- `develop` always holds the next minor as `-SNAPSHOT`; a release branch holds the next patch.
+- `develop` always holds the next minor as `-SNAPSHOT`; the `release` branch holds the next patch of
+  each released extension's latest minor.
   Contributors never change versions by hand.
 - The latest released version is also recorded in the install metadata: the `version` of each entry in
   `coordinates` of `extension.yml` (absent until the first release), the `<version>` of the extension's
@@ -27,10 +28,11 @@ covers what contributors need to know.
 | `develop` | default; every feature PR targets it |
 | `main` | minor releases are started from it; merging into it releases nothing |
 | `feature/*` | one piece of work |
-| `release/<kinds>/<name>/<major>.<minor>.x` | patches for one released minor |
+| `release` | patches: every released extension at its latest released minor line |
 
-A fix for a released version goes to `develop` first, then is cherry-picked to the release
-branch with `git cherry-pick -x`.
+A fix for a released version goes to `develop` first, then is cherry-picked to `release` with
+`git cherry-pick -x`. Only the latest released minor of an extension gets patches: its next minor
+release replaces the extension's folder on `release`.
 
 ## Releasing
 
@@ -42,10 +44,11 @@ branch with `git cherry-pick -x`.
   published after the release by the `Publish npm` workflow, started by a maintainer with a
   one-time code from the npm account. Secrets and details:
   [repository-design.md](repository-design.md#release).
-- **Patch**: the `Release` workflow run from a release branch releases that extension (refused without changes since its last tag); "Patch Release All"
-  (from `main`) and the monthly run release every release branch with new commits.
-- **Dependabot**: updates on `develop` (minor and patch), on `compatibility/*` and on release
-  branches (minor and patch, no major). Green Dependabot PRs and eligible agent PRs are auto-merged by
+- **Patch**: the `Release` workflow run from `release` releases the given extension (refused without
+  a tag of its line or without changes since that tag), or every released extension on `release` with
+  changes when none is given; "Patch Release All" (from `main`) and the monthly run do the same.
+- **Dependabot**: updates on `develop` (minor and patch), on `compatibility/*` (patch) and on
+  `release` (minor and patch, no major). Green Dependabot PRs and eligible agent PRs are auto-merged by
   `auto-merge.yml`.
 - The changelog is generated from Conventional Commits that touch the extension's folder; write
   commit subjects for readers of the changelog.
@@ -61,7 +64,7 @@ Must:
 
 Must not:
 
-- push to `develop`, `main` or `release/**` directly;
+- push to `develop`, `main` or `release` directly;
 - tag, create releases, edit release workflows' inputs, or touch release secrets;
 - merge `develop` into `main` or trigger release workflows (`Release`, `Publish npm`).
 

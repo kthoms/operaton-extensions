@@ -460,7 +460,7 @@ Always check: no duplicate sequence numbers, full quality gate green, and — fo
 
 ## Git Workflow Details
 
-**Standard flow:** branch off the base branch → commit → push → open a PR targeting the base branch (not straight to production) → review → merge → delete the branch. Never commit directly to `develop`, `main` or `release/*`; a trivial fix also goes through a feature branch and PR.
+**Standard flow:** branch off the base branch → commit → push → open a PR targeting the base branch (not straight to production) → review → merge → delete the branch. Never commit directly to `develop`, `main` or `release`; a trivial fix also goes through a feature branch and PR.
 
 **Multiple PRs from one branch:** a merged PR does not block opening a new PR from the same branch. New commits on an already-merged-once branch just need a push and a new PR — don't create a fresh branch and cherry-pick, that's wasted motion.
 

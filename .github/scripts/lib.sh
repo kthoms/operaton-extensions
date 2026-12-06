@@ -10,6 +10,10 @@ SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Folders that hold extensions: <kinds>/<name>/
 EXTENSION_KINDS="plugins connectors clients"
 
+# The one long-lived branch that carries the patch releases of every released extension, each at
+# its latest released minor line. See docs/conventions/repository-design.md#release.
+RELEASE_BRANCH_NAME="release"
+
 # Prints an error (as a GitHub annotation when running in Actions) and exits.
 die() {
   if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::error::$*" >&2; else echo "ERROR: $*" >&2; fi

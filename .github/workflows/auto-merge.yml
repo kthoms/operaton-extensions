@@ -1,5 +1,5 @@
 # Merges (squash) open PRs that match a rule of .github/auto-merge.config.yml once every check is
-# green and no review thread is open. Only PRs to develop or release/** are considered, never main.
+# green and no review thread is open. Only PRs to develop or release are considered, never main.
 # Adapted from operaton/operaton.
 name: Auto-Merge Eligible PRs
 
@@ -48,7 +48,7 @@ jobs:
             console.log(`📋 Loaded ${rules.length} auto-merge rule(s)`);
 
             // Hard guard, independent of the rules: never merge into main or anything else.
-            const ALLOWED_BASES = [/^develop$/, /^release\/.+$/];
+            const ALLOWED_BASES = [/^develop$/, /^release$/];
 
             function wildcardToRegex(pattern, anchored) {
               const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
