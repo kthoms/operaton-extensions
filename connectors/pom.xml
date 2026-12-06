@@ -39,6 +39,7 @@
     <module>google-workspace</module>
     <module>cloudevents</module>
     <module>pdf</module>
+    <module>jira</module>
     <!-- extensions:end -->
   </modules>
 </project>
