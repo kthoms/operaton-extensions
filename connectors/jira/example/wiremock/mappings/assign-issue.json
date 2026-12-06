@@ -1,0 +1,4 @@
+{
+  "request": { "method": "PUT", "urlPathPattern": "/rest/api/3/issue/OPS-[0-9]+/assignee" },
+  "response": { "status": 204 }
+}
