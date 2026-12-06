@@ -45,19 +45,32 @@ async fn run(business_key: &str, amount: f64, country: &str) -> (String, Value) 
     })
     .await
     .expect("engine ready");
-    let form = reqwest::multipart::Form::new()
-        .text("deployment-name", "fraud-check")
-        .part(
-            "fraud-check.bpmn",
-            reqwest::multipart::Part::text(BPMN).file_name("fraud-check.bpmn"),
-        );
-    http.post(format!("{url}/deployment/create"))
-        .multipart(form)
-        .send()
-        .await
-        .expect("deploy")
-        .error_for_status()
-        .expect("deployed");
+    // The tests run in parallel, each on its own runtime. Concurrent deployments of the same
+    // process key race in the engine and can leave two definitions with the same version, after
+    // which starting by key fails ("Query return 2 results instead of max 1"): deploy once.
+    static DEPLOYED: tokio::sync::OnceCell<()> = tokio::sync::OnceCell::const_new();
+    DEPLOYED
+        .get_or_init(|| async {
+            let form = reqwest::multipart::Form::new()
+                .text("deployment-name", "fraud-check")
+                .text("enable-duplicate-filtering", "true")
+                .part(
+                    "fraud-check.bpmn",
+                    reqwest::multipart::Part::text(BPMN).file_name("fraud-check.bpmn"),
+                );
+            let response = http
+                .post(format!("{url}/deployment/create"))
+                .multipart(form)
+                .send()
+                .await
+                .expect("deployment request");
+            assert!(
+                response.status().is_success(),
+                "deployment: {:?}",
+                response.text().await
+            );
+        })
+        .await;
 
     let client = Client::new(
         ClientConfig::builder(&url)

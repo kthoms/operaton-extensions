@@ -162,7 +162,8 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
   folder for a new minor. Adding a minor to an extension's manifest `compatibility` is a
   deliberate change in that extension's PR.
 - CI builds a matrix per changed extension: one entry per minor in its manifest's
-  `compatibility`, each at the version pinned in `compatibility/operaton-<minor>/pom.xml`. The script
+  `compatibility` (on pull requests into `develop` only the newest minor and the minors the pull
+  request adds or re-pins, see [CI](#ci-buildyml)), each at the version pinned in `compatibility/operaton-<minor>/pom.xml`. The script
   `.github/scripts/compat-matrix.sh` produces it. Java extensions run their tests with
   `-Doperaton.version=<v>`; clients run their integration tests against the Docker image
   `operaton/operaton:<v>` (env `OPERATON_VERSION`, `OPERATON_URL`).
@@ -182,12 +183,22 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
 
 - Runs on pull requests to `develop`, `main` and `release`, and on pushes to them.
 - `.github/scripts/changed-extensions.sh <base> <head>` lists the extensions whose tree changed.
-  A change to `parent/`, `compatibility/`, the root `pom.xml` or the build workflow and its
-  scripts selects **all** extensions.
+  A change to `parent/`, `compatibility/`, the root `pom.xml`, the Maven wrapper, the build
+  workflow or a script the build runs (`lib.sh`, `mvn-retry.sh`, `client-build.sh`,
+  `operaton-engine.sh` and the three matrix scripts) selects **all** extensions. A change of
+  documentation or metadata only selects none: Markdown files and an extension's `docs/` folder
+  (outside `src/`), `extension.yml` when `id`, `kind`, `buildSystem` and `compatibility` are
+  unchanged, and the release, manifest and catalog tooling.
+- Every run: the catalog check, the tests of the scripts (`.github/scripts/test_ext.py`) and the
+  structure check (`.github/scripts/check-structure.sh`) of **every** extension, a few seconds.
 - One job per (extension, Operaton minor): unit and engine tests of the extension's artifact
-  modules. One job per changed extension at the default version: the full extension including
-  `example/` (Testcontainers ITs, Docker available on the runner) and the structure check
-  (`.github/scripts/check-structure.sh`).
+  modules. **On pull requests into `develop`: the newest declared minor plus every minor the pull
+  request adds to `compatibility` or whose `compatibility/operaton-<minor>/` pin it changes; the
+  push to `develop` then builds every declared minor. Every declared minor on pull requests into
+  `main` and `release` (the gates before a release, so a release never ships an unverified
+  minor), on every push and on manual runs.** One job per changed extension at
+  the default version: the full extension including `example/` (Testcontainers ITs, Docker
+  available on the runner).
 - A final `build-result` job is the single required check.
 
 ## Release
@@ -324,14 +335,18 @@ commit being made during the run.
 ### Secrets
 
 `GPG_PUBLIC_KEY`, `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `MAVENCENTRAL_USERNAME`,
-`MAVENCENTRAL_PASSWORD`, `CARGO_REGISTRY_TOKEN`; PyPI uses trusted publishing (no secret). Without
-them a release runs as a dry run. `DEVELOP_DEPLOY_KEY` (environment `release`) is the private key
-of a deploy key with write access in the bypass list of the "Protect branches" ruleset: the jobs
-"Update release" and "Prepare develop" of `release.yml` push `release` and `develop` with it.
-`NPM_TOKEN` is a secret of the environment `release` (deployable
-from `main` and `release` only), read by `publish-npm.yml` only; the token belongs to the npm
-account that publishes and needs no 2FA bypass, because the code is typed at the run. Every release
-workflow has a `dry_run` input.
+`MAVENCENTRAL_PASSWORD`, `CARGO_REGISTRY_TOKEN`; PyPI uses trusted publishing (no secret). They are
+secrets of the `release` environment, which only `main` and `release` may use, so no run from
+another branch can read them; releases and dry runs run in it, release checks on pull requests in the
+secret-less `release-check` environment with a throwaway signing key. A real release whose secrets
+are missing fails. `DEVELOP_DEPLOY_KEY` (environment `release`) is the private key of a deploy key
+with write access in the bypass list of the "Protect branches" ruleset: the jobs "Update release"
+and "Prepare develop" of `release.yml` push `release` and `develop` with it. `NPM_TOKEN` is a secret
+of the same environment, read by `publish-npm.yml` only; the token belongs to the npm account that
+publishes and needs no 2FA bypass, because the code is typed at the run. Every release workflow has
+a `dry_run` input. `main` and `release` are protected by the "Protect branches" ruleset (no
+deletion, no force push, pull requests and `build-result` required), and the environment admits no
+other branch, so no other branch can run an edited `release.yml` with the secrets.
 
 ## Dependency updates (Dependabot)
 

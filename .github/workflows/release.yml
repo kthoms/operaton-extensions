@@ -22,6 +22,9 @@
 #   develop         every released extension's released version in its install metadata
 #                   (extension.yml coordinates, its README, the catalog), and for minor releases its
 #                   next minor development version and its CHANGELOG.md, on develop
+#
+# Releases and dry runs read the publishing secrets from the `release` environment, which only main
+# and release may use; a real release whose secrets are missing fails.
 name: Release
 
 on:
@@ -63,7 +66,8 @@ permissions: {}
 # the older one). The scheduled run itself only dispatches and gets a group of its own too, so it
 # never waits as the pending run of `release` (where a later real dispatch would cancel it).
 concurrency:
-  group: "${{ github.event_name == 'schedule' && format('release-schedule-{0}', github.run_id) || (inputs.dry_run == false && 'release' || format('release-dry-run-{0}', github.run_id)) }}"
+  # The event test is needed: on a schedule `inputs.dry_run` is null, and null == false is true.
+  group: "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false && 'release' || format('release-other-{0}', github.run_id) }}"
   cancel-in-progress: false
 
 jobs:

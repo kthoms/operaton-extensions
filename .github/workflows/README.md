@@ -15,17 +15,24 @@ into `run:` blocks through `env:`.
 ### Build (`build.yml`)
 
 - **Triggers**: pull requests to and pushes on `develop`, `main`, `release`; manual dispatch
-  (builds every extension). A newer run for the same PR or branch cancels the older one.
+  (builds every extension). A newer run for the same PR cancels the older one; pushes are never
+  cancelled (each builds the changes since the commit before it).
 - **Jobs**:
-  - `changes`: `changed-extensions.sh <base> HEAD` lists the changed extensions (all of them when
-    `parent/`, `compatibility/`, the root `pom.xml`, the Maven wrapper, `build.yml` or
-    `.github/scripts/` changed); `compat-matrix.sh` and `extension-matrix.sh` turn the list into
-    the two matrices below. The step summary shows both.
-  - `compat` (one job per extension and Operaton minor of its `extension.yml` `compatibility`):
+  - `changes`: the catalog check, the script tests (`test_ext.py`) and `check-structure.sh` for
+    every extension; `changed-extensions.sh <base> HEAD` lists the changed extensions (all of them
+    when `parent/`, `compatibility/`, the root `pom.xml`, the Maven wrapper, `build.yml` or a
+    build script changed; none for a change of documentation or metadata only: Markdown, `docs/`,
+    `extension.yml` keys other than `id`, `kind`, `buildSystem`, `compatibility`, the release and
+    catalog tooling); `compat-matrix.sh` and `extension-matrix.sh` turn the list into the two
+    matrices below. The step summary shows both.
+  - `compat` (one job per extension and Operaton minor of its `extension.yml` `compatibility`;
+    on pull requests into `develop` the newest minor plus the minors the change adds or whose pin
+    it moves, `compat-matrix.sh --newest-only --since <base>`; every minor on pull requests into
+    `main` and `release`, on every push and on manual runs):
     - Java: `./mvnw -pl <artifact modules> -am verify -Doperaton.version=<pinned patch>`.
     - Clients: integration tests only, against the Docker image `operaton/operaton:<pinned patch>`
       (`operaton-engine.sh`, env `OPERATON_VERSION`, `OPERATON_URL`).
-  - `full` (one job per changed extension, default Operaton version): `check-structure.sh`, then
+  - `full` (one job per changed extension, default Operaton version):
     - Java: `./mvnw -pl <kinds>/<name> -am -amd verify` (incl. `example/` and its
       Testcontainers ITs);
     - clients (`client-build.sh`): install, lint, unit tests, integration tests against the
@@ -101,10 +108,16 @@ into `run:` blocks through `env:`.
     real release. GitHub keeps one running and
     one pending run per group: when a third real run is queued, the older pending one is cancelled
     (shown as "cancelled" in the Actions list); start it again.
-  - The branch rule in `release-targets.sh` runs from the dispatched branch's own copy of the workflow,
-    so it stops mistakes, not someone with write access who edits `release.yml` on another branch. The
-    publishing secrets are repository secrets; restricting them to `main` and `release` needs a
-    protected environment (a repository setting).
+  - Environments: the jobs that use publishing secrets (`release-extension.yml`'s `release` and
+    `publish-cargo`, `publish-npm.yml`) and the jobs that push with the deploy key ("Update release",
+    "Prepare develop") run in the `release` environment, which holds those secrets and may be used
+    only by `main` and `release` (its deployment branch rule, matched against the run's ref; a run
+    from any other branch cannot read them, even with an edited `release.yml`). Dry runs use it too,
+    so they validate the real signing key and credentials. The release check on pull requests
+    (`check: true`) uses the unrestricted, secret-less `release-check` environment. The branch rule in
+    `release-targets.sh` is the friendly error in front of it. `main` and `release` are both protected
+    by the "Protect branches" ruleset (no deletion, no force push, pull requests and `build-result`
+    required), and the environment admits no other branch.
   - `release-extension.yml` (from the dispatched commit) refuses a plan that is not a minor release on
     `main` or a patch release on `release`, both updating `release`: a `release` whose
     `.github/scripts` predate the single release branch fails before anything is tagged.
@@ -162,8 +175,12 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
 
 ### Release extension (`release-extension.yml`): reusable
 
-- **Trigger**: `workflow_call` with `extension`, `ref` (`main` or `release`) and `dry_run`; the
-  publishing secrets are passed explicitly.
+- **Trigger**: `workflow_call` with `extension`, `ref` (`main` or `release`), `dry_run`, `check`
+  (release check: throwaway signing key, placeholder Maven Central credentials, implies a dry run)
+  and `source_ref`; the publishing secrets are passed explicitly (GitHub requires it; the `release`
+  environment's secrets take precedence).
+- **Environments**: `release` and `publish-cargo` run in `release`, or in `release-check` when
+  `check` is set; `publish-pypi` in `pypi`; `publish-npm` (a dry run) reads no secret and needs none.
 - **Outputs**: none (`release.yml` recognises the released extensions by their tags and GitHub releases).
 - **Jobs**:
   - `release`: plan, dry-run decision, set the release version and write the changelog
@@ -236,14 +253,21 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
 
 ## Dry runs
 
-Every release workflow has a `dry_run` input. A release also runs as a dry run when a secret its
-extension needs is missing (Java: the GPG and Maven Central secrets; cargo:
-`CARGO_REGISTRY_TOKEN`; npm, Python and Go need none: npm is published by `publish-npm.yml`). A dry run builds, tests, writes the changelog and
+Every release workflow has a `dry_run` input. A real release whose publishing secrets are missing
+from the `release` environment fails with an error naming them (Java: the GPG and Maven Central
+secrets; cargo: `CARGO_REGISTRY_TOKEN`; npm, Python and Go need none here: npm is published by
+`publish-npm.yml`); it never turns into a dry run that looks green. A dry run builds, tests, writes the changelog and
 makes the release commit, tag and the update of `release` locally, runs `npm publish --dry-run` /
 `cargo publish --dry-run` / JReleaser with `JRELEASER_DRY_RUN=true` (Java only when the secrets
 are present), and pushes and publishes nothing.
 
 ## Secrets and settings
+
+The publishing secrets below are **environment secrets of `release`** (Settings → Environments →
+`release`), never repository secrets: a repository secret is readable by a workflow run on any branch.
+Environments: `release` (deployment branches `main` and `release`; publishing secrets, the deploy key),
+`pypi` (same branch rule; PyPI trusted publishing), `release-check` (no rule, no secrets; release
+checks on pull requests).
 
 | Secret | Used for |
 |---|---|
