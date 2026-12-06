@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPathPattern": "/repos/acme/platform/issues/[0-9]+/comments"
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": 2002,
+      "html_url": "https://github.com/acme/platform/issues/12#issuecomment-2002"
+    }
+  }
+}

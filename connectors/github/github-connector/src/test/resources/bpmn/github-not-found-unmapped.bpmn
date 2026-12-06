@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_github-not-found-unmapped" targetNamespace="http://operaton.org/extensions/github/test">
+  <bpmn:process id="github-not-found-unmapped" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="prGet" name="prGet">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="pullNumber">404</operaton:inputParameter>
+          <operaton:outputParameter name="mergeable">${mergeable}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-pr-get</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="prGet"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="prGet" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

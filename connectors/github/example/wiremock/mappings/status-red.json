@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/repos/acme/platform/commits/red11111/status"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "state": "success",
+      "sha": "red11111",
+      "total_count": 1,
+      "statuses": [
+        {
+          "state": "success",
+          "context": "ci/build"
+        }
+      ]
+    }
+  }
+}
