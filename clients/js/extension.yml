@@ -1,8 +1,20 @@
-kind: client
-name: js
-title: TypeScript External Task Client
-description: External task client for Operaton in TypeScript for Node.js 22+ with long polling, typed variables and graceful shutdown.
-build: npm
+id: js
+kind: client-sdk
+title: "TypeScript External Task Client"
+shortDescription: "External task client for Operaton in TypeScript for Node.js 22+ with long polling, typed variables and graceful shutdown."
+icon: "📦"
+buildSystem: npm
 compatibility: [2.0, 2.1, 2.2]
 since: 2.0
 status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "JavaScript", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: npm, name: "@kthoms/operaton-external-task-client" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/clients/js/README.md"

@@ -1,8 +1,21 @@
+id: nats
 kind: connector
-name: nats
-title: NATS connector
-description: Publishes to NATS subjects and JetStream streams after the engine transaction committed (JetStream publish with acknowledgement), requests and awaits replies, and starts processes or correlates messages from JetStream durable consumers, acknowledging only after the engine call succeeded.
-build: maven
+title: "NATS connector"
+shortDescription: "Publishes to NATS subjects and JetStream streams after the engine transaction committed (JetStream publish with acknowledgement), requests and awaits replies, and starts processes or correlates messages from JetStream durable consumers, acknowledging only after the engine call succeeded."
+icon: "🔌"
+buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]
 since: 2.2
 status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.nats", artifactId: nats-connector }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.nats", artifactId: nats-connector-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/connectors/nats/README.md"

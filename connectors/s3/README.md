@@ -18,7 +18,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.s3</groupId>
   <artifactId>s3-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -34,7 +34,7 @@ Configure at least one store (see Configuration); the application refuses to sta
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.s3</groupId>
   <artifactId>s3-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -49,7 +49,7 @@ configuration.getProcessEnginePlugins().add(s3);
 // after the engine is closed: s3.close();
 ```
 
-**Shared engine / distribution**: put `s3-connector-VERSION.jar` and the AWS SDK jars it depends on into the engine's `lib/` and add `io.github.kthoms.operaton.connector.s3.S3ConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`.
+**Shared engine / distribution**: put `s3-connector-0.1.0.jar` and the AWS SDK jars it depends on into the engine's `lib/` and add `io.github.kthoms.operaton.connector.s3.S3ConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`.
 
 ## Usage
 

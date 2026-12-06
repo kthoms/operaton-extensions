@@ -1,8 +1,21 @@
+id: history-archive-s3
 kind: plugin
-name: history-archive-s3
-title: History Archive S3 Plugin
-description: Archives the history of finished process instances as JSON documents on S3-compatible storage, so the engine database can be cleaned while the history stays retrievable.
-build: maven
+title: "History Archive S3 Plugin"
+shortDescription: "Archives the history of finished process instances as JSON documents on S3-compatible storage, so the engine database can be cleaned while the history stays retrievable."
+icon: "🧩"
+buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]
 since: 2.0
 status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.history-archive-s3", artifactId: history-archive-s3-plugin }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.history-archive-s3", artifactId: history-archive-s3-plugin-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/plugins/history-archive-s3/README.md"

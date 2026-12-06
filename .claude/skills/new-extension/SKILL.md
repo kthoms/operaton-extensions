@@ -29,7 +29,10 @@ the rules.
    the original header, add "Ported from <url> (<license>)", add the NOTICE entries (extension
    and root). Ideas from n8n or Camunda 8 connectors: reimplement, copy nothing.
 4. **Scaffold.** `tools/new-extension.sh <kind> <name> "<Title>"`. Fill `extension.yml`
-   (description, compatibility — start with the minors you will actually verify).
+   (shortDescription, compatibility — start with the minors you will actually verify — and
+   `requires`, `operatonVersion`, `coordinates`, `tags`, `authors`; schema in
+   `docs/conventions/repository-design.md#the-manifest-extensionyml`; no coordinate `version`, the
+   release adds it).
 5. **Design in best guess.** Decide the API (BPMN usage: connector id / delegate / external task
    topic; configuration properties `operaton.extensions.<kind>.<name>.*`; Spring Boot
    auto-configuration when the extension is used from Spring Boot). Write the decisions and the
