@@ -126,7 +126,10 @@ class StreamSessionRegistryTest {
                 waiting.send(FetchStream.request("w1", "charge", 30_000, 1).build());
             }
             await().untilAsserted(() -> assertThat(env.plugin.pendingRequests()).isEqualTo(3));
-            int afterWaiting = fetches.get(); // one immediate fetch per request
+            // one immediate fetch per request, plus the look the dispatcher takes after each enqueue
+            // (FetchDispatcher.submit wakes it), which runs asynchronously: take the baseline only once
+            // the count has stopped moving, or those fetches would be blamed on the ended streams
+            int afterWaiting = awaitStableCount(fetches);
 
             for (int i = 0; i < 30; i++) {
                 try (FetchStream bad = new FetchStream(env.async(TestEngine.WORKER_TOKEN))) {
@@ -143,6 +146,24 @@ class StreamSessionRegistryTest {
             assertThat(env.plugin.pendingRequests()).isEqualTo(3);
             waiting.cancel();
         }
+    }
+
+    /**
+     * The count once it has not moved for a second (three equal reads 500 ms apart); no poll round runs, the
+     * poll interval is a minute, so only the asynchronous looks after the enqueues can still move it.
+     */
+    private static int awaitStableCount(java.util.concurrent.atomic.AtomicInteger count) {
+        int[] last = {-1};
+        int[] equalReads = {0};
+        await().atMost(Duration.ofSeconds(15))
+                .pollInterval(Duration.ofMillis(500))
+                .until(() -> {
+                    int now = count.get();
+                    equalReads[0] = now == last[0] ? equalReads[0] + 1 : 0;
+                    last[0] = now;
+                    return equalReads[0] >= 2;
+                });
+        return last[0];
     }
 
     private static void awaitNoOpenStreamsExcept(TestEngine env, int open) {
