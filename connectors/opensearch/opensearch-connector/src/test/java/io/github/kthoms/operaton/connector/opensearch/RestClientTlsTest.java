@@ -91,7 +91,11 @@ class RestClientTlsTest {
         server.setHttpsConfigurator(new HttpsConfigurator(context) {
             @Override
             public void configure(HttpsParameters params) {
-                params.setNeedClientAuth(requireClientCertificate);
+                // HttpsParameters.setNeedClientAuth alone is not honoured by every JDK version; the SSLParameters are
+                // the complete, version-independent way to require a client certificate
+                javax.net.ssl.SSLParameters parameters = getSSLContext().getDefaultSSLParameters();
+                parameters.setNeedClientAuth(requireClientCertificate);
+                params.setSSLParameters(parameters);
             }
         });
         server.createContext("/", exchange -> {
