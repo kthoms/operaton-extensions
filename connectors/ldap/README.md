@@ -50,7 +50,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ldap</groupId>
   <artifactId>ldap-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -85,7 +85,7 @@ Spring Boot:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ldap</groupId>
   <artifactId>ldap-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -102,7 +102,7 @@ operaton:
             base-dn: dc=example,dc=org
 ```
 
-Shared engine / distribution: put `ldap-connector-VERSION.jar` and its dependency `unboundid-ldapsdk` into the
+Shared engine / distribution: put `ldap-connector-0.1.0.jar` and its dependency `unboundid-ldapsdk` into the
 engine's `lib/` folder, add `operaton-engine-plugin-connect` if it is not there yet, and register
 `io.github.kthoms.operaton.connector.ldap.LdapConnectorPlugin` as a process engine plugin in `bpm-platform.xml`.
 The plugin has a `connections` map property, which a plugin entry in XML cannot fill; configure it from a small
