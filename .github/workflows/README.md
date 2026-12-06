@@ -181,7 +181,8 @@ Repository settings the workflows rely on:
   bypass actor of a ruleset on a personal repository. `release.yml` pushes to `develop` with a deploy
   key instead: create an SSH key pair, add the public key as a deploy key with write access (Settings >
   Deploy keys), add `Deploy keys` to the bypass list of the "Protect branches" ruleset (mode Always) and
-  store the private key as the repository secret `DEVELOP_DEPLOY_KEY`.
+  store the private key as the secret `DEVELOP_DEPLOY_KEY` of the environment `release` (deployment
+  branches `main` and `release/*/*/*`), which the `develop` job of `release.yml` uses.
 - "Allow GitHub Actions to create and approve pull requests" (auto-merge approvals,
   compatibility PRs).
 - Events caused by the `GITHUB_TOKEN` do not start workflows: the compatibility PR needs a

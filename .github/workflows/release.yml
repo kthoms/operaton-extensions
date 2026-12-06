@@ -128,8 +128,9 @@ jobs:
       && needs.detect.outputs.targets != '[]'
       && needs.detect.outputs.dry_run != 'true' && needs.release.result != 'cancelled'
     runs-on: ubuntu-latest
+    environment: release # holds DEVELOP_DEPLOY_KEY; deployable from main and release branches only
     permissions:
-      contents: write # push to develop
+      contents: read # the push to develop uses the deploy key
     steps:
       - name: Checkout develop
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
