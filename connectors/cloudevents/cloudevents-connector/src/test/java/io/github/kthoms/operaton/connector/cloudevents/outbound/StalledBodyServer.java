@@ -12,6 +12,11 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -28,6 +33,9 @@ final class StalledBodyServer implements AutoCloseable {
     private final ExecutorService executor = Executors.newCachedThreadPool();
     private final CountDownLatch release = new CountDownLatch(1);
 
+    /** The headers (lower-cased names) of every request received, in order. */
+    final List<Map<String, String>> requests = new CopyOnWriteArrayList<>();
+
     StalledBodyServer(String okBody) {
         try {
             server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -37,7 +45,7 @@ final class StalledBodyServer implements AutoCloseable {
         server.setExecutor(executor);
         server.createContext("/ok", exchange -> {
             byte[] body = okBody.getBytes(StandardCharsets.UTF_8);
-            exchange.getRequestBody().readAllBytes();
+            receive(exchange);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, body.length);
             try (OutputStream out = exchange.getResponseBody()) {
@@ -47,7 +55,7 @@ final class StalledBodyServer implements AutoCloseable {
         server.createContext("/big", exchange -> {
             String[] segments = exchange.getRequestURI().getPath().split("/");
             int size = Integer.parseInt(segments[2]);
-            exchange.getRequestBody().readAllBytes();
+            receive(exchange);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
             exchange.sendResponseHeaders(200, size);
             try (OutputStream out = exchange.getResponseBody()) {
@@ -65,7 +73,7 @@ final class StalledBodyServer implements AutoCloseable {
     private void stall(HttpExchange exchange) throws IOException {
         String[] segments = exchange.getRequestURI().getPath().split("/");
         int status = segments.length > 2 && segments[2].matches("\\d{3}") ? Integer.parseInt(segments[2]) : 200;
-        exchange.getRequestBody().readAllBytes();
+        receive(exchange);
         exchange.getResponseHeaders().add("Content-Type", "application/json");
         exchange.sendResponseHeaders(status, 1_000_000);
         OutputStream out = exchange.getResponseBody();
@@ -81,6 +89,14 @@ final class StalledBodyServer implements AutoCloseable {
         } catch (RuntimeException closing) {
             // the client has long gone; closing a response that is shorter than announced may complain
         }
+    }
+
+    private void receive(HttpExchange exchange) throws IOException {
+        Map<String, String> headers = new LinkedHashMap<>();
+        exchange.getRequestHeaders()
+                .forEach((name, values) -> headers.put(name.toLowerCase(Locale.ROOT), values.get(0)));
+        requests.add(headers);
+        exchange.getRequestBody().readAllBytes();
     }
 
     /** The URL of {@code path} on this server. */

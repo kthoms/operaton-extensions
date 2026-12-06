@@ -194,11 +194,13 @@ final class GoogleHttp {
 
     private Response exchange(HttpRequest request, long maxResponseBytes, String what) {
         try {
-            HttpResponse<byte[]> response = sendWithin(
-                    client,
-                    request,
-                    info -> new CappedBody(
-                            (int) Math.min(limitFor(info.statusCode(), maxResponseBytes) + 1, Integer.MAX_VALUE - 8)));
+            HttpResponse<byte[]> response = sendWithin(client, request, info -> {
+                long limit = limitFor(info.statusCode(), maxResponseBytes);
+                long announced =
+                        info.headers().firstValueAsLong("Content-Length").orElse(-1);
+                // an announced size above the limit is refused below without reading the body
+                return new CappedBody(announced > limit ? 1 : (int) Math.min(limit + 1, Integer.MAX_VALUE - 8));
+            });
             long declared =
                     response.headers().firstValueAsLong("Content-Length").orElse(-1);
             int status = response.statusCode();
@@ -439,12 +441,10 @@ final class GoogleHttp {
         if (cause instanceof IOException io) {
             return io;
         }
-        if (cause instanceof RuntimeException runtime) {
-            throw runtime;
-        }
         if (cause instanceof Error error) {
             throw error;
         }
+        // like HttpClient.send: anything else (a failing body handler, say) is an I/O failure to the caller
         return new IOException("the HTTP exchange failed", cause);
     }
 

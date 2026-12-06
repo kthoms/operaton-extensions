@@ -121,4 +121,26 @@ class ScimBodyTimeoutTest {
                 .hasMessageContaining("50 ms");
         assertThat(never.isCancelled()).isTrue();
     }
+
+    @Test
+    void aRuntimeFailureOfTheExchangeReachesTheCallerAsAnIoExceptionLikeHttpClientSendInScimHttpClient() {
+        RuntimeException failure = new IllegalStateException("body handler failed");
+        CompletableFuture<HttpResponse<String>> failed = new CompletableFuture<>();
+        failed.completeExceptionally(failure);
+
+        assertThatThrownBy(() -> ScimHttpClient.awaitWithin(failed, Duration.ofSeconds(1)))
+                .isInstanceOf(IOException.class)
+                .hasCause(failure);
+    }
+
+    @Test
+    void aRuntimeFailureOfTheExchangeReachesTheCallerAsAnIoExceptionLikeHttpClientSendInTokenEndpoint() {
+        RuntimeException failure = new IllegalStateException("body handler failed");
+        CompletableFuture<HttpResponse<String>> failed = new CompletableFuture<>();
+        failed.completeExceptionally(failure);
+
+        assertThatThrownBy(() -> TokenEndpoint.awaitWithin(failed, Duration.ofSeconds(1)))
+                .isInstanceOf(IOException.class)
+                .hasCause(failure);
+    }
 }

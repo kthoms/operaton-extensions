@@ -60,6 +60,31 @@ class CloudEventSenderBodyTimeoutTest {
         }
     }
 
+    /**
+     * A receiver that accepted the event but whose answer then stalls is indistinguishable from one that never got
+     * it, so the event is sent again: every attempt must carry the same id (and source), the key receivers
+     * de-duplicate on.
+     */
+    @Test
+    void aRetryAfterAStalledAcceptedAnswerCarriesTheSameEventId() {
+        try (StalledBodyServer server = new StalledBodyServer("");
+                CloudEventSender sender = new CloudEventSender(CloudEventTarget.builder("stalled")
+                        .url(server.url("/stall/202"))
+                        .requestTimeout(TIMEOUT)
+                        .maxAttempts(3)
+                        .initialBackoff(Duration.ofMillis(10))
+                        .build())) {
+            assertThatThrownBy(() -> sender.send(EVENT, EncodingMode.BINARY))
+                    .isInstanceOfSatisfying(
+                            CloudEventDeliveryException.class,
+                            e -> assertThat(e.attempts()).isEqualTo(3));
+
+            assertThat(server.requests).hasSize(3);
+            assertThat(server.requests).extracting(h -> h.get("ce-id")).containsOnly("b-1");
+            assertThat(server.requests).extracting(h -> h.get("ce-source")).containsOnly("/s");
+        }
+    }
+
     @Test
     void aNormalAnswerStillWorks() {
         try (StalledBodyServer server = new StalledBodyServer("");
@@ -90,5 +115,16 @@ class CloudEventSenderBodyTimeoutTest {
                 .isInstanceOf(HttpTimeoutException.class)
                 .hasMessageContaining("50 ms");
         assertThat(never.isCancelled()).isTrue();
+    }
+
+    @Test
+    void aRuntimeFailureOfTheExchangeReachesTheCallerAsAnIoExceptionLikeHttpClientSend() {
+        RuntimeException failure = new IllegalStateException("body handler failed");
+        CompletableFuture<HttpResponse<String>> failed = new CompletableFuture<>();
+        failed.completeExceptionally(failure);
+
+        assertThatThrownBy(() -> CloudEventSender.awaitWithin(failed, Duration.ofSeconds(1)))
+                .isInstanceOf(IOException.class)
+                .hasCause(failure);
     }
 }

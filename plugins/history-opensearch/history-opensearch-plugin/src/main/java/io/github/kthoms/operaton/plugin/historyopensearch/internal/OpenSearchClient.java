@@ -192,12 +192,10 @@ public final class OpenSearchClient {
         if (cause instanceof IOException io) {
             return io;
         }
-        if (cause instanceof RuntimeException runtime) {
-            throw runtime;
-        }
         if (cause instanceof Error error) {
             throw error;
         }
+        // like HttpClient.send: anything else (a failing body handler, say) is an I/O failure to the caller
         return new IOException("the HTTP exchange failed", cause);
     }
 }

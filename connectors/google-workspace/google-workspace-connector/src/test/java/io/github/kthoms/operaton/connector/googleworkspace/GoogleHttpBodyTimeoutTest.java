@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import java.io.IOException;
+import java.net.URI;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
@@ -63,6 +64,30 @@ class GoogleHttpBodyTimeoutTest {
         }
     }
 
+    /** An announced size above the limit is refused before the body is read: no waiting for a stalled body. */
+    @Test
+    void anAnnouncedSizeAboveTheLimitIsRefusedWithoutReadingTheBody() {
+        try (StalledBodyServer server = new StalledBodyServer("{}")) {
+            Fixture.stubToken(wm);
+            GoogleAccountConfig config = Fixture.account(wm.baseUrl());
+            config.setRequestTimeout(TIMEOUT);
+            GoogleHttp http = new GoogleHttp(
+                    "main",
+                    config,
+                    ServiceAccountKey.parse(config.getServiceAccountKeyJson(), null),
+                    new Fixture.RecordingSleeper(),
+                    new Fixture.MovableClock());
+            long start = System.nanoTime();
+
+            // the server announces 1,000,000 bytes and stalls; the limit is 3
+            assertThatThrownBy(() -> http.call("GET", URI.create(server.url("/stall")), Map.of(), null, null, true, 3))
+                    .isInstanceOf(GoogleWorkspaceException.class)
+                    .hasMessageContaining("answers with 1000000 bytes, more than the allowed 3");
+
+            assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(TIMEOUT);
+        }
+    }
+
     @Test
     void aNormalAnswerStillWorks() {
         try (StalledBodyServer server = new StalledBodyServer(
@@ -95,5 +120,16 @@ class GoogleHttpBodyTimeoutTest {
                 .isInstanceOf(HttpTimeoutException.class)
                 .hasMessageContaining("50 ms");
         assertThat(never.isCancelled()).isTrue();
+    }
+
+    @Test
+    void aRuntimeFailureOfTheExchangeReachesTheCallerAsAnIoExceptionLikeHttpClientSend() {
+        RuntimeException failure = new IllegalStateException("body handler failed");
+        CompletableFuture<HttpResponse<String>> failed = new CompletableFuture<>();
+        failed.completeExceptionally(failure);
+
+        assertThatThrownBy(() -> GoogleHttp.awaitWithin(failed, Duration.ofSeconds(1)))
+                .isInstanceOf(IOException.class)
+                .hasCause(failure);
     }
 }
