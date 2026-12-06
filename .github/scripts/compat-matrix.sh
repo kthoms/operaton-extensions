@@ -27,7 +27,7 @@ ERRORS=0
 while IFS= read -r ext; do
   [ -n "$ext" ] || continue
   [ -f "$ext/extension.yml" ] || { warn "$ext: no extension.yml"; ERRORS=$((ERRORS + 1)); continue; }
-  build="$(manifest_get "$ext" build)" || { warn "$ext: extension.yml has no 'build'"; ERRORS=$((ERRORS + 1)); continue; }
+  build="$(manifest_get "$ext" buildSystem)" || { warn "$ext: extension.yml has no 'buildSystem'"; ERRORS=$((ERRORS + 1)); continue; }
   minors="$(manifest_get "$ext" compatibility)" || minors=""
   if [ -z "$minors" ]; then
     warn "$ext: extension.yml declares no 'compatibility'"

@@ -592,7 +592,7 @@ hand-run force push, and abort only when resolution is genuinely impossible:
 - Promotion: feature → develop → main. A merge into main releases nothing: a release is the
   `release.yml` workflow run by hand from main (one extension, or every extension changed since
   its last release when the extension is left empty, each on its own version) or from an
-  extension's release branch (a patch of that extension). Patch fixes and Dependabot patch updates
+  extension's release branch (a patch of that extension). Patch fixes and Dependabot minor/patch updates
   land on the release branch; "Patch Release All" (and a monthly schedule) releases every release
   branch with changes.
 - **Always target `develop`** for PRs unless the user explicitly says
@@ -664,7 +664,7 @@ inside, recent edits, uncommitted changes or commits not in the base branch is s
 - **Layout:** top level separates `plugins/`, `connectors/` (a multi-module Maven repository with
   `parent/pom.xml` as the only shared build file; the root `pom.xml` only aggregates) and
   `clients/<language>/` (not in the Maven reactor; each uses its language's own toolchain).
-  Every extension has an `extension.yml` manifest (kind, name, build, compatibility, status) and
+  Every extension has an `extension.yml` manifest (id, kind, title, shortDescription, buildSystem, compatibility, status, install coordinates; the entry schema of operaton/operaton-starter) and
   is self-contained; structure, formatting and content of every module follow the central
   conventions in `docs/conventions/` (design: `docs/conventions/repository-design.md`), so
   modules stay homogeneous.

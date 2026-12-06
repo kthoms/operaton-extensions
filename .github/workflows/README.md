@@ -57,7 +57,7 @@ into `run:` blocks through `env:`.
   once every check is green (and `build-result` has run), the merge state is clean and no review
   thread is open; approves them first. Asks Dependabot to recreate conflicting PRs. Only PRs to
   `develop` or `release/**` are ever merged, never `main`. Current rules: Dependabot Maven and
-  GitHub Actions patch/minor updates on `develop`, Dependabot patch updates on `release/**`, and
+  GitHub Actions patch/minor updates on `develop`, Dependabot minor and patch updates on `release/**`, and
   PRs by `kthoms` labelled `auto-merge` on `develop`.
 
 ### Release (`release.yml`)
@@ -96,10 +96,13 @@ into `run:` blocks through `env:`.
     `release-info.sh patch-candidates`.
   - `release`: one `release-extension.yml` call per extension and branch (matrix; `ref` is `main` or
     the release branch).
-  - `develop` (minor releases only): for every extension whose tag now exists (so also after partial
-    failures): set the next minor development version, take `CHANGELOG.md` from the tag, append the
-    Dependabot entry of the new release branch (`dependabot-release-entry.sh`), and push one commit
-    `chore(release): prepare next development versions` to `develop`. Not run in a dry run.
+  - `develop`: for every extension whose tag now exists (so also after partial failures): record
+    its newest released version in the install metadata (`release-metadata.sh --if-newer`:
+    `extension.yml` coordinates, the README's `<dependency>` snippets, the catalog's Status column);
+    for minor releases also set the next minor development version, take `CHANGELOG.md` from the
+    tag and append the Dependabot entry of the new release branch (`dependabot-release-entry.sh`).
+    Pushes one commit `chore(release): prepare next development versions` to `develop`. Not run in
+    a dry run.
 
 ### Release check (`release-check.yml`): the release as a dry run on every pull request to `main`
 
@@ -119,8 +122,9 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
     (changelog, checksums, signing, Maven Central POM and file rules, GitHub release) without any
     secret; clients run their install, lint, unit and package stages, `npm publish --dry-run` and
     `cargo publish --dry-run`. Version, tag and release branch are made locally.
-  - `prepare-develop`: the commit the real release makes on `develop` (next versions, changelogs,
-    Dependabot entries of the release branches), made locally with `prepare-develop.sh`.
+  - `prepare-develop`: the commit the real release makes on `develop` (released versions in the
+    install metadata, next versions, changelogs, Dependabot entries of the release branches), made
+    locally with `prepare-develop.sh`.
   - `release-check` (**Release check**): the one result to require.
 - **Required checks on `main`**: `Source branch` and `Release check` (plus `build-result`).
 
@@ -202,7 +206,8 @@ Repository settings the workflows rely on:
 | `changelog.sh <ext> <prev-tag> <version> [<notes>]` | Conventional-Commits changelog |
 | `set-version.sh <ext> <version>` | set the version in the extension's build file(s) |
 | `release-git.sh prepare\|commit-tag\|bump` | the local git steps of a release |
-| `prepare-develop.sh '<plans>'` | the commit a minor release makes on develop (used by `release.yml` and the release check) |
+| `prepare-develop.sh '<plans>' ['<targets>']` | the commit a release makes on develop: released versions in the install metadata; for minor releases also next versions, changelogs, Dependabot entries (used by `release.yml` and the release check) |
+| `release-metadata.sh <ext> <version> [--if-newer]` | records a released version in the install metadata: `extension.yml` coordinates, the extension's Maven `<dependency>` snippets, the README catalog (used by `release-git.sh` and `prepare-develop.sh`) |
 | `mvn-retry.sh <maven args>` | the Maven wrapper, run again only when dependencies could not be downloaded |
 | `dependabot-release-entry.sh <ext> <branch>` | Dependabot entry of a release branch |
 | `compat-new-minor.sh <maven-metadata.xml> [--create]` | new Operaton minors and their folders |

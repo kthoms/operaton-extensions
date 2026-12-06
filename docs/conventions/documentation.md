@@ -32,7 +32,11 @@ One sentence: what it does (same as the POM description).
 
 ### Installation
 
-Give all applicable variants, with the version as `<version>`:
+Give all applicable variants, with the version as `<version>`. Until the first release, write the
+placeholder `VERSION` in the `<version>` of the extension's own `<dependency>` blocks; the release
+replaces it, and every later release updates those blocks and the `<artifactId>-<version>.jar` names in
+the extension's Markdown files (`CHANGELOG.md` excluded) by itself. A Maven extension's documentation
+needs at least one `<dependency>` block of its own, or the release fails:
 
 For clients, give the registry install command instead (`npm install`, `pip install`,
 `go get`, `cargo add`).
@@ -55,7 +59,8 @@ Variants for Java extensions:
 
 ### Compatibility
 
-The table is generated from the `compatibility` list in `extension.yml`, never written from
+The table is generated from the `compatibility` list in `extension.yml` (`requires` and
+`operatonVersion` must agree with it), never written from
 memory. Format:
 
 | Operaton | Verified |
@@ -79,8 +84,12 @@ Put them in the extension's `docs/` folder and link them from the README:
 ## Catalog entry rule
 
 Every extension has exactly one row in [the catalog in the README](../../README.md#extension-catalog). The tables are **generated** from
-`extension.yml` (`title`, `description`, `compatibility`, `status`): run `tools/generate-catalog.py` in the
-pull request that adds an extension or changes one of those fields, and commit the result. CI runs
+`extension.yml` (`title`, `shortDescription`, `compatibility`, `status`, and the released version in
+`coordinates`): run `tools/generate-catalog.py` in the pull request that adds an extension or changes one
+of those fields, and commit the result. The Status column shows the released version, with " - Incubating"
+below 1.0 and " - Deprecated" for a deprecated extension, or the status (for example "Incubating") while
+the extension has not been released; the release
+scripts update it, never a contributor. CI runs
 `tools/generate-catalog.py --check` and fails when the catalog is out of date. Status is `incubating`,
 `stable` or `deprecated`. The [backlog](../backlog.md) is written by hand; remove an idea when it is built.
 

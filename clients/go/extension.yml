@@ -1,8 +1,20 @@
-kind: client
-name: go
-title: Go External Task Client
-description: External task client for Operaton in Go - long-polling fetch-and-lock, typed variables, retries and BPMN errors, graceful shutdown, standard library only.
-build: go
+id: go
+kind: client-sdk
+title: "Go External Task Client"
+shortDescription: "External task client for Operaton in Go - long-polling fetch-and-lock, typed variables, retries and BPMN errors, graceful shutdown, standard library only."
+icon: "📦"
+buildSystem: go
 compatibility: [2.0, 2.1, 2.2]
 since: 2.0
 status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "Go", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: go, name: "github.com/kthoms/operaton-extensions/clients/go" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/clients/go/README.md"

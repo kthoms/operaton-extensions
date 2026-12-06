@@ -1,8 +1,21 @@
+id: jms
 kind: connector
-name: jms
-title: JMS connector
-description: Jakarta Messaging (JMS 3.x) for Operaton processes, independent of the broker: send to queues and topics after the engine transaction committed, request/reply over a temporary queue, and listeners that start processes or correlate messages and commit the JMS session only after the engine call succeeded.
-build: maven
+title: "JMS connector"
+shortDescription: "Jakarta Messaging (JMS 3.x) for Operaton processes, independent of the broker: send to queues and topics after the engine transaction committed, request/reply over a temporary queue, and listeners that start processes or correlate messages and commit the JMS session only after the engine call succeeded."
+icon: "🔌"
+buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]
 since: 2.2
 status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.jms", artifactId: jms-connector }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.jms", artifactId: jms-connector-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/connectors/jms/README.md"
