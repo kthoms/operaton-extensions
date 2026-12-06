@@ -1,8 +1,21 @@
+id: history-opensearch
 kind: plugin
-name: history-opensearch
-title: History OpenSearch Plugin
-description: Indexes Operaton history as current-state documents into OpenSearch after the engine transaction commits.
-build: maven
+title: "History OpenSearch Plugin"
+shortDescription: "Indexes Operaton history as current-state documents into OpenSearch after the engine transaction commits."
+icon: "🧩"
+buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]
 since: 2.0
 status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.history-opensearch", artifactId: history-opensearch-plugin }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.history-opensearch", artifactId: history-opensearch-plugin-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/plugins/history-opensearch/README.md"

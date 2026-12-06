@@ -11,8 +11,13 @@
    tools/new-extension.sh client <language>      # js | python | go | rust
    ```
    This creates `<kinds>/<name>/` (or `clients/<language>/`) from `tools/extension-template/` ([module-structure.md](module-structure.md)).
-4. **Fill the manifest** `extension.yml`: `title`, `description`, `since`, `compatibility` (start
-   with the minors you can verify), `status`; keep the POM `<name>` and `<description>` in line.
+4. **Fill the manifest** `extension.yml` ([schema](repository-design.md#the-manifest-extensionyml)):
+   `title`, `shortDescription`, `since`, `compatibility` (start with the minors you can verify) and
+   `requires` and `operatonVersion` derived from it, `status` (with the `Incubating` tag while it is
+   incubating), `coordinates` (Maven groupId and artifactIds, or the registry package name), `tags`
+   and `authors`. Leave the coordinates' `version` out: the release adds it. `check-structure.sh`
+   rejects an inconsistent manifest and any `TODO` left in it. Keep the POM `<name>` and
+   `<description>` in line.
 5. **Implement** following [coding.md](coding.md) (clients: [clients.md](clients.md)). Unimplemented parts fail loudly (Java: `UnsupportedOperationException("not implemented: …")`).
 6. **Test**: unit and engine tests, Testcontainers for external systems. Make sure every declared
    minor passes ([compatibility.md](compatibility.md)). Format and verify with the extension's own tooling (Java: `./mvnw spotless:apply`,

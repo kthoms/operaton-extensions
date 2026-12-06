@@ -23,7 +23,7 @@ the artifact.
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.mockito-helpers</groupId>
   <artifactId>mockito-helpers-plugin</artifactId>
-  <version>&lt;version&gt;</version>
+  <version>VERSION</version>
   <scope>test</scope>
 </dependency>
 ```

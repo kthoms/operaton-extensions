@@ -1,8 +1,21 @@
+id: custom-batch
 kind: plugin
-name: custom-batch
-title: Custom Batch Plugin
-description: Framework for custom batch operations on the Operaton engine: typed batch job handlers, a builder, progress tracking, failure handling and cleanup.
-build: maven
+title: "Custom Batch Plugin"
+shortDescription: "Framework for custom batch operations on the Operaton engine: typed batch job handlers, a builder, progress tracking, failure handling and cleanup."
+icon: "🧩"
+buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]
 since: 2.0
 status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.custom-batch", artifactId: custom-batch-plugin }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.custom-batch", artifactId: custom-batch-plugin-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/plugins/custom-batch/README.md"

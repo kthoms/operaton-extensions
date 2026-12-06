@@ -22,7 +22,7 @@ set -euo pipefail
 EXT="${1%/}"
 STAGE="$2"
 cd_repo_root
-BUILD="$(manifest_get "$EXT" build)" || die "$EXT: extension.yml has no 'build'"
+BUILD="$(manifest_get "$EXT" buildSystem)" || die "$EXT: extension.yml has no 'buildSystem'"
 export OPERATON_URL="${OPERATON_URL:-http://localhost:8080/engine-rest}"
 cd "$EXT"
 

@@ -44,7 +44,7 @@ When not to use it:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ai-llm</groupId>
   <artifactId>ai-llm-connector-spring-boot-starter</artifactId>
-  <version><version></version>
+  <version>VERSION</version>
 </dependency>
 <!-- Connect, which runs the llm-* connectors (not needed for the delegates) -->
 <dependency>
@@ -75,7 +75,7 @@ Add `ai-llm-connector` and `operaton-engine-plugin-connect`, and register both p
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ai-llm</groupId>
   <artifactId>ai-llm-connector</artifactId>
-  <version><version></version>
+  <version>VERSION</version>
 </dependency>
 ```
 

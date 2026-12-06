@@ -1,8 +1,21 @@
+id: incident-notifier
 kind: plugin
-name: incident-notifier
-title: Incident Notifier Plugin
-description: Notifies operators about Operaton incidents by mail, webhook, Slack and Microsoft Teams with throttling.
-build: maven
+title: "Incident Notifier Plugin"
+shortDescription: "Notifies operators about Operaton incidents by mail, webhook, Slack and Microsoft Teams with throttling."
+icon: "🧩"
+buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]
 since: 2.2
 status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.incident-notifier", artifactId: incident-notifier-plugin }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.incident-notifier", artifactId: incident-notifier-plugin-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/plugins/incident-notifier/README.md"

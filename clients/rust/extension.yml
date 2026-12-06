@@ -1,8 +1,20 @@
-kind: client
-name: rust
-title: Rust External Task Client
-description: Async external task client for Operaton in Rust (crates.io operaton-external-task-client) on tokio and reqwest, with typed variables, filters, retries, BPMN errors, back-off and graceful shutdown.
-build: cargo
+id: rust
+kind: client-sdk
+title: "Rust External Task Client"
+shortDescription: "Async external task client for Operaton in Rust (crates.io operaton-external-task-client) on tokio and reqwest, with typed variables, filters, retries, BPMN errors, back-off and graceful shutdown."
+icon: "📦"
+buildSystem: cargo
 compatibility: [2.0, 2.1, 2.2]
 since: 2.0
 status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "Rust", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: crates, name: operaton-external-task-client }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/clients/rust/README.md"

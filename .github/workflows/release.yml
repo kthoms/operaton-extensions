@@ -11,8 +11,10 @@
 #
 #   detect   what to release (release-targets.sh) and, for minor releases, the plans
 #   release  one release-extension.yml call per extension and branch (matrix)
-#   develop  minor releases only: each released extension's next minor development version, its
-#            CHANGELOG.md, and the Dependabot entry for its new release branch, on develop
+#   develop  every released extension's released version in its install metadata (extension.yml
+#            coordinates, its README, the catalog), and for minor releases its next minor
+#            development version, its CHANGELOG.md and the Dependabot entry for its new release
+#            branch, on develop
 name: Release
 
 on:
@@ -115,16 +117,16 @@ jobs:
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
 
-  # Minor releases only. Runs after all releases, also when some of them failed: every extension
-  # whose tag now exists is prepared on develop. Reusable-workflow outputs of a matrix cannot be
-  # told apart, so the released extensions are recognised by their tags.
+  # Runs after all releases, also when some of them failed: every extension whose tag now exists is
+  # prepared on develop. Reusable-workflow outputs of a matrix cannot be told apart, so the released
+  # extensions are recognised by their tags.
   develop:
     name: Prepare develop
     needs:
       - detect
       - release
     if: >-
-      always() && needs.detect.result == 'success' && needs.detect.outputs.mode == 'minor'
+      always() && needs.detect.result == 'success'
       && needs.detect.outputs.targets != '[]'
       && needs.detect.outputs.dry_run != 'true' && needs.release.result != 'cancelled'
     runs-on: ubuntu-latest
@@ -144,10 +146,11 @@ jobs:
         id: prepare
         env:
           PLANS: ${{ needs.detect.outputs.plans }}
+          TARGETS: ${{ needs.detect.outputs.targets }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          .github/scripts/prepare-develop.sh "$PLANS"
+          .github/scripts/prepare-develop.sh "$PLANS" "$TARGETS"
 
       # develop requires pull requests and GITHUB_TOKEN cannot bypass that rule, so this push uses a
       # deploy key (write access) that is in the bypass list of the "Protect branches" ruleset.
