@@ -41,6 +41,7 @@
     <module>pdf</module>
     <module>github</module>
     <module>jira</module>
+    <module>ldap</module>
     <!-- extensions:end -->
   </modules>
 </project>
