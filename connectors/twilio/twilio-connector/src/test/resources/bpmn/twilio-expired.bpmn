@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_twilio-expired" targetNamespace="http://operaton.org/extensions/twilio/test">
+  <bpmn:error id="Err" name="Err" errorCode="TWILIO_NOT_FOUND"/>
+  <bpmn:process id="twilio-expired" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="verifyCheck" name="verifyCheck">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="to">${phone}</operaton:inputParameter>
+            <operaton:inputParameter name="code">${code}</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">NOT_FOUND</operaton:inputParameter>
+            <operaton:outputParameter name="approved">${approved}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>twilio-verify-check</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:boundaryEvent id="expired" attachedToRef="verifyCheck">
+      <bpmn:outgoing>fErr</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Err" operaton:errorMessageVariable="problem"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="handled"/>
+    <bpmn:sequenceFlow id="fErr" sourceRef="expired" targetRef="handled"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="verifyCheck"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="verifyCheck" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -323,7 +323,7 @@ class A2aServerEngineTest {
         String taskA =
                 rpc(clients, TOKEN_A, "SendMessage", send).at("/result/task/id").asText();
         assertThat(engine.getRuntimeService().getVariable(taskA, A2aServer.VAR_CLIENT))
-                .isEqualTo("client-0");
+                .isEqualTo(clientId("token-a"));
 
         assertThat(rpc(clients, TOKEN_A, "GetTask", "{\"id\":\"" + taskA + "\"}")
                         .at("/result/status/state")
@@ -348,12 +348,151 @@ class A2aServerEngineTest {
                 rpc(clients, TOKEN_B, "SendMessage", send).at("/result/task/id").asText();
         assertThat(replay).isNotEqualTo(taskA);
         assertThat(engine.getRuntimeService().getVariable(replay, A2aServer.VAR_CLIENT))
-                .isEqualTo("client-1");
+                .isEqualTo(clientId("token-b"));
         // A's replay still finds A's task
         assertThat(rpc(clients, TOKEN_A, "SendMessage", send)
                         .at("/result/task/id")
                         .asText())
                 .isEqualTo(taskA);
+    }
+
+    static String clientId(String token) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(token.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return "client-" + java.util.HexFormat.of().formatHex(digest, 0, 6);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static Map<String, List<String>> bearer(String token) {
+        return Map.of("A2A-Version", List.of("1.0"), "Authorization", List.of("Bearer " + token));
+    }
+
+    static A2aServer serverWith(List<String> tokens) {
+        A2aServerConfig config = config(false);
+        config.setBearerTokens(tokens);
+        return new A2aServer(engine, config);
+    }
+
+    @Test
+    void reorderingOrRevokingATokenDoesNotChangeAnotherClientsIdentityOrAccess() {
+        A2aServer both = serverWith(List.of("order-a", "order-b"));
+        String taskB = rpc(both, bearer("order-b"), "SendMessage", send("approval", "b's", true))
+                .at("/result/task/id")
+                .asText();
+        assertThat(engine.getRuntimeService().getVariable(taskB, A2aServer.VAR_CLIENT))
+                .isEqualTo(clientId("order-b"));
+
+        // reordered: B keeps its task, A still does not see it
+        A2aServer reordered = serverWith(List.of("order-b", "order-a"));
+        assertThat(rpc(reordered, bearer("order-b"), "GetTask", "{\"id\":\"" + taskB + "\"}")
+                        .at("/result/status/state")
+                        .asText())
+                .isEqualTo("TASK_STATE_WORKING");
+        assertThat(rpc(reordered, bearer("order-a"), "GetTask", "{\"id\":\"" + taskB + "\"}")
+                        .at("/error/code")
+                        .asInt())
+                .isEqualTo(-32001);
+
+        // A revoked: B keeps its task and its identity, the revoked token is refused
+        A2aServer revoked = serverWith(List.of("order-b"));
+        assertThat(rpc(revoked, bearer("order-b"), "GetTask", "{\"id\":\"" + taskB + "\"}")
+                        .at("/result/status/state")
+                        .asText())
+                .isEqualTo("TASK_STATE_WORKING");
+        assertThat(revoked.handle("{}", bearer("order-a")).status()).isEqualTo(401);
+
+        // A revoked and then a new token added where A was: the newcomer does not inherit B's (or A's) tasks
+        A2aServer replaced = serverWith(List.of("order-c", "order-b"));
+        assertThat(rpc(replaced, bearer("order-c"), "GetTask", "{\"id\":\"" + taskB + "\"}")
+                        .at("/error/code")
+                        .asInt())
+                .isEqualTo(-32001);
+    }
+
+    @Test
+    void aNamedClientIsIdentifiedByItsNameAndIsolatedFromOthers() {
+        A2aServerConfig config = config(false);
+        config.setBearerTokens(List.of("bare-token"));
+        A2aServerConfig.Client partner = new A2aServerConfig.Client();
+        partner.setToken("partner-token");
+        config.getClients().put("partner", partner);
+        A2aServer named = new A2aServer(engine, config);
+
+        String task = rpc(named, bearer("partner-token"), "SendMessage", send("approval", "named", true))
+                .at("/result/task/id")
+                .asText();
+        assertThat(engine.getRuntimeService().getVariable(task, A2aServer.VAR_CLIENT))
+                .isEqualTo("partner");
+        assertThat(rpc(named, bearer("partner-token"), "GetTask", "{\"id\":\"" + task + "\"}")
+                        .at("/result/status/state")
+                        .asText())
+                .isEqualTo("TASK_STATE_WORKING");
+        assertThat(rpc(named, bearer("bare-token"), "GetTask", "{\"id\":\"" + task + "\"}")
+                        .at("/error/code")
+                        .asInt())
+                .isEqualTo(-32001);
+        // the bare token keeps its derived id next to a named client
+        String bare = rpc(named, bearer("bare-token"), "SendMessage", send("approval", "bare", true))
+                .at("/result/task/id")
+                .asText();
+        assertThat(engine.getRuntimeService().getVariable(bare, A2aServer.VAR_CLIENT))
+                .isEqualTo(clientId("bare-token"));
+        assertThat(named.agentCard("http://host/a2a").body()).contains("Bearer");
+    }
+
+    @Test
+    void duplicateTokensAndBadClientNamesAreRefusedAtStartup() {
+        assertThatThrownBy(() -> serverWith(List.of("dup", "dup")))
+                .isInstanceOf(A2aException.class)
+                .hasMessageContaining("listed twice");
+
+        A2aServerConfig sameAsBare = config(false);
+        sameAsBare.setBearerTokens(List.of("shared"));
+        A2aServerConfig.Client client = new A2aServerConfig.Client();
+        client.setToken("shared");
+        sameAsBare.getClients().put("partner", client);
+        assertThatThrownBy(() -> new A2aServer(engine, sameAsBare))
+                .isInstanceOf(A2aException.class)
+                .hasMessageContaining("also used by another client");
+
+        A2aServerConfig twoClients = config(false);
+        twoClients.setBearerTokens(List.of());
+        twoClients.getClients().put("one", client);
+        twoClients.getClients().put("two", client);
+        assertThatThrownBy(() -> new A2aServer(engine, twoClients))
+                .isInstanceOf(A2aException.class)
+                .hasMessageContaining("also used by another client");
+
+        for (String name : List.of("anonymous", "client-abc", "bad name")) {
+            A2aServerConfig bad = config(false);
+            bad.setBearerTokens(List.of());
+            A2aServerConfig.Client c = new A2aServerConfig.Client();
+            c.setToken("tok-" + name);
+            bad.getClients().put(name, c);
+            assertThatThrownBy(() -> new A2aServer(engine, bad)).isInstanceOf(A2aException.class);
+        }
+        for (String padded : List.of("x ", " x", "x\n")) {
+            assertThatThrownBy(() -> serverWith(List.of("x", padded)))
+                    .isInstanceOf(A2aException.class)
+                    .hasMessageContaining("whitespace");
+            A2aServerConfig paddedClient = config(false);
+            paddedClient.setBearerTokens(List.of());
+            A2aServerConfig.Client pc = new A2aServerConfig.Client();
+            pc.setToken(padded);
+            paddedClient.getClients().put("agent", pc);
+            assertThatThrownBy(() -> new A2aServer(engine, paddedClient)).hasMessageContaining("whitespace");
+        }
+        A2aServerConfig noToken = config(false);
+        noToken.setBearerTokens(List.of());
+        noToken.getClients().put("agent", new A2aServerConfig.Client());
+        assertThatThrownBy(() -> new A2aServer(engine, noToken)).hasMessageContaining("token is required");
+
+        A2aServerConfig contradiction = config(true);
+        contradiction.getClients().put("agent", client);
+        assertThatThrownBy(() -> new A2aServer(engine, contradiction)).hasMessageContaining("contradicts");
     }
 
     @Test

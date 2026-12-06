@@ -1,0 +1,28 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/repos/acme/platform/releases",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$[?(@.tag_name == 'v1.4.1')]"
+      }
+    ]
+  },
+  "response": {
+    "status": 422,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "message": "Validation Failed",
+      "errors": [
+        {
+          "resource": "Release",
+          "code": "already_exists",
+          "field": "tag_name"
+        }
+      ]
+    }
+  }
+}

@@ -85,7 +85,9 @@ Parameters (the same for the delegate):
 | `deliveryMode` | `AFTER_COMMIT` (default) or `IMMEDIATE` |
 | `processHeaders` | add the headers below, default `true` |
 | `traceparent`, `tracestate` | W3C trace context; default: the process variables of the same names, when `traceparent` is valid |
-| `bootstrapServers`, `producerProperties` | connector only: a producer for this call when none is configured on the engine |
+| `bootstrapServers`, `producerProperties` | connector only: a producer for this call, accepted only when no producer is configured on the engine (see below) |
+
+`bootstrapServers` and `producerProperties` are refused with a `ConnectorRequestException` (naming the parameter, never its value) whenever the engine has a configured producer (plugin or starter), so a BPMN author or a process variable cannot redirect data to another broker or change client properties. `producerProperties` needs `bootstrapServers`. Only when no producer is configured, these parameters create a producer on first use; `producerProperties` may only set `acks`, `linger.ms`, `batch.size`, `compression.type`, `client.id`, `request.timeout.ms`, `delivery.timeout.ms`, `max.block.ms`, `retries`, `enable.idempotence` and `max.in.flight.requests.per.connection`; any other key (security, SASL, SSL, class names) is refused by key name. At most 8 distinct property combinations are kept, a ninth fails, and they are closed when the plugin closes. Once an engine producer was registered, the parameters stay refused for good, and after the plugin closes every call fails with "closed".
 
 Headers added by default: `operaton-process-instance-id`, `operaton-process-definition-id`, `operaton-business-key`, `operaton-activity-id`, and `traceparent`/`tracestate`. Explicit `headers` win.
 

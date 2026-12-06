@@ -40,7 +40,12 @@
     <module>cloudevents</module>
     <module>pdf</module>
     <module>azure-blob</module>
+    <module>github</module>
     <module>jira</module>
+    <module>ldap</module>
+    <module>opensearch</module>
+    <module>pulsar</module>
+    <module>twilio</module>
     <!-- extensions:end -->
   </modules>
 </project>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_twilio-rollback" targetNamespace="http://operaton.org/extensions/twilio/test">
+  <bpmn:process id="twilio-rollback" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="send" name="send" operaton:class="io.github.kthoms.operaton.connector.twilio.delegate.SendMessageDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="to">${phone}</operaton:inputParameter>
+          <operaton:inputParameter name="body">Hello</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="fetch" name="fetch" operaton:class="io.github.kthoms.operaton.connector.twilio.delegate.FetchMessageDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="messageSid">${twilioMessageSid}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="send"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="send" targetRef="fetch"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="fetch" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
