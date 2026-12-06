@@ -1,0 +1,33 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    # one Operaton job executor wake-up at most every second, so the demo reacts quickly to the fixed clock
+    job-execution:
+      wait-time-in-millis: 1000
+      max-wait: 1000
+  extensions:
+    plugin:
+      business-calendar:
+        # durations without @name: use this calendar: "PT8H" is eight working hours
+        default-calendar: support
+        calendars:
+          support:
+            time-zone: Europe/Berlin
+            working-hours:
+              MON-FRI: 08:00-12:00,13:00-17:00
+            holidays:
+              - 12-24
+              - 12-25
+              - 12-26
+              - 01-01
+              - easter-2
+              - easter+1
