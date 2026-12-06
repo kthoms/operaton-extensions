@@ -78,7 +78,12 @@ class AdHocProducerTest {
     }
 
     @Test
-    void adHocProducersAreBoundedAndReleasedOnClose() {
+    void adHocProducersAreBoundedAndSlotsFreedByFailedBuilds() {
+        // a build that fails must not keep its slot
+        for (int i = 0; i < KafkaProduceConnector.MAX_AD_HOC_PRODUCERS + 2; i++) {
+            assertThatThrownBy(() -> connector.resolveSender(new HashMap<>(Map.of("bootstrapServers", "no-port-here"))))
+                    .isNotInstanceOf(ConnectorRequestException.class);
+        }
         for (int i = 0; i < KafkaProduceConnector.MAX_AD_HOC_PRODUCERS; i++) {
             connector.resolveSender(new HashMap<>(Map.of("bootstrapServers", "localhost:" + (10 + i))));
         }
@@ -89,10 +94,70 @@ class AdHocProducerTest {
                 .hasMessageNotContaining(SECRET);
         // an already cached one is still served at the bound
         connector.resolveSender(new HashMap<>(Map.of("bootstrapServers", "localhost:10")));
+    }
+
+    @Test
+    void everyRequestFailsAfterClose() {
+        connector.resolveSender(new HashMap<>(Map.of("bootstrapServers", "localhost:1")));
 
         connector.close();
-        // after close the slots are free again
-        connector.resolveSender(new HashMap<>(Map.of("bootstrapServers", "localhost:99")));
+
+        assertThatThrownBy(() -> connector.resolveSender(new HashMap<>(Map.of("bootstrapServers", "localhost:1"))))
+                .isInstanceOf(ConnectorRequestException.class)
+                .hasMessageContaining("is closed");
+        assertThatThrownBy(() -> connector.resolveSender(new HashMap<>()))
+                .isInstanceOf(ConnectorRequestException.class)
+                .hasMessageContaining("is closed");
+    }
+
+    @Test
+    void afterTheEngineProducerIsReleasedConnectionParametersStayRefused() {
+        KafkaRecordSender engine = configured();
+        connector.setSender(engine);
+
+        connector.release(engine);
+
+        assertThatThrownBy(() -> connector.resolveSender(new HashMap<>(Map.of("bootstrapServers", SECRET))))
+                .isInstanceOf(ConnectorRequestException.class)
+                .hasMessageContaining("is closed")
+                .hasMessageNotContaining(SECRET);
+        // a new engine producer reopens the connector
+        KafkaRecordSender next = configured();
+        connector.setSender(next);
+        assertThat(connector.resolveSender(new HashMap<>())).isSameAs(next);
+        // releasing an old, replaced producer does not close the new one's connector
+        connector.release(engine);
+        assertThat(connector.resolveSender(new HashMap<>())).isSameAs(next);
+        // when the engine producer is gone without a close (never wired again), the latch still refuses
+        connector.setSender(null);
+        assertThatThrownBy(() -> connector.resolveSender(new HashMap<>(Map.of("bootstrapServers", SECRET))))
+                .isInstanceOf(ConnectorRequestException.class)
+                .hasMessageContaining("not available")
+                .hasMessageNotContaining(SECRET);
+    }
+
+    @Test
+    void onlyTuningPropertiesAreAllowedAndRefusedByKeyName() {
+        for (String key : java.util.List.of(
+                "security.protocol",
+                "sasl.jaas.config",
+                "ssl.endpoint.identification.algorithm",
+                "interceptor.classes",
+                "metric.reporters",
+                "partitioner.class",
+                "sasl.login.callback.handler.class",
+                "bootstrap.servers")) {
+            assertThatThrownBy(() -> connector.resolveSender(new HashMap<>(
+                            Map.of("bootstrapServers", "localhost:1", "producerProperties", Map.of(key, SECRET)))))
+                    .isInstanceOf(ConnectorRequestException.class)
+                    .hasMessageContaining("'" + key + "'")
+                    .hasMessageNotContaining(SECRET);
+        }
+        for (String key : KafkaProduceConnector.ALLOWED_PRODUCER_PROPERTIES) {
+            assertThat(KafkaProduceConnector.ALLOWED_PRODUCER_PROPERTIES).contains(key);
+        }
+        connector.resolveSender(new HashMap<>(Map.of(
+                "bootstrapServers", "localhost:1", "producerProperties", Map.of("acks", "1", "linger.ms", "5"))));
     }
 
     @Test
@@ -102,9 +167,6 @@ class AdHocProducerTest {
 
         connector.release(engine);
 
-        // no producer configured any more: parameters are accepted again, plain requests fail
-        connector.resolveSender(new HashMap<>(Map.of("bootstrapServers", "localhost:1")));
-        assertThatThrownBy(() -> connector.resolveSender(new HashMap<>()))
-                .hasMessageContaining("No Kafka producer configured");
+        assertThatThrownBy(() -> connector.resolveSender(new HashMap<>())).hasMessageContaining("is closed");
     }
 }
