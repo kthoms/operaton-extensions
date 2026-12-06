@@ -22,6 +22,7 @@ extensions:
   - include: connectors/chat/extension.yml
   - include: connectors/cloudevents/extension.yml
   - include: connectors/gcp-pubsub/extension.yml
+  - include: connectors/github/extension.yml
   - include: connectors/google-workspace/extension.yml
   - include: connectors/jdbc/extension.yml
   - include: connectors/jms/extension.yml
