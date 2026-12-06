@@ -18,7 +18,9 @@ manifest ([documentation.md](documentation.md#compatibility)).
 
 ## Verifying
 
-CI builds one job per minor in the list. Java extensions are built against the patch pinned in
+CI builds one job per minor in the list on every push and on every pull request into `main` or
+`release/**`; a pull request into `develop` builds the newest minor and
+every minor it adds to the list or whose pin it moves. Java extensions are built against the patch pinned in
 `compatibility/operaton-<minor>/pom.xml` (the script `.github/scripts/compat-matrix.sh` produces the
 matrix). Clients run their integration tests against the real engine image
 `operaton/operaton:<version>` (`OPERATON_VERSION`, `OPERATON_URL`, see [clients.md](clients.md)).

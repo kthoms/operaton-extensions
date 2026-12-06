@@ -15,17 +15,24 @@ into `run:` blocks through `env:`.
 ### Build (`build.yml`)
 
 - **Triggers**: pull requests to and pushes on `develop`, `main`, `release/**`; manual dispatch
-  (builds every extension). A newer run for the same PR or branch cancels the older one.
+  (builds every extension). A newer run for the same PR cancels the older one; pushes are never
+  cancelled (each builds the changes since the commit before it).
 - **Jobs**:
-  - `changes`: `changed-extensions.sh <base> HEAD` lists the changed extensions (all of them when
-    `parent/`, `compatibility/`, the root `pom.xml`, the Maven wrapper, `build.yml` or
-    `.github/scripts/` changed); `compat-matrix.sh` and `extension-matrix.sh` turn the list into
-    the two matrices below. The step summary shows both.
-  - `compat` (one job per extension and Operaton minor of its `extension.yml` `compatibility`):
+  - `changes`: the catalog check, the script tests (`test_ext.py`) and `check-structure.sh` for
+    every extension; `changed-extensions.sh <base> HEAD` lists the changed extensions (all of them
+    when `parent/`, `compatibility/`, the root `pom.xml`, the Maven wrapper, `build.yml` or a
+    build script changed; none for a change of documentation or metadata only: Markdown, `docs/`,
+    `extension.yml` keys other than `id`, `kind`, `buildSystem`, `compatibility`, the release and
+    catalog tooling); `compat-matrix.sh` and `extension-matrix.sh` turn the list into the two
+    matrices below. The step summary shows both.
+  - `compat` (one job per extension and Operaton minor of its `extension.yml` `compatibility`;
+    on pull requests into `develop` the newest minor plus the minors the change adds or whose pin
+    it moves, `compat-matrix.sh --newest-only --since <base>`; every minor on pull requests into
+    `main` and `release/**`, on every push and on manual runs):
     - Java: `./mvnw -pl <artifact modules> -am verify -Doperaton.version=<pinned patch>`.
     - Clients: integration tests only, against the Docker image `operaton/operaton:<pinned patch>`
       (`operaton-engine.sh`, env `OPERATON_VERSION`, `OPERATON_URL`).
-  - `full` (one job per changed extension, default Operaton version): `check-structure.sh`, then
+  - `full` (one job per changed extension, default Operaton version):
     - Java: `./mvnw -pl <kinds>/<name> -am -amd verify` (incl. `example/` and its
       Testcontainers ITs);
     - clients (`client-build.sh`): install, lint, unit tests, integration tests against the

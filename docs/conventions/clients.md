@@ -57,7 +57,8 @@ drops a locked task silently.
   engine) and `OPERATON_VERSION` (the image tag, `operaton/operaton:<version>`). Locally and in
   CI the engine is started from that image: with Testcontainers where the language has it,
   otherwise by a container the test or script starts, or `compose.yaml`. CI runs one job per minor
-  in `compatibility`.
+  in `compatibility` (pull requests into `develop`: the newest minor and the minors they add or
+  re-pin).
 - A toolchain that is not installed locally (Go, Rust, ...) runs from its official Docker image
   (`golang:1.x`, `rust:1`), with the worktree mounted and a named cache volume; CI uses the native
   `setup-*` actions.

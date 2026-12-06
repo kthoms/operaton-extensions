@@ -36,9 +36,9 @@ list_extensions() {
   local ref="${1:-}" kinds_re
   kinds_re="$(echo "$EXTENSION_KINDS" | tr ' ' '|')"
   if [ -n "$ref" ]; then
-    git ls-tree -r --name-only "$ref" -- $EXTENSION_KINDS 2>/dev/null
+    git -c core.quotePath=false ls-tree -r --name-only "$ref" -- $EXTENSION_KINDS 2>/dev/null
   else
-    git ls-files --cached --others --exclude-standard -- $EXTENSION_KINDS 2>/dev/null
+    git -c core.quotePath=false ls-files --cached --others --exclude-standard -- $EXTENSION_KINDS 2>/dev/null
   fi | { grep -E "^($kinds_re)/[^/]+/" || true; } | cut -d/ -f1-2 | sort -u
 }
 

@@ -11,6 +11,9 @@ Subcommands (all paths relative to the current directory, normally the repositor
   manifest <ext> <key>          print a key of <ext>/extension.yml (lists comma-joined);
                                 exit 3 when the key is missing
   manifest-check <ext>          validate <ext>/extension.yml; print one line per error
+  manifest-at <ext> <ref> <key> print a key of <ext>/extension.yml at git object <ref> (lists
+                                comma-joined; empty when absent), also under the key's name before
+                                the operaton-starter schema (name, description, build)
   released-version <ext> [<ref>]
                                 print the released version recorded in the manifest's
                                 coordinates (at git object <ref>, default the work tree); exit 3
@@ -343,25 +346,47 @@ def _published_maven_modules(ext, name, kind):
         yield folder
 
 
+# keys of the manifest schema before it followed operaton-starter's entry schema
+OLD_KEYS = {"id": "name", "shortDescription": "description", "buildSystem": "build"}
+
+
+def manifest_at(ext, ref):
+    """The manifest of <ext> at git object <ref>, parsed; fails (exit 2) when there is none."""
+    import subprocess
+    import tempfile
+    r = subprocess.run(["git", "show", f"{ref}:{Path(ext).as_posix()}/extension.yml"], capture_output=True)
+    if r.returncode != 0:
+        fail(f"{ext}: no extension.yml at {ref}", 2)
+    with tempfile.NamedTemporaryFile("wb", suffix=".yml", delete=False) as f:
+        f.write(r.stdout)
+    try:
+        return parse_manifest(f.name)
+    except ValueError as e:
+        fail(str(e), 2)
+    finally:
+        Path(f.name).unlink()
+
+
+def cmd_manifest_at(ext, ref, key):
+    """Print a key of the manifest at <ref>, read under its earlier name too (name, description,
+    build) and with kind client read as client-sdk, so a manifest from before the schema change
+    compares equal; empty when the key is absent."""
+    data = manifest_at(ext, ref)
+    value = data.get(key, data.get(OLD_KEYS.get(key, key), ""))
+    if key == "kind" and value == "client":
+        value = "client-sdk"
+    if isinstance(value, list) and any(isinstance(v, dict) for v in value):
+        fail(f"{ext}: '{key}' is a list of mappings, not a value", 2)
+    print(",".join(value) if isinstance(value, list) else value)
+
+
 def released_version(ext, ref=None):
     """The released version recorded in the coordinates (of the work tree, or of git object <ref>);
     None when not released yet."""
     if ref is None:
         data = load_manifest(ext)
     else:
-        import subprocess
-        import tempfile
-        r = subprocess.run(["git", "show", f"{ref}:{Path(ext).as_posix()}/extension.yml"], capture_output=True)
-        if r.returncode != 0:
-            fail(f"{ext}: no extension.yml at {ref}", 2)
-        with tempfile.NamedTemporaryFile("wb", suffix=".yml", delete=False) as f:
-            f.write(r.stdout)
-        try:
-            data = parse_manifest(f.name)
-        except ValueError as e:
-            fail(str(e), 2)
-        finally:
-            Path(f.name).unlink()
+        data = manifest_at(ext, ref)
         if "coordinates" not in data:
             return None  # a manifest from before the install coordinates: nothing recorded
     coordinates = data.get("coordinates")
@@ -736,6 +761,8 @@ def main(argv):
         cmd_manifest(*args)
     elif cmd == "manifest-check" and len(args) == 1:
         cmd_manifest_check(args[0])
+    elif cmd == "manifest-at" and len(args) == 3:
+        cmd_manifest_at(*args)
     elif cmd == "released-version" and len(args) in (1, 2):
         v = released_version(*args)
         if v is None:
