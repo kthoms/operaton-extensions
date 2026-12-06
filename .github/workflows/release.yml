@@ -148,16 +148,25 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           .github/scripts/prepare-develop.sh "$PLANS"
 
+      # develop requires pull requests and GITHUB_TOKEN cannot bypass that rule, so this push uses a
+      # deploy key (write access) that is in the bypass list of the "Protect branches" ruleset.
       - name: Push to develop
         if: steps.prepare.outputs.commit == 'true'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          DEPLOY_KEY: ${{ secrets.DEVELOP_DEPLOY_KEY }}
+          REPO: ${{ github.repository }}
         run: |
+          [ -n "$DEPLOY_KEY" ] || { echo "::error::The secret DEVELOP_DEPLOY_KEY is not set"; exit 1; }
+          KEY="$RUNNER_TEMP/develop_deploy_key"
+          (umask 077; printf '%s\n' "$DEPLOY_KEY" > "$KEY")
+          export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          REMOTE="git@github.com:$REPO.git"
+          trap 'rm -f "$KEY"' EXIT
           for attempt in 1 2 3; do
-            if .github/scripts/git-remote.sh push HEAD:refs/heads/develop; then exit 0; fi
+            if git push "$REMOTE" HEAD:refs/heads/develop; then exit 0; fi
             echo "develop moved, rebasing (attempt $attempt)"
-            .github/scripts/git-remote.sh fetch develop
-            git rebase -q origin/develop
+            git fetch "$REMOTE" develop
+            git rebase -q FETCH_HEAD
           done
           echo "::error::Could not push to develop"
           exit 1
