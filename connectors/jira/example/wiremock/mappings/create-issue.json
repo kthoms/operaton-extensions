@@ -1,0 +1,8 @@
+{
+  "request": { "method": "POST", "url": "/rest/api/3/issue" },
+  "response": {
+    "status": 201,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "id": "10043", "key": "OPS-43", "self": "http://localhost:8089/rest/api/3/issue/10043" }
+  }
+}

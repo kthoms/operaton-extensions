@@ -1,0 +1,261 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.jira;
+
+import io.github.kthoms.operaton.connector.jira.internal.Uris;
+import java.net.URI;
+import java.time.Duration;
+
+/**
+ * Configuration of one named Jira instance: which flavour, where it lives and with which
+ * credentials. A plain mutable bean so it binds from Spring Boot properties, XML or code;
+ * {@link JiraInstanceRegistry} validates it at startup and never mutates it afterwards.
+ *
+ * <p>The API token and the personal access token are secrets: they are only read from
+ * configuration, never from a process variable, and they do not appear in {@link #toString()},
+ * logs or exception messages.
+ */
+public class JiraInstanceConfig {
+
+    /** Default for {@link #getMaxRetries()}. */
+    public static final int DEFAULT_MAX_RETRIES = 3;
+
+    /** The longest any configured duration may be: below the engine's default job lock time (5 minutes). */
+    static final Duration MAX_DURATION = Duration.ofMinutes(4);
+
+    private String deployment;
+    private String baseUrl;
+    private String email;
+    private String apiToken;
+    private String personalAccessToken;
+    private Duration connectTimeout = Duration.ofSeconds(10);
+    private Duration requestTimeout = Duration.ofSeconds(30);
+    private Duration operationTimeout = Duration.ofMinutes(3);
+    private int maxRetries = DEFAULT_MAX_RETRIES;
+    private Duration maxRetryWait = Duration.ofSeconds(30);
+    private Duration retryDelay = Duration.ofSeconds(1);
+
+    /** {@code cloud} (REST API v3) or {@code data-center} (REST API v2, also Jira Server). */
+    public String getDeployment() {
+        return deployment;
+    }
+
+    public void setDeployment(String deployment) {
+        this.deployment = blankToNull(deployment);
+    }
+
+    /**
+     * The base URL of the site, for example {@code https://acme.atlassian.net} or, for a Data Center
+     * with a context path, {@code https://jira.acme.example/jira}. It must be https, or http to a
+     * loopback host (local stubs and tests).
+     */
+    public String getBaseUrl() {
+        return baseUrl;
+    }
+
+    public void setBaseUrl(String baseUrl) {
+        String value = blankToNull(baseUrl);
+        while (value != null && value.endsWith("/")) {
+            value = value.substring(0, value.length() - 1);
+        }
+        this.baseUrl = value;
+    }
+
+    /** The account email of {@code cloud}; with {@link #getApiToken()} it forms the basic authentication. */
+    public String getEmail() {
+        return email;
+    }
+
+    public void setEmail(String email) {
+        this.email = blankToNull(email);
+    }
+
+    /** The Atlassian API token of {@code cloud}; a secret. */
+    public String getApiToken() {
+        return apiToken;
+    }
+
+    public void setApiToken(String apiToken) {
+        this.apiToken = blankToNull(apiToken);
+    }
+
+    /** The personal access token of {@code data-center}, sent as bearer token; a secret. */
+    public String getPersonalAccessToken() {
+        return personalAccessToken;
+    }
+
+    public void setPersonalAccessToken(String personalAccessToken) {
+        this.personalAccessToken = blankToNull(personalAccessToken);
+    }
+
+    /** Time allowed to connect; default 10 s. */
+    public Duration getConnectTimeout() {
+        return connectTimeout;
+    }
+
+    public void setConnectTimeout(Duration connectTimeout) {
+        this.connectTimeout = connectTimeout;
+    }
+
+    /** Time allowed per request from sending it to the last byte of the answer; default 30 s. */
+    public Duration getRequestTimeout() {
+        return requestTimeout;
+    }
+
+    public void setRequestTimeout(Duration requestTimeout) {
+        this.requestTimeout = requestTimeout;
+    }
+
+    /**
+     * One deadline for everything an operation does (a transition makes two calls, a search one per
+     * page, each with its retries and waits); the operation fails when it expires. Default 3
+     * minutes, at most 4: below the engine's default job lock time (5 minutes), so a job does not
+     * run twice.
+     */
+    public Duration getOperationTimeout() {
+        return operationTimeout;
+    }
+
+    public void setOperationTimeout(Duration operationTimeout) {
+        this.operationTimeout = operationTimeout;
+    }
+
+    /** How often an HTTP 429 answer is retried before the call fails; default 3, {@code 0} disables retries. */
+    public int getMaxRetries() {
+        return maxRetries;
+    }
+
+    public void setMaxRetries(int maxRetries) {
+        this.maxRetries = maxRetries;
+    }
+
+    /** The longest {@code Retry-After} that is waited for; a longer request fails the call at once. Default 30 s. */
+    public Duration getMaxRetryWait() {
+        return maxRetryWait;
+    }
+
+    public void setMaxRetryWait(Duration maxRetryWait) {
+        this.maxRetryWait = maxRetryWait;
+    }
+
+    /** The wait after an HTTP 429 that carries no {@code Retry-After}; default 1 s. */
+    public Duration getRetryDelay() {
+        return retryDelay;
+    }
+
+    public void setRetryDelay(Duration retryDelay) {
+        this.retryDelay = retryDelay;
+    }
+
+    /** The deployment, parsed from {@link #getDeployment()}. */
+    JiraDeployment deploymentType() {
+        if (deployment == null) {
+            throw new JiraException("deployment is required; valid deployments: cloud, data-center");
+        }
+        return JiraDeployment.byId(deployment);
+    }
+
+    /** A copy, so that later changes of this bean do not reach a validated registry. */
+    JiraInstanceConfig copy() {
+        JiraInstanceConfig copy = new JiraInstanceConfig();
+        copy.deployment = deployment;
+        copy.baseUrl = baseUrl;
+        copy.email = email;
+        copy.apiToken = apiToken;
+        copy.personalAccessToken = personalAccessToken;
+        copy.connectTimeout = connectTimeout;
+        copy.requestTimeout = requestTimeout;
+        copy.operationTimeout = operationTimeout;
+        copy.maxRetries = maxRetries;
+        copy.maxRetryWait = maxRetryWait;
+        copy.retryDelay = retryDelay;
+        return copy;
+    }
+
+    /** Checks the configuration; throws {@link JiraException} naming the instance and the problem. */
+    void validate(String name) {
+        String where = "Jira instance '" + name + "': ";
+        JiraDeployment type;
+        try {
+            type = deploymentType();
+        } catch (JiraException e) {
+            throw new JiraException(where + e.getMessage(), e);
+        }
+        if (baseUrl == null) {
+            throw new JiraException(where + "base-url is required");
+        }
+        checkUrl(where);
+        if (type == JiraDeployment.CLOUD) {
+            require(where, "email", email, type);
+            require(where, "api-token", apiToken, type);
+            forbid(where, "personal-access-token", personalAccessToken, type);
+        } else {
+            require(where, "personal-access-token", personalAccessToken, type);
+            forbid(where, "email", email, type);
+            forbid(where, "api-token", apiToken, type);
+        }
+        checkBounded(where, "connect-timeout", connectTimeout, true);
+        checkBounded(where, "request-timeout", requestTimeout, true);
+        checkBounded(where, "operation-timeout", operationTimeout, true);
+        if (maxRetries < 0 || maxRetries > 10) {
+            throw new JiraException(where + "max-retries must be between 0 and 10, was " + maxRetries);
+        }
+        checkBounded(where, "max-retry-wait", maxRetryWait, false);
+        checkBounded(where, "retry-delay", retryDelay, false);
+    }
+
+    private void checkUrl(String where) {
+        URI uri;
+        try {
+            uri = URI.create(baseUrl);
+        } catch (IllegalArgumentException e) {
+            throw new JiraException(where + "base-url is not a valid URL");
+        }
+        if (uri.getHost() == null || uri.getQuery() != null || uri.getFragment() != null || uri.getUserInfo() != null) {
+            throw new JiraException(
+                    where + "base-url must be an absolute http(s) URL without user info, query or fragment");
+        }
+        if (!Uris.isSecure(uri)) {
+            throw new JiraException(
+                    where
+                            + "base-url must use https (http is accepted for localhost only): credentials are sent with every call");
+        }
+    }
+
+    private static void require(String where, String property, String value, JiraDeployment type) {
+        if (value == null) {
+            throw new JiraException(where + property + " is required for deployment " + type.id());
+        }
+    }
+
+    private static void forbid(String where, String property, String value, JiraDeployment type) {
+        if (value != null) {
+            throw new JiraException(where + property + " is not used by deployment " + type.id());
+        }
+    }
+
+    /** The value is set, not negative (not zero when {@code positive}) and at most {@link #MAX_DURATION}: explicit, before any arithmetic. */
+    private static void checkBounded(String where, String property, Duration value, boolean positive) {
+        if (value == null || value.isNegative() || (positive && value.isZero())) {
+            throw new JiraException(where + property + " must be " + (positive ? "a positive" : "a non-negative")
+                    + " duration, was " + value);
+        }
+        if (value.compareTo(MAX_DURATION) > 0) {
+            throw new JiraException(where + property + " must not exceed " + MAX_DURATION
+                    + " (the engine's default job lock time is 5 minutes), was " + value);
+        }
+    }
+
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    @Override
+    public String toString() {
+        return "JiraInstanceConfig[deployment=" + deployment + ", baseUrl=" + baseUrl + ", email="
+                + (email != null ? "***" : "none") + ", apiToken=" + (apiToken != null ? "***" : "none")
+                + ", personalAccessToken=" + (personalAccessToken != null ? "***" : "none") + "]";
+    }
+}

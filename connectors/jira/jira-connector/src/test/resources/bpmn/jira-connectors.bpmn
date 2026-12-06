@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_jira-connectors" targetNamespace="http://operaton.org/extensions/jira/test">
+  <bpmn:process id="jira-connectors" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="create" name="create-issue">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="project">${project}</operaton:inputParameter>
+            <operaton:inputParameter name="issueType">Bug</operaton:inputParameter>
+            <operaton:inputParameter name="summary">${summary}</operaton:inputParameter>
+            <operaton:inputParameter name="description">${description}</operaton:inputParameter>
+            <operaton:inputParameter name="labels">${labels}</operaton:inputParameter>
+            <operaton:outputParameter name="createdKey">${issueKey}</operaton:outputParameter>
+            <operaton:outputParameter name="createdId">${issueId}</operaton:outputParameter>
+            </operaton:inputOutput>
+          <operaton:connectorId>jira-create-issue</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="get" name="get-issue">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="issueKey">${createdKey}</operaton:inputParameter>
+            <operaton:outputParameter name="gotStatus">${status}</operaton:outputParameter>
+            <operaton:outputParameter name="gotSummary">${summary}</operaton:outputParameter>
+            <operaton:outputParameter name="gotDescription">${description}</operaton:outputParameter>
+            <operaton:outputParameter name="gotLabelsJson">${labelsJson}</operaton:outputParameter>
+            </operaton:inputOutput>
+          <operaton:connectorId>jira-get-issue</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="comment" name="add-comment">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="issueKey">${createdKey}</operaton:inputParameter>
+            <operaton:inputParameter name="comment">Looked at ${createdKey}</operaton:inputParameter>
+            <operaton:outputParameter name="commentId">${commentId}</operaton:outputParameter>
+            </operaton:inputOutput>
+          <operaton:connectorId>jira-add-comment</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="transition" name="transition-issue">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="issueKey">${createdKey}</operaton:inputParameter>
+            <operaton:inputParameter name="transition">done</operaton:inputParameter>
+            <operaton:inputParameter name="resolution">Fixed</operaton:inputParameter>
+            <operaton:outputParameter name="newStatus">${status}</operaton:outputParameter>
+            </operaton:inputOutput>
+          <operaton:connectorId>jira-transition-issue</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="assign" name="assign-issue">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="issueKey">${createdKey}</operaton:inputParameter>
+            <operaton:inputParameter name="assignee">${assignee}</operaton:inputParameter>
+            <operaton:outputParameter name="assigned">${assigned}</operaton:outputParameter>
+            </operaton:inputOutput>
+          <operaton:connectorId>jira-assign-issue</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="update" name="update-issue">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="issueKey">${createdKey}</operaton:inputParameter>
+            <operaton:inputParameter name="summary">Updated ${createdKey}</operaton:inputParameter>
+            <operaton:outputParameter name="updated">${updated}</operaton:outputParameter>
+            </operaton:inputOutput>
+          <operaton:connectorId>jira-update-issue</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="search" name="search-issues">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="jql">project = ${project} ORDER BY created DESC</operaton:inputParameter>
+            <operaton:inputParameter name="maxResults">10</operaton:inputParameter>
+            <operaton:outputParameter name="foundCount">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="foundKeysJson">${keysJson}</operaton:outputParameter>
+            <operaton:outputParameter name="truncated">${truncated}</operaton:outputParameter>
+            </operaton:inputOutput>
+          <operaton:connectorId>jira-search-issues</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="create"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="create" targetRef="get"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="get" targetRef="comment"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="comment" targetRef="transition"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="transition" targetRef="assign"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="assign" targetRef="update"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="update" targetRef="search"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="search" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
