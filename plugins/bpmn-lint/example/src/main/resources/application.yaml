@@ -1,0 +1,20 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    # only the released models: drafts/ is what the pipeline deploys by hand
+    deployment-resource-pattern: classpath*:bpmn/*.bpmn
+  extensions:
+    plugin:
+      bpmn-lint:
+        severities:
+          history-time-to-live: error   # no process without a retention period reaches production
+          element-name: warning

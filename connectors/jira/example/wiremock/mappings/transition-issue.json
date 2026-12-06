@@ -1,0 +1,4 @@
+{
+  "request": { "method": "POST", "urlPathPattern": "/rest/api/3/issue/OPS-[0-9]+/transitions" },
+  "response": { "status": 204 }
+}
