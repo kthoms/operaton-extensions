@@ -31,6 +31,9 @@ import java.time.Duration;
  */
 public class GraphAccountConfig {
 
+    private static final java.util.regex.Pattern TENANT_ID =
+            java.util.regex.Pattern.compile("[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?");
+
     private static final long MIB = 1024L * 1024L;
 
     private String tenantId;
@@ -305,6 +308,11 @@ public class GraphAccountConfig {
     void validate(String name) {
         String where = "Microsoft Graph account '" + name + "': ";
         require(notBlank(tenantId), where + "tenant-id is required");
+        // the tenant-id becomes a segment of the token endpoint path: a GUID, a domain name or common/organizations
+        require(
+                TENANT_ID.matcher(tenantId).matches(),
+                where + "tenant-id must be a tenant GUID or a domain name (letters, digits, '.' and '-', starting and"
+                        + " ending with a letter or digit)");
         require(notBlank(clientId), where + "client-id is required");
         boolean secret = notBlank(clientSecret);
         boolean certificate = notBlank(certificateKeystore);

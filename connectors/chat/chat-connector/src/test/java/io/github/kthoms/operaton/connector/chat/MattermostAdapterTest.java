@@ -182,23 +182,33 @@ class MattermostAdapterTest {
     /** Class guard: every runtime value the adapter puts into a request path, with dot segments and a legal dotted name. */
     @Test
     void apiRefusesDotSegmentsInEveryPathSegmentAndKeepsDottedNames() {
-        for (String dots : new String[] {".", ".."}) {
+        for (String dots : new String[] {".", "..", ""}) {
             ChatChannelConfig channelDots = Channels.mattermostApi(wm);
             channelDots.setTeam("demo");
             channelDots.setDefaultChannel(dots);
             assertThatThrownBy(() -> new ChatClient("mm", channelDots)
                             .send(ChatMessage.builder().text("x").build()))
                     .as("channel %s", dots)
-                    .hasMessageContaining("Mattermost channel")
-                    .hasMessageContaining("'.' or '..'");
+                    .isInstanceOf(ChatException.class);
+            if (!dots.isEmpty()) {
+                assertThatThrownBy(() -> new ChatClient("mm", channelDots)
+                                .send(ChatMessage.builder().text("x").build()))
+                        .hasMessageContaining("Mattermost channel")
+                        .hasMessageContaining("'.' or '..'");
+            }
             ChatChannelConfig teamDots = Channels.mattermostApi(wm);
             teamDots.setTeam(dots);
             teamDots.setDefaultChannel("approvals");
             assertThatThrownBy(() -> new ChatClient("mm", teamDots)
                             .send(ChatMessage.builder().text("x").build()))
                     .as("team %s", dots)
-                    .hasMessageContaining("Mattermost team")
-                    .hasMessageContaining("'.' or '..'");
+                    .isInstanceOf(ChatException.class);
+            if (!dots.isEmpty()) {
+                assertThatThrownBy(() -> new ChatClient("mm", teamDots)
+                                .send(ChatMessage.builder().text("x").build()))
+                        .hasMessageContaining("Mattermost team")
+                        .hasMessageContaining("'.' or '..'");
+            }
         }
         wm.verify(0, getRequestedFor(urlMatching("/api/v4/teams/.*")));
 
@@ -265,7 +275,7 @@ class MattermostAdapterTest {
         assertThatThrownBy(() -> new ChatClient("mm", config)
                         .send(ChatMessage.builder().text("x").build()))
                 .isInstanceOf(ChatSendException.class)
-                .hasMessageContaining("look up channel 'nope' in team 'demo'")
+                .hasMessageContaining("look up the channel by name in team 'demo'")
                 .hasMessageContaining("HTTP 404");
     }
 }

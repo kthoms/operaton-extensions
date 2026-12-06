@@ -147,11 +147,14 @@ class SheetsOperationsTest {
     void aDotSegmentRangeIsRefusedForEveryOperationAndADottedRangeIsStillSent() {
         String[] operations = {"sheets.read", "sheets.append", "sheets.update"};
         for (String operation : operations) {
-            for (String range : new String[] {".", ".."}) {
+            for (String range : new String[] {".", "..", ""}) {
                 assertThatThrownBy(() -> client.execute(sheetsParams(operation, range), true))
                         .as("%s %s", operation, range)
                         .hasMessageContaining(operation)
-                        .hasMessageContaining("parameter 'range' must not be empty, '.' or '..'");
+                        .hasMessageContaining(
+                                range.isEmpty()
+                                        ? "parameter 'range' is required"
+                                        : "parameter 'range' must not be empty, '.' or '..'");
             }
         }
         wm.verify(0, anyRequestedFor(urlPathMatching("/v4/.*")));

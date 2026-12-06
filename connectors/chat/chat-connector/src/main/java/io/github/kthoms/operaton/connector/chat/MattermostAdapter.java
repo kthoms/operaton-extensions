@@ -98,7 +98,7 @@ final class MattermostAdapter implements ChatAdapter {
             return channel;
         }
         if (config.getTeam() == null) {
-            throw new ChatException("The channel '" + channel + "' of " + transport.describe()
+            throw new ChatException("The channel of " + transport.describe()
                     + " is not a Mattermost channel id (26 characters): use the id, or set 'team' in the configuration"
                     + " to address channels by their URL name");
         }
@@ -110,7 +110,7 @@ final class MattermostAdapter implements ChatAdapter {
                 + "/channels/name/" + encode("channel", channel));
         HttpTransport.Response response = transport.get(uri, auth);
         if (!response.successful()) {
-            throw apiFailure("look up channel '" + channel + "' in team '" + config.getTeam() + "'", response);
+            throw apiFailure("look up the channel by name in team '" + config.getTeam() + "'", response);
         }
         String id;
         try {
@@ -120,7 +120,7 @@ final class MattermostAdapter implements ChatAdapter {
                     "Mattermost channel lookup answer of " + transport.describe() + " is not a JSON object", e);
         }
         if (id == null) {
-            throw new ChatException("Mattermost channel lookup of '" + channel + "' returned no id");
+            throw new ChatException("Mattermost channel lookup by name returned no id");
         }
         channelIds.put(channel, id);
         return id;

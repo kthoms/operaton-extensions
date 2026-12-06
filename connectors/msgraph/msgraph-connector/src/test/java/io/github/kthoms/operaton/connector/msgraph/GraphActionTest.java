@@ -318,6 +318,8 @@ class GraphActionTest {
             {GraphAction.DRIVE_DOWNLOAD, "driveId", new Object[] {"itemId", "i1"}},
             {GraphAction.DRIVE_DOWNLOAD, "itemId", new Object[] {"driveId", "d1"}},
             {GraphAction.DRIVE_LIST, "driveId", new Object[] {}},
+            {GraphAction.DRIVE_LIST, "siteId", new Object[] {}},
+            {GraphAction.DRIVE_LIST, "user", new Object[] {}},
             {GraphAction.TEAMS_POST_MESSAGE, "teamId", new Object[] {"channelId", "c1", "content", "x"}},
             {GraphAction.TEAMS_POST_MESSAGE, "channelId", new Object[] {"teamId", "t1", "content", "x"}},
             {
@@ -329,7 +331,13 @@ class GraphActionTest {
             {GraphAction.TODO_CREATE_TASK, "listId", new Object[] {"user", "u1", "title", "t"}},
         };
         for (Object[] row : table) {
-            for (String dots : new String[] {".", ".."}) {
+            for (String dots : new String[] {".", "..", ""}) {
+                if (dots.isEmpty()
+                        && !row[1].equals("teamId")
+                        && !row[1].equals("channelId")
+                        && !row[1].equals("listId")) {
+                    continue; // a blank optional parameter means "not given" and falls back to the account default
+                }
                 java.util.List<Object> arguments =
                         new java.util.ArrayList<>(java.util.Arrays.asList((Object[]) row[2]));
                 arguments.add(row[1]);
@@ -337,7 +345,29 @@ class GraphActionTest {
                 assertThatThrownBy(() -> run((GraphAction) row[0], arguments.toArray()))
                         .as("%s %s=%s", row[0], row[1], dots)
                         .isInstanceOf(GraphException.class)
-                        .hasMessageContaining("The parameter '" + row[1] + "' must not be empty, '.' or '..'");
+                        .hasMessageContaining(
+                                dots.isEmpty()
+                                        ? "parameter '" + row[1] + "' is required"
+                                        : "The parameter '" + row[1] + "' must not be empty, '.' or '..'");
+            }
+        }
+        GraphStub.SERVER.verify(0, anyRequestedFor(urlPathMatching("/v1.0/.*")));
+    }
+
+    /** The account defaults (default-drive-id, default-site-id, default-user) are path segments as well. */
+    @Test
+    void dotSegmentAccountDefaultsAreRefusedBeforeAnyRequest() {
+        for (String bad : new String[] {".", "..", ""}) {
+            for (String which : new String[] {"default-drive-id", "default-site-id", "default-user"}) {
+                GraphAccountConfig config = GraphStub.app();
+                config.setDefaultDriveId(which.equals("default-drive-id") ? bad : null);
+                config.setDefaultSiteId(which.equals("default-site-id") ? bad : null);
+                config.setDefaultUser(which.equals("default-user") ? bad : null);
+                GraphAccountRegistry own = new GraphAccountRegistry(Map.of("app", config), "app");
+                assertThatThrownBy(() -> GraphAction.DRIVE_LIST.execute(own, new java.util.HashMap<>()))
+                        .as("%s=%s", which, bad)
+                        .isInstanceOf(GraphException.class)
+                        .hasMessageContaining("The parameter '" + which + "' must not be empty, '.' or '..'");
             }
         }
         GraphStub.SERVER.verify(0, anyRequestedFor(urlPathMatching("/v1.0/.*")));
