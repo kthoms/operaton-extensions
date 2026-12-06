@@ -154,14 +154,19 @@ jobs:
         if: steps.prepare.outputs.commit == 'true'
         env:
           DEPLOY_KEY: ${{ secrets.DEVELOP_DEPLOY_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
         run: |
           [ -n "$DEPLOY_KEY" ] || { echo "::error::The secret DEVELOP_DEPLOY_KEY is not set"; exit 1; }
           KEY="$RUNNER_TEMP/develop_deploy_key"
+          KNOWN_HOSTS="$RUNNER_TEMP/known_hosts"
+          trap 'rm -f "$KEY" "$KNOWN_HOSTS"' EXIT
           (umask 077; printf '%s\n' "$DEPLOY_KEY" > "$KEY")
-          export GIT_SSH_COMMAND="ssh -i $KEY -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          # GitHub's published SSH host keys, fetched over HTTPS and pinned (no trust on first use)
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$KNOWN_HOSTS"
+          [ -s "$KNOWN_HOSTS" ] || { echo "::error::Could not read GitHub's SSH host keys"; exit 1; }
+          export GIT_SSH_COMMAND="ssh -i '$KEY' -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$KNOWN_HOSTS'"
           REMOTE="git@github.com:$REPO.git"
-          trap 'rm -f "$KEY"' EXIT
           for attempt in 1 2 3; do
             if git push "$REMOTE" HEAD:refs/heads/develop; then exit 0; fi
             echo "develop moved, rebasing (attempt $attempt)"
