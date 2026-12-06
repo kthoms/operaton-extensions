@@ -20,7 +20,7 @@ The connectors are registered through the Operaton Connect SPI. The host needs t
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.twilio</groupId>
   <artifactId>twilio-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -36,7 +36,7 @@ Configure at least one account (see Configuration); the application refuses to s
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.twilio</groupId>
   <artifactId>twilio-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -52,7 +52,7 @@ configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
 configuration.getProcessEnginePlugins().add(twilio);
 ```
 
-**Shared engine**: put `twilio-connector-VERSION.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the `bpm-platform.xml` property mapping (text, numbers, booleans only) cannot set, so a shared engine needs a small subclass of `TwilioConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
+**Shared engine**: put `twilio-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the `bpm-platform.xml` property mapping (text, numbers, booleans only) cannot set, so a shared engine needs a small subclass of `TwilioConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
 
 **Twilio side**: create an API key (Console, Account, API keys) rather than using the auth token, buy or verify a sender (a number, a WhatsApp sender or an alphanumeric id) or create a Messaging Service, and for one-time codes create a Verify Service (`VA...`). WhatsApp template messages need a content template approved by WhatsApp (`HX...`).
 
