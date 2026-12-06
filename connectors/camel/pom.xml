@@ -12,7 +12,7 @@
   <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
   <groupId>io.github.kthoms.operaton.connector.camel</groupId>
   <artifactId>camel-connector-parent</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.1-SNAPSHOT</version>
   <packaging>pom</packaging>
 
   <name>Operaton Apache Camel connector</name>
@@ -27,9 +27,9 @@
   <properties>
     <!-- Camel line the artifact is built and tested with. 4.19 is the first Camel release built on Spring Boot 4
          (camel-parent 4.19.0: spring-boot-version 4.0.5; 4.18.x still uses Spring Boot 3.5) -->
-    <camel.version>4.19.0</camel.version>
+    <camel.version>4.24.0</camel.version>
     <!-- Jackson 2 line of the engine's FEEL (jackson-module-scala): it must not be overridden by Camel's BOM -->
-    <jackson.version>2.22.1</jackson.version>
+    <jackson.version>2.23.0</jackson.version>
   </properties>
 
   <dependencyManagement>
