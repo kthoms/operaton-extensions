@@ -67,7 +67,7 @@ public final class JdbcConnectors {
      * @throws JdbcConnectorException if none is configured
      */
     public static JdbcDataSourceRegistry current() {
-        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        ProcessEngineConfigurationImpl configuration = activeConfiguration();
         if (configuration != null) {
             JdbcDataSourceRegistry registry = BY_ENGINE.get(configuration.getProcessEngineName());
             if (registry != null) {
@@ -83,5 +83,18 @@ public final class JdbcConnectors {
                         ? " (call made outside a process engine and no shared registry set)"
                         : " for process engine '" + configuration.getProcessEngineName()
                                 + "'; register a JdbcConnectorPlugin with data sources"));
+    }
+
+    /**
+     * The engine executing the current thread, or {@code null} outside an engine command. Operaton 2.0 and 2.1
+     * return {@code null} there, 2.2 throws {@link IllegalStateException}; both mean "no engine", and the caller
+     * then uses the shared registry or fails with its own explicit exception.
+     */
+    private static ProcessEngineConfigurationImpl activeConfiguration() {
+        try {
+            return Context.getProcessEngineConfiguration();
+        } catch (IllegalStateException e) {
+            return null;
+        }
     }
 }
