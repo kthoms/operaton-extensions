@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Configuration of the inbound side: the agent a Spring Boot (or any servlet) application exposes. Each
@@ -23,6 +24,24 @@ public class A2aServerConfig {
 
     /** Default of {@link #setPollInterval}. */
     public static final Duration DEFAULT_POLL_INTERVAL = Duration.ofMillis(100);
+
+    /** Characters of a client name: letters, digits, {@code _}, {@code .}, {@code -}. */
+    static final Pattern CLIENT_NAME = Pattern.compile("[A-Za-z0-9_.-]{1,64}");
+
+    /** A named client: the bearer token that authenticates it. */
+    public static class Client {
+
+        private String token;
+
+        public String getToken() {
+            return token;
+        }
+
+        /** The bearer token of this client. Required, unique across all tokens. Never logged. */
+        public void setToken(String token) {
+            this.token = token;
+        }
+    }
 
     /** One skill of the agent: a process definition and how its instance maps to an A2A task. */
     public static class Skill {
@@ -115,6 +134,7 @@ public class A2aServerConfig {
     private String documentationUrl;
     private Map<String, Skill> skills = new LinkedHashMap<>();
     private List<String> bearerTokens = new ArrayList<>();
+    private Map<String, Client> clients = new LinkedHashMap<>();
     private boolean allowAnonymous;
     private Duration blockingTimeout = DEFAULT_BLOCKING_TIMEOUT;
     private Duration pollInterval = DEFAULT_POLL_INTERVAL;
@@ -193,12 +213,26 @@ public class A2aServerConfig {
     }
 
     /**
-     * Accepted bearer tokens. The Agent Card then advertises bearer authentication. Each token is a client:
-     * a task is visible only to the token that started it, and the client is the token's position in this
-     * list, so append new tokens at the end and do not reorder.
+     * Accepted bearer tokens. The Agent Card then advertises bearer authentication. Each token is a client
+     * whose id is derived from the token ({@code client-<first 12 hex digits of its SHA-256>}), so it stays the
+     * same when other tokens are added, removed or reordered; a task is visible only to the client that started
+     * it. Removing a token revokes it; its tasks then belong to nobody who can still log in. A token must be
+     * unique across this list and {@link #setClients clients}. Use {@code clients} for a readable id.
      */
     public void setBearerTokens(List<String> bearerTokens) {
         this.bearerTokens = bearerTokens == null ? new ArrayList<>() : new ArrayList<>(bearerTokens);
+    }
+
+    public Map<String, Client> getClients() {
+        return clients;
+    }
+
+    /**
+     * Named clients: the name is the client id (recorded in {@value A2aServer#VAR_CLIENT}) and the token
+     * authenticates it. Renaming a client or changing its token moves its tasks out of its reach.
+     */
+    public void setClients(Map<String, Client> clients) {
+        this.clients = clients == null ? new LinkedHashMap<>() : new LinkedHashMap<>(clients);
     }
 
     public boolean isAllowAnonymous() {
@@ -248,17 +282,39 @@ public class A2aServerConfig {
         if (!isBlank(publicUrl)) {
             A2aConnection.parseHttpUrl(publicUrl, where + "public-url");
         }
+        java.util.Set<String> seen = new java.util.HashSet<>();
         for (String token : bearerTokens) {
             if (isBlank(token)) {
                 throw new A2aException(where + "a bearer token is blank");
             }
+            if (!seen.add(token)) {
+                throw new A2aException(where + "a bearer token is listed twice");
+            }
         }
-        if (bearerTokens.isEmpty() && !allowAnonymous) {
-            throw new A2aException(where + "configure bearer-tokens, or set allow-anonymous=true to serve "
+        for (Map.Entry<String, Client> entry : clients.entrySet()) {
+            String clientWhere = where + "client '" + entry.getKey() + "': ";
+            if (!CLIENT_NAME.matcher(entry.getKey()).matches()) {
+                throw new A2aException(
+                        clientWhere + "the name must consist of 1 to 64 letters, digits, '_', '.' or '-'");
+            }
+            if (entry.getKey().equals("anonymous") || entry.getKey().startsWith("client-")) {
+                throw new A2aException(
+                        clientWhere + "the name is reserved for generated client ids ('anonymous', 'client-...')");
+            }
+            if (entry.getValue() == null || isBlank(entry.getValue().token)) {
+                throw new A2aException(clientWhere + "token is required");
+            }
+            if (!seen.add(entry.getValue().token)) {
+                throw new A2aException(clientWhere + "the token is also used by another client");
+            }
+        }
+        boolean authenticated = !bearerTokens.isEmpty() || !clients.isEmpty();
+        if (!authenticated && !allowAnonymous) {
+            throw new A2aException(where + "configure bearer-tokens or clients, or set allow-anonymous=true to serve "
                     + "callers without credentials");
         }
-        if (!bearerTokens.isEmpty() && allowAnonymous) {
-            throw new A2aException(where + "allow-anonymous=true contradicts the configured bearer-tokens");
+        if (authenticated && allowAnonymous) {
+            throw new A2aException(where + "allow-anonymous=true contradicts the configured bearer-tokens/clients");
         }
         if (blockingTimeout == null || blockingTimeout.isNegative()) {
             throw new A2aException(where + "blocking-timeout must not be negative");

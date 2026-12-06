@@ -58,8 +58,9 @@ public final class A2aServer {
     /** Process variable with the id of the skill the instance was started for. */
     public static final String VAR_SKILL_ID = "a2aSkillId";
     /**
-     * Process variable with the caller that started the task: {@code client-<n>} for the n-th configured
-     * bearer token (counted from 0), {@code anonymous} when the server serves callers without credentials.
+     * Process variable with the caller that started the task: the name of a configured client, else
+     * {@code client-<first 12 hex digits of the token's SHA-256>} for a bare bearer token (independent of the
+     * other tokens), {@code anonymous} when the server serves callers without credentials.
      * A task is visible only to the caller that started it.
      */
     public static final String VAR_CLIENT = "a2aClient";
@@ -114,7 +115,10 @@ public final class A2aServer {
     private final HistoryService history;
     private final A2aServerConfig config;
     private final Clock clock;
-    private final List<byte[]> tokenDigests = new ArrayList<>();
+    /** One accepted token: its SHA-256 digest and the client it identifies. */
+    private record Credential(byte[] digest, String client) {}
+
+    private final List<Credential> credentials = new ArrayList<>();
     private final Object[] startLocks = new Object[STRIPES];
     /** Tasks whose missing output variable was already logged at WARN (bounded, least recently added dropped). */
     private final java.util.Set<String> reportedTasks = java.util.Collections.newSetFromMap(
@@ -153,8 +157,10 @@ public final class A2aServer {
         this.config = config;
         this.clock = clock;
         for (String token : config.getBearerTokens()) {
-            tokenDigests.add(sha256(token));
+            byte[] digest = sha256(token);
+            credentials.add(new Credential(digest, "client-" + hex(digest, 6)));
         }
+        config.getClients().forEach((name, client) -> credentials.add(new Credential(sha256(client.getToken()), name)));
         for (int i = 0; i < STRIPES; i++) {
             startLocks[i] = new Object();
         }
@@ -192,7 +198,7 @@ public final class A2aServer {
         capabilities.put("streaming", false);
         capabilities.put("pushNotifications", false);
         capabilities.put("extendedAgentCard", false);
-        if (!tokenDigests.isEmpty()) {
+        if (!credentials.isEmpty()) {
             card.putObject("securitySchemes")
                     .putObject("bearer")
                     .putObject("httpAuthSecurityScheme")
@@ -689,7 +695,7 @@ public final class A2aServer {
 
     /** The caller key of the request ({@link #VAR_CLIENT}), or null when the credentials are missing or wrong. */
     private String authenticate(Map<String, List<String>> headers) {
-        if (tokenDigests.isEmpty()) {
+        if (credentials.isEmpty()) {
             return ANONYMOUS;
         }
         String authorization = header(headers, "Authorization");
@@ -697,13 +703,14 @@ public final class A2aServer {
             return null;
         }
         byte[] presented = sha256(authorization.substring(7).trim());
-        int match = -1;
-        for (int i = 0; i < tokenDigests.size(); i++) {
-            if (MessageDigest.isEqual(tokenDigests.get(i), presented)) {
-                match = i;
+        String client = null;
+        // compare against every token (no early exit) so the time does not tell which one matched
+        for (Credential credential : credentials) {
+            if (MessageDigest.isEqual(credential.digest(), presented)) {
+                client = credential.client();
             }
         }
-        return match < 0 ? null : "client-" + match;
+        return client;
     }
 
     private static void requireSupportedVersion(Map<String, List<String>> headers) {
@@ -734,6 +741,14 @@ public final class A2aServer {
             }
         }
         return null;
+    }
+
+    private static String hex(byte[] bytes, int count) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            text.append(String.format("%02x", bytes[i]));
+        }
+        return text.toString();
     }
 
     private static byte[] sha256(String value) {

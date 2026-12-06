@@ -145,11 +145,34 @@ the same task) with the variables `a2aText` (text parts), `a2aData` (first data 
 | deleted by an operator or terminated by the process (terminate end event, internal deletion) | `TASK_STATE_FAILED`, status message `The process was terminated` (the delete reason stays in the engine, not in the answer) |
 | running with an open incident | `TASK_STATE_WORKING` with the status message `The process is blocked by an incident and waits for an operator` (the incident text is not sent) |
 
-Each bearer token is a client: the task records its client in the variable `a2aClient` (`client-<n>`, the token's
-position in `bearer-tokens`, counted from 0; `anonymous` without tokens) and only that client can `GetTask`,
-`CancelTask` or continue it; for any other client it is `TaskNotFound`. A `messageId` is unique per client. Append new
-tokens at the end of the list; reordering moves tasks to other clients. With `allow-anonymous` every caller is the same
-client. `messageId` has at most 255 characters (it is the business key).
+Each bearer token is a client: the task records its client in the variable `a2aClient` and only that client can
+`GetTask`, `CancelTask` or continue it; for any other client it is `TaskNotFound`. A `messageId` is unique per client.
+With `allow-anonymous` every caller is the same client (`anonymous`). `messageId` has at most 255 characters (it is
+the business key).
+
+**How the client id is derived.** A bare token in `bearer-tokens` is the client `client-<first 12 hex digits of the
+token's SHA-256>`: the same for the same token wherever it stands in the list and whatever other tokens exist, and not
+reversible to the token. A client in `clients.<name>.token` is identified by its `name` (1 to 64 letters, digits, `_`,
+`.`, `-`; `anonymous` and names starting with `client-` are reserved), which is more readable in Cockpit and in the
+`a2aClient` variable:
+
+```yaml
+    bearer-tokens: ${PARTNER_TOKEN}          # client-<12 hex digits of its SHA-256>
+    clients:
+      billing-agent:
+        token: ${BILLING_TOKEN}              # client billing-agent
+```
+
+A token that appears twice (in the list, in two clients, or in both) fails the startup. To **revoke** a token, remove
+it and restart: the token is refused (`401`) and the other clients are unaffected. To **rotate** a token of a named client, replace its `token` and restart: the id (the name) stays, so its tasks stay
+visible. Rotating a bare token changes its client id, because the id is derived from the token, so that client no longer
+sees tasks started with the old token; use a named client for tokens that are rotated.
+
+> **Upgrade note.** Earlier versions identified a bare token as `client-<index>` (its position in `bearer-tokens`).
+> Tasks created before this change carry that old id in `a2aClient` and are no longer visible to their client after the
+> upgrade (`TaskNotFound`). Operators can finish them in Cockpit or the engine API, or cancel them (delete the process
+> instance). To hand a running task to a client, set its `a2aClient` variable to the client's new id
+> (`client-<12 hex digits>` or the client name) with the engine API.
 
 A follow-up `SendMessage` with `taskId` (and optionally `contextId`) is correlated to the skill's
 `input-message-name`. Without `returnImmediately` the call waits for the task to end or need input, at most
@@ -192,8 +215,9 @@ All under `operaton.extensions.connector.a2a.` (Spring Boot). The plugin has the
 | `server.name`, `server.description`, `server.version` (`1.0.0`) | | Agent Card fields (name and description required). |
 | `server.public-url` | derived from the request | JSON-RPC URL announced in the card (an absolute http(s) URL, validated at startup); set it behind a proxy. Without it the card is served with `Cache-Control: private, max-age=60` and `Vary: Host`, so a shared cache cannot hand a Host-derived card to other callers; with it `max-age=60`. |
 | `server.provider-organization`, `server.provider-url`, `server.documentation-url` | | Optional card fields. |
-| `server.bearer-tokens` | | Accepted bearer tokens; the card advertises bearer authentication. |
-| `server.allow-anonymous` | `false` | Must be `true` when no token is configured (startup fails otherwise). |
+| `server.bearer-tokens` | | Accepted bearer tokens; the card advertises bearer authentication. The client id is derived from the token (see above). |
+| `server.clients.<name>.token` | | A named client: the name is its client id. Tokens must be unique across `bearer-tokens` and `clients`. |
+| `server.allow-anonymous` | `false` | Must be `true` when no token or client is configured (startup fails otherwise). |
 | `server.blocking-timeout` / `server.poll-interval` | `PT30S` / `PT0.1S` | Wait of a blocking `SendMessage`. |
 | `server.max-request-bytes` | `1048576` | Largest request body. |
 | `server.skills.<id>.process-definition-key` / `description` | | Required. |
