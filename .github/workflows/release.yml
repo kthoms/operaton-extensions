@@ -7,8 +7,13 @@
 #   release/<kinds>/<name>/<major>.<minor>.x   patch release of that extension (`extension` empty
 #                                              or the same extension)
 #   main with "Patch Release All"              patch release of every release branch with changes
-#                                              since the last tag of its line; also monthly
+#                                              since the last tag of its line; also monthly (the
+#                                              schedule dispatches it on main)
 #
+# Releases and dry runs read the publishing secrets from the `release` environment, which only main
+# and release/*/*/* may use; a real release whose secrets are missing fails.
+#
+#   schedule dispatch Patch Release All on main (scheduled runs only)
 #   detect   what to release (release-targets.sh) and, for minor releases, the plans
 #   release  one release-extension.yml call per extension and branch (matrix)
 #   develop  every released extension's released version in its install metadata (extension.yml
@@ -44,13 +49,33 @@ permissions: {}
 # run detects what to release only after the previous run has finished, so two runs never release
 # the same branch. Dry runs push nothing and get a group of their own, so they never displace a
 # pending real release (GitHub keeps one pending run per group and cancels the older one).
+# The schedule only dispatches the real run on main, so it needs no place in the group. The event
+# test is needed: on a schedule `inputs.dry_run` is null, and null == false is true in expressions.
 concurrency:
-  group: "${{ (github.event_name == 'schedule' || inputs.dry_run == false) && 'release' || format('release-dry-run-{0}', github.run_id) }}"
+  group: "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false && 'release' || format('release-other-{0}', github.run_id) }}"
   cancel-in-progress: false
 
 jobs:
+  # Scheduled runs start on the default branch (develop), which may not use the `release`
+  # environment that holds the publishing secrets: the schedule dispatches the real run on main.
+  schedule:
+    name: Dispatch Patch Release All on main
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # create the workflow_dispatch event
+    steps:
+      - name: Dispatch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh workflow run release.yml --repo "$REPO" --ref main -f patch_release_all=true -f dry_run=false
+          echo "Dispatched Release (Patch Release All) on main" >> "$GITHUB_STEP_SUMMARY"
+
   detect:
     name: Detect what to release
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: read

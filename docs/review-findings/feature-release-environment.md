@@ -1,0 +1,10 @@
+## 2026-12-06 — feature/release-environment — protected `release` environment for the publishing secrets
+- Mode: mediated — Verdict: APPROVE-CONVERGENCE — Reviewers completed: 3/3 (release-engineer+docs-writer, test-engineer+security-reviewer, zero-context), two rounds plus a focused second pass
+- CRITICAL: 0 | WARNING: 8 | SUGGESTION: 9 | NOTE: 12 — Fixed: all WARNING | Deferred: 0 (secret move is the maintainer's: the agent never handles secret values)
+- Per reviewer: release+docs: 3 RC (schedule `null == false` landing in the real-release group; stale dry-run docs; reusable inputs undocumented), round 2 escalated the silent dry run on missing secrets; test+security: 2 RC (same schedule expression; dry runs sharing the check concurrency group), no path to the secrets from a non-allowed branch except release-branch creation; zero-context: 1 BLOCK (dismissed by both domain reviewers and the lead: two callers only, fail-closed), 6 RC (2 dismissed with citations)
+- Per source (actionable/total): fidelity 4/5 (dry runs as checks reverted by maintainer decision, check-group collision, branch-creation gap, secrets not yet moved), second-opinion-intent NOT_RUN (not configured), external tools NOT_RUN (none configured), release+docs 6/10, test+security 4/9, zero-context 6/14, second-opinion-gate NOT_RUN (not configured)
+- Maintainer decisions in session: "Branch rule only" (no required reviewer; dry runs use the real secrets; branch-creation gap documented as accepted risk); "Fail loudly" (a real release with missing secrets errors instead of becoming a green dry run)
+- Top patterns:
+  - loose-equality expressions over null inputs on non-dispatch events (`inputs.x == false` true on schedule)
+  - an environment branch rule is only as strong as who may create matching branches
+- Root cause + prevention: not a bug fix (security hardening); no automated tests exist for the release workflows, the environment wiring is verified by actionlint/zizmor and by reading each path; the first real release and the first monthly dispatch on main are the end-to-end proof.

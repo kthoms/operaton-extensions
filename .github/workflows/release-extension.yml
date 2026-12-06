@@ -10,8 +10,8 @@
 #   github-release clients: JReleaser creates the GitHub release
 #   finalize       create (minor) or advance (patch) the release branch to the next patch version
 #
-# Dry run: when `dry_run` is true or a secret the extension's publishing needs is missing,
-# nothing is pushed or published; the release commit, tag and branch are only made locally.
+# Dry run (`dry_run` or `check` true): nothing is pushed or published; the release commit, tag and
+# branch are only made locally. A real release whose publishing secrets are missing fails.
 name: Release extension
 
 on:
@@ -76,6 +76,10 @@ jobs:
   release:
     name: "Release ${{ inputs.extension }}"
     runs-on: ubuntu-latest
+    # The publishing secrets live in the `release` environment, which only main and
+    # release/<kinds>/<name>/<x>.<y>.x may use (real releases and dry runs). Release checks on pull
+    # requests use the unrestricted, secret-less `release-check` environment instead.
+    environment: ${{ inputs.check && 'release-check' || 'release' }}
     permissions:
       contents: write # push the tag; JReleaser creates the GitHub release
     concurrency:
@@ -137,8 +141,9 @@ jobs:
           esac
           DRY_RUN="$INPUT_DRY_RUN"
           if [ "$SECRETS_OK" != true ] && [ "$DRY_RUN" != true ]; then
-            echo "::warning::Secrets for publishing a $BUILD extension are missing: running as a dry run"
-            DRY_RUN=true
+            # a real release never turns into a green dry run: it would look released and publish nothing
+            echo "::error::Secrets for publishing a $BUILD extension are missing from the release environment (GPG_* and MAVENCENTRAL_* for maven, CARGO_REGISTRY_TOKEN for cargo): add them, or run with dry_run"
+            exit 1
           fi
           echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
           echo "secrets_ok=$SECRETS_OK" >> "$GITHUB_OUTPUT"
@@ -384,6 +389,7 @@ jobs:
     name: "Publish ${{ inputs.extension }} to crates.io"
     needs: release
     if: needs.release.outputs.build == 'cargo'
+    environment: ${{ inputs.check && 'release-check' || 'release' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
