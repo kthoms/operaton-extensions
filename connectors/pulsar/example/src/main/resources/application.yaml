@@ -1,0 +1,34 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      pulsar:
+        service-url: pulsar://localhost:6650
+        subscriptions:
+          # an order-placed message starts the order process; several instances of the application share the topic
+          - name: orders
+            topics: order-placed
+            subscription-type: shared
+            action: start-process
+            process-definition-key: order-process
+            business-key: "$.orderId"
+            variables:
+              orderId: "$.orderId"
+              amount: "$.amount"
+              customer: "$.customer"
+              traceparent: "property:traceparent?"
+              # the satisfaction survey is published a week after the confirmation (the test shortens it)
+              surveyDelayMs: "const:${order.survey-delay-ms:604800000}"
+            on-poison: dead-letter
+            dead-letter-topic: order-placed-dlt
+            max-attempts: 5
