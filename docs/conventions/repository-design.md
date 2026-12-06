@@ -258,7 +258,11 @@ authenticator app. It builds nothing: it downloads the package the release run b
 `npm publish --access public --ignore-scripts --provenance` with the code, so no repository code runs
 where `NPM_TOKEN` and the code are present and the code is used seconds after the dispatch. Its `dry_run`
 input (default `true`) needs no code. The release run's summary names the values to enter. Patch releases
-of an npm client (including "Patch Release All") are published the same way.
+of an npm client (including "Patch Release All") are published the same way: the release run is tied to
+the tag by its head commit being the tag's parent, or, for a "Patch Release All" run on `main`, by its
+successful release and release-branch jobs for that extension and branch (only a real release has the
+latter), the tag's parent being on that branch
+and the release commit being made during the run.
 
 ### Secrets
 
