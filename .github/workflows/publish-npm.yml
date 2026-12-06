@@ -103,26 +103,22 @@ jobs:
           gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null ||
             { echo "::error::no GitHub release for the tag $TAG: the release has not finished (or was a dry run)"; exit 1; }
           RUN="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN" \
-            --jq '[.path, .status, .event, .head_repository.full_name, .head_branch, .head_sha] | @tsv')" ||
+            --jq '[.path, .status, .event, .head_repository.full_name, .head_branch, .head_sha, .run_started_at, .updated_at] | @tsv')" ||
             { echo "::error::run $RELEASE_RUN of this repository could not be read"; exit 1; }
-          IFS=$'\t' read -r RUN_PATH RUN_STATUS RUN_EVENT RUN_REPO RUN_BRANCH RUN_SHA <<< "$RUN"
+          IFS=$'\t' read -r RUN_PATH RUN_STATUS RUN_EVENT RUN_REPO RUN_BRANCH RUN_SHA RUN_STARTED RUN_UPDATED <<< "$RUN"
           case "$RUN_PATH" in
             .github/workflows/release.yml | .github/workflows/release.yml@*) ;;
             *) echo "::error::run $RELEASE_RUN is not a run of the Release workflow"; exit 1 ;;
           esac
           [ "$RUN_STATUS" = completed ] ||
             { echo "::error::run $RELEASE_RUN has not completed (status: $RUN_STATUS)"; exit 1; }
-          case "$RUN_EVENT" in
-            workflow_dispatch | schedule) ;;
-            *) echo "::error::run $RELEASE_RUN was started by '$RUN_EVENT', not by hand or by the schedule"; exit 1 ;;
-          esac
+          # releases are dispatched (by hand, or by the monthly schedule, which only dispatches one on main)
+          [ "$RUN_EVENT" = workflow_dispatch ] ||
+            { echo "::error::run $RELEASE_RUN was started by '$RUN_EVENT', not by a dispatch of the Release workflow"; exit 1; }
           [ "$RUN_REPO" = "$GITHUB_REPOSITORY" ] ||
             { echo "::error::run $RELEASE_RUN ran from another repository ($RUN_REPO)"; exit 1; }
           [[ "$RUN_BRANCH" == main || "$RUN_BRANCH" =~ ^release/$EXT/[0-9]+\.[0-9]+\.x$ ]] ||
             { echo "::error::run $RELEASE_RUN ran on '$RUN_BRANCH', not on main or a release branch of $EXT"; exit 1; }
-          # The run that released the tag made the release commit on top of the commit it started from:
-          # the tag's commit has the run's head commit as its parent. This ties the artifact to the tag
-          # (an unrelated run, a dry run of another commit or a later run does not match).
           TAG_OBJECT="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha')" ||
             { echo "::error::the tag $TAG could not be read"; exit 1; }
           read -r OBJECT_TYPE OBJECT_SHA <<< "$TAG_OBJECT"
@@ -130,10 +126,40 @@ jobs:
             OBJECT_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$OBJECT_SHA" --jq '.object.sha')" ||
               { echo "::error::the annotated tag $TAG could not be read"; exit 1; }
           fi
-          TAG_PARENT="$(gh api "repos/$GITHUB_REPOSITORY/commits/$OBJECT_SHA" --jq '.parents[0].sha')" ||
+          TAG_COMMIT="$(gh api "repos/$GITHUB_REPOSITORY/commits/$OBJECT_SHA" --jq '[.parents[0].sha, .commit.committer.date] | @tsv')" ||
             { echo "::error::the commit of the tag $TAG could not be read"; exit 1; }
-          [ "$TAG_PARENT" = "$RUN_SHA" ] ||
-            { echo "::error::run $RELEASE_RUN did not release $TAG (the release commit is not on top of the run's commit $RUN_SHA)"; exit 1; }
+          IFS=$'\t' read -r TAG_PARENT TAG_DATE <<< "$TAG_COMMIT"
+          # The run that released the tag made the release commit on top of the commit it released from.
+          # A run on main or on the release branch released from its own head commit: the tag's commit has
+          # it as its parent. A "Patch Release All" run starts on main but releases each release branch, so
+          # its release commit sits on that branch instead: then the run must hold the successful release
+          # job of this extension and branch, the tag's parent must be on that branch, and the release
+          # commit must have been made while the run ran. Either way an unrelated run, a dry run of another
+          # commit, a run of another extension or a later run does not match.
+          if [ "$TAG_PARENT" != "$RUN_SHA" ]; then
+            [[ "$RUN_BRANCH" == main && "$VERSION" =~ ^([0-9]+\.[0-9]+)\.[1-9][0-9]*$ ]] ||
+              { echo "::error::run $RELEASE_RUN did not release $TAG (the release commit is not on top of the run's commit $RUN_SHA)"; exit 1; }
+            LINE_BRANCH="release/$EXT/${BASH_REMATCH[1]}.x"
+            # both jobs of the reusable workflow for this extension and branch: `Release <ext>` built the
+            # package and tagged it; `Release branch of <ext>` (finalize) runs only for a real release, so a
+            # dry run of the same branch (which also uploads a package) never matches
+            export JOB="Release ($EXT, $LINE_BRANCH) / Release $EXT" # read by the jq filter as env.JOB
+            export FINALIZE_JOB="Release ($EXT, $LINE_BRANCH) / Release branch of $EXT" # env.FINALIZE_JOB
+            JOBS_OK="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN/jobs?per_page=100" \
+              --jq '.jobs[] | select((.name == env.JOB or .name == env.FINALIZE_JOB) and .conclusion == "success") | .name')" ||
+              { echo "::error::the jobs of run $RELEASE_RUN could not be read"; exit 1; }
+            if ! grep -qxF "$JOB" <<< "$JOBS_OK" || ! grep -qxF "$FINALIZE_JOB" <<< "$JOBS_OK"; then
+              echo "::error::run $RELEASE_RUN did not release $TAG (it needs the successful jobs '$JOB' and '$FINALIZE_JOB'; a dry run has no finalize job, and the release commit is not on top of the run's commit either)"
+              exit 1
+            fi
+            ON_BRANCH="$(gh api "repos/$GITHUB_REPOSITORY/compare/$TAG_PARENT...$LINE_BRANCH" --jq '.status')" ||
+              { echo "::error::$LINE_BRANCH could not be compared with the parent of the tag $TAG"; exit 1; }
+            [[ "$ON_BRANCH" == ahead || "$ON_BRANCH" == identical ]] ||
+              { echo "::error::the release commit of $TAG is not on top of $LINE_BRANCH (compare status: $ON_BRANCH)"; exit 1; }
+            # ISO 8601 UTC timestamps (YYYY-MM-DDTHH:MM:SSZ) compare correctly as strings
+            [[ ! "$TAG_DATE" < "$RUN_STARTED" && ! "$TAG_DATE" > "$RUN_UPDATED" ]] ||
+              { echo "::error::the release commit of $TAG ($TAG_DATE) was not made while run $RELEASE_RUN ran ($RUN_STARTED to $RUN_UPDATED)"; exit 1; }
+          fi
 
       - name: Set up Node.js 22
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

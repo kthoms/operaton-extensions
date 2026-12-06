@@ -168,9 +168,13 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
 - **Job** `publish` (environment `release`, which holds `NPM_TOKEN` and admits `main` and
   `release/**`): checks the inputs, the dispatched branch, the shape of the code, that `NPM_TOKEN` is
   available, that the tag has a GitHub release (so the release finished and was not a dry run), and that
-  `release_run` is a completed run of `release.yml` of this repository, started by hand or by the
-  schedule on `main` or a release branch of the extension, whose head commit is the parent of the tag's
-  release commit (so it is the run that released that tag);
+  `release_run` is a completed, dispatched run of `release.yml` of this repository (by hand, or by the
+  monthly schedule's dispatch) on `main` or a release branch of the extension that released that tag:
+  its head commit is the parent of the tag's release commit or, for a "Patch Release All" run on
+  `main` (it releases the release branches, not its own head), it holds the successful jobs
+  `Release (<extension>, release/<extension>/<x>.<y>.x) / Release <extension>` and `… / Release branch of
+  <extension>` (the finalize job, which only a real release runs, so a dry run never matches), the
+  tag's parent is on that branch, and the release commit was made while the run ran;
   downloads the artifact; checks that it holds one package with the requested version; then
   `npm publish --access public --ignore-scripts --provenance` with the code (`NPM_CONFIG_OTP`), or
   `npm publish --dry-run`. The dry run does everything except the code and the publish, so it is the
