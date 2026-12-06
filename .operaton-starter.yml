@@ -38,6 +38,7 @@ extensions:
   - include: connectors/redis/extension.yml
   - include: connectors/s3/extension.yml
   - include: connectors/sftp/extension.yml
+  - include: connectors/twilio/extension.yml
   - include: connectors/vector-store/extension.yml
   - include: connectors/webhook/extension.yml
   - include: plugins/bpmn-lint/extension.yml

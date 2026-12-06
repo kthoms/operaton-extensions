@@ -1,0 +1,23 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.twilio.connector;
+
+import java.util.Map;
+import org.operaton.connect.impl.AbstractConnectorResponse;
+
+/** The response of a Twilio connector: the response parameters are documented in the README. */
+public final class TwilioResponse extends AbstractConnectorResponse {
+
+    private final Map<String, Object> result;
+
+    TwilioResponse(Map<String, Object> result) {
+        this.result = result;
+    }
+
+    @Override
+    protected void collectResponseParameters(Map<String, Object> responseParameters) {
+        responseParameters.putAll(result);
+    }
+}
