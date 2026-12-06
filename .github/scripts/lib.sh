@@ -36,11 +36,13 @@ cd_repo_root() {
 # Lists every extension path (<kinds>/<name>) that exists at <ref> (default: the working tree).
 # An extension is any folder directly below plugins/, connectors/ or clients/; check-structure.sh
 # rejects one without a manifest, so a forgotten extension.yml cannot hide an extension from CI.
+# An unreadable <ref> fails (with git's error) under `set -o pipefail`: callers that loop over the
+# result capture it first (`exts="$(list_extensions "$ref")" || die ...`).
 list_extensions() {
   local ref="${1:-}" kinds_re
   kinds_re="$(echo "$EXTENSION_KINDS" | tr ' ' '|')"
   if [ -n "$ref" ]; then
-    git ls-tree -r --name-only "$ref" -- $EXTENSION_KINDS 2>/dev/null
+    git ls-tree -r --name-only "$ref" -- $EXTENSION_KINDS
   else
     git ls-files --cached --others --exclude-standard -- $EXTENSION_KINDS 2>/dev/null
   fi | { grep -E "^($kinds_re)/[^/]+/" || true; } | cut -d/ -f1-2 | sort -u

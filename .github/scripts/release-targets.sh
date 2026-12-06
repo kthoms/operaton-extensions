@@ -4,56 +4,88 @@
 #
 # What a run of release.yml releases. See docs/conventions/repository-design.md#release.
 #
-# Usage: release-targets.sh <event> <ref> <extension> <patch-release-all> [<remote>]
+# Usage: release-targets.sh <event> <ref> <extensions> <patch-release-all> [<remote> [<kinds>]]
 #
-#   <event>              workflow_dispatch or schedule
+#   <event>              workflow_dispatch (the monthly schedule only dispatches a run on main with
+#                        Patch Release All, so `schedule` is refused here)
 #   <ref>                the ref the run was started on (github.ref, e.g. refs/heads/main)
-#   <extension>          extension path (connectors/kafka) or empty for all
+#   <extensions>         one or more extension paths separated by spaces or commas
+#                        ("connectors/jdbc plugins/history-cleanup-metrics"), or empty for all;
+#                        duplicates are dropped, anything that is not an extension path is refused
 #   <patch-release-all>  true or false
 #   <remote>             remote holding the release branch (default origin)
+#   <kinds>              all (default), java (plugins/ and connectors/) or clients (clients/): filters
+#                        the selection made when <extensions> is empty; ignored otherwise
 #
 # Run from a checkout of <ref> with all branches and tags fetched. Prints key=value lines for
 # $GITHUB_OUTPUT:
 #
-#   mode=minor      on main: <extension>, or every extension changed since its last tag
-#   mode=patch      on release: <extension> (refused when it has no tag of its line or no changes
-#                   since that tag), or every patch candidate on release when <extension> is empty
-#   mode=patch-all  "Patch Release All" (on main) or the monthly schedule: every patch candidate on
-#                   <remote>/release; <extension> must be empty
+#   mode=minor      on main: <extensions> (each refused when unchanged since its last tag), or every
+#                   extension of <kinds> changed since its last tag
+#   mode=patch      on release: <extensions> (each refused when it has no tag of its line, is not in
+#                   the state the update of release left after that tag, or has no changes since
+#                   it), or every patch candidate of <kinds> on release when <extensions> is empty
+#   mode=patch-all  "Patch Release All" (on main, also dispatched by the monthly schedule): every
+#                   patch candidate of <kinds> on <remote>/release; <extensions> must be empty
 #   targets=<JSON array of {extension, branch}>
 #   plans=<JSON array of release-info.sh plans with {extension}> (minor only, else [])
 #
 # A patch candidate is an extension on release that has a tag of its line (the major.minor of the
-# version in its build file; Go: of its highest tag) and changed since that tag
-# (release-info.sh patch-candidates). Any other combination is refused: releases run only from
-# main or release.
+# version in its build file; Go: of its highest tag), is in the state the update of release left
+# after that tag, and changed since that tag (release-info.sh patch-candidates). Any other
+# combination is refused: releases run only from main or release.
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
-[ $# -ge 4 ] && [ $# -le 5 ] || die "usage: $0 <event> <ref> <extension> <patch-release-all> [<remote>]"
+[ $# -ge 4 ] && [ $# -le 6 ] || die "usage: $0 <event> <ref> <extensions> <patch-release-all> [<remote> [<kinds>]]"
 EVENT="$1"
 REF="$2"
-EXT="${3%/}"
+EXT_INPUT="$3"
 PATCH_ALL="$4"
 REMOTE="${5:-origin}"
+KINDS="${6:-all}"
 INFO="$(cd "$(dirname "$0")" && pwd)/release-info.sh"
 EXT_RE='^(plugins|connectors|clients)/[a-z0-9]+(-[a-z0-9]+)*$'
 cd_repo_root
 
 case "$PATCH_ALL" in true | false) ;; *) die "patch-release-all must be true or false, got '$PATCH_ALL'" ;; esac
-# [[ =~ ]] matches the whole value: a grep would accept a value whose second line is an extension path
-[ -z "$EXT" ] || [[ "$EXT" =~ $EXT_RE ]] || die "the extension input is not an extension path (<kinds>/<name>, e.g. connectors/kafka)"
+case "$KINDS" in all | java | clients) ;; *) die "kinds must be all, java or clients, got '$KINDS'" ;; esac
+
+# The extensions: only lowercase letters, digits, '-', '/', ',' and spaces are accepted ([[ =~ ]]
+# matches the whole value, so a newline, a tab or any other character refuses the input), then each
+# item must be an extension path. Only items that passed the character check are echoed back.
+[[ "$EXT_INPUT" =~ ^[a-z0-9/,\ -]*$ ]] ||
+  die "the extension input holds characters other than extension paths separated by spaces or commas"
+EXTS=()
+for item in ${EXT_INPUT//,/ }; do # word splitting on spaces only; no glob character can be present
+  item="${item%/}"
+  [[ "$item" =~ $EXT_RE ]] || die "the extension input holds '$item', which is not an extension path (<kinds>/<name>, e.g. connectors/kafka)"
+  dup=false
+  for seen in ${EXTS[@]+"${EXTS[@]}"}; do [ "$seen" != "$item" ] || dup=true; done
+  [ "$dup" = true ] || EXTS+=("$item")
+done
+[ "${#EXTS[@]}" -eq 0 ] || [ "$KINDS" = all ] ||
+  warn "kinds=$KINDS is ignored: the extensions are given (${EXTS[*]})"
+
+# Keeps the extensions of <kinds> in a JSON array of extension paths or of {extension, ...}.
+filter_kinds() {
+  case "$KINDS" in
+    all) cat ;;
+    java) jq -c 'map(select((if type == "object" then .extension else . end) | test("^(plugins|connectors)/")))' ;;
+    clients) jq -c 'map(select((if type == "object" then .extension else . end) | test("^clients/")))' ;;
+  esac
+}
 
 BRANCH="${REF#refs/heads/}"
 [ "$BRANCH" != "$REF" ] || die "releases run from a branch, got '$REF'"
 
 if [ "$EVENT" = schedule ]; then
-  MODE='patch-all'
+  die "the monthly schedule only dispatches release.yml on main with Patch Release All; it releases nothing itself"
 elif [ "$EVENT" != workflow_dispatch ]; then
-  die "release.yml runs only on workflow_dispatch or schedule, got '$EVENT'"
+  die "release.yml releases only on workflow_dispatch, got '$EVENT'"
 elif [ "$PATCH_ALL" = true ]; then
   [ "$BRANCH" = main ] || die "Patch Release All runs from main, got '$BRANCH'"
-  [ -z "$EXT" ] || die "Patch Release All releases every patch candidate on $RELEASE_BRANCH_NAME: leave the extension empty (got '$EXT')"
+  [ "${#EXTS[@]}" -eq 0 ] || die "Patch Release All releases every patch candidate on $RELEASE_BRANCH_NAME: leave the extension empty (got ${EXTS[*]})"
   MODE='patch-all'
 elif [ "$BRANCH" = main ]; then
   MODE='minor'
@@ -66,33 +98,38 @@ fi
 PLANS='[]'
 case "$MODE" in
   minor)
-    if [ -n "$EXT" ]; then
-      [ -f "$EXT/extension.yml" ] || die "'$EXT' is not an extension on main"
-      CHANGED="$("$INFO" needs-release "$EXT" HEAD)" || die "$EXT: cannot tell whether it changed since its last release"
-      [ "$CHANGED" = true ] || die "$EXT: nothing to release, unchanged since its last release"
-      EXTENSIONS="$(json_array "$EXT")"
+    if [ "${#EXTS[@]}" -gt 0 ]; then
+      for ext in "${EXTS[@]}"; do
+        [ -f "$ext/extension.yml" ] || die "'$ext' is not an extension on main"
+        CHANGED="$("$INFO" needs-release "$ext" HEAD)" || die "$ext: cannot tell whether it changed since its last release"
+        [ "$CHANGED" = true ] || die "$ext: nothing to release, unchanged since its last release"
+      done
+      EXTENSIONS="$(json_array "${EXTS[@]}")"
     else
-      EXTENSIONS="$("$INFO" extensions-to-release HEAD)"
+      EXTENSIONS="$("$INFO" extensions-to-release HEAD | filter_kinds)" || die "cannot list the extensions to release"
     fi
     TARGETS="$(echo "$EXTENSIONS" | jq -c '[.[] | {extension: ., branch: "main"}]')"
     PLAN_EXTS=(); while IFS= read -r ext; do PLAN_EXTS+=("$ext"); done < <(echo "$EXTENSIONS" | jq -r '.[]')
     PLANS="$("$INFO" plans main ${PLAN_EXTS[@]+"${PLAN_EXTS[@]}"})"
     ;;
   patch)
-    if [ -n "$EXT" ]; then
-      [ -f "$EXT/extension.yml" ] || die "'$EXT' is not an extension on $BRANCH"
-      LINE="$("$INFO" line "$EXT" HEAD)" || die "$EXT: cannot read its patch line on $BRANCH"
-      [ -n "$LINE" ] && [ -n "$("$INFO" last-tag "$EXT" "$LINE")" ] ||
-        die "$EXT: never released in its line${LINE:+ $LINE.x}, nothing to patch on $BRANCH (release it from main first)"
-      CHANGED="$("$INFO" needs-release "$EXT" HEAD "$LINE")" || die "$EXT: cannot tell whether it changed on $BRANCH since its last release"
-      [ "$CHANGED" = true ] || die "$EXT: nothing to release on $BRANCH, unchanged since the last tag of $LINE"
-      TARGETS="$(jq -cn --arg extension "$EXT" --arg branch "$BRANCH" '[{extension: $extension, branch: $branch}]')"
+    if [ "${#EXTS[@]}" -gt 0 ]; then
+      for ext in "${EXTS[@]}"; do
+        [ -f "$ext/extension.yml" ] || die "'$ext' is not an extension on $BRANCH"
+        # dies without a tag of its line, or when the update of release after that tag failed
+        TAG="$("$INFO" check-patch-line "$ext" HEAD)" || exit 1
+        LINE="$(echo "${TAG##*/v}" | cut -d. -f1-2)"
+        CHANGED="$("$INFO" needs-release "$ext" HEAD "$LINE")" || die "$ext: cannot tell whether it changed on $BRANCH since $TAG"
+        [ "$CHANGED" = true ] || die "$ext: nothing to release on $BRANCH, unchanged since $TAG"
+      done
+      TARGETS="$(json_array "${EXTS[@]}" | jq -c --arg branch "$BRANCH" '[.[] | {extension: ., branch: $branch}]')"
     else
-      TARGETS="$("$INFO" patch-candidates HEAD)"
+      TARGETS="$("$INFO" patch-candidates HEAD | filter_kinds)" || die "cannot list the patch candidates on $BRANCH"
     fi
     ;;
   patch-all)
-    TARGETS="$("$INFO" patch-candidates "$REMOTE/$RELEASE_BRANCH_NAME")"
+    TARGETS="$("$INFO" patch-candidates "$REMOTE/$RELEASE_BRANCH_NAME" | filter_kinds)" ||
+      die "cannot list the patch candidates on $REMOTE/$RELEASE_BRANCH_NAME"
     ;;
 esac
 

@@ -32,12 +32,15 @@ covers what contributors need to know.
 
 A fix for a released version goes to `develop` first, then is cherry-picked to `release` with
 `git cherry-pick -x`. Only the latest released minor of an extension gets patches: its next minor
-release replaces the extension's folder on `release`.
+release replaces the extension's folder on `release`, discarding any patch commit or Dependabot
+update of the older line that was never released (the release prints a warning naming them), so
+release a pending patch first.
 
 ## Releasing
 
-- **Minor and major**: the `Release` workflow run from `main` releases the given extension, or every
-  extension changed since its last tag when none is given; an unchanged extension is refused or skipped.
+- **Minor and major**: the `Release` workflow run from `main` releases the given extensions (one or
+  more, separated by spaces or commas), or every extension changed since its last tag when none is
+  given (`kinds`: all, java or clients); an unchanged extension is refused or skipped.
   Merging `develop` into `main` releases nothing.
 - **Registries**: Java artifacts go to Maven Central; clients to their registry (npm with
   provenance, PyPI trusted publishing, crates.io; Go needs only the tag). The npm package is
@@ -46,10 +49,12 @@ release replaces the extension's folder on `release`.
   [repository-design.md](repository-design.md#release).
 - **Patch**: the `Release` workflow run from `release` releases the given extension (refused without
   a tag of its line or without changes since that tag), or every released extension on `release` with
-  changes when none is given; "Patch Release All" (from `main`) and the monthly run do the same.
+  changes when none is given; "Patch Release All" (from `main`) does the same, and the monthly
+  schedule dispatches it.
 - **Dependabot**: updates on `develop` (minor and patch), on `compatibility/*` (patch) and on
-  `release` (minor and patch, no major). Green Dependabot PRs and eligible agent PRs are auto-merged by
-  `auto-merge.yml`.
+  `release` (minor and patch, no major). `auto-merge.yml` merges green Dependabot Maven and GitHub
+  Actions PRs on `develop`, Dependabot Maven PRs on `release` and eligible agent PRs; client and
+  `compatibility/*` PRs need a human look.
 - The changelog is generated from Conventional Commits that touch the extension's folder; write
   commit subjects for readers of the changelog.
 

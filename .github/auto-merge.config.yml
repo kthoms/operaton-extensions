@@ -37,13 +37,15 @@ auto-merge-rules:
     includes: ['*zizmorcore/zizmor-action*']
     update-types: ['patch', 'minor']
 
-  # Dependabot minor and patch updates on the release branch (any ecosystem; dependabot.yml ignores
-  # major there, so these are the update types it produces)
+  # Dependabot Maven updates on the release branch, exactly like develop's Maven rule (dependabot.yml
+  # ignores major there). Only Maven: the compatibility/* entry carries `dependencies` and
+  # `compatibility`, not `dependencies:maven`, so new Operaton patches never match; the client
+  # ecosystems need a human look, as on develop, because the monthly Patch Release All publishes
+  # what lands on release.
   - author: 'dependabot[bot]'
     base: ['release']
-    labels: ['dependencies']
+    labels: ['dependencies:maven']
     includes: ['*']
-    excludes: ['/compatibility/'] # new Operaton patches need a human look, as on develop
     update-types: ['patch', 'minor']
 
   # Agent / maintainer PRs explicitly marked for auto-merge
@@ -55,5 +57,6 @@ auto-merge-rules:
 # not create labels); they are created once via the GitHub API / settings. Without them the label
 # based rules above never match.
 #
-# Note: client ecosystems (npm, pip, gomod, cargo) on develop and Dependabot PRs on
-#       compatibility/* (new Operaton patches) are not auto-merged: they need a human look.
+# Note: client ecosystems (npm, pip, gomod, cargo) on develop and release, and Dependabot PRs on
+#       compatibility/* (new Operaton patches) on develop and release, are not auto-merged: they
+#       need a human look.

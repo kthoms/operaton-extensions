@@ -5,9 +5,11 @@
 #   gomod and cargo for the clients and their examples; GitHub Actions.
 # - compatibility/*: patch updates of the pinned Operaton version only, so each folder always
 #   names the newest patch of its minor (new minors come from compatibility-new-minor.yml).
-# - release (the single branch carrying the patch releases of every released extension): the same
-#   ecosystems and folders as develop, minor and patch updates only (no major); compatibility/*
-#   patches only, as on develop. Static entries: nothing is added per release.
+# - release (the single branch carrying the patch releases of every released extension): Maven,
+#   npm, pip, gomod and cargo for the same folders as develop, minor and patch updates only (no
+#   major); compatibility/* patches only, as on develop. No GitHub Actions entry: `.github/` on
+#   release is replaced from the tag at every minor release. Static entries: nothing is added per
+#   release. Only the Maven updates are auto-merged there (auto-merge.config.yml).
 #
 # Labels: auto-merge.yml relies on "dependencies:<ecosystem>" (see .github/auto-merge.config.yml).
 
@@ -287,24 +289,5 @@ updates:
         update-types: ["version-update:semver-major"]
     groups:
       cargo:
-        patterns:
-          - "*"
-
-  # ---------------------------------------------------------------- release: GitHub Actions
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    target-branch: "release"
-    schedule:
-      interval: "weekly"
-    cooldown:
-      default-days: 7
-    labels:
-      - "dependencies"
-      - "dependencies:github-actions"
-    ignore:
-      - dependency-name: "*"
-        update-types: ["version-update:semver-major"]
-    groups:
-      github-actions:
         patterns:
           - "*"

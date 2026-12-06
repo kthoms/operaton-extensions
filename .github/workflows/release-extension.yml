@@ -8,9 +8,11 @@
 #   publish-*      clients: npm (dry run only; publish-npm.yml publishes, with a one-time code), PyPI (trusted
 #                  publishing), crates.io; Go: tag only
 #   github-release clients: JReleaser creates the GitHub release
-#   finalize       update `release`: minor, sync the extension (at its next patch version) and the
-#                  shared tree from the tag (release-git.sh sync); patch, advance the extension to its
-#                  next patch version (release-git.sh bump). Pushed with retries (parallel releases)
+#   released       a real release only: marks it as such (publish-npm.yml checks this job) and,
+#                  for npm, names the values for the Publish npm workflow
+#
+# `release` is not updated here: the job "Update release" of release.yml updates it once for all
+# extensions of a run (release-branch.sh). A dry run makes that update locally for this extension.
 #
 # Dry run: when `dry_run` is true or a secret the extension's publishing needs is missing,
 # nothing is pushed or published; the release commit, tag and the update of `release` are only
@@ -56,22 +58,7 @@ on:
         required: false
       CARGO_REGISTRY_TOKEN:
         required: false
-    outputs:
-      version:
-        description: 'The released version'
-        value: ${{ jobs.release.outputs.version }}
-      tag:
-        description: 'The release tag'
-        value: ${{ jobs.release.outputs.tag }}
-      released:
-        description: "'true' when the release was published (not a dry run)"
-        value: ${{ jobs.finalize.outputs.released == 'true' }}
-      release_branch:
-        description: "The branch updated after the release (always 'release')"
-        value: ${{ jobs.release.outputs.release_branch }}
-      next_develop_version:
-        description: 'The next minor development version for develop (minor releases; empty for Go)'
-        value: ${{ jobs.release.outputs.next_develop_version }}
+    # no outputs: release.yml recognises the released extensions by their tags
 
 permissions: {}
 
@@ -88,13 +75,8 @@ jobs:
     outputs:
       dry_run: ${{ steps.mode.outputs.dry_run }}
       build: ${{ steps.plan.outputs.build }}
-      mode: ${{ steps.plan.outputs.mode }}
       version: ${{ steps.plan.outputs.version }}
       tag: ${{ steps.plan.outputs.tag }}
-      previous_tag: ${{ steps.plan.outputs.previous_tag }}
-      release_branch: ${{ steps.plan.outputs.release_branch }}
-      next_branch_version: ${{ steps.plan.outputs.next_branch_version }}
-      next_develop_version: ${{ steps.plan.outputs.next_develop_version }}
       artifact: ${{ steps.plan.outputs.artifact }}
     env:
       EXT: ${{ inputs.extension }}
@@ -264,21 +246,26 @@ jobs:
           path: target/release/
           retention-days: 30 # publish-npm.yml publishes the npm package of this run from this artifact
 
+      # The update the job "Update release" of release.yml makes after a real run (release-branch.sh,
+      # the same script), here for this extension alone and only locally.
       - name: Prepare the release branch locally (dry run)
         if: steps.mode.outputs.dry_run == 'true'
         env:
           TAG: ${{ steps.plan.outputs.tag }}
           MODE: ${{ steps.plan.outputs.mode }}
-          RELEASE_BRANCH: ${{ steps.plan.outputs.release_branch }}
           NEXT: ${{ steps.plan.outputs.next_branch_version }}
         run: |
+          SCRIPTS="$RUNNER_TEMP/scripts" # a copy: the work tree moves to `release`
+          cp -R .github/scripts "$SCRIPTS"
+          if git rev-parse -q --verify refs/remotes/origin/release >/dev/null; then START=origin/release; else START=""; fi
           if [ "$MODE" = minor ]; then
-            # the release branch from the tag when it does not exist yet
-            if git rev-parse -q --verify "refs/remotes/origin/$RELEASE_BRANCH" >/dev/null; then START="origin/$RELEASE_BRANCH"; else START="$TAG"; fi
-            .github/scripts/release-git.sh sync "$EXT" "$TAG" "$START" "$NEXT"
+            PLANS="$(jq -cn --arg e "$EXT" --arg t "$TAG" --arg n "$NEXT" '[{extension: $e, tag: $t, next_branch_version: $n}]')"
+            TARGETS="$(jq -cn --arg e "$EXT" '[{extension: $e, branch: "main"}]')"
           else
-            .github/scripts/release-git.sh bump "$EXT" "$TAG" "$RELEASE_BRANCH" "origin/$RELEASE_BRANCH" "$NEXT"
+            PLANS='[]'
+            TARGETS="$(jq -cn --arg e "$EXT" '[{extension: $e, branch: "release"}]')"
           fi
+          "$SCRIPTS/release-branch.sh" "$MODE" "$PLANS" "$TARGETS" "$START"
           git log --oneline -3
           git show --stat --format='%h %s' HEAD | tail -20
           git checkout -q --detach "$TAG"
@@ -463,8 +450,10 @@ jobs:
         with:
           arguments: release --config-file target/jreleaser/jreleaser.yml --basedir . -PextensionPath=${{ inputs.extension }}
 
-  finalize:
-    name: "Release branch of ${{ inputs.extension }}"
+  # A real release that finished (tag pushed, published, GitHub release created). publish-npm.yml
+  # requires this job to have succeeded: a dry run never runs it, although it uploads a package too.
+  released:
+    name: "Released ${{ inputs.extension }}"
     needs:
       - release
       - github-release
@@ -472,50 +461,12 @@ jobs:
       always() && needs.release.result == 'success' && needs.release.outputs.dry_run != 'true'
       && (needs.github-release.result == 'success' || (needs.release.outputs.build == 'maven' && needs.github-release.result == 'skipped'))
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # push the release branch
-    outputs:
-      released: ${{ steps.push.outputs.released }}
+    permissions: {}
     steps:
-      - name: Checkout ${{ inputs.ref }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          fetch-depth: 0
-          fetch-tags: true
-          persist-credentials: false # pushes go through .github/scripts/git-remote.sh
-      # The matrix of release.yml releases several extensions in parallel and each updates `release`:
-      # a rejected push refetches the branch and applies the (idempotent) update again.
-      - name: Update the release branch
-        id: push
+      - name: Released
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EXT: ${{ inputs.extension }}
           TAG: ${{ needs.release.outputs.tag }}
-          MODE: ${{ needs.release.outputs.mode }}
-          RELEASE_BRANCH: ${{ needs.release.outputs.release_branch }}
-          NEXT: ${{ needs.release.outputs.next_branch_version }}
-        run: |
-          [ "$RELEASE_BRANCH" = release ] || { echo "::error::unexpected release branch '$RELEASE_BRANCH'"; exit 1; }
-          for attempt in 1 2 3 4 5; do
-            if [ "$MODE" = minor ]; then
-              # the release branch from the tag when it does not exist yet
-              if git rev-parse -q --verify "refs/remotes/origin/$RELEASE_BRANCH" >/dev/null; then START="origin/$RELEASE_BRANCH"; else START="$TAG"; fi
-              .github/scripts/release-git.sh sync "$EXT" "$TAG" "$START" "$NEXT"
-            else
-              .github/scripts/release-git.sh bump "$EXT" "$TAG" "$RELEASE_BRANCH" "origin/$RELEASE_BRANCH" "$NEXT"
-            fi
-            if .github/scripts/git-remote.sh push "HEAD:refs/heads/$RELEASE_BRANCH"; then
-              echo "released=true" >> "$GITHUB_OUTPUT"
-              echo "Released $TAG; $RELEASE_BRANCH holds $EXT at ${NEXT:-the tag}" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            echo "$RELEASE_BRANCH moved, refetching and updating again (attempt $attempt)"
-            sleep $((attempt * 5))
-            .github/scripts/git-remote.sh fetch "+refs/heads/$RELEASE_BRANCH:refs/remotes/origin/$RELEASE_BRANCH"
-          done
-          echo "::error::Could not push $RELEASE_BRANCH after 5 attempts: $TAG is released, $RELEASE_BRANCH is not updated for $EXT"
-          exit 1
+        run: echo "Released $TAG; the job 'Update release' of the Release run updates the release branch" >> "$GITHUB_STEP_SUMMARY"
       - name: The npm package still has to be published
         if: needs.release.outputs.build == 'npm'
         env:

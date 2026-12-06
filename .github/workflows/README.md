@@ -57,32 +57,48 @@ into `run:` blocks through `env:`.
   once every check is green (and `build-result` has run), the merge state is clean and no review
   thread is open; approves them first. Asks Dependabot to recreate conflicting PRs. Only PRs to
   `develop` or `release` are ever merged, never `main`. Current rules: Dependabot Maven and
-  GitHub Actions patch/minor updates on `develop`, Dependabot minor and patch updates on `release`
-  (except `compatibility/*`), and PRs by `kthoms` labelled `auto-merge` on `develop`.
+  GitHub Actions patch/minor updates on `develop`, Dependabot Maven patch/minor updates on `release`
+  (the client ecosystems and `compatibility/*` need a human look on both branches: the monthly
+  Patch Release All publishes what lands on `release`), and PRs by `kthoms` labelled `auto-merge`
+  on `develop`.
 
 ### Release (`release.yml`)
 
-- **Triggers**: manual dispatch and monthly (`0 4 1 * *`, Patch Release All). Merging or pushing
-  `develop` into `main` releases nothing. Inputs: `extension` (path, empty for all), `patch_release_all`
-  and `dry_run` (default `true`). What is released depends on the branch the run is started on
-  ("Use workflow from"):
-  - `main`: minor release of `extension`, or of every extension changed since its last tag when empty.
+- **Triggers**: manual dispatch and monthly (`0 4 1 * *`). Merging or pushing `develop` into `main`
+  releases nothing. Inputs: `extension` (one or more paths separated by spaces or commas, e.g.
+  `connectors/jdbc plugins/history-cleanup-metrics`; duplicates dropped, anything that is not an
+  extension path refused; empty for all), `kinds` (`all`, `java` = plugins and connectors,
+  `clients`; filters the selection made when `extension` is empty, ignored otherwise),
+  `patch_release_all` and `dry_run` (default `true`). Release several extensions in one run, not in
+  separate dispatches: those would queue in the one concurrency group, where GitHub keeps a single
+  pending run. What is released depends on the branch the run is started on ("Use workflow from"):
+  - `main`: minor release of `extension`, or of every extension of `kinds` changed since its last tag
+    when empty.
   - `release` (the single release branch): patch release of `extension`, or of every patch candidate
-    when `extension` is empty. The branch's own copy of `release.yml` and `.github/scripts` run
-    (taken from `main` at every minor release).
-  - `main` with `patch_release_all` (`extension` empty) and the monthly schedule: patch release of every
-    patch candidate on `release`. GitHub runs schedules from the default branch, so the monthly run
-    uses `develop`'s `release.yml` and scripts (the released code still comes from `release`).
+    of `kinds` when `extension` is empty. The branch's own copy of `release.yml` and
+    `.github/scripts` run (taken from `main` at every minor release).
+  - `main` with `patch_release_all` (`extension` empty): patch release of every patch candidate of
+    `kinds` on `release`.
+  - The monthly schedule releases nothing itself: GitHub runs schedules from the default branch
+    (`develop`), which the environment `release` does not admit, so its job `schedule` dispatches
+    `release.yml` on `main` with `patch_release_all=true` and `dry_run=false` (`gh workflow run`,
+    `GITHUB_TOKEN` with `actions: write`; a dispatch by the `GITHUB_TOKEN` does start a run, see
+    [automatic token authentication](https://docs.github.com/en/actions/security-for-github-actions/security-guides/automatic-token-authentication#using-the-github_token-in-a-workflow)).
   - A patch candidate is an extension on `release` that has a tag of its line (the `major.minor` of the
-    version in its build file; Go: of its highest tag) and changes since that tag. Extensions that
-    `release` carries without ever having been released are never candidates.
+    version in its build file; Go: of its highest tag), is in the state the last update of `release`
+    left after that tag (the build file holds the tag's next patch development version, e.g.
+    `0.1.1-SNAPSHOT` / `0.1.1.dev0` after `0.1.0`; Go: its `CHANGELOG.md` is the tag's) and changed
+    since that tag. Extensions that `release` carries without ever having been released are never
+    candidates; one in another state (its update of `release` failed) is skipped with a warning, and
+    refused when named, with the hint to re-run that update.
   - Any other branch is refused.
   - A run whose selected extension (minor, from `main`; patch, from `release`) has no changes since
     its last tag (of that line) is refused with an error, and so is a patch of an extension that has no
     tag of its line; on `main` an extension without a tag always counts as changed. "Patch Release
     All" and an empty-`extension` run release only what changed.
-  - Concurrency: real releases and the schedule share one group (`release`), dry runs get their own
-    group per run, so a dry run never displaces a pending real release. GitHub keeps one running and
+  - Concurrency: real releases (also the one the schedule dispatches) share one group (`release`);
+    dry runs and the scheduled run get their own group per run, so they never displace a pending
+    real release. GitHub keeps one running and
     one pending run per group: when a third real run is queued, the older pending one is cancelled
     (shown as "cancelled" in the Actions list); start it again.
   - The branch rule in `release-targets.sh` runs from the dispatched branch's own copy of the workflow,
@@ -93,13 +109,25 @@ into `run:` blocks through `env:`.
     `main` or a patch release on `release`, both updating `release`: a `release` whose
     `.github/scripts` predate the single release branch fails before anything is tagged.
 - **Jobs**:
+  - `schedule` (schedule only): the dispatch above; every other job is skipped on the schedule.
   - `detect`: `release-targets.sh` decides mode (`minor`, `patch`, `patch-all`), targets and plans.
     Minor: `release-info.sh extensions-to-release` (every extension whose folder differs from its last
     `x.y.0` tag, ignoring `CHANGELOG.md` and the release/`-SNAPSHOT` version bumps; an extension
     without a tag is released) and `release-info.sh plans` (version, tag, next versions of each; fails
     when any plan fails). Patch (empty `extension`) and patch-all: `release-info.sh patch-candidates`.
   - `release`: one `release-extension.yml` call per extension (matrix; `ref` is `main` or
-    `release`); the calls run in parallel and each updates `release`.
+    `release`); the calls run in parallel and none of them pushes a branch.
+  - `release-branch` (**Update release**, environment `release`): after all release jobs, also when
+    some failed; for every extension whose tag now exists (recognised by tags),
+    `release-branch.sh` checks out `release` (from the first released tag when the remote has none)
+    and applies one commit per extension: minor `release-git.sh sync`, patch `release-git.sh bump`.
+    One push over SSH with the deploy key `DEVELOP_DEPLOY_KEY` and GitHub's pinned host keys (`gh api
+    meta`), as `develop` is pushed. A rejected push because `release` moved (non-fast-forward or
+    "fetch first") refetches `release` and applies everything again from scratch (idempotent), up to
+    5 attempts with jitter; any other push failure (authentication, ruleset, network) fails at once
+    with git's error. The push starts `build.yml` on `release`, which builds the synced tree against
+    every declared Operaton minor. **Recovery**: fix the cause and use "Re-run failed jobs" on the
+    run; this job (like `develop`) works from the tags, so it applies exactly what is missing.
   - `develop`: for every extension whose tag now exists (so also after partial failures): record
     its newest released version in the install metadata (`release-metadata.sh --if-newer`:
     `extension.yml` coordinates, the README's `<dependency>` snippets, the catalog's Status column);
@@ -136,7 +164,7 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
 
 - **Trigger**: `workflow_call` with `extension`, `ref` (`main` or `release`) and `dry_run`; the
   publishing secrets are passed explicitly.
-- **Outputs**: `version`, `tag`, `released`, `release_branch`, `next_develop_version`.
+- **Outputs**: none (`release.yml` recognises the released extensions by their tags).
 - **Jobs**:
   - `release`: plan, dry-run decision, set the release version and write the changelog
     (`release-git.sh prepare`, `changelog.sh`), build and test (Java: `-Prelease deploy` into
@@ -148,15 +176,17 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
     needs only the tag.
   - `github-release` (clients): JReleaser `release` with
     [`jreleaser/jreleaser-client.yml`](../jreleaser/jreleaser-client.yml).
-  - `finalize`: update `release` and push it. Minor release (`release-git.sh sync`): start from
-    `origin/release` (from the tag when it does not exist yet), take from the tag the extension's
-    folder (set to the next patch development version), everything outside the extension folders
-    (`parent/`, `compatibility/`, the root and aggregator POMs, `.github/`, `docs/`, ...; deletions
-    included) and every extension folder `release` does not have yet; leave the other extensions'
-    folders as they are; regenerate the catalog; commit `chore(release): <ext> <version> on release
-    (next <next>)`. Patch release (`release-git.sh bump`): set the extension to its next patch
-    development version. A rejected push (another extension of the same run updated `release`)
-    refetches the branch and applies the update again, up to 5 attempts.
+  - `released` (**Released `<ext>`**, real releases only): marks the release as finished, which
+    `publish-npm.yml` checks; for npm it names the values for Publish npm. It pushes nothing.
+  - `release` is updated by `release.yml`'s job "Update release", not here. A dry run (and the
+    release check) runs the same `release-branch.sh` for its one extension locally: minor,
+    `release-git.sh sync` (start from `origin/release`, or from the tag when it does not exist; take
+    from the tag the extension's folder at the next patch development version, everything outside
+    the extension folders (`parent/`, `compatibility/`, the root and aggregator POMs, `.github/`,
+    `docs/`, ...; deletions included) and every extension folder `release` does not have yet; leave
+    the other extensions' folders as they are; regenerate the catalog; commit `chore(release): <ext>
+    <version> on release (next <next>)`; a warning names unreleased commits of the older line that
+    the sync discards); patch, `release-git.sh bump` (the next patch development version).
 - **Versions**: Maven/npm/cargo hold `x.y.z-SNAPSHOT`, Python `x.y.z.dev0` (PEP 440) between
   releases; the release version drops the suffix. Go has no version file: on `main` it is the next
   minor of the last tag (`0.1.0` for the first release, like the template), on `release` the next patch.
@@ -182,10 +212,10 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
   `release_run` is a completed, dispatched run of `release.yml` of this repository (by hand, or by the
   monthly schedule's dispatch) on `main` or `release` that released that tag: its head commit is the
   parent of the tag's release commit or, for a patch release made from another commit (a "Patch
-  Release All" run on `main` releases from `release`; in a run on `release` that patches several
-  extensions a job may check out `release` after another job advanced it), it holds the successful
-  jobs `Release (<extension>, release) / Release <extension>` and `… / Release branch of
-  <extension>` (the finalize job, which only a real release runs, so a dry run never matches), the
+  Release All" run on `main` releases from `release`; `release` may move between the dispatch and a
+  job's checkout), it holds the successful jobs `Release (<extension>, release) / Release
+  <extension>` and `… / Released <extension>` (which only a real release runs, so a dry run never
+  matches), the
   tag's parent is on `release`, and the release commit was made while the run ran;
   downloads the artifact; checks that it holds one package with the requested version; then
   `npm publish --access public --ignore-scripts --provenance` with the code (`NPM_CONFIG_OTP`), or
@@ -227,13 +257,19 @@ Repository settings the workflows rely on:
 
 - Branch protection on `develop`, `main`, `release`: require the `build-result` check; on `main` also
   `Release check` and `Source branch`, and require that the pull request comes from `develop`.
-- The release workflows push with the `GITHUB_TOKEN` to `release` (the release branch) and push
-  tags. The push of the next versions to `develop` cannot use it: GitHub Actions is not offered as a
-  bypass actor of a ruleset on a personal repository. `release.yml` pushes to `develop` with a deploy
-  key instead: create an SSH key pair, add the public key as a deploy key with write access (Settings >
-  Deploy keys), add `Deploy keys` to the bypass list of the "Protect branches" ruleset (mode Always) and
-  store the private key as the secret `DEVELOP_DEPLOY_KEY` of the environment `release` (deployment
-  branches `main` and `release`), which the `develop` job of `release.yml` uses.
+- The release workflows push tags with the `GITHUB_TOKEN`. The pushes to `develop` and `release`
+  cannot use it: both branches require pull requests and `build-result`, and GitHub Actions is not
+  offered as a bypass actor of a ruleset on a personal repository. `release.yml` pushes both with one
+  deploy key instead (jobs "Prepare develop" and "Update release"): create an SSH key pair, add the
+  public key as a deploy key with write access (Settings > Deploy keys), add `Deploy keys` to the
+  bypass list of the "Protect branches" ruleset (mode Always) and store the private key as the secret
+  `DEVELOP_DEPLOY_KEY` of the environment `release` (deployment branches `main` and `release`). The
+  name is historical: the same key serves `release`. A push by a deploy key starts workflows, so
+  `build.yml` runs on every update of `release`.
+- Migration to the single `release` branch (once, 2026-12-06): `refs/heads/release` cannot exist
+  next to `refs/heads/release/...`, so `release/connectors/s3/0.1.x` was deleted and `release` created
+  from its tip by the maintainer; every clone then needs `git fetch --prune` (see
+  [repository-design.md](../../docs/conventions/repository-design.md#migration-to-the-single-release-branch-once-2026-12-06)).
 - "Allow GitHub Actions to create and approve pull requests" (auto-merge approvals,
   compatibility PRs).
 - Events caused by the `GITHUB_TOKEN` do not start workflows: the compatibility PR needs a
@@ -249,7 +285,8 @@ Repository settings the workflows rely on:
 | `extension-matrix.sh '<json>'` | full-build matrix (`extension`, `build`, `operaton_version`) |
 | `check-structure.sh <ext>` | layout, manifest, README headings, example, NOTICE, tests |
 | `release-info.sh <command>` | version arithmetic, tags, patch lines, release detection, patch candidates, release plan |
-| `release-targets.sh <event> <ref> <ext> <patch-all> [<remote>]` | what a run of `release.yml` releases (mode, targets, plans); refuses other branches |
+| `release-targets.sh <event> <ref> <exts> <patch-all> [<remote> [<kinds>]]` | what a run of `release.yml` releases (mode, targets, plans); refuses other branches and the schedule event |
+| `release-branch.sh <mode> '<plans>' '<targets>' <start>` | the update of `release` after a run, made locally (sync or bump per released extension; used by the job "Update release" and by dry runs) |
 | `changelog.sh <ext> <prev-tag> <version> [<notes>]` | Conventional-Commits changelog |
 | `set-version.sh <ext> <version>` | set the version in the extension's build file(s) |
 | `release-git.sh prepare\|commit-tag\|bump\|sync` | the local git steps of a release (`sync`/`bump`: the update of `release`) |

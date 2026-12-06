@@ -112,7 +112,8 @@ jobs:
           esac
           [ "$RUN_STATUS" = completed ] ||
             { echo "::error::run $RELEASE_RUN has not completed (status: $RUN_STATUS)"; exit 1; }
-          # releases are dispatched (by hand, or by the monthly schedule, which only dispatches one on main)
+          # releases are dispatched (by hand, or by the monthly schedule, whose run only dispatches
+          # "Patch Release All" on main: release.yml job `schedule`)
           [ "$RUN_EVENT" = workflow_dispatch ] ||
             { echo "::error::run $RELEASE_RUN was started by '$RUN_EVENT', not by a dispatch of the Release workflow"; exit 1; }
           [ "$RUN_REPO" = "$GITHUB_REPOSITORY" ] ||
@@ -132,8 +133,8 @@ jobs:
           # The run that released the tag made the release commit on top of the commit it released from.
           # A run on main or on release released from its own head commit: the tag's commit has it as its
           # parent. A patch release can sit elsewhere: a "Patch Release All" run starts on main but
-          # releases from release, and in a run on release that patches several extensions a job may
-          # check out release after another job of the run advanced it. Then the run must hold the
+          # releases from release, and release may move (a merged pull request, another run's update)
+          # between the dispatch and the job's checkout of release. Then the run must hold the
           # successful release jobs of this extension and release, the tag's parent must be on release,
           # and the release commit must have been made while the run ran. Either way an unrelated run, a
           # dry run of another commit, a run of another extension or a later run does not match.
@@ -142,15 +143,15 @@ jobs:
               { echo "::error::run $RELEASE_RUN did not release $TAG (the release commit is not on top of the run's commit $RUN_SHA)"; exit 1; }
             LINE_BRANCH=release
             # both jobs of the reusable workflow for this extension and branch: `Release <ext>` built the
-            # package and tagged it; `Release branch of <ext>` (finalize) runs only for a real release, so a
-            # dry run of the same branch (which also uploads a package) never matches
+            # package and tagged it; `Released <ext>` runs only for a real release, so a dry run of the
+            # same branch (which also uploads a package) never matches
             export JOB="Release ($EXT, $LINE_BRANCH) / Release $EXT" # read by the jq filter as env.JOB
-            export FINALIZE_JOB="Release ($EXT, $LINE_BRANCH) / Release branch of $EXT" # env.FINALIZE_JOB
+            export RELEASED_JOB="Release ($EXT, $LINE_BRANCH) / Released $EXT" # env.RELEASED_JOB
             JOBS_OK="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN/jobs?per_page=100" \
-              --jq '.jobs[] | select((.name == env.JOB or .name == env.FINALIZE_JOB) and .conclusion == "success") | .name')" ||
+              --jq '.jobs[] | select((.name == env.JOB or .name == env.RELEASED_JOB) and .conclusion == "success") | .name')" ||
               { echo "::error::the jobs of run $RELEASE_RUN could not be read"; exit 1; }
-            if ! grep -qxF "$JOB" <<< "$JOBS_OK" || ! grep -qxF "$FINALIZE_JOB" <<< "$JOBS_OK"; then
-              echo "::error::run $RELEASE_RUN did not release $TAG (it needs the successful jobs '$JOB' and '$FINALIZE_JOB'; a dry run has no finalize job, and the release commit is not on top of the run's commit either)"
+            if ! grep -qxF "$JOB" <<< "$JOBS_OK" || ! grep -qxF "$RELEASED_JOB" <<< "$JOBS_OK"; then
+              echo "::error::run $RELEASE_RUN did not release $TAG (it needs the successful jobs '$JOB' and '$RELEASED_JOB'; a dry run has no 'Released' job, and the release commit is not on top of the run's commit either)"
               exit 1
             fi
             ON_BRANCH="$(gh api "repos/$GITHUB_REPOSITORY/compare/$TAG_PARENT...$LINE_BRANCH" --jq '.status')" ||
