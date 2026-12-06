@@ -100,18 +100,17 @@ public final class Tracing {
             return Context.root().with(open);
         }
         if (settings.storeTraceparent()) {
+            // only the engine's listeners and interceptor call this, inside a command, so there is always one
             CommandContext cc = org.operaton.bpm.engine.impl.context.Context.getCommandContext();
-            if (cc != null) {
-                List<VariableInstanceEntity> vars = cc.getVariableInstanceManager()
-                        .findVariableInstancesByExecutionIdAndVariableNames(
-                                processInstanceId, List.of(settings.traceparentVariable()));
-                for (VariableInstanceEntity v : vars) {
-                    String text = v.getTextValue();
-                    if (text != null) {
-                        Context decoded = decode(text);
-                        if (Span.fromContext(decoded).getSpanContext().isValid()) {
-                            return decoded;
-                        }
+            List<VariableInstanceEntity> vars = cc.getVariableInstanceManager()
+                    .findVariableInstancesByExecutionIdAndVariableNames(
+                            processInstanceId, List.of(settings.traceparentVariable()));
+            for (VariableInstanceEntity v : vars) {
+                String text = v.getTextValue();
+                if (text != null) {
+                    Context decoded = decode(text);
+                    if (Span.fromContext(decoded).getSpanContext().isValid()) {
+                        return decoded;
                     }
                 }
             }

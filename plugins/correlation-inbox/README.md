@@ -37,7 +37,7 @@ Maven (embedded engine or any other embedding):
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.correlation-inbox</groupId>
   <artifactId>correlation-inbox-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -57,7 +57,7 @@ Spring Boot: the starter registers the plugin from properties and exposes a `Cor
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.correlation-inbox</groupId>
   <artifactId>correlation-inbox-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 

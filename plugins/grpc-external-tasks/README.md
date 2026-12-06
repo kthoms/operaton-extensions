@@ -28,7 +28,7 @@ Limits, stated plainly:
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.grpc-external-tasks</groupId>
   <artifactId>grpc-external-tasks-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -50,7 +50,7 @@ The server starts when the engine has been built and stops when it is closed (a 
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.grpc-external-tasks</groupId>
   <artifactId>grpc-external-tasks-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 

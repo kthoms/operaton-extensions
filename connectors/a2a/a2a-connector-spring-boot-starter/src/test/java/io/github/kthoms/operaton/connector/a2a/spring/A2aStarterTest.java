@@ -109,6 +109,42 @@ class A2aStarterTest {
     }
 
     @Test
+    void namedClientsAreBoundFromTheirTokens() {
+        runner.withPropertyValues(
+                        PREFIX + "server.enabled=true",
+                        PREFIX + "server.name=Test agent",
+                        PREFIX + "server.description=Echoes",
+                        PREFIX + "server.clients.partner.token=partner-secret",
+                        PREFIX + "server.skills.echo.process-definition-key=skill-auto",
+                        PREFIX + "server.skills.echo.description=Echo skill",
+                        PREFIX + "server.skills.echo.output-variables=result")
+                .run(context -> {
+                    assertThat(context.getBean(A2aConnectorProperties.class)
+                                    .getServer()
+                                    .getClients()
+                                    .get("partner")
+                                    .getToken())
+                            .isEqualTo("partner-secret");
+                    mvc(context)
+                            .perform(post("/a2a")
+                                    .contentType(MediaType.APPLICATION_JSON)
+                                    .content(SEND)
+                                    .header("A2A-Version", "1.0")
+                                    .header("Authorization", "Bearer partner-secret"))
+                            .andExpect(status().isOk())
+                            .andExpect(jsonPath("$.result.task.status.state").value("TASK_STATE_COMPLETED"));
+                });
+    }
+
+    @Test
+    void duplicateTokensStopTheStartup() {
+        serverConfigured()
+                .withPropertyValues(PREFIX + "server.clients.partner.token=agent-secret")
+                .run(context ->
+                        assertThat(context.getStartupFailure()).hasStackTraceContaining("also used by another client"));
+    }
+
+    @Test
     void aTooLargeRequestIsRejected() {
         serverConfigured()
                 .withPropertyValues(PREFIX + "server.max-request-bytes=20")

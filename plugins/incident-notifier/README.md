@@ -27,7 +27,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.incident-notifier</groupId>
   <artifactId>incident-notifier-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -53,7 +53,7 @@ Spring Boot (the Operaton starter picks up the plugin bean):
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.incident-notifier</groupId>
   <artifactId>incident-notifier-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -127,7 +127,7 @@ Plugin property (Java / `bpm-platform.xml`) and Spring Boot property (prefix `op
 | `mailTimeoutMillis` | `email.timeout` | 10 s | Connect/read/write timeout. |
 | `webhookUrl` | `webhook.url` | none | Generic webhook; enables the channel. |
 | `webhookHeaders` (Map; `webhookHeadersLines` in `bpm-platform.xml`: one `Name=value` per line, blank and `#` lines ignored) | `webhook.headers.<name>` | none | Extra headers, e.g. `Authorization`. |
-| `webhookTimeoutMillis` | `webhook.timeout` | 10 s | Timeout of all webhook channels (Spring Boot: `webhook.timeout`). |
+| `webhookTimeoutMillis` | `webhook.timeout` | 10 s | Timeout of all webhook channels, covering the whole exchange: the response headers and the complete body (Spring Boot: `webhook.timeout`). |
 | `slackWebhookUrl` | `slack.url` | none | Slack incoming webhook. |
 | `teamsWebhookUrl` | `teams.url` | none | Teams webhook. |
 

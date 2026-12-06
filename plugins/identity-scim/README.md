@@ -44,7 +44,7 @@ native user queries, `potentialStarter` and tenant criteria.
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.identity-scim</groupId>
   <artifactId>identity-scim-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -153,7 +153,7 @@ Plugin properties (setters on `ScimIdentityProviderPlugin`; enumerations as stri
 | `groupBaseFilter` (`group.base-filter`) | none | SCIM filter every group request is restricted to. |
 | `membershipSource` (`membership-source`) | `group-members` | `group-members`: filter groups by `members[value eq "<id>"]`; `user-groups`: read the user's `groups` claim and fetch each group (for servers that cannot filter by member, e.g. Entra ID). |
 | `pageSize` (`page-size`) | `100` | `count` per request when walking result sets. Servers that return fewer resources are followed. |
-| `connectTimeoutMillis`, `requestTimeoutMillis` (`connect-timeout`, `request-timeout`) | 10 s, 30 s | HTTP timeouts. |
+| `connectTimeoutMillis`, `requestTimeoutMillis` (`connect-timeout`, `request-timeout`) | 10 s, 30 s | HTTP timeouts; `request-timeout` covers the whole exchange: the response headers and the complete body. |
 | `cacheTtlMillis` (`cache.ttl`) | 60 s | Time to live of cached GET responses; `0` disables the cache. |
 | `cacheMaxEntries` (`cache.max-entries`) | `500` | Maximum cached responses; the oldest is evicted. |
 | `authorizationCheckEnabled` (`authorization-check-enabled`) | `true` | Filter user and group queries by READ permission when the engine's authorization is on. |

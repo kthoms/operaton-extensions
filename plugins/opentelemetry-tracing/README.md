@@ -19,7 +19,7 @@ Spring Boot:
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.opentelemetry-tracing</groupId>
   <artifactId>opentelemetry-tracing-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <!-- your SDK and exporter, for example -->
 <dependency>
@@ -37,7 +37,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.opentelemetry-tracing</groupId>
   <artifactId>opentelemetry-tracing-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_BudgetCheck" targetNamespace="http://operaton.org/extensions/example/mcp">
+  <bpmn:process id="budget-check" name="Budget check" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="Start_Requested" name="Budget check requested">
+      <bpmn:outgoing>Flow_ToCalculation</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="Flow_ToCalculation" sourceRef="Start_Requested" targetRef="Task_Calculate"/>
+    <bpmn:serviceTask id="Task_Calculate" name="Calculate remaining budget" operaton:delegateExpression="${budgetCheck}">
+      <bpmn:incoming>Flow_ToCalculation</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToEnd</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_ToEnd" sourceRef="Task_Calculate" targetRef="End_Checked"/>
+    <bpmn:endEvent id="End_Checked" name="Budget checked">
+      <bpmn:incoming>Flow_ToEnd</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_BudgetCheck">
+    <bpmndi:BPMNPlane id="Plane_BudgetCheck" bpmnElement="budget-check">
+      <bpmndi:BPMNShape id="Shape_Start_Requested" bpmnElement="Start_Requested">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="145" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Calculate" bpmnElement="Task_Calculate">
+        <dc:Bounds x="250" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Checked" bpmnElement="End_Checked">
+        <dc:Bounds x="412" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="390" y="145" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Flow_ToCalculation" bpmnElement="Flow_ToCalculation">
+        <di:waypoint x="188" y="120"/><di:waypoint x="250" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ToEnd" bpmnElement="Flow_ToEnd">
+        <di:waypoint x="350" y="120"/><di:waypoint x="412" y="120"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

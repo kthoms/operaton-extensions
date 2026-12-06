@@ -27,7 +27,7 @@ Spring Boot (Spring for GraphQL, the Operaton Spring Boot starter picks up the p
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.graphql-api</groupId>
   <artifactId>graphql-api-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <!-- the web stack of your application, for example -->
 <dependency>
@@ -42,7 +42,7 @@ The endpoint exists only while the starter is on the classpath. Without Spring B
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.graphql-api</groupId>
   <artifactId>graphql-api-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 

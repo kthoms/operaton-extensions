@@ -31,9 +31,6 @@ import jakarta.mail.internet.MimeMultipart;
 import jakarta.mail.util.ByteArrayDataSource;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -118,22 +115,14 @@ public class SendMailConnector extends AbstractMailConnector<SendMailRequest, Em
         message.setSubject(subject == null ? "" : subject, "UTF-8");
 
         List<OutgoingAttachment> attachments = collectAttachments(request);
-        List<Path> files = new ArrayList<>();
-        for (Object name : request.getFileNames()) {
-            Path path = Paths.get(String.valueOf(name));
-            if (!Files.isRegularFile(path)) {
-                throw new MailConnectorException("mail-send: attachment file not found: " + path.toAbsolutePath());
-            }
-            files.add(path);
-        }
-        setContent(message, text, html, attachments, files);
+        attachments.addAll(AttachmentFiles.read(service.settings(), request.getFileNames()));
+        setContent(message, text, html, attachments);
         return message;
     }
 
-    private static void setContent(
-            MimeMessage message, String text, String html, List<OutgoingAttachment> attachments, List<Path> files)
+    private static void setContent(MimeMessage message, String text, String html, List<OutgoingAttachment> attachments)
             throws MessagingException, IOException {
-        boolean hasAttachments = !attachments.isEmpty() || !files.isEmpty();
+        boolean hasAttachments = !attachments.isEmpty();
         if (!hasAttachments && html == null) {
             message.setText(text == null ? "" : text, "UTF-8");
             return;
@@ -158,11 +147,6 @@ public class SendMailConnector extends AbstractMailConnector<SendMailRequest, Em
                     new DataHandler(new ByteArrayDataSource(attachment.content(), attachment.contentType())));
             part.setFileName(attachment.name());
             part.setDisposition(MimeBodyPart.ATTACHMENT);
-            mixed.addBodyPart(part);
-        }
-        for (Path file : files) {
-            MimeBodyPart part = new MimeBodyPart();
-            part.attachFile(file.toFile());
             mixed.addBodyPart(part);
         }
         message.setContent(mixed);

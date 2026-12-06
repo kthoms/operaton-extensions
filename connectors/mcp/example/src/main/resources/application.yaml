@@ -1,0 +1,70 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    filter:
+      create: All tasks
+  extensions:
+    connector:
+      mcp:
+        # Outbound: the finance MCP server the purchase-request process asks about the budget. By default it is
+        # this application's own endpoint (on server.port) with the credentials of the loopback client below; set
+        # FINANCE_MCP_URL and FINANCE_MCP_TOKEN for a real server (the loopback client then stays unused).
+        # allowed-urls limits the `url` input of the connector (a process variable); this example calls the
+        # server through the named connection below, so the list stays empty.
+        connections:
+          finance:
+            url: ${FINANCE_MCP_URL:http://localhost:${server.port:8080}/mcp}
+            bearer-token: ${FINANCE_MCP_TOKEN:demo-loopback-token}
+        # Inbound: two processes exposed as MCP tools at /mcp. Each client has its own token and may call only
+        # the listed tools; it sees only the process instances it started. The tokens inbound are not the one
+        # the connection above sends to a remote server.
+        server:
+          enabled: true
+          name: Purchasing assistant
+          instructions: >-
+            Start a purchase with request_purchase and follow it with get_process_instance_status until its
+            status is completed. A manager decides on every purchase that fits the budget.
+          clients:
+            assistant:
+              token: ${ASSISTANT_TOKEN:demo-agent-token}
+              tools: request_purchase, get_process_instance_status
+            finance-loopback:
+              token: ${LOOPBACK_TOKEN:demo-loopback-token}
+              tools: check_budget
+          blocking-timeout: PT2S
+          tools:
+            request_purchase:
+              process-definition-key: purchase-request
+              title: Request a purchase
+              description: Files a purchase request. It is checked against the budget and then approved or rejected by a manager.
+              inputs:
+                item:
+                  description: What is to be bought
+                  required: true
+                amount:
+                  type: number
+                  description: Price in euro
+                  required: true
+              output-variables: approved, comment
+            check_budget:
+              process-definition-key: budget-check
+              title: Check budget
+              description: Tells whether an amount in euro fits the remaining budget.
+              inputs:
+                amount:
+                  type: number
+                  description: Amount in euro
+                  required: true
+              output-variables: withinBudget, remaining
+logging:
+  level:
+    io.github.kthoms.operaton.connector.mcp: debug

@@ -26,7 +26,7 @@ The event model and the HTTP protocol binding (binary and structured JSON) come 
 |---|---|
 | Send, `AFTER_COMMIT` (default) | Queued by a transaction listener on `COMMITTED` and sent by the connector's own sender threads: nothing is sent when the transaction rolls back, and the committing thread (a job executor thread, a REST request) returns at once. It never waits for the receiver and never holds the engine's database connection while the receiver is down (the engine fires `COMMITTED` before it closes the connection, so a send inside the listener would). The commit and the send are not atomic: if the JVM dies in between, or the receiver stays unreachable through all attempts, the event is lost. The sender queue is bounded (`delivery.threads`, `delivery.queue-capacity`): an event that does not fit is reported at once. A failure is logged at ERROR and passed to the `DeliveryFailureHandler`. With `delivery.failure-mode: THROW`, an event that cannot be queued (queue full or sender closed) is also thrown to the caller of the engine command, although the process state is already committed; a send that fails on a sender thread is only logged in both modes, because the command has completed by then. On shutdown the sender threads finish queued sends for `delivery.shutdown-timeout` (10 s); events still unsent after that are logged at ERROR with their type, id and target (never the data) and each is passed to the failure handler (`onFailure`, "not sent: the engine shut down"), so a handler that writes an outbox can replay them. **On a plain engine, call `plugin.close()` after closing the engine** (a shutdown hook is enough): the sender threads are daemons, so a JVM that exits without it loses the queued events without any log line. With Spring the starter closes the plugin after the engine. |
 | Send, `IMMEDIATE` | Sent synchronously inside the task, with the receiver's HTTP status as output `status`; a failure fails the task (retry, incident, boundary error); a rollback does not recall the event, and a retried job sends it again. |
-| Retries | A request that fails with an I/O error (including a timeout) or the status 408, 425, 429, 500, 502, 503 or 504 is repeated with exponential back-off, up to `max-attempts` (default 3), with the same event id: delivery is at-least-once and receivers deduplicate on `source` + `id`. Any other non-2xx status (400, 401, 403, 404, 410, ...) fails at once. The sending thread sleeps between attempts; with the defaults one send occupies a sender thread for up to about 3 x 10 s plus 1.5 s. Timeouts and back-offs are capped at one minute each and `max-attempts` at 10, so a send is bounded by 10 x (1 min + 1 min). |
+| Retries | A request that fails with an I/O error (including a timeout) or the status 408, 425, 429, 500, 502, 503 or 504 is repeated with exponential back-off, up to `max-attempts` (default 3), with the same event id: delivery is at-least-once and receivers deduplicate on `source` + `id`. Any other non-2xx status (400, 401, 403, 404, 410, ...) fails at once. A timeout also counts as an I/O error, and it covers the answer's body as well: a receiver that accepted the event (2xx headers) but then stalls the body is retried like one that never answered, so the event can be delivered more than once. Every attempt carries the same `id` and `source` (the event is built once), so receivers that de-duplicate on `source` + `id` drop the repeat. The sending thread sleeps between attempts; with the defaults one send occupies a sender thread for up to about 3 x 10 s plus 1.5 s. Timeouts and back-offs are capped at one minute each and `max-attempts` at 10, so a send is bounded by 10 x (1 min + 1 min). |
 | Receive | At-least-once. An event whose process start or message correlation fails releases its idempotency claim, so the sender's retry is processed. A redelivery that arrives while the first delivery is still being processed is not acknowledged as a duplicate (the first one may yet fail): it is answered 503 with `Retry-After` and the sender retries; only a delivery whose first attempt has finished is a duplicate (200 or 409, with the instance id). A crash between the engine call and the idempotency record can process the event again after `processing-timeout`: make starts idempotent (business key) and correlation tolerant. |
 
 ## Installation
@@ -37,7 +37,7 @@ Spring Boot (servlet web application with the Operaton starter):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.cloudevents</groupId>
   <artifactId>cloudevents-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -49,7 +49,7 @@ Plain engine (core only; the CloudEvents SDK with its Jackson format is the only
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.cloudevents</groupId>
   <artifactId>cloudevents-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -204,7 +204,7 @@ Spring Boot properties `operaton.extensions.connector.cloudevents.*` (the plugin
 | `targets.<name>.default-source` | none | `source` of events that name none |
 | `targets.<name>.mode` | `BINARY` | `BINARY` or `STRUCTURED` for events that name none |
 | `targets.<name>.connect-timeout` | `5s` | at most `1m` |
-| `targets.<name>.request-timeout` | `10s` | per request, at most `1m` |
+| `targets.<name>.request-timeout` | `10s` | per request, covering the whole exchange: the response headers and the complete body; at most `1m` |
 | `targets.<name>.max-attempts` | `3` | requests per event, 1-10 |
 | `targets.<name>.initial-backoff`, `.backoff-multiplier`, `.max-backoff` | `500ms`, `2.0`, `10s` | retry pauses, each pause at most `1m` |
 | `targets.<name>.allow-insecure-http` | `false` | allow credentials over plain `http` to a non-loopback host |

@@ -30,7 +30,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.google-workspace</groupId>
   <artifactId>google-workspace-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -59,7 +59,7 @@ Spring Boot: add the starter instead; it registers the plugin and the delegate b
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.google-workspace</groupId>
   <artifactId>google-workspace-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -194,7 +194,7 @@ Spring Boot properties under `operaton.extensions.connector.google-workspace.` (
 | `accounts.<name>.token-uri` | key's `token_uri` | Overrides the OAuth token endpoint. The effective token URI (this or the key's) must be an absolute `https` URI, `http` only for `localhost`, `127.0.0.1` and `[::1]`; checked at startup |
 | `accounts.<name>.allow-public-edit-share` | `false` | Allows `drive.share` with `type=anyone` and a role that can change the file |
 | `accounts.<name>.connect-timeout` | `10s` | Connect timeout |
-| `accounts.<name>.request-timeout` | `60s` | Timeout per request |
+| `accounts.<name>.request-timeout` | `60s` | Timeout per request, covering the whole exchange: the response headers and the complete body (a stalled body fails the call when it expires) |
 | `accounts.<name>.max-retries` | `4` | Retries of a retryable answer, 0 to 10 |
 | `accounts.<name>.retry-delay` | `500ms` | First backoff, doubles per retry |
 | `accounts.<name>.max-retry-wait` | `30s` | Longest single wait; longer `Retry-After` fails at once |

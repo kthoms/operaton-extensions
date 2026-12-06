@@ -38,6 +38,9 @@ public class MailConnectorProperties {
     /** Directory attachments are downloaded to. */
     private String attachmentPath = "attachments";
 
+    /** The only directory {@code mail-send} may attach files from with {@code fileNames}; unset refuses that parameter. */
+    private String attachmentBaseDirectory;
+
     /** Further Jakarta Mail properties, for example {@code mail.smtp.connectiontimeout}. */
     private Map<String, String> properties = new LinkedHashMap<>();
 
@@ -99,6 +102,14 @@ public class MailConnectorProperties {
 
     public void setAttachmentPath(String attachmentPath) {
         this.attachmentPath = attachmentPath;
+    }
+
+    public String getAttachmentBaseDirectory() {
+        return attachmentBaseDirectory;
+    }
+
+    public void setAttachmentBaseDirectory(String attachmentBaseDirectory) {
+        this.attachmentBaseDirectory = attachmentBaseDirectory;
     }
 
     public Map<String, String> getProperties() {
