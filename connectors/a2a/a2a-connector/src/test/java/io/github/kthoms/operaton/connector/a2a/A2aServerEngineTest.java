@@ -186,16 +186,20 @@ class A2aServerEngineTest {
         assertThat(task.at("/status/message/parts/0/text").asText()).isEqualTo("Which year?");
         assertThat(task.at("/status/message/role").asText()).isEqualTo("ROLE_AGENT");
 
-        String followUp = "{\"message\":{\"messageId\":\"f-1\",\"role\":\"ROLE_USER\",\"taskId\":\"" + id
-                + "\",\"contextId\":\"" + contextId + "\",\"parts\":[{\"text\":\"2024\"}]}}";
-        JsonNode done = rpc("SendMessage", followUp).at("/result/task");
+        JsonNode done = rpc("SendMessage", followUp("f-1", id, contextId)).at("/result/task");
         assertThat(done.at("/status/state").asText()).isEqualTo("TASK_STATE_COMPLETED");
         assertThat(done.at("/artifacts/0/parts/0/text").asText()).isEqualTo("Year 2024");
 
         // terminal now: another message is refused
-        JsonNode again = rpc("SendMessage", followUp.replace("f-1", "f-2"));
+        // built anew, not by a string replace: the random contextId may itself contain "f-1"
+        JsonNode again = rpc("SendMessage", followUp("f-2", id, contextId));
         assertThat(again.at("/error/code").asInt()).isEqualTo(-32004);
         assertThat(again.at("/error/data/0/reason").asText()).isEqualTo("UNSUPPORTED_OPERATION");
+    }
+
+    private static String followUp(String messageId, String taskId, String contextId) {
+        return "{\"message\":{\"messageId\":\"" + messageId + "\",\"role\":\"ROLE_USER\",\"taskId\":\"" + taskId
+                + "\",\"contextId\":\"" + contextId + "\",\"parts\":[{\"text\":\"2024\"}]}}";
     }
 
     @Test
