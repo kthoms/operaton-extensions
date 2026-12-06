@@ -13,8 +13,8 @@ tags:
   - { label: "Java", category: runtime }
   - { label: "Incubating", category: concept }
 coordinates:
-  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.typed-variables", artifactId: typed-variables-plugin }
-  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.typed-variables", artifactId: typed-variables-plugin-test, label: "Test support" }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.typed-variables", artifactId: typed-variables-plugin, version: "0.1.0" }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.typed-variables", artifactId: typed-variables-plugin-test, label: "Test support", version: "0.1.0" }
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"

@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to this extension. Generated at release time from Conventional Commits; do not edit by hand.
+
+## [0.1.0](https://github.com/kthoms/operaton-extensions/tree/connectors/amqp/v0.1.0/connectors/amqp) (2026-12-06)
+
+### Features
+
+- **release:** record released versions in install metadata; operaton-starter includes; Dependabot minor on release branches (#142) ([1be1ed3](https://github.com/kthoms/operaton-extensions/commit/1be1ed391ebfb95ce30ab428f6de4ef083a7efdf))
+- **connector-amqp:** publish to and consume from RabbitMQ in Operaton processes ([60e1de8](https://github.com/kthoms/operaton-extensions/commit/60e1de88ffb6efd6bfccab3ebeccfd9d5b72dc8c))
+
+### Bug Fixes
+
+- **connectors:** keep payload fragments out of JSON parse errors (#96) ([bfe4df8](https://github.com/kthoms/operaton-extensions/commit/bfe4df8735c82813c87eb759cf03ae4a32c4d4a7))
+
+### Documentation
+
+- BPMN PNGs in the example READMEs (#97) ([f6dc7ef](https://github.com/kthoms/operaton-extensions/commit/f6dc7ef938e58d84e1658d72f7e7da94e33c2bbf))
+
+### Dependencies
+
+- **deps:** bump com.fasterxml.jackson.core:jackson-databind (#76) ([a4e9210](https://github.com/kthoms/operaton-extensions/commit/a4e9210b7d946ed9f698d23fcd97f51002911b87))
+
+### Build
+
+- import jackson-bom wherever a module pins jackson-databind (#85) ([ef88f99](https://github.com/kthoms/operaton-extensions/commit/ef88f997100eee73b98c7526d20e9c2be5198c8c))
+- move groupIds and Java packages to io.github.kthoms.operaton for Maven Central (#84) ([faccd5f](https://github.com/kthoms/operaton-extensions/commit/faccd5feebe71c81801aa53984752e68c2205105))
+
+### Other Changes
+
+- integrate the second wave of extensions, new Maven coordinates ([b2812aa](https://github.com/kthoms/operaton-extensions/commit/b2812aa4959d8c843206af0b9a2772916376ba9a))
+- scaffold amqp connector ([086a4f2](https://github.com/kthoms/operaton-extensions/commit/086a4f216000ab66cc9b1d7bf7f51cbd4dcb0d53))

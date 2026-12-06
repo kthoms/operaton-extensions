@@ -19,7 +19,7 @@ The artifact is a test dependency; the engine and JUnit are provided by your pro
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.process-test-coverage</groupId>
   <artifactId>process-test-coverage-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
   <scope>test</scope>
 </dependency>
 ```

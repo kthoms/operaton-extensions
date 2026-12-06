@@ -46,7 +46,7 @@ is archived) and form properties. Retention of the archive itself is the bucket'
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.history-archive-s3</groupId>
   <artifactId>history-archive-s3-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 

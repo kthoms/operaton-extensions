@@ -30,7 +30,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.google-workspace</groupId>
   <artifactId>google-workspace-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -59,7 +59,7 @@ Spring Boot: add the starter instead; it registers the plugin and the delegate b
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.google-workspace</groupId>
   <artifactId>google-workspace-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 

@@ -24,7 +24,7 @@ Spring Boot (servlet web application with the Operaton starter):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.webhook</groupId>
   <artifactId>webhook-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -34,7 +34,7 @@ Plain engine (core only; Jackson is the only third-party dependency):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.webhook</groupId>
   <artifactId>webhook-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
