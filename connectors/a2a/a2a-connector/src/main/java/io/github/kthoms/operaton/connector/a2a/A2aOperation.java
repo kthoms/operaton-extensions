@@ -21,7 +21,6 @@ import java.util.UUID;
 import org.operaton.bpm.engine.delegate.BpmnError;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.impl.context.Context;
-import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 import org.operaton.bpm.engine.impl.persistence.entity.JobEntity;
 
 /**
@@ -342,8 +341,8 @@ public enum A2aOperation {
         }
         if (execution != null) {
             String key = null;
-            CommandContext commandContext = Context.getCommandContext();
-            JobEntity job = commandContext == null ? null : commandContext.getCurrentJob();
+            // a DelegateExecution exists only inside an engine command, so there is always a command context
+            JobEntity job = Context.getCommandContext().getCurrentJob();
             if (job != null) {
                 key = "job:" + job.getId() + ":" + execution.getCurrentActivityId();
             } else if (execution.getActivityInstanceId() != null) {

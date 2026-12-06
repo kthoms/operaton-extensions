@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      jira:
+        default-instance: ops
+        instances:
+          ops:
+            # WireMock from compose.yaml plays Jira Cloud; use your site, the account email and an API token
+            # (https://id.atlassian.com/manage-profile/security/api-tokens) in a real setup
+            deployment: cloud
+            base-url: ${JIRA_BASE_URL:http://localhost:8089}
+            email: ${JIRA_EMAIL:bot@example.test}
+            api-token: ${JIRA_API_TOKEN:demo-api-token}
