@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_release_gate" targetNamespace="http://operaton.org/extensions/connector/github/example">
+  <bpmn:error id="Error_tag_exists" name="Tag already exists" errorCode="GITHUB_UNPROCESSABLE"/>
+  <bpmn:process id="release-gate" name="Release gate" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Release requested">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="checkStatus" name="Check commit status" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:executionListener event="start" expression="${execution.setVariable('ciAttempts', ciAttempts + 1)}"/>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="ref">${commitSha}</operaton:inputParameter>
+            <operaton:outputParameter name="ciState">${overallState}</operaton:outputParameter>
+            <operaton:outputParameter name="ciFailing">${checkRunsFailing}</operaton:outputParameter>
+            <operaton:outputParameter name="ciStatusState">${statusState}</operaton:outputParameter>
+            <operaton:outputParameter name="ciChecksState">${checksState}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-commit-status</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:incoming>fRecheck</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="ciGreen" name="CI state?" default="fNone">
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>fGreen</bpmn:outgoing>
+      <bpmn:outgoing>fRed</bpmn:outgoing>
+      <bpmn:outgoing>fPending</bpmn:outgoing>
+      <bpmn:outgoing>fTimeout</bpmn:outgoing>
+      <bpmn:outgoing>fNone</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:intermediateCatchEvent id="waitCi" name="Wait for CI">
+      <bpmn:incoming>fPending</bpmn:incoming>
+      <bpmn:outgoing>fRecheck</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerEventDefinition_waitCi">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${ciPollInterval}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="reviewCi" name="Review missing CI result" operaton:candidateGroups="releaseManagers">
+      <bpmn:documentation>Release ${version} (commit ${commitSha}) has no usable CI result: CI state is ${ciState} after ${ciAttempts} check(s). Either the commit has no statuses or check runs at all, or its checks did not finish in time. Decide how to proceed outside this process.</bpmn:documentation>
+      <bpmn:incoming>fNone</bpmn:incoming>
+      <bpmn:incoming>fTimeout</bpmn:incoming>
+      <bpmn:outgoing>fReviewed</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="reviewed" name="Handed to release manager (no CI result)">
+      <bpmn:incoming>fReviewed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="approve" name="Approve release" operaton:candidateGroups="releaseManagers">
+      <bpmn:documentation>Release ${version} (commit ${commitSha}): all checks are green.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="approved" label="Approve the release?" type="boolean"/>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>fGreen</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="decision" name="Approved?" default="fNo">
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>fYes</bpmn:outgoing>
+      <bpmn:outgoing>fNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="release" name="Create release" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="tagName">v${version}</operaton:inputParameter>
+            <operaton:inputParameter name="targetCommitish">${commitSha}</operaton:inputParameter>
+            <operaton:inputParameter name="name">Release ${version}</operaton:inputParameter>
+            <operaton:inputParameter name="generateReleaseNotes">true</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">UNPROCESSABLE</operaton:inputParameter>
+            <operaton:outputParameter name="releaseUrl">${htmlUrl}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-release-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>fYes</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="tagExists" name="Tag exists" attachedToRef="release">
+      <bpmn:outgoing>fConflict</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_tag_exists" errorRef="Error_tag_exists" operaton:errorMessageVariable="releaseProblem"/>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="deploy" name="Dispatch deploy workflow" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="workflowId">deploy.yml</operaton:inputParameter>
+            <operaton:inputParameter name="ref">v${version}</operaton:inputParameter>
+            <operaton:inputParameter name="inputs">{"version":"${version}"}</operaton:inputParameter>
+            <operaton:outputParameter name="deployDispatched">${dispatched}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-workflow-dispatch</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="announce" name="Comment on tracking issue" operaton:delegateExpression="${issueCommentDelegate}" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="issueNumber">${trackingIssue}</operaton:inputParameter>
+          <operaton:inputParameter name="body">Release ${version} was created and its deploy workflow dispatched: ${releaseUrl}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="released" name="Release published">
+      <bpmn:incoming>f6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="declined" name="Release declined">
+      <bpmn:incoming>fNo</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="openBlocker" name="Open blocker issue" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="title">Release ${version} blocked: CI is ${ciState}</operaton:inputParameter>
+            <operaton:inputParameter name="body">Commit ${commitSha} did not pass CI: commit statuses are ${ciStatusState}, check runs are ${ciChecksState} (${ciFailing} failing check run(s)). Fix it and request the release again.</operaton:inputParameter>
+            <operaton:inputParameter name="labels">release-blocked</operaton:inputParameter>
+            <operaton:outputParameter name="blockerIssue">${number}</operaton:outputParameter>
+            <operaton:outputParameter name="blockerUrl">${htmlUrl}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-issue-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>fRed</bpmn:incoming>
+      <bpmn:outgoing>f7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="blocked" name="Release blocked">
+      <bpmn:incoming>f7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="resolveTag" name="Resolve tag conflict" operaton:candidateGroups="releaseManagers">
+      <bpmn:documentation>The repository already has a release or tag for ${version}: ${releaseProblem}</bpmn:documentation>
+      <bpmn:incoming>fConflict</bpmn:incoming>
+      <bpmn:outgoing>f8</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="handed" name="Handed to release manager">
+      <bpmn:incoming>f8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="checkStatus"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f2" sourceRef="checkStatus" targetRef="ciGreen"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fGreen" name="Success" sourceRef="ciGreen" targetRef="approve">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${ciState == 'success'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fRed" name="Failing" sourceRef="ciGreen" targetRef="openBlocker">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${ciState == 'failure'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fPending" name="Pending" sourceRef="ciGreen" targetRef="waitCi">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${ciState == 'pending' &amp;&amp; ciAttempts &lt; maxCiAttempts}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fTimeout" name="Pending too long" sourceRef="ciGreen" targetRef="reviewCi">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${ciState == 'pending'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fRecheck" sourceRef="waitCi" targetRef="checkStatus"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fNone" name="None" sourceRef="ciGreen" targetRef="reviewCi"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fReviewed" sourceRef="reviewCi" targetRef="reviewed"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f3" sourceRef="approve" targetRef="decision"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fYes" name="Approved" sourceRef="decision" targetRef="release">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fNo" name="Declined" sourceRef="decision" targetRef="declined"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f4" sourceRef="release" targetRef="deploy"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f5" sourceRef="deploy" targetRef="announce"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f6" sourceRef="announce" targetRef="released"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f7" sourceRef="openBlocker" targetRef="blocked"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fConflict" sourceRef="tagExists" targetRef="resolveTag"></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f8" sourceRef="resolveTag" targetRef="handed"></bpmn:sequenceFlow>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_release_gate">
+    <bpmndi:BPMNPlane id="BPMNPlane_release_gate" bpmnElement="release-gate">
+      <bpmndi:BPMNShape id="Shape_start" bpmnElement="start">
+        <dc:Bounds x="152" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="222" width="100" height="28"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_checkStatus" bpmnElement="checkStatus">
+        <dc:Bounds x="240" y="160" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_ciGreen" bpmnElement="ciGreen" isMarkerVisible="true">
+        <dc:Bounds x="400" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="395" y="153" width="60" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_approve" bpmnElement="approve">
+        <dc:Bounds x="500" y="160" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_decision" bpmnElement="decision" isMarkerVisible="true">
+        <dc:Bounds x="660" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="655" y="153" width="60" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_release" bpmnElement="release">
+        <dc:Bounds x="760" y="160" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_deploy" bpmnElement="deploy">
+        <dc:Bounds x="920" y="160" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_announce" bpmnElement="announce">
+        <dc:Bounds x="1080" y="160" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_released" bpmnElement="released">
+        <dc:Bounds x="1242" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1210" y="222" width="100" height="28"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_declined" bpmnElement="declined">
+        <dc:Bounds x="667" y="312" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="635" y="352" width="100" height="28"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_openBlocker" bpmnElement="openBlocker">
+        <dc:Bounds x="375" y="380" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_blocked" bpmnElement="blocked">
+        <dc:Bounds x="552" y="402" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="520" y="442" width="100" height="28"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_tagExists" bpmnElement="tagExists">
+        <dc:Bounds x="792" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="760" y="262" width="100" height="28"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_resolveTag" bpmnElement="resolveTag">
+        <dc:Bounds x="760" y="340" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_handed" bpmnElement="handed">
+        <dc:Bounds x="942" y="362" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="900" y="402" width="120" height="28"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_f1" bpmnElement="f1">
+        <di:waypoint x="188" y="200"/>
+        <di:waypoint x="240" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_f2" bpmnElement="f2">
+        <di:waypoint x="340" y="200"/>
+        <di:waypoint x="400" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fGreen" bpmnElement="fGreen">
+        <di:waypoint x="450" y="200"/>
+        <di:waypoint x="500" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="445" y="178" width="60" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Shape_waitCi" bpmnElement="waitCi">
+        <dc:Bounds x="407" y="72" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="470" y="82" width="70" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_reviewCi" bpmnElement="reviewCi">
+        <dc:Bounds x="210" y="310" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_reviewed" bpmnElement="reviewed">
+        <dc:Bounds x="112" y="332" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="60" y="372" width="140" height="42"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_fReviewed" bpmnElement="fReviewed">
+        <di:waypoint x="210" y="350"/>
+        <di:waypoint x="148" y="350"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fTimeout" bpmnElement="fTimeout">
+        <di:waypoint x="425" y="225"/>
+        <di:waypoint x="425" y="290"/>
+        <di:waypoint x="290" y="290"/>
+        <di:waypoint x="290" y="310"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="330" y="272" width="90" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fPending" bpmnElement="fPending">
+        <di:waypoint x="425" y="175"/>
+        <di:waypoint x="425" y="108"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="360" y="130" width="50" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fRecheck" bpmnElement="fRecheck">
+        <di:waypoint x="407" y="90"/>
+        <di:waypoint x="290" y="90"/>
+        <di:waypoint x="290" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fNone" bpmnElement="fNone">
+        <di:waypoint x="425" y="225"/>
+        <di:waypoint x="425" y="255"/>
+        <di:waypoint x="230" y="255"/>
+        <di:waypoint x="230" y="310"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="330" y="237" width="40" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fRed" bpmnElement="fRed">
+        <di:waypoint x="425" y="225"/>
+        <di:waypoint x="425" y="380"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="431" y="295" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_f3" bpmnElement="f3">
+        <di:waypoint x="600" y="200"/>
+        <di:waypoint x="660" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fYes" bpmnElement="fYes">
+        <di:waypoint x="710" y="200"/>
+        <di:waypoint x="760" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="705" y="178" width="60" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fNo" bpmnElement="fNo">
+        <di:waypoint x="685" y="225"/>
+        <di:waypoint x="685" y="312"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="691" y="261" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_f4" bpmnElement="f4">
+        <di:waypoint x="860" y="200"/>
+        <di:waypoint x="920" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_f5" bpmnElement="f5">
+        <di:waypoint x="1020" y="200"/>
+        <di:waypoint x="1080" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_f6" bpmnElement="f6">
+        <di:waypoint x="1180" y="200"/>
+        <di:waypoint x="1242" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_f7" bpmnElement="f7">
+        <di:waypoint x="475" y="420"/>
+        <di:waypoint x="552" y="420"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fConflict" bpmnElement="fConflict">
+        <di:waypoint x="810" y="258"/>
+        <di:waypoint x="810" y="340"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_f8" bpmnElement="f8">
+        <di:waypoint x="860" y="380"/>
+        <di:waypoint x="942" y="380"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

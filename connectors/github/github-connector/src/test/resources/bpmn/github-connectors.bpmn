@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_github-connectors" targetNamespace="http://operaton.org/extensions/github/test">
+  <bpmn:process id="github-connectors" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="create" name="create">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="title">Release ${version} blocked</operaton:inputParameter>
+          <operaton:inputParameter name="labels">release,blocked</operaton:inputParameter>
+          <operaton:outputParameter name="issueNumber">${number}</operaton:outputParameter>
+          <operaton:outputParameter name="issueUrl">${htmlUrl}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-issue-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="comment" name="comment">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="issueNumber">${issueNumber}</operaton:inputParameter>
+          <operaton:inputParameter name="body">Checks are red for ${version}</operaton:inputParameter>
+          <operaton:outputParameter name="commentId">${commentId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-issue-comment</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="labels" name="labels">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="issueNumber">${issueNumber}</operaton:inputParameter>
+          <operaton:inputParameter name="labels">urgent</operaton:inputParameter>
+          <operaton:outputParameter name="labelNames">${labelsJson}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-issue-labels-add</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="update" name="update">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="issueNumber">${issueNumber}</operaton:inputParameter>
+          <operaton:inputParameter name="title">Release ${version} unblocked</operaton:inputParameter>
+          <operaton:outputParameter name="updatedState">${state}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-issue-update</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="close" name="close">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="issueNumber">${issueNumber}</operaton:inputParameter>
+          <operaton:inputParameter name="stateReason">completed</operaton:inputParameter>
+          <operaton:outputParameter name="closedState">${state}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-issue-close</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="prCreate" name="prCreate">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="title">Bump to ${version}</operaton:inputParameter>
+          <operaton:inputParameter name="head">release-${version}</operaton:inputParameter>
+          <operaton:inputParameter name="base">main</operaton:inputParameter>
+          <operaton:inputParameter name="draft">true</operaton:inputParameter>
+          <operaton:outputParameter name="prNumber">${number}</operaton:outputParameter>
+          <operaton:outputParameter name="prHead">${headSha}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-pr-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="prGet" name="prGet">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="pullNumber">${prNumber}</operaton:inputParameter>
+          <operaton:outputParameter name="prMergeable">${mergeable}</operaton:outputParameter>
+          <operaton:outputParameter name="prMerged">${merged}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-pr-get</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="status" name="status">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="ref">${prHead}</operaton:inputParameter>
+          <operaton:outputParameter name="ciState">${overallState}</operaton:outputParameter>
+          <operaton:outputParameter name="ciFailing">${checkRunsFailing}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-commit-status</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="dispatch" name="dispatch">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="workflowId">deploy.yml</operaton:inputParameter>
+          <operaton:inputParameter name="ref">main</operaton:inputParameter>
+          <operaton:inputParameter name="inputs">{"version":"${version}"}</operaton:inputParameter>
+          <operaton:outputParameter name="dispatched">${dispatched}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-workflow-dispatch</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="release" name="release">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="tagName">v${version}</operaton:inputParameter>
+          <operaton:inputParameter name="name">Release ${version}</operaton:inputParameter>
+          <operaton:inputParameter name="generateReleaseNotes">true</operaton:inputParameter>
+          <operaton:outputParameter name="releaseUrl">${htmlUrl}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>github-release-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="create"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="create" targetRef="comment"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="comment" targetRef="labels"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="labels" targetRef="update"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="update" targetRef="close"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="close" targetRef="prCreate"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="prCreate" targetRef="prGet"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="prGet" targetRef="status"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="status" targetRef="dispatch"/>
+    <bpmn:sequenceFlow id="f9" sourceRef="dispatch" targetRef="release"/>
+    <bpmn:sequenceFlow id="f10" sourceRef="release" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
