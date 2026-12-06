@@ -13,8 +13,8 @@ tags:
   - { label: "Java", category: runtime }
   - { label: "Incubating", category: concept }
 coordinates:
-  - { type: maven, groupId: "io.github.kthoms.operaton.connector.mqtt", artifactId: mqtt-connector }
-  - { type: maven, groupId: "io.github.kthoms.operaton.connector.mqtt", artifactId: mqtt-connector-spring-boot-starter, label: "Spring Boot starter" }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.mqtt", artifactId: mqtt-connector, version: "0.1.0" }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.mqtt", artifactId: mqtt-connector-spring-boot-starter, label: "Spring Boot starter", version: "0.1.0" }
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"
