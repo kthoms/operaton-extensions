@@ -64,7 +64,7 @@ next_minor() { split_version "$1"; echo "$MAJOR.$((MINOR + 1)).0"; }
 dev_version() {
   local ext="$1" v build
   v="$(release_version "$2")"
-  build="$(manifest_get "$ext" build)" || die "$ext: extension.yml has no 'build'"
+  build="$(manifest_get "$ext" buildSystem)" || die "$ext: extension.yml has no 'buildSystem'"
   case "$build" in
     maven | npm | cargo) echo "$v-SNAPSHOT" ;;
     python) echo "$v.dev0" ;;
@@ -82,18 +82,38 @@ last_tag() {
   git tag -l "$pattern" --sort=-v:refname | grep -E "^$ext/v[0-9]+\.[0-9]+\.[0-9]+$" | head -1 || true
 }
 
-# true when anything in <ext> differs between <tag> and <ref>, ignoring CHANGELOG.md and the
-# extension's own version in its build files (the release commit and the -SNAPSHOT bumps).
+# The released version recorded in the coordinates of <ext>/extension.yml at <ref> (empty when
+# none is recorded): release-metadata.sh writes the same version into every coordinate.
+released_version_at() {
+  local v status
+  v="$(ext_py released-version "$1" "$2" 2>/dev/null)" && status=0 || status=$?
+  case "$status" in
+    0) echo "$v" ;;
+    3) ;; # not released yet, or a manifest from before the coordinates existed
+    *) git cat-file -e "$2:$1/extension.yml" 2>/dev/null && die "$1: cannot read the released version at $2" ;;
+  esac
+}
+
+# true when anything in <ext> differs between <tag> and <ref>, ignoring CHANGELOG.md, the
+# extension's own version in its build files (the release commit and the -SNAPSHOT bumps) and the
+# released version recorded in its install metadata (extension.yml coordinates and the Markdown
+# documentation, which develop and the release branch advance after a later patch release).
 differs_from_tag() {
-  local ext="$1" tag="$2" ref="$3" tag_version ref_version f
+  local ext="$1" tag="$2" ref="$3" tag_version ref_version ref_released f
   tag_version="${tag##*/v}"
   ref_version="$(ext_py version-at "$ext" "$ref" 2>/dev/null)" || ref_version=""
+  ref_released="$(released_version_at "$ext" "$ref")"
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     [ "$f" = "$ext/CHANGELOG.md" ] && continue
     if [[ "$f" =~ $VERSION_FILES_RE ]]; then
       if git cat-file -e "$tag:$f" 2>/dev/null && git cat-file -e "$ref:$f" 2>/dev/null &&
         [ "$(git show "$tag:$f" | ext_py normalize "$tag_version")" = "$(git show "$ref:$f" | ext_py normalize "$ref_version")" ]; then
+        continue
+      fi
+    elif [ -n "$ref_released" ] && { [ "$f" = "$ext/extension.yml" ] || [[ "$f" == *.md ]]; }; then
+      if git cat-file -e "$tag:$f" 2>/dev/null && git cat-file -e "$ref:$f" 2>/dev/null &&
+        [ "$(git show "$tag:$f" | ext_py normalize "$tag_version")" = "$(git show "$ref:$f" | ext_py normalize "$ref_released")" ]; then
         continue
       fi
     fi
@@ -163,7 +183,7 @@ patch_candidates() {
 plan() {
   local ext="$1" branch="$2" build mode line="" current version prev tag rbranch next_branch next_develop=""
   [ -f "$ext/extension.yml" ] || die "$ext: extension.yml not found"
-  build="$(manifest_get "$ext" build)" || die "$ext: extension.yml has no 'build'"
+  build="$(manifest_get "$ext" buildSystem)" || die "$ext: extension.yml has no 'buildSystem'"
   case "$branch" in
     release/*)
       mode='patch'

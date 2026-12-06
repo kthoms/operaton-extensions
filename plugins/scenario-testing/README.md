@@ -28,7 +28,7 @@ A test dependency; the engine is provided by your project.
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.scenario-testing</groupId>
   <artifactId>scenario-testing-plugin</artifactId>
-  <version>&lt;version&gt;</version>
+  <version>VERSION</version>
   <scope>test</scope>
 </dependency>
 ```

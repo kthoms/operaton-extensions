@@ -28,7 +28,7 @@ Sub-packages (`...kafka.internal`, `...kafka.config`) are free. Types in a packa
 ## Clients
 
 A client lives in `clients/<language>/` (`js`, `python`, `go`, `rust`), is not part of the Maven
-reactor, and has the manifest `kind: client`. Its native project and package names:
+reactor, and has the manifest `kind: client-sdk`. Its native project and package names:
 
 | Language | Project | Published as |
 |---|---|---|
@@ -54,11 +54,12 @@ starter depends on the artifact; the artifact never depends on Spring Boot.
 
 ## Manifest and metadata
 
-Every extension, of every kind, has an `extension.yml` at its root with `kind`, `name`, `title`,
-`description`, `build`, `compatibility`, `since` and `status` (schema and meaning:
+Every extension, of every kind, has an `extension.yml` at its root with `id`, `kind`, `title`,
+`shortDescription`, `icon`, `buildSystem`, `compatibility`, `since`, `status`, `operatonVersion`,
+`requires`, `tags`, `coordinates`, `authors`, `license` and `documentationUrl` (schema and meaning:
 [repository-design.md](repository-design.md#the-manifest-extensionyml)). The catalog, CI and
 release scripts read it. The aggregator POM keeps only the version, `<name>` and `<description>`,
-which mirror the manifest. The description is one short sentence starting with a verb
+which mirror the manifest (`title`, `shortDescription`). The description is one short sentence starting with a verb
 ("Publishes process events to Kafka").
 
 ## Self-containment

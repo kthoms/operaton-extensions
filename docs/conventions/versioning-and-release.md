@@ -10,6 +10,11 @@ covers what contributors need to know.
   A Go client has no version file: its version is the tag.
 - `develop` always holds the next minor as `-SNAPSHOT`; a release branch holds the next patch.
   Contributors never change versions by hand.
+- The latest released version is also recorded in the install metadata: the `version` of each entry in
+  `coordinates` of `extension.yml` (absent until the first release), the `<version>` of the extension's
+  own `<dependency>` blocks and its `<artifactId>-<version>.jar` names in its Markdown files, and the
+  Status column of the README catalog. `.github/scripts/release-metadata.sh` writes them during a
+  release and on `develop` after it; do not edit them.
 - Breaking changes (public API, configuration properties, dropping a supported Operaton minor)
   need a major version: mark them `!` in the commit and PR title.
 - Tags: `<kinds>/<name>/v<version>`, for example `plugins/history-cleanup-metrics/v1.0.0` or `clients/go/v1.0.0` (the form Go requires
@@ -33,12 +38,14 @@ branch with `git cherry-pick -x`.
   extension changed since its last tag when none is given; an unchanged extension is refused or skipped.
   Merging `develop` into `main` releases nothing.
 - **Registries**: Java artifacts go to Maven Central; clients to their registry (npm with
-  provenance, PyPI trusted publishing, crates.io; Go needs only the tag). Secrets and details:
+  provenance, PyPI trusted publishing, crates.io; Go needs only the tag). The npm package is
+  published after the release by the `Publish npm` workflow, started by a maintainer with a
+  one-time code from the npm account. Secrets and details:
   [repository-design.md](repository-design.md#release).
 - **Patch**: the `Release` workflow run from a release branch releases that extension (refused without changes since its last tag); "Patch Release All"
   (from `main`) and the monthly run release every release branch with new commits.
 - **Dependabot**: updates on `develop` (minor and patch), on `compatibility/*` and on release
-  branches (patch only). Green Dependabot PRs and eligible agent PRs are auto-merged by
+  branches (minor and patch, no major). Green Dependabot PRs and eligible agent PRs are auto-merged by
   `auto-merge.yml`.
 - The changelog is generated from Conventional Commits that touch the extension's folder; write
   commit subjects for readers of the changelog.
@@ -56,7 +63,7 @@ Must not:
 
 - push to `develop`, `main` or `release/**` directly;
 - tag, create releases, edit release workflows' inputs, or touch release secrets;
-- merge `develop` into `main` or trigger release workflows.
+- merge `develop` into `main` or trigger release workflows (`Release`, `Publish npm`).
 
 Agents never release on their own: only a maintainer starts a release, by dispatching the
 `Release` workflow.

@@ -24,7 +24,7 @@ PARENT_VERSION="$(ext_py pom-property parent/pom.xml operaton.version 2>/dev/nul
 ENTRIES=""
 while IFS= read -r ext; do
   [ -n "$ext" ] || continue
-  build="$(manifest_get "$ext" build 2>/dev/null)" || build=unknown
+  build="$(manifest_get "$ext" buildSystem 2>/dev/null)" || build=unknown
   version="$PARENT_VERSION"
   if [ "$build" != maven ]; then
     newest="$(manifest_get "$ext" compatibility 2>/dev/null | tr -d ' \t' | tr ',' '\n' |

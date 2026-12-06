@@ -1,8 +1,21 @@
+id: variable-encryption
 kind: plugin
-name: variable-encryption
-title: Variable Encryption Plugin
-description: Encrypts selected process variables at rest with AES-256-GCM, transparently to the engine API, including their history.
-build: maven
+title: "Variable Encryption Plugin"
+shortDescription: "Encrypts selected process variables at rest with AES-256-GCM, transparently to the engine API, including their history."
+icon: "🧩"
+buildSystem: maven
 compatibility: [2.0, 2.1, 2.2]
 since: 2.0
 status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.variable-encryption", artifactId: variable-encryption-plugin }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.variable-encryption", artifactId: variable-encryption-plugin-spring-boot-starter, label: "Spring Boot starter" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/plugins/variable-encryption/README.md"

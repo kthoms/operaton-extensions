@@ -77,6 +77,15 @@ impl Engine {
         })
         .await
         .expect("the engine did not become ready within 120 s");
+        // The tests run in parallel, each on its own runtime. Concurrent deployments of the same
+        // process key race in the engine and can leave two definitions with the same version, after
+        // which starting by key fails ("Query return 2 results instead of max 1"): deploy once.
+        static DEPLOYED: tokio::sync::OnceCell<()> = tokio::sync::OnceCell::const_new();
+        DEPLOYED.get_or_init(|| engine.deploy()).await;
+        engine
+    }
+
+    async fn deploy(&self) {
         let form = reqwest::multipart::Form::new()
             .text("deployment-name", "rust-client-it")
             .text("enable-duplicate-filtering", "true")
@@ -84,9 +93,9 @@ impl Engine {
                 "rust-client-it.bpmn",
                 reqwest::multipart::Part::text(BPMN).file_name("rust-client-it.bpmn"),
             );
-        let response = engine
+        let response = self
             .http
-            .post(format!("{}/deployment/create", engine.url))
+            .post(format!("{}/deployment/create", self.url))
             .multipart(form)
             .send()
             .await
@@ -96,7 +105,6 @@ impl Engine {
             "deployment: {:?}",
             response.text().await
         );
-        engine
     }
 
     async fn get(&self, path: &str) -> Value {

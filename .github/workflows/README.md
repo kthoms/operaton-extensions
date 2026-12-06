@@ -15,17 +15,24 @@ into `run:` blocks through `env:`.
 ### Build (`build.yml`)
 
 - **Triggers**: pull requests to and pushes on `develop`, `main`, `release/**`; manual dispatch
-  (builds every extension). A newer run for the same PR or branch cancels the older one.
+  (builds every extension). A newer run for the same PR cancels the older one; pushes are never
+  cancelled (each builds the changes since the commit before it).
 - **Jobs**:
-  - `changes`: `changed-extensions.sh <base> HEAD` lists the changed extensions (all of them when
-    `parent/`, `compatibility/`, the root `pom.xml`, the Maven wrapper, `build.yml` or
-    `.github/scripts/` changed); `compat-matrix.sh` and `extension-matrix.sh` turn the list into
-    the two matrices below. The step summary shows both.
-  - `compat` (one job per extension and Operaton minor of its `extension.yml` `compatibility`):
+  - `changes`: the catalog check, the script tests (`test_ext.py`) and `check-structure.sh` for
+    every extension; `changed-extensions.sh <base> HEAD` lists the changed extensions (all of them
+    when `parent/`, `compatibility/`, the root `pom.xml`, the Maven wrapper, `build.yml` or a
+    build script changed; none for a change of documentation or metadata only: Markdown, `docs/`,
+    `extension.yml` keys other than `id`, `kind`, `buildSystem`, `compatibility`, the release and
+    catalog tooling); `compat-matrix.sh` and `extension-matrix.sh` turn the list into the two
+    matrices below. The step summary shows both.
+  - `compat` (one job per extension and Operaton minor of its `extension.yml` `compatibility`;
+    on pull requests into `develop` the newest minor plus the minors the change adds or whose pin
+    it moves, `compat-matrix.sh --newest-only --since <base>`; every minor on pull requests into
+    `main` and `release/**`, on every push and on manual runs):
     - Java: `./mvnw -pl <artifact modules> -am verify -Doperaton.version=<pinned patch>`.
     - Clients: integration tests only, against the Docker image `operaton/operaton:<pinned patch>`
       (`operaton-engine.sh`, env `OPERATON_VERSION`, `OPERATON_URL`).
-  - `full` (one job per changed extension, default Operaton version): `check-structure.sh`, then
+  - `full` (one job per changed extension, default Operaton version):
     - Java: `./mvnw -pl <kinds>/<name> -am -amd verify` (incl. `example/` and its
       Testcontainers ITs);
     - clients (`client-build.sh`): install, lint, unit tests, integration tests against the
@@ -57,7 +64,7 @@ into `run:` blocks through `env:`.
   once every check is green (and `build-result` has run), the merge state is clean and no review
   thread is open; approves them first. Asks Dependabot to recreate conflicting PRs. Only PRs to
   `develop` or `release/**` are ever merged, never `main`. Current rules: Dependabot Maven and
-  GitHub Actions patch/minor updates on `develop`, Dependabot patch updates on `release/**`, and
+  GitHub Actions patch/minor updates on `develop`, Dependabot minor and patch updates on `release/**`, and
   PRs by `kthoms` labelled `auto-merge` on `develop`.
 
 ### Release (`release.yml`)
@@ -96,10 +103,13 @@ into `run:` blocks through `env:`.
     `release-info.sh patch-candidates`.
   - `release`: one `release-extension.yml` call per extension and branch (matrix; `ref` is `main` or
     the release branch).
-  - `develop` (minor releases only): for every extension whose tag now exists (so also after partial
-    failures): set the next minor development version, take `CHANGELOG.md` from the tag, append the
-    Dependabot entry of the new release branch (`dependabot-release-entry.sh`), and push one commit
-    `chore(release): prepare next development versions` to `develop`. Not run in a dry run.
+  - `develop`: for every extension whose tag now exists (so also after partial failures): record
+    its newest released version in the install metadata (`release-metadata.sh --if-newer`:
+    `extension.yml` coordinates, the README's `<dependency>` snippets, the catalog's Status column);
+    for minor releases also set the next minor development version, take `CHANGELOG.md` from the
+    tag and append the Dependabot entry of the new release branch (`dependabot-release-entry.sh`).
+    Pushes one commit `chore(release): prepare next development versions` to `develop`. Not run in
+    a dry run.
 
 ### Release check (`release-check.yml`): the release as a dry run on every pull request to `main`
 
@@ -119,8 +129,9 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
     (changelog, checksums, signing, Maven Central POM and file rules, GitHub release) without any
     secret; clients run their install, lint, unit and package stages, `npm publish --dry-run` and
     `cargo publish --dry-run`. Version, tag and release branch are made locally.
-  - `prepare-develop`: the commit the real release makes on `develop` (next versions, changelogs,
-    Dependabot entries of the release branches), made locally with `prepare-develop.sh`.
+  - `prepare-develop`: the commit the real release makes on `develop` (released versions in the
+    install metadata, next versions, changelogs, Dependabot entries of the release branches), made
+    locally with `prepare-develop.sh`.
   - `release-check` (**Release check**): the one result to require.
 - **Required checks on `main`**: `Source branch` and `Release check` (plus `build-result`).
 
@@ -135,8 +146,9 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
     `<ext>/target/staging-deploy`; clients: `client-build.sh`), commit on a detached HEAD and tag
     (`release-git.sh commit-tag`), push the tag. Java: JReleaser `full-release` (GitHub release +
     Maven Central, signed) with [`jreleaser/jreleaser.yml`](../jreleaser/jreleaser.yml).
-  - `publish-npm` (`npm publish --provenance --access public`), `publish-pypi` (trusted publishing,
-    environment `pypi`), `publish-cargo` (`cargo publish`); Go needs only the tag.
+  - `publish-npm` (dry run only: `npm publish --dry-run`; the real publish is `publish-npm.yml`),
+    `publish-pypi` (trusted publishing, environment `pypi`), `publish-cargo` (`cargo publish`); Go
+    needs only the tag.
   - `github-release` (clients): JReleaser `release` with
     [`jreleaser/jreleaser-client.yml`](../jreleaser/jreleaser-client.yml).
   - `finalize`: create the release branch from the tag (minor release) or advance it (patch
@@ -145,6 +157,40 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
   releases; the release version drops the suffix. Go has no version file: on `main` it is the next
   minor of the last tag (`0.1.0` for the first release, like the template), on a release branch the next patch.
 - **Tags**: `<kinds>/<name>/v<version>`; release branches `release/<kinds>/<name>/<x>.<y>.x`.
+
+### Publish npm (`publish-npm.yml`): the npm package of a released client, with a one-time code
+
+- **Trigger**: manual dispatch only, from `main` or the extension's release branch. Inputs: `extension`
+  (`clients/js`), `version` (the released `x.y.z`), `release_run` (the run id of the `Release` run that
+  released it, the number in that run's URL; its step summary names `extension`, `version` and `release_run`), `otp` (a fresh code from
+  the authenticator app of the npm account; not needed for a dry run) and `dry_run` (default `true`).
+- Why it is separate: a code lives about 30 seconds, and `release.yml` builds, tests and tags before it
+  would publish, so a code typed at its start has expired by then. Start this workflow after the release
+  has finished, and type the code right before you click "Run workflow".
+- Why it builds nothing: it downloads the package the release run built, tested and tagged (the artifact
+  `release-<ext>`, kept 30 days) and publishes that. No dependency install script and no build script
+  runs in the job that holds `NPM_TOKEN` and the code, and only seconds pass between the dispatch and the
+  publish. The provenance names this workflow run and the commit of the branch it was started from; the
+  package itself comes from the release run.
+- **Job** `publish` (environment `release`, which holds `NPM_TOKEN` and admits `main` and
+  `release/**`): checks the inputs, the dispatched branch, the shape of the code, that `NPM_TOKEN` is
+  available, that the tag has a GitHub release (so the release finished and was not a dry run), and that
+  `release_run` is a completed, dispatched run of `release.yml` of this repository (by hand, or by the
+  monthly schedule's dispatch) on `main` or a release branch of the extension that released that tag:
+  its head commit is the parent of the tag's release commit or, for a "Patch Release All" run on
+  `main` (it releases the release branches, not its own head), it holds the successful jobs
+  `Release (<extension>, release/<extension>/<x>.<y>.x) / Release <extension>` and `… / Release branch of
+  <extension>` (the finalize job, which only a real release runs, so a dry run never matches), the
+  tag's parent is on that branch, and the release commit was made while the run ran;
+  downloads the artifact; checks that it holds one package with the requested version; then
+  `npm publish --access public --ignore-scripts --provenance` with the code (`NPM_CONFIG_OTP`), or
+  `npm publish --dry-run`. The dry run does everything except the code and the publish, so it is the
+  rehearsal; it does not prove that the code is accepted or that provenance can be signed.
+- The code is a dispatch input: it shows in the run's inputs and in the step logs, and is valid for about
+  30 seconds once. npm rejects a version that is already published and a code that expired or was used: the
+  job fails with npm's error; start it again with a new code.
+- The first time: move `NPM_TOKEN` from the repository secrets to the secrets of the environment `release`
+  (release workflows no longer pass it) and delete the repository secret.
 
 ### Compatibility - new Operaton minor (`compatibility-new-minor.yml`)
 
@@ -156,8 +202,8 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
 ## Dry runs
 
 Every release workflow has a `dry_run` input. A release also runs as a dry run when a secret its
-extension needs is missing (Java: the GPG and Maven Central secrets; npm: `NPM_TOKEN`; cargo:
-`CARGO_REGISTRY_TOKEN`; Python and Go need none). A dry run builds, tests, writes the changelog and
+extension needs is missing (Java: the GPG and Maven Central secrets; cargo:
+`CARGO_REGISTRY_TOKEN`; npm, Python and Go need none: npm is published by `publish-npm.yml`). A dry run builds, tests, writes the changelog and
 makes the release commit, tag and branch locally, runs `npm publish --dry-run` /
 `cargo publish --dry-run` / JReleaser with `JRELEASER_DRY_RUN=true` (Java only when the secrets
 are present), and pushes and publishes nothing.
@@ -168,7 +214,7 @@ are present), and pushes and publishes nothing.
 |---|---|
 | `GPG_PUBLIC_KEY`, `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | signing the Maven Central deployment (armored keys) |
 | `MAVENCENTRAL_USERNAME`, `MAVENCENTRAL_PASSWORD` | Maven Central Portal user token |
-| `NPM_TOKEN` | publishing the JS client (`@kthoms/operaton-external-task-client`) to the npm organization `kthoms`; the token's user needs publish rights there |
+| `NPM_TOKEN` (secret of the environment `release`) | `publish-npm.yml`: publishing the JS client (`@kthoms/operaton-external-task-client`) to the npm organization `kthoms`; the token's user needs publish rights there and keeps 2FA on (the code is typed at the run) |
 | `CARGO_REGISTRY_TOKEN` | publishing the Rust client to crates.io |
 | — | PyPI uses trusted publishing: register this repository, workflow `release-extension.yml` and environment `pypi` as trusted publisher of `operaton-external-task-client` |
 
@@ -176,9 +222,13 @@ Repository settings the workflows rely on:
 
 - Branch protection on `develop`, `main`, `release/**`: require the `build-result` check; on `main` also
   `Release check` and `Source branch`, and require that the pull request comes from `develop`.
-- The release workflows push with the `GITHUB_TOKEN` to `develop` (next versions) and to
-  `release/**` (release branches) and push tags: allow GitHub Actions to bypass the protection of
-  these branches (or replace the token with a GitHub App token).
+- The release workflows push with the `GITHUB_TOKEN` to `release/**` (release branches) and push
+  tags. The push of the next versions to `develop` cannot use it: GitHub Actions is not offered as a
+  bypass actor of a ruleset on a personal repository. `release.yml` pushes to `develop` with a deploy
+  key instead: create an SSH key pair, add the public key as a deploy key with write access (Settings >
+  Deploy keys), add `Deploy keys` to the bypass list of the "Protect branches" ruleset (mode Always) and
+  store the private key as the secret `DEVELOP_DEPLOY_KEY` of the environment `release` (deployment
+  branches `main` and `release/*/*/*`), which the `develop` job of `release.yml` uses.
 - "Allow GitHub Actions to create and approve pull requests" (auto-merge approvals,
   compatibility PRs).
 - Events caused by the `GITHUB_TOKEN` do not start workflows: the compatibility PR needs a
@@ -198,7 +248,8 @@ Repository settings the workflows rely on:
 | `changelog.sh <ext> <prev-tag> <version> [<notes>]` | Conventional-Commits changelog |
 | `set-version.sh <ext> <version>` | set the version in the extension's build file(s) |
 | `release-git.sh prepare\|commit-tag\|bump` | the local git steps of a release |
-| `prepare-develop.sh '<plans>'` | the commit a minor release makes on develop (used by `release.yml` and the release check) |
+| `prepare-develop.sh '<plans>' ['<targets>']` | the commit a release makes on develop: released versions in the install metadata; for minor releases also next versions, changelogs, Dependabot entries (used by `release.yml` and the release check) |
+| `release-metadata.sh <ext> <version> [--if-newer]` | records a released version in the install metadata: `extension.yml` coordinates, the extension's Maven `<dependency>` snippets, the README catalog (used by `release-git.sh` and `prepare-develop.sh`) |
 | `mvn-retry.sh <maven args>` | the Maven wrapper, run again only when dependencies could not be downloaded |
 | `dependabot-release-entry.sh <ext> <branch>` | Dependabot entry of a release branch |
 | `compat-new-minor.sh <maven-metadata.xml> [--create]` | new Operaton minors and their folders |

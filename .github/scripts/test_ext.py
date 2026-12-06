@@ -1,0 +1,471 @@
+#!/usr/bin/env python3
+# Copyright the Operaton contributors.
+# SPDX-License-Identifier: Apache-2.0
+"""Tests of the manifest parser, the manifest check, the released-version recording (ext.py) and
+the catalog Status column (tools/generate-catalog.py). Standard library only.
+
+Run from the repository root: python3 -m unittest discover -s .github/scripts -p 'test_*.py'
+"""
+import importlib.util
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / ".github" / "scripts"))
+import ext  # noqa: E402
+
+_spec = importlib.util.spec_from_file_location("generate_catalog", ROOT / "tools" / "generate-catalog.py")
+catalog = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(catalog)
+
+GROUP = "io.github.kthoms.operaton.connector.demo"
+MANIFEST = f"""\
+id: demo
+kind: connector
+title: "Demo Connector"
+shortDescription: "Does demo things, with a comma."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - {{ label: "Java", category: runtime }}
+  - {{ label: "Incubating", category: concept }}
+coordinates:
+  - {{ type: maven, groupId: "{GROUP}", artifactId: demo-connector }}
+  - {{ type: maven, groupId: "{GROUP}", artifactId: demo-connector-spring-boot-starter, label: "Spring Boot starter" }}
+authors:
+  - {{ name: "Karsten Thoms", url: "https://github.com/kthoms" }}
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/connectors/demo/README.md"
+"""
+README = f"""\
+# Demo
+
+```xml
+<dependency>
+  <groupId>{GROUP}</groupId>
+  <artifactId>demo-connector</artifactId>
+  <version>VERSION</version>
+</dependency>
+<dependency>
+  <groupId>org.operaton.bpm</groupId>
+  <artifactId>operaton-engine-plugin-connect</artifactId>
+  <version>2.2.0</version>
+</dependency>
+```
+
+Put `demo-connector-VERSION.jar` into `lib/`.
+"""
+POM = "<project><artifactId>{}</artifactId><packaging>jar</packaging></project>"
+
+
+class Repo:
+    """A throwaway repository root with connectors/demo, entered as the current directory."""
+
+    def __enter__(self):
+        self.old = os.getcwd()
+        self.dir = Path(tempfile.mkdtemp())
+        demo = self.dir / "connectors" / "demo"
+        for module in ("demo-connector", "demo-connector-spring-boot-starter"):
+            (demo / module).mkdir(parents=True)
+            (demo / module / "pom.xml").write_text(POM.format(module))
+        (demo / "extension.yml").write_text(MANIFEST, encoding="utf-8")
+        (demo / "README.md").write_text(README, encoding="utf-8")
+        (demo / "CHANGELOG.md").write_text("<version>0.0.1</version> demo-connector-0.0.1.jar\n")
+        os.chdir(self.dir)
+        return self
+
+    def __exit__(self, *exc):
+        os.chdir(self.old)
+        shutil.rmtree(self.dir)
+
+    def path(self, rel):
+        return self.dir / "connectors" / "demo" / rel
+
+
+def parse(text):
+    with tempfile.NamedTemporaryFile("w", suffix=".yml", delete=False, encoding="utf-8") as f:
+        f.write(text)
+    try:
+        return ext.parse_manifest(f.name)
+    finally:
+        os.unlink(f.name)
+
+
+class ParserTest(unittest.TestCase):
+    def test_flow_mapping_items_and_quoted_commas(self):
+        data = parse(MANIFEST)
+        self.assertEqual(data["shortDescription"], "Does demo things, with a comma.")
+        self.assertEqual(data["compatibility"], ["2.0", "2.1", "2.2"])
+        self.assertEqual(data["coordinates"][1], {"type": "maven", "groupId": GROUP,
+                                                  "artifactId": "demo-connector-spring-boot-starter",
+                                                  "label": "Spring Boot starter"})
+
+    def test_minor_2_10_stays_a_string(self):
+        self.assertEqual(parse("compatibility: [2.9, 2.10]\n")["compatibility"], ["2.9", "2.10"])
+
+    def test_rejected_shapes(self):
+        for text in ("a: x\n  b: 1\n",                       # nested structure
+                     "a: { b: c }\n",                        # flow mapping outside a list
+                     "a:\n  - { b: [c] }\n",                 # nested flow collection
+                     "a:\n  - { b: c, b: d }\n",             # duplicate key
+                     "a:\n  - { b }\n",                      # not key: value
+                     'a:\n  - { b: "c\\"d" }\n',             # escaped quote: would not round-trip
+                     "a:\n  - { b: c\n",                     # unterminated
+                     "a: [b, , c]\n",                        # empty element
+                     "- x\n"):                               # list item without a key
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                parse(text)
+
+    def test_trailing_comment_ignored(self):
+        self.assertEqual(parse("a:\n  - { b: c } # note\n")["a"], [{"b": "c"}])
+
+
+class ManifestCheckTest(unittest.TestCase):
+    def test_valid(self):
+        with Repo():
+            self.assertEqual(ext.manifest_errors("connectors/demo"), [])
+
+    def assert_error(self, old, new, fragment):
+        with Repo() as repo:
+            path = repo.path("extension.yml")
+            text = path.read_text(encoding="utf-8")
+            self.assertIn(old, text)
+            path.write_text(text.replace(old, new), encoding="utf-8")
+            errors = "\n".join(ext.manifest_errors("connectors/demo"))
+            self.assertIn(fragment, errors)
+
+    def test_inconsistent_and_wrong_values(self):
+        cases = [
+            ('requires: "Operaton 2.0, 2.1, 2.2"', 'requires: "Operaton 2.2"', "requires"),
+            ('operatonVersion: "2.2"', 'operatonVersion: "2.1"', "operatonVersion"),
+            ('  - { label: "Incubating", category: concept }\n', "", "Incubating"),
+            ("artifactId: demo-connector }", "artifactId: other-connector }", "artifactId must be"),
+            (f'groupId: "{GROUP}", artifactId: demo-connector }}', 'groupId: "x.y", artifactId: demo-connector }',
+             "groupId must be"),
+            ("artifactId: demo-connector }", 'artifactId: demo-connector, version: "0.1.0" }', "same released version"),
+            ("artifactId: demo-connector }", 'artifactId: demo-connector, version: "0.1.0-SNAPSHOT" }',
+             "not a release version"),
+            ("type: maven, groupId", "type: npm, groupId", "must be 'maven'"),
+            ("documentationUrl: \"https://github.com/kthoms/operaton-extensions/blob/develop/connectors/demo",
+             "documentationUrl: \"https://example.org/connectors/demo", "documentationUrl"),
+            ("id: demo", "id: other", "must equal the folder name"),
+            ("kind: connector", "kind: client", "not one of plugin, connector, client-sdk"),
+            ("buildSystem: maven", "buildSystem: gradle", "buildSystem 'gradle'"),
+        ]
+        for old, new, fragment in cases:
+            with self.subTest(fragment=fragment):
+                self.assert_error(old, new, fragment)
+
+    def test_every_required_key(self):
+        for key in ext.REQUIRED_KEYS:
+            with self.subTest(key=key), Repo() as repo:
+                path = repo.path("extension.yml")
+                lines = path.read_text(encoding="utf-8").split("\n")
+                out, skipping = [], False
+                for line in lines:  # drop the key and its block list items
+                    if re.match(r"^[A-Za-z]", line):
+                        skipping = line.split(":", 1)[0] == key
+                    if not skipping:
+                        out.append(line)
+                path.write_text("\n".join(out), encoding="utf-8")
+                self.assertIn(f"'{key}' is missing", "\n".join(ext.manifest_errors("connectors/demo")))
+
+    def test_published_module_without_coordinate(self):
+        with Repo() as repo:
+            module = repo.path("demo-connector-test")
+            module.mkdir()
+            (module / "pom.xml").write_text(POM.format("demo-connector-test"))
+            self.assertIn("demo-connector-test has no maven coordinate",
+                          "\n".join(ext.manifest_errors("connectors/demo")))
+            (module / "pom.xml").write_text("<project><properties><maven.deploy.skip>true</maven.deploy.skip>"
+                                            "</properties></project>")
+            self.assertEqual(ext.manifest_errors("connectors/demo"), [])
+
+    def test_documentation_versions(self):
+        for bad in ("<version><version></version>", "<version>${v}</version>", "<version>&lt;version&gt;</version>"):
+            with self.subTest(bad=bad), Repo() as repo:
+                readme = repo.path("README.md")
+                readme.write_text(readme.read_text().replace("<version>VERSION</version>", bad))
+                self.assertTrue(ext.manifest_errors("connectors/demo"))
+        with Repo() as repo:
+            repo.path("README.md").write_text("# no install section\n")
+            self.assertIn("no <dependency> block", "\n".join(ext.manifest_errors("connectors/demo")))
+
+
+class ReleaseVersionTest(unittest.TestCase):
+    def test_records_and_rewrites_only_own_snippets(self):
+        with Repo() as repo:
+            self.assertIsNone(ext.released_version("connectors/demo"))
+            ext.set_release_version("connectors/demo", "0.1.0")
+            self.assertEqual(ext.released_version("connectors/demo"), "0.1.0")
+            readme = repo.path("README.md").read_text()
+            self.assertIn("<version>0.1.0</version>", readme)
+            self.assertIn("<version>2.2.0</version>", readme)  # another groupId: untouched
+            self.assertIn("demo-connector-0.1.0.jar", readme)
+            self.assertIn("0.0.1", repo.path("CHANGELOG.md").read_text())  # CHANGELOG excluded
+            manifest = repo.path("extension.yml").read_text(encoding="utf-8")
+            self.assertIn('label: "Spring Boot starter", version: "0.1.0" }', manifest)
+            self.assertEqual(ext.manifest_errors("connectors/demo"), [])
+            # the next release replaces the recorded version, and repeating it changes nothing
+            ext.set_release_version("connectors/demo", "0.2.0")
+            ext.set_release_version("connectors/demo", "0.2.0")
+            readme = repo.path("README.md").read_text()
+            self.assertNotIn("0.1.0", readme + repo.path("extension.yml").read_text())
+            self.assertEqual(readme.count("0.2.0"), 2)
+
+    def test_failure_changes_nothing(self):
+        with Repo() as repo:
+            repo.path("README.md").write_text("# no install section\n")
+            before = repo.path("extension.yml").read_text(encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                ext.set_release_version("connectors/demo", "0.1.0")
+            self.assertEqual(repo.path("extension.yml").read_text(encoding="utf-8"), before)
+
+    def test_rejects_non_release_versions(self):
+        for version in ("0.1", "0.1.0-SNAPSHOT", "v0.1.0", ""):
+            with self.subTest(version=version), Repo(), self.assertRaises(SystemExit):
+                ext.set_release_version("connectors/demo", version)
+
+    def test_comment_on_a_coordinate_line_refused(self):
+        with Repo() as repo:
+            path = repo.path("extension.yml")
+            path.write_text(path.read_text(encoding="utf-8").replace(
+                "artifactId: demo-connector }", "artifactId: demo-connector } # main jar"), encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                ext.set_release_version("connectors/demo", "0.1.0")
+
+
+class StatusLabelTest(unittest.TestCase):
+    def label(self, version, status="incubating"):
+        coordinate = {"type": "maven"} if version is None else {"type": "maven", "version": version}
+        return catalog.status_label({"coordinates": [coordinate], "status": status, "folder": "x"})
+
+    def test_labels(self):
+        self.assertEqual(self.label(None), "Incubating")
+        self.assertEqual(self.label(None, "stable"), "Stable")
+        self.assertEqual(self.label("0.1.0"), "0.1.0 - Incubating")
+        self.assertEqual(self.label("0.10.2", "stable"), "0.10.2 - Incubating")
+        self.assertEqual(self.label("1.0.0", "stable"), "1.0.0")
+        self.assertEqual(self.label("1.2.0", "deprecated"), "1.2.0 - Deprecated")
+        self.assertEqual(self.label("0.3.0", "deprecated"), "0.3.0 - Incubating - Deprecated")
+
+
+class ManifestKeyReadersTest(unittest.TestCase):
+    """Every manifest key a script reads exists in the schema: a renamed key with a reader left
+    behind fails here, not in a release."""
+
+    def test_readers_use_schema_keys(self):
+        known = set(ext.REQUIRED_KEYS)
+        pattern = re.compile(r"""(?:manifest_get|ext_py manifest|ext\.py manifest)\s+"?\$?\{?\w+\}?"?\s+"?([A-Za-z]+)""")
+        found = []
+        for folder in (ROOT / ".github", ROOT / "tools", ROOT / ".claude"):
+            for path in folder.rglob("*"):
+                if path.is_file() and path.suffix in (".sh", ".yml", ".yaml", ".py", ".md") and path.name != "test_ext.py":
+                    for key in pattern.findall(path.read_text(encoding="utf-8", errors="replace")):
+                        found.append((path.relative_to(ROOT).as_posix(), key))
+        self.assertTrue(found, "no manifest readers found: the pattern is stale")
+        unknown = [f"{p}: {k}" for p, k in found if k not in known]
+        self.assertEqual(unknown, [])
+
+    def test_every_manifest_passes(self):
+        os.chdir(ROOT)
+        for manifest in sorted(ROOT.glob("*/*/extension.yml")):
+            ext_path = manifest.parent.relative_to(ROOT).as_posix()
+            with self.subTest(ext=ext_path):
+                self.assertEqual(ext.manifest_errors(ext_path), [])
+
+
+class BuildInputsTest(unittest.TestCase):
+    """What the build takes from ext.py, which is not a build-selecting script: the Operaton patch
+    pinned for each compatibility folder, and the build keys of every manifest."""
+
+    def test_pinned_patch_per_compatibility_folder(self):
+        folders = sorted((ROOT / "compatibility").glob("operaton-*/pom.xml"))
+        self.assertTrue(folders)
+        for pom in folders:
+            minor = pom.parent.name.removeprefix("operaton-")
+            with self.subTest(minor=minor):
+                version = ext.compat_version(str(pom))
+                self.assertRegex(version, r"^" + re.escape(minor) + r"\.[0-9]+$")
+
+    def test_build_keys_of_every_manifest(self):
+        for manifest in sorted(ROOT.glob("*/*/extension.yml")):
+            with self.subTest(ext=manifest.parent.name):
+                data = ext.parse_manifest(manifest)
+                self.assertIn(data["buildSystem"], ext.BUILDS)
+                self.assertTrue(all(ext.MINOR_RE.match(m) for m in data["compatibility"]))
+
+
+class MvnRetryTest(unittest.TestCase):
+    """mvn-retry.sh retries a failed download of the Maven distribution (the wrapper's own fetch),
+    and its mirror attempts point the wrapper at the mirror too."""
+
+    def run_retry(self, failures, text="wget: Failed to fetch https://repo.maven.apache.org/maven2/org/apache/maven/"
+                                       "apache-maven/3.10.2/apache-maven-3.10.2-bin.zip"):
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = Path(tmp) / "calls"
+            fake = Path(tmp) / "mvn"
+            fake.write_text(f"""#!/usr/bin/env bash
+echo "${{MVNW_REPOURL:-central}} $*" >> "{calls}"
+n=$(wc -l < "{calls}")
+if [ "$n" -le {failures} ]; then echo "{text}"; exit 1; fi
+echo ok
+""")
+            fake.chmod(0o755)
+            settings = Path(tmp) / "settings.xml"
+            settings.write_text("<settings/>")
+            env = dict(os.environ, MVN_CMD=str(fake), MVN_RETRY_PAUSE="0", MVN_MIRROR_SETTINGS=str(settings))
+            env.pop("MVNW_REPOURL", None)
+            r = subprocess.run(["bash", str(ROOT / ".github/scripts/mvn-retry.sh"), "verify"], env=env,
+                               capture_output=True, text=True)
+            return r.returncode, calls.read_text().splitlines()
+
+    def test_distribution_download_is_retried_on_the_mirror(self):
+        rc, calls = self.run_retry(failures=2)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(calls), 3)
+        self.assertTrue(calls[0].startswith("central -s "))     # attempt 1: dependency mirror, wrapper as is
+        self.assertTrue(calls[1].startswith("central -U "))     # attempt 2: Central
+        self.assertTrue(calls[2].startswith("https://maven-central.storage-download.googleapis.com/maven2 -s "))
+
+    def test_other_failures_are_not_retried(self):
+        rc, calls = self.run_retry(failures=1, text="[ERROR] Tests run: 3, Failures: 1")
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(calls), 1)
+
+
+class ReleaseInfoTest(unittest.TestCase):
+    def test_released_version_at_ref(self):
+        out = subprocess.run([sys.executable, str(ROOT / ".github/scripts/ext.py"), "released-version",
+                              "connectors/s3", "HEAD"], cwd=ROOT, capture_output=True, text=True)
+        self.assertIn(out.returncode, (0, 3))
+        if out.returncode == 0:
+            self.assertRegex(out.stdout.strip(), r"^[0-9]+\.[0-9]+\.[0-9]+$")
+
+
+class BuildSelectionTest(unittest.TestCase):
+    """changed-extensions.sh and compat-matrix.sh on commits in a throwaway clone of this repository
+    with the work tree's scripts: which changes select a build, and which minors a pull request
+    builds."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dir = Path(tempfile.mkdtemp())
+        subprocess.run(["git", "clone", "-q", "--no-hardlinks", str(ROOT), str(cls.dir)], check=True)
+        shutil.copytree(ROOT / ".github" / "scripts", cls.dir / ".github" / "scripts", dirs_exist_ok=True,
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        cls.git("add", "-A")
+        cls.git("commit", "-q", "--allow-empty", "-m", "base")
+        cls.base = cls.git("rev-parse", "HEAD").strip()
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.dir)
+
+    @classmethod
+    def git(cls, *args):
+        return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
+                              cwd=cls.dir, check=True, capture_output=True, text=True).stdout
+
+    def tearDown(self):
+        self.git("reset", "-q", "--hard", self.base)
+        self.git("clean", "-q", "-fd")
+
+    def change(self, edits):
+        for rel, transform in edits.items():
+            path = self.dir / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(transform(path.read_text(encoding="utf-8") if path.exists() else ""), encoding="utf-8")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "change")
+
+    def selected(self):
+        out = subprocess.run(["bash", ".github/scripts/changed-extensions.sh", self.base, "HEAD"], cwd=self.dir,
+                             check=True, capture_output=True, text=True).stdout
+        return json.loads(out)
+
+    def test_selection(self):
+        append = lambda text: (lambda old: old + text)  # noqa: E731
+        s3 = "connectors/s3/extension.yml"
+        cases = [
+            ("README and docs/", {"connectors/s3/README.md": append("x\n"),
+                                  "connectors/s3/docs/diagram.png": append("x")}, []),
+            ("metadata keys", {s3: lambda t: t.replace('title: "S3 Connector"', 'title: "S3"')}, []),
+            ("release tooling", {".github/scripts/release-metadata.sh": append("# x\n"),
+                                 ".github/scripts/ext.py": append("# x\n"),
+                                 "tools/generate-catalog.py": append("# x\n")}, []),
+            ("compatibility", {s3: lambda t: t.replace("compatibility: [2.0, 2.1, 2.2]", "compatibility: [2.1, 2.2]")},
+             ["connectors/s3"]),
+            ("buildSystem", {s3: lambda t: t.replace("buildSystem: maven", "buildSystem: npm")}, ["connectors/s3"]),
+            ("a pom", {"connectors/s3/s3-connector/pom.xml": append("\n")}, ["connectors/s3"]),
+            ("Markdown under src/", {"connectors/s3/s3-connector/src/main/resources/prompt.md": append("x")},
+             ["connectors/s3"]),
+            ("a client's packaged README", {"clients/python/README.md": append("x\n")}, ["clients/python"]),
+            ("a client's docs", {"clients/python/docs/guide.md": append("x\n")}, []),
+        ]
+        for name, edits, expected in cases:
+            with self.subTest(name):
+                self.change(edits)
+                self.assertEqual(self.selected(), expected)
+                self.tearDown()
+        for script in ("lib.sh", "compat-matrix.sh", "extension-matrix.sh", "changed-extensions.sh"):
+            with self.subTest(script):
+                self.change({f".github/scripts/{script}": append("# x\n")})
+                self.assertGreater(len(self.selected()), 40)
+                self.tearDown()
+        for script, kinds in (("client-build.sh", {"clients"}), ("operaton-engine.sh", {"clients"}),
+                              ("mvn-retry.sh", {"plugins", "connectors"})):
+            with self.subTest(script):
+                self.change({f".github/scripts/{script}": append("# x\n")})
+                selected = self.selected()
+                self.assertTrue(selected)
+                self.assertEqual({e.split("/")[0] for e in selected}, kinds)
+                self.tearDown()
+
+    def test_a_rename_out_of_src_selects_a_build(self):
+        src = "connectors/s3/s3-connector/src/main/resources/prompt.md"
+        self.change({src: lambda t: "a resource\n"})
+        base = self.git("rev-parse", "HEAD").strip()
+        (self.dir / "connectors/s3/docs").mkdir(exist_ok=True)
+        self.git("mv", src, "connectors/s3/docs/prompt.md")
+        self.git("commit", "-q", "-m", "move")
+        out = subprocess.run(["bash", ".github/scripts/changed-extensions.sh", base, "HEAD"], cwd=self.dir,
+                             check=True, capture_output=True, text=True).stdout
+        self.assertEqual(json.loads(out), ["connectors/s3"])
+
+    def test_unknown_base_builds_every_minor(self):
+        self.assertEqual(self.compat("--newest-only", "--since", "0" * 40), ["2.0", "2.1", "2.2"])
+
+    def compat(self, *args):
+        out = subprocess.run(["bash", ".github/scripts/compat-matrix.sh", *args, '["connectors/s3"]'], cwd=self.dir,
+                             check=True, capture_output=True, text=True).stdout
+        return [entry["minor"] for entry in json.loads(out)]
+
+    def test_pull_requests_build_the_newest_and_the_added_minors(self):
+        self.assertEqual(self.compat(), ["2.0", "2.1", "2.2"])
+        self.assertEqual(self.compat("--newest-only", "--since", "HEAD"), ["2.2"])
+        s3 = "connectors/s3/extension.yml"
+        self.change({s3: lambda t: t.replace("compatibility: [2.0, 2.1, 2.2]", "compatibility: [2.1, 2.2]")
+                                    .replace('"Operaton 2.0, 2.1, 2.2"', '"Operaton 2.1, 2.2"')})
+        narrowed = self.git("rev-parse", "HEAD").strip()
+        self.change({s3: lambda t: t.replace("compatibility: [2.1, 2.2]", "compatibility: [2.0, 2.1, 2.2]")
+                                    .replace('"Operaton 2.1, 2.2"', '"Operaton 2.0, 2.1, 2.2"')})
+        self.assertEqual(self.compat("--newest-only", "--since", narrowed), ["2.0", "2.2"])
+        pinned = self.git("rev-parse", "HEAD").strip()
+        self.change({"compatibility/operaton-2.1/pom.xml": lambda t: t + "\n<!-- pin moved -->\n"})
+        self.assertEqual(self.compat("--newest-only", "--since", pinned), ["2.1", "2.2"])
+
+if __name__ == "__main__":
+    unittest.main()

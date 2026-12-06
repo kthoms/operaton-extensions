@@ -4,7 +4,7 @@
 #
 # Usage: dependabot-release-entry.sh <ext-path> <release-branch> [<dependabot.yml>]
 #
-# Adds the Dependabot entry for one release branch (patch updates only, the extension's folder
+# Adds the Dependabot entry for one release branch (minor and patch updates, no major; the extension's folder
 # only) to .github/dependabot.yml, between the lines
 #   # >>> release branches (managed by release workflow) >>>
 #   # <<< release branches <<<
@@ -27,7 +27,7 @@ if grep -qF "target-branch: \"$BRANCH\"" "$FILE"; then
   exit 0
 fi
 
-BUILD="$(manifest_get "$EXT" build)" || die "$EXT: extension.yml has no 'build'"
+BUILD="$(manifest_get "$EXT" buildSystem)" || die "$EXT: extension.yml has no 'buildSystem'"
 case "$BUILD" in
   maven) ECOSYSTEM=maven ;;
   npm) ECOSYSTEM=npm ;;
@@ -51,9 +51,9 @@ ENTRY="$(cat <<EOF
       - "dependencies:$ECOSYSTEM_LABEL"
     ignore:
       - dependency-name: "*"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+        update-types: ["version-update:semver-major"]
     groups:
-      patches:
+      updates:
         patterns:
           - "*"
 EOF

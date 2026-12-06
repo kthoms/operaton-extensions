@@ -18,7 +18,9 @@ manifest ([documentation.md](documentation.md#compatibility)).
 
 ## Verifying
 
-CI builds one job per minor in the list. Java extensions are built against the patch pinned in
+CI builds one job per minor in the list on every push and on every pull request into `main` or
+`release/**`; a pull request into `develop` builds the newest minor and
+every minor it adds to the list or whose pin it moves. Java extensions are built against the patch pinned in
 `compatibility/operaton-<minor>/pom.xml` (the script `.github/scripts/compat-matrix.sh` produces the
 matrix). Clients run their integration tests against the real engine image
 `operaton/operaton:<version>` (`OPERATON_VERSION`, `OPERATON_URL`, see [clients.md](clients.md)).
@@ -36,14 +38,14 @@ Dependabot keeps each pinned POM on the newest patch of its minor.
 1. The weekly workflow opens a PR adding `compatibility/operaton-<minor>/pom.xml`; review and merge
    it. (By hand: copy the previous folder, set the version, add the module to the root POM.)
 2. For each extension that should support it, in its own PR: add the minor to
-   `compatibility` in `extension.yml`, fix what breaks, and let CI verify. Supporting a new minor is a
+   `compatibility` in `extension.yml` (and update `requires` and `operatonVersion` to match), fix what breaks, and let CI verify. Supporting a new minor is a
    deliberate change per extension; it is never added in bulk without a green run.
 3. If the newest minor is now the highest supported, `operaton.version` in the parent POM moves
    to its latest patch ([repository-design.md](repository-design.md#build)).
 
 ## When a minor fails
 
-Fix the extension, or remove the minor from `compatibility` in `extension.yml` in the same PR; never
+Fix the extension, or remove the minor from `compatibility` (and from `requires`; `operatonVersion` when it was the newest) in `extension.yml` in the same PR; never
 merge a red matrix entry and never keep an unverified claim. Removing a minor changes what users
 can rely on: use a `feat!`/`fix!` title and say so in the PR when a released claim is dropped.
 Prefer a fix that works across minors over version-specific branches in the code. If a failure comes

@@ -5,7 +5,8 @@
 #   release        plan, set the release version, build + test (+ stage the Maven artifacts),
 #                  write the changelog, commit on a detached HEAD, tag, push the tag;
 #                  Java: JReleaser full-release (GitHub release + Maven Central, signed)
-#   publish-*      clients: npm (provenance), PyPI (trusted publishing), crates.io; Go: tag only
+#   publish-*      clients: npm (dry run only; publish-npm.yml publishes, with a one-time code), PyPI (trusted
+#                  publishing), crates.io; Go: tag only
 #   github-release clients: JReleaser creates the GitHub release
 #   finalize       create (minor) or advance (patch) the release branch to the next patch version
 #
@@ -49,8 +50,6 @@ on:
       MAVENCENTRAL_USERNAME:
         required: false
       MAVENCENTRAL_PASSWORD:
-        required: false
-      NPM_TOKEN:
         required: false
       CARGO_REGISTRY_TOKEN:
         required: false
@@ -129,14 +128,12 @@ jobs:
           BUILD: ${{ steps.plan.outputs.build }}
           HAS_GPG: ${{ secrets.GPG_PUBLIC_KEY != '' && secrets.GPG_PRIVATE_KEY != '' && secrets.GPG_PASSPHRASE != '' }}
           HAS_MAVENCENTRAL: ${{ secrets.MAVENCENTRAL_USERNAME != '' && secrets.MAVENCENTRAL_PASSWORD != '' }}
-          HAS_NPM: ${{ secrets.NPM_TOKEN != '' }}
           HAS_CARGO: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
         run: |
           case "$BUILD" in
             maven) SECRETS_OK=$([ "$HAS_GPG" = true ] && [ "$HAS_MAVENCENTRAL" = true ] && echo true || echo false) ;;
-            npm) SECRETS_OK="$HAS_NPM" ;;
             cargo) SECRETS_OK="$HAS_CARGO" ;;
-            *) SECRETS_OK=true ;; # python: trusted publishing, go: tag only
+            *) SECRETS_OK=true ;; # npm: published by publish-npm.yml, python: trusted publishing, go: tag only
           esac
           DRY_RUN="$INPUT_DRY_RUN"
           if [ "$SECRETS_OK" != true ] && [ "$DRY_RUN" != true ]; then
@@ -159,7 +156,11 @@ jobs:
           # Maven Central rate-limits the runners (HTTP 429): the later attempts use Google's mirror of it
           for attempt in 1 2 3 4 5; do
             if [ "$attempt" -ge 3 ]; then export MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2; fi
-            ./mvnw -B -q -v && exit 0
+            if ./mvnw -B -q -v; then
+              # the wrapper keeps the distribution under a hash of its URL: later steps use the same one
+              if [ -n "${MVNW_REPOURL:-}" ]; then echo "MVNW_REPOURL=$MVNW_REPOURL" >> "$GITHUB_ENV"; fi
+              exit 0
+            fi
             echo "Maven download failed (attempt $attempt), retrying"; sleep $((attempt * 10))
           done
           exit 1
@@ -255,7 +256,7 @@ jobs:
         with:
           name: ${{ steps.plan.outputs.artifact }}
           path: target/release/
-          retention-days: 7
+          retention-days: 30 # publish-npm.yml publishes the npm package of this run from this artifact
 
       - name: Prepare the release branch locally (dry run)
         if: steps.mode.outputs.dry_run == 'true'
@@ -334,14 +335,16 @@ jobs:
           retention-days: 10
           if-no-files-found: ignore
 
+  # Dry run only: a real publish needs a one-time code typed right before it, which a run that builds
+  # and tests first cannot take. publish-npm.yml publishes the tagged package afterwards.
   publish-npm:
-    name: "Publish ${{ inputs.extension }} to npm"
+    name: "Publish ${{ inputs.extension }} to npm (dry run)"
     needs: release
-    if: needs.release.outputs.build == 'npm'
+    if: needs.release.outputs.build == 'npm' && needs.release.outputs.dry_run == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      id-token: write # npm provenance
+      id-token: write # the package has publishConfig.provenance: true, npm wants the OIDC permission even for a dry run
     steps:
       - name: Download the release files
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -354,18 +357,13 @@ jobs:
           node-version: '22'
           registry-url: 'https://registry.npmjs.org'
           package-manager-cache: false
-      - name: Publish
+      - name: Publish (dry run)
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          DRY_RUN: ${{ needs.release.outputs.dry_run }}
+          NODE_AUTH_TOKEN: '' # defined and empty: the .npmrc written by setup-node reads it, a dry run needs no login
         run: |
           set -- ./release/*.tgz # './': npm reads 'release/x.tgz' as the GitHub shorthand owner/repo
           [ -f "$1" ] || { echo "::error::no npm package in the release files"; exit 1; }
-          if [ "$DRY_RUN" = true ]; then
-            npm publish "$1" --access public --dry-run
-          else
-            npm publish "$1" --access public --provenance
-          fi
+          npm publish "$1" --access public --dry-run
 
   publish-pypi:
     name: "Publish ${{ inputs.extension }} to PyPI"
@@ -489,3 +487,17 @@ jobs:
           .github/scripts/git-remote.sh push "HEAD:refs/heads/$RELEASE_BRANCH"
           echo "released=true" >> "$GITHUB_OUTPUT"
           echo "Released $TAG; $RELEASE_BRANCH is at ${NEXT:-the tag}" >> "$GITHUB_STEP_SUMMARY"
+      - name: The npm package still has to be published
+        if: needs.release.outputs.build == 'npm'
+        env:
+          EXT: ${{ inputs.extension }}
+          VERSION: ${{ needs.release.outputs.version }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          echo "::notice title=Publish npm::$EXT $VERSION is tagged and released on GitHub, not yet on npm: run the workflow 'Publish npm' (extension=$EXT, version=$VERSION, release_run=$RUN_ID) with a fresh one-time code"
+          {
+            echo
+            echo "### Next: publish $EXT $VERSION to npm"
+            echo
+            echo "Run the workflow **Publish npm** with \`extension=$EXT\`, \`version=$VERSION\`, \`release_run=$RUN_ID\` and a fresh one-time code from the npm account's authenticator (the package of this run is kept 30 days)."
+          } >> "$GITHUB_STEP_SUMMARY"

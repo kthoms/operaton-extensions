@@ -166,4 +166,5 @@ opt-in here as `autoStart`); the worker id is random instead of the constant `so
 `stop()` aborts the in-flight long poll instead of waiting for it; Long values are `number`
 unless the engine sends a string. Tests are in `tests/unit` and `tests/integration`; integration
 tests use unique process keys and topics, so they can share an engine. The npm package is released
-by the release workflow with provenance, never by hand.
+by the release workflow (build, tests, tag, GitHub release) and published to npm with provenance by
+the `Publish npm` workflow, with a one-time code from the npm account; never by hand.

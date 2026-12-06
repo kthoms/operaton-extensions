@@ -52,11 +52,13 @@ else
   TITLE="$TITLE $KIND_TITLE"
 fi
 PKG=${NAME//-/}
+# operaton-starter gallery icon per kind (as in the other manifests)
+case "$KIND" in plugin) ICON="🧩" ;; connector) ICON="🔌" ;; *) ICON="📦" ;; esac
 
 substitute() { # file
   sed -i.bak \
     -e "s/__KINDS__/$KINDS/g" -e "s/__KIND__/$KIND/g" -e "s/__NAME__/$NAME/g" \
-    -e "s/__PKG__/$PKG/g" -e "s/__TITLE__/$TITLE/g" "$1"
+    -e "s/__PKG__/$PKG/g" -e "s/__TITLE__/$TITLE/g" -e "s/__ICON__/$ICON/g" "$1"
   rm -f "$1.bak"
 }
 
@@ -82,7 +84,7 @@ find "$TARGET" -type f | while read -r file; do substitute "$file"; done
 
 if [[ "$KIND" == client ]]; then
   case "$NAME" in js) BUILD=npm ;; python) BUILD=python ;; go) BUILD=go ;; rust) BUILD=cargo ;; esac
-  sed -i.bak "s/^build: .*/build: $BUILD/" "$TARGET/extension.yml" && rm -f "$TARGET/extension.yml.bak"
+  sed -i.bak "s/^buildSystem: .*/buildSystem: $BUILD/" "$TARGET/extension.yml" && rm -f "$TARGET/extension.yml.bak"
 fi
 
 if [[ "$KIND" != client ]]; then
@@ -95,7 +97,7 @@ fi
 
 echo "Created $KINDS/$NAME"
 echo "Next:"
-echo "  1. fill extension.yml (description, compatibility) and the TODOs in README.md and example/README.md"
+echo "  1. fill extension.yml (shortDescription, compatibility, requires, operatonVersion, coordinates) and the TODOs in README.md and example/README.md"
 [[ "$KIND" == client ]] && echo "  2. add the native project for '$NAME' (docs/conventions/clients.md)"
 [[ "$KIND" != client ]] && echo "  2. implement under $KINDS/$NAME/$NAME-$KIND/, then: ./mvnw -B -pl $KINDS/$NAME -amd verify"
 echo "  3. run tools/generate-catalog.py (catalog in README.md)"
