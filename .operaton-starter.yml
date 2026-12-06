@@ -28,6 +28,7 @@ extensions:
   - include: connectors/jira/extension.yml
   - include: connectors/jms/extension.yml
   - include: connectors/kafka/extension.yml
+  - include: connectors/ldap/extension.yml
   - include: connectors/mail/extension.yml
   - include: connectors/mongodb/extension.yml
   - include: connectors/mqtt/extension.yml

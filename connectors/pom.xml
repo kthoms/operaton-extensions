@@ -41,6 +41,7 @@
     <module>pdf</module>
     <module>github</module>
     <module>jira</module>
+    <module>ldap</module>
     <module>twilio</module>
     <!-- extensions:end -->
   </modules>

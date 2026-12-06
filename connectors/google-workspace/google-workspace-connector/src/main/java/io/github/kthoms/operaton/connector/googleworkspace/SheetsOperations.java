@@ -45,7 +45,8 @@ final class SheetsOperations {
         Map<String, String> query = new LinkedHashMap<>();
         query.put("majorDimension", "ROWS");
         query.put("valueRenderOption", render);
-        GoogleHttp.Response response = http.json("GET", valuesUri(spreadsheetId, range, "", query), null, true);
+        GoogleHttp.Response response =
+                http.json("GET", valuesUri(p.operation(), spreadsheetId, range, "", query), null, true);
         Map<String, Object> body = response.json();
         List<List<Object>> values = new ArrayList<>();
         if (body.get("values") instanceof List<?> rows) {
@@ -83,8 +84,8 @@ final class SheetsOperations {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("majorDimension", "ROWS");
         payload.put("values", rows);
-        GoogleHttp.Response response =
-                http.json("POST", valuesUri(spreadsheetId, range, ":append", query), Json.write(payload), false);
+        GoogleHttp.Response response = http.json(
+                "POST", valuesUri(p.operation(), spreadsheetId, range, ":append", query), Json.write(payload), false);
         Map<String, Object> body = response.json();
         Map<String, Object> updates = body.get("updates") instanceof Map<?, ?> map ? cast(map) : Map.of();
         Map<String, Object> result = new LinkedHashMap<>();
@@ -109,7 +110,7 @@ final class SheetsOperations {
         payload.put("majorDimension", "ROWS");
         payload.put("values", rows);
         GoogleHttp.Response response =
-                http.json("PUT", valuesUri(spreadsheetId, range, "", query), Json.write(payload), true);
+                http.json("PUT", valuesUri(p.operation(), spreadsheetId, range, "", query), Json.write(payload), true);
         Map<String, Object> body = response.json();
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("status", response.status());
@@ -120,9 +121,12 @@ final class SheetsOperations {
         return result;
     }
 
-    private URI valuesUri(String spreadsheetId, String range, String suffix, Map<String, String> query) {
+    private URI valuesUri(
+            String operation, String spreadsheetId, String range, String suffix, Map<String, String> query) {
         return Urls.build(
-                baseUrl, "/v4/spreadsheets/" + spreadsheetId + "/values/" + Urls.segment(range) + suffix, query);
+                baseUrl,
+                "/v4/spreadsheets/" + spreadsheetId + "/values/" + Urls.segment(operation, "range", range) + suffix,
+                query);
     }
 
     /** The first row is the header: every other row becomes a map from header name to cell. */
@@ -237,7 +241,10 @@ final class SheetsOperations {
         int bang = range.lastIndexOf('!');
         String headerRange = (bang >= 0 ? range.substring(0, bang + 1) : "") + "1:1";
         GoogleHttp.Response response = http.json(
-                "GET", valuesUri(spreadsheetId, headerRange, "", Map.of("majorDimension", "ROWS")), null, true);
+                "GET",
+                valuesUri(p.operation(), spreadsheetId, headerRange, "", Map.of("majorDimension", "ROWS")),
+                null,
+                true);
         List<List<Object>> values = new ArrayList<>();
         if (response.json().get("values") instanceof List<?> rows) {
             for (Object row : rows) {

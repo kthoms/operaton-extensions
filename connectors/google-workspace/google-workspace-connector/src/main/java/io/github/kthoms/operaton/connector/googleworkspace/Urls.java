@@ -32,7 +32,12 @@ final class Urls {
     }
 
     /** Percent-encodes a path segment but keeps the characters Sheets A1 notation uses ({@code Sheet1!A1:C3}). */
-    static String segment(String text) {
+    static String segment(String operation, String name, String text) {
+        if (text.isEmpty() || text.equals(".") || text.equals("..")) {
+            // '.' is kept by the encoding below and would be normalised away (RFC 3986 section 5.2.4)
+            throw new GoogleWorkspaceException(
+                    operation + ": parameter '" + name + "' must not be empty, '.' or '..': it becomes a path segment");
+        }
         StringBuilder out = new StringBuilder();
         for (byte b : text.getBytes(StandardCharsets.UTF_8)) {
             int c = b & 0xFF;

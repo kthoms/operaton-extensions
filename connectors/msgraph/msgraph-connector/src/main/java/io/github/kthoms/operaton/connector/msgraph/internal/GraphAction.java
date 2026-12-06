@@ -78,7 +78,7 @@ public enum GraphAction {
             if (!p.bool("saveToSentItems", true)) {
                 request.put("saveToSentItems", false);
             }
-            GraphClient.Response response = client.post("/users/" + Uris.segment(user) + "/sendMail", request);
+            GraphClient.Response response = client.post("/users/" + Uris.segment("user", user) + "/sendMail", request);
             Map<String, Object> out = new HashMap<>();
             out.put("user", user);
             out.put("accepted", true);
@@ -204,10 +204,10 @@ public enum GraphAction {
     TEAMS_POST_MESSAGE("msgraph-teams-post-message") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
-            String path = "/teams/" + Uris.segment(p.requiredString("teamId")) + "/channels/"
-                    + Uris.segment(p.requiredString("channelId")) + "/messages";
+            String path = "/teams/" + Uris.segment("teamId", p.requiredString("teamId")) + "/channels/"
+                    + Uris.segment("channelId", p.requiredString("channelId")) + "/messages";
             if (p.string("replyToId") != null) {
-                path += "/" + Uris.segment(p.string("replyToId")) + "/replies";
+                path += "/" + Uris.segment("replyToId", p.string("replyToId")) + "/replies";
             }
             Map<String, Object> message = new LinkedHashMap<>();
             Map<String, Object> body = new LinkedHashMap<>();
@@ -298,8 +298,8 @@ public enum GraphAction {
                 due.put("timeZone", p.string("timeZone") == null ? "UTC" : p.string("timeZone"));
                 task.put("dueDateTime", due);
             }
-            String path = "/users/" + Uris.segment(user) + "/todo/lists/" + Uris.segment(p.requiredString("listId"))
-                    + "/tasks";
+            String path = "/users/" + Uris.segment("user", user) + "/todo/lists/"
+                    + Uris.segment("listId", p.requiredString("listId")) + "/tasks";
             Map<String, Object> created = client.post(path, task).created(id + ": the created task");
             Map<String, Object> out = new HashMap<>();
             out.put("taskId", created.get("id"));
@@ -384,22 +384,22 @@ public enum GraphAction {
     /** The drive a call works in: driveId, else siteId, else user, else the account's defaults. */
     String drive(GraphAccountConfig config, GraphParams p) {
         if (p.string("driveId") != null) {
-            return "/drives/" + Uris.segment(p.string("driveId"));
+            return "/drives/" + Uris.segment("driveId", p.string("driveId"));
         }
         if (p.string("siteId") != null) {
-            return "/sites/" + Uris.segment(p.string("siteId")) + "/drive";
+            return "/sites/" + Uris.segment("siteId", p.string("siteId")) + "/drive";
         }
         if (p.string("user") != null) {
-            return "/users/" + Uris.segment(p.string("user")) + "/drive";
+            return "/users/" + Uris.segment("user", p.string("user")) + "/drive";
         }
         if (config.getDefaultDriveId() != null) {
-            return "/drives/" + Uris.segment(config.getDefaultDriveId());
+            return "/drives/" + Uris.segment("default-drive-id", config.getDefaultDriveId());
         }
         if (config.getDefaultSiteId() != null) {
-            return "/sites/" + Uris.segment(config.getDefaultSiteId()) + "/drive";
+            return "/sites/" + Uris.segment("default-site-id", config.getDefaultSiteId()) + "/drive";
         }
         if (config.getDefaultUser() != null) {
-            return "/users/" + Uris.segment(config.getDefaultUser()) + "/drive";
+            return "/users/" + Uris.segment("default-user", config.getDefaultUser()) + "/drive";
         }
         throw new GraphException(id + ": no drive: give 'driveId', 'siteId' or 'user', or configure default-drive-id,"
                 + " default-site-id or default-user for the account");
@@ -409,7 +409,7 @@ public enum GraphAction {
     String itemRef(GraphAccountConfig config, GraphParams p) {
         String drive = drive(config, p);
         if (p.string("itemId") != null) {
-            return drive + "/items/" + Uris.segment(p.string("itemId"));
+            return drive + "/items/" + Uris.segment("itemId", p.string("itemId"));
         }
         if (p.string("path") != null) {
             return drive + "/root:/" + itemPath(p.string("path")) + ":";
@@ -435,7 +435,7 @@ public enum GraphAction {
                     throw new GraphException(id + ": the path contains a control character");
                 }
             }
-            segments.add(Uris.segment(segment));
+            segments.add(Uris.segment("path", segment));
         }
         if (segments.isEmpty()) {
             throw new GraphException(id + ": the path names no file or folder");
