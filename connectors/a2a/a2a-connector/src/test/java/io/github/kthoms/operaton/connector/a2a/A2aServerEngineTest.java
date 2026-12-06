@@ -474,6 +474,17 @@ class A2aServerEngineTest {
             bad.getClients().put(name, c);
             assertThatThrownBy(() -> new A2aServer(engine, bad)).isInstanceOf(A2aException.class);
         }
+        for (String padded : List.of("x ", " x", "x\n")) {
+            assertThatThrownBy(() -> serverWith(List.of("x", padded)))
+                    .isInstanceOf(A2aException.class)
+                    .hasMessageContaining("whitespace");
+            A2aServerConfig paddedClient = config(false);
+            paddedClient.setBearerTokens(List.of());
+            A2aServerConfig.Client pc = new A2aServerConfig.Client();
+            pc.setToken(padded);
+            paddedClient.getClients().put("agent", pc);
+            assertThatThrownBy(() -> new A2aServer(engine, paddedClient)).hasMessageContaining("whitespace");
+        }
         A2aServerConfig noToken = config(false);
         noToken.setBearerTokens(List.of());
         noToken.getClients().put("agent", new A2aServerConfig.Client());

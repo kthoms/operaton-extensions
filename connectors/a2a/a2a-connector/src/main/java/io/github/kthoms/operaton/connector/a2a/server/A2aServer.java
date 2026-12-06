@@ -161,6 +161,7 @@ public final class A2aServer {
             credentials.add(new Credential(digest, "client-" + hex(digest, 6)));
         }
         config.getClients().forEach((name, client) -> credentials.add(new Credential(sha256(client.getToken()), name)));
+        requireDistinctClientIds(credentials.stream().map(Credential::client).toList());
         for (int i = 0; i < STRIPES; i++) {
             startLocks[i] = new Object();
         }
@@ -741,6 +742,17 @@ public final class A2aServer {
             }
         }
         return null;
+    }
+
+    /** Two tokens that share a client id would share their tasks: refuse to start. */
+    static void requireDistinctClientIds(List<String> clientIds) {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String id : clientIds) {
+            if (!seen.add(id)) {
+                throw new A2aException("A2A server: two tokens derive the same client id '" + id
+                        + "' and would share their tasks; replace one of the tokens or configure it as a named client");
+            }
+        }
     }
 
     private static String hex(byte[] bytes, int count) {

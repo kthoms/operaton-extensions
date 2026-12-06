@@ -163,7 +163,7 @@ reversible to the token. A client in `clients.<name>.token` is identified by its
         token: ${BILLING_TOKEN}              # client billing-agent
 ```
 
-A token that appears twice (in the list, in two clients, or in both) fails the startup. To **revoke** a token, remove
+A token that appears twice (in the list, in two clients, or in both), a token with leading or trailing whitespace, or two tokens whose derived ids coincide (the first 48 bits of their hashes) fails the startup. To **revoke** a token, remove
 it and restart: the token is refused (`401`) and the other clients are unaffected. To **rotate** a token of a named client, replace its `token` and restart: the id (the name) stays, so its tasks stay
 visible. Rotating a bare token changes its client id, because the id is derived from the token, so that client no longer
 sees tasks started with the old token; use a named client for tokens that are rotated.
@@ -172,7 +172,8 @@ sees tasks started with the old token; use a named client for tokens that are ro
 > Tasks created before this change carry that old id in `a2aClient` and are no longer visible to their client after the
 > upgrade (`TaskNotFound`). Operators can finish them in Cockpit or the engine API, or cancel them (delete the process
 > instance). To hand a running task to a client, set its `a2aClient` variable to the client's new id
-> (`client-<12 hex digits>` or the client name) with the engine API.
+> (`client-<12 hex digits>` or the client name) with the engine API. Compute the new id of a bare token with
+> `printf %s "$TOKEN" | shasum -a 256 | cut -c1-12` (prefix the result with `client-`).
 
 A follow-up `SendMessage` with `taskId` (and optionally `contextId`) is correlated to the skill's
 `input-message-name`. Without `returnImmediately` the call waits for the task to end or need input, at most

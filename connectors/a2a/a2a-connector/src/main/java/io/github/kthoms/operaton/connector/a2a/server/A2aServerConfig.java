@@ -264,6 +264,13 @@ public class A2aServerConfig {
         this.pollInterval = pollInterval;
     }
 
+    private static void requireNoSurroundingWhitespace(String token, String what) {
+        if (!token.equals(token.strip())) {
+            throw new A2aException(what + " has leading or trailing whitespace; the presented token is trimmed, "
+                    + "so it could never match");
+        }
+    }
+
     /** @throws A2aException if the configuration is incomplete or inconsistent */
     public void validate() {
         String where = "A2A server: ";
@@ -287,6 +294,7 @@ public class A2aServerConfig {
             if (isBlank(token)) {
                 throw new A2aException(where + "a bearer token is blank");
             }
+            requireNoSurroundingWhitespace(token, where + "a bearer token");
             if (!seen.add(token)) {
                 throw new A2aException(where + "a bearer token is listed twice");
             }
@@ -304,6 +312,7 @@ public class A2aServerConfig {
             if (entry.getValue() == null || isBlank(entry.getValue().token)) {
                 throw new A2aException(clientWhere + "token is required");
             }
+            requireNoSurroundingWhitespace(entry.getValue().token, clientWhere + "the token");
             if (!seen.add(entry.getValue().token)) {
                 throw new A2aException(clientWhere + "the token is also used by another client");
             }
