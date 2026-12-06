@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="definitions" targetNamespace="http://operaton.org/extensions/test">
+  <bpmn:process id="mcp-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="call"/>
+    <bpmn:serviceTask id="call" name="Call echo tool" operaton:class="io.github.kthoms.operaton.connector.mcp.delegate.McpDelegate">
+      <bpmn:extensionElements>
+        <operaton:field name="connection"><operaton:string>tools</operaton:string></operaton:field>
+        <operaton:field name="tool"><operaton:string>echo</operaton:string></operaton:field>
+        <operaton:field name="arguments"><operaton:expression>${arguments}</operaton:expression></operaton:field>
+        <operaton:field name="resultVariable"><operaton:string>answer</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="call" targetRef="review"/>
+    <bpmn:userTask id="review" name="Review answer"/>
+  </bpmn:process>
+</bpmn:definitions>

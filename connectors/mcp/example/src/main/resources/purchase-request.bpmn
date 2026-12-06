@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_PurchaseRequest" targetNamespace="http://operaton.org/extensions/example/mcp">
+  <bpmn:process id="purchase-request" name="Purchase request" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="Start_Requested" name="Purchase requested">
+      <bpmn:outgoing>Flow_ToBudgetCheck</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="Flow_ToBudgetCheck" sourceRef="Start_Requested" targetRef="Task_CheckBudget"/>
+    <bpmn:serviceTask id="Task_CheckBudget" name="Check budget with finance server" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>mcp</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">finance</operaton:inputParameter>
+            <operaton:inputParameter name="tool">check_budget</operaton:inputParameter>
+            <operaton:inputParameter name="arguments">{"amount": ${amount}}</operaton:inputParameter>
+            <operaton:outputParameter name="withinBudget">${budget.within(structuredContent, truncated)}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_ToBudgetCheck</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToGateway</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="Flow_ToGateway" sourceRef="Task_CheckBudget" targetRef="Gateway_WithinBudget"/>
+    <bpmn:boundaryEvent id="Boundary_BudgetCheckFailed" name="Budget check failed" attachedToRef="Task_CheckBudget">
+      <bpmn:outgoing>Flow_ToManualCheck</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorDef_ToolError" errorRef="Error_ToolError"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="Flow_ToManualCheck" sourceRef="Boundary_BudgetCheckFailed" targetRef="Task_CheckManually"/>
+    <bpmn:userTask id="Task_CheckManually" name="Check budget manually" operaton:candidateGroups="managers">
+      <bpmn:incoming>Flow_ToManualCheck</bpmn:incoming>
+      <bpmn:outgoing>Flow_ManualToGateway</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_ManualToGateway" sourceRef="Task_CheckManually" targetRef="Gateway_WithinBudget"/>
+    <bpmn:exclusiveGateway id="Gateway_WithinBudget" name="Within budget?" default="Flow_OverBudget">
+      <bpmn:incoming>Flow_ToGateway</bpmn:incoming>
+      <bpmn:incoming>Flow_ManualToGateway</bpmn:incoming>
+      <bpmn:outgoing>Flow_WithinBudget</bpmn:outgoing>
+      <bpmn:outgoing>Flow_OverBudget</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_WithinBudget" name="Yes" sourceRef="Gateway_WithinBudget" targetRef="Task_Approve">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${withinBudget}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_OverBudget" name="No" sourceRef="Gateway_WithinBudget" targetRef="End_Rejected"/>
+    <bpmn:userTask id="Task_Approve" name="Approve purchase" operaton:candidateGroups="managers">
+      <bpmn:incoming>Flow_WithinBudget</bpmn:incoming>
+      <bpmn:outgoing>Flow_ToDecided</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="Flow_ToDecided" sourceRef="Task_Approve" targetRef="End_Decided"/>
+    <bpmn:endEvent id="End_Decided" name="Purchase decided">
+      <bpmn:incoming>Flow_ToDecided</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Rejected" name="Purchase rejected">
+      <bpmn:extensionElements>
+        <operaton:executionListener expression="${execution.setVariable('approved', false)}" event="start"/>
+        <operaton:executionListener expression="${execution.setVariable('comment', 'Over budget')}" event="start"/>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_OverBudget</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmn:error id="Error_ToolError" name="MCP tool error" errorCode="MCP_TOOL_ERROR"/>
+  <bpmndi:BPMNDiagram id="Diagram_PurchaseRequest">
+    <bpmndi:BPMNPlane id="Plane_PurchaseRequest" bpmnElement="purchase-request">
+      <bpmndi:BPMNShape id="Shape_Start_Requested" bpmnElement="Start_Requested">
+        <dc:Bounds x="152" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="225" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_CheckBudget" bpmnElement="Task_CheckBudget">
+        <dc:Bounds x="250" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Boundary_BudgetCheckFailed" bpmnElement="Boundary_BudgetCheckFailed">
+        <dc:Bounds x="282" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="230" y="265" width="60" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_CheckManually" bpmnElement="Task_CheckManually">
+        <dc:Bounds x="405" y="290" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Gateway_WithinBudget" bpmnElement="Gateway_WithinBudget" isMarkerVisible="true">
+        <dc:Bounds x="430" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="352" y="207" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_Task_Approve" bpmnElement="Task_Approve">
+        <dc:Bounds x="560" y="60" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Decided" bpmnElement="End_Decided">
+        <dc:Bounds x="722" y="82" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="700" y="125" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_End_Rejected" bpmnElement="End_Rejected">
+        <dc:Bounds x="582" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="560" y="225" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_Flow_ToBudgetCheck" bpmnElement="Flow_ToBudgetCheck">
+        <di:waypoint x="188" y="200"/><di:waypoint x="250" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ToGateway" bpmnElement="Flow_ToGateway">
+        <di:waypoint x="350" y="200"/><di:waypoint x="430" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ToManualCheck" bpmnElement="Flow_ToManualCheck">
+        <di:waypoint x="300" y="258"/><di:waypoint x="300" y="330"/><di:waypoint x="405" y="330"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ManualToGateway" bpmnElement="Flow_ManualToGateway">
+        <di:waypoint x="455" y="290"/><di:waypoint x="455" y="225"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_WithinBudget" bpmnElement="Flow_WithinBudget">
+        <di:waypoint x="455" y="175"/><di:waypoint x="455" y="100"/><di:waypoint x="560" y="100"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="462" y="130" width="20" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_OverBudget" bpmnElement="Flow_OverBudget">
+        <di:waypoint x="480" y="200"/><di:waypoint x="582" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="522" y="182" width="16" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_Flow_ToDecided" bpmnElement="Flow_ToDecided">
+        <di:waypoint x="660" y="100"/><di:waypoint x="722" y="100"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

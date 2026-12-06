@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="definitions" targetNamespace="http://operaton.org/extensions/test">
+  <bpmn:process id="mcp-generic" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="call"/>
+    <bpmn:serviceTask id="call" name="Call MCP server">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>mcp</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">${operation}</operaton:inputParameter>
+            <operaton:inputParameter name="connection">${connection}</operaton:inputParameter>
+            <operaton:inputParameter name="url">${url}</operaton:inputParameter>
+            <operaton:inputParameter name="transport">${transport}</operaton:inputParameter>
+            <operaton:inputParameter name="tool">${tool}</operaton:inputParameter>
+            <operaton:inputParameter name="arguments">${arguments}</operaton:inputParameter>
+            <operaton:inputParameter name="uri">${uri}</operaton:inputParameter>
+            <operaton:inputParameter name="prompt">${prompt}</operaton:inputParameter>
+            <operaton:inputParameter name="headers">${headers}</operaton:inputParameter>
+            <operaton:inputParameter name="onToolError">${onToolError}</operaton:inputParameter>
+            <operaton:outputParameter name="text">${text}</operaton:outputParameter>
+            <operaton:outputParameter name="isError">${isError}</operaton:outputParameter>
+            <operaton:outputParameter name="content">${content}</operaton:outputParameter>
+            <operaton:outputParameter name="structuredContent">${structuredContent}</operaton:outputParameter>
+            <operaton:outputParameter name="names">${names}</operaton:outputParameter>
+            <operaton:outputParameter name="count">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="mimeType">${mimeType}</operaton:outputParameter>
+            <operaton:outputParameter name="description">${description}</operaton:outputParameter>
+            <operaton:outputParameter name="truncated">${truncated}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="call" targetRef="review"/>
+    <bpmn:userTask id="review" name="Review answer"/>
+  </bpmn:process>
+</bpmn:definitions>
