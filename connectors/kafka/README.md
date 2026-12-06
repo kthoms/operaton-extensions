@@ -85,7 +85,9 @@ Parameters (the same for the delegate):
 | `deliveryMode` | `AFTER_COMMIT` (default) or `IMMEDIATE` |
 | `processHeaders` | add the headers below, default `true` |
 | `traceparent`, `tracestate` | W3C trace context; default: the process variables of the same names, when `traceparent` is valid |
-| `bootstrapServers`, `producerProperties` | connector only: a producer for this call when none is configured on the engine |
+| `bootstrapServers`, `producerProperties` | connector only: a producer for this call, accepted only when no producer is configured on the engine (see below) |
+
+`bootstrapServers` and `producerProperties` are refused with a `ConnectorRequestException` (naming the parameter, never its value) whenever the engine has a configured producer (plugin or starter), so a BPMN author or a process variable cannot redirect data to another broker or change client properties. `producerProperties` needs `bootstrapServers`. Only when no producer is configured, these parameters create a producer on first use; at most 8 distinct ones are kept, a ninth distinct combination fails, and they are closed when the plugin closes.
 
 Headers added by default: `operaton-process-instance-id`, `operaton-process-definition-id`, `operaton-business-key`, `operaton-activity-id`, and `traceparent`/`tracestate`. Explicit `headers` win.
 

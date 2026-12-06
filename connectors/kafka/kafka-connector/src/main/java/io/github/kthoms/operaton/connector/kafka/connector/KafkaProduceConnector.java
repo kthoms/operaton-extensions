@@ -14,8 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.impl.context.BpmnExecutionContext;
@@ -31,10 +29,11 @@ import org.operaton.connect.spi.ConnectorRequestInterceptor;
  * {@link KafkaProduceConnectorProvider}); the engine's connect plugin creates one shared instance, so this class is
  * thread-safe.
  *
- * <p>The producer comes from, in this order: the request's {@code bootstrapServers} (and optional
- * {@code producerProperties}) parameters, which select a producer that is created on first use and cached; the
- * sender set with {@link #setSender(KafkaRecordSender)}, which the {@code KafkaConnectorPlugin} and the Spring Boot
- * starter do. Without either the request fails.
+ * <p>The producer is the sender set with {@link #setSender(KafkaRecordSender)}, which the
+ * {@code KafkaConnectorPlugin} and the Spring Boot starter do. While one is set, a request carrying
+ * {@code bootstrapServers} or {@code producerProperties} fails. Only when none is set, those parameters select a
+ * producer that is created on first use and cached, at most {@value #MAX_AD_HOC_PRODUCERS} of them (a further distinct
+ * one fails); {@link #close()} closes them. Without either the request fails.
  */
 public class KafkaProduceConnector extends AbstractConnector<KafkaProduceRequest, KafkaProduceResponse>
         implements AutoCloseable {
@@ -48,7 +47,10 @@ public class KafkaProduceConnector extends AbstractConnector<KafkaProduceRequest
     private static final Set<String> KNOWN_PARAMETERS = knownParameters();
 
     private volatile KafkaRecordSender sender;
-    private final ConcurrentMap<String, KafkaRecordSender> adHocSenders = new ConcurrentHashMap<>();
+    /** The most producers created from request parameters that are kept at once; a further distinct one fails. */
+    public static final int MAX_AD_HOC_PRODUCERS = 8;
+
+    private final Map<String, KafkaRecordSender> adHocSenders = new HashMap<>();
 
     public KafkaProduceConnector() {
         super(ID);
@@ -61,7 +63,10 @@ public class KafkaProduceConnector extends AbstractConnector<KafkaProduceRequest
         return Set.copyOf(names);
     }
 
-    /** Sets the producer used when a request does not select its own. The connector does not close it. */
+    /**
+     * Sets the producer of the engine; {@code null} removes it. While one is set, requests must not carry their own
+     * connection parameters. The connector does not close it.
+     */
     public void setSender(KafkaRecordSender sender) {
         this.sender = sender;
     }
@@ -91,26 +96,24 @@ public class KafkaProduceConnector extends AbstractConnector<KafkaProduceRequest
         }
     }
 
-    private KafkaRecordSender resolveSender(Map<String, Object> parameters) {
+    KafkaRecordSender resolveSender(Map<String, Object> parameters) {
         Object bootstrap = parameters.get(BOOTSTRAP_SERVERS);
-        if (bootstrap != null) {
-            Map<String, Object> properties = new TreeMap<>();
-            Object extra = parameters.get(PRODUCER_PROPERTIES);
-            if (extra != null) {
-                if (!(extra instanceof Map<?, ?> map)) {
-                    throw new ConnectorRequestException(
-                            "Parameter '%s' of connector '%s' must be a map".formatted(PRODUCER_PROPERTIES, ID));
-                }
-                map.forEach((k, v) -> properties.put(String.valueOf(k), v));
-            }
-            properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, Values.toText(bootstrap));
-            return adHocSenders.computeIfAbsent(
-                    properties.toString(),
-                    key -> new KafkaRecordSender(
-                            properties, KafkaRecordSender.DEFAULT_TIMEOUT, DeliveryFailureHandler.logging()));
-        }
+        Object extra = parameters.get(PRODUCER_PROPERTIES);
         KafkaRecordSender configured = sender;
-        if (configured == null) {
+        if (configured != null) {
+            if (bootstrap != null || extra != null) {
+                throw new ConnectorRequestException(
+                        ("The request sets %s, but a Kafka producer is configured on the engine: connection parameters"
+                                        + " are accepted only when none is configured (connector '%s')")
+                                .formatted(presentNames(bootstrap, extra), ID));
+            }
+            return configured;
+        }
+        if (bootstrap == null) {
+            if (extra != null) {
+                throw new ConnectorRequestException("Parameter '%s' of connector '%s' needs the '%s' parameter"
+                        .formatted(PRODUCER_PROPERTIES, ID, BOOTSTRAP_SERVERS));
+            }
             throw new ConnectorRequestException(
                     "No Kafka producer configured for connector '%s': register the KafkaConnectorPlugin (or the Spring"
                                     .formatted(ID)
@@ -118,7 +121,47 @@ public class KafkaProduceConnector extends AbstractConnector<KafkaProduceRequest
                             + BOOTSTRAP_SERVERS
                             + "' parameter");
         }
-        return configured;
+        Map<String, Object> properties = new TreeMap<>();
+        if (extra != null) {
+            if (!(extra instanceof Map<?, ?> map)) {
+                throw new ConnectorRequestException(
+                        "Parameter '%s' of connector '%s' must be a map".formatted(PRODUCER_PROPERTIES, ID));
+            }
+            map.forEach((k, v) -> properties.put(String.valueOf(k), v));
+        }
+        properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, Values.toText(bootstrap));
+        String key = properties.toString();
+        synchronized (adHocSenders) {
+            KafkaRecordSender existing = adHocSenders.get(key);
+            if (existing != null) {
+                return existing;
+            }
+            if (adHocSenders.size() >= MAX_AD_HOC_PRODUCERS) {
+                throw new ConnectorRequestException(
+                        ("Connector '%s' already holds %d producers created from request parameters (the maximum);"
+                                        + " configure a producer on the engine instead of passing '%s'")
+                                .formatted(ID, MAX_AD_HOC_PRODUCERS, BOOTSTRAP_SERVERS));
+            }
+            KafkaRecordSender created = new KafkaRecordSender(
+                    properties, KafkaRecordSender.DEFAULT_TIMEOUT, DeliveryFailureHandler.logging());
+            adHocSenders.put(key, created);
+            return created;
+        }
+    }
+
+    private static String presentNames(Object bootstrap, Object extra) {
+        if (bootstrap != null && extra != null) {
+            return "'%s' and '%s'".formatted(BOOTSTRAP_SERVERS, PRODUCER_PROPERTIES);
+        }
+        return "'%s'".formatted(bootstrap != null ? BOOTSTRAP_SERVERS : PRODUCER_PROPERTIES);
+    }
+
+    /** Removes {@code expected} when it is the engine's producer and closes the producers made from parameters. */
+    public void release(KafkaRecordSender expected) {
+        if (sender == expected) {
+            sender = null;
+        }
+        close();
     }
 
     private static DelegateExecution currentExecution() {
@@ -129,8 +172,10 @@ public class KafkaProduceConnector extends AbstractConnector<KafkaProduceRequest
     /** Closes the producers created for requests that carried their own {@code bootstrapServers}. */
     @Override
     public void close() {
-        List.copyOf(adHocSenders.values()).forEach(KafkaRecordSender::close);
-        adHocSenders.clear();
+        synchronized (adHocSenders) {
+            List.copyOf(adHocSenders.values()).forEach(KafkaRecordSender::close);
+            adHocSenders.clear();
+        }
     }
 
     private static final class Invocation extends AbstractRequestInvocation<Map<String, Object>> {
