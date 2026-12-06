@@ -18,6 +18,7 @@ extensions:
   - include: connectors/ai-llm/extension.yml
   - include: connectors/amqp/extension.yml
   - include: connectors/aws-sqs-sns/extension.yml
+  - include: connectors/azure-blob/extension.yml
   - include: connectors/camel/extension.yml
   - include: connectors/chat/extension.yml
   - include: connectors/cloudevents/extension.yml

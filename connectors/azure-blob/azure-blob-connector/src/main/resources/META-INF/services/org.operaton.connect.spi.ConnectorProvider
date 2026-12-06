@@ -1,0 +1,6 @@
+io.github.kthoms.operaton.connector.azureblob.connector.AzureBlobPutConnectorProvider
+io.github.kthoms.operaton.connector.azureblob.connector.AzureBlobGetConnectorProvider
+io.github.kthoms.operaton.connector.azureblob.connector.AzureBlobListConnectorProvider
+io.github.kthoms.operaton.connector.azureblob.connector.AzureBlobDeleteConnectorProvider
+io.github.kthoms.operaton.connector.azureblob.connector.AzureBlobCopyConnectorProvider
+io.github.kthoms.operaton.connector.azureblob.connector.AzureBlobSasConnectorProvider
