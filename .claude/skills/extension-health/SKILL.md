@@ -1,6 +1,6 @@
 ---
 name: extension-health
-description: Maintenance sweep over all extensions — open Dependabot PRs, failing compatibility checks, release branches with unreleased fixes, stale extensions, documentation drift and catalog accuracy — with a report and the fixes it can make. Use for "check the health of the extensions", weekly maintenance, or before a release.
+description: Maintenance sweep over all extensions — open Dependabot PRs, failing compatibility checks, unreleased fixes on the release branch, stale extensions, documentation drift and catalog accuracy — with a report and the fixes it can make. Use for "check the health of the extensions", weekly maintenance, or before a release.
 ---
 
 # extension-health
@@ -14,8 +14,10 @@ Keeps a growing number of extensions current and active, each on its own lifecyc
 2. **Compatibility:** every minor in `compatibility/` vs. each extension's `compatibility`; the
    newest Operaton minor on Maven Central vs. the newest pin (→ `add-operaton-minor`).
 3. **CI on develop:** `gh run list --branch develop --workflow build.yml --limit 5`.
-4. **Release branches:** `git ls-remote --heads origin 'release/*'` — commits since the
-   extension's last tag (they are released by the monthly workflow; report how many wait).
+4. **Release branch:** `git fetch origin release --tags` then
+   `.github/scripts/release-info.sh patch-candidates origin/release` — the released extensions on
+   `release` with changes since the last tag of their line (they are released by the monthly
+   workflow; report which wait and since when).
 5. **Unreleased work on develop:** extensions changed since their last tag (`.github/scripts/release-info.sh`).
 6. **Structure and docs:** `.github/scripts/check-structure.sh` for every extension; README
    compatibility table equals `extension.yml`; catalog row present and accurate.

@@ -10,10 +10,31 @@ SCRIPTS_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # Folders that hold extensions: <kinds>/<name>/
 EXTENSION_KINDS="plugins connectors clients"
 
+# The one long-lived branch that carries the patch releases of every released extension, each at
+# its latest released minor line. See docs/conventions/repository-design.md#release.
+RELEASE_BRANCH_NAME="release"
+
 # Prints an error (as a GitHub annotation when running in Actions) and exits.
 die() {
   if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::error::$*" >&2; else echo "ERROR: $*" >&2; fi
   exit 1
+}
+
+# A release is finished when the GitHub release of its tag exists: the tag is pushed before the
+# registries are published, and JReleaser creates the GitHub release only after the Maven Central
+# deploy (clients: after the publish jobs). With REQUIRE_GITHUB_RELEASE=true (the jobs of release.yml
+# that run after the releases) a tag without its GitHub release counts as not released; otherwise
+# (dry runs, local use) the tag alone counts. Any error other than "not found" fails loudly.
+release_finished() { # <tag>
+  git rev-parse -q --verify "refs/tags/$1" >/dev/null || return 1
+  [ "${REQUIRE_GITHUB_RELEASE:-false}" = true ] || return 0
+  [ -n "${GITHUB_REPOSITORY:-}" ] || die "REQUIRE_GITHUB_RELEASE=true needs GITHUB_REPOSITORY"
+  local out
+  if out="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$1" --jq .tag_name 2>&1)"; then return 0; fi
+  case "$out" in
+    *"HTTP 404"*) return 1 ;;
+    *) die "cannot read the GitHub release of $1: $out" ;;
+  esac
 }
 
 warn() {
@@ -32,11 +53,13 @@ cd_repo_root() {
 # Lists every extension path (<kinds>/<name>) that exists at <ref> (default: the working tree).
 # An extension is any folder directly below plugins/, connectors/ or clients/; check-structure.sh
 # rejects one without a manifest, so a forgotten extension.yml cannot hide an extension from CI.
+# An unreadable <ref> fails (with git's error) under `set -o pipefail`: callers that loop over the
+# result capture it first (`exts="$(list_extensions "$ref")" || die ...`).
 list_extensions() {
   local ref="${1:-}" kinds_re
   kinds_re="$(echo "$EXTENSION_KINDS" | tr ' ' '|')"
   if [ -n "$ref" ]; then
-    git -c core.quotePath=false ls-tree -r --name-only "$ref" -- $EXTENSION_KINDS 2>/dev/null
+    git -c core.quotePath=false ls-tree -r --name-only "$ref" -- $EXTENSION_KINDS
   else
     git -c core.quotePath=false ls-files --cached --others --exclude-standard -- $EXTENSION_KINDS 2>/dev/null
   fi | { grep -E "^($kinds_re)/[^/]+/" || true; } | cut -d/ -f1-2 | sort -u

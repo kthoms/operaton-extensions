@@ -5,8 +5,11 @@
 #   gomod and cargo for the clients and their examples; GitHub Actions.
 # - compatibility/*: patch updates of the pinned Operaton version only, so each folder always
 #   names the newest patch of its minor (new minors come from compatibility-new-minor.yml).
-# - release/** branches: one entry per branch, minor and patch updates (no major), appended by the release
-#   workflow between the markers at the end of this file. Do not edit that block by hand.
+# - release (the single branch carrying the patch releases of every released extension): Maven,
+#   npm, pip, gomod and cargo for the same folders as develop, minor and patch updates only (no
+#   major); compatibility/* patches only, as on develop. No GitHub Actions entry: `.github/` on
+#   release is replaced from the tag at every minor release. Static entries: nothing is added per
+#   release. Only the Maven updates are auto-merged there (auto-merge.config.yml).
 #
 # Labels: auto-merge.yml relies on "dependencies:<ecosystem>" (see .github/auto-merge.config.yml).
 
@@ -160,13 +163,17 @@ updates:
         patterns:
           - "*"
 
-  # ---------------------------------------------------------------- release branches
-  # One entry per release/<kinds>/<name>/<major>.<minor>.x branch: minor and patch updates of that
-  # extension's folder only. Appended by .github/scripts/dependabot-release-entry.sh.
-  # >>> release branches (managed by release workflow) >>>
+  # ---------------------------------------------------------------- release: Java
+  # The release branch holds every released extension at its latest released minor line (and the
+  # not yet released ones as carried from main): minor and patch updates only, no major.
   - package-ecosystem: "maven"
-    directory: "/connectors/s3"
-    target-branch: "release/connectors/s3/0.1.x"
+    directories:
+      - "/parent"
+      - "/plugins/*"
+      - "/plugins/*/example"
+      - "/connectors/*"
+      - "/connectors/*/example"
+    target-branch: "release"
     schedule:
       interval: "weekly"
     cooldown:
@@ -177,8 +184,110 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # a new Operaton minor is a deliberate change on develop, never on a patch line
+      - dependency-name: "org.operaton.bpm:*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     groups:
-      updates:
+      libraries:
+        group-by: dependency-name
         patterns:
           - "*"
-  # <<< release branches <<<
+
+  # ---------------------------------------------------------------- release: compatibility/*, patches only
+  - package-ecosystem: "maven"
+    directories:
+      - "/compatibility/*"
+    target-branch: "release"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "compatibility"
+    allow:
+      - dependency-name: "org.operaton.bpm:operaton-bom"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  # ---------------------------------------------------------------- release: clients
+  - package-ecosystem: "npm"
+    directories:
+      - "/clients/js"
+      - "/clients/js/example"
+    target-branch: "release"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "dependencies:npm"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      npm:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "pip"
+    directories:
+      - "/clients/python"
+      - "/clients/python/example"
+    target-branch: "release"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "dependencies:pip"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      pip:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "gomod"
+    directories:
+      - "/clients/go"
+      - "/clients/go/example"
+    target-branch: "release"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "dependencies:gomod"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      gomod:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "cargo"
+    directories:
+      - "/clients/rust"
+      - "/clients/rust/example"
+    target-branch: "release"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "dependencies"
+      - "dependencies:cargo"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      cargo:
+        patterns:
+          - "*"

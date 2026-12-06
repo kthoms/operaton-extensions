@@ -14,7 +14,9 @@
 #   dev-version <ext> <version>         development form for the extension's build:
 #                                       maven/npm/cargo 1.4.0-SNAPSHOT, python 1.4.0.dev0, go (none)
 #   tag <ext> <version>                 connectors/kafka/v1.3.0
-#   release-branch <ext> <version>      release/connectors/kafka/1.3.x
+#   line <ext> [<ref>]                  the patch line (major.minor) of <ext> at <ref> (default HEAD):
+#                                       that of the version in its build file; Go: that of its
+#                                       highest tag (empty when untagged)
 #   last-tag <ext> [<major.minor>]      highest tag of the extension (of that minor line); empty if none
 #   needs-release <ext> [<ref>] [<major.minor>]
 #                                       prints true when <ext> at <ref> (default HEAD) differs from its
@@ -22,18 +24,27 @@
 #                                       untagged: true. Release version bumps and CHANGELOG.md are
 #                                       ignored
 #   extensions-to-release [<ref>]       JSON array of the extensions at <ref> that need a release
-#   patch-candidates [<remote>]         JSON array of {extension, branch} for every
-#                                       <remote>/release/<kinds>/<name>/<x>.<y>.x branch (default
-#                                       remote: origin) with changes since the last tag of its line
+#   patch-candidates [<ref>]            JSON array of {extension, branch: "release"} for every
+#                                       extension at <ref> (default origin/release) that has a tag
+#                                       of its line, is in the state the update of `release` left
+#                                       after that tag (see patch_line_state; others are skipped
+#                                       with a warning) and changed since that tag; [] when <ref>
+#                                       does not exist. Untagged extensions are never candidates
+#   check-patch-line <ext> <ref>        prints the last tag of <ext>'s line at <ref>; dies when there
+#                                       is none or <ext> is not in the state the update of `release`
+#                                       left after it (its update failed: re-run that job)
+#   patch-line-state <ext> <ref> <tag>  exit 0 when <ext> at <ref> is in the state the update of
+#                                       `release` leaves after <tag>, 2 (reason on stdout) if not
 #   plan <ext> <branch>                 key=value lines (for $GITHUB_OUTPUT) describing the release of
-#                                       <ext> from the checked-out <branch>: mode (minor|patch), build,
-#                                       version, tag, previous_tag, release_branch,
-#                                       next_branch_version, next_develop_version
+#                                       <ext> from the checked-out <branch> (main: minor, release:
+#                                       patch): mode (minor|patch), build, version, tag, previous_tag,
+#                                       release_branch (always "release"), next_branch_version,
+#                                       next_develop_version
 #   plans <branch> [<ext>...]           JSON array of the plans of <ext>... on <branch>, each with
 #                                       {extension}; fails when any plan fails
 #
 # Go clients have no version file: their release version is computed from the tags (the next
-# minor of the last tag on main, the next patch of the line on a release branch, $GO_INITIAL_VERSION
+# minor of the last tag on main, the next patch of the line on the release branch, $GO_INITIAL_VERSION
 # (default 0.1.0, like the extension template) for the first release).
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -74,7 +85,6 @@ dev_version() {
 }
 
 tag_name() { echo "$1/v$(release_version "$2")"; }
-release_branch() { split_version "$2"; echo "release/$1/$MAJOR.$MINOR.x"; }
 
 last_tag() {
   local ext="$1" line="${2:-}" pattern
@@ -101,7 +111,7 @@ released_version_at() {
 differs_from_tag() {
   local ext="$1" tag="$2" ref="$3" tag_version ref_version ref_released f
   tag_version="${tag##*/v}"
-  ref_version="$(ext_py version-at "$ext" "$ref" 2>/dev/null)" || ref_version=""
+  ref_version="$(ext_py version-at "$ext" "$ref")" || die "$ext: cannot read its version at $ref"
   ref_released="$(released_version_at "$ext" "$ref")"
   while IFS= read -r f; do
     [ -n "$f" ] || continue
@@ -136,7 +146,7 @@ needs_release() {
     tag="$(last_tag "$ext" "$line")"
   else
     # main: compare with the last minor release (x.y.0), the last tag made from main; patch tags
-    # are made on release branches and may contain fixes that reached develop differently
+    # are made on the release branch and may contain fixes that reached develop differently
     tag="$(git tag -l "$ext/v*.0" --sort=-v:refname | grep -E "^$ext/v[0-9]+\.[0-9]+\.0$" | head -1 || true)"
     [ -n "$tag" ] || tag="$(last_tag "$ext")"
   fi
@@ -151,29 +161,109 @@ needs_release() {
   fi
 }
 
+# The patch line (major.minor) of <ext> at <ref>: from the version in its build file; Go clients
+# have none, so the line of their highest tag (empty when untagged).
+line_of() {
+  local ext="$1" ref="${2:-HEAD}" v tag
+  v="$(ext_py version-at "$ext" "$ref")" || die "$ext: cannot read its version at $ref"
+  if [ -z "$v" ]; then
+    git cat-file -e "$ref:$ext/go.mod" 2>/dev/null || die "$ext: no version in its build file at $ref"
+    tag="$(last_tag "$ext")"
+    [ -n "$tag" ] || return 0
+    v="${tag##*/v}"
+  fi
+  split_version "$v"
+  echo "$MAJOR.$MINOR"
+}
+
 extensions_to_release() {
-  local ref="${1:-HEAD}" ext out=""
-  for ext in $(list_extensions "$ref"); do
+  local ref="${1:-HEAD}" ext exts out=""
+  exts="$(list_extensions "$ref")" || die "cannot list the extensions at $ref"
+  for ext in $exts; do
     if [ "$(needs_release "$ext" "$ref")" = true ]; then out="$out $ext"; fi
   done
   # shellcheck disable=SC2086
   json_array $out
 }
 
+# Whether <ext> at <ref> (the release branch) is in the state the update of `release` leaves after
+# the release of <tag> (release-branch.sh: `sync` after a minor release, `bump` after a patch
+# release). A release whose update of `release` failed or has not run leaves the extension as it
+# was before (for example carried from main at the pre-release version), and a patch "of <tag>"
+# built from that state would release other code than the tag's line. The check:
+#   maven, npm, cargo, python: the build file holds the next patch development version of <tag>
+#     (connectors/s3/v0.1.0 -> 0.1.1-SNAPSHOT, python 0.1.1.dev0);
+#   go (no version file): its CHANGELOG.md is the one of <tag> (sync takes the folder from the
+#     tag, bump takes the changelog from it, and every release commit adds a section to it).
+# Exit 0 when it is, 2 with the reason on stdout when it is not; dies when it cannot tell.
+patch_line_state() { # <ext> <ref> <tag>
+  # runs in a command substitution, where errexit does not apply: every failure is handled here
+  local ext="$1" ref="$2" tag="$3" have have_release want tag_log ref_log
+  have="$(ext_py version-at "$ext" "$ref")" || die "$ext: cannot read its version at $ref"
+  if [ -z "$have" ]; then
+    git cat-file -e "$ref:$ext/go.mod" 2>/dev/null || die "$ext: no version in its build file at $ref"
+    tag_log="$(git rev-parse -q --verify "$tag:$ext/CHANGELOG.md")" ||
+      { echo "$tag has no $ext/CHANGELOG.md to compare with"; return 2; }
+    ref_log="$(git rev-parse -q --verify "$ref:$ext/CHANGELOG.md")" ||
+      { echo "it has no CHANGELOG.md at $ref (that of $tag expected)"; return 2; }
+    [ "$tag_log" = "$ref_log" ] || { echo "its CHANGELOG.md at $ref is not the one of $tag"; return 2; }
+    return 0
+  fi
+  want="$(next_patch "${tag##*/v}")" || die "$ext: cannot compute the next patch of $tag"
+  have_release="$(release_version "$have")" || die "$ext: '$have' at $ref is not a SemVer version"
+  if [ "$have_release" != "$want" ] || [ "$have" = "$want" ]; then
+    echo "it holds $have at $ref, not the development version of $want (the next patch after $tag)"
+    return 2
+  fi
+}
+
+# Dies unless <ext> at <ref> has a tag of its line and is in the state the update of `release`
+# leaves after that tag (patch_line_state). Prints the tag.
+check_patch_line() { # <ext> <ref>
+  local ext="$1" ref="$2" line tag reason status
+  line="$(line_of "$ext" "$ref")" || die "$ext: cannot read its line on $ref"
+  [ -n "$line" ] || die "$ext: never released, nothing to patch on $ref (release it from main first)"
+  tag="$(last_tag "$ext" "$line")"
+  [ -n "$tag" ] || die "$ext: no tag of its line $line.x, nothing to patch on $ref (release it from main first)"
+  reason="$(patch_line_state "$ext" "$ref" "$tag")" && status=0 || status=$?
+  case "$status" in
+    0) echo "$tag" ;;
+    2) die "$ext: $reason. The update of $RELEASE_BRANCH_NAME after the release of $tag failed or has not run: re-run the failed job 'Update release' of that Release run (Re-run failed jobs), then patch" ;;
+    *) die "$ext: cannot check its state on $ref" ;;
+  esac
+}
+
+# Every extension on the release branch (<ref>, default origin/release) that has a tag of its line,
+# is in the state the update of `release` left after that tag (patch_line_state) and changed since:
+# the extensions a patch release from the release branch releases. An extension with a tag of its
+# line in any other state is skipped with a warning (its release's update of `release` failed).
 patch_candidates() {
-  local remote="${1:-origin}" ref branch rest ext line entries=""
-  for ref in $(git for-each-ref --format='%(refname:short)' "refs/remotes/$remote/release/"); do
-    branch="${ref#"$remote"/}"
-    rest="${branch#release/}"
-    line="${rest##*/}"
-    ext="${rest%/*}"
-    if ! [[ "$line" =~ ^[0-9]+\.[0-9]+\.x$ ]] || ! [[ "$ext" =~ ^(plugins|connectors|clients)/[^/]+$ ]]; then
-      warn "ignoring $branch: not release/<kinds>/<name>/<major>.<minor>.x"
+  local ref="${1:-origin/$RELEASE_BRANCH_NAME}" ext exts line tag reason status entries=""
+  if ! git rev-parse -q --verify "$ref^{commit}" >/dev/null; then
+    warn "$ref does not exist: no patch candidates"
+    echo '[]'
+    return
+  fi
+  exts="$(list_extensions "$ref")" || die "cannot list the extensions at $ref"
+  for ext in $exts; do
+    git cat-file -e "$ref:$ext/extension.yml" 2>/dev/null || continue
+    [ -n "$(last_tag "$ext")" ] || continue # never released: carried on the branch, never patched
+    line="$(line_of "$ext" "$ref")" || die "$ext: cannot read its line on $ref"
+    tag="$(last_tag "$ext" "$line")"
+    if [ -z "$tag" ]; then
+      warn "ignoring $ext on $ref: it has no tag of its line $line.x"
       continue
     fi
-    line="${line%.x}"
+    reason="$(patch_line_state "$ext" "$ref" "$tag")" && status=0 || status=$?
+    case "$status" in
+      0) ;;
+      2)
+        warn "skipping $ext on $ref: $reason. The update of $RELEASE_BRANCH_NAME after the release of $tag failed or has not run: re-run the failed job 'Update release' of that Release run"
+        continue ;;
+      *) die "$ext: cannot check its state on $ref" ;;
+    esac
     if [ "$(needs_release "$ext" "$ref" "$line")" = true ]; then
-      entries="$entries$(jq -cn --arg extension "$ext" --arg branch "$branch" '{extension: $extension, branch: $branch}')
+      entries="$entries$(jq -cn --arg extension "$ext" --arg branch "$RELEASE_BRANCH_NAME" '{extension: $extension, branch: $branch}')
 "
     fi
   done
@@ -185,15 +275,17 @@ plan() {
   [ -f "$ext/extension.yml" ] || die "$ext: extension.yml not found"
   build="$(manifest_get "$ext" buildSystem)" || die "$ext: extension.yml has no 'buildSystem'"
   case "$branch" in
-    release/*)
+    main) mode=minor ;;
+    "$RELEASE_BRANCH_NAME")
       mode='patch'
-      line="${branch##*/}"
-      { [ "release/$ext/$line" = "$branch" ] && [[ "$line" =~ ^[0-9]+\.[0-9]+\.x$ ]]; } ||
-        die "branch '$branch' is not the release branch of $ext (release/$ext/<major>.<minor>.x)"
-      line="${line%.x}" ;;
-    *) mode=minor ;;
+      line="$(line_of "$ext" HEAD)" || die "$ext: cannot read its line on $branch"
+      [ -n "$line" ] || die "$ext: never released, nothing to patch on $branch (release it from main first)"
+      check_patch_line "$ext" HEAD >/dev/null ;;
+    *) die "releases are planned only for main or $RELEASE_BRANCH_NAME, not '$branch'" ;;
   esac
   prev="$(last_tag "$ext" "$line")"
+  [ "$mode" = minor ] || [ -n "$prev" ] ||
+    die "$ext: no tag of its line $line.x, nothing to patch on $branch (release it from main first)"
   if [ "$build" = go ]; then
     if [ "$mode" = patch ]; then
       [ -n "$prev" ] || die "$ext: no tag for $line.x, cannot compute the next patch"
@@ -215,7 +307,7 @@ plan() {
   if git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null; then
     die "$ext: tag $tag already exists; set the next version on $branch first"
   fi
-  if [ "$mode" = patch ]; then rbranch="$branch"; else rbranch="$(release_branch "$ext" "$version")"; fi
+  rbranch="$RELEASE_BRANCH_NAME"
   next_branch="$(dev_version "$ext" "$(next_patch "$version")")"
   [ "$mode" = patch ] || next_develop="$(dev_version "$ext" "$(next_minor "$version")")"
   echo "mode=$mode"
@@ -256,11 +348,13 @@ case "$CMD:$#" in
   next-minor:1) next_minor "$1" ;;
   dev-version:2) dev_version "$1" "$2" ;;
   tag:2) tag_name "$1" "$2" ;;
-  release-branch:2) release_branch "$1" "$2" ;;
+  line:1 | line:2) line_of "$@" ;;
   last-tag:1 | last-tag:2) last_tag "$@" ;;
   needs-release:1 | needs-release:2 | needs-release:3) needs_release "$@" ;;
   extensions-to-release:0 | extensions-to-release:1) extensions_to_release "$@" ;;
   patch-candidates:0 | patch-candidates:1) patch_candidates "$@" ;;
+  check-patch-line:2) check_patch_line "$1" "$2" ;;
+  patch-line-state:3) patch_line_state "$1" "$2" "$3" ;;
   plan:2) plan "$1" "$2" ;;
   plans:*) [ $# -ge 1 ] || die "usage: $0 plans <branch> [<ext>...]"; plans "$@" ;;
   *) die "unknown command or wrong number of arguments: $CMD $*" ;;

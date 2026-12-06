@@ -112,7 +112,7 @@ Source: CLAUDE.md "Project Rules" (layout, lifecycle, compatibility, sources, au
 2. **Self-contained module** — does the extension depend on nothing in the repository but the parent POM (clients: on nothing at all), and follow the module layout in `docs/conventions/`? A shared helper module or cross-extension dependency → CRITICAL.
 3. **Documentation and example** — does the plan include the module's docs (when to use, how to install, how to use) and a near-real-world example that builds in CI, plus the catalog entry? Missing → CRITICAL.
 4. **Provenance** — when the plan adopts code from Camunda 7 community extensions, CIB seven, n8n or another project: is the source license named and compatible, and is attribution (file headers, NOTICE) a plan step? Missing → CRITICAL; an incompatible license → BLOCK (re-implement from scratch instead).
-5. **Release scope** — does the plan avoid bumping released versions of other extensions and touching release branches? A change that forces every extension to release (parent POM) is called out → WARNING.
+5. **Release scope** — does the plan avoid bumping released versions of other extensions and touching the release branch? A change that forces every extension to release (parent POM) is called out → WARNING.
 
 ```
 EXTENSION COMPLETENESS:
