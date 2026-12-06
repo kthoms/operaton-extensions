@@ -33,7 +33,7 @@ Spring Boot (registers the plugin and the endpoint):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.a2a</groupId>
   <artifactId>a2a-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <!-- Connect runs the connector (not needed for the delegate) -->
 <dependency>

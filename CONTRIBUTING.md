@@ -6,7 +6,7 @@ for a new extension follow [contributing-an-extension.md](docs/conventions/contr
 ## Workflow
 
 - Branch from `develop` as `feature/<topic>`; open the pull request against `develop`.
-  Never push to `develop`, `main` or `release/**`.
+  Never push to `develop`, `main` or `release`.
 - Use [Conventional Commits](https://www.conventionalcommits.org) for commits and the PR title,
   with the extension as scope: `feat(connector-kafka): add SASL support`.
 - For Java extensions run `./mvnw spotless:apply` and `./mvnw -B verify`; for clients use the language's

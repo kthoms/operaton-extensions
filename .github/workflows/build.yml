@@ -1,5 +1,8 @@
 # CI for pull requests and pushes. Builds only the extensions that changed (all of them when a
-# shared build input changed) and verifies each against every Operaton minor it declares.
+# shared build input changed; none for a change of documentation or metadata only, which the
+# structure check of every extension covers) and verifies each against the Operaton minors it
+# declares: the newest one (and those a change adds or re-pins) on pull requests into develop;
+# every one on pull requests into main and release branches, on every push and on manual runs.
 # See docs/conventions/repository-design.md#ci-buildyml and .github/workflows/README.md.
 name: Build
 
@@ -8,19 +11,22 @@ on:
     branches:
       - develop
       - main
-      - 'release/**'
+      - release
   push:
     branches:
       - develop
       - main
-      - 'release/**'
+      - release
   workflow_dispatch: # builds every extension
 
 permissions: {}
 
+# A newer commit of a pull request cancels its older run. Pushes are never cancelled or queued away:
+# each push builds the changes since the commit before it, and a push to develop or a release
+# branch is the only run that builds every declared Operaton minor of them.
 concurrency:
-  group: "${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}"
-  cancel-in-progress: true
+  group: "${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   changes:
@@ -44,10 +50,26 @@ jobs:
           python3 tools/generate-catalog.py --check
           python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 
+      # every extension, on every run: a few seconds, and the check that covers changes of
+      # documentation and metadata, which select no build
+      - name: The structure of every extension
+        run: |
+          . .github/scripts/lib.sh
+          failed=0
+          extensions="$(list_extensions HEAD)"
+          [ -n "$extensions" ] || { echo "::error::no extension found"; exit 1; }
+          while IFS= read -r ext; do
+            echo "::group::$ext"
+            .github/scripts/check-structure.sh "$ext" || failed=1
+            echo "::endgroup::"
+          done <<< "$extensions"
+          exit "$failed"
+
       - name: Compute the build matrices
         id: changes
         env:
           EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
@@ -56,8 +78,21 @@ jobs:
             push) BASE="$PUSH_BEFORE" ;;
             *) BASE="" ;; # workflow_dispatch: everything
           esac
+          # Pull requests into develop: the newest declared minor (plus the minors a pull request adds or
+          # whose pin it moves); the push to develop then builds every minor. Everything else (pull
+          # requests into main and release branches, the gates before a release; every push; manual
+          # runs): every declared minor.
+          SCOPE=""
+          case "$EVENT_NAME:$PR_BASE_REF" in
+            pull_request:develop) SCOPE=--newest-only ;;
+          esac
           EXTENSIONS="$(.github/scripts/changed-extensions.sh "$BASE" HEAD)"
-          COMPAT="$(.github/scripts/compat-matrix.sh "$EXTENSIONS")"
+          if [ -n "$SCOPE" ] && [ -n "$BASE" ]; then
+            # a pull request that adds a minor to an extension's compatibility verifies that minor too
+            COMPAT="$(.github/scripts/compat-matrix.sh --newest-only --since "$BASE" "$EXTENSIONS")"
+          else
+            COMPAT="$(.github/scripts/compat-matrix.sh $SCOPE "$EXTENSIONS")"
+          fi
           FULL="$(.github/scripts/extension-matrix.sh "$EXTENSIONS")"
           {
             echo "extensions=$EXTENSIONS"
@@ -113,7 +148,11 @@ jobs:
           # Maven Central rate-limits the runners (HTTP 429): the later attempts use Google's mirror of it
           for attempt in 1 2 3 4 5; do
             if [ "$attempt" -ge 3 ]; then export MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2; fi
-            ./mvnw -B -q -v && exit 0
+            if ./mvnw -B -q -v; then
+              # the wrapper keeps the distribution under a hash of its URL: later steps use the same one
+              if [ -n "${MVNW_REPOURL:-}" ]; then echo "MVNW_REPOURL=$MVNW_REPOURL" >> "$GITHUB_ENV"; fi
+              exit 0
+            fi
             echo "Maven download failed (attempt $attempt), retrying"; sleep $((attempt * 10))
           done
           exit 1
@@ -178,9 +217,6 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check the structure
-        run: .github/scripts/check-structure.sh "$EXT"
-
       - name: Set up JDK 21
         if: matrix.build == 'maven'
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -194,7 +230,11 @@ jobs:
           # Maven Central rate-limits the runners (HTTP 429): the later attempts use Google's mirror of it
           for attempt in 1 2 3 4 5; do
             if [ "$attempt" -ge 3 ]; then export MVNW_REPOURL=https://maven-central.storage-download.googleapis.com/maven2; fi
-            ./mvnw -B -q -v && exit 0
+            if ./mvnw -B -q -v; then
+              # the wrapper keeps the distribution under a hash of its URL: later steps use the same one
+              if [ -n "${MVNW_REPOURL:-}" ]; then echo "MVNW_REPOURL=$MVNW_REPOURL" >> "$GITHUB_ENV"; fi
+              exit 0
+            fi
             echo "Maven download failed (attempt $attempt), retrying"; sleep $((attempt * 10))
           done
           exit 1

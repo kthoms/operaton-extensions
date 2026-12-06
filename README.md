@@ -49,7 +49,7 @@ yet shows its status, "Incubating".
 <!-- catalog:connectors:begin -->
 | Extension | What it does | Operaton | Status |
 |---|---|---|---|
-| [Agent2Agent (A2A)](connectors/a2a/README.md) | Calls remote agents over the Agent2Agent (A2A) protocol from BPMN service tasks and exposes selected processes as A2A agents. | 2.0, 2.1, 2.2 | Incubating |
+| [Agent2Agent (A2A)](connectors/a2a/README.md) | Calls remote agents over the Agent2Agent (A2A) protocol from BPMN service tasks and exposes selected processes as A2A agents. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [AI LLM connector](connectors/ai-llm/README.md) | Calls large language models from BPMN processes - prompts, schema-validated structured extraction and a bounded tool-calling agent, built on LangChain4j. | 2.0, 2.1, 2.2 | Incubating |
 | [AMQP connector](connectors/amqp/README.md) | Publish to and consume from RabbitMQ (AMQP 0-9-1) in Operaton processes: publish with confirms after the engine transaction commits, start processes and correlate messages from queues with acknowledgement only after the engine call succeeded. | 2.0, 2.1, 2.2 | Incubating |
 | [Apache Camel connector](connectors/camel/README.md) | Connect Apache Camel to Operaton processes: send process variables to any Camel endpoint from a service task, and start processes, correlate messages, signal and work external tasks from Camel routes with the operaton-bpm component. | 2.0, 2.1, 2.2 | Incubating |
@@ -180,8 +180,8 @@ All four support long polling, typed variables, failures with retries and BPMN e
   change. Dependabot keeps the patch levels current.
 - **Released on its own.** Each extension has its own version, changelog and release: you only
   update what you use, and a fix ships without waiting for the rest.
-- **Maintained.** Release branches get minor and patch dependency updates and a monthly patch release
-  when something changed.
+- **Maintained.** The release branch keeps the latest minor of every released extension on minor and
+  patch dependency updates, with a monthly patch release when something changed.
 - **Documented the same way.** Every extension answers when to use it, how to install it and how to
   use it, and comes with a near-real-world example you can run.
 - **Clean provenance.** Code ported from other projects (Camunda 7 community extensions, CIB seven)

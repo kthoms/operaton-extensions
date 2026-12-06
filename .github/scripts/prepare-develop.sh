@@ -8,13 +8,13 @@
 #   - every released extension's install metadata records its newest released version
 #     (release-metadata.sh --if-newer: extension.yml coordinates, its documentation, the README.md
 #     catalog), for minor and patch releases alike;
-#   - minor releases (<plans-json>): the extension moves to its next minor development version, its
-#     CHANGELOG.md is copied from the release tag and the Dependabot entry for its new release branch
-#     is appended.
+#   - minor releases (<plans-json>): the extension moves to its next minor development version and
+#     its CHANGELOG.md is copied from the release tag. (Dependabot covers the single release branch
+#     with static entries in .github/dependabot.yml: nothing to add per release.)
 # Used by release.yml and, with local tags, by the release check on pull requests to main.
 #
 # <plans-json> is the `plans` output of the release detection: one object per extension with
-# extension, tag, version, release_branch and next_develop_version ([] for patch releases).
+# extension, tag, version and next_develop_version ([] for patch releases).
 # <targets-json> is its `targets` output ({extension, branch}); for a patch release the newest tag
 # of the extension is its released version. An extension whose tag does not exist is skipped with
 # a warning. Sets `commit=true` in $GITHUB_OUTPUT when a commit was made. Needs git's user.name and
@@ -33,10 +33,10 @@ record_released() { # <ext> <version>: the install metadata on develop, only for
 }
 
 PREPARED=""
-for row in $(echo "$PLANS" | jq -r '.[] | [.extension, .tag, .version, .release_branch, .next_develop_version] | join("|")'); do
-  IFS='|' read -r EXT TAG VERSION RELEASE_BRANCH NEXT <<< "$row"
-  if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
-    echo "::warning::$TAG does not exist: $EXT was not released, develop is left unchanged for it"
+for row in $(echo "$PLANS" | jq -r '.[] | [.extension, .tag, .version, .next_develop_version] | join("|")'); do
+  IFS='|' read -r EXT TAG VERSION NEXT <<< "$row"
+  if ! release_finished "$TAG"; then
+    echo "::warning::$TAG has no finished release (no tag, or no GitHub release): $EXT was not released, develop is left unchanged for it"
     continue
   fi
   if [ ! -f "$EXT/extension.yml" ]; then
@@ -56,9 +56,8 @@ for row in $(echo "$PLANS" | jq -r '.[] | [.extension, .tag, .version, .release_
   if git cat-file -e "$TAG:$EXT/CHANGELOG.md" 2>/dev/null; then
     git checkout -q "$TAG" -- "$EXT/CHANGELOG.md"
   fi
-  .github/scripts/dependabot-release-entry.sh "$EXT" "$RELEASE_BRANCH"
   record_released "$EXT" "$VERSION"
-  git add -u -- "$EXT" .github/dependabot.yml
+  git add -u -- "$EXT"
   [ ! -f "$EXT/CHANGELOG.md" ] || git add -- "$EXT/CHANGELOG.md"
   PREPARED="$PREPARED $EXT@$VERSION"
 done

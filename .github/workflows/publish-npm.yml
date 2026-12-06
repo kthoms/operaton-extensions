@@ -1,0 +1,201 @@
+# Publishes the npm package of an already released client, with a one-time code typed at dispatch.
+# See docs/conventions/repository-design.md#npm-packages-publish-npmyml and .github/workflows/README.md.
+#
+# Why this is a workflow of its own: an npm account with two-factor authentication requires a
+# one-time code for every publish unless the token bypasses it. A code lives about 30 seconds, so
+# it cannot be typed when release.yml starts (the build, the tests and the tag come first). The
+# release (release.yml) builds, tests, tags and creates the GitHub release; once it has finished,
+# run this workflow with its run id and a fresh code from the authenticator to put the package on npm.
+#
+# Why it builds nothing: the package the release run built, tested and tagged is downloaded from that
+# run's artifact and published as it is. Nothing from the repository (no dependency install script, no
+# build script) runs in this job, which is the only job that sees NPM_TOKEN and the code, and the time
+# between the dispatch and the publish is a few seconds.
+#
+# Run it from (the "Use workflow from" branch): main or the release branch `release` (the
+# environment `release` admits only these).
+#
+# A dry run needs no code: it runs every check, downloads the package and runs `npm publish --dry-run`.
+name: Publish npm
+
+on:
+  workflow_dispatch:
+    inputs:
+      extension:
+        description: 'npm client to publish, e.g. clients/js'
+        type: string
+        required: true
+        default: 'clients/js'
+      version:
+        description: 'Released version, e.g. 1.0.0 (the tag <extension>/v<version> and its GitHub release must exist)'
+        type: string
+        required: true
+      release_run:
+        description: 'Run id of the Release run that released it (the number in the URL of that run; its artifact is kept 30 days)'
+        type: string
+        required: true
+      otp:
+        description: 'One-time code from the authenticator app of the npm account (not needed for a dry run); type it right before starting the run'
+        type: string
+        required: false
+        default: ''
+      dry_run:
+        description: 'Dry run: check everything and run npm publish --dry-run, publish nothing'
+        type: boolean
+        required: true
+        default: true
+
+permissions: {}
+
+# One publish per package version at a time; a dry run never displaces a real one.
+concurrency:
+  group: "publish-npm-${{ inputs.extension }}-${{ inputs.version }}${{ inputs.dry_run && format('-dry-run-{0}', github.run_id) || '' }}"
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: "Publish ${{ inputs.extension }} ${{ inputs.version }} to npm"
+    runs-on: ubuntu-latest
+    environment: release # holds NPM_TOKEN; deployable from main and the release branch only
+    permissions:
+      contents: read # the GitHub release of the tag
+      actions: read # the release run and its artifact
+      id-token: write # npm provenance
+    env:
+      EXT: ${{ inputs.extension }}
+      VERSION: ${{ inputs.version }}
+      RELEASE_RUN: ${{ inputs.release_run }}
+      DRY_RUN: ${{ inputs.dry_run }}
+      REF_NAME: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the inputs
+        id: check
+        env:
+          OTP: ${{ inputs.otp }}
+        run: |
+          # [[ =~ ]] matches the whole value (a grep matches per line); the values are not echoed back
+          [[ "$EXT" =~ ^clients/[a-z0-9]+(-[a-z0-9]+)*$ ]] ||
+            { echo "::error::the extension input is not a client path (clients/<name>)"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+            { echo "::error::the version input is not a release version (x.y.z)"; exit 1; }
+          [[ "$RELEASE_RUN" =~ ^[0-9]+$ ]] ||
+            { echo "::error::the release_run input is not a run id (digits only)"; exit 1; }
+          [[ "$REF_NAME" == main || "$REF_NAME" == release ]] ||
+            { echo "::error::run this workflow from main or release, not from '$REF_NAME'"; exit 1; }
+          if [ "$DRY_RUN" != true ]; then
+            [[ "$OTP" =~ ^[0-9]{6,8}$ ]] ||
+              { echo "::error::a real publish needs the one-time code of the npm account (6 to 8 digits)"; exit 1; }
+          elif [ -n "$OTP" ]; then
+            echo "::warning::a one-time code was entered but dry_run is true: nothing is published and the code is ignored"
+          fi
+          echo "tag=$EXT/v$VERSION" >> "$GITHUB_OUTPUT"
+          echo "artifact=release-$(echo "$EXT" | tr '/' '-')" >> "$GITHUB_OUTPUT"
+
+      - name: Check the release
+        env:
+          TAG: ${{ steps.check.outputs.tag }}
+          NPM_TOKEN_PRESENT: ${{ secrets.NPM_TOKEN != '' }} # a flag only: the value reaches the Publish step alone
+        run: |
+          # the token the real publish needs: a dry run proves the environment hands it out
+          [ "$NPM_TOKEN_PRESENT" = true ] ||
+            { echo "::error::the secret NPM_TOKEN is not available to the environment 'release' (move it from the repository secrets to that environment)"; exit 1; }
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null ||
+            { echo "::error::no GitHub release for the tag $TAG: the release has not finished (or was a dry run)"; exit 1; }
+          RUN="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN" \
+            --jq '[.path, .status, .event, .head_repository.full_name, .head_branch, .head_sha, .run_started_at, .updated_at] | @tsv')" ||
+            { echo "::error::run $RELEASE_RUN of this repository could not be read"; exit 1; }
+          IFS=$'\t' read -r RUN_PATH RUN_STATUS RUN_EVENT RUN_REPO RUN_BRANCH RUN_SHA RUN_STARTED RUN_UPDATED <<< "$RUN"
+          case "$RUN_PATH" in
+            .github/workflows/release.yml | .github/workflows/release.yml@*) ;;
+            *) echo "::error::run $RELEASE_RUN is not a run of the Release workflow"; exit 1 ;;
+          esac
+          [ "$RUN_STATUS" = completed ] ||
+            { echo "::error::run $RELEASE_RUN has not completed (status: $RUN_STATUS)"; exit 1; }
+          # releases are dispatched (by hand, or by the monthly schedule, whose run only dispatches
+          # "Patch Release All" on main: release.yml job `schedule`)
+          [ "$RUN_EVENT" = workflow_dispatch ] ||
+            { echo "::error::run $RELEASE_RUN was started by '$RUN_EVENT', not by a dispatch of the Release workflow"; exit 1; }
+          [ "$RUN_REPO" = "$GITHUB_REPOSITORY" ] ||
+            { echo "::error::run $RELEASE_RUN ran from another repository ($RUN_REPO)"; exit 1; }
+          [[ "$RUN_BRANCH" == main || "$RUN_BRANCH" == release ]] ||
+            { echo "::error::run $RELEASE_RUN ran on '$RUN_BRANCH', not on main or release"; exit 1; }
+          TAG_OBJECT="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.type + " " + .object.sha')" ||
+            { echo "::error::the tag $TAG could not be read"; exit 1; }
+          read -r OBJECT_TYPE OBJECT_SHA <<< "$TAG_OBJECT"
+          if [ "$OBJECT_TYPE" = tag ]; then # an annotated tag: its commit
+            OBJECT_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$OBJECT_SHA" --jq '.object.sha')" ||
+              { echo "::error::the annotated tag $TAG could not be read"; exit 1; }
+          fi
+          TAG_COMMIT="$(gh api "repos/$GITHUB_REPOSITORY/commits/$OBJECT_SHA" --jq '[.parents[0].sha, .commit.committer.date] | @tsv')" ||
+            { echo "::error::the commit of the tag $TAG could not be read"; exit 1; }
+          IFS=$'\t' read -r TAG_PARENT TAG_DATE <<< "$TAG_COMMIT"
+          # The run that released the tag made the release commit on top of the commit it released from.
+          # A run on main or on release released from its own head commit: the tag's commit has it as its
+          # parent. A patch release can sit elsewhere: a "Patch Release All" run starts on main but
+          # releases from release, and release may move (a merged pull request, another run's update)
+          # between the dispatch and the job's checkout of release. Then the run must hold the
+          # successful release jobs of this extension and release, the tag's parent must be on release,
+          # and the release commit must have been made while the run ran. Either way an unrelated run, a
+          # dry run of another commit, a run of another extension or a later run does not match.
+          if [ "$TAG_PARENT" != "$RUN_SHA" ]; then
+            [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[1-9][0-9]*$ ]] ||
+              { echo "::error::run $RELEASE_RUN did not release $TAG (the release commit is not on top of the run's commit $RUN_SHA)"; exit 1; }
+            LINE_BRANCH=release
+            # both jobs of the reusable workflow for this extension and branch: `Release <ext>` built the
+            # package and tagged it; `Released <ext>` runs only for a real release, so a dry run of the
+            # same branch (which also uploads a package) never matches
+            export JOB="Release ($EXT, $LINE_BRANCH) / Release $EXT" # read by the jq filter as env.JOB
+            export RELEASED_JOB="Release ($EXT, $LINE_BRANCH) / Released $EXT" # env.RELEASED_JOB
+            JOBS_OK="$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$RELEASE_RUN/jobs?per_page=100" \
+              --jq '.jobs[] | select((.name == env.JOB or .name == env.RELEASED_JOB) and .conclusion == "success") | .name')" ||
+              { echo "::error::the jobs of run $RELEASE_RUN could not be read"; exit 1; }
+            if ! grep -qxF "$JOB" <<< "$JOBS_OK" || ! grep -qxF "$RELEASED_JOB" <<< "$JOBS_OK"; then
+              echo "::error::run $RELEASE_RUN did not release $TAG (it needs the successful jobs '$JOB' and '$RELEASED_JOB'; a dry run has no 'Released' job, and the release commit is not on top of the run's commit either)"
+              exit 1
+            fi
+            ON_BRANCH="$(gh api "repos/$GITHUB_REPOSITORY/compare/$TAG_PARENT...$LINE_BRANCH" --jq '.status')" ||
+              { echo "::error::$LINE_BRANCH could not be compared with the parent of the tag $TAG"; exit 1; }
+            [[ "$ON_BRANCH" == ahead || "$ON_BRANCH" == identical ]] ||
+              { echo "::error::the release commit of $TAG is not on top of $LINE_BRANCH (compare status: $ON_BRANCH)"; exit 1; }
+            # ISO 8601 UTC timestamps (YYYY-MM-DDTHH:MM:SSZ) compare correctly as strings
+            [[ ! "$TAG_DATE" < "$RUN_STARTED" && ! "$TAG_DATE" > "$RUN_UPDATED" ]] ||
+              { echo "::error::the release commit of $TAG ($TAG_DATE) was not made while run $RELEASE_RUN ran ($RUN_STARTED to $RUN_UPDATED)"; exit 1; }
+          fi
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+          package-manager-cache: false
+
+      - name: Download the package of the release run
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ steps.check.outputs.artifact }}
+          run-id: ${{ inputs.release_run }}
+          github-token: ${{ github.token }}
+          path: release
+
+      - name: Check the package
+        run: |
+          set -- ./release/*.tgz # './': npm reads 'release/x.tgz' as the GitHub shorthand owner/repo
+          [ -f "$1" ] && [ "$#" -eq 1 ] || { echo "::error::the release artifact must hold exactly one npm package (*.tgz)"; exit 1; }
+          PACKAGE_VERSION="$(tar -xzOf "$1" package/package.json | jq -r .version)" ||
+            { echo "::error::the package.json inside the package could not be read"; exit 1; }
+          [ "$PACKAGE_VERSION" = "$VERSION" ] ||
+            { echo "::error::the package of run $RELEASE_RUN has version $PACKAGE_VERSION, not $VERSION"; exit 1; }
+
+      - name: Publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_OTP: ${{ inputs.otp }}
+        run: |
+          set -- ./release/*.tgz
+          if [ "$DRY_RUN" = true ]; then
+            unset NPM_CONFIG_OTP
+            npm publish "$1" --access public --ignore-scripts --dry-run
+          else
+            npm publish "$1" --access public --ignore-scripts --provenance
+          fi

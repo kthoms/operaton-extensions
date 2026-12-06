@@ -111,7 +111,7 @@ PROTECTED_FILES      — files whose change needs explicit human approval before
                        folder), `.claude/hooks/**` and the list file itself. The globs follow the guard's spelling: paths from the repository's top,
                        `**/` spans folders, `*` and `?` do not cross `/`. The list file missing or unreadable → STOP,
                        never "none configured"
-PROTECTED_BRANCHES   — ERE of branches this skill must never ship FROM (worked default ^(main|master|develop|release/))
+PROTECTED_BRANCHES   — ERE of branches this skill must never ship FROM (worked default ^(main|master|develop|release$|release/))
 BASE_HEALTH_CMD      — optional: a command that fails when the base branch's deploy/CI is red (Step 0)
 REMOTE_TEST_DISPATCH — optional: how a suite-sized run goes somewhere other than this machine (shared with review-code)
 DOCS_STEP            — checkpoint | default | none. checkpoint: your checkpoint skill's docs prompt; default: the worked
@@ -166,7 +166,7 @@ UNIT_TESTS_IN_REVIEW=none
 # follow-up: conditional checks. Candidates: .github/workflows/** -> zizmor .github/workflows ; **/pom.xml -> ./mvnw -B -q validate.
 CONDITIONAL_CHECKS=
 PROTECTED_FILES=see .claude/protected-files.txt
-PROTECTED_BRANCHES=^(main|master|develop|release/)
+PROTECTED_BRANCHES=^(main|master|develop|release$|release/)
 BASE_HEALTH_CMD=
 REMOTE_TEST_DISPATCH=
 DOCS_STEP=checkpoint
