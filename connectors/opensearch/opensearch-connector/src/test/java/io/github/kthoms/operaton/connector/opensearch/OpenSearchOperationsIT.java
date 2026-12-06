@@ -1,0 +1,859 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.opensearch;
+
+import static io.github.kthoms.operaton.connector.opensearch.OpenSearchSupport.count;
+import static io.github.kthoms.operaton.connector.opensearch.OpenSearchSupport.in;
+import static io.github.kthoms.operaton.connector.opensearch.OpenSearchSupport.source;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
+import org.operaton.spin.json.SpinJsonNode;
+
+/** Every operation against a real OpenSearch: the request that is sent and the answer that is mapped. */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class OpenSearchOperationsIT {
+
+    OpenSearchClientRegistry registry;
+    OpenSearchOperations operations;
+    String index;
+
+    @BeforeAll
+    void connect() {
+        OpenSearchConnectionProperties properties = OpenSearchSupport.properties();
+        properties.setMaxSize(50);
+        OpenSearchConnectionProperties lazy = OpenSearchSupport.properties();
+        lazy.setRefresh("false");
+        registry = new OpenSearchClientRegistry(Map.of("default", properties, "lazy", lazy));
+        operations = new OpenSearchOperations(registry);
+    }
+
+    @AfterAll
+    void close() {
+        registry.close();
+    }
+
+    @BeforeEach
+    void freshIndex() {
+        index = OpenSearchSupport.uniqueIndex();
+    }
+
+    static com.fasterxml.jackson.databind.JsonNode json(String text) {
+        try {
+            return OpenSearchSupport.JSON.readTree(text);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    Map<String, Object> run(OpenSearchOperation operation, Object... inputs) {
+        return operations.execute(operation, in(inputs));
+    }
+
+    Map<String, Object> run(OpenSearchOperation operation, Map<String, Object> inputs) {
+        return operations.execute(operation, inputs);
+    }
+
+    void seed(String... idsAndNames) {
+        for (int i = 0; i < idsAndNames.length; i += 2) {
+            run(
+                    OpenSearchOperation.INDEX,
+                    "index",
+                    index,
+                    "id",
+                    idsAndNames[i],
+                    "document",
+                    Map.of("name", idsAndNames[i + 1], "rank", i / 2, "tags", List.of("t" + (i / 2 % 2))));
+        }
+    }
+
+    // ------------------------------------------------------------------ index
+
+    @Test
+    void indexWithAnIdCreatesThenReplaces() {
+        Map<String, Object> first =
+                run(OpenSearchOperation.INDEX, "index", index, "id", "o-1", "document", Map.of("status", "NEW"));
+        assertThat(first)
+                .containsEntry("id", "o-1")
+                .containsEntry("index", index)
+                .containsEntry("result", "created")
+                .containsEntry("version", 1L);
+        assertThat(first.get("seqNo")).isInstanceOf(Long.class);
+        assertThat(first.get("primaryTerm")).isInstanceOf(Long.class);
+
+        Map<String, Object> second =
+                run(OpenSearchOperation.INDEX, "index", index, "id", "o-1", "document", "{\"status\": \"SHIPPED\"}");
+        assertThat(second).containsEntry("result", "updated").containsEntry("version", 2L);
+        assertThat(source(index, "o-1").path("status").asText()).isEqualTo("SHIPPED");
+    }
+
+    @Test
+    void indexWithoutAnIdGeneratesOne() {
+        Map<String, Object> a = run(OpenSearchOperation.INDEX, "index", index, "document", Map.of("n", 1));
+        Map<String, Object> b = run(OpenSearchOperation.INDEX, "index", index, "document", Map.of("n", 1));
+
+        assertThat(a.get("id")).isNotNull().isNotEqualTo(b.get("id"));
+        assertThat(a).containsEntry("result", "created");
+        assertThat(count(index)).isEqualTo(2);
+    }
+
+    @Test
+    void createOnlyFailsOnAnExistingDocumentWithStatus409() {
+        run(OpenSearchOperation.INDEX, "index", index, "id", "x", "document", Map.of("v", 1));
+
+        assertThatThrownBy(() -> run(
+                        OpenSearchOperation.INDEX,
+                        "index",
+                        index,
+                        "id",
+                        "x",
+                        "document",
+                        Map.of("v", 2),
+                        "createOnly",
+                        true))
+                .isInstanceOf(OpenSearchConnectorException.class)
+                .hasMessageContaining("version_conflict_engine_exception")
+                .satisfies(e -> assertThat(((OpenSearchConnectorException) e).getStatus())
+                        .isEqualTo(409));
+        assertThat(source(index, "x").path("v").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void idsWithSpecialCharactersAreEncoded() {
+        run(OpenSearchOperation.INDEX, "index", index, "id", "a/b c?d", "document", Map.of("v", 1));
+
+        assertThat(run(OpenSearchOperation.GET, "index", index, "id", "a/b c?d"))
+                .containsEntry("found", true);
+        assertThat(source(index, "a/b c?d").path("v").asInt()).isEqualTo(1);
+    }
+
+    @Test
+    void theConnectionDefaultRefreshAppliesAndACallCanOverrideIt() {
+        // 'lazy' refreshes in the background only: a search right after the write misses the document
+        run(OpenSearchOperation.INDEX, "connection", "lazy", "index", index, "id", "1", "document", Map.of("v", 1));
+        Map<String, Object> early = run(OpenSearchOperation.SEARCH, "connection", "lazy", "index", index);
+        // the first refresh of an index can come at any moment within a second; count is only asserted when written
+        // with refresh
+        run(
+                OpenSearchOperation.INDEX,
+                "connection",
+                "lazy",
+                "index",
+                index,
+                "id",
+                "2",
+                "document",
+                Map.of("v", 2),
+                "refresh",
+                "wait_for");
+        Map<String, Object> late = run(OpenSearchOperation.SEARCH, "connection", "lazy", "index", index);
+
+        assertThat((Long) early.get("total")).isLessThanOrEqualTo(1L);
+        assertThat(late).containsEntry("total", 2L);
+    }
+
+    @Test
+    void indexRejectsBadInputs() {
+        assertThatThrownBy(() -> run(OpenSearchOperation.INDEX, "index", index))
+                .hasMessageContaining("Input 'document' is required");
+        assertThatThrownBy(() -> run(OpenSearchOperation.INDEX, "index", index, "document", "[1]"))
+                .hasMessageContaining("'document' must be a JSON object");
+        assertThatThrownBy(
+                        () -> run(OpenSearchOperation.INDEX, "index", index, "document", Map.of(), "createOnly", true))
+                .hasMessageContaining("'createOnly' needs an 'id'");
+        assertThatThrownBy(() -> run(OpenSearchOperation.INDEX, "index", "a,b", "document", Map.of()))
+                .hasMessageContaining("must name one index");
+        assertThatThrownBy(() -> run(OpenSearchOperation.INDEX, "document", Map.of()))
+                .hasMessageContaining("has no default-index");
+        assertThatThrownBy(
+                        () -> run(OpenSearchOperation.INDEX, "index", index, "document", Map.of(), "refresh", "later"))
+                .hasMessageContaining("'refresh' must be");
+        assertThatThrownBy(() -> run(OpenSearchOperation.INDEX, "index", index, "document", Map.of(), "query", "{}"))
+                .hasMessageContaining("Input 'query' is not read by this operation");
+        assertThatThrownBy(() ->
+                        run(OpenSearchOperation.INDEX, "connection", "nope", "index", index, "document", Map.of()))
+                .hasMessageContaining("Unknown OpenSearch connection 'nope'");
+    }
+
+    @Test
+    void aMappingConflictIsReportedWithOpenSearchsReason() {
+        OpenSearchSupport.createIndex(index, "{\"properties\":{\"n\":{\"type\":\"integer\"}}}");
+
+        assertThatThrownBy(
+                        () -> run(OpenSearchOperation.INDEX, "index", index, "document", Map.of("n", "not a number")))
+                .isInstanceOf(OpenSearchConnectorException.class)
+                .hasMessageContaining("opensearch-index:")
+                .hasMessageContaining("HTTP 400")
+                .hasMessageContaining("mapper_parsing_exception");
+    }
+
+    // ------------------------------------------------------------------ get
+
+    @Test
+    void getReturnsTheSourceAndMetadata() {
+        run(
+                OpenSearchOperation.INDEX,
+                "index",
+                index,
+                "id",
+                "1",
+                "document",
+                Map.of("name", "Ada", "address", Map.of("city", "London"), "age", 36));
+
+        Map<String, Object> out = run(OpenSearchOperation.GET, "index", index, "id", "1");
+
+        assertThat(out).containsEntry("found", true).containsEntry("id", "1").containsEntry("version", 1L);
+        assertThat(out.get("result")).isEqualTo(Map.of("name", "Ada", "address", Map.of("city", "London"), "age", 36));
+        assertThat(out.keySet()).containsExactlyInAnyOrderElementsOf(OpenSearchOperation.GET.outputs());
+    }
+
+    @Test
+    void getFiltersTheSource() {
+        run(OpenSearchOperation.INDEX, "index", index, "id", "1", "document", Map.of("a", 1, "b", 2, "c", 3));
+
+        assertThat(run(OpenSearchOperation.GET, "index", index, "id", "1", "sourceIncludes", "a, b")
+                        .get("result"))
+                .isEqualTo(Map.of("a", 1, "b", 2));
+        assertThat(run(OpenSearchOperation.GET, "index", index, "id", "1", "sourceExcludes", List.of("a"))
+                        .get("result"))
+                .isEqualTo(Map.of("b", 2, "c", 3));
+    }
+
+    @Test
+    void aMissingDocumentFailsUnlessAllowed() {
+        run(OpenSearchOperation.INDEX, "index", index, "id", "1", "document", Map.of());
+
+        assertThatThrownBy(() -> run(OpenSearchOperation.GET, "index", index, "id", "nope"))
+                .hasMessageContaining("Document 'nope' not found")
+                .satisfies(e -> assertThat(((OpenSearchConnectorException) e).getStatus())
+                        .isEqualTo(404));
+
+        Map<String, Object> out = run(OpenSearchOperation.GET, "index", index, "id", "nope", "allowMissing", true);
+        assertThat(out)
+                .containsEntry("found", false)
+                .containsEntry("result", null)
+                .containsEntry("version", null);
+        assertThat(out.keySet()).containsExactlyInAnyOrderElementsOf(OpenSearchOperation.GET.outputs());
+    }
+
+    @Test
+    void aMissingIndexAlwaysFailsEvenWithAllowMissing() {
+        assertThatThrownBy(() -> run(OpenSearchOperation.GET, "index", index, "id", "1", "allowMissing", true))
+                .hasMessageContaining("index_not_found_exception");
+    }
+
+    @Test
+    void getCanReturnSpinJson() {
+        run(OpenSearchOperation.INDEX, "index", index, "id", "1", "document", Map.of("name", "Ada"));
+
+        Object result = run(OpenSearchOperation.GET, "index", index, "id", "1", "resultAs", "json")
+                .get("result");
+
+        assertThat(result).isInstanceOf(SpinJsonNode.class);
+        assertThat(((SpinJsonNode) result).prop("name").stringValue()).isEqualTo("Ada");
+        assertThatThrownBy(() -> run(OpenSearchOperation.GET, "index", index, "id", "1", "resultAs", "xml"))
+                .hasMessageContaining("'resultAs' must be map or json");
+    }
+
+    // ------------------------------------------------------------------ update
+
+    @Test
+    void updateMergesAPartialDocument() {
+        run(OpenSearchOperation.INDEX, "index", index, "id", "1", "document", Map.of("status", "NEW", "total", 10));
+
+        Map<String, Object> out =
+                run(OpenSearchOperation.UPDATE, "index", index, "id", "1", "document", Map.of("status", "PAID"));
+
+        assertThat(out).containsEntry("result", "updated").containsEntry("version", 2L);
+        assertThat(source(index, "1")).isEqualTo(json("{\"status\":\"PAID\",\"total\":10}"));
+        assertThat(run(OpenSearchOperation.UPDATE, "index", index, "id", "1", "document", Map.of("status", "PAID")))
+                .containsEntry("result", "noop");
+    }
+
+    @Test
+    void updateRunsAScriptWithParams() {
+        run(OpenSearchOperation.INDEX, "index", index, "id", "1", "document", Map.of("total", 10));
+
+        run(
+                OpenSearchOperation.UPDATE,
+                "index",
+                index,
+                "id",
+                "1",
+                "script",
+                "{\"source\": \"ctx._source.total += params.delta\", \"params\": {\"delta\": {\"$param\": \"delta\"}}}",
+                "delta",
+                5);
+
+        assertThat(source(index, "1").path("total").asInt()).isEqualTo(15);
+    }
+
+    @Test
+    void updateOfAMissingDocumentFailsUnlessUpserted() {
+        assertThatThrownBy(() -> run(OpenSearchOperation.UPDATE, "index", index, "id", "9", "document", Map.of("a", 1)))
+                .satisfies(e -> assertThat(((OpenSearchConnectorException) e).getStatus())
+                        .isEqualTo(404));
+
+        run(OpenSearchOperation.INDEX, "index", index, "id", "seed", "document", Map.of());
+        assertThat(run(
+                        OpenSearchOperation.UPDATE,
+                        "index",
+                        index,
+                        "id",
+                        "9",
+                        "document",
+                        Map.of("a", 1),
+                        "docAsUpsert",
+                        true))
+                .containsEntry("result", "created");
+        assertThat(run(
+                        OpenSearchOperation.UPDATE,
+                        "index",
+                        index,
+                        "id",
+                        "8",
+                        "document",
+                        Map.of("a", 1),
+                        "upsert",
+                        Map.of("a", 0, "new", true)))
+                .containsEntry("result", "created");
+        assertThat(source(index, "8")).isEqualTo(json("{\"a\":0,\"new\":true}"));
+    }
+
+    @Test
+    void updateRejectsAmbiguousInputs() {
+        assertThatThrownBy(() -> run(OpenSearchOperation.UPDATE, "index", index, "id", "1"))
+                .hasMessageContaining("exactly one of 'document'");
+        assertThatThrownBy(() -> run(
+                        OpenSearchOperation.UPDATE,
+                        "index",
+                        index,
+                        "id",
+                        "1",
+                        "document",
+                        Map.of(),
+                        "script",
+                        Map.of("source", "x")))
+                .hasMessageContaining("exactly one of 'document'");
+        assertThatThrownBy(() -> run(OpenSearchOperation.UPDATE, "index", index, "document", Map.of()))
+                .hasMessageContaining("Input 'id' is required");
+        assertThatThrownBy(() -> run(
+                        OpenSearchOperation.UPDATE,
+                        "index",
+                        index,
+                        "id",
+                        "1",
+                        "document",
+                        Map.of(),
+                        "docAsUpsert",
+                        true,
+                        "upsert",
+                        Map.of()))
+                .hasMessageContaining("'docAsUpsert'");
+    }
+
+    // ------------------------------------------------------------------ delete
+
+    @Test
+    void deleteByIdIsIdempotent() {
+        run(OpenSearchOperation.INDEX, "index", index, "id", "1", "document", Map.of());
+
+        assertThat(run(OpenSearchOperation.DELETE, "index", index, "id", "1"))
+                .containsEntry("result", "deleted")
+                .containsEntry("deleted", 1L);
+        assertThat(run(OpenSearchOperation.DELETE, "index", index, "id", "1"))
+                .containsEntry("result", "not_found")
+                .containsEntry("deleted", 0L);
+        assertThat(count(index)).isZero();
+    }
+
+    @Test
+    void deleteByQueryRemovesEveryMatchAndOnlyThose() {
+        seed("1", "ada", "2", "bob", "3", "ada");
+
+        Map<String, Object> out = run(
+                OpenSearchOperation.DELETE,
+                "index",
+                index,
+                "query",
+                "{\"term\": {\"name.keyword\": {\"value\": {\"$param\": \"name\"}}}}",
+                "name",
+                "ada");
+
+        assertThat(out)
+                .containsEntry("result", "deleted")
+                .containsEntry("deleted", 2L)
+                .containsEntry("total", 2L)
+                .containsEntry("versionConflicts", 0L);
+        assertThat(count(index)).isEqualTo(1);
+        assertThat(run(
+                        OpenSearchOperation.DELETE,
+                        "index",
+                        index,
+                        "query",
+                        Map.of("term", Map.of("name.keyword", "zed"))))
+                .containsEntry("result", "not_found")
+                .containsEntry("deleted", 0L);
+    }
+
+    @Test
+    void deleteByQueryNeedsMatchAllWrittenOut() {
+        seed("1", "ada", "2", "bob");
+
+        assertThatThrownBy(() -> run(OpenSearchOperation.DELETE, "index", index))
+                .hasMessageContaining("exactly one of 'id'");
+        assertThatThrownBy(() -> run(
+                        OpenSearchOperation.DELETE, "index", index, "id", "1", "query", Map.of("match_all", Map.of())))
+                .hasMessageContaining("exactly one of 'id'");
+        assertThat(count(index)).isEqualTo(2);
+
+        assertThat(run(
+                        OpenSearchOperation.DELETE,
+                        "index",
+                        index,
+                        "query",
+                        Map.of("match_all", Map.of()),
+                        "refresh",
+                        "wait_for"))
+                .containsEntry("deleted", 2L);
+        assertThat(count(index)).isZero();
+        assertThatThrownBy(() -> run(OpenSearchOperation.DELETE, "index", index, "id", "1", "proceedOnConflicts", true))
+                .hasMessageContaining("only apply to delete by 'query'");
+    }
+
+    // ------------------------------------------------------------------ search
+
+    @Test
+    void searchWithoutAQueryMatchesAll() {
+        seed("1", "ada", "2", "bob", "3", "cy");
+
+        Map<String, Object> out = run(OpenSearchOperation.SEARCH, "index", index);
+
+        assertThat(out)
+                .containsEntry("total", 3L)
+                .containsEntry("totalRelation", "eq")
+                .containsEntry("count", 3)
+                .containsEntry("aggregations", null);
+        assertThat(out.get("took")).isInstanceOf(Long.class);
+        assertThat((List<?>) out.get("result")).hasSize(3);
+        assertThat(out.keySet()).containsExactlyInAnyOrderElementsOf(OpenSearchOperation.SEARCH.outputs());
+    }
+
+    @Test
+    void searchFiltersSortsAndPages() {
+        seed("1", "ada", "2", "bob", "3", "cy", "4", "dee", "5", "eve");
+
+        Map<String, Object> page = run(
+                OpenSearchOperation.SEARCH,
+                "index",
+                index,
+                "query",
+                "{\"range\": {\"rank\": {\"gte\": {\"$param\": \"min\"}}}}",
+                "min",
+                1,
+                "sort",
+                "[{\"rank\": \"desc\"}]",
+                "from",
+                1,
+                "size",
+                2,
+                "sourceIncludes",
+                "name");
+
+        assertThat(page).containsEntry("total", 4L).containsEntry("count", 2);
+        assertThat(page.get("result")).isEqualTo(List.of(Map.of("name", "dee"), Map.of("name", "cy")));
+    }
+
+    @Test
+    void searchAcceptsASortFieldNameOrObject() {
+        seed("1", "bob", "2", "ada");
+        assertThat(names(run(OpenSearchOperation.SEARCH, "index", index, "sort", "name.keyword:desc")))
+                .containsExactly("bob", "ada");
+
+        assertThat(names(run(OpenSearchOperation.SEARCH, "index", index, "sort", "name.keyword")))
+                .containsExactly("ada", "bob");
+        assertThat(names(run(OpenSearchOperation.SEARCH, "index", index, "sort", Map.of("name.keyword", "desc"))))
+                .containsExactly("bob", "ada");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<String> names(Map<String, Object> out) {
+        return ((List<Map<String, Object>>) out.get("result"))
+                .stream().map(d -> (String) d.get("name")).toList();
+    }
+
+    @Test
+    void aPlaceholderValueCannotInjectQueryStructure() {
+        seed("1", "ada", "2", "bob");
+        String hostile = "ada\"}}}, \"query2\": {\"match_all\": {}}, {\"term\": {\"x\": {\"y\": \"";
+
+        Map<String, Object> out = run(
+                OpenSearchOperation.SEARCH,
+                "index",
+                index,
+                "query",
+                "{\"term\": {\"name.keyword\": {\"value\": {\"$param\": \"name\"}}}}",
+                "name",
+                hostile);
+
+        assertThat(out).containsEntry("total", 0L);
+    }
+
+    @Test
+    void searchReportsTheTotalBeyondThePageAndALowerBound() {
+        for (int i = 0; i < 12; i++) {
+            run(OpenSearchOperation.INDEX, "index", index, "document", Map.of("n", i));
+        }
+
+        Map<String, Object> out = run(OpenSearchOperation.SEARCH, "index", index);
+
+        assertThat(out).containsEntry("total", 12L).containsEntry("count", 10);
+    }
+
+    @Test
+    void hitsFormatCarriesIdIndexScoreAndSource() {
+        seed("7", "ada");
+
+        List<?> hits = (List<?>) run(
+                        OpenSearchOperation.SEARCH,
+                        "index",
+                        index,
+                        "resultFormat",
+                        "HITS",
+                        "query",
+                        Map.of("match", Map.of("name", "ada")))
+                .get("result");
+
+        assertThat(hits).hasSize(1);
+        Map<?, ?> hit = (Map<?, ?>) hits.get(0);
+        assertThat(hit.get("id")).isEqualTo("7");
+        assertThat(hit.get("index")).isEqualTo(index);
+        assertThat(hit.get("score")).isInstanceOf(Number.class);
+        assertThat(((Map<?, ?>) hit.get("source")).get("name")).isEqualTo("ada");
+    }
+
+    @Test
+    void includeIdAddsTheDocumentId() {
+        seed("7", "ada");
+
+        List<?> docs = (List<?>) run(OpenSearchOperation.SEARCH, "index", index, "includeId", true)
+                .get("result");
+
+        assertThat(((Map<?, ?>) docs.get(0)).get("_id")).isEqualTo("7");
+    }
+
+    @Test
+    void singleDocumentFailsOnZeroUnlessAllowedAndAlwaysOnSeveral() {
+        seed("1", "ada", "2", "bob", "3", "bob");
+        Map<String, Object> ada = run(
+                OpenSearchOperation.SEARCH,
+                "index",
+                index,
+                "resultFormat",
+                "SINGLE_DOCUMENT",
+                "query",
+                Map.of("term", Map.of("name.keyword", "ada")));
+        assertThat(((Map<?, ?>) ada.get("result")).get("name")).isEqualTo("ada");
+
+        assertThatThrownBy(() -> run(
+                        OpenSearchOperation.SEARCH,
+                        "index",
+                        index,
+                        "resultFormat",
+                        "SINGLE_DOCUMENT",
+                        "query",
+                        Map.of("term", Map.of("name.keyword", "zed"))))
+                .hasMessageContaining("matches no document");
+        Map<String, Object> none = run(
+                OpenSearchOperation.SEARCH,
+                "index",
+                index,
+                "resultFormat",
+                "SINGLE_DOCUMENT",
+                "allowEmpty",
+                true,
+                "query",
+                Map.of("term", Map.of("name.keyword", "zed")));
+        assertThat(none).containsEntry("result", null).containsEntry("total", 0L);
+
+        assertThatThrownBy(() -> run(
+                        OpenSearchOperation.SEARCH,
+                        "index",
+                        index,
+                        "resultFormat",
+                        "SINGLE_DOCUMENT",
+                        "query",
+                        Map.of("term", Map.of("name.keyword", "bob"))))
+                .hasMessageContaining("matches 2 documents");
+        assertThatThrownBy(() -> run(OpenSearchOperation.SEARCH, "index", index, "allowEmpty", true))
+                .hasMessageContaining("'allowEmpty' only applies");
+    }
+
+    @Test
+    void aggregationsAreReturnedAsOutput() {
+        seed("1", "ada", "2", "bob", "3", "bob");
+
+        Map<String, Object> out = run(
+                OpenSearchOperation.SEARCH,
+                "index",
+                index,
+                "size",
+                0,
+                "aggregations",
+                "{\"by_name\": {\"terms\": {\"field\": \"name.keyword\"}}, \"avg_rank\": {\"avg\": {\"field\": \"rank\"}}}");
+
+        assertThat(out).containsEntry("count", 0).containsEntry("total", 3L);
+        Map<?, ?> aggs = (Map<?, ?>) out.get("aggregations");
+        assertThat(((Map<?, ?>) aggs.get("avg_rank")).get("value")).isEqualTo(1.0);
+        List<?> buckets = (List<?>) ((Map<?, ?>) aggs.get("by_name")).get("buckets");
+        assertThat(buckets).hasSize(2);
+        assertThat(((Map<?, ?>) buckets.get(0)).get("key")).isEqualTo("bob");
+        assertThat(((Map<?, ?>) buckets.get(0)).get("doc_count")).isEqualTo(2);
+    }
+
+    @Test
+    void searchCanReturnSpinJson() {
+        seed("1", "ada");
+
+        Object result = run(OpenSearchOperation.SEARCH, "index", index, "resultAs", "json")
+                .get("result");
+
+        assertThat(result).isInstanceOf(SpinJsonNode.class);
+        assertThat(((SpinJsonNode) result).elements()).hasSize(1);
+    }
+
+    @Test
+    void searchMoreThanMaxSizeFailsBeforeAnythingIsLoaded() {
+        assertThatThrownBy(() -> run(OpenSearchOperation.SEARCH, "index", index, "size", 51))
+                .hasMessageContaining("exceeds the maximum of 50")
+                .hasMessageContaining("connection 'default'");
+    }
+
+    @Test
+    void searchCanSpanIndicesByPatternOrList() {
+        String other = OpenSearchSupport.uniqueIndex();
+        run(OpenSearchOperation.INDEX, "index", index, "document", Map.of("a", 1));
+        run(OpenSearchOperation.INDEX, "index", other, "document", Map.of("a", 1));
+
+        assertThat(run(OpenSearchOperation.SEARCH, "index", index + "," + other))
+                .containsEntry("total", 2L);
+        assertThat(run(OpenSearchOperation.SEARCH, "index", other + "*")).containsEntry("total", 1L);
+    }
+
+    @Test
+    void aMissingIndexFailsUnlessIgnoreUnavailableTurnsItIntoAnEmptyResult() {
+        assertThatThrownBy(() -> run(OpenSearchOperation.SEARCH, "index", index))
+                .hasMessageContaining("index_not_found_exception");
+
+        Map<String, Object> out = run(OpenSearchOperation.SEARCH, "index", index, "ignoreUnavailable", true);
+        assertThat(out).containsEntry("total", 0L).containsEntry("count", 0);
+        assertThat((List<?>) out.get("result")).isEmpty();
+        assertThat(run(
+                        OpenSearchOperation.DELETE,
+                        "index",
+                        index,
+                        "query",
+                        Map.of("match_all", Map.of()),
+                        "ignoreUnavailable",
+                        true))
+                .containsEntry("deleted", 0L)
+                .containsEntry("result", "not_found");
+        assertThatThrownBy(
+                        () -> run(OpenSearchOperation.DELETE, "index", index, "query", Map.of("match_all", Map.of())))
+                .hasMessageContaining("index_not_found_exception");
+        assertThatThrownBy(() -> run(OpenSearchOperation.DELETE, "index", index, "id", "1", "ignoreUnavailable", true))
+                .hasMessageContaining("only apply to delete by 'query'");
+    }
+
+    @Test
+    void anInvalidQueryFailsWithOpenSearchsReason() {
+        run(OpenSearchOperation.INDEX, "index", index, "document", Map.of("a", 1));
+
+        assertThatThrownBy(() ->
+                        run(OpenSearchOperation.SEARCH, "index", index, "query", Map.of("no_such_query", Map.of())))
+                .hasMessageContaining("opensearch-search:")
+                .hasMessageContaining("HTTP 400")
+                .hasMessageContaining("no_such_query");
+        assertThatThrownBy(() -> run(OpenSearchOperation.SEARCH, "index", index, "query", "{broken"))
+                .hasMessageContaining("'query' is not valid JSON");
+        assertThatThrownBy(() -> run(OpenSearchOperation.SEARCH, "index", index, "size", -1))
+                .hasMessageContaining("'size'");
+        assertThatThrownBy(() -> run(OpenSearchOperation.SEARCH, "index", index, "resultFormat", "TABLE"))
+                .hasMessageContaining("Unknown resultFormat");
+    }
+
+    // ------------------------------------------------------------------ bulk
+
+    @Test
+    void bulkIndexesEveryDocumentInBatches() {
+        List<Map<String, Object>> docs = new java.util.ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            docs.add(Map.of("sku", "S-" + i, "qty", i));
+        }
+
+        Map<String, Object> out =
+                run(OpenSearchOperation.BULK, "index", index, "documents", docs, "idField", "sku", "batchSize", 2);
+
+        assertThat(out).containsEntry("indexed", 5L).containsEntry("failed", 0L);
+        assertThat(out.get("ids")).isEqualTo(List.of("S-0", "S-1", "S-2", "S-3", "S-4"));
+        assertThat((List<?>) out.get("failures")).isEmpty();
+        assertThat(count(index)).isEqualTo(5);
+        assertThat(source(index, "S-3").path("qty").asInt()).isEqualTo(3);
+    }
+
+    @Test
+    void bulkWithoutAnIdFieldGeneratesIdsAndTheIndexActionReplaces() {
+        Map<String, Object> out =
+                run(OpenSearchOperation.BULK, "index", index, "documents", "[{\"a\": 1}, {\"a\": 2}]");
+        assertThat((List<?>) out.get("ids")).hasSize(2).doesNotContainNull();
+        assertThat(count(index)).isEqualTo(2);
+
+        run(OpenSearchOperation.BULK, "index", index, "idField", "k", "documents", List.of(Map.of("k", "x", "v", 1)));
+        run(OpenSearchOperation.BULK, "index", index, "idField", "k", "documents", List.of(Map.of("k", "x", "v", 2)));
+        assertThat(count(index)).isEqualTo(3);
+        assertThat(source(index, "x").path("v").asInt()).isEqualTo(2);
+    }
+
+    @Test
+    void bulkStopsAfterTheFirstBatchWithARejectionAndSaysWhatWasWrittenAndWhatWasNotSent() {
+        run(OpenSearchOperation.INDEX, "index", index, "id", "b", "document", Map.of("v", "old"));
+        List<Map<String, Object>> docs = List.of(Map.of("k", "a"), Map.of("k", "b"), Map.of("k", "c"));
+
+        assertThatThrownBy(() -> run(
+                        OpenSearchOperation.BULK,
+                        "index",
+                        index,
+                        "documents",
+                        docs,
+                        "idField",
+                        "k",
+                        "action",
+                        "create",
+                        "batchSize",
+                        2))
+                .isInstanceOf(OpenSearchConnectorException.class)
+                .hasMessageContaining("1 document(s) were rejected")
+                .hasMessageContaining("(1 written, 1 not sent")
+                .hasMessageContaining("version_conflict_engine_exception");
+        // "a" of the first batch was written, "c" of the second was never sent
+        assertThat(count(index)).isEqualTo(2);
+        assertThat(source(index, "c")).isNull();
+        assertThat(source(index, "b").path("v").asText()).isEqualTo("old");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void bulkCanReportFailuresAsOutputInstead() {
+        run(OpenSearchOperation.INDEX, "index", index, "id", "b", "document", Map.of());
+        List<Map<String, Object>> docs = List.of(Map.of("k", "a"), Map.of("k", "b"));
+
+        Map<String, Object> out = run(
+                OpenSearchOperation.BULK,
+                "index",
+                index,
+                "documents",
+                docs,
+                "idField",
+                "k",
+                "action",
+                "create",
+                "failOnError",
+                false);
+
+        assertThat(out).containsEntry("indexed", 1L).containsEntry("failed", 1L);
+        Map<String, Object> failure = ((List<Map<String, Object>>) out.get("failures")).get(0);
+        assertThat(failure)
+                .containsEntry("position", 1)
+                .containsEntry("id", "b")
+                .containsEntry("status", 409);
+        assertThat((String) failure.get("error")).startsWith("version_conflict_engine_exception");
+    }
+
+    @Test
+    void bulkValidatesEverythingBeforeSendingAnything() {
+        List<Map<String, Object>> docs = List.of(Map.of("k", "a"), Map.of("other", "no key"));
+
+        assertThatThrownBy(() -> run(OpenSearchOperation.BULK, "index", index, "documents", docs, "idField", "k"))
+                .hasMessageContaining("'documents'[1] has no scalar field 'k'");
+        assertThatThrownBy(() -> run(OpenSearchOperation.BULK, "index", index, "documents", List.of(Map.of(), 5)))
+                .hasMessageContaining("'documents'[1] must be a JSON object");
+        assertThatThrownBy(() -> run(OpenSearchOperation.BULK, "index", index, "documents", List.of()))
+                .hasMessageContaining("must not be empty");
+        assertThatThrownBy(() -> run(OpenSearchOperation.BULK, "index", index, "documents", docs, "action", "delete"))
+                .hasMessageContaining("Unknown action");
+        assertThatThrownBy(() -> run(OpenSearchOperation.BULK, "index", index, "documents", docs, "batchSize", 0))
+                .hasMessageContaining("'batchSize' must be between");
+        assertThatThrownBy(
+                        () -> run(OpenSearchOperation.BULK, "index", index, "documents", docs, "failOnError", "maybe"))
+                .hasMessageContaining("'failOnError' must be true or false");
+        // nothing was written, not even document "a"
+        assertThatThrownBy(() -> count(index)).hasMessageContaining("index_not_found_exception");
+    }
+
+    @Test
+    void theDefaultIndexOfTheConnectionIsUsed() {
+        OpenSearchConnectionProperties p = OpenSearchSupport.properties();
+        p.setDefaultIndex(index);
+        OpenSearchOperations withDefault = new OpenSearchOperations(new OpenSearchClientRegistry(Map.of("x", p)));
+
+        withDefault.execute(OpenSearchOperation.INDEX, in("id", "1", "document", Map.of("a", 1)));
+
+        assertThat(withDefault.execute(OpenSearchOperation.SEARCH, in())).containsEntry("total", 1L);
+        assertThat(count(index)).isEqualTo(1);
+    }
+
+    @Test
+    void anIdMayContainCommasAndRoundTrips() {
+        run(OpenSearchOperation.INDEX, "index", index, "id", "a,b", "document", Map.of("v", 1));
+
+        assertThat(run(OpenSearchOperation.GET, "index", index, "id", "a,b"))
+                .containsEntry("found", true)
+                .containsEntry("id", "a,b");
+        assertThat(source(index, "a,b").path("v").asInt()).isEqualTo(1);
+        run(OpenSearchOperation.UPDATE, "index", index, "id", "a,b", "document", Map.of("v", 2));
+        assertThat(source(index, "a,b").path("v").asInt()).isEqualTo(2);
+        assertThat(run(OpenSearchOperation.DELETE, "index", index, "id", "a,b")).containsEntry("result", "deleted");
+        assertThat(count(index)).isZero();
+        for (String dot : List.of(".", "..")) {
+            assertThatThrownBy(() -> run(OpenSearchOperation.GET, "index", index, "id", dot))
+                    .hasMessageContaining("'.' or '..'");
+        }
+    }
+
+    @Test
+    void anAbortedBulkStillHonoursTheRequestedRefresh() {
+        run(OpenSearchOperation.INDEX, "index", index, "id", "b", "document", Map.of());
+        List<Map<String, Object>> docs = List.of(Map.of("k", "a"), Map.of("k", "b"), Map.of("k", "c"));
+
+        // 'lazy' refreshes in the background only; the call asks for wait_for, so "a" must be searchable at once
+        assertThatThrownBy(() -> run(
+                        OpenSearchOperation.BULK,
+                        "connection",
+                        "lazy",
+                        "index",
+                        index,
+                        "documents",
+                        docs,
+                        "idField",
+                        "k",
+                        "action",
+                        "create",
+                        "batchSize",
+                        2,
+                        "refresh",
+                        "wait_for"))
+                .hasMessageContaining("1 written, 1 not sent");
+
+        assertThat(run(OpenSearchOperation.SEARCH, "connection", "lazy", "index", index))
+                .containsEntry("total", 2L);
+    }
+}

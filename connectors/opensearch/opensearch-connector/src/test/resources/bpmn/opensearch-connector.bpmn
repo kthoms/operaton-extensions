@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_opensearch_connector" targetNamespace="http://operaton.org/extensions/opensearch/test">
+  <bpmn:process id="orders-crud" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="indexOrder"/>
+    <bpmn:serviceTask id="indexOrder" name="Index order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>opensearch-index</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="index">${index}</operaton:inputParameter>
+            <operaton:inputParameter name="id">${orderId}</operaton:inputParameter>
+            <operaton:inputParameter name="document">{"customerId": {"$param": "customerId"}, "total": {"$param": "total"}, "status": "NEW", "items": {"$param": "items"}}</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:inputParameter name="total">${total}</operaton:inputParameter>
+            <operaton:inputParameter name="items">${items}</operaton:inputParameter>
+            <operaton:outputParameter name="indexResult">${result}</operaton:outputParameter>
+            <operaton:outputParameter name="version">${version}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="indexOrder" targetRef="getOrder"/>
+    <bpmn:serviceTask id="getOrder" name="Get order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>opensearch-get</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="index">${index}</operaton:inputParameter>
+            <operaton:inputParameter name="id">${orderId}</operaton:inputParameter>
+            <operaton:outputParameter name="order">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="getOrder" targetRef="updateOrder"/>
+    <bpmn:serviceTask id="updateOrder" name="Ship order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>opensearch-update</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="index">${index}</operaton:inputParameter>
+            <operaton:inputParameter name="id">${orderId}</operaton:inputParameter>
+            <operaton:inputParameter name="document">{"status": "SHIPPED"}</operaton:inputParameter>
+            <operaton:outputParameter name="updateResult">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="updateOrder" targetRef="bulkOrders"/>
+    <bpmn:serviceTask id="bulkOrders" name="Bulk-index more orders">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>opensearch-bulk</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="index">${index}</operaton:inputParameter>
+            <operaton:inputParameter name="idField">orderId</operaton:inputParameter>
+            <operaton:inputParameter name="documents">[{"orderId": "b-1", "customerId": {"$param": "customerId"}, "status": "NEW"}, {"orderId": "b-2", "customerId": "other", "status": "NEW"}]</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:outputParameter name="bulkIndexed">${indexed}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="bulkOrders" targetRef="searchOrders"/>
+    <bpmn:serviceTask id="searchOrders" name="Search the customer's orders">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>opensearch-search</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="index">${index}</operaton:inputParameter>
+            <operaton:inputParameter name="query">{"term": {"customerId.keyword": {"value": {"$param": "customerId"}}}}</operaton:inputParameter>
+            <operaton:inputParameter name="sort">[{"status.keyword": "asc"}]</operaton:inputParameter>
+            <operaton:inputParameter name="includeId">true</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:outputParameter name="orders">${result}</operaton:outputParameter>
+            <operaton:outputParameter name="orderCount">${total}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f6" sourceRef="searchOrders" targetRef="deleteOrders"/>
+    <bpmn:serviceTask id="deleteOrders" name="Delete the other customers' orders">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>opensearch-delete</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="index">${index}</operaton:inputParameter>
+            <operaton:inputParameter name="query">{"bool": {"must_not": [{"term": {"customerId.keyword": {"value": {"$param": "customerId"}}}}]}}</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:outputParameter name="deletedCount">${deleted}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f7" sourceRef="deleteOrders" targetRef="wait"/>
+    <bpmn:userTask id="wait"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="wait" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>
