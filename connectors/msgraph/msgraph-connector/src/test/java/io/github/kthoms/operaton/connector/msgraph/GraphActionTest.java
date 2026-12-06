@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.msgraph;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.absent;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.binaryEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
@@ -17,6 +18,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -299,6 +301,56 @@ class GraphActionTest {
                 .containsEntry("driveId", "b!defaultDrive")
                 .containsEntry("contentType", "application/pdf")
                 .containsEntry("size", 12L);
+    }
+
+    /**
+     * Class guard: every caller-supplied value that {@link GraphAction} puts into a request path as one segment. The
+     * encoding keeps the dot, so '.' and '..' must be refused before any request (RFC 3986 section 5.2.4).
+     */
+    @Test
+    void dotSegmentsAreRefusedInEveryPathSegmentBeforeAnyRequest() {
+        Object[][] table = {
+            // action, parameter under test, the other parameters the action needs
+            {GraphAction.MAIL_SEND, "user", new Object[] {"to", "a@x.com", "subject", "s", "body", "b"}},
+            {GraphAction.DRIVE_UPLOAD, "driveId", new Object[] {"path", "a.txt", "content", "x"}},
+            {GraphAction.DRIVE_UPLOAD, "siteId", new Object[] {"path", "a.txt", "content", "x"}},
+            {GraphAction.DRIVE_UPLOAD, "user", new Object[] {"path", "a.txt", "content", "x"}},
+            {GraphAction.DRIVE_DOWNLOAD, "driveId", new Object[] {"itemId", "i1"}},
+            {GraphAction.DRIVE_DOWNLOAD, "itemId", new Object[] {"driveId", "d1"}},
+            {GraphAction.DRIVE_LIST, "driveId", new Object[] {}},
+            {GraphAction.TEAMS_POST_MESSAGE, "teamId", new Object[] {"channelId", "c1", "content", "x"}},
+            {GraphAction.TEAMS_POST_MESSAGE, "channelId", new Object[] {"teamId", "t1", "content", "x"}},
+            {
+                GraphAction.TEAMS_POST_MESSAGE,
+                "replyToId",
+                new Object[] {"teamId", "t1", "channelId", "c1", "content", "x"}
+            },
+            {GraphAction.TODO_CREATE_TASK, "user", new Object[] {"listId", "l1", "title", "t"}},
+            {GraphAction.TODO_CREATE_TASK, "listId", new Object[] {"user", "u1", "title", "t"}},
+        };
+        for (Object[] row : table) {
+            for (String dots : new String[] {".", ".."}) {
+                java.util.List<Object> arguments =
+                        new java.util.ArrayList<>(java.util.Arrays.asList((Object[]) row[2]));
+                arguments.add(row[1]);
+                arguments.add(dots);
+                assertThatThrownBy(() -> run((GraphAction) row[0], arguments.toArray()))
+                        .as("%s %s=%s", row[0], row[1], dots)
+                        .isInstanceOf(GraphException.class)
+                        .hasMessageContaining("The parameter '" + row[1] + "' must not be empty, '.' or '..'");
+            }
+        }
+        GraphStub.SERVER.verify(0, anyRequestedFor(urlPathMatching("/v1.0/.*")));
+    }
+
+    @Test
+    void dottedSegmentsAreStillSentUnchanged() {
+        GraphStub.SERVER.stubFor(get(urlPathEqualTo("/v1.0/drives/d.1/items/i.1"))
+                .willReturn(aResponse().withBody("{\"id\":\"i.1\",\"name\":\"a.txt\",\"size\":2,\"file\":{}}")));
+        GraphStub.SERVER.stubFor(get(urlPathEqualTo("/v1.0/drives/d.1/items/i.1/content"))
+                .willReturn(aResponse().withBody("hi")));
+        Map<String, Object> out = run(GraphAction.DRIVE_DOWNLOAD, "driveId", "d.1", "itemId", "i.1");
+        assertThat(((GraphDownload) out.get("download")).getText()).isEqualTo("hi");
     }
 
     @Test

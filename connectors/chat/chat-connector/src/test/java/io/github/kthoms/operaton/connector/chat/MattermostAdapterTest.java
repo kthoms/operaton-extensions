@@ -14,6 +14,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlMatching;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -176,6 +177,39 @@ class MattermostAdapterTest {
                 2,
                 postRequestedFor(urlEqualTo("/api/v4/posts"))
                         .withRequestBody(equalToJson("{\"channel_id\":\"" + CHANNEL_ID + "\"}", true, true)));
+    }
+
+    /** Class guard: every runtime value the adapter puts into a request path, with dot segments and a legal dotted name. */
+    @Test
+    void apiRefusesDotSegmentsInEveryPathSegmentAndKeepsDottedNames() {
+        for (String dots : new String[] {".", ".."}) {
+            ChatChannelConfig channelDots = Channels.mattermostApi(wm);
+            channelDots.setTeam("demo");
+            channelDots.setDefaultChannel(dots);
+            assertThatThrownBy(() -> new ChatClient("mm", channelDots)
+                            .send(ChatMessage.builder().text("x").build()))
+                    .as("channel %s", dots)
+                    .hasMessageContaining("Mattermost channel")
+                    .hasMessageContaining("'.' or '..'");
+            ChatChannelConfig teamDots = Channels.mattermostApi(wm);
+            teamDots.setTeam(dots);
+            teamDots.setDefaultChannel("approvals");
+            assertThatThrownBy(() -> new ChatClient("mm", teamDots)
+                            .send(ChatMessage.builder().text("x").build()))
+                    .as("team %s", dots)
+                    .hasMessageContaining("Mattermost team")
+                    .hasMessageContaining("'.' or '..'");
+        }
+        wm.verify(0, getRequestedFor(urlMatching("/api/v4/teams/.*")));
+
+        wm.stubFor(get("/api/v4/teams/name/de.mo/channels/name/a.b")
+                .willReturn(okJson("{\"id\":\"" + CHANNEL_ID + "\",\"name\":\"a.b\"}")));
+        wm.stubFor(post("/api/v4/posts").willReturn(aResponse().withStatus(201).withBody(POST_ANSWER)));
+        ChatChannelConfig dotted = Channels.mattermostApi(wm);
+        dotted.setTeam("de.mo");
+        dotted.setDefaultChannel("a.b");
+        new ChatClient("mm", dotted).send(ChatMessage.builder().text("x").build());
+        wm.verify(1, getRequestedFor(urlEqualTo("/api/v4/teams/name/de.mo/channels/name/a.b")));
     }
 
     @Test
