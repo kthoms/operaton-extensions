@@ -1,5 +1,5 @@
 # Releases one extension from one branch. Called by release.yml (minor releases from main, patch
-# releases from release/<kinds>/<name>/<major>.<minor>.x) and release-check.yml (dry run).
+# releases from the single branch `release`) and release-check.yml (dry run).
 # See docs/conventions/repository-design.md#release and .github/workflows/README.md.
 #
 #   release        plan, set the release version, build + test (+ stage the Maven artifacts),
@@ -8,10 +8,15 @@
 #   publish-*      clients: npm (dry run only; publish-npm.yml publishes, with a one-time code), PyPI (trusted
 #                  publishing), crates.io; Go: tag only
 #   github-release clients: JReleaser creates the GitHub release
-#   finalize       create (minor) or advance (patch) the release branch to the next patch version
+#   released       a real release only: marks it as such (publish-npm.yml checks this job) and,
+#                  for npm, names the values for the Publish npm workflow
 #
-# Dry run: when `dry_run` is true or a secret the extension's publishing needs is missing,
-# nothing is pushed or published; the release commit, tag and branch are only made locally.
+# `release` is not updated here: the job "Update release" of release.yml updates it once for all
+# extensions of a run (release-branch.sh). A dry run makes that update locally for this extension.
+#
+# Dry run (`dry_run` or `check` true): nothing is pushed or published; the release commit, tag and
+# the update of `release` are only made locally. A real release whose publishing secrets are
+# missing fails.
 name: Release extension
 
 on:
@@ -22,7 +27,7 @@ on:
         type: string
         required: true
       ref:
-        description: 'Branch to release from: main (minor release) or release/<kinds>/<name>/<x>.<y>.x (patch release)'
+        description: 'Branch to release from: main (minor release) or release (patch release)'
         type: string
         required: true
       dry_run:
@@ -53,22 +58,7 @@ on:
         required: false
       CARGO_REGISTRY_TOKEN:
         required: false
-    outputs:
-      version:
-        description: 'The released version'
-        value: ${{ jobs.release.outputs.version }}
-      tag:
-        description: 'The release tag'
-        value: ${{ jobs.release.outputs.tag }}
-      released:
-        description: "'true' when the release was published (not a dry run)"
-        value: ${{ jobs.finalize.outputs.released == 'true' }}
-      release_branch:
-        description: 'The release branch created (minor) or advanced (patch)'
-        value: ${{ jobs.release.outputs.release_branch }}
-      next_develop_version:
-        description: 'The next minor development version for develop (minor releases; empty for Go)'
-        value: ${{ jobs.release.outputs.next_develop_version }}
+    # no outputs: release.yml recognises the released extensions by their tags
 
 permissions: {}
 
@@ -76,6 +66,10 @@ jobs:
   release:
     name: "Release ${{ inputs.extension }}"
     runs-on: ubuntu-latest
+    # The publishing secrets live in the `release` environment, which only main and release may
+    # use (real releases and dry runs). Release checks on pull
+    # requests use the unrestricted, secret-less `release-check` environment instead.
+    environment: ${{ inputs.check && 'release-check' || 'release' }}
     permissions:
       contents: write # push the tag; JReleaser creates the GitHub release
     concurrency:
@@ -85,13 +79,8 @@ jobs:
     outputs:
       dry_run: ${{ steps.mode.outputs.dry_run }}
       build: ${{ steps.plan.outputs.build }}
-      mode: ${{ steps.plan.outputs.mode }}
       version: ${{ steps.plan.outputs.version }}
       tag: ${{ steps.plan.outputs.tag }}
-      previous_tag: ${{ steps.plan.outputs.previous_tag }}
-      release_branch: ${{ steps.plan.outputs.release_branch }}
-      next_branch_version: ${{ steps.plan.outputs.next_branch_version }}
-      next_develop_version: ${{ steps.plan.outputs.next_develop_version }}
       artifact: ${{ steps.plan.outputs.artifact }}
     env:
       EXT: ${{ inputs.extension }}
@@ -103,8 +92,8 @@ jobs:
           [[ "$EXT" =~ ^(plugins|connectors|clients)/[a-z0-9]+(-[a-z0-9]+)*$ ]] ||
             { echo "::error::the extension input is not an extension path (<kinds>/<name>)"; exit 1; }
           case "$REF_NAME" in
-            main | "release/$EXT/"[0-9]*.[0-9]*.x) ;;
-            *) echo "::error::'$REF_NAME' is neither main nor a release branch of $EXT"; exit 1 ;;
+            main | release) ;;
+            *) echo "::error::'$REF_NAME' is neither main nor release"; exit 1 ;;
           esac
 
       - name: Checkout ${{ inputs.source_ref || inputs.ref }}
@@ -118,7 +107,14 @@ jobs:
       - name: Plan the release
         id: plan
         run: |
-          .github/scripts/release-info.sh plan "$EXT" "$REF_NAME" | tee -a "$GITHUB_OUTPUT"
+          .github/scripts/release-info.sh plan "$EXT" "$REF_NAME" > "$RUNNER_TEMP/plan"
+          cat "$RUNNER_TEMP/plan"
+          # the scripts come from the checked-out branch: refuse a plan from scripts that predate the
+          # single release branch (they would release a patch as a minor or push another branch)
+          case "$REF_NAME" in main) WANT=minor ;; *) WANT=patch ;; esac
+          grep -qx "mode=$WANT" "$RUNNER_TEMP/plan" && grep -qx 'release_branch=release' "$RUNNER_TEMP/plan" ||
+            { echo "::error::the release plan of $EXT on $REF_NAME is not a $WANT release updating 'release': are .github/scripts on $REF_NAME up to date?"; exit 1; }
+          cat "$RUNNER_TEMP/plan" >> "$GITHUB_OUTPUT"
           echo "artifact=release-$(echo "$EXT" | tr '/' '-')" >> "$GITHUB_OUTPUT"
 
       - name: Dry run?
@@ -137,8 +133,9 @@ jobs:
           esac
           DRY_RUN="$INPUT_DRY_RUN"
           if [ "$SECRETS_OK" != true ] && [ "$DRY_RUN" != true ]; then
-            echo "::warning::Secrets for publishing a $BUILD extension are missing: running as a dry run"
-            DRY_RUN=true
+            # a real release never turns into a green dry run: it would look released and publish nothing
+            echo "::error::Secrets for publishing a $BUILD extension are missing from the release environment (GPG_* and MAVENCENTRAL_* for maven, CARGO_REGISTRY_TOKEN for cargo): add them, or run with dry_run"
+            exit 1
           fi
           echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
           echo "secrets_ok=$SECRETS_OK" >> "$GITHUB_OUTPUT"
@@ -258,17 +255,28 @@ jobs:
           path: target/release/
           retention-days: 30 # publish-npm.yml publishes the npm package of this run from this artifact
 
+      # The update the job "Update release" of release.yml makes after a real run (release-branch.sh,
+      # the same script), here for this extension alone and only locally.
       - name: Prepare the release branch locally (dry run)
         if: steps.mode.outputs.dry_run == 'true'
         env:
           TAG: ${{ steps.plan.outputs.tag }}
           MODE: ${{ steps.plan.outputs.mode }}
-          RELEASE_BRANCH: ${{ steps.plan.outputs.release_branch }}
           NEXT: ${{ steps.plan.outputs.next_branch_version }}
         run: |
-          if [ "$MODE" = minor ]; then START="$TAG"; else START="origin/$RELEASE_BRANCH"; fi
-          .github/scripts/release-git.sh bump "$EXT" "$TAG" "$RELEASE_BRANCH" "$START" "$NEXT"
+          SCRIPTS="$RUNNER_TEMP/scripts" # a copy: the work tree moves to `release`
+          cp -R .github/scripts "$SCRIPTS"
+          if git rev-parse -q --verify refs/remotes/origin/release >/dev/null; then START=origin/release; else START=""; fi
+          if [ "$MODE" = minor ]; then
+            PLANS="$(jq -cn --arg e "$EXT" --arg t "$TAG" --arg n "$NEXT" '[{extension: $e, tag: $t, next_branch_version: $n}]')"
+            TARGETS="$(jq -cn --arg e "$EXT" '[{extension: $e, branch: "main"}]')"
+          else
+            PLANS='[]'
+            TARGETS="$(jq -cn --arg e "$EXT" '[{extension: $e, branch: "release"}]')"
+          fi
+          "$SCRIPTS/release-branch.sh" "$MODE" "$PLANS" "$TARGETS" "$START"
           git log --oneline -3
+          git show --stat --format='%h %s' HEAD | tail -20
           git checkout -q --detach "$TAG"
 
       - name: Push the tag
@@ -388,6 +396,7 @@ jobs:
     name: "Publish ${{ inputs.extension }} to crates.io"
     needs: release
     if: needs.release.outputs.build == 'cargo'
+    environment: ${{ inputs.check && 'release-check' || 'release' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -451,8 +460,10 @@ jobs:
         with:
           arguments: release --config-file target/jreleaser/jreleaser.yml --basedir . -PextensionPath=${{ inputs.extension }}
 
-  finalize:
-    name: "Release branch of ${{ inputs.extension }}"
+  # A real release that finished (tag pushed, published, GitHub release created). publish-npm.yml
+  # requires this job to have succeeded: a dry run never runs it, although it uploads a package too.
+  released:
+    name: "Released ${{ inputs.extension }}"
     needs:
       - release
       - github-release
@@ -460,33 +471,12 @@ jobs:
       always() && needs.release.result == 'success' && needs.release.outputs.dry_run != 'true'
       && (needs.github-release.result == 'success' || (needs.release.outputs.build == 'maven' && needs.github-release.result == 'skipped'))
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # push the release branch
-    outputs:
-      released: ${{ steps.push.outputs.released }}
+    permissions: {}
     steps:
-      - name: Checkout ${{ inputs.ref }}
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ inputs.ref }}
-          fetch-depth: 0
-          fetch-tags: true
-          persist-credentials: false # pushes go through .github/scripts/git-remote.sh
-      - name: Create or advance the release branch
-        id: push
+      - name: Released
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          EXT: ${{ inputs.extension }}
           TAG: ${{ needs.release.outputs.tag }}
-          MODE: ${{ needs.release.outputs.mode }}
-          RELEASE_BRANCH: ${{ needs.release.outputs.release_branch }}
-          NEXT: ${{ needs.release.outputs.next_branch_version }}
-        run: |
-          if [ "$MODE" = minor ]; then START="$TAG"; else START="origin/$RELEASE_BRANCH"; fi
-          .github/scripts/release-git.sh bump "$EXT" "$TAG" "$RELEASE_BRANCH" "$START" "$NEXT"
-          .github/scripts/git-remote.sh push "HEAD:refs/heads/$RELEASE_BRANCH"
-          echo "released=true" >> "$GITHUB_OUTPUT"
-          echo "Released $TAG; $RELEASE_BRANCH is at ${NEXT:-the tag}" >> "$GITHUB_STEP_SUMMARY"
+        run: echo "Released $TAG; the job 'Update release' of the Release run updates the release branch" >> "$GITHUB_STEP_SUMMARY"
       - name: The npm package still has to be published
         if: needs.release.outputs.build == 'npm'
         env:

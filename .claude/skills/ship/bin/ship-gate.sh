@@ -118,7 +118,7 @@ case "$VERB" in
     if [ "$CLOSEOUT_WARN" -eq 1 ]; then echo "GATE: body close-out check passed with warnings (name them in your report)"; ship_result ship-gate PASS body-check-warned; exit 0; fi
     echo "GATE: body close-out check passed"; ship_result ship-gate PASS body-check; exit 0 ;;
   branch)
-    [ "$HAS_PROT" -eq 1 ] && [ -n "$PROT" ] || ship_die 2 usage "branch --protected '<ERE>' (the PROTECTED_BRANCHES slot; worked default ^(main|master|develop|release/))"
+    [ "$HAS_PROT" -eq 1 ] && [ -n "$PROT" ] || ship_die 2 usage "branch --protected '<ERE>' (the PROTECTED_BRANCHES slot; worked default ^(main|master|develop|release$|release/))"
     [ "$PROT" != PROTECTED_BRANCHES ] || ship_die 2 usage "--protected was given the slot NAME, not its value: substitute PROTECTED_BRANCHES"
     BR=$(ship_branch); [ -n "$BR" ] || halt detached-head "HEAD is detached: ship from a branch"
     printf '%s\n' "$BR" | grep -E -q -- "$PROT"; RC=$?

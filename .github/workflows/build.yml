@@ -11,12 +11,12 @@ on:
     branches:
       - develop
       - main
-      - 'release/**'
+      - release
   push:
     branches:
       - develop
       - main
-      - 'release/**'
+      - release
   workflow_dispatch: # builds every extension
 
 permissions: {}

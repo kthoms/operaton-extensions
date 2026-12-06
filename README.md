@@ -180,8 +180,8 @@ All four support long polling, typed variables, failures with retries and BPMN e
   change. Dependabot keeps the patch levels current.
 - **Released on its own.** Each extension has its own version, changelog and release: you only
   update what you use, and a fix ships without waiting for the rest.
-- **Maintained.** Release branches get minor and patch dependency updates and a monthly patch release
-  when something changed.
+- **Maintained.** The release branch keeps the latest minor of every released extension on minor and
+  patch dependency updates, with a monthly patch release when something changed.
 - **Documented the same way.** Every extension answers when to use it, how to install it and how to
   use it, and comes with a near-real-world example you can run.
 - **Clean provenance.** Code ported from other projects (Camunda 7 community extensions, CIB seven)

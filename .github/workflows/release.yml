@@ -2,33 +2,52 @@
 # nothing. See docs/conventions/repository-design.md#release.
 #
 # Run it from (the "Use workflow from" branch):
-#   main                                       minor release of `extension`, or of every extension
-#                                              changed since its last tag when `extension` is empty
-#   release/<kinds>/<name>/<major>.<minor>.x   patch release of that extension (`extension` empty
-#                                              or the same extension)
-#   main with "Patch Release All"              patch release of every release branch with changes
-#                                              since the last tag of its line; also monthly
+#   main                            minor release of `extension` (one or more, separated by spaces
+#                                   or commas), or of every extension of `kinds` changed since its
+#                                   last tag when `extension` is empty
+#   release                         patch release of `extension`, or of every patch candidate of
+#                                   `kinds` on release when `extension` is empty
+#   main with "Patch Release All"   patch release of every patch candidate of `kinds` on release
+#   monthly schedule                only dispatches "Patch Release All" on main (job `schedule`)
 #
-#   detect   what to release (release-targets.sh) and, for minor releases, the plans
-#   release  one release-extension.yml call per extension and branch (matrix)
-#   develop  every released extension's released version in its install metadata (extension.yml
-#            coordinates, its README, the catalog), and for minor releases its next minor
-#            development version, its CHANGELOG.md and the Dependabot entry for its new release
-#            branch, on develop
+# `release` is the single long-lived branch holding every released extension at its latest released
+# minor line; a patch candidate is an extension on it with a tag of its line, in the state the last
+# update of `release` left, and changes since.
+#
+#   schedule        the monthly run: dispatches this workflow on main with Patch Release All
+#   detect          what to release (release-targets.sh) and, for minor releases, the plans
+#   release         one release-extension.yml call per extension (matrix)
+#   release-branch  updates `release` once for the whole run (release-branch.sh): minor, sync each
+#                   released extension; patch, bump each to its next patch version
+#   develop         every released extension's released version in its install metadata
+#                   (extension.yml coordinates, its README, the catalog), and for minor releases its
+#                   next minor development version and its CHANGELOG.md, on develop
+#
+# Releases and dry runs read the publishing secrets from the `release` environment, which only main
+# and release may use; a real release whose secrets are missing fails.
 name: Release
 
 on:
   schedule:
-    - cron: '0 4 1 * *' # Patch Release All, monthly
+    - cron: '0 4 1 * *' # monthly: dispatches Patch Release All on main (job `schedule`)
   workflow_dispatch:
     inputs:
       extension:
-        description: 'Extension to release, e.g. connectors/aws-sqs-sns (empty: every changed extension on main; on a release branch, its extension)'
+        description: 'Extensions to release, separated by spaces or commas, e.g. connectors/jdbc plugins/history-cleanup-metrics (empty: every changed extension of `kinds` on main; on release, every patch candidate)'
         type: string
         required: false
         default: ''
+      kinds:
+        description: 'With an empty extension: release only these kinds (java = plugins and connectors); ignored when extensions are given'
+        type: choice
+        options:
+          - all
+          - java
+          - clients
+        required: false
+        default: all
       patch_release_all:
-        description: 'Patch Release All: release every release branch with changes (run from main, extension empty)'
+        description: 'Patch Release All: patch-release every extension with changes on the release branch (run from main, extension empty)'
         type: boolean
         required: false
         default: false
@@ -40,17 +59,41 @@ on:
 
 permissions: {}
 
-# One group for every real release run (main, release branches, Patch Release All, the schedule): a
-# run detects what to release only after the previous run has finished, so two runs never release
-# the same branch. Dry runs push nothing and get a group of their own, so they never displace a
-# pending real release (GitHub keeps one pending run per group and cancels the older one).
+# One group for every real release run (main, release, Patch Release All, also when dispatched by
+# the schedule): a run detects what to release only after the previous run has finished, so two
+# runs never release the same extension. Dry runs push nothing and get a group of their own, so
+# they never displace a pending real release (GitHub keeps one pending run per group and cancels
+# the older one). The scheduled run itself only dispatches and gets a group of its own too, so it
+# never waits as the pending run of `release` (where a later real dispatch would cancel it).
 concurrency:
-  group: "${{ (github.event_name == 'schedule' || inputs.dry_run == false) && 'release' || format('release-dry-run-{0}', github.run_id) }}"
+  # The event test is needed: on a schedule `inputs.dry_run` is null, and null == false is true.
+  group: "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false && 'release' || format('release-other-{0}', github.run_id) }}"
   cancel-in-progress: false
 
 jobs:
+  # A schedule runs from the default branch (develop), which the environment `release` does not
+  # admit, and publish-npm.yml accepts only dispatched release runs: so the monthly run dispatches
+  # "Patch Release All" on main and releases nothing itself. A workflow_dispatch made with the
+  # GITHUB_TOKEN does start a run (the exception to "events caused by the GITHUB_TOKEN start no
+  # workflow": https://docs.github.com/en/actions/security-for-github-actions/security-guides/automatic-token-authentication#using-the-github_token-in-a-workflow).
+  schedule:
+    name: Dispatch Patch Release All on main
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write # gh workflow run
+    steps:
+      - name: Dispatch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh workflow run release.yml --repo "$REPO" --ref main -f patch_release_all=true -f dry_run=false
+          echo "Dispatched Release on main with patch_release_all=true, dry_run=false" >> "$GITHUB_STEP_SUMMARY"
+
   detect:
     name: Detect what to release
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -63,7 +106,7 @@ jobs:
       - name: Checkout ${{ github.ref_name }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0 # all branches (origin/release/**) and tags
+          fetch-depth: 0 # all branches (origin/release) and tags
           fetch-tags: true
           persist-credentials: false
 
@@ -73,10 +116,11 @@ jobs:
           EVENT: ${{ github.event_name }}
           EVENT_REF: ${{ github.ref }}
           EXTENSION: ${{ inputs.extension }}
+          KINDS: ${{ inputs.kinds || 'all' }}
           PATCH_ALL: ${{ inputs.patch_release_all == true }}
           DRY_RUN: ${{ inputs.dry_run == true }}
         run: |
-          .github/scripts/release-targets.sh "$EVENT" "$EVENT_REF" "$EXTENSION" "$PATCH_ALL" origin > "$RUNNER_TEMP/targets"
+          .github/scripts/release-targets.sh "$EVENT" "$EVENT_REF" "$EXTENSION" "$PATCH_ALL" origin "$KINDS" > "$RUNNER_TEMP/targets"
           cat "$RUNNER_TEMP/targets" >> "$GITHUB_OUTPUT"
           echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
           MODE="$(sed -n 's/^mode=//p' "$RUNNER_TEMP/targets")"
@@ -116,9 +160,102 @@ jobs:
       MAVENCENTRAL_PASSWORD: ${{ secrets.MAVENCENTRAL_PASSWORD }}
       CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
 
-  # Runs after all releases, also when some of them failed: every extension whose tag now exists is
+  # Runs after all releases, also when some of them failed: `release` is updated for every extension
+  # whose release finished (its tag and its GitHub release exist, lib.sh release_finished; like the
+  # develop job: the outputs of a reusable
+  # workflow in a matrix cannot be told apart), one commit per extension on one checkout, and pushed
+  # once. One job instead of one push per matrix job: no race between parallel pushes. After a
+  # failure, "Re-run failed jobs" of the run applies it again (release-branch.sh is idempotent).
+  release-branch:
+    name: Update release
+    needs:
+      - detect
+      - release
+    if: >-
+      always() && needs.detect.result == 'success'
+      && needs.detect.outputs.targets != '[]'
+      && needs.detect.outputs.dry_run != 'true' && needs.release.result != 'cancelled'
+    runs-on: ubuntu-latest
+    environment: release # holds DEVELOP_DEPLOY_KEY; deployable from main and the release branch only
+    permissions:
+      contents: read # the push to release uses the deploy key
+    steps:
+      - name: Checkout ${{ github.ref_name }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false # fetch and push go over SSH with the deploy key
+
+      # `release` requires pull requests and the build-result check, which GITHUB_TOKEN cannot
+      # bypass: the push uses the deploy key in the bypass list of the "Protect branches" ruleset
+      # (the same key and pattern as "Push to develop" below). A push by a deploy key starts
+      # build.yml on `release`, which verifies the synced tree against every declared minor.
+      - name: Update and push release
+        env:
+          DEPLOY_KEY: ${{ secrets.DEVELOP_DEPLOY_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUIRE_GITHUB_RELEASE: 'true' # a tag counts only with its GitHub release (lib.sh release_finished)
+          REPO: ${{ github.repository }}
+          MODE: ${{ needs.detect.outputs.mode }}
+          PLANS: ${{ needs.detect.outputs.plans }}
+          TARGETS: ${{ needs.detect.outputs.targets }}
+        run: |
+          [ -n "$DEPLOY_KEY" ] || { echo "::error::The secret DEVELOP_DEPLOY_KEY is not set"; exit 1; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # the scripts of the run's commit, copied: the work tree moves to `release` below
+          SCRIPTS="$RUNNER_TEMP/scripts"
+          cp -R .github/scripts "$SCRIPTS"
+          KEY="$RUNNER_TEMP/release_deploy_key"
+          KNOWN_HOSTS="$RUNNER_TEMP/known_hosts"
+          trap 'rm -f "$KEY" "$KNOWN_HOSTS"' EXIT
+          (umask 077; printf '%s\n' "$DEPLOY_KEY" > "$KEY")
+          # GitHub's published SSH host keys, fetched over HTTPS and pinned (no trust on first use)
+          gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$KNOWN_HOSTS"
+          [ -s "$KNOWN_HOSTS" ] || { echo "::error::Could not read GitHub's SSH host keys"; exit 1; }
+          export GIT_SSH_COMMAND="ssh -i '$KEY' -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$KNOWN_HOSTS'"
+          REMOTE="git@github.com:$REPO.git"
+          for attempt in 1 2 3 4 5; do
+            # every attempt starts from the remote's current `release` and applies everything again
+            STATUS=0
+            git ls-remote --exit-code "$REMOTE" refs/heads/release > /dev/null || STATUS=$?
+            case "$STATUS" in
+              0) git fetch -q "$REMOTE" "+refs/heads/release:refs/remotes/origin/release"; START=origin/release ;;
+              2) START="" ;; # no `release` yet: the first released tag starts it
+              *) echo "::error::Could not read the branches of $REPO (git ls-remote exit $STATUS)"; exit 1 ;;
+            esac
+            "$SCRIPTS/release-branch.sh" "$MODE" "$PLANS" "$TARGETS" "$START" > "$RUNNER_TEMP/release-branch"
+            cat "$RUNNER_TEMP/release-branch"
+            if ! grep -qx 'push=true' "$RUNNER_TEMP/release-branch"; then
+              echo "Nothing to push to release" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if git push "$REMOTE" HEAD:refs/heads/release 2> "$RUNNER_TEMP/push.err"; then
+              cat "$RUNNER_TEMP/push.err"
+              {
+                echo "### release updated"
+                sed -n 's/^released=/Released: /p' "$RUNNER_TEMP/release-branch"
+                if [ -n "$START" ]; then git log --oneline "$START..HEAD"; else git log --oneline -5; fi
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            cat "$RUNNER_TEMP/push.err" >&2
+            # only a race (release moved since the fetch) is retried; anything else (authentication,
+            # a ruleset rejection, the network) fails at once with git's error above
+            if ! grep -Eq '\[rejected\].*\((fetch first|non-fast-forward)\)' "$RUNNER_TEMP/push.err"; then
+              echo "::error::Could not push release (not a race, see git's error above): the tags are released, release is not updated. Fix the cause, then use \"Re-run failed jobs\" on this run"
+              exit 1
+            fi
+            echo "release moved, refetching and applying again (attempt $attempt)"
+            sleep $(( attempt * 5 + RANDOM % 10 ))
+          done
+          echo "::error::Could not push release after 5 attempts (it kept moving): the tags are released, release is not updated. Use \"Re-run failed jobs\" on this run"
+          exit 1
+
+  # Runs after all releases, also when some of them failed: every extension whose release finished (tag and GitHub release) is
   # prepared on develop. Reusable-workflow outputs of a matrix cannot be told apart, so the released
-  # extensions are recognised by their tags.
+  # extensions are recognised by their tags and GitHub releases (a tag is pushed before the registries are published).
   develop:
     name: Prepare develop
     needs:
@@ -129,7 +266,7 @@ jobs:
       && needs.detect.outputs.targets != '[]'
       && needs.detect.outputs.dry_run != 'true' && needs.release.result != 'cancelled'
     runs-on: ubuntu-latest
-    environment: release # holds DEVELOP_DEPLOY_KEY; deployable from main and release branches only
+    environment: release # holds DEVELOP_DEPLOY_KEY; deployable from main and the release branch only
     permissions:
       contents: read # the push to develop uses the deploy key
     steps:
@@ -141,9 +278,11 @@ jobs:
           fetch-tags: true
           persist-credentials: false # pushes go through .github/scripts/git-remote.sh
 
-      - name: Next development versions and Dependabot entries
+      - name: Next development versions
         id: prepare
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REQUIRE_GITHUB_RELEASE: 'true' # a tag counts only with its GitHub release (lib.sh release_finished)
           PLANS: ${{ needs.detect.outputs.plans }}
           TARGETS: ${{ needs.detect.outputs.targets }}
         run: |
