@@ -139,8 +139,9 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
     `<ext>/target/staging-deploy`; clients: `client-build.sh`), commit on a detached HEAD and tag
     (`release-git.sh commit-tag`), push the tag. Java: JReleaser `full-release` (GitHub release +
     Maven Central, signed) with [`jreleaser/jreleaser.yml`](../jreleaser/jreleaser.yml).
-  - `publish-npm` (`npm publish --provenance --access public`), `publish-pypi` (trusted publishing,
-    environment `pypi`), `publish-cargo` (`cargo publish`); Go needs only the tag.
+  - `publish-npm` (dry run only: `npm publish --dry-run`; the real publish is `publish-npm.yml`),
+    `publish-pypi` (trusted publishing, environment `pypi`), `publish-cargo` (`cargo publish`); Go
+    needs only the tag.
   - `github-release` (clients): JReleaser `release` with
     [`jreleaser/jreleaser-client.yml`](../jreleaser/jreleaser-client.yml).
   - `finalize`: create the release branch from the tag (minor release) or advance it (patch
@@ -149,6 +150,36 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
   releases; the release version drops the suffix. Go has no version file: on `main` it is the next
   minor of the last tag (`0.1.0` for the first release, like the template), on a release branch the next patch.
 - **Tags**: `<kinds>/<name>/v<version>`; release branches `release/<kinds>/<name>/<x>.<y>.x`.
+
+### Publish npm (`publish-npm.yml`): the npm package of a released client, with a one-time code
+
+- **Trigger**: manual dispatch only, from `main` or the extension's release branch. Inputs: `extension`
+  (`clients/js`), `version` (the released `x.y.z`), `release_run` (the run id of the `Release` run that
+  released it, the number in that run's URL; its step summary names `extension`, `version` and `release_run`), `otp` (a fresh code from
+  the authenticator app of the npm account; not needed for a dry run) and `dry_run` (default `true`).
+- Why it is separate: a code lives about 30 seconds, and `release.yml` builds, tests and tags before it
+  would publish, so a code typed at its start has expired by then. Start this workflow after the release
+  has finished, and type the code right before you click "Run workflow".
+- Why it builds nothing: it downloads the package the release run built, tested and tagged (the artifact
+  `release-<ext>`, kept 30 days) and publishes that. No dependency install script and no build script
+  runs in the job that holds `NPM_TOKEN` and the code, and only seconds pass between the dispatch and the
+  publish. The provenance names this workflow run and the commit of the branch it was started from; the
+  package itself comes from the release run.
+- **Job** `publish` (environment `release`, which holds `NPM_TOKEN` and admits `main` and
+  `release/**`): checks the inputs, the dispatched branch, the shape of the code, that `NPM_TOKEN` is
+  available, that the tag has a GitHub release (so the release finished and was not a dry run), and that
+  `release_run` is a completed run of `release.yml` of this repository, started by hand or by the
+  schedule on `main` or a release branch of the extension, whose head commit is the parent of the tag's
+  release commit (so it is the run that released that tag);
+  downloads the artifact; checks that it holds one package with the requested version; then
+  `npm publish --access public --ignore-scripts --provenance` with the code (`NPM_CONFIG_OTP`), or
+  `npm publish --dry-run`. The dry run does everything except the code and the publish, so it is the
+  rehearsal; it does not prove that the code is accepted or that provenance can be signed.
+- The code is a dispatch input: it shows in the run's inputs and in the step logs, and is valid for about
+  30 seconds once. npm rejects a version that is already published and a code that expired or was used: the
+  job fails with npm's error; start it again with a new code.
+- The first time: move `NPM_TOKEN` from the repository secrets to the secrets of the environment `release`
+  (release workflows no longer pass it) and delete the repository secret.
 
 ### Compatibility - new Operaton minor (`compatibility-new-minor.yml`)
 
@@ -160,8 +191,8 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
 ## Dry runs
 
 Every release workflow has a `dry_run` input. A release also runs as a dry run when a secret its
-extension needs is missing (Java: the GPG and Maven Central secrets; npm: `NPM_TOKEN`; cargo:
-`CARGO_REGISTRY_TOKEN`; Python and Go need none). A dry run builds, tests, writes the changelog and
+extension needs is missing (Java: the GPG and Maven Central secrets; cargo:
+`CARGO_REGISTRY_TOKEN`; npm, Python and Go need none: npm is published by `publish-npm.yml`). A dry run builds, tests, writes the changelog and
 makes the release commit, tag and branch locally, runs `npm publish --dry-run` /
 `cargo publish --dry-run` / JReleaser with `JRELEASER_DRY_RUN=true` (Java only when the secrets
 are present), and pushes and publishes nothing.
@@ -172,7 +203,7 @@ are present), and pushes and publishes nothing.
 |---|---|
 | `GPG_PUBLIC_KEY`, `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE` | signing the Maven Central deployment (armored keys) |
 | `MAVENCENTRAL_USERNAME`, `MAVENCENTRAL_PASSWORD` | Maven Central Portal user token |
-| `NPM_TOKEN` | publishing the JS client (`@kthoms/operaton-external-task-client`) to the npm organization `kthoms`; the token's user needs publish rights there |
+| `NPM_TOKEN` (secret of the environment `release`) | `publish-npm.yml`: publishing the JS client (`@kthoms/operaton-external-task-client`) to the npm organization `kthoms`; the token's user needs publish rights there and keeps 2FA on (the code is typed at the run) |
 | `CARGO_REGISTRY_TOKEN` | publishing the Rust client to crates.io |
 | — | PyPI uses trusted publishing: register this repository, workflow `release-extension.yml` and environment `pypi` as trusted publisher of `operaton-external-task-client` |
 

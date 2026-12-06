@@ -77,14 +77,17 @@ Releases are done by the release workflow, never by hand
 
 | Language | Target | Mechanism |
 |---|---|---|
-| `js` | npm `@kthoms/operaton-external-task-client` | npm with provenance |
+| `js` | npm `@kthoms/operaton-external-task-client` | `publish-npm.yml` with provenance and a one-time code |
 | `python` | PyPI `operaton-external-task-client` | trusted publishing |
 | `go` | `github.com/kthoms/operaton-extensions/clients/go` | the tag `clients/go/v<version>` |
 | `rust` | crates.io `operaton-external-task-client` | `cargo publish` |
 
 npm packages of projects on the GitHub account `kthoms` are published to the npm organization
 `kthoms`: the package scope is `@kthoms` (`@kthoms/operaton-external-task-client`), published with
-`--access public`. `NPM_TOKEN` belongs to a member of that organization with publish rights.
+`--access public`. `NPM_TOKEN` (a secret of the environment `release`) belongs to a member of that
+organization with publish rights; the member's 2FA stays on, so the release does not publish to npm:
+after it, `publish-npm.yml` publishes the tagged package with a one-time code typed at the run
+(see [repository-design.md](repository-design.md#npm-packages-publish-npmyml)); `NPM_TOKEN` must be a secret of the environment `release`, not a repository secret.
 
 ## Ports and attribution
 
