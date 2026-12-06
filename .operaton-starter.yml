@@ -39,6 +39,7 @@ extensions:
   - include: connectors/sftp/extension.yml
   - include: connectors/vector-store/extension.yml
   - include: connectors/webhook/extension.yml
+  - include: plugins/bpmn-lint/extension.yml
   - include: plugins/correlation-inbox/extension.yml
   - include: plugins/custom-batch/extension.yml
   - include: plugins/dmn-xlsx/extension.yml
