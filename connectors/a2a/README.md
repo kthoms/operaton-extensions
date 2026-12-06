@@ -208,7 +208,7 @@ All under `operaton.extensions.connector.a2a.` (Spring Boot). The plugin has the
 | `connections.<name>.bearer-token` / `api-key` | | Credentials (at most one). Never logged. |
 | `connections.<name>.api-key-header` | `X-API-Key` | Header of the API key. |
 | `connections.<name>.headers.<h>` | | Further fixed headers, treated as secrets. |
-| `connections.<name>.connect-timeout` / `read-timeout` | `PT10S` / `PT30S` | HTTP timeouts (read: per request). |
+| `connections.<name>.connect-timeout` / `read-timeout` | `PT10S` / `PT30S` | HTTP timeouts (read: per request, covering the whole exchange: the response headers and the complete body; a stalled body fails the call when it expires). |
 | `connections.<name>.allow-insecure-http` | `false` | Allow credentials over `http://` to a non-localhost host. |
 | `connections.<name>.trust-agent-card-endpoint` | `false` | Allow an Agent Card to name an endpoint on another origin than the connection URL. The endpoint must also be covered by `allowed-urls`. |
 | `server.enabled` | `false` | Expose the agent. |

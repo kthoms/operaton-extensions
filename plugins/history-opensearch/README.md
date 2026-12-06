@@ -161,7 +161,7 @@ password and API key, ...) stop startup.
 | `tls.trust-store`, `.trust-store-password`, `.trust-store-type` | JVM default, `PKCS12` | Trust store for the server certificate. |
 | `tls.key-store`, `.key-store-password`, `.key-store-type` | none, `PKCS12` | Client certificate (mutual TLS). |
 | `tls.insecure-skip-verify` | `false` | Do not verify certificate and host name. Development only; logs a warning. |
-| `connect-timeout`, `request-timeout` | `5s`, `30s` | HTTP timeouts. |
+| `connect-timeout`, `request-timeout` | `5s`, `30s` | HTTP timeouts; `request-timeout` covers the whole exchange: the response headers and the complete body. |
 | `index-prefix` | `operaton` | Start of every index name (lower case, `a-z0-9._-`). |
 | `index-date-pattern` | `yyyy.MM` | Date part of the index names (UTC); empty for none. |
 | `number-of-shards`, `number-of-replicas` | cluster default | Settings of new indices (in the template). |

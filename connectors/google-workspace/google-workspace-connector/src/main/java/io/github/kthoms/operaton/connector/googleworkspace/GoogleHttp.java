@@ -4,14 +4,16 @@
  */
 package io.github.kthoms.operaton.connector.googleworkspace;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -19,9 +21,16 @@ import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Flow;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import javax.net.ssl.SSLContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -178,26 +187,33 @@ final class GoogleHttp {
         }
     }
 
+    /** The body cap of an answer: the caller's cap for a success, the JSON cap for an error answer. */
+    private static long limitFor(int status, long maxResponseBytes) {
+        return status >= 200 && status <= 299 ? maxResponseBytes : MAX_JSON_BYTES;
+    }
+
     private Response exchange(HttpRequest request, long maxResponseBytes, String what) {
         try {
-            HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
-            try (InputStream in = response.body()) {
-                long declared =
-                        response.headers().firstValueAsLong("Content-Length").orElse(-1);
-                int status = response.statusCode();
-                boolean success = status >= 200 && status <= 299;
-                long limit = success ? maxResponseBytes : MAX_JSON_BYTES;
-                if (declared > limit) {
-                    throw new GoogleWorkspaceException(
-                            what + " answers with " + declared + " bytes, more than the allowed " + limit);
-                }
-                byte[] body = in.readNBytes((int) Math.min(limit + 1, Integer.MAX_VALUE - 8));
-                if (body.length > limit) {
-                    throw new GoogleWorkspaceException(
-                            what + " answers with more than the allowed " + limit + " bytes");
-                }
-                return new Response(status, response.headers(), body);
+            HttpResponse<byte[]> response = sendWithin(client, request, info -> {
+                long limit = limitFor(info.statusCode(), maxResponseBytes);
+                long announced =
+                        info.headers().firstValueAsLong("Content-Length").orElse(-1);
+                // an announced size above the limit is refused below without reading the body
+                return new CappedBody(announced > limit ? 1 : (int) Math.min(limit + 1, Integer.MAX_VALUE - 8));
+            });
+            long declared =
+                    response.headers().firstValueAsLong("Content-Length").orElse(-1);
+            int status = response.statusCode();
+            long limit = limitFor(status, maxResponseBytes);
+            if (declared > limit) {
+                throw new GoogleWorkspaceException(
+                        what + " answers with " + declared + " bytes, more than the allowed " + limit);
             }
+            byte[] body = response.body();
+            if (body.length > limit) {
+                throw new GoogleWorkspaceException(what + " answers with more than the allowed " + limit + " bytes");
+            }
+            return new Response(status, response.headers(), body);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new GoogleWorkspaceException("Interrupted while calling " + what, e);
@@ -368,5 +384,116 @@ final class GoogleHttp {
             path = path.substring(0, values + "/values".length()) + "/...";
         }
         return "Google API call " + method + " " + path + " (account '" + name + "')";
+    }
+
+    /**
+     * Sends {@code request} and waits for the complete answer, body included, for at most the request's
+     * timeout. {@code HttpRequest.Builder.timeout} alone only bounds the wait for the response headers, so a
+     * server that sends them and then stalls the body would block the calling thread forever.
+     *
+     * @throws HttpTimeoutException when the whole answer does not arrive in time; the exchange is
+     *     cancelled, which closes its connection
+     */
+    private static <T> HttpResponse<T> sendWithin(
+            HttpClient client, HttpRequest request, HttpResponse.BodyHandler<T> handler)
+            throws IOException, InterruptedException {
+        Duration deadline = request.timeout()
+                .orElseThrow(() -> new IllegalArgumentException("the request has no timeout to bound the exchange"));
+        return awaitWithin(client.sendAsync(request, handler), deadline);
+    }
+
+    /**
+     * Waits for {@code exchange} for at most {@code deadline}. The deadline and the completion of the exchange
+     * exclude each other: {@link CompletableFuture#cancel} succeeds only on a future that is not complete yet,
+     * so an answer that arrived in full at the very moment the deadline passed is returned, never discarded
+     * (discarding it would make the caller repeat a request the server has already carried out).
+     */
+    static <T> HttpResponse<T> awaitWithin(CompletableFuture<HttpResponse<T>> exchange, Duration deadline)
+            throws IOException, InterruptedException {
+        try {
+            return exchange.get(deadline.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            if (exchange.cancel(true)) {
+                throw new HttpTimeoutException("request timed out: no complete response (headers and body) within "
+                        + deadline.toMillis() + " ms");
+            }
+            // lost the race: the exchange completed (or failed) before it could be cancelled, take its outcome
+            return outcome(exchange);
+        } catch (InterruptedException e) {
+            exchange.cancel(true);
+            throw e;
+        } catch (ExecutionException e) {
+            throw failure(e);
+        }
+    }
+
+    private static <T> HttpResponse<T> outcome(CompletableFuture<HttpResponse<T>> done)
+            throws IOException, InterruptedException {
+        try {
+            return done.get();
+        } catch (ExecutionException e) {
+            throw failure(e);
+        }
+    }
+
+    private static IOException failure(ExecutionException e) {
+        Throwable cause = e.getCause();
+        if (cause instanceof IOException io) {
+            return io;
+        }
+        if (cause instanceof Error error) {
+            throw error;
+        }
+        // like HttpClient.send: anything else (a failing body handler, say) is an I/O failure to the caller
+        return new IOException("the HTTP exchange failed", cause);
+    }
+
+    /** Collects the first {@code keep} bytes of a body, then cancels the rest of it. */
+    private static final class CappedBody implements HttpResponse.BodySubscriber<byte[]> {
+        private final int keep;
+        private final ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        private final CompletableFuture<byte[]> result = new CompletableFuture<>();
+        private Flow.Subscription subscription;
+
+        CappedBody(int keep) {
+            this.keep = keep;
+        }
+
+        @Override
+        public void onSubscribe(Flow.Subscription subscription) {
+            this.subscription = subscription;
+            subscription.request(Long.MAX_VALUE);
+        }
+
+        @Override
+        public void onNext(List<ByteBuffer> buffers) {
+            for (ByteBuffer buffer : buffers) {
+                int take = Math.min(buffer.remaining(), keep - bytes.size());
+                if (take > 0) {
+                    byte[] chunk = new byte[take];
+                    buffer.get(chunk);
+                    bytes.write(chunk, 0, take);
+                }
+            }
+            if (bytes.size() >= keep) {
+                subscription.cancel();
+                result.complete(bytes.toByteArray());
+            }
+        }
+
+        @Override
+        public void onError(Throwable failure) {
+            result.completeExceptionally(failure);
+        }
+
+        @Override
+        public void onComplete() {
+            result.complete(bytes.toByteArray());
+        }
+
+        @Override
+        public CompletionStage<byte[]> getBody() {
+            return result;
+        }
     }
 }

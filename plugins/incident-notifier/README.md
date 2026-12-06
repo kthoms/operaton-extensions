@@ -127,7 +127,7 @@ Plugin property (Java / `bpm-platform.xml`) and Spring Boot property (prefix `op
 | `mailTimeoutMillis` | `email.timeout` | 10 s | Connect/read/write timeout. |
 | `webhookUrl` | `webhook.url` | none | Generic webhook; enables the channel. |
 | `webhookHeaders` (Map; `webhookHeadersLines` in `bpm-platform.xml`: one `Name=value` per line, blank and `#` lines ignored) | `webhook.headers.<name>` | none | Extra headers, e.g. `Authorization`. |
-| `webhookTimeoutMillis` | `webhook.timeout` | 10 s | Timeout of all webhook channels (Spring Boot: `webhook.timeout`). |
+| `webhookTimeoutMillis` | `webhook.timeout` | 10 s | Timeout of all webhook channels, covering the whole exchange: the response headers and the complete body (Spring Boot: `webhook.timeout`). |
 | `slackWebhookUrl` | `slack.url` | none | Slack incoming webhook. |
 | `teamsWebhookUrl` | `teams.url` | none | Teams webhook. |
 

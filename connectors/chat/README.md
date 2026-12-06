@@ -142,7 +142,7 @@ Spring Boot prefix `operaton.extensions.connector.chat.`; on a plain engine the 
 | `channels.<name>.username`, `icon-emoji`, `icon-url` | | Sender appearance (Slack, Mattermost webhook). |
 | `channels.<name>.headers` | | `generic-webhook`: extra request headers (secrets). |
 | `channels.<name>.connect-timeout` | `PT10S` | Connect timeout. |
-| `channels.<name>.request-timeout` | `PT30S` | Timeout per request, answer included. |
+| `channels.<name>.request-timeout` | `PT30S` | Timeout per request, covering the whole exchange: the response headers and the complete body (a server that stalls the body fails the call when it expires). |
 | `channels.<name>.max-retries` | `3` | Retries on HTTP 429 (0 to 10). |
 | `channels.<name>.max-retry-wait` | `PT30S` | Longest `Retry-After` that is waited for. |
 | `channels.<name>.retry-delay` | `PT1S` | Wait after a 429 without `Retry-After`. |
