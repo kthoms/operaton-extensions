@@ -6,7 +6,7 @@
 #
 # Usage: release-targets.sh <event> <ref> <extension> <patch-release-all> [<remote>]
 #
-#   <event>              workflow_dispatch or schedule
+#   <event>              workflow_dispatch (anything else is refused)
 #   <ref>                the ref the run was started on (github.ref, e.g. refs/heads/main)
 #   <extension>          extension path (connectors/kafka) or empty for all
 #   <patch-release-all>  true or false
@@ -18,7 +18,7 @@
 #   mode=minor      on main: <extension>, or every extension changed since its last tag
 #   mode=patch      on release/<kinds>/<name>/<major>.<minor>.x: that extension (<extension>
 #                   empty or equal to it)
-#   mode=patch-all  "Patch Release All" (on main) or the monthly schedule: every release branch
+#   mode=patch-all  "Patch Release All" (on main; the monthly schedule dispatches it): every release branch
 #                   with changes since the last tag of its line; <extension> must be empty
 #   targets=<JSON array of {extension, branch}>
 #   plans=<JSON array of release-info.sh plans with {extension}> (minor only, else [])
@@ -45,10 +45,9 @@ case "$PATCH_ALL" in true | false) ;; *) die "patch-release-all must be true or 
 BRANCH="${REF#refs/heads/}"
 [ "$BRANCH" != "$REF" ] || die "releases run from a branch, got '$REF'"
 
-if [ "$EVENT" = schedule ]; then
-  MODE='patch-all'
-elif [ "$EVENT" != workflow_dispatch ]; then
-  die "release.yml runs only on workflow_dispatch or schedule, got '$EVENT'"
+# The schedule does not come here: it dispatches Patch Release All on main (release.yml, job schedule).
+if [ "$EVENT" != workflow_dispatch ]; then
+  die "release.yml detects targets only on workflow_dispatch (the schedule dispatches one on main), got '$EVENT'"
 elif [ "$PATCH_ALL" = true ]; then
   [ "$BRANCH" = main ] || die "Patch Release All runs from main, got '$BRANCH'"
   [ -z "$EXT" ] || die "Patch Release All releases every release branch: leave the extension empty (got '$EXT')"

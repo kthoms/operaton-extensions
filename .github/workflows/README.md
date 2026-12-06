@@ -76,26 +76,35 @@ into `run:` blocks through `env:`.
   - `main`: minor release of `extension`, or of every extension changed since its last tag when empty.
   - `release/<kinds>/<name>/<major>.<minor>.x`: patch release of that extension (`extension` empty or
     the same). The branch's own copy of `release.yml` and `.github/scripts` run.
-  - `main` with `patch_release_all` (`extension` empty) and the monthly schedule: patch release of every
-    release branch with changes since the last tag of its line. GitHub runs schedules from the default
-    branch, so the monthly run uses `develop`'s `release.yml` and scripts (the released code still
-    comes from each release branch).
+  - `main` with `patch_release_all` (`extension` empty): patch release of every release branch with
+    changes since the last tag of its line. The monthly schedule runs on the default branch (`develop`),
+    which may not use the `release` environment, so its only job dispatches this run on `main`
+    (`gh workflow run`, `actions: write`). Until `main` carries this `release.yml`, that dispatch fails
+    loudly (`main`'s old file has no `patch_release_all` input).
   - Any other branch, or an `extension` that does not match the release branch, is refused.
   - A run whose selected extension (minor, from `main`) or release branch (patch) has no changes since
     its last tag (of that line) is refused with an error; an extension without a tag always counts as
     changed. "Patch Release All" and an empty-`extension` run from `main` release only what changed.
-  - Concurrency: real releases and the schedule share one group (`release`), dry runs get their own
-    group per run, so a dry run never displaces a pending real release. GitHub keeps one running and
+  - Concurrency: real releases share one group (`release`); dry runs and the schedule's dispatch get
+    their own group per run, so they never displace a pending real release. GitHub keeps one running and
     one pending run per group: when a third real run is queued, the older pending one is cancelled
     (shown as "cancelled" in the Actions list); start it again.
-  - The branch rule in `release-targets.sh` runs from the dispatched branch's own copy of the workflow,
-    so it stops mistakes, not someone with write access who edits `release.yml` on another branch. The
-    publishing secrets are repository secrets; restricting them to `main` and `release/**` needs a
-    protected environment (a repository setting).
+  - Environments: the jobs that use publishing secrets (`release-extension.yml`'s `release` and
+    `publish-cargo`, and `publish-npm.yml`) run in the `release` environment, which holds those secrets and
+    may be used only by `main` and `release/*/*/*` (its deployment branch rule, matched against the
+    run's ref; a run from any other branch cannot read them, even with an edited `release.yml`). Dry
+    runs use it too, so they validate the real signing key and credentials. The release check on pull
+    requests (`check: true`) uses the unrestricted, secret-less `release-check` environment. The
+    branch rule in `release-targets.sh` is the friendly error in front of it.
+  - Accepted risk (maintainer decision): the branch ruleset blocks pushes to `main` and `release/**`
+    but not the *creation* of a new `release/*/*/*` branch, so someone with write access could create
+    one carrying an edited `release.yml` and dispatch from it. A required reviewer on `release` would
+    close this at the cost of an approval click per release; it is not configured.
   - Release branches created before this change carry the `release.yml` they were cut with, so
     dispatching from them runs that old file (none exist at the time of writing; Patch Release All from
     `main` covers them).
 - **Jobs**:
+  - `schedule` (scheduled runs only): dispatch Patch Release All on `main`.
   - `detect`: `release-targets.sh` decides mode (`minor`, `patch`, `patch-all`), targets and plans.
     Minor: `release-info.sh extensions-to-release` (every extension whose folder differs from its last
     `x.y.0` tag, ignoring `CHANGELOG.md` and the release/`-SNAPSHOT` version bumps; an extension
@@ -138,7 +147,11 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
 ### Release extension (`release-extension.yml`): reusable
 
 - **Trigger**: `workflow_call` with `extension`, `ref` (`main` or the extension's
-  `release/<kinds>/<name>/<x>.<y>.x`) and `dry_run`; the publishing secrets are passed explicitly.
+  `release/<kinds>/<name>/<x>.<y>.x`), `dry_run`, `check` (release check: throwaway signing key,
+  placeholder Maven Central credentials, implies a dry run) and `source_ref`; the publishing secrets
+  are passed explicitly (GitHub requires it; the `release` environment's secrets take precedence).
+- **Environments**: `release` and `publish-cargo` run in `release`, or in `release-check` when
+  `check` is set; `publish-pypi` in `pypi`; `publish-npm` (a dry run) reads no secret and needs none.
 - **Outputs**: `version`, `tag`, `released`, `release_branch`, `next_develop_version`.
 - **Jobs**:
   - `release`: plan, dry-run decision, set the release version and write the changelog
@@ -201,14 +214,21 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
 
 ## Dry runs
 
-Every release workflow has a `dry_run` input. A release also runs as a dry run when a secret its
-extension needs is missing (Java: the GPG and Maven Central secrets; cargo:
-`CARGO_REGISTRY_TOKEN`; npm, Python and Go need none: npm is published by `publish-npm.yml`). A dry run builds, tests, writes the changelog and
+Every release workflow has a `dry_run` input. A real release whose publishing secrets are missing
+from the `release` environment fails with an error naming them (Java: the GPG and Maven Central
+secrets; cargo: `CARGO_REGISTRY_TOKEN`; npm, Python and Go need none here: npm is published by
+`publish-npm.yml`); it never turns into a dry run that looks green. A dry run builds, tests, writes the changelog and
 makes the release commit, tag and branch locally, runs `npm publish --dry-run` /
 `cargo publish --dry-run` / JReleaser with `JRELEASER_DRY_RUN=true` (Java only when the secrets
 are present), and pushes and publishes nothing.
 
 ## Secrets and settings
+
+The publishing secrets below are **environment secrets of `release`** (Settings → Environments →
+`release`), never repository secrets: a repository secret is readable by a workflow run on any branch.
+Environments: `release` (deployment branches `main` and `release/*/*/*`; publishing secrets),
+`pypi` (same branch rule; PyPI trusted publishing), `release-check` (no rule, no secrets; release
+checks on pull requests).
 
 | Secret | Used for |
 |---|---|

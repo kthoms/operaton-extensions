@@ -213,9 +213,9 @@ monthly schedule (`0 4 1 * *`). Merging or pushing `develop` into `main` release
 `dry_run` (default `true`). `.github/scripts/release-targets.sh` decides from the branch the run
 was started on ("Use workflow from"): `main` is a minor release, `release/<kinds>/<name>/<major>.<minor>.x`
 a patch release of that extension (`extension` empty or the same), `main` with "Patch Release All"
-and the schedule a patch release of every release branch. Any other branch, or an `extension` that
-does not match the release branch, is refused. A run on a release branch uses that branch's own
-copy of `release.yml`; the schedule runs from the default branch, so it uses `develop`'s.
+a patch release of every release branch; the monthly schedule only dispatches that run on `main`.
+Any other branch, or an `extension` that does not match the release branch, is refused. A run on a
+release branch uses that branch's own copy of `release.yml`.
 A run whose extension or release branch has no changes since its last tag is refused (an extension
 without a tag counts as changed). Real releases share one concurrency group, so a run detects what
 to release only after the previous one finished; dry runs get their own, so a dry run never
@@ -249,7 +249,7 @@ displaces a pending real release.
 
 Run from `release/<kinds>/<name>/<major>.<minor>.x`, it releases that extension (refused when the branch
 has no changes since its last tag); with "Patch Release
-All" (from `main`, `extension` empty) and on the monthly schedule it releases every `release/**`
+All" (from `main`, `extension` empty; the monthly schedule dispatches it) it releases every `release/**`
 branch with commits since its extension's last tag. Each calls `release-extension.yml` for that
 branch: release the patch version, tag, and set the branch to the next patch `-SNAPSHOT`, recording
 the released version in the install metadata on the branch (which lacks the release commit). A final
@@ -278,11 +278,15 @@ and the release commit being made during the run.
 ### Secrets
 
 `GPG_PUBLIC_KEY`, `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `MAVENCENTRAL_USERNAME`,
-`MAVENCENTRAL_PASSWORD`, `CARGO_REGISTRY_TOKEN`; PyPI uses trusted publishing (no secret). Without
-them a release runs as a dry run. `NPM_TOKEN` is a secret of the environment `release` (deployable
-from `main` and release branches only), read by `publish-npm.yml` only; the token belongs to the npm
-account that publishes and needs no 2FA bypass, because the code is typed at the run. Every release
-workflow has a `dry_run` input.
+`MAVENCENTRAL_PASSWORD`, `CARGO_REGISTRY_TOKEN`; PyPI uses trusted publishing (no secret). They are
+secrets of the `release` environment, which only `main` and `release/*/*/*` may use, so no run from
+another branch can read them; releases and dry runs run in it, release checks on pull requests in the
+secret-less `release-check` environment with a throwaway signing key. A real release whose secrets
+are missing fails. `NPM_TOKEN` is a secret of the same environment, read by `publish-npm.yml` only;
+the token belongs to the npm account that publishes and needs no 2FA bypass, because the code is
+typed at the run. Every release workflow has a `dry_run` input. Accepted risk: creating a new
+`release/*/*/*` branch is not restricted, so someone with write access could dispatch an edited
+`release.yml` from one (a required reviewer on `release` would close it).
 
 ## Dependency updates (Dependabot)
 
