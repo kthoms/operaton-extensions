@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_employee_offboarding" targetNamespace="http://operaton.org/extensions/ldap-example">
+  <bpmn:error id="Error_no_account" name="No account" errorCode="NO_ACCOUNT"/>
+  <bpmn:process id="employee-offboarding" name="Employee offboarding" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Employee leaves">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="read-account"/>
+    <bpmn:serviceTask id="read-account" name="Read directory account">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-read</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${directory.userDn(uid)}</operaton:inputParameter>
+            <operaton:inputParameter name="attributes">uid</operaton:inputParameter>
+            <operaton:inputParameter name="notFoundErrorCode">NO_ACCOUNT</operaton:inputParameter>
+            <operaton:outputParameter name="accountDn">${result.dn}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="read-account" targetRef="leave-group"/>
+    <bpmn:serviceTask id="leave-group" name="Remove account from staff group">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-modify</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">cn=staff,ou=groups,dc=example,dc=org</operaton:inputParameter>
+            <operaton:inputParameter name="remove"><operaton:map><operaton:entry key="member">${accountDn}</operaton:entry></operaton:map></operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="leave-group" targetRef="delete-account"/>
+    <bpmn:serviceTask id="delete-account" name="Delete directory account">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-delete</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${accountDn}</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="delete-account" targetRef="end-removed"/>
+    <bpmn:endEvent id="end-removed" name="Account removed">
+      <bpmn:incoming>f4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:boundaryEvent id="no-account" name="No account" attachedToRef="read-account">
+      <bpmn:outgoing>f-none</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_no_account"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f-none" sourceRef="no-account" targetRef="end-nothing"/>
+    <bpmn:endEvent id="end-nothing" name="Nothing to do: no account">
+      <bpmn:incoming>f-none</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="employee-offboarding">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="145" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="read-account_di" bpmnElement="read-account">
+        <dc:Bounds x="240" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="leave-group_di" bpmnElement="leave-group">
+        <dc:Bounds x="390" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="delete-account_di" bpmnElement="delete-account">
+        <dc:Bounds x="540" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end-removed_di" bpmnElement="end-removed">
+        <dc:Bounds x="692" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="670" y="145" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="no-account_di" bpmnElement="no-account">
+        <dc:Bounds x="272" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="315" y="185" width="70" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end-nothing_di" bpmnElement="end-nothing">
+        <dc:Bounds x="272" y="262" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="245" y="305" width="90" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
+        <di:waypoint x="188" y="120"/>
+        <di:waypoint x="240" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2">
+        <di:waypoint x="340" y="120"/>
+        <di:waypoint x="390" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3">
+        <di:waypoint x="490" y="120"/>
+        <di:waypoint x="540" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4">
+        <di:waypoint x="640" y="120"/>
+        <di:waypoint x="692" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f-none_di" bpmnElement="f-none">
+        <di:waypoint x="290" y="178"/>
+        <di:waypoint x="290" y="262"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
