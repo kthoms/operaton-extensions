@@ -94,7 +94,15 @@ public final class OpenSearchHistoryEventHandler implements HistoryEventHandler,
 
     @Override
     public void handleEvents(List<HistoryEvent> historyEvents) {
-        CommandContext commandContext = Context.getCommandContext();
+        CommandContext commandContext;
+        try {
+            commandContext = Context.getCommandContext();
+        } catch (IllegalStateException e) {
+            // Operaton 2.2 throws without a command, 2.0 and 2.1 return null
+            throw new HistoryOpenSearchException(
+                    "History events must be handled inside an engine command; there is no command context on this thread",
+                    e);
+        }
         if (commandContext == null) {
             throw new HistoryOpenSearchException(
                     "History events must be handled inside an engine command; there is no command context on this thread");

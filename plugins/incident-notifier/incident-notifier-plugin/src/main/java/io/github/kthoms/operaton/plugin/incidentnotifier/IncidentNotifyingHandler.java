@@ -24,7 +24,6 @@ import org.operaton.bpm.engine.impl.cfg.TransactionState;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.incident.IncidentContext;
 import org.operaton.bpm.engine.impl.incident.IncidentHandler;
-import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
 import org.operaton.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity;
 import org.operaton.bpm.engine.runtime.Incident;
@@ -97,14 +96,11 @@ final class IncidentNotifyingHandler implements IncidentHandler {
         statistics.observed();
         try {
             IncidentInfo info = collect(incident);
-            CommandContext commandContext = Context.getCommandContext();
-            if (commandContext == null) {
-                sink.accept(info);
-            } else {
-                commandContext
-                        .getTransactionContext()
-                        .addTransactionListener(TransactionState.COMMITTED, ctx -> sink.accept(info));
-            }
+            // incident handlers are only called by the engine inside a command, so there is always one; a call
+            // without it (Operaton 2.2 throws, 2.0 and 2.1 would fail on the null) is logged and counted below
+            Context.getCommandContext()
+                    .getTransactionContext()
+                    .addTransactionListener(TransactionState.COMMITTED, ctx -> sink.accept(info));
         } catch (RuntimeException e) {
             statistics.collectionFailed();
             // deliberately not rethrown: a notification problem must not roll back the engine command
