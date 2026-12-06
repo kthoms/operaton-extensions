@@ -1,0 +1,13 @@
+{
+  "request": { "method": "GET", "urlPathPattern": "/rest/api/3/issue/OPS-[0-9]+/transitions" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "transitions": [
+        { "id": "21", "name": "In Progress", "to": { "name": "In Progress" } },
+        { "id": "31", "name": "Done", "to": { "name": "Done" } }
+      ]
+    }
+  }
+}

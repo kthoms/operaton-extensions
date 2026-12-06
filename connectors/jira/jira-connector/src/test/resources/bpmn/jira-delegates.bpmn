@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_jira-delegates" targetNamespace="http://operaton.org/extensions/jira/test">
+  <bpmn:process id="jira-delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="create" name="create-issue" operaton:class="io.github.kthoms.operaton.connector.jira.delegate.CreateIssueDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="project">${project}</operaton:inputParameter>
+            <operaton:inputParameter name="issueType">Bug</operaton:inputParameter>
+            <operaton:inputParameter name="summary">${summary}</operaton:inputParameter>
+            <operaton:inputParameter name="description">${description}</operaton:inputParameter>
+            <operaton:inputParameter name="labels">${labels}</operaton:inputParameter>
+            </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="get" name="get-issue" operaton:class="io.github.kthoms.operaton.connector.jira.delegate.GetIssueDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="issueKey">${jiraIssueKey}</operaton:inputParameter>
+            <operaton:inputParameter name="resultPrefix">got</operaton:inputParameter>
+            </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="comment" name="add-comment" operaton:class="io.github.kthoms.operaton.connector.jira.delegate.AddCommentDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="issueKey">${jiraIssueKey}</operaton:inputParameter>
+            <operaton:inputParameter name="comment">Looked at ${jiraIssueKey}</operaton:inputParameter>
+            </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="transition" name="transition-issue" operaton:class="io.github.kthoms.operaton.connector.jira.delegate.TransitionIssueDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="issueKey">${jiraIssueKey}</operaton:inputParameter>
+            <operaton:inputParameter name="transition">done</operaton:inputParameter>
+            <operaton:inputParameter name="resolution">Fixed</operaton:inputParameter>
+            </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="assign" name="assign-issue" operaton:class="io.github.kthoms.operaton.connector.jira.delegate.AssignIssueDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="issueKey">${jiraIssueKey}</operaton:inputParameter>
+            <operaton:inputParameter name="assignee">${assignee}</operaton:inputParameter>
+            </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="update" name="update-issue" operaton:class="io.github.kthoms.operaton.connector.jira.delegate.UpdateIssueDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="issueKey">${jiraIssueKey}</operaton:inputParameter>
+            <operaton:inputParameter name="summary">Updated ${jiraIssueKey}</operaton:inputParameter>
+            </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="search" name="search-issues" operaton:class="io.github.kthoms.operaton.connector.jira.delegate.SearchIssuesDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="jql">project = ${project} ORDER BY created DESC</operaton:inputParameter>
+            <operaton:inputParameter name="maxResults">10</operaton:inputParameter>
+            </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="create"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="create" targetRef="get"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="get" targetRef="comment"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="comment" targetRef="transition"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="transition" targetRef="assign"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="assign" targetRef="update"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="update" targetRef="search"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="search" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

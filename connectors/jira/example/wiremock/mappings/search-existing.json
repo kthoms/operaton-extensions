@@ -1,0 +1,26 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "url": "/rest/api/3/search/jql",
+    "bodyPatterns": [{ "contains": "incident-DUP-1" }]
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "issues": [
+        {
+          "id": "10042",
+          "key": "OPS-42",
+          "fields": {
+            "summary": "[SEV2] Checkout is down",
+            "status": { "name": "In Progress" },
+            "issuetype": { "name": "Bug" }
+          }
+        }
+      ],
+      "isLast": true
+    }
+  }
+}
