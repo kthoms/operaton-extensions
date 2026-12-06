@@ -46,11 +46,11 @@ class SftpContentTest {
     }
 
     @Test
-    void putIsRefusedBeforeTheServerIsTouched() throws Exception {
+    void putIsRefusedBeforeAnyConnection() throws Exception {
         for (Object value : hostFileValues()) {
-            // a null store/session would throw a NullPointerException if the action got that far
-            assertThatThrownBy(() -> SftpAction.PUT.run(
-                            null, new SftpParams("sftp-put", Map.of("content", value, "path", "/x", "key", "x"))))
+            // a null registry would throw a NullPointerException if the action looked up a server (and so
+            // connected) before checking the content
+            assertThatThrownBy(() -> SftpAction.PUT.execute(null, Map.of("content", value, "path", "/x")))
                     .isInstanceOf(SftpConnectorException.class)
                     .hasMessageContaining("refused");
         }

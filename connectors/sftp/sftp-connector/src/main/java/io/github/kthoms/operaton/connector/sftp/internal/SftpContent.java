@@ -15,6 +15,16 @@ import org.operaton.bpm.engine.variable.value.FileValue;
 /** The bytes to upload, with the file name that the source value implies, if any. Not API. */
 public record SftpContent(byte[] bytes, String fileName) {
 
+    /** Throws for a {@link Path} or {@link File}: it would read a file from the engine host. */
+    public static void rejectHostFile(String operation, Object value) {
+        if (value instanceof Path || value instanceof File) {
+            throw new SftpConnectorException(
+                    operation + ": 'content' must be a byte[], String, InputStream or file variable;"
+                            + " a java.io.File or java.nio.file.Path is refused because it would read a file"
+                            + " from the engine host");
+        }
+    }
+
     /**
      * Converts a process or request value: {@code byte[]}, {@code String} (UTF-8), {@link
      * InputStream} (read fully and closed, as process file variables arrive), {@link FileValue}.
@@ -44,12 +54,7 @@ public record SftpContent(byte[] bytes, String fileName) {
                     return new SftpContent(stream.readAllBytes(), null);
                 }
             }
-            if (value instanceof Path || value instanceof File) {
-                throw new SftpConnectorException(
-                        operation + ": 'content' must be a byte[], String, InputStream or file variable;"
-                                + " a java.io.File or java.nio.file.Path is refused because it would read a file"
-                                + " from the engine host");
-            }
+            rejectHostFile(operation, value);
         } catch (IOException e) {
             throw new SftpConnectorException(operation + ": cannot read the content to upload: " + e.getMessage(), e);
         }

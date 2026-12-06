@@ -145,4 +145,64 @@ class SendMailFileNamesTest {
                 .hasMessageContaining("mail.attachment.base-directory")
                 .hasMessageNotContaining(root.toString());
     }
+
+    private MailSettings settings(Path directory) {
+        return MailSettings.builder()
+                .smtp("localhost", 3025, Security.NONE, null, null)
+                .attachmentBaseDirectory(directory.toString())
+                .build();
+    }
+
+    @Test
+    void aFileSwappedForASymlinkAfterTheCheckIsNotRead() throws IOException {
+        Path real = base.toRealPath().resolve("report.txt");
+        assertThatThrownBy(() -> AttachmentFiles.read(settings(base), java.util.List.of("report.txt"), checked -> {
+                    try {
+                        Files.delete(checked);
+                        Files.createSymbolicLink(checked, outside);
+                    } catch (IOException e) {
+                        throw new java.io.UncheckedIOException(e);
+                    }
+                }))
+                .isInstanceOf(MailConnectorException.class)
+                .hasMessageContaining("entry 0 of 'fileNames' cannot be read")
+                .hasMessageNotContaining(root.toString())
+                .hasMessageNotContaining("secret")
+                .hasNoCause();
+        assertThat(real).isSymbolicLink();
+    }
+
+    @Test
+    void aFileThatVanishedAfterTheCheckGivesAMessageWithoutThePath() {
+        assertThatThrownBy(() -> AttachmentFiles.read(settings(base), java.util.List.of("report.txt"), checked -> {
+                    try {
+                        Files.delete(checked);
+                    } catch (IOException e) {
+                        throw new java.io.UncheckedIOException(e);
+                    }
+                }))
+                .isInstanceOf(MailConnectorException.class)
+                .hasMessageContaining("entry 0 of 'fileNames' cannot be read")
+                .hasMessageNotContaining(root.toString())
+                .hasNoCause();
+    }
+
+    @Test
+    void theBaseDirectoryMustNotBeAFilesystemRoot() {
+        Path filesystemRoot = base.toAbsolutePath().getRoot();
+        assertThatThrownBy(() -> connector.createMessage(service(filesystemRoot.toString()), request("etc/passwd")))
+                .isInstanceOf(MailConnectorException.class)
+                .hasMessageContaining("filesystem root")
+                .hasMessageNotContaining("passwd");
+    }
+
+    @Test
+    void attachedContentIsReadWhenTheMessageIsBuilt() throws Exception {
+        MimeMessage message = connector.createMessage(service(base.toString()), request("report.txt"));
+        Files.writeString(base.resolve("report.txt"), "changed afterwards");
+        message.saveChanges();
+        MimeMultipart multipart = (MimeMultipart) message.getContent();
+        assertThat(new String(multipart.getBodyPart(1).getInputStream().readAllBytes()))
+                .isEqualTo("inside");
+    }
 }
