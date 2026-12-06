@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/repos/acme/platform/commits/red11111/check-runs"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "total_count": 2,
+      "check_runs": [
+        {
+          "name": "build",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "name": "integration-tests",
+          "status": "completed",
+          "conclusion": "failure"
+        }
+      ]
+    }
+  }
+}

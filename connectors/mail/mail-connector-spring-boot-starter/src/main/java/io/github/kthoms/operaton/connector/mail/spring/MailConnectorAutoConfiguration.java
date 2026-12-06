@@ -89,7 +89,8 @@ public class MailConnectorAutoConfiguration {
                 .senderAlias(p.getSenderAlias())
                 .pollFolder(p.getFolder())
                 .downloadAttachments(p.isDownloadAttachments())
-                .attachmentPath(p.getAttachmentPath());
+                .attachmentPath(p.getAttachmentPath())
+                .attachmentBaseDirectory(p.getAttachmentBaseDirectory());
         p.getProperties().forEach(b::property);
         return b.build();
     }

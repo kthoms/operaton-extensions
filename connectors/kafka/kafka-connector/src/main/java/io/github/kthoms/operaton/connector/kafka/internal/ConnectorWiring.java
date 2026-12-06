@@ -44,4 +44,19 @@ public final class ConnectorWiring {
         kafka.setSender(sender);
         LOG.debug("Connector '{}' uses the configured Kafka producer", KafkaProduceConnector.ID);
     }
+
+    /**
+     * Removes the sender from the shared connector and closes the producers the connector created from request
+     * parameters. Does nothing when the connector is not registered or holds another sender.
+     */
+    public static void unwire(KafkaRecordSender sender) {
+        Connector<?> connector = Connectors.getConnector(KafkaProduceConnector.ID);
+        if (!(connector instanceof KafkaProduceConnector kafka)) {
+            LOG.warn(
+                    "The connector '{}' is not registered with Operaton Connect; nothing to release",
+                    KafkaProduceConnector.ID);
+            return;
+        }
+        kafka.release(sender);
+    }
 }

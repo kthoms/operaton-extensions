@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_ticket_intake" targetNamespace="http://operaton.org/extensions/opensearch/example">
+  <bpmn:process id="ticket-intake" name="Ticket intake" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="ticketReceived" name="Ticket received">
+      <bpmn:outgoing>flowToSearch</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="findSimilar" name="Find similar open tickets">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>opensearch-search</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">{"bool": {"filter": [{"term": {"customerId.keyword": {"$param": "customerId"}}}, {"term": {"status.keyword": "OPEN"}}], "must": [{"match": {"subject": {"query": {"$param": "subject"}, "minimum_should_match": 2}}}]}}</operaton:inputParameter>
+            <operaton:inputParameter name="sort">[{"createdAt": "asc"}]</operaton:inputParameter>
+            <operaton:inputParameter name="includeId">true</operaton:inputParameter>
+            <operaton:inputParameter name="ignoreUnavailable">true</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:inputParameter name="subject">${subject}</operaton:inputParameter>
+            <operaton:outputParameter name="similar">${result}</operaton:outputParameter>
+            <operaton:outputParameter name="similarCount">${total}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToSearch</bpmn:incoming>
+      <bpmn:outgoing>flowToDuplicate</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="isDuplicate" name="Already reported?" default="flowNew">
+      <bpmn:incoming>flowToDuplicate</bpmn:incoming>
+      <bpmn:outgoing>flowDuplicate</bpmn:outgoing>
+      <bpmn:outgoing>flowNew</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="addMention" name="Count a mention on the oldest ticket">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>opensearch-update</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="id">${similar[0]._id}</operaton:inputParameter>
+            <operaton:inputParameter name="script">{"source": "ctx._source.mentions += 1", "lang": "painless"}</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowDuplicate</bpmn:incoming>
+      <bpmn:outgoing>flowToMerged</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="storeTicket" name="Store ticket (once per ticket id)">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>opensearch-index</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="id">${ticketId}</operaton:inputParameter>
+            <operaton:inputParameter name="createOnly">true</operaton:inputParameter>
+            <operaton:inputParameter name="document">{"customerId": {"$param": "customerId"}, "subject": {"$param": "subject"}, "priority": {"$param": "priority"}, "status": "OPEN", "mentions": 1, "createdAt": {"$param": "createdAt"}}</operaton:inputParameter>
+            <operaton:inputParameter name="customerId">${customerId}</operaton:inputParameter>
+            <operaton:inputParameter name="subject">${subject}</operaton:inputParameter>
+            <operaton:inputParameter name="priority">${priority}</operaton:inputParameter>
+            <operaton:inputParameter name="createdAt">${createdAt}</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowNew</bpmn:incoming>
+      <bpmn:outgoing>flowToCount</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="countOpen" name="Count open tickets by priority">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>opensearch-search</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">{"term": {"status.keyword": "OPEN"}}</operaton:inputParameter>
+            <operaton:inputParameter name="size">0</operaton:inputParameter>
+            <operaton:inputParameter name="aggregations">{"by_priority": {"terms": {"field": "priority.keyword"}}}</operaton:inputParameter>
+            <operaton:outputParameter name="openTickets">${total}</operaton:outputParameter>
+            <operaton:outputParameter name="byPriority">${aggregations.by_priority.buckets}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToCount</bpmn:incoming>
+      <bpmn:outgoing>flowToCreated</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="ticketCreated" name="Ticket created">
+      <bpmn:incoming>flowToCreated</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="ticketMerged" name="Merged into existing ticket">
+      <bpmn:incoming>flowToMerged</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flowToSearch" sourceRef="ticketReceived" targetRef="findSimilar"/>
+    <bpmn:sequenceFlow id="flowToDuplicate" sourceRef="findSimilar" targetRef="isDuplicate"/>
+    <bpmn:sequenceFlow id="flowDuplicate" name="yes" sourceRef="isDuplicate" targetRef="addMention">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${similarCount &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flowNew" name="no" sourceRef="isDuplicate" targetRef="storeTicket"/>
+    <bpmn:sequenceFlow id="flowToMerged" sourceRef="addMention" targetRef="ticketMerged"/>
+    <bpmn:sequenceFlow id="flowToCount" sourceRef="storeTicket" targetRef="countOpen"/>
+    <bpmn:sequenceFlow id="flowToCreated" sourceRef="countOpen" targetRef="ticketCreated"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="ticket-intake">
+      <bpmndi:BPMNShape id="ticketReceived_di" bpmnElement="ticketReceived">
+        <dc:Bounds x="152" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="133" y="185" width="75" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="findSimilar_di" bpmnElement="findSimilar">
+        <dc:Bounds x="240" y="120" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="isDuplicate_di" bpmnElement="isDuplicate" isMarkerVisible="true">
+        <dc:Bounds x="395" y="135" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="382" y="105" width="76" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="addMention_di" bpmnElement="addMention">
+        <dc:Bounds x="520" y="20" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ticketMerged_di" bpmnElement="ticketMerged">
+        <dc:Bounds x="692" y="42" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="670" y="85" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="storeTicket_di" bpmnElement="storeTicket">
+        <dc:Bounds x="520" y="230" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="countOpen_di" bpmnElement="countOpen">
+        <dc:Bounds x="670" y="230" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ticketCreated_di" bpmnElement="ticketCreated">
+        <dc:Bounds x="832" y="252" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="815" y="295" width="70" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flowToSearch_di" bpmnElement="flowToSearch">
+        <di:waypoint x="188" y="160"/><di:waypoint x="240" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToDuplicate_di" bpmnElement="flowToDuplicate">
+        <di:waypoint x="340" y="160"/><di:waypoint x="395" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowDuplicate_di" bpmnElement="flowDuplicate">
+        <di:waypoint x="420" y="135"/><di:waypoint x="420" y="60"/><di:waypoint x="520" y="60"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="428" y="95" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowNew_di" bpmnElement="flowNew">
+        <di:waypoint x="420" y="185"/><di:waypoint x="420" y="270"/><di:waypoint x="520" y="270"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="428" y="215" width="15" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToMerged_di" bpmnElement="flowToMerged">
+        <di:waypoint x="620" y="60"/><di:waypoint x="692" y="60"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToCount_di" bpmnElement="flowToCount">
+        <di:waypoint x="620" y="270"/><di:waypoint x="670" y="270"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToCreated_di" bpmnElement="flowToCreated">
+        <di:waypoint x="770" y="270"/><di:waypoint x="832" y="270"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

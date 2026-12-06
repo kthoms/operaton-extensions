@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_payout_confirmation" targetNamespace="http://operaton.org/extensions/connector/twilio/example">
+  <bpmn:error id="Error_expired" name="Code expired or already used" errorCode="TWILIO_NOT_FOUND"/>
+  <bpmn:error id="Error_locked" name="Too many wrong codes" errorCode="TWILIO_60202"/>
+  <bpmn:process id="payout-confirmation" name="Payout confirmation" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Large payout requested">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="sendCode" name="Text one-time code to approver" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="to">${approverPhone}</operaton:inputParameter>
+            <operaton:inputParameter name="channel">sms</operaton:inputParameter>
+            <operaton:inputParameter name="locale">en</operaton:inputParameter>
+            <operaton:outputParameter name="verificationStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>twilio-verify-start</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:incoming>fExpired</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="enterCode" name="Enter the code" operaton:candidateGroups="finance">
+      <bpmn:documentation>Enter the code that was texted to the approver to confirm payout ${payoutId}. Complete this task with the transient variable "otp" (PayoutService.enterCode or the REST API); a normal form variable is refused.</bpmn:documentation>
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:incoming>fRetry</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="checkCode" name="Check the code">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="to">${approverPhone}</operaton:inputParameter>
+            <operaton:inputParameter name="codeVariable">otp</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">NOT_FOUND,60202</operaton:inputParameter>
+            <operaton:outputParameter name="approved">${approved}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>twilio-verify-check</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="expired" name="Expired or already used" attachedToRef="checkCode">
+      <bpmn:outgoing>fExpired</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_expired" errorRef="Error_expired" operaton:errorMessageVariable="problem"/>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="locked" name="Too many attempts" attachedToRef="checkCode">
+      <bpmn:outgoing>fLocked</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_locked" errorRef="Error_locked" operaton:errorMessageVariable="problem"/>
+    </bpmn:boundaryEvent>
+    <bpmn:exclusiveGateway id="correct" name="Code correct?" default="fRetry">
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:outgoing>fYes</bpmn:outgoing>
+      <bpmn:outgoing>fRetry</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="notify" name="Text release notice" operaton:asyncBefore="true" operaton:delegateExpression="${sendMessageDelegate}">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="to">${approverPhone}</operaton:inputParameter>
+          <operaton:inputParameter name="body">Payout ${payoutId} of ${amount} was confirmed and released.</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">notice</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>fYes</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="released" name="Payout released">
+      <bpmn:incoming>f5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="codeLocked" name="Confirmation locked">
+      <bpmn:incoming>fLocked</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="sendCode"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="sendCode" targetRef="enterCode"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="enterCode" targetRef="checkCode"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="checkCode" targetRef="correct"/>
+    <bpmn:sequenceFlow id="fYes" name="yes" sourceRef="correct" targetRef="notify">
+      <bpmn:conditionExpression>${approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fRetry" name="no" sourceRef="correct" targetRef="enterCode"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="notify" targetRef="released"/>
+    <bpmn:sequenceFlow id="fExpired" name="send a new code" sourceRef="expired" targetRef="sendCode"/>
+    <bpmn:sequenceFlow id="fLocked" sourceRef="locked" targetRef="codeLocked"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="payout-confirmation">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start"><dc:Bounds x="152" y="222" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="130" y="265" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sendCode_di" bpmnElement="sendCode"><dc:Bounds x="240" y="200" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="enterCode_di" bpmnElement="enterCode"><dc:Bounds x="390" y="200" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="checkCode_di" bpmnElement="checkCode"><dc:Bounds x="540" y="200" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="expired_di" bpmnElement="expired"><dc:Bounds x="558" y="262" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="470" y="300" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="locked_di" bpmnElement="locked"><dc:Bounds x="606" y="262" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="648" y="305" width="60" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="correct_di" bpmnElement="correct" isMarkerVisible="true"><dc:Bounds x="700" y="215" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="689" y="272" width="72" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="notify_di" bpmnElement="notify"><dc:Bounds x="800" y="200" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="released_di" bpmnElement="released"><dc:Bounds x="952" y="222" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="931" y="265" width="78" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="codeLocked_di" bpmnElement="codeLocked"><dc:Bounds x="606" y="382" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="628" y="425" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="188" y="240"/><di:waypoint x="240" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="340" y="240"/><di:waypoint x="390" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="490" y="240"/><di:waypoint x="540" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="640" y="240"/><di:waypoint x="700" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fYes_di" bpmnElement="fYes"><di:waypoint x="750" y="240"/><di:waypoint x="800" y="240"/><bpmndi:BPMNLabel><dc:Bounds x="767" y="222" width="18" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fRetry_di" bpmnElement="fRetry"><di:waypoint x="725" y="215"/><di:waypoint x="725" y="150"/><di:waypoint x="440" y="150"/><di:waypoint x="440" y="200"/><bpmndi:BPMNLabel><dc:Bounds x="733" y="180" width="14" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="900" y="240"/><di:waypoint x="952" y="240"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fExpired_di" bpmnElement="fExpired"><di:waypoint x="576" y="298"/><di:waypoint x="576" y="340"/><di:waypoint x="290" y="340"/><di:waypoint x="290" y="280"/><bpmndi:BPMNLabel><dc:Bounds x="400" y="322" width="90" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fLocked_di" bpmnElement="fLocked"><di:waypoint x="624" y="298"/><di:waypoint x="624" y="382"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

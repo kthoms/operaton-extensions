@@ -229,6 +229,9 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
     public synchronized void close() {
         stopConsumers();
         if (sender != null) {
+            if (ConnectorWiring.available()) {
+                ConnectorWiring.unwire(sender);
+            }
             sender.close();
             sender = null;
             delegate = null;

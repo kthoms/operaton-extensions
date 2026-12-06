@@ -1,0 +1,4 @@
+io.github.kthoms.operaton.connector.twilio.connector.SendMessageConnectorProvider
+io.github.kthoms.operaton.connector.twilio.connector.FetchMessageConnectorProvider
+io.github.kthoms.operaton.connector.twilio.connector.VerifyStartConnectorProvider
+io.github.kthoms.operaton.connector.twilio.connector.VerifyCheckConnectorProvider
