@@ -20,7 +20,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.msgraph</groupId>
   <artifactId>msgraph-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -36,7 +36,7 @@ Configure at least one account (see Configuration); the application refuses to s
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.msgraph</groupId>
   <artifactId>msgraph-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -52,7 +52,7 @@ configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
 configuration.getProcessEnginePlugins().add(graph);
 ```
 
-**Shared engine / distribution**: put `msgraph-connector-VERSION.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the engine's `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `GraphConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
+**Shared engine / distribution**: put `msgraph-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the engine's `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `GraphConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
 
 **Azure side**: register an app in Entra ID, add a client secret (or upload a certificate), and grant admin consent for the application permissions you use: `Mail.Send`, `Files.ReadWrite.All` (or `Sites.ReadWrite.All`; `Files.Read.All` suffices for download and list), `Tasks.ReadWrite.All` (Planner). Limit mail to chosen mailboxes with an [application access policy](https://learn.microsoft.com/en-us/graph/auth-limit-mailbox-access), and prefer `Sites.Selected` (granted per site) over `Files.ReadWrite.All` / `Sites.ReadWrite.All`: with application permissions the `user`, `driveId` and `siteId` parameters, which come from process data, can address any mailbox or drive the app is allowed to reach. For the delegated account add the delegated permissions `ChannelMessage.Send` and `Tasks.ReadWrite` plus `offline_access`.
 
