@@ -38,7 +38,9 @@ branch with `git cherry-pick -x`.
   extension changed since its last tag when none is given; an unchanged extension is refused or skipped.
   Merging `develop` into `main` releases nothing.
 - **Registries**: Java artifacts go to Maven Central; clients to their registry (npm with
-  provenance, PyPI trusted publishing, crates.io; Go needs only the tag). Secrets and details:
+  provenance, PyPI trusted publishing, crates.io; Go needs only the tag). The npm package is
+  published after the release by the `Publish npm` workflow, started by a maintainer with a
+  one-time code from the npm account. Secrets and details:
   [repository-design.md](repository-design.md#release).
 - **Patch**: the `Release` workflow run from a release branch releases that extension (refused without changes since its last tag); "Patch Release All"
   (from `main`) and the monthly run release every release branch with new commits.
@@ -61,7 +63,7 @@ Must not:
 
 - push to `develop`, `main` or `release/**` directly;
 - tag, create releases, edit release workflows' inputs, or touch release secrets;
-- merge `develop` into `main` or trigger release workflows.
+- merge `develop` into `main` or trigger release workflows (`Release`, `Publish npm`).
 
 Agents never release on their own: only a maintainer starts a release, by dispatching the
 `Release` workflow.

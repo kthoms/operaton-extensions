@@ -225,8 +225,9 @@ displaces a pending real release.
       `<dependency>` blocks and its `<artifactId>-<version>.jar` names in its Markdown files, and the
       README catalog); commit the release version on a detached HEAD, tag it, run JReleaser (`full-release`: GitHub
       release + Maven Central deploy, signed). Clients publish with their registry's own tooling
-      instead of the Maven Central deploy (npm with provenance, PyPI trusted publishing,
-      `cargo publish`; Go needs only the tag), and JReleaser creates only the GitHub release;
+      instead of the Maven Central deploy (PyPI trusted publishing, `cargo publish`; Go needs only
+      the tag; npm: see [npm packages](#npm-packages-publish-npmyml)), and JReleaser creates only the
+      GitHub release;
    4. create `release/<kinds>/<name>/<major>.<minor>.x` from the tag and set it to the next patch
       `-SNAPSHOT`.
 3. A final job commits, on `develop`, each released extension's next minor `-SNAPSHOT`, its released
@@ -244,12 +245,29 @@ the released version in the install metadata on the branch (which lacks the rele
 job records the newest released version on `develop` too, only when it is newer than the one
 `develop` already records.
 
+### npm packages (`publish-npm.yml`)
+
+An npm account with two-factor authentication needs a one-time code for every publish, and a code
+lives about 30 seconds: it cannot be typed when a release starts, because the build, the tests and
+the tag come first. So a release of an npm client (`release.yml`) builds, tests, tags and creates the
+GitHub release, and publishes nothing to npm (its `publish-npm` job is a dry run). The package is
+published afterwards by `publish-npm.yml`, started by hand from `main` (or the extension's release
+branch) with the extension, the released version, the id of the release run and a fresh code from the
+authenticator app. It builds nothing: it downloads the package the release run built, tested and tagged
+(its artifact, kept 30 days), checks it against the tag's GitHub release, and runs
+`npm publish --access public --ignore-scripts --provenance` with the code, so no repository code runs
+where `NPM_TOKEN` and the code are present and the code is used seconds after the dispatch. Its `dry_run`
+input (default `true`) needs no code. The release run's summary names the values to enter. Patch releases
+of an npm client (including "Patch Release All") are published the same way.
+
 ### Secrets
 
 `GPG_PUBLIC_KEY`, `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `MAVENCENTRAL_USERNAME`,
-`MAVENCENTRAL_PASSWORD`; `NPM_TOKEN`, `CARGO_REGISTRY_TOKEN`; PyPI uses trusted publishing (no
-secret). Without them a release runs as a dry run. Every release workflow has a
-`dry_run` input.
+`MAVENCENTRAL_PASSWORD`, `CARGO_REGISTRY_TOKEN`; PyPI uses trusted publishing (no secret). Without
+them a release runs as a dry run. `NPM_TOKEN` is a secret of the environment `release` (deployable
+from `main` and release branches only), read by `publish-npm.yml` only; the token belongs to the npm
+account that publishes and needs no 2FA bypass, because the code is typed at the run. Every release
+workflow has a `dry_run` input.
 
 ## Dependency updates (Dependabot)
 

@@ -1,0 +1,9 @@
+## 2026-12-06 — feature/npm-release-otp — npm one-time code: separate Publish npm workflow
+- Mode: isolated (single round, forced: workflow and docs diff, peer collaboration not worth its cost here) — Verdict: APPROVE-CONVERGENCE after the fix pass — Reviewers completed: 4/4 (release-engineer, security-reviewer, test-engineer, zero-context) + focused second pass (security-reviewer)
+- Not run: `bin/reviewer-fold.sh` (reviewers picked by hand from `lens-score.sh`: release-engineer 258, security 191, test-engineer 67, docs-writer 3 folded into release-engineer); second opinion (not configured); quality gate commands (none configured; unit tests: none exist); zizmor 1.33.1 run by hand on all workflows: no findings
+- Round 1: CRITICAL 1 (security BLOCK) | WARNING 3 + 5 | SUGGESTION ~15 | NOTE ~15 — all CRITICAL/WARNING fixed
+- Per source (actionable/total): security-reviewer 3/10, release-engineer 3/14, zero-context 6/17, test-engineer 0/9, fidelity (lead, inline) n/a
+- Top patterns: the one-time code is typed at dispatch but used after minutes of build (2 reviewers); build code running where the publishing secret is present (security BLOCK); a manual step nobody is reminded of; docs claiming more than the workflow does
+- Fixed: publish-npm.yml rebuilt to download and publish the release run's package (no checkout, install or build; `--ignore-scripts`); restored `id-token: write` on the dry-run job (package.json `publishConfig.provenance: true`); finalize prints the Publish npm inputs (summary + notice); client artifact retention 7 -> 30 days; OTP shape and `NPM_TOKEN` presence checks (also in a dry run); GitHub-release and release-run checks; clients/js/README.md; docs and workflow README rewritten
+- Dismissed: tag must be reachable from the dispatched branch (the release commit is on a detached HEAD, not on main, by design)
+- Deferred: none
