@@ -160,6 +160,12 @@ public final class ScimHttpClient {
      * @throws ScimHttpException with status 404 when the resource does not exist
      */
     public JsonNode resource(String endpoint, String id) {
+        if (id.isEmpty() || id.equals(".") || id.equals("..")) {
+            // '.' survives percent-encoding and would be normalised away (RFC 3986 section 5.2.4), reading the
+            // collection
+            throw new IdentityProviderException(
+                    "The SCIM id of a resource of " + endpoint + " must not be empty, '.' or '..'");
+        }
         return get(URI.create(settings.baseUrl() + endpoint + "/" + encode(id)));
     }
 

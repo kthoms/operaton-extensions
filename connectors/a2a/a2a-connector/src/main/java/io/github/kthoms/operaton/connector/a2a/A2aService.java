@@ -171,6 +171,7 @@ public final class A2aService {
 
     /** Whether {@code uri} is on the origin of an allowed URL and below its path. */
     private boolean allowed(URI uri) {
+        requireNoEncodedPathTricks(uri);
         URI normalized = uri.normalize();
         String path = normalized.getPath() == null ? "" : normalized.getPath();
         for (URI entry : allowedUrls) {
@@ -184,6 +185,32 @@ public final class A2aService {
             }
         }
         return false;
+    }
+
+    /**
+     * The allowed-urls check compares the decoded path but the raw path is sent, so a segment that is a dot segment
+     * once decoded ({@code %2e%2e}) or an encoded slash ({@code %2f}) would pass a prefix and be resolved by the agent's
+     * server or a proxy to another path (RFC 3986 section 5.2.4): both are refused. Plain {@code .} and {@code ..}
+     * segments are removed by {@link URI#normalize()} before the comparison, and the card is requested at the
+     * normalized path.
+     */
+    private static void requireNoEncodedPathTricks(URI uri) {
+        String raw = uri.getRawPath() == null ? "" : uri.getRawPath();
+        for (String segment : raw.split("/", -1)) {
+            if (segment.indexOf('%') < 0) {
+                continue;
+            }
+            String lower = segment.toLowerCase(Locale.ROOT);
+            if (lower.contains("%2f") || lower.contains("%5c")) {
+                throw new A2aException("The agent URL " + uri
+                        + " is refused: its path contains an encoded slash or backslash (%2f, %5c)");
+            }
+            String decoded = URI.create("x:/" + segment).getPath().substring(1);
+            if (decoded.equals(".") || decoded.equals("..")) {
+                throw new A2aException(
+                        "The agent URL " + uri + " is refused: its path contains an encoded '.' or '..' segment");
+            }
+        }
     }
 
     private static URI cardUri(String base) {

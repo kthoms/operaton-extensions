@@ -128,6 +128,6 @@ class GraphUrlSecurityTest {
 
     @Test
     void aSemicolonInAPathSegmentIsEncoded() {
-        assertThat(Uris.segment("a;b")).isEqualTo("a%3Bb");
+        assertThat(Uris.segment("x", "a;b")).isEqualTo("a%3Bb");
     }
 }
