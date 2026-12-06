@@ -16,7 +16,6 @@ import org.operaton.bpm.engine.impl.history.event.HistoricProcessInstanceEventEn
 import org.operaton.bpm.engine.impl.history.event.HistoryEvent;
 import org.operaton.bpm.engine.impl.history.event.HistoryEventTypes;
 import org.operaton.bpm.engine.impl.history.handler.HistoryEventHandler;
-import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 
 /**
  * A {@link HistoryEventHandler} that only counts: process instance start/end and incident
@@ -50,14 +49,11 @@ public final class HistoryMetricsHandler implements HistoryEventHandler {
         if (counter == null) {
             return;
         }
-        CommandContext commandContext = Context.getCommandContext();
-        if (commandContext == null) {
-            counter.increment();
-        } else {
-            commandContext
-                    .getTransactionContext()
-                    .addTransactionListener(TransactionState.COMMITTED, ctx -> counter.increment());
-        }
+        // History events are only produced inside an engine command (the engine calls this handler from one), so
+        // Operaton 2.2's exception without a command is a real error here, not a case to count immediately.
+        Context.getCommandContext()
+                .getTransactionContext()
+                .addTransactionListener(TransactionState.COMMITTED, ctx -> counter.increment());
     }
 
     @Override

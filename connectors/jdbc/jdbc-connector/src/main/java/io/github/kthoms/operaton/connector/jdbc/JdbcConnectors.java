@@ -67,7 +67,14 @@ public final class JdbcConnectors {
      * @throws JdbcConnectorException if none is configured
      */
     public static JdbcDataSourceRegistry current() {
-        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        IllegalStateException noCommand = null;
+        ProcessEngineConfigurationImpl configuration = null;
+        try {
+            configuration = Context.getProcessEngineConfiguration();
+        } catch (IllegalStateException e) {
+            // Operaton 2.0 and 2.1 return null without a command, 2.2 throws; both mean "no engine"
+            noCommand = e;
+        }
         if (configuration != null) {
             JdbcDataSourceRegistry registry = BY_ENGINE.get(configuration.getProcessEngineName());
             if (registry != null) {
@@ -78,10 +85,12 @@ public final class JdbcConnectors {
         if (shared != null) {
             return shared;
         }
-        throw new JdbcConnectorException("No JDBC data sources are configured"
-                + (configuration == null
-                        ? " (call made outside a process engine and no shared registry set)"
-                        : " for process engine '" + configuration.getProcessEngineName()
-                                + "'; register a JdbcConnectorPlugin with data sources"));
+        throw new JdbcConnectorException(
+                "No JDBC data sources are configured"
+                        + (configuration == null
+                                ? " (call made outside a process engine and no shared registry set)"
+                                : " for process engine '" + configuration.getProcessEngineName()
+                                        + "'; register a JdbcConnectorPlugin with data sources"),
+                noCommand);
     }
 }
