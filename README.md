@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**17 plugins · 23 connectors · 4 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**17 plugins · 24 connectors · 4 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -63,6 +63,7 @@ yet shows its status, "Incubating".
 | [Kafka connector](connectors/kafka/README.md) | Produce to and consume from Apache Kafka in Operaton processes: send records after the engine transaction commits, start processes and correlate messages from records. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Mail connector](connectors/mail/README.md) | Sends, polls and deletes mail over SMTP/IMAP from BPMN, and starts or correlates processes from incoming mail. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Microsoft Graph connector](connectors/msgraph/README.md) | Sends Outlook mail, transfers SharePoint and OneDrive files, posts Teams messages and creates Planner and To Do tasks through Microsoft Graph from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Model Context Protocol (MCP)](connectors/mcp/README.md) | Calls tools, resources and prompts of remote MCP servers from BPMN service tasks and exposes selected processes as MCP tools. | 2.0, 2.1, 2.2 | Incubating |
 | [MongoDB connector](connectors/mongodb/README.md) | Run find, insert, update, delete, aggregate and count operations against MongoDB from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [MQTT connector](connectors/mqtt/README.md) | Publishes MQTT messages (3.1.1 and 5, QoS 0, 1 and 2) from processes after the engine transaction committed, and starts processes or correlates messages from subscribed topics, acknowledging a message only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [NATS connector](connectors/nats/README.md) | Publishes to NATS subjects and JetStream streams after the engine transaction committed (JetStream publish with acknowledgement), requests and awaits replies, and starts processes or correlates messages from JetStream durable consumers, acknowledging only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
