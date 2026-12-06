@@ -84,10 +84,11 @@ class WorkingTimeBusinessCalendarTest {
         BusinessCalendar dueDate = manager.getBusinessCalendar(DueDateBusinessCalendar.NAME);
 
         assertThat(local(dueDate.resolveDuedate("P1D").toInstant())).isEqualTo("2026-03-09T16:00");
-        assertThat(local(dueDate.resolveDuedate("2026-03-07T10:00:00").toInstant()))
+        assertThat(local(dueDate.resolveDuedate("2026-03-07T10:00:00+01:00").toInstant()))
                 .as("an absolute date is not moved into working time")
                 .isEqualTo("2026-03-07T10:00");
-        assertThat(local(dueDate.resolveDuedate("@office:2026-03-07T10:00:00").toInstant()))
+        assertThat(local(dueDate.resolveDuedate("@office:2026-03-07T10:00:00+01:00")
+                        .toInstant()))
                 .isEqualTo("2026-03-07T10:00");
     }
 

@@ -299,7 +299,9 @@ class BusinessCalendarEngineTest {
     @Test
     void anAbsoluteDueDateIsLeftAlone() {
         EngineFixtures.deploy(
-                processEngine, "dueAbsolute", EngineFixtures.userTask("dueAbsolute", "2026-03-07T10:00:00", "PT1H"));
+                processEngine,
+                "dueAbsolute",
+                EngineFixtures.userTask("dueAbsolute", "2026-03-07T10:00:00+01:00", "PT1H"));
 
         Task task = task(start("dueAbsolute"), "work");
 
