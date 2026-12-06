@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_jira-unmapped-connector" targetNamespace="http://operaton.org/extensions/jira/test">
+  <bpmn:error id="notFound" name="JIRA_NOT_FOUND" errorCode="JIRA_NOT_FOUND"/>
+  <bpmn:process id="jira-unmapped-connector" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="get" name="get">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="issueKey">${issueKey}</operaton:inputParameter>
+            
+          </operaton:inputOutput>
+          <operaton:connectorId>jira-get-issue</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="missing" attachedToRef="get">
+      <bpmn:errorEventDefinition errorRef="notFound" operaton:errorMessageVariable="errorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="found"/>
+    <bpmn:endEvent id="gone"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="get"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="get" targetRef="found"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="missing" targetRef="gone"/>
+  </bpmn:process>
+</bpmn:definitions>

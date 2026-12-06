@@ -40,6 +40,7 @@
     <module>cloudevents</module>
     <module>pdf</module>
     <module>github</module>
+    <module>jira</module>
     <!-- extensions:end -->
   </modules>
 </project>
