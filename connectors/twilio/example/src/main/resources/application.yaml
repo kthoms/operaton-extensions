@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      twilio:
+        default-account: finance
+        accounts:
+          finance:
+            # Without the environment variables the example talks to the WireMock stub of compose.yaml.
+            account-sid: ${TWILIO_ACCOUNT_SID:AC00000000000000000000000000000000}
+            api-key-sid: ${TWILIO_API_KEY_SID:SK00000000000000000000000000000000}
+            api-key-secret: ${TWILIO_API_KEY_SECRET:stub-api-key-secret}
+            base-url: ${TWILIO_BASE_URL:http://localhost:8089/2010-04-01}
+            verify-base-url: ${TWILIO_VERIFY_BASE_URL:http://localhost:8089/v2}
+            default-from: ${TWILIO_FROM:+15005550006}
+            default-verify-service-sid: ${TWILIO_VERIFY_SERVICE_SID:VA00000000000000000000000000000000}

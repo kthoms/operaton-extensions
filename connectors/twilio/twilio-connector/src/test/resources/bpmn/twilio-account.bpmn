@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_twilio-account" targetNamespace="http://operaton.org/extensions/twilio/test">
+  <bpmn:process id="twilio-account" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="send" name="send">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="account">${acct}</operaton:inputParameter>
+            <operaton:inputParameter name="to">${phone}</operaton:inputParameter>
+            <operaton:inputParameter name="body">Hi</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>twilio-send-message</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="send"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="send" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

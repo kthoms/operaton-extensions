@@ -45,6 +45,13 @@ class GraphAccountConfigTest {
         return Stream.of(
                 Arguments.of(
                         "no tenant", (Consumer<GraphAccountConfig>) c -> c.setTenantId(" "), "tenant-id is required"),
+                Arguments.of("tenant dot", (Consumer<GraphAccountConfig>) c -> c.setTenantId("."), "tenant-id must be"),
+                Arguments.of(
+                        "tenant dot dot", (Consumer<GraphAccountConfig>) c -> c.setTenantId(".."), "tenant-id must be"),
+                Arguments.of(
+                        "tenant with slash",
+                        (Consumer<GraphAccountConfig>) c -> c.setTenantId("a/../b"),
+                        "tenant-id must be"),
                 Arguments.of(
                         "no client", (Consumer<GraphAccountConfig>) c -> c.setClientId(null), "client-id is required"),
                 Arguments.of(

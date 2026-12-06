@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_support-ticket" targetNamespace="http://operaton.org/extensions/business-calendar">
+  <bpmn:process id="support-ticket" name="Support ticket" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="ticketReceived" name="Ticket received">
+      <bpmn:outgoing>toHandle</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="handleTicket" name="Handle ticket" operaton:candidateGroups="support" operaton:dueDate="PT8H">
+      <bpmn:incoming>toHandle</bpmn:incoming>
+      <bpmn:outgoing>toResolved</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="escalationDue" name="2 working days" attachedToRef="handleTicket">
+      <bpmn:outgoing>toReview</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="escalationTimer">
+        <bpmn:timeDuration>@support:P2D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="ticketResolved" name="Ticket resolved">
+      <bpmn:incoming>toResolved</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="reviewEscalatedTicket" name="Review escalated ticket" operaton:candidateGroups="support-leads" operaton:dueDate="PT2H">
+      <bpmn:incoming>toReview</bpmn:incoming>
+      <bpmn:outgoing>toEscalated</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="ticketEscalated" name="Ticket escalated">
+      <bpmn:incoming>toEscalated</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="toHandle" sourceRef="ticketReceived" targetRef="handleTicket" />
+    <bpmn:sequenceFlow id="toResolved" sourceRef="handleTicket" targetRef="ticketResolved" />
+    <bpmn:sequenceFlow id="toReview" sourceRef="escalationDue" targetRef="reviewEscalatedTicket" />
+    <bpmn:sequenceFlow id="toEscalated" sourceRef="reviewEscalatedTicket" targetRef="ticketEscalated" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="support-ticket">
+      <bpmndi:BPMNShape id="ticketReceived_di" bpmnElement="ticketReceived">
+        <dc:Bounds x="152" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="133" y="145" width="75" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="handleTicket_di" bpmnElement="handleTicket">
+        <dc:Bounds x="240" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="escalationDue_di" bpmnElement="escalationDue">
+        <dc:Bounds x="272" y="142" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="213" y="185" width="75" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ticketResolved_di" bpmnElement="ticketResolved">
+        <dc:Bounds x="392" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="372" y="145" width="76" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reviewEscalatedTicket_di" bpmnElement="reviewEscalatedTicket">
+        <dc:Bounds x="350" y="220" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ticketEscalated_di" bpmnElement="ticketEscalated">
+        <dc:Bounds x="502" y="242" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="481" y="285" width="78" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toHandle_di" bpmnElement="toHandle">
+        <di:waypoint x="188" y="120" /><di:waypoint x="240" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toResolved_di" bpmnElement="toResolved">
+        <di:waypoint x="340" y="120" /><di:waypoint x="392" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toReview_di" bpmnElement="toReview">
+        <di:waypoint x="290" y="178" /><di:waypoint x="290" y="260" /><di:waypoint x="350" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toEscalated_di" bpmnElement="toEscalated">
+        <di:waypoint x="450" y="260" /><di:waypoint x="502" y="260" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

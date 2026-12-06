@@ -1,0 +1,58 @@
+dn: ou=people,dc=example,dc=org
+objectClass: top
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=example,dc=org
+objectClass: top
+objectClass: organizationalUnit
+ou: groups
+
+dn: uid=alice,ou=people,dc=example,dc=org
+objectClass: top
+objectClass: inetOrgPerson
+uid: alice
+cn: Alice Anderson
+sn: Anderson
+givenName: Alice
+mail: alice@example.org
+mail: a.anderson@example.org
+telephoneNumber: +49 30 1234
+userPassword: alice-secret
+
+dn: uid=bob,ou=people,dc=example,dc=org
+objectClass: top
+objectClass: inetOrgPerson
+uid: bob
+cn: Bob Brown
+sn: Brown
+mail: bob@example.org
+userPassword: bob-secret
+
+dn: uid=carol,ou=people,dc=example,dc=org
+objectClass: top
+objectClass: inetOrgPerson
+uid: carol
+cn: Carol Clark
+sn: Clark
+description: Team lead (QA) *star*
+userPassword: carol-secret
+
+dn: ou=contractors,ou=people,dc=example,dc=org
+objectClass: top
+objectClass: organizationalUnit
+ou: contractors
+
+dn: uid=dave,ou=contractors,ou=people,dc=example,dc=org
+objectClass: top
+objectClass: inetOrgPerson
+uid: dave
+cn: Dave Davis
+sn: Davis
+userPassword: dave-secret
+
+dn: cn=staff,ou=groups,dc=example,dc=org
+objectClass: top
+objectClass: groupOfNames
+cn: staff
+member: uid=alice,ou=people,dc=example,dc=org

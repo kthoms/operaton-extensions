@@ -161,18 +161,38 @@ public final class GcpConnection implements AutoCloseable {
         Publisher publisher = publishers.computeIfAbsent(topic, this::createPublisher);
         if (closed) {
             // close() ran between the check and the insert and may have missed this publisher: shut it down here
-            publishers.remove(topic, publisher);
-            shutdownPublisher(publisher);
+            // the remove decides who shuts the publisher down: close() removes every publisher it stops the same way
+            if (publishers.remove(topic, publisher)) {
+                shutdownPublisher(publisher, "operaton-pubsub-close");
+            }
             channels.forEach(ManagedChannel::shutdown);
             throw new GcpPubSubException("Google Cloud connection '" + name + "' is closed");
         }
         return publisher;
     }
 
-    private static void shutdownPublisher(Publisher publisher) {
-        Thread stopper = new Thread(publisher::shutdown, "operaton-pubsub-close");
+    /**
+     * Shuts the publisher down on its own thread (the shutdown waits for outstanding messages without a bound). A
+     * failure is logged here, never left to the thread's uncaught-exception handler: the publisher is shared, so a
+     * caller that shut it down itself makes this shutdown fail with "already shut-down".
+     */
+    private Thread shutdownPublisher(Publisher publisher, String threadName) {
+        Thread stopper = new Thread(
+                () -> {
+                    try {
+                        publisher.shutdown();
+                    } catch (RuntimeException e) {
+                        LOG.warn(
+                                "Cannot shut down a publisher of Google Cloud connection '{}': {}",
+                                name,
+                                Failures.reason(e),
+                                e);
+                    }
+                },
+                threadName);
         stopper.setDaemon(true);
         stopper.start();
+        return stopper;
     }
 
     private Publisher createPublisher(TopicName topic) {
@@ -361,12 +381,14 @@ public final class GcpConnection implements AutoCloseable {
         closed = true;
         // Publisher.shutdown() waits for every outstanding message without a bound, so it runs on its own thread
         java.util.List<Thread> stoppers = new java.util.ArrayList<>();
-        publishers.forEach((topic, publisher) -> {
-            Thread stopper = new Thread(publisher::shutdown, "operaton-pubsub-close-" + name);
-            stopper.setDaemon(true);
-            stopper.start();
-            stoppers.add(stopper);
-        });
+        // a publisher is shut down by whoever removes it from the map, so a second close() or a publisher() call that
+        // races this one never shuts the same publisher down again
+        for (TopicName topic : java.util.List.copyOf(publishers.keySet())) {
+            Publisher publisher = publishers.remove(topic);
+            if (publisher != null) {
+                stoppers.add(shutdownPublisher(publisher, "operaton-pubsub-close-" + name));
+            }
+        }
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(SHUTDOWN_SECONDS);
         for (Thread stopper : stoppers) {
             try {
@@ -383,7 +405,6 @@ public final class GcpConnection implements AutoCloseable {
                         SHUTDOWN_SECONDS);
             }
         }
-        publishers.clear();
         for (ManagedChannel channel : channels) {
             channel.shutdown();
         }

@@ -82,6 +82,8 @@ All operations take the optional parameters `store` (name of a configured store;
 </bpmn:serviceTask>
 ```
 
+`content` accepts only these types. A `java.io.File` or `java.nio.file.Path` value is refused, so a variable or expression cannot make the connector read files from the engine host.
+
 A file variable reaches the connector as a stream, so its file name and content type are not passed: set `contentType` explicitly.
 
 **Download into a file variable.** A connector output mapping cannot store a typed value directly, so `s3-get` returns a `download` object; pick the form you need:
