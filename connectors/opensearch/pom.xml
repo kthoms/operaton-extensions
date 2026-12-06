@@ -12,7 +12,7 @@
   <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
   <groupId>io.github.kthoms.operaton.connector.opensearch</groupId>
   <artifactId>opensearch-connector-parent</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.0</version>
   <packaging>pom</packaging>
 
   <name>Operaton OpenSearch connector</name>
