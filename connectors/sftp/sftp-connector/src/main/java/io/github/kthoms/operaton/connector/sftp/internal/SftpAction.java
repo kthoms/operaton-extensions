@@ -181,6 +181,10 @@ public enum SftpAction {
     public Map<String, Object> execute(SftpServerRegistry registry, Map<String, Object> parameters) {
         SftpParams params = new SftpParams(id, parameters);
         params.rejectConnectionSettings();
+        if (this == PUT) {
+            // refuse a host file before any connection is made
+            SftpContent.rejectHostFile(id, params.raw("content"));
+        }
         SftpServer server = registry.server(params.string("server"));
         try (SftpSession session = server.open()) {
             return run(session, params);

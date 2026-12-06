@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_employee_onboarding" targetNamespace="http://operaton.org/extensions/ldap-example">
+  <bpmn:process id="employee-onboarding" name="Employee onboarding" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Hire approved">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="check-username"/>
+    <bpmn:serviceTask id="check-username" name="Check username is free">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-search</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="filter">(uid={uid})</operaton:inputParameter>
+            <operaton:inputParameter name="uid">${uid}</operaton:inputParameter>
+            <operaton:inputParameter name="attributes">uid</operaton:inputParameter>
+            <operaton:outputParameter name="existing">${entryCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="check-username" targetRef="username-free"/>
+    <bpmn:exclusiveGateway id="username-free" name="Username free?" default="f-free">
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f-free</bpmn:outgoing>
+      <bpmn:outgoing>f-taken</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="f-free" name="Yes" sourceRef="username-free" targetRef="create-account"/>
+    <bpmn:sequenceFlow id="f-taken" name="No" sourceRef="username-free" targetRef="end-taken">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${existing &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="create-account" name="Create directory account">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-add</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${directory.userDn(uid)}</operaton:inputParameter>
+            <operaton:inputParameter name="attributes"><operaton:map><operaton:entry key="objectClass"><operaton:list><operaton:value>top</operaton:value><operaton:value>inetOrgPerson</operaton:value></operaton:list></operaton:entry><operaton:entry key="uid">${uid}</operaton:entry><operaton:entry key="cn">${givenName} ${surname}</operaton:entry><operaton:entry key="givenName">${givenName}</operaton:entry><operaton:entry key="sn">${surname}</operaton:entry><operaton:entry key="mail">${mail}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="secretAttributes"><operaton:map><operaton:entry key="userPassword">initialPassword</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="alreadyExistsErrorCode">USERNAME_TAKEN</operaton:inputParameter>
+            <operaton:outputParameter name="userDn">${dn}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f-free</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="create-account" targetRef="add-to-group"/>
+    <bpmn:serviceTask id="add-to-group" name="Add account to staff group">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-modify</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">cn=staff,ou=groups,dc=example,dc=org</operaton:inputParameter>
+            <operaton:inputParameter name="add"><operaton:map><operaton:entry key="member">${userDn}</operaton:entry></operaton:map></operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f4" sourceRef="add-to-group" targetRef="verify-login"/>
+    <bpmn:serviceTask id="verify-login" name="Verify initial login">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-authenticate</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${userDn}</operaton:inputParameter>
+            <operaton:inputParameter name="passwordVariable">initialPassword</operaton:inputParameter>
+            <operaton:outputParameter name="loginWorks">${authenticated}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f5" sourceRef="verify-login" targetRef="login-works"/>
+    <bpmn:exclusiveGateway id="login-works" name="Login works?" default="f-ok">
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f-ok</bpmn:outgoing>
+      <bpmn:outgoing>f-failed</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="f-ok" name="Yes" sourceRef="login-works" targetRef="end-ready"/>
+    <bpmn:sequenceFlow id="f-failed" name="No" sourceRef="login-works" targetRef="end-login-failed">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${!loginWorks}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:endEvent id="end-ready" name="Account ready">
+      <bpmn:incoming>f-ok</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="end-taken" name="Rejected: username taken">
+      <bpmn:incoming>f-taken</bpmn:incoming>
+      <bpmn:incoming>f-race</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="end-login-failed" name="Failed: initial login rejected">
+      <bpmn:incoming>f-failed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:boundaryEvent id="taken-on-create" name="Username taken meanwhile" attachedToRef="create-account">
+      <bpmn:outgoing>f-race</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_username_taken"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f-race" sourceRef="taken-on-create" targetRef="end-taken"/>
+  </bpmn:process>
+  <bpmn:error id="Error_username_taken" name="Username taken" errorCode="USERNAME_TAKEN"/>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="employee-onboarding">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="133" y="145" width="74" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="check-username_di" bpmnElement="check-username">
+        <dc:Bounds x="240" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="username-free_di" bpmnElement="username-free" isMarkerVisible="true">
+        <dc:Bounds x="395" y="95" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="380" y="65" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="create-account_di" bpmnElement="create-account">
+        <dc:Bounds x="500" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="add-to-group_di" bpmnElement="add-to-group">
+        <dc:Bounds x="650" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="verify-login_di" bpmnElement="verify-login">
+        <dc:Bounds x="800" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="login-works_di" bpmnElement="login-works" isMarkerVisible="true">
+        <dc:Bounds x="955" y="95" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="950" y="65" width="60" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end-ready_di" bpmnElement="end-ready">
+        <dc:Bounds x="1062" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1044" y="145" width="72" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end-taken_di" bpmnElement="end-taken">
+        <dc:Bounds x="402" y="262" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="378" y="305" width="84" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="end-login-failed_di" bpmnElement="end-login-failed">
+        <dc:Bounds x="962" y="262" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="938" y="305" width="84" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="taken-on-create_di" bpmnElement="taken-on-create">
+        <dc:Bounds x="532" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="575" y="185" width="90" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
+        <di:waypoint x="188" y="120"/>
+        <di:waypoint x="240" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2">
+        <di:waypoint x="340" y="120"/>
+        <di:waypoint x="395" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f-free_di" bpmnElement="f-free">
+        <di:waypoint x="445" y="120"/>
+        <di:waypoint x="500" y="120"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="463" y="102" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f-taken_di" bpmnElement="f-taken">
+        <di:waypoint x="420" y="145"/>
+        <di:waypoint x="420" y="262"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="427" y="195" width="15" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3">
+        <di:waypoint x="600" y="120"/>
+        <di:waypoint x="650" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4">
+        <di:waypoint x="750" y="120"/>
+        <di:waypoint x="800" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5">
+        <di:waypoint x="900" y="120"/>
+        <di:waypoint x="955" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f-ok_di" bpmnElement="f-ok">
+        <di:waypoint x="1005" y="120"/>
+        <di:waypoint x="1062" y="120"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1023" y="102" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f-failed_di" bpmnElement="f-failed">
+        <di:waypoint x="980" y="145"/>
+        <di:waypoint x="980" y="262"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="987" y="195" width="15" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f-race_di" bpmnElement="f-race">
+        <di:waypoint x="550" y="178"/>
+        <di:waypoint x="550" y="280"/>
+        <di:waypoint x="438" y="280"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

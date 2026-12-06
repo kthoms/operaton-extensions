@@ -16,14 +16,11 @@ import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.internet.MimeMultipart;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.operaton.connect.Connectors;
 
 class SendMailConnectorTest {
@@ -152,16 +149,12 @@ class SendMailConnectorTest {
     }
 
     @Test
-    void attachesFilesByNameAndByContent(@TempDir Path dir) throws Exception {
-        Path file = dir.resolve("report.txt");
-        Files.writeString(file, "from disk");
-
+    void attachesFilesByContent() throws Exception {
         connector
                 .createRequest()
                 .to("test@localhost")
                 .subject("Attachments")
                 .text("see attached")
-                .fileNames(file.toString())
                 .files(Map.of(
                         "data.bin",
                         "bytes".getBytes(StandardCharsets.UTF_8),
@@ -172,14 +165,14 @@ class SendMailConnectorTest {
         MimeMessage mail = single();
         assertThat(mail.isMimeType("multipart/mixed")).isTrue();
         MimeMultipart multipart = (MimeMultipart) mail.getContent();
-        assertThat(multipart.getCount()).isEqualTo(4);
+        assertThat(multipart.getCount()).isEqualTo(3);
         assertThat(GreenMailUtil.getBody(multipart.getBodyPart(0))).isEqualTo("see attached");
         List<String> names = new java.util.ArrayList<>();
         for (int i = 1; i < multipart.getCount(); i++) {
             assertThat(multipart.getBodyPart(i).getDisposition()).isEqualToIgnoringCase(Part.ATTACHMENT);
             names.add(multipart.getBodyPart(i).getFileName());
         }
-        assertThat(names).containsExactlyInAnyOrder("data.bin", "stream.txt", "report.txt");
+        assertThat(names).containsExactlyInAnyOrder("data.bin", "stream.txt");
     }
 
     @Test
@@ -205,7 +198,7 @@ class SendMailConnectorTest {
     }
 
     @Test
-    void failsLoudlyOnInvalidAddressesAndMissingFiles() {
+    void failsLoudlyOnInvalidAddressesAndRefusedFileNames() {
         assertThatThrownBy(() -> connector
                         .createRequest()
                         .to("not an address @@")
@@ -219,7 +212,10 @@ class SendMailConnectorTest {
                         .fileNames("/no/such/file.txt")
                         .execute())
                 .isInstanceOf(MailConnectorException.class)
-                .hasMessageContaining("/no/such/file.txt");
+                .hasMessageContaining("'fileNames'")
+                .hasMessageContaining("mail.attachment.base-directory")
+                .hasMessageNotContaining("/no/such/file.txt");
+        assertThat(server.greenMail().getReceivedMessages()).isEmpty();
     }
 
     @Test

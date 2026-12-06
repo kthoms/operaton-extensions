@@ -1,0 +1,26 @@
+dn: ou=people,dc=example,dc=org
+objectClass: top
+objectClass: organizationalUnit
+ou: people
+
+dn: ou=groups,dc=example,dc=org
+objectClass: top
+objectClass: organizationalUnit
+ou: groups
+
+dn: uid=alice,ou=people,dc=example,dc=org
+objectClass: top
+objectClass: inetOrgPerson
+uid: alice
+cn: Alice Anderson
+sn: Anderson
+givenName: Alice
+mail: alice@example.org
+userPassword: alice-secret
+
+dn: cn=staff,ou=groups,dc=example,dc=org
+objectClass: top
+objectClass: groupOfNames
+cn: staff
+description: All employees
+member: uid=alice,ou=people,dc=example,dc=org

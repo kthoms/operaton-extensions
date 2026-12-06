@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_twilio-unsubscribed" targetNamespace="http://operaton.org/extensions/twilio/test">
+  <bpmn:error id="Err" name="Err" errorCode="TWILIO_21610"/>
+  <bpmn:process id="twilio-unsubscribed" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="send" name="send" operaton:class="io.github.kthoms.operaton.connector.twilio.delegate.SendMessageDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="to">${phone}</operaton:inputParameter>
+          <operaton:inputParameter name="body">Hello</operaton:inputParameter>
+          <operaton:inputParameter name="bpmnErrorOn">BAD_REQUEST,21610</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:boundaryEvent id="unsubscribed" attachedToRef="send">
+      <bpmn:outgoing>fErr</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Err" operaton:errorMessageVariable="problem"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="handled"/>
+    <bpmn:sequenceFlow id="fErr" sourceRef="unsubscribed" targetRef="handled"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="send"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="send" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

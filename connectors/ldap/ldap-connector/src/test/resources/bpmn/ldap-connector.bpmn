@@ -1,0 +1,430 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_ldap" targetNamespace="http://operaton.org/extensions/ldap-test">
+  <bpmn:error id="Error_USER_NOT_FOUND" name="User not found" errorCode="USER_NOT_FOUND"/>
+  <bpmn:error id="Error_USER_EXISTS" name="User exists" errorCode="USER_EXISTS"/>
+
+  <bpmn:process id="search-one" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="search-one-start"/>
+    <bpmn:sequenceFlow id="search-one-f1" sourceRef="search-one-start" targetRef="search-one-step"/>
+    <bpmn:serviceTask id="search-one-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-search</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="filter">(uid={uid})</operaton:inputParameter>
+            <operaton:inputParameter name="uid">${uid}</operaton:inputParameter>
+            <operaton:inputParameter name="resultFormat">SINGLE_ENTRY</operaton:inputParameter>
+            <operaton:inputParameter name="singleValues">true</operaton:inputParameter>
+            <operaton:inputParameter name="attributes">uid,cn,mail</operaton:inputParameter>
+            <operaton:outputParameter name="entry">${result}</operaton:outputParameter>
+            <operaton:outputParameter name="count">${entryCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="search-one-f2" sourceRef="search-one-step" targetRef="search-one-wait"/>
+    <bpmn:userTask id="search-one-wait"/>
+    <bpmn:sequenceFlow id="search-one-f3" sourceRef="search-one-wait" targetRef="search-one-end"/>
+    <bpmn:endEvent id="search-one-end"/>
+  </bpmn:process>
+
+  <bpmn:process id="search-list" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="search-list-start"/>
+    <bpmn:sequenceFlow id="search-list-f1" sourceRef="search-list-start" targetRef="search-list-step"/>
+    <bpmn:serviceTask id="search-list-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-search</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="base">ou=people,dc=example,dc=org</operaton:inputParameter>
+            <operaton:inputParameter name="scope">one</operaton:inputParameter>
+            <operaton:inputParameter name="filter">(objectClass=inetOrgPerson)</operaton:inputParameter>
+            <operaton:inputParameter name="attributes">uid,mail</operaton:inputParameter>
+            <operaton:outputParameter name="people">${result}</operaton:outputParameter>
+            <operaton:outputParameter name="count">${entryCount}</operaton:outputParameter>
+            <operaton:outputParameter name="truncated">${truncated}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="search-list-f2" sourceRef="search-list-step" targetRef="search-list-wait"/>
+    <bpmn:userTask id="search-list-wait"/>
+    <bpmn:sequenceFlow id="search-list-f3" sourceRef="search-list-wait" targetRef="search-list-end"/>
+    <bpmn:endEvent id="search-list-end"/>
+  </bpmn:process>
+
+  <bpmn:process id="search-limited" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="search-limited-start"/>
+    <bpmn:sequenceFlow id="search-limited-f1" sourceRef="search-limited-start" targetRef="search-limited-step"/>
+    <bpmn:serviceTask id="search-limited-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-search</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="filter">(objectClass=inetOrgPerson)</operaton:inputParameter>
+            <operaton:inputParameter name="sizeLimit">2</operaton:inputParameter>
+            <operaton:inputParameter name="truncate">${truncate}</operaton:inputParameter>
+            <operaton:outputParameter name="people">${result}</operaton:outputParameter>
+            <operaton:outputParameter name="truncated">${truncated}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="search-limited-f2" sourceRef="search-limited-step" targetRef="search-limited-wait"/>
+    <bpmn:userTask id="search-limited-wait"/>
+    <bpmn:sequenceFlow id="search-limited-f3" sourceRef="search-limited-wait" targetRef="search-limited-end"/>
+    <bpmn:endEvent id="search-limited-end"/>
+  </bpmn:process>
+
+  <bpmn:process id="search-not-found" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="search-not-found-start"/>
+    <bpmn:sequenceFlow id="search-not-found-f1" sourceRef="search-not-found-start" targetRef="search-not-found-step"/>
+    <bpmn:serviceTask id="search-not-found-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-search</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="filter">(uid={uid})</operaton:inputParameter>
+            <operaton:inputParameter name="uid">${uid}</operaton:inputParameter>
+            <operaton:inputParameter name="emptyResultErrorCode">USER_NOT_FOUND</operaton:inputParameter>
+            <operaton:outputParameter name="person">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="search-not-found-f2" sourceRef="search-not-found-step" targetRef="search-not-found-wait"/>
+    <bpmn:userTask id="search-not-found-wait"/>
+    <bpmn:sequenceFlow id="search-not-found-f3" sourceRef="search-not-found-wait" targetRef="search-not-found-end"/>
+    <bpmn:endEvent id="search-not-found-end"/>
+    <bpmn:boundaryEvent id="search-not-found-error" attachedToRef="search-not-found-step">
+      <bpmn:outgoing>search-not-found-f4</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_USER_NOT_FOUND"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="search-not-found-f4" sourceRef="search-not-found-error" targetRef="search-not-found-endError"/>
+    <bpmn:endEvent id="search-not-found-endError"/>
+  </bpmn:process>
+
+  <bpmn:process id="read-entry" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="read-entry-start"/>
+    <bpmn:sequenceFlow id="read-entry-f1" sourceRef="read-entry-start" targetRef="read-entry-step"/>
+    <bpmn:serviceTask id="read-entry-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-read</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${dn}</operaton:inputParameter>
+            <operaton:inputParameter name="attributes">uid,cn</operaton:inputParameter>
+            <operaton:inputParameter name="singleValues">true</operaton:inputParameter>
+            <operaton:inputParameter name="allowMissing">${allowMissing}</operaton:inputParameter>
+            <operaton:outputParameter name="entry">${result}</operaton:outputParameter>
+            <operaton:outputParameter name="found">${found}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="read-entry-f2" sourceRef="read-entry-step" targetRef="read-entry-wait"/>
+    <bpmn:userTask id="read-entry-wait"/>
+    <bpmn:sequenceFlow id="read-entry-f3" sourceRef="read-entry-wait" targetRef="read-entry-end"/>
+    <bpmn:endEvent id="read-entry-end"/>
+  </bpmn:process>
+
+  <bpmn:process id="read-not-found" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="read-not-found-start"/>
+    <bpmn:sequenceFlow id="read-not-found-f1" sourceRef="read-not-found-start" targetRef="read-not-found-step"/>
+    <bpmn:serviceTask id="read-not-found-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-read</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${dn}</operaton:inputParameter>
+            <operaton:inputParameter name="notFoundErrorCode">USER_NOT_FOUND</operaton:inputParameter>
+            <operaton:outputParameter name="entry">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="read-not-found-f2" sourceRef="read-not-found-step" targetRef="read-not-found-wait"/>
+    <bpmn:userTask id="read-not-found-wait"/>
+    <bpmn:sequenceFlow id="read-not-found-f3" sourceRef="read-not-found-wait" targetRef="read-not-found-end"/>
+    <bpmn:endEvent id="read-not-found-end"/>
+    <bpmn:boundaryEvent id="read-not-found-error" attachedToRef="read-not-found-step">
+      <bpmn:outgoing>read-not-found-f4</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_USER_NOT_FOUND"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="read-not-found-f4" sourceRef="read-not-found-error" targetRef="read-not-found-endError"/>
+    <bpmn:endEvent id="read-not-found-endError"/>
+  </bpmn:process>
+
+  <bpmn:process id="add-entry" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="add-entry-start"/>
+    <bpmn:sequenceFlow id="add-entry-f1" sourceRef="add-entry-start" targetRef="add-entry-step"/>
+    <bpmn:serviceTask id="add-entry-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-add</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${dn}</operaton:inputParameter>
+            <operaton:inputParameter name="attributes"><operaton:map><operaton:entry key="objectClass"><operaton:list><operaton:value>top</operaton:value><operaton:value>inetOrgPerson</operaton:value></operaton:list></operaton:entry><operaton:entry key="uid">${uid}</operaton:entry><operaton:entry key="cn">${cn}</operaton:entry><operaton:entry key="sn">${sn}</operaton:entry><operaton:entry key="mail">${mail}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="alreadyExistsErrorCode">USER_EXISTS</operaton:inputParameter>
+            <operaton:outputParameter name="createdDn">${dn}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="add-entry-f2" sourceRef="add-entry-step" targetRef="add-entry-wait"/>
+    <bpmn:userTask id="add-entry-wait"/>
+    <bpmn:sequenceFlow id="add-entry-f3" sourceRef="add-entry-wait" targetRef="add-entry-end"/>
+    <bpmn:endEvent id="add-entry-end"/>
+    <bpmn:boundaryEvent id="add-entry-error" attachedToRef="add-entry-step">
+      <bpmn:outgoing>add-entry-f4</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_USER_EXISTS"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="add-entry-f4" sourceRef="add-entry-error" targetRef="add-entry-endError"/>
+    <bpmn:endEvent id="add-entry-endError"/>
+  </bpmn:process>
+
+  <bpmn:process id="modify-shorthand" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="modify-shorthand-start"/>
+    <bpmn:sequenceFlow id="modify-shorthand-f1" sourceRef="modify-shorthand-start" targetRef="modify-shorthand-step"/>
+    <bpmn:serviceTask id="modify-shorthand-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-modify</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${dn}</operaton:inputParameter>
+            <operaton:inputParameter name="add"><operaton:map><operaton:entry key="mail">${newMail}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="replace"><operaton:map><operaton:entry key="description">${description}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="remove">telephoneNumber</operaton:inputParameter>
+            <operaton:outputParameter name="modified">${modified}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="modify-shorthand-f2" sourceRef="modify-shorthand-step" targetRef="modify-shorthand-wait"/>
+    <bpmn:userTask id="modify-shorthand-wait"/>
+    <bpmn:sequenceFlow id="modify-shorthand-f3" sourceRef="modify-shorthand-wait" targetRef="modify-shorthand-end"/>
+    <bpmn:endEvent id="modify-shorthand-end"/>
+  </bpmn:process>
+
+  <bpmn:process id="modify-list" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="modify-list-start"/>
+    <bpmn:sequenceFlow id="modify-list-f1" sourceRef="modify-list-start" targetRef="modify-list-step"/>
+    <bpmn:serviceTask id="modify-list-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-modify</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${dn}</operaton:inputParameter>
+            <operaton:inputParameter name="modifications">${modifications}</operaton:inputParameter>
+            <operaton:inputParameter name="notFoundErrorCode">USER_NOT_FOUND</operaton:inputParameter>
+            <operaton:outputParameter name="modified">${modified}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="modify-list-f2" sourceRef="modify-list-step" targetRef="modify-list-wait"/>
+    <bpmn:userTask id="modify-list-wait"/>
+    <bpmn:sequenceFlow id="modify-list-f3" sourceRef="modify-list-wait" targetRef="modify-list-end"/>
+    <bpmn:endEvent id="modify-list-end"/>
+    <bpmn:boundaryEvent id="modify-list-error" attachedToRef="modify-list-step">
+      <bpmn:outgoing>modify-list-f4</bpmn:outgoing>
+      <bpmn:errorEventDefinition errorRef="Error_USER_NOT_FOUND"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="modify-list-f4" sourceRef="modify-list-error" targetRef="modify-list-endError"/>
+    <bpmn:endEvent id="modify-list-endError"/>
+  </bpmn:process>
+
+  <bpmn:process id="delete-entry" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="delete-entry-start"/>
+    <bpmn:sequenceFlow id="delete-entry-f1" sourceRef="delete-entry-start" targetRef="delete-entry-step"/>
+    <bpmn:serviceTask id="delete-entry-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-delete</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${dn}</operaton:inputParameter>
+            <operaton:inputParameter name="recursive">${recursive}</operaton:inputParameter>
+            <operaton:inputParameter name="allowMissing">${allowMissing}</operaton:inputParameter>
+            <operaton:outputParameter name="deleted">${deleted}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="delete-entry-f2" sourceRef="delete-entry-step" targetRef="delete-entry-wait"/>
+    <bpmn:userTask id="delete-entry-wait"/>
+    <bpmn:sequenceFlow id="delete-entry-f3" sourceRef="delete-entry-wait" targetRef="delete-entry-end"/>
+    <bpmn:endEvent id="delete-entry-end"/>
+  </bpmn:process>
+
+  <bpmn:process id="authenticate-dn" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="authenticate-dn-start"/>
+    <bpmn:sequenceFlow id="authenticate-dn-f1" sourceRef="authenticate-dn-start" targetRef="authenticate-dn-step"/>
+    <bpmn:serviceTask id="authenticate-dn-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-authenticate</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${dn}</operaton:inputParameter>
+            <operaton:inputParameter name="password">${password}</operaton:inputParameter>
+            <operaton:outputParameter name="authenticated">${authenticated}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="authenticate-dn-f2" sourceRef="authenticate-dn-step" targetRef="authenticate-dn-wait"/>
+    <bpmn:userTask id="authenticate-dn-wait"/>
+    <bpmn:sequenceFlow id="authenticate-dn-f3" sourceRef="authenticate-dn-wait" targetRef="authenticate-dn-end"/>
+    <bpmn:endEvent id="authenticate-dn-end"/>
+  </bpmn:process>
+
+  <bpmn:process id="authenticate-filter" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="authenticate-filter-start"/>
+    <bpmn:sequenceFlow id="authenticate-filter-f1" sourceRef="authenticate-filter-start" targetRef="authenticate-filter-step"/>
+    <bpmn:serviceTask id="authenticate-filter-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-authenticate</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="base">ou=people,dc=example,dc=org</operaton:inputParameter>
+            <operaton:inputParameter name="filter">(uid={login})</operaton:inputParameter>
+            <operaton:inputParameter name="login">${login}</operaton:inputParameter>
+            <operaton:inputParameter name="password">${password}</operaton:inputParameter>
+            <operaton:outputParameter name="authenticated">${authenticated}</operaton:outputParameter>
+            <operaton:outputParameter name="userDn">${dn}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="authenticate-filter-f2" sourceRef="authenticate-filter-step" targetRef="authenticate-filter-wait"/>
+    <bpmn:userTask id="authenticate-filter-wait"/>
+    <bpmn:sequenceFlow id="authenticate-filter-f3" sourceRef="authenticate-filter-wait" targetRef="authenticate-filter-end"/>
+    <bpmn:endEvent id="authenticate-filter-end"/>
+  </bpmn:process>
+
+  <bpmn:process id="unknown-connection" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="unknown-connection-start"/>
+    <bpmn:sequenceFlow id="unknown-connection-f1" sourceRef="unknown-connection-start" targetRef="unknown-connection-step"/>
+    <bpmn:serviceTask id="unknown-connection-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-read</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">nope</operaton:inputParameter>
+            <operaton:inputParameter name="dn">uid=alice,ou=people,dc=example,dc=org</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="unknown-connection-f2" sourceRef="unknown-connection-step" targetRef="unknown-connection-wait"/>
+    <bpmn:userTask id="unknown-connection-wait"/>
+    <bpmn:sequenceFlow id="unknown-connection-f3" sourceRef="unknown-connection-wait" targetRef="unknown-connection-end"/>
+    <bpmn:endEvent id="unknown-connection-end"/>
+  </bpmn:process>
+
+  <bpmn:process id="add-then-fail" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="add-then-fail-start"/>
+    <bpmn:sequenceFlow id="add-then-fail-f1" sourceRef="add-then-fail-start" targetRef="add-then-fail-step"/>
+    <bpmn:serviceTask id="add-then-fail-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-add</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">uid=ghost,ou=people,dc=example,dc=org</operaton:inputParameter>
+            <operaton:inputParameter name="attributes"><operaton:map><operaton:entry key="objectClass"><operaton:list><operaton:value>top</operaton:value><operaton:value>inetOrgPerson</operaton:value></operaton:list></operaton:entry><operaton:entry key="uid">ghost</operaton:entry><operaton:entry key="cn">Ghost</operaton:entry><operaton:entry key="sn">Ghost</operaton:entry></operaton:map></operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="add-then-fail-f2" sourceRef="add-then-fail-step" targetRef="add-then-fail-boom"/>
+    <bpmn:serviceTask id="add-then-fail-boom" operaton:expression="${missingBean.explode()}"/>
+    <bpmn:sequenceFlow id="add-then-fail-f3" sourceRef="add-then-fail-boom" targetRef="add-then-fail-end"/>
+    <bpmn:endEvent id="add-then-fail-end"/>
+  </bpmn:process>
+  <bpmn:process id="authenticate-secret" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="authenticate-secret-start"/>
+    <bpmn:sequenceFlow id="authenticate-secret-f1" sourceRef="authenticate-secret-start" targetRef="authenticate-secret-step"/>
+    <bpmn:serviceTask id="authenticate-secret-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-authenticate</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${dn}</operaton:inputParameter>
+            <operaton:inputParameter name="passwordVariable">${secretName}</operaton:inputParameter>
+            <operaton:outputParameter name="authenticated">${authenticated}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="authenticate-secret-f2" sourceRef="authenticate-secret-step" targetRef="authenticate-secret-wait"/>
+    <bpmn:userTask id="authenticate-secret-wait"/>
+    <bpmn:sequenceFlow id="authenticate-secret-f3" sourceRef="authenticate-secret-wait" targetRef="authenticate-secret-end"/>
+    <bpmn:endEvent id="authenticate-secret-end"/>
+  </bpmn:process>
+
+  <bpmn:process id="add-secret" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="add-secret-start"/>
+    <bpmn:sequenceFlow id="add-secret-f1" sourceRef="add-secret-start" targetRef="add-secret-step"/>
+    <bpmn:serviceTask id="add-secret-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-add</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${dn}</operaton:inputParameter>
+            <operaton:inputParameter name="attributes"><operaton:map><operaton:entry key="objectClass"><operaton:list><operaton:value>top</operaton:value><operaton:value>inetOrgPerson</operaton:value></operaton:list></operaton:entry><operaton:entry key="uid">${uid}</operaton:entry><operaton:entry key="cn">${uid}</operaton:entry><operaton:entry key="sn">${uid}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="secretAttributes"><operaton:map><operaton:entry key="userPassword">${secretName}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="createdDn">${dn}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="add-secret-f2" sourceRef="add-secret-step" targetRef="add-secret-wait"/>
+    <bpmn:userTask id="add-secret-wait"/>
+    <bpmn:sequenceFlow id="add-secret-f3" sourceRef="add-secret-wait" targetRef="add-secret-end"/>
+    <bpmn:endEvent id="add-secret-end"/>
+  </bpmn:process>
+
+  <bpmn:process id="replace-secret" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="replace-secret-start"/>
+    <bpmn:sequenceFlow id="replace-secret-f1" sourceRef="replace-secret-start" targetRef="replace-secret-step"/>
+    <bpmn:serviceTask id="replace-secret-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-modify</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${dn}</operaton:inputParameter>
+            <operaton:inputParameter name="replaceSecrets"><operaton:map><operaton:entry key="userPassword">${secretName}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="modified">${modified}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="replace-secret-f2" sourceRef="replace-secret-step" targetRef="replace-secret-wait"/>
+    <bpmn:userTask id="replace-secret-wait"/>
+    <bpmn:sequenceFlow id="replace-secret-f3" sourceRef="replace-secret-wait" targetRef="replace-secret-end"/>
+    <bpmn:endEvent id="replace-secret-end"/>
+  </bpmn:process>
+
+  <bpmn:process id="authenticate-both" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="authenticate-both-start"/>
+    <bpmn:sequenceFlow id="authenticate-both-f1" sourceRef="authenticate-both-start" targetRef="authenticate-both-step"/>
+    <bpmn:serviceTask id="authenticate-both-step" name="Run LDAP">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>ldap-authenticate</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="dn">${dn}</operaton:inputParameter>
+            <operaton:inputParameter name="password">x</operaton:inputParameter>
+            <operaton:inputParameter name="passwordVariable">pw</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="authenticate-both-f2" sourceRef="authenticate-both-step" targetRef="authenticate-both-wait"/>
+    <bpmn:userTask id="authenticate-both-wait"/>
+    <bpmn:sequenceFlow id="authenticate-both-f3" sourceRef="authenticate-both-wait" targetRef="authenticate-both-end"/>
+    <bpmn:endEvent id="authenticate-both-end"/>
+  </bpmn:process>
+
+</bpmn:definitions>

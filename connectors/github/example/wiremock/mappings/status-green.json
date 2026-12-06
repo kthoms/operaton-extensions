@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPath": "/repos/acme/platform/commits/green0000/status"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "state": "success",
+      "sha": "green0000",
+      "total_count": 1,
+      "statuses": [
+        {
+          "state": "success",
+          "context": "ci/build"
+        }
+      ]
+    }
+  }
+}
