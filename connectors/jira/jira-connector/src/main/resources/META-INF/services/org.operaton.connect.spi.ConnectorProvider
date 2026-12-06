@@ -1,0 +1,7 @@
+io.github.kthoms.operaton.connector.jira.connector.CreateIssueConnectorProvider
+io.github.kthoms.operaton.connector.jira.connector.GetIssueConnectorProvider
+io.github.kthoms.operaton.connector.jira.connector.UpdateIssueConnectorProvider
+io.github.kthoms.operaton.connector.jira.connector.SearchIssuesConnectorProvider
+io.github.kthoms.operaton.connector.jira.connector.TransitionIssueConnectorProvider
+io.github.kthoms.operaton.connector.jira.connector.AddCommentConnectorProvider
+io.github.kthoms.operaton.connector.jira.connector.AssignIssueConnectorProvider
