@@ -66,7 +66,10 @@ class ScimBodyTimeoutTest {
     @Test
     void normalAnswersStillWork() {
         try (StalledBodyServer server = new StalledBodyServer("{\"userName\":\"alice\"}")) {
-            assertThat(scim(server.url("/ok")).resource("", "").path("userName").asText())
+            assertThat(scim(server.url("/ok"))
+                            .resource("/Users", "alice")
+                            .path("userName")
+                            .asText())
                     .isEqualTo("alice");
             assertThat(TokenEndpoint.post(HttpClient.newHttpClient(), server.url("/ok"), Map.of("a", "b"), TIMEOUT)
                             .text("userName"))
