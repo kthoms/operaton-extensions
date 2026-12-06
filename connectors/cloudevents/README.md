@@ -37,7 +37,7 @@ Spring Boot (servlet web application with the Operaton starter):
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.cloudevents</groupId>
   <artifactId>cloudevents-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -49,7 +49,7 @@ Plain engine (core only; the CloudEvents SDK with its Jackson format is the only
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.cloudevents</groupId>
   <artifactId>cloudevents-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
