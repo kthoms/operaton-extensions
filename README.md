@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**18 plugins · 25 connectors · 4 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**18 plugins · 26 connectors · 4 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
