@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_twilio-delegates" targetNamespace="http://operaton.org/extensions/twilio/test">
+  <bpmn:process id="twilio-delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="verifyStart" name="verifyStart" operaton:class="io.github.kthoms.operaton.connector.twilio.delegate.VerifyStartDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="to">${phone}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="verifyCheck" name="verifyCheck" operaton:class="io.github.kthoms.operaton.connector.twilio.delegate.VerifyCheckDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="verificationSid">${twilioVerificationSid}</operaton:inputParameter>
+          <operaton:inputParameter name="code">${code}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">check</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="send" name="send" operaton:class="io.github.kthoms.operaton.connector.twilio.delegate.SendMessageDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="to">${phone}</operaton:inputParameter>
+          <operaton:inputParameter name="body">Hello ${customer}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="verifyStart"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="verifyStart" targetRef="verifyCheck"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="verifyCheck" targetRef="send"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="send" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

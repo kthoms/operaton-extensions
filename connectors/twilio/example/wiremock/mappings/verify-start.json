@@ -1,0 +1,16 @@
+{
+  "request": {"method": "POST", "urlPathPattern": "/v2/Services/VA[0-9a-fA-F]{32}/Verifications"},
+  "response": {
+    "status": 201,
+    "headers": {"Content-Type": "application/json"},
+    "jsonBody": {
+      "sid": "VE00000000000000000000000000000001",
+      "service_sid": "VA00000000000000000000000000000000",
+      "account_sid": "AC00000000000000000000000000000000",
+      "to": "+15558675310",
+      "channel": "sms",
+      "status": "pending",
+      "valid": false
+    }
+  }
+}
