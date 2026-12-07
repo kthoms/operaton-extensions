@@ -511,7 +511,7 @@ def license_changed(origin: Origin, state: LicenseState) -> bool:
 ISSUE_BODY_CAP = 60000
 PROSE_CAP = 20000
 ZWSP = "​"
-_HTML_COMMENT_RE = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+_HTML_COMMENT_RE = re.compile(r"<!--(?:-?>|.*?(?:--!?>|\Z))", re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -538,7 +538,12 @@ def needs_issue(result: CheckResult) -> bool:
 
 def _neutralise(text: str) -> str:
     """Strip HTML comments (an unterminated one to the end) and defuse mentions and references."""
-    text = _HTML_COMMENT_RE.sub("", text)
+    while True:  # stripping can splice a new comment together ("<!<!--x-->--"): repeat until stable
+        stripped = _HTML_COMMENT_RE.sub("", text)
+        if stripped == text:
+            break
+        text = stripped
+    text = text.replace("<!--", "&lt;!--")  # nothing left can open a comment
     return text.replace("@", "@" + ZWSP).replace("#", "#" + ZWSP)
 
 
@@ -547,7 +552,10 @@ def sanitize(text: str, cap: int = ISSUE_BODY_CAP) -> str:
     text = _neutralise(text)
     if len(text) <= cap:
         return text
-    keep = max(0, cap - len(f"\n… truncated ({len(text)} characters)"))
+    suffix = f"\n… truncated ({len(text)} characters)"
+    if cap < len(suffix):
+        raise ValueError(f"cap {cap} is smaller than the truncation suffix ({len(suffix)} characters)")
+    keep = cap - len(suffix)
     cut = len(text) - keep
     return text[:keep] + f"\n… truncated ({cut} characters)"
 
@@ -620,10 +628,14 @@ def sync_issue(gh, own_repo: str, r: CheckResult, author: str, label: str) -> st
     """Create, update or close the check issue of ``r.origin.ext``; the body belongs to this function."""
     first_line = marker(r.origin.ext)
     open_issues = gh.get_all(f"repos/{own_repo}/issues", {"labels": label, "state": "open", "per_page": PER_PAGE})
-    existing = next((i for i in open_issues
+    matching = [i for i in open_issues
                      if "pull_request" not in i
                      and (i.get("user") or {}).get("login") == author
-                     and (i.get("body") or "").split("\n", 1)[0] == first_line), None)
+                     and (i.get("body") or "").split("\n", 1)[0].rstrip("\r") == first_line]
+    if len(matching) > 1:
+        raise ValueError(f"{r.origin.ext}: several open issues carry the marker, close the duplicates: "
+                         + ", ".join(f"#{i['number']}" for i in matching))
+    existing = matching[0] if matching else None
     dry = getattr(gh, "dry_run", False)
     if needs_issue(r):
         title, body = issue_title(r), issue_body(r)
@@ -644,9 +656,9 @@ def sync_issue(gh, own_repo: str, r: CheckResult, author: str, label: str) -> st
     number = existing["number"]
     if dry:
         return f"would close #{number}"
+    gh.patch(f"repos/{own_repo}/issues/{number}", {"state": "closed"})
     gh.post(f"repos/{own_repo}/issues/{number}/comments",
             {"body": f"upstream fully reviewed at `{r.origin.reviewed}`"})
-    gh.patch(f"repos/{own_repo}/issues/{number}", {"state": "closed"})
     return f"closed #{number}"
 
 
@@ -666,17 +678,22 @@ def _run_check(args) -> int:
     gh = GitHub(token, dry_run=args.dry_run)
     failures: list[str] = []
     rows: list[tuple[str, str]] = []
-    for origin in find_origins(Path(args.root)):
-        if origin.archived:
-            outcome = "skipped (archived)"
-        else:
-            try:
+    root = Path(args.root)
+    files = sorted((file for kind in KINDS for file in (root / kind).glob(f"*/{ORIGIN_FILE}")),
+                   key=lambda file: file.parent.relative_to(root).as_posix())
+    for file in files:
+        name = file.parent.relative_to(root).as_posix()
+        try:
+            origin = load_origin(file.parent, root)
+            if origin.archived:
+                outcome = "skipped (archived)"
+            else:
                 outcome = sync_issue(gh, repo, check(gh, origin), args.issue_author, args.label)
-            except (GitHubError, ValueError) as error:
-                failures.append(f"{origin.ext}: {error}")
-                outcome = f"FAILED: {error}"
-        rows.append((origin.ext, outcome))
-        print(f"{origin.ext}: {outcome}")
+        except (GitHubError, ValueError) as error:
+            failures.append(f"{name}: {error}")
+            outcome = f"FAILED: {error}"
+        rows.append((name, outcome))
+        print(f"{name}: {outcome}")
     summary = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary:
         lines = ["## Backport check", "", "| Extension | Result |", "| --- | --- |"]
@@ -693,7 +710,10 @@ def _run_check(args) -> int:
 
 
 def _run_sanitize(_args) -> int:
-    sys.stdout.write(sanitize(sys.stdin.read()))
+    text = sys.stdin.read()
+    longest = max((len(run) for run in re.findall(r"`+", _neutralise(text))), default=0)
+    overhead = 2 * max(3, longest + 1) + 2  # both fence lines and their newlines
+    sys.stdout.write(_fence(sanitize(text, ISSUE_BODY_CAP - overhead)))
     return 0
 
 
@@ -702,12 +722,17 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(prog="backport_check.py", description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command")
     check_parser = sub.add_parser("check", help="query upstreams and sync the backport-check issues (default)")
-    for p in (parser, check_parser):
-        p.add_argument("--root", default=str(root_default), help="repository root")
-        p.add_argument("--repo", default=None, help="this repository (default $GITHUB_REPOSITORY)")
-        p.add_argument("--dry-run", action="store_true", help="read only, report what would be written")
-        p.add_argument("--issue-author", default="github-actions[bot]")
-        p.add_argument("--label", default="backport-check")
+    # The same options on the parser (before the subcommand) and on `check` (after it); the copy on
+    # `check` has no default of its own, so it never overwrites a value given before the subcommand.
+    for p, unset in ((parser, False), (check_parser, True)):
+        def default(value):
+            return argparse.SUPPRESS if unset else value
+        p.add_argument("--root", default=default(str(root_default)), help="repository root")
+        p.add_argument("--repo", default=default(None), help="this repository (default $GITHUB_REPOSITORY)")
+        p.add_argument("--dry-run", action="store_true", default=default(False),
+                       help="read only, report what would be written")
+        p.add_argument("--issue-author", default=default("github-actions[bot]"))
+        p.add_argument("--label", default=default("backport-check"))
     sub.add_parser("sanitize", help="stdin to stdout: neutralise upstream text for posting")
     args = parser.parse_args(argv)
     if args.command == "sanitize":

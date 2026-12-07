@@ -740,9 +740,6 @@ class TransportTest(unittest.TestCase):
         self.assertEqual(json.loads(opener.requests[0].data), {"title": "t"})
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 # --------------------------------------------------------------------------------------------
 # Issue sync, sanitize, main
@@ -835,6 +832,18 @@ class SyncIssueTest(unittest.TestCase):
         gh = FakeIssues([issue(7, MARKER + "\nspoof", login="mallory")])
         self.assertEqual(sync(gh, result(commits=[commit()])), "created #99")
 
+    def test_crlf_first_line_matches(self):
+        gh = FakeIssues([issue(7, MARKER + "\r\nold")])
+        self.assertEqual(sync(gh, result(commits=[commit()])), "updated #7")
+
+    def test_duplicate_marker_issues_fail_naming_numbers(self):
+        gh = FakeIssues([issue(7, MARKER + "\na"), issue(9, MARKER + "\nb")])
+        with self.assertRaises(ValueError) as ctx:
+            sync(gh, result(commits=[commit()]))
+        self.assertIn("#7", str(ctx.exception))
+        self.assertIn("#9", str(ctx.exception))
+        self.assertEqual(gh.writes, [])
+
     def test_pull_requests_in_issue_list_ignored(self):
         gh = FakeIssues([issue(7, MARKER + "\nx", pull_request={"url": "u"})])
         self.assertEqual(sync(gh, result(commits=[commit()])), "created #99")
@@ -857,8 +866,8 @@ class SyncIssueTest(unittest.TestCase):
         gh = FakeIssues([issue(7, MARKER + "\nold")])
         self.assertEqual(sync(gh, result()), "closed #7")
         self.assertEqual(gh.writes, [
-            ("POST", f"{ISSUES}/7/comments", {"body": "upstream fully reviewed at `v3.0.1`"}),
             ("PATCH", f"{ISSUES}/7", {"state": "closed"}),
+            ("POST", f"{ISSUES}/7/comments", {"body": "upstream fully reviewed at `v3.0.1`"}),
         ])
 
     def test_nothing_new_no_issue_no_write(self):
@@ -918,7 +927,25 @@ class SanitizeTest(unittest.TestCase):
         out = io.StringIO()
         with unittest.mock.patch("sys.stdin", io.StringIO("hi @a #1 <!-- c -->")), contextlib.redirect_stdout(out):
             self.assertEqual(main(["sanitize"]), 0)
-        self.assertEqual(out.getvalue(), "hi @\u200ba #\u200b1 ")
+        self.assertEqual(out.getvalue(), "```\nhi @\u200ba #\u200b1 \n```")
+
+    def test_sanitize_subcommand_fences_longer_than_inner_backticks(self):
+        out = io.StringIO()
+        with unittest.mock.patch("sys.stdin", io.StringIO("a ```` b")), contextlib.redirect_stdout(out):
+            self.assertEqual(main(["sanitize"]), 0)
+        self.assertEqual(out.getvalue(), "`````\na ```` b\n`````")
+
+    def test_spliced_comment_cannot_be_rebuilt(self):
+        for probe in ("<!<!--x-->-- backport-check: plugins/x -->", "<!<!--a-->--<!--b-->>",
+                      "<!<!<!--a-->--b-->-- c -->", "<!--->visible", "<!-->visible", "a<!--x--!>b"):
+            self.assertNotIn("<!--", sanitize(probe), probe)
+        self.assertEqual(sanitize("<!--->visible"), "visible")
+        self.assertEqual(sanitize("<!-->visible"), "visible")
+        self.assertEqual(sanitize("a<!--x--!>b"), "ab")
+
+    def test_sanitize_cap_smaller_than_suffix_raises(self):
+        with self.assertRaises(ValueError):
+            sanitize("y" * 100, cap=5)
 
 
 class MainTest(OriginTestCase):
@@ -979,9 +1006,52 @@ class MainTest(OriginTestCase):
         self.assertNotIn("plugins/c", called)
         self.assertIn("plugins/c: skipped (archived)", out)
 
+    def test_options_before_and_after_subcommand_are_honoured(self):
+        self.gh.dry_run = True
+        for argv in (["--dry-run", "check", "--root", str(self.root)], ["check", "--dry-run", "--root", str(self.root)],
+                     ["--dry-run", "--root", str(self.root)]):
+            self.gh.writes.clear()
+            out = io.StringIO()
+            seen = []
+            with unittest.mock.patch.object(backport_check, "GitHub",
+                                            lambda token, dry_run=False: seen.append(dry_run) or self.gh), \
+                    unittest.mock.patch.object(backport_check, "check",
+                                               lambda gh, o: result(commits=[commit()], ext=o.ext)), \
+                    contextlib.redirect_stdout(out):
+                self.assertEqual(main(argv), 0, argv)
+            self.assertEqual(seen, [True], argv)
+            self.assertEqual(self.gh.writes, [])
+        # an option before the subcommand is not reset by check's own defaults
+        seen = []
+        with unittest.mock.patch.object(backport_check, "GitHub",
+                                        lambda token, dry_run=False: self.gh), \
+                unittest.mock.patch.object(backport_check, "check", lambda gh, o: seen.append(o.ext)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.gh.dry_run = False
+            self.assertEqual(main(["--root", str(self.root / "plugins"), "check"]), 0)
+        self.assertEqual(seen, [])  # no origin below plugins/plugins: --root was honoured
+
+    def test_malformed_origin_is_a_collected_failure(self):
+        self.write("repo: nope\n", "plugins/a")
+        seen = []
+
+        def check_fn(gh, o):
+            seen.append(o.ext)
+            return result(ext=o.ext)
+
+        code, out, err = self.run_main(check_fn=check_fn)
+        self.assertEqual(code, 1)
+        self.assertEqual(seen, ["plugins/b"])
+        self.assertIn("plugins/a:", err)
+        self.assertIn("origin.yml", err)
+
     def test_missing_token_is_an_error(self):
         del os.environ["GITHUB_TOKEN"]
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             self.assertEqual(main(["check", "--root", str(self.root)]), 2)
         self.assertIn("GITHUB_TOKEN", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
