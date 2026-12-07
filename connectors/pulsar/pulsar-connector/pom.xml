@@ -5,7 +5,7 @@
   <parent>
     <groupId>io.github.kthoms.operaton.connector.pulsar</groupId>
     <artifactId>pulsar-connector-parent</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
+    <version>0.1.1-SNAPSHOT</version>
   </parent>
 
   <artifactId>pulsar-connector</artifactId>
