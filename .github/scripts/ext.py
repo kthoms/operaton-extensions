@@ -30,7 +30,7 @@ Subcommands (all paths relative to the current directory, normally the repositor
                                 (empty for build: go, whose version is its tag)
   version-at <ext> <ref>        the same, read from git object <ref>; exit 3 if no manifest
   set-version <ext> <version>   write <version> into the extension's POMs / package.json(+lock) /
-                                pyproject.toml / Cargo.toml(+lock); nothing for go
+                                pyproject.toml / Cargo.toml(+lock) / Directory.Build.props <Version>; nothing for go
   normalize <version>           stdin -> stdout with each whole occurrence of <version> replaced
                                 by @VERSION@ (used to ignore release/snapshot version bumps)
 
@@ -49,10 +49,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 KINDS = {"plugins": "plugin", "connectors": "connector", "clients": "client-sdk"}
-BUILDS = {"maven", "npm", "python", "go", "cargo"}
-CLIENT_BUILDS = {"npm", "python", "go", "cargo"}
+BUILDS = {"maven", "npm", "python", "go", "cargo", "dotnet"}
+CLIENT_BUILDS = {"npm", "python", "go", "cargo", "dotnet"}
 # the coordinate type each build publishes (operaton-starter's coordinate types)
-COORDINATE_TYPES = {"maven": "maven", "npm": "npm", "python": "pypi", "go": "go", "cargo": "crates"}
+COORDINATE_TYPES = {"maven": "maven", "npm": "npm", "python": "pypi", "go": "go", "cargo": "crates", "dotnet": "nuget"}
 STATUSES = {"incubating", "stable", "deprecated"}
 MINOR_RE = re.compile(r"^[0-9]+\.[0-9]+$")
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -230,7 +230,7 @@ def manifest_errors(ext):
     elif build and kind in ("plugin", "connector") and build != "maven":
         errors.append(f"{path}: a {kind} is built with maven, not '{build}'")
     elif build and kind == "client-sdk" and build not in CLIENT_BUILDS:
-        errors.append(f"{path}: a client is built with npm, python, go or cargo, not '{build}'")
+        errors.append(f"{path}: a client is built with npm, python, go, cargo or dotnet, not '{build}'")
     compat = data.get("compatibility")
     if compat not in (None, "", []):
         if not isinstance(compat, list):
@@ -606,6 +606,9 @@ def _toml_section_set_version(text, section, version):
     return "".join(out)
 
 
+_DOTNET_VERSION_RE = re.compile(r"(<Version>)\s*([^<\s]+)\s*(</Version>)")
+
+
 def build_of(ext):
     data = load_manifest(ext)
     build = data.get("buildSystem")
@@ -625,6 +628,9 @@ def project_version(ext):
         return _toml_section_version((ext / "pyproject.toml").read_text(encoding="utf-8"), "project")
     if build == "cargo":
         return _toml_section_version((ext / "Cargo.toml").read_text(encoding="utf-8"), "package")
+    if build == "dotnet":
+        m = _DOTNET_VERSION_RE.search((ext / "Directory.Build.props").read_text(encoding="utf-8"))
+        return m.group(2) if m else None
     return ""  # go: the version is the tag
 
 
@@ -640,7 +646,7 @@ def project_version_at(ext, ref):
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / ext
         target.mkdir(parents=True)
-        for rel in ("extension.yml", "pom.xml", "package.json", "pyproject.toml", "Cargo.toml"):
+        for rel in ("extension.yml", "pom.xml", "package.json", "pyproject.toml", "Cargo.toml", "Directory.Build.props"):
             content = show(rel)
             if content is not None:
                 (target / rel).write_bytes(content)
@@ -747,6 +753,12 @@ def set_version(ext, version):
                     text = re.sub(r'(\[\[package\]\]\nname = "' + re.escape(crate) + r'"\nversion = ")[^"]*(")',
                                   lambda mm: mm.group(1) + version + mm.group(2), lock.read_text(encoding="utf-8"))
                     lock.write_text(text, encoding="utf-8")
+    elif build == "dotnet":
+        f = ext / "Directory.Build.props"
+        text, n = _DOTNET_VERSION_RE.subn(lambda m: f"{m.group(1)}{version}{m.group(3)}", f.read_text(encoding="utf-8"), count=1)
+        if n != 1:
+            fail(f"{f}: no <Version>", 2)
+        f.write_text(text, encoding="utf-8")
     elif build == "go":
         pass  # nothing to write: the tag is the version
     else:
