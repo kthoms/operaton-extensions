@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_ssh-unknown-parameter" targetNamespace="http://operaton.org/extensions/ssh/test">
+  <bpmn:process id="ssh-unknown-parameter" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="run"/>
+    <bpmn:serviceTask id="run" name="Run command">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="command">true</operaton:inputParameter>
+            <operaton:inputParameter name="onExitFaliure">return</operaton:inputParameter>
+
+          </operaton:inputOutput>
+          <operaton:connectorId>ssh-exec</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="fe" sourceRef="run" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>
