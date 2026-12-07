@@ -9,7 +9,13 @@ Third-party code
 Ported from camunda-platform-scenario
   https://github.com/camunda-community-hub/camunda-platform-scenario
   Copyright the camunda-platform-scenario authors (Martin Schimak, plexiti GmbH)
-  License: Apache-2.0
+  License: Apache-2.0 (the upstream LICENSE at 2.0.0.alpha.2 has no copyright line; the holder line above is the one kept in the ported file headers)
+  Upstream NOTICE at 2.0.0.alpha.2, carried as Apache License 2.0 section 4(d) requires:
+
+    NOTICE file corresponding to the section 4 (d) of the Apache License, Version 2.0.
+    This library was mainly developed by martin.schimak@plexiti.com (http://plexiti.com/).
+    Please read the LICENSE file present in this source distribution.
+
   Files (runner module, adapted to Operaton and reworked): all main classes of this module
     (Scenario, ProcessScenario, act/, defer/, delegate/, run/ and internal/, the latter being the
     original impl/ package)

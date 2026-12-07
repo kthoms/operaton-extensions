@@ -8,8 +8,10 @@ Third-party code
 
 Ported from camunda-process-test-coverage
   https://github.com/camunda-community-hub/camunda-process-test-coverage
-  Copyright (C) 2019 - 2024 Camunda
-  License: Apache-2.0
+  Copyright (C) 2019 - 2024 Camunda (upstream file headers at 3.0.1)
+  Copyright 2020 FlowSquad GmbH (upstream file headers of ElementCoverageParseListener, CompensationEventCoverageHandler and
+    ProcessCoverageConfigurator at 3.0.1)
+  License: Apache-2.0 (upstream LICENSE.md at 3.0.1: "Copyright 2020 Camunda Services GmbH"; no upstream NOTICE)
   Files (translated from Kotlin to Java and adapted to Operaton):
     internal/CoverageExecutionListener.java, internal/CoverageParseListener.java,
     internal/CompensationCoverageHandler.java, model/ProcessModel.java,

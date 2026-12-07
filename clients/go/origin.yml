@@ -1,0 +1,8 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: citilinkru/camunda-client-go
+license: MIT
+track: releases
+ported: v3.5.0
+reviewed: v3.5.0
+archived: false

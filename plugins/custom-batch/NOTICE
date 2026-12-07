@@ -8,7 +8,7 @@ Third-party code
 
 - camunda-community-hub/camunda-platform-7-custom-batch
   https://github.com/camunda-community-hub/camunda-platform-7-custom-batch
-  Apache-2.0
+  Apache-2.0 (no copyright line in the upstream LICENSE at 1.20.2, no upstream NOTICE)
   Ported (adapted to org.operaton and reworked) into custom-batch-plugin:
   CustomBatchBuilder, CustomBatchJobHandler, AbstractCustomBatchJobHandler (from CustomBatchCreateJobsHandler),
   CustomBatchConfiguration, CustomBatchPlugin (from CustomBatchHandlerPlugin), ItemCustomBatchJobHandler

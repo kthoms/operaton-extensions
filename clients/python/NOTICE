@@ -10,7 +10,7 @@ Parts of this package are ported from
 
   camunda-external-task-client-python3
   https://github.com/camunda-community-hub/camunda-external-task-client-python3
-  License: Apache-2.0 (copyright the camunda-community-hub contributors)
+  License: Apache-2.0 (no copyright line in the upstream LICENSE at 983d321f87de80f75f46dfb40b37973ee4731d41, no upstream NOTICE)
 
 namely the design of the variable handling, the external task model, the task result semantics
 (retries derived from the task's retries) and the fetch-and-lock / complete / failure / BPMN error

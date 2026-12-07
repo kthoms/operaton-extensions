@@ -7,7 +7,7 @@ The GraphQL schema files (types, queries, mutations and the variable representat
 graphql-api-plugin/src/main/resources/graphql/*.graphqls) are ported from
 camunda-platform-7-graphql
 https://github.com/camunda-community-hub/camunda-platform-7-graphql
-Apache License 2.0
+Apache License 2.0 (no copyright line in the upstream LICENSE at 0.5.0, no upstream NOTICE at the repository root)
 
 Ported files ("Ported from" line added): the *.graphqls schema files.
 The Java code is written for this repository and copies nothing from that project.

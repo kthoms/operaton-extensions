@@ -1,0 +1,8 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: camunda-community-hub/camunda-platform-7-grpc-external-task
+license: Apache-2.0
+track: commits
+ported: 5577280aa7332f27b6f6a018368ecfc6d3f8dabb
+reviewed: 5577280aa7332f27b6f6a018368ecfc6d3f8dabb
+archived: false

@@ -11,32 +11,37 @@ see docs/conventions/licensing-and-attribution.md.
 
 - camunda-community-hub/email-incident-notification-plugin
   https://github.com/camunda-community-hub/email-incident-notification-plugin
-  Apache-2.0, Copyright 2020 "J-IT" IT-Dienstleistungs GesmbH, Vienna, Austria
+  Apache-2.0, Copyright 2020, 2021 “J-IT“ IT-Dienstleistungs GesmbH, Vienna, Austria (upstream LICENSE at 65fcaeb401ac06dcc2b4b779a19ec02ba1f1f086; source headers: 2020 and 2021); no upstream NOTICE
   Used in: plugins/incident-notifier (IncidentInfo, MessageRenderer, EmailChannel, IncidentDispatcher, IncidentNotifyingHandler, IncidentNotifierPlugin)
 
 - camunda-community-hub/camunda-process-test-coverage
   https://github.com/camunda-community-hub/camunda-process-test-coverage
-  Apache-2.0, Copyright (C) 2019 - 2024 Camunda
+  Apache-2.0, Copyright (C) 2019 - 2024 Camunda and Copyright 2020 FlowSquad GmbH (upstream file headers at 3.0.1); upstream LICENSE.md: Copyright 2020 Camunda Services GmbH; no upstream NOTICE
   Used in: plugins/process-test-coverage (internal/CoverageExecutionListener.java, internal/CoverageParseListener.java, internal/CompensationCoverageHandler.java, model/ProcessModel.java, ProcessTestCoverageExtension.java, ExcludeFromProcessCoverage.java)
 
 - camunda-community-hub/camunda-platform-7-camel
   https://github.com/camunda-community-hub/camunda-platform-7-camel
-  Apache-2.0
+  Apache-2.0, no copyright line in the upstream LICENSE.txt at f50c4d9908f57f48d2dba9c979af1686bcefc9dd, no upstream NOTICE
   Used in: connectors/camel (the operaton-bpm component, endpoint, producers, external task consumer and outcome, retry policy, constants and the send service; see connectors/camel/NOTICE), adapted to Operaton and Camel 4
 
 - camunda-community-hub/camunda-platform-7-mail
   https://github.com/camunda-community-hub/camunda-platform-7-mail
-  Apache-2.0
+  Apache-2.0, no copyright line in the upstream LICENSE at 7.23.0, no upstream NOTICE
   Used in: connectors/mail (connector, request, response and provider classes, Mail and Attachment DTOs; see connectors/mail/NOTICE)
 
 - cibseven/cibseven connect/ai-agent
   https://github.com/cibseven/cibseven/tree/main/connect/ai-agent
+<<<<<<< HEAD
   Apache-2.0, Copyright CIB software GmbH and/or licensed to CIB software GmbH
   Used in: connectors/ai-llm (AgentLoop, LongText), connectors/google-workspace (LongText), connectors/msgraph (LongText), connectors/salesforce (LongText)
+=======
+  Apache-2.0, Copyright CIB software GmbH and/or licensed to CIB software GmbH; upstream root NOTICE at v3.0.0 (carried, Apache-2.0 section 4(d)): "Camunda" / "Copyright 2013-2025 Camunda Services GmbH"; the upstream LICENSE has no copyright line
+  Used in: connectors/ai-llm (AgentLoop, LongText)
+>>>>>>> 84d47926 (feat(backport): record upstream origins of the 15 ported extensions)
 
 - camunda-community-hub/camunda-external-task-client-python3
   https://github.com/camunda-community-hub/camunda-external-task-client-python3
-  Apache-2.0
+  Apache-2.0, no copyright line in the upstream LICENSE at 983d321f87de80f75f46dfb40b37973ee4731d41, no upstream NOTICE
   Used in: clients/python (variables.py, task.py, service.py, client.py, aio.py, _api.py, _protocol.py, _outcome.py), modernised
 
 - citilinkru/camunda-client-go
@@ -46,37 +51,37 @@ see docs/conventions/licensing-and-attribution.md.
 
 - camunda/camunda-external-task-client-js
   https://github.com/camunda/camunda-external-task-client-js
-  Apache-2.0, Copyright 2018-2025 Camunda Services GmbH
+  Apache-2.0, Copyright 2018-2024 Camunda Services GmbH (its NOTICE at v3.1.0)
   Used in: clients/js (src/{client,task-service,variables,file,engine-service,errors,auth}.ts), ported to TypeScript and fetch; see clients/js/NOTICE
 
 - cibseven/cibseven engine-plugins/identity-scim
   https://github.com/cibseven/cibseven/tree/main/engine-plugins/identity-scim
-  Apache-2.0, Copyright CIB software GmbH and/or licensed to CIB software GmbH
+  Apache-2.0, Copyright CIB software GmbH and/or licensed to CIB software GmbH; upstream root NOTICE at v3.0.0 (carried, Apache-2.0 section 4(d)): "Camunda" / "Copyright 2013-2025 Camunda Services GmbH"; the upstream LICENSE has no copyright line
   Used in: plugins/identity-scim (ScimIdentityProviderPlugin, ScimIdentityProviderSession, ScimDirectory, ScimFilters, ScimHttpClient, ScimOAuthTokens, ScimTtlCache, query and factory classes; see plugins/identity-scim/NOTICE)
 
 - camunda-community-hub/camunda-platform-7-custom-batch
   https://github.com/camunda-community-hub/camunda-platform-7-custom-batch
-  Apache-2.0
+  Apache-2.0, no copyright line in the upstream LICENSE at 1.20.2, no upstream NOTICE
   Used in: plugins/custom-batch (CustomBatchBuilder, CustomBatchJobHandler, AbstractCustomBatchJobHandler, CustomBatchConfiguration, CustomBatchPlugin, ItemCustomBatchJobHandler, internal/ConfigurationCodec), adapted to org.operaton and reworked; see plugins/custom-batch/NOTICE
 
 - camunda-community-hub/camunda-platform-7-graphql
   https://github.com/camunda-community-hub/camunda-platform-7-graphql
-  Apache-2.0
+  Apache-2.0, no copyright line in the upstream LICENSE at 0.5.0, no upstream NOTICE at the repository root
   Used in: plugins/graphql-api (GraphQL schema files graphql-api-plugin/src/main/resources/graphql/*.graphqls, ported; the Java code is not copied); see plugins/graphql-api/NOTICE
 
 - camunda-community-hub/camunda-platform-7-mockito
   https://github.com/camunda-community-hub/camunda-platform-7-mockito
-  Apache-2.0
+  Apache-2.0, no copyright line in the upstream LICENSE at 7.24.2, no upstream NOTICE
   Used in: plugins/mockito-helpers (Expressions, DelegateExpressions, ProcessExpressions, QueryMocks, the fluent delegate/listener mocks, the verifications, CallActivityMock, the query mocks, NameForType), adapted to org.operaton and reworked; see plugins/mockito-helpers/NOTICE
 
 - camunda-community-hub/camunda-dmn-xlsx
   https://github.com/camunda-community-hub/camunda-dmn-xlsx
-  Apache-2.0, Copyright Camunda Services GmbH and contributors
+  Apache-2.0, no copyright line in the upstream LICENSE at 0.4.0 or in its source files, no upstream NOTICE
   Used in: plugins/dmn-xlsx (converter/XlsxConverter, converter/TableLayout, converter/FeelEntries, converter/Grid, XlsxDeployer, XlsxDmnPlugin, SidecarSettings, cli/XlsxToDmnCli), reimplemented on Apache POI; see plugins/dmn-xlsx/NOTICE
 
 - camunda-community-hub/camunda-platform-scenario
   https://github.com/camunda-community-hub/camunda-platform-scenario
-  Apache-2.0, Copyright the camunda-platform-scenario authors (Martin Schimak, plexiti GmbH)
+  Apache-2.0, Copyright the camunda-platform-scenario authors (Martin Schimak, plexiti GmbH) as kept in the ported file headers; the upstream LICENSE at 2.0.0.alpha.2 has no copyright line; its NOTICE (carried, Apache-2.0 section 4(d)) reads "This library was mainly developed by martin.schimak@plexiti.com (http://plexiti.com/)."
   Used in: plugins/scenario-testing (Scenario, ProcessScenario, the act/defer/delegate/run API packages and the internal runner, ported from the project's runner module; see plugins/scenario-testing/NOTICE)
 
 - camunda-community-hub/camunda-platform-7-grpc-external-task

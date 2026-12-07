@@ -1,0 +1,9 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: camunda-community-hub/camunda-platform-7-custom-batch
+path: extension
+license: Apache-2.0
+track: releases
+ported: 1.20.2
+reviewed: 1.20.2
+archived: true

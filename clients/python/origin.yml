@@ -1,0 +1,8 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: camunda-community-hub/camunda-external-task-client-python3
+license: Apache-2.0
+track: commits
+ported: 983d321f87de80f75f46dfb40b37973ee4731d41
+reviewed: 983d321f87de80f75f46dfb40b37973ee4731d41
+archived: false

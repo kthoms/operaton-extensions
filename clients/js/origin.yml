@@ -1,0 +1,8 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: camunda/camunda-external-task-client-js
+license: Apache-2.0
+track: releases
+ported: v3.1.0
+reviewed: v3.1.0
+archived: false
