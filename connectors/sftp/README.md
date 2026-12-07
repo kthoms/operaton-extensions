@@ -45,7 +45,29 @@ Spring Boot (auto-configuration, delegate beans, inbound pollers):
 </dependency>
 ```
 
-Shared engine / distribution: put `sftp-connector` with its dependencies (`sshd-sftp`, `sshd-core`, `sshd-common`, `bcprov-jdk18on`, `bcpkix-jdk18on`) into the engine's `lib/` and register `io.github.kthoms.operaton.connector.sftp.SftpConnectorPlugin` in `bpm-platform.xml` (properties `servers`, `defaultServer`).
+Shared engine / distribution: put `sftp-connector` with its dependencies (`sshd-sftp`, `sshd-core`, `sshd-common`, `bcprov-jdk18on`, `bcpkix-jdk18on`) into the engine's `lib/`. The plugin's `servers` are objects, and the engine's `bpm-platform.xml` converts plugin properties only to text, `int`, `long`, `float` and `boolean`, so they cannot be set there: add a small subclass of `SftpConnectorPlugin` whose constructor calls `setServers` (with secrets from environment variables, for example), and name that class in `bpm-platform.xml`; `defaultServer` can stay a plugin property there.
+
+```java
+public class PartnerSftpPlugin extends SftpConnectorPlugin {
+  public PartnerSftpPlugin() {
+    SftpServerConfig partner = new SftpServerConfig();
+    partner.setHost("sftp.partner.example");
+    partner.setUsername("orders");
+    partner.setPassword(System.getenv("PARTNER_SFTP_PASSWORD"));
+    partner.setHostKeyFingerprint("SHA256:...");
+    setServers(Map.of("partner", partner));
+  }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.PartnerSftpPlugin</class>
+  <properties>
+    <property name="defaultServer">partner</property>
+  </properties>
+</plugin>
+```
 
 ## Usage
 
@@ -126,9 +148,9 @@ poller.start();   // poller.close() on shutdown
 | `host`, `port` | `22` | Server |
 | `username` | | Required |
 | `password` | | Password authentication |
-| `private-key` | | Key as PEM text or path of a key file (OpenSSH, PKCS#8, ed25519, RSA, ECDSA); combinable with `password` (key first) |
+| `private-key` | | Key as PEM text (a `-----BEGIN` block) or path of a key file, optionally prefixed `file:` (OpenSSH, PKCS#8, ed25519, RSA, ECDSA; PuTTY `.ppk` is not supported); combinable with `password` (key first). A value that is neither PEM nor a readable file stops the startup without being echoed |
 | `private-key-passphrase` | | For an encrypted key |
-| `known-hosts` | | OpenSSH `known_hosts` file (plain or hashed). A changed key is always refused; an unknown host is refused while strict |
+| `known-hosts` | | OpenSSH `known_hosts` file (plain or hashed). A changed key is always refused; an unknown host is refused while strict. With `strict-host-key-checking=false` an unknown host's key is accepted and appended to this file (Apache MINA's `KnownHostsServerKeyVerifier` does that), so the file must be writable by the engine's user for the entry to be kept |
 | `host-key-fingerprint` | | Pinned key: `SHA256:<base64>` (`ssh-keygen -lf`) or legacy `MD5:aa:bb:...`. Mutually exclusive with `known-hosts`; a different key is always refused |
 | `strict-host-key-checking` | `true` | `false` accepts unknown host keys (still refuses a changed key in `known-hosts` and a fingerprint mismatch). Without `known-hosts` and `host-key-fingerprint` the server is refused at startup unless this is `false` (tests only) |
 | `connect-timeout` | `PT10S` | TCP and SSH transport |
@@ -137,7 +159,7 @@ poller.start();   // poller.close() on shutdown
 | `max-download-bytes` | `10485760` | Largest file `sftp-get` and the poller load; between 1 and 2147483631 (`Integer.MAX_VALUE - 16`, downloads are held in memory) |
 | `max-list-entries` | `10000` | Cap of one listing |
 
-Spring only: `default-server`, `enabled` (default `true`). Plugin: `defaultServer`. All settings are validated at startup and the engine or application refuses to start on invalid values. The host key is verified before any credential is sent; the user's `~/.ssh` is never read; secrets are never logged and never in exception messages or `toString()`.
+Spring only: `default-server`, `enabled` (default `true`). Plugin: `defaultServer`. All settings are validated at startup and the engine or application refuses to start on invalid values. The settings, secrets included, are read once, through the getters, when the engine or application starts (or when the server is registered), so changing a configuration object afterwards has no effect, and a subclass of `SftpServerConfig` may override `getPassword()` or `getPrivateKey()` (a vault lookup, say) but the value is not looked up again: to rotate a secret restart the engine or application, or register the server again, and `SftpServer.config()` returns a copy without `password`, `private-key` and `private-key-passphrase`. The host key is verified before any credential is sent. Nothing of the operating-system user's SSH setup is used: `~/.ssh/config` (`HostName`, `Port`, `User`, `IdentityFile`, `ProxyJump`), the default keys in `~/.ssh` and an SSH agent are ignored, only the configured host, port, user and credentials count; secrets are never logged and never in exception messages or `toString()`.
 
 ### Inbound poller (`operaton.extensions.connector.sftp.inbound.<name>.*`, or `SftpInboundSettings`)
 
@@ -183,11 +205,11 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ./mvnw -B -pl connectors/sftp/sftp-connector -am verify -Doperaton.version=<x.y.z>   # one Operaton version
 ```
 
-Docker is required for the tests: a real OpenSSH server (`atmoz/sftp:alpine`) via Testcontainers, no mocks. On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The tests generate ed25519 keys (plain and passphrase-protected) with the server's own `ssh-keygen` and read its real host key and fingerprint.
+Docker is required for the tests: a real OpenSSH server (`atmoz/sftp:alpine`) via Testcontainers, no mocks. On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The tests generate ed25519 keys (plain and passphrase-protected) with the server's own `ssh-keygen` and read its real host key and fingerprint. `SftpUserSshConfigTest` points MINA's home folder at a temporary `~/.ssh/config` and runs in its own surefire execution, because MINA reads that path once per JVM.
 
 Design decisions and guesses:
 
-- **Library: Apache MINA SSHD (`sshd-sftp` 2.20) rather than mwiede/jsch.** Both are maintained and run on Java 17+. MINA is an Apache-2.0 project with active releases, has a typed SFTP client API (stat, readDir, streams, the `posix-rename` extension), pluggable `ServerKeyVerifier`s (known_hosts, pinned keys) and does not read the user's `~/.ssh` unless asked, which suited the "host key verification on, secrets only from configuration" requirement; jsch's configuration is global-string based. Licenses: MINA SSHD Apache-2.0, Bouncy Castle MIT.
+- **Library: Apache MINA SSHD (`sshd-sftp` 2.20) rather than mwiede/jsch.** Both are maintained and run on Java 17+. MINA is an Apache-2.0 project with active releases, has a typed SFTP client API (stat, readDir, streams, the `posix-rename` extension), pluggable `ServerKeyVerifier`s (known_hosts, pinned keys) and pluggable host configuration and identity sources; its client default reads `~/.ssh/config` and the identity files it names on every connect, so the connector replaces that resolver with an empty one and sets no key provider or agent besides the configured key. That suited the "host key verification on, secrets only from configuration" requirement; jsch's configuration is global-string based. Licenses: MINA SSHD Apache-2.0, Bouncy Castle MIT.
 - **Bouncy Castle is a dependency** because MINA 2.x only supports ed25519 (OpenSSH's default host and user key) and encrypted OpenSSH private keys through it; without it an ed25519-only server cannot be reached. MINA registers the provider with the JVM when it finds it.
 - A connection is opened per call (no pooling): simple, thread-safe, and a stale connection can never fail a job; the cost is one handshake per call.
 - Symbolic links are listed as `symlink` and never followed; `sftp-delete` removes the link itself.

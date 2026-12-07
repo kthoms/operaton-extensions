@@ -26,6 +26,10 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
  * configuration.getProcessEnginePlugins().add(plugin);
  * }</pre>
  *
+ * <p>In a shared engine, {@code bpm-platform.xml} can set only text, number and boolean plugin
+ * properties, so the servers cannot be given there: register a subclass whose constructor calls
+ * {@link #setServers(Map)} by its class name instead.
+ *
  * <p>Thread-safe once the engine is built. Call {@link #close()} after closing the engine to stop
  * the SSH clients.
  */
