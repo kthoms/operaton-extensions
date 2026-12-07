@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 import urllib.error
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -373,16 +374,25 @@ class NewCommitsTest(unittest.TestCase):
         self.assertEqual([c.sha for c in commits], [shas[0], shas[3], shas[6]])  # compare order kept
 
     def test_old_dated_merge_commit_is_counted(self):
+        # reachability, not dates: the old-dated merge is only on page 2 of the path history
         compare = fx("compare_ahead.json")
         merge = compare["commits"][2]
         merge["commit"]["committer"]["date"] = "2019-01-01T00:00:00Z"
         merge["commit"]["message"] = "Merge pull request #7 from a/b\n\nbody"
-        gh = FakeGitHub({route(COMPARE, per_page=100): compare})
-        commits = new_commits(gh, origin(), LATEST)
-        self.assertIn(("Merge pull request #7 from a/b", "2019-01-01T00:00:00Z"),
-                      [(c.title, c.date) for c in commits])
-        for _, params in gh.calls:
-            self.assertNotIn("since", params)
+        shas = [c["sha"] for c in compare["commits"]]
+        history_url = f"{API}/repos/o/r/commits?sha={LATEST_SHA}&path=sub%2Fdir&per_page=100"
+        opener = FakeOpener({
+            f"{API}/{COMPARE}?per_page=100": ok(compare),
+            history_url: ok([{"sha": shas[5]}], Link=f'<{history_url}&page=2>; rel="next"'),
+            f"{history_url}&page=2": ok([{"sha": "d" * 40}, {"sha": merge["sha"]}]),
+        })
+        gh = GitHub("token", opener=opener)
+        commits = new_commits(gh, origin(path="sub/dir"), LATEST)
+        self.assertEqual([c.sha for c in commits], [merge["sha"], shas[5]])
+        self.assertEqual(commits[0].date, "2019-01-01T00:00:00Z")
+        self.assertEqual(commits[0].title, "Merge pull request #7 from a/b")
+        self.assertEqual(gh.requests, 3)
+        self.assertFalse(any("since" in url for url in opener.urls))
 
     def test_release_without_changes_under_path_opens_nothing(self):
         gh = FakeGitHub({route(COMPARE, per_page=100): fx("compare_ahead.json"),
@@ -416,8 +426,19 @@ class NewCommitsTest(unittest.TestCase):
         compare = fx("compare_ahead.json")
         page_one = dict(compare, commits=compare["commits"][:5])
         page_two = dict(compare, commits=compare["commits"][5:])
-        gh = FakeGitHub({route(COMPARE, per_page=100): Pages([page_one, page_two])})
+        url = f"{API}/{COMPARE}?per_page=100"
+        opener = FakeOpener({url: ok(page_one, Link=f'<{url}&page=2>; rel="next"'),
+                             f"{url}&page=2": ok(page_two)})
+        gh = GitHub("token", opener=opener)
         self.assertEqual(len(new_commits(gh, origin(), LATEST)), 8)
+        self.assertEqual(gh.requests, 2)
+
+    def test_compare_truncation_fails(self):
+        compare = fx("compare_ahead.json")
+        short = dict(compare, commits=compare["commits"][:5])  # total_commits says 8, no next link
+        gh = FakeGitHub({route(COMPARE, per_page=100): short})
+        with self.assertRaisesRegex(GitHubError, r"plugins/x: compare read 5 of 8 commits \(truncated\).*compare/v3.0.1"):
+            new_commits(gh, origin(), LATEST)
 
 
 class ReleasesBetweenTest(unittest.TestCase):
@@ -485,6 +506,16 @@ class LicenseTest(unittest.TestCase):
         self.assertTrue(license_changed(origin(license="Apache-2.0"), missing))
         self.assertFalse(license_changed(origin(license="NOASSERTION"), missing))
 
+    def test_null_license_and_null_spdx_read_as_noassertion(self):
+        root = [blob("LICENSE", "a" * 40)]
+        for body in ({"license": None}, {"license": {"key": "other", "spdx_id": None}}):
+            state = self.state(license_routes(body, root, root, [], []))
+            self.assertEqual(state.spdx, "NOASSERTION")
+            self.assertFalse(license_changed(origin(license="NOASSERTION"), state))
+            self.assertTrue(license_changed(origin(license="Apache-2.0"), state))
+        with self.assertRaisesRegex(GitHubError, "'license' missing"):
+            self.state(license_routes({}, root, root, [], []))
+
     def test_spdx_difference_is_a_change(self):
         root = [blob("LICENSE", "a" * 40)]
         state = self.state(license_routes(fx("license_apache.json"), root, root, [], []), license="MIT")
@@ -521,15 +552,16 @@ class LicenseTest(unittest.TestCase):
         with self.assertRaises(GitHubError):
             self.state(license_routes(fx("license_apache.json"), root, root, boom, boom))
 
-    def test_commits_track_reads_contents_at_head_sha(self):
+    def test_commits_track_reads_license_and_contents_at_head_sha(self):
         root = [blob("LICENSE", "a" * 40)]
         routes = license_routes(fx("license_apache.json"), root, root, [], [], ref_after=LATEST_SHA)
-        routes[route("repos/o/r/license", ref="main")] = routes.pop(route("repos/o/r/license", ref="v3.1.0"))
+        routes[route("repos/o/r/license", ref=LATEST_SHA)] = routes.pop(route("repos/o/r/license", ref="v3.1.0"))
         gh = FakeGitHub(routes)
         latest = Ref("main", LATEST_SHA, "2026-01-01T00:00:00Z")
         state = license_state(gh, origin(track="commits", path="sub/dir", reviewed="v3.0.1"), latest)
         self.assertEqual(state.changed_files, [])
         self.assertLessEqual(len(gh.calls), 5)  # one license call plus at most four contents calls
+        self.assertEqual({call[1]["ref"] for call in gh.calls} - {"v3.0.1"}, {LATEST_SHA})  # same ref for SPDX and blobs
 
 
 # --------------------------------------------------------------------------------------------
@@ -579,6 +611,25 @@ class TransportTest(unittest.TestCase):
             self.assertEqual(str(caught.exception), f"HTTP {status} for GET /repos/o/r/releases")
             with self.assertRaises(GitHubError):
                 new_commits(gh, origin(), LATEST)  # an error is never reported as "no new commits"
+
+    def test_redirect_to_foreign_host_refused(self):
+        handler = backport_check._SameHostRedirects("api.github.com", 443)
+        request = urllib.request.Request(f"{API}/repos/o/r", headers={"Authorization": "Bearer t"})
+        for target in ("https://evil.example/x", "http://api.github.com/x", "https://api.github.com:8443/x"):
+            with self.assertRaisesRegex(GitHubError, "refusing redirect"):
+                handler.redirect_request(request, None, 302, "Found", {}, target)
+        redirected = handler.redirect_request(request, None, 301, "Moved", {}, f"{API}/repositories/1")
+        self.assertEqual(redirected.full_url, f"{API}/repositories/1")
+
+    def test_default_opener_refuses_foreign_redirect(self):
+        gh = GitHub("token")
+        handlers = [h for h in gh._opener.__self__.handlers if isinstance(h, backport_check._SameHostRedirects)]
+        self.assertEqual(len(handlers), 1)
+
+    def test_link_with_foreign_port_refused(self):
+        opener = FakeOpener({f"{API}/repos/o/r/things": ok([1], Link=f'<{API}:8443/repos/o/r/things?page=2>; rel="next"')})
+        with self.assertRaisesRegex(GitHubError, "foreign host"):
+            GitHub("token", opener=opener).get_all("repos/o/r/things")
 
     def test_network_error_is_a_failure(self):
         def broken(request, timeout=None):

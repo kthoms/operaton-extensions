@@ -183,6 +183,24 @@ class RepoState:
     default_branch: str
 
 
+def _same_origin(url: str, host: str | None, port: int | None) -> bool:
+    parts = urllib.parse.urlsplit(url)
+    return parts.scheme == "https" and parts.hostname == host and parts.port in (None, port)
+
+
+class _SameHostRedirects(urllib.request.HTTPRedirectHandler):
+    """Follows a redirect only to the API host (so the Authorization header never leaves it)."""
+
+    def __init__(self, host: str | None, port: int | None):
+        self._host, self._port = host, port
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _same_origin(newurl, self._host, self._port):
+            raise GitHubError(f"refusing redirect (HTTP {code}) to a foreign host after "
+                              f"{req.get_method()} {urllib.parse.urlsplit(req.full_url).path}", status=code)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 class GitHub:
     """Minimal GitHub REST client over an injectable ``opener`` (``urllib.request.urlopen``).
 
@@ -192,11 +210,14 @@ class GitHub:
     """
 
     def __init__(self, token: str, dry_run: bool = False, base: str = "https://api.github.com",
-                 opener=urllib.request.urlopen):
+                 opener=None):
         self._token = token
         self.dry_run = dry_run
         self._base = base.rstrip("/")
-        self._host = urllib.parse.urlsplit(self._base).hostname
+        parts = urllib.parse.urlsplit(self._base)
+        self._host, self._port = parts.hostname, parts.port or 443
+        if opener is None:
+            opener = urllib.request.build_opener(_SameHostRedirects(self._host, self._port)).open
         self._opener = opener
         self.requests = 0
 
@@ -224,7 +245,10 @@ class GitHub:
                 status, response_headers, raw = response.status, response.headers, response.read()
         except urllib.error.HTTPError as error:
             error.close()
-            self._check_rate_limit(error.headers, label)
+            try:
+                self._check_rate_limit(error.headers, label)
+            except GitHubError as limit:
+                raise limit from None
             raise GitHubError(f"HTTP {error.code} for {label}", status=error.code) from None
         except (urllib.error.URLError, OSError) as error:
             raise GitHubError(f"network error ({type(error).__name__}) for {label}") from None
@@ -272,7 +296,7 @@ class GitHub:
         if not match:
             return None
         target = urllib.parse.urlsplit(match.group(1))
-        if target.scheme != "https" or target.hostname != self._host:
+        if not _same_origin(match.group(1), self._host, self._port):
             raise GitHubError(f"refusing Link next to a foreign host after GET "
                               f"{urllib.parse.urlsplit(current).path}")
         return match.group(1)
@@ -393,6 +417,10 @@ def new_commits(gh, origin: Origin, latest: Ref) -> list[Commit]:
         raise GitHubError(f"{origin.ext}: reviewed '{origin.reviewed}' is not an ancestor of "
                           f"{latest.name} in {origin.repo} (compare status '{status}')")
     commits = [_commit(raw, where) for page in pages for raw in _field(page, "commits", where=where)]
+    total = _field(pages[0], "total_commits", where=where)
+    if len(commits) != total:
+        raise GitHubError(f"{origin.ext}: compare read {len(commits)} of {total} commits "
+                          f"(truncated) for /{where}")
     if origin.path is None or not commits:
         return commits
     history = gh.get_all(f"repos/{origin.repo}/commits",
@@ -438,7 +466,11 @@ def license_state(gh, origin: Origin, latest: Ref) -> LicenseState:
     at = _at(origin, latest)
     where = f"repos/{origin.repo}/license"
     try:
-        spdx = _field(gh.get(where, {"ref": latest.name}), "license", "spdx_id", where=where)
+        body = gh.get(where, {"ref": at})
+        if not isinstance(body, dict) or "license" not in body:
+            raise GitHubError(f"unexpected response from {where}: 'license' missing")
+        license_obj = body["license"]
+        spdx = NOASSERTION if license_obj is None else license_obj.get("spdx_id") or NOASSERTION
     except GitHubError as error:
         if error.status != 404:
             raise
