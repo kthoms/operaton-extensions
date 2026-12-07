@@ -596,3 +596,154 @@ async fn engine_errors_carry_status_type_and_message() {
         other => panic!("unexpected {other:?}"),
     }
 }
+
+/// Every path built from an engine-supplied id is percent-encoded as one segment: the same id
+/// for the task, its process instance and its execution, through every service action.
+#[tokio::test]
+async fn ids_are_escaped_as_one_path_segment_in_every_request() {
+    let cases = [
+        ("a/b", "a%2Fb"),
+        ("a?b", "a%3Fb"),
+        ("a#b", "a%23b"),
+        ("a b%c", "a%20b%25c"),
+        ("plain-id_1.x~", "plain-id_1.x~"),
+    ];
+    for (id, escaped) in cases {
+        let mut task = task_json(id, "t", Value::Null);
+        task["processInstanceId"] = json!(id);
+        task["executionId"] = json!(id);
+        let server = engine_with(vec![task]).await;
+        Mock::given(wiremock::matchers::any())
+            .respond_with(ResponseTemplate::new(204))
+            .mount(&server)
+            .await;
+        let client = Client::new(config(&server).build().unwrap()).unwrap();
+        client
+            .subscribe(
+                "t",
+                |_t: ExternalTask, s: TaskService| async move {
+                    let run = async {
+                        s.extend_lock(Duration::from_secs(1)).await?;
+                        s.set_variables(Variables::new()).await?;
+                        s.set_local_variables(Variables::new()).await?;
+                        s.handle_bpmn_error("E", None, Variables::new()).await?;
+                        s.handle_failure("m", None, 1, Duration::from_secs(1))
+                            .await?;
+                        s.unlock().await?;
+                        s.complete(Variables::new()).await
+                    };
+                    run.await.map_err(|e| TaskError::failure(e.to_string()))?;
+                    Ok(Completion::new())
+                },
+                SubscriptionOptions::new(),
+            )
+            .unwrap();
+        client.start().await.unwrap();
+        // The last request of the handler; the handler's own Completion adds a second complete.
+        body_of(&server, "/complete").await;
+        client.stop().await.unwrap();
+        let sent: Vec<String> = server
+            .received_requests()
+            .await
+            .unwrap_or_default()
+            .iter()
+            .map(|r| r.url.path().to_string())
+            .filter(|p| !p.ends_with("fetchAndLock"))
+            .collect();
+        for expected in [
+            format!("/external-task/{escaped}/extendLock"),
+            format!("/process-instance/{escaped}/variables"),
+            format!("/execution/{escaped}/localVariables"),
+            format!("/external-task/{escaped}/bpmnError"),
+            format!("/external-task/{escaped}/failure"),
+            format!("/external-task/{escaped}/unlock"),
+            format!("/external-task/{escaped}/complete"),
+        ] {
+            assert!(
+                sent.contains(&expected),
+                "id {id:?}: expected {expected}, sent {sent:?}"
+            );
+        }
+        assert_eq!(sent.len(), 7, "id {id:?}: unexpected requests {sent:?}");
+    }
+}
+
+/// The undecodable-task report goes through the same encoding.
+#[tokio::test]
+async fn an_undecodable_task_with_a_hostile_id_is_failed_at_the_escaped_path() {
+    let mut broken = task_json("a/b?c#d", "t", Value::Null);
+    broken["variables"] = json!({"x": {"value": "no", "type": "Integer"}});
+    let server = engine_with(vec![broken]).await;
+    Mock::given(wiremock::matchers::any())
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&server)
+        .await;
+    let client = Client::new(config(&server).build().unwrap()).unwrap();
+    client
+        .subscribe(
+            "t",
+            |_t: ExternalTask, _s: TaskService| async { Ok(Completion::new()) },
+            SubscriptionOptions::new(),
+        )
+        .unwrap();
+    client.start().await.unwrap();
+    body_of(&server, "/failure").await;
+    client.stop().await.unwrap();
+    let paths: Vec<String> = requests_to(&server, "/failure")
+        .await
+        .iter()
+        .map(|r| r.url.path().to_string())
+        .collect();
+    assert_eq!(paths, ["/external-task/a%2Fb%3Fc%23d/failure"]);
+}
+
+/// `.` and `..` cannot be sent as a segment, so every action fails loudly without a request.
+#[tokio::test]
+async fn dot_segment_ids_are_refused_without_a_request() {
+    for id in [".", ".."] {
+        let mut task = task_json(id, "t", Value::Null);
+        task["processInstanceId"] = json!(id);
+        task["executionId"] = json!(id);
+        let server = engine_with(vec![task]).await;
+        let client = Client::new(config(&server).build().unwrap()).unwrap();
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let tx = std::sync::Mutex::new(Some(tx));
+        client
+            .subscribe(
+                "t",
+                move |_t: ExternalTask, s: TaskService| {
+                    let tx = tx.lock().unwrap().take();
+                    async move {
+                        let results = vec![
+                            s.complete(Variables::new()).await,
+                            s.handle_failure("m", None, 1, Duration::from_secs(1)).await,
+                            s.handle_bpmn_error("E", None, Variables::new()).await,
+                            s.extend_lock(Duration::from_secs(1)).await,
+                            s.unlock().await,
+                            s.set_variables(Variables::new()).await,
+                            s.set_local_variables(Variables::new()).await,
+                        ];
+                        if let Some(tx) = tx {
+                            tx.send(results).ok();
+                        }
+                        Ok(Completion::new())
+                    }
+                },
+                SubscriptionOptions::new(),
+            )
+            .unwrap();
+        client.start().await.unwrap();
+        let results = tokio::time::timeout(Duration::from_secs(10), rx)
+            .await
+            .expect("handler ran within 10 s")
+            .unwrap();
+        client.stop().await.unwrap();
+        assert_eq!(results.len(), 7);
+        for result in results {
+            assert!(
+                matches!(result, Err(operaton_external_task_client::Error::State(_))),
+                "id {id:?}: {result:?}"
+            );
+        }
+    }
+}

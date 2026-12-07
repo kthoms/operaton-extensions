@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 
-use crate::api::Api;
+use crate::api::{segment, task_path, Api};
 use crate::error::Result;
 use crate::subscription::millis;
 use crate::task::ExternalTask;
@@ -77,8 +77,8 @@ impl TaskService {
         self.inner.settled.load(Ordering::SeqCst)
     }
 
-    fn path(&self, action: &str) -> String {
-        format!("/external-task/{}/{}", self.inner.task_id, action)
+    fn path(&self, action: &str) -> Result<String> {
+        task_path(&self.inner.task_id, action)
     }
 
     /// Completes the task, setting process variables.
@@ -99,7 +99,7 @@ impl TaskService {
         });
         self.inner
             .api
-            .post(&self.path("complete"), Some(&body))
+            .post(&self.path("complete")?, Some(&body))
             .await?;
         self.inner.settled.store(true, Ordering::SeqCst);
         Ok(())
@@ -123,7 +123,7 @@ impl TaskService {
         });
         self.inner
             .api
-            .post(&self.path("failure"), Some(&body))
+            .post(&self.path("failure")?, Some(&body))
             .await?;
         self.inner.settled.store(true, Ordering::SeqCst);
         Ok(())
@@ -145,7 +145,7 @@ impl TaskService {
         });
         self.inner
             .api
-            .post(&self.path("bpmnError"), Some(&body))
+            .post(&self.path("bpmnError")?, Some(&body))
             .await?;
         self.inner.settled.store(true, Ordering::SeqCst);
         Ok(())
@@ -159,14 +159,14 @@ impl TaskService {
         });
         self.inner
             .api
-            .post(&self.path("extendLock"), Some(&body))
+            .post(&self.path("extendLock")?, Some(&body))
             .await?;
         Ok(())
     }
 
     /// Releases the lock so that any worker can fetch the task again.
     pub async fn unlock(&self) -> Result<()> {
-        self.inner.api.post(&self.path("unlock"), None).await?;
+        self.inner.api.post(&self.path("unlock")?, None).await?;
         self.inner.settled.store(true, Ordering::SeqCst);
         Ok(())
     }
@@ -179,7 +179,7 @@ impl TaskService {
             .post(
                 &format!(
                     "/process-instance/{}/variables",
-                    self.inner.process_instance_id
+                    segment(&self.inner.process_instance_id)?
                 ),
                 Some(&body),
             )
@@ -193,7 +193,10 @@ impl TaskService {
         self.inner
             .api
             .post(
-                &format!("/execution/{}/localVariables", self.inner.execution_id),
+                &format!(
+                    "/execution/{}/localVariables",
+                    segment(&self.inner.execution_id)?
+                ),
                 Some(&body),
             )
             .await?;
