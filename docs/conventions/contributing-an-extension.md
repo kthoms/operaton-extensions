@@ -8,7 +8,7 @@
 3. **Create it:**
    ```bash
    tools/new-extension.sh <plugin|connector> <name>
-   tools/new-extension.sh client <language>      # js | python | go | rust
+   tools/new-extension.sh client <language>      # js | python | go | rust | dotnet
    ```
    This creates `<kinds>/<name>/` (or `clients/<language>/`) from `tools/extension-template/` ([module-structure.md](module-structure.md)).
 4. **Fill the manifest** `extension.yml` ([schema](repository-design.md#the-manifest-extensionyml)):

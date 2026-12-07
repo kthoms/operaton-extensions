@@ -7,12 +7,12 @@
 # Usage: release-info.sh <command> [args]
 #
 #   version <ext>                       version held by the extension's build file
-#                                       (pom.xml, package.json, pyproject.toml, Cargo.toml; empty for go)
+#                                       (pom.xml, package.json, pyproject.toml, Cargo.toml, Directory.Build.props; empty for go)
 #   release-version <version>           drop the development suffix: 1.3.0-SNAPSHOT -> 1.3.0, 1.3.0.dev0 -> 1.3.0
 #   next-patch <version>                1.3.0 -> 1.3.1
 #   next-minor <version>                1.3.2 -> 1.4.0
 #   dev-version <ext> <version>         development form for the extension's build:
-#                                       maven/npm/cargo 1.4.0-SNAPSHOT, python 1.4.0.dev0, go (none)
+#                                       maven/npm/cargo/dotnet 1.4.0-SNAPSHOT, python 1.4.0.dev0, go (none)
 #   tag <ext> <version>                 connectors/kafka/v1.3.0
 #   line <ext> [<ref>]                  the patch line (major.minor) of <ext> at <ref> (default HEAD):
 #                                       that of the version in its build file; Go: that of its
@@ -50,7 +50,7 @@ set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 
 GO_INITIAL_VERSION="${GO_INITIAL_VERSION:-0.1.0}"
-VERSION_FILES_RE='(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock)$'
+VERSION_FILES_RE='(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock|Directory\.Build\.props)$'
 
 release_version() {
   local v="$1"
@@ -77,7 +77,7 @@ dev_version() {
   v="$(release_version "$2")"
   build="$(manifest_get "$ext" buildSystem)" || die "$ext: extension.yml has no 'buildSystem'"
   case "$build" in
-    maven | npm | cargo) echo "$v-SNAPSHOT" ;;
+    maven | npm | cargo | dotnet) echo "$v-SNAPSHOT" ;;
     python) echo "$v.dev0" ;;
     go) echo "" ;;
     *) die "$ext: unknown build '$build'" ;;
@@ -191,7 +191,7 @@ extensions_to_release() {
 # release). A release whose update of `release` failed or has not run leaves the extension as it
 # was before (for example carried from main at the pre-release version), and a patch "of <tag>"
 # built from that state would release other code than the tag's line. The check:
-#   maven, npm, cargo, python: the build file holds the next patch development version of <tag>
+#   maven, npm, cargo, dotnet, python: the build file holds the next patch development version of <tag>
 #     (connectors/s3/v0.1.0 -> 0.1.1-SNAPSHOT, python 0.1.1.dev0);
 #   go (no version file): its CHANGELOG.md is the one of <tag> (sync takes the folder from the
 #     tag, bump takes the changelog from it, and every release commit adds a section to it).

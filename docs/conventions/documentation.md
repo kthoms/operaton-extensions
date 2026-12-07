@@ -39,7 +39,7 @@ the extension's Markdown files (`CHANGELOG.md` excluded) by itself. A Maven exte
 needs at least one `<dependency>` block of its own, or the release fails:
 
 For clients, give the registry install command instead (`npm install`, `pip install`,
-`go get`, `cargo add`).
+`go get`, `cargo add`, `dotnet add package`).
 
 Variants for Java extensions:
 
