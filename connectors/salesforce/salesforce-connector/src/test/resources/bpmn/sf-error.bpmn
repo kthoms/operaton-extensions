@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sf-error" targetNamespace="http://operaton.org/extensions/salesforce/test">
+  <bpmn:process id="sf-error" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="updateLead" name="Update lead">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">update</operaton:inputParameter>
+            <operaton:inputParameter name="sObject">Lead</operaton:inputParameter>
+            <operaton:inputParameter name="recordId">${leadId}</operaton:inputParameter>
+            <operaton:inputParameter name="record">{"Status":"Working - Contacted"}</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">${codes}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>salesforce</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="updateLead"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="updateLead" targetRef="end"/>
+    <bpmn:boundaryEvent id="notFound" attachedToRef="updateLead">
+      <bpmn:errorEventDefinition errorRef="Error_nf"/>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="invalid" attachedToRef="updateLead">
+      <bpmn:errorEventDefinition errorRef="Error_validation"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="endNotFound"/>
+    <bpmn:endEvent id="endInvalid"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="notFound" targetRef="endNotFound"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="invalid" targetRef="endInvalid"/>
+  </bpmn:process>
+  <bpmn:error id="Error_nf" name="not found" errorCode="NOT_FOUND"/>
+  <bpmn:error id="Error_validation" name="validation" errorCode="FIELD_CUSTOM_VALIDATION_EXCEPTION"/>
+</bpmn:definitions>

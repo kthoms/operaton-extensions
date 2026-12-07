@@ -1,0 +1,13 @@
+Operaton Salesforce connector
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+This extension contains code ported from CIB seven connect/ai-agent
+https://github.com/cibseven/cibseven/tree/main/connect/ai-agent
+Apache License 2.0, Copyright CIB software GmbH and/or licensed to CIB software GmbH
+
+Ported files (original header kept, "Ported from" line added):
+- salesforce-connector/src/main/java/io/github/kthoms/operaton/connector/salesforce/delegate/LongText.java
+  (from AgentResponseImpl via connectors/ai-llm internal/LongText.java: texts over the string-variable-limit
+  stored as JSON object values)
