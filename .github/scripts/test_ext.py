@@ -308,6 +308,38 @@ class BuildInputsTest(unittest.TestCase):
                 self.assertTrue(all(ext.MINOR_RE.match(m) for m in data["compatibility"]))
 
 
+class DotnetVersionTest(unittest.TestCase):
+    """The dotnet build keeps its version in Directory.Build.props <Version>; set-version rewrites
+    exactly that element and project_version reads it back (the release version and the next
+    development version both go through it)."""
+
+    PROPS = "<Project>\n  <PropertyGroup>\n    <Version>0.1.0-SNAPSHOT</Version>\n    <Other>0.1.0-SNAPSHOT</Other>\n  </PropertyGroup>\n</Project>\n"
+
+    def make(self, props):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        dest = tmp / "clients" / "dotnet"
+        dest.mkdir(parents=True)
+        shutil.copy(ROOT / "clients" / "dotnet" / "extension.yml", dest / "extension.yml")
+        (dest / "Directory.Build.props").write_text(props, encoding="utf-8")
+        return dest
+
+    def test_set_version_rewrites_only_the_version_element(self):
+        dest = self.make(self.PROPS)
+        self.assertEqual(ext.project_version(dest), "0.1.0-SNAPSHOT")
+        ext.set_version(dest, "0.1.0")
+        text = (dest / "Directory.Build.props").read_text(encoding="utf-8")
+        self.assertIn("<Version>0.1.0</Version>", text)
+        self.assertIn("<Other>0.1.0-SNAPSHOT</Other>", text)
+        self.assertEqual(ext.project_version(dest), "0.1.0")
+
+    def test_missing_version_element_fails_loudly(self):
+        dest = self.make("<Project/>\n")
+        self.assertIsNone(ext.project_version(dest))
+        with self.assertRaises(SystemExit):
+            ext.set_version(dest, "0.1.0")
+
+
 class MvnRetryTest(unittest.TestCase):
     """mvn-retry.sh retries a failed download of the Maven distribution (the wrapper's own fetch),
     and its mirror attempts point the wrapper at the mirror too."""

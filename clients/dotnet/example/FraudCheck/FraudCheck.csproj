@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Kthoms.Operaton.ExternalTaskClient.Examples.FraudCheck</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- in your own project: <PackageReference Include="Kthoms.Operaton.ExternalTaskClient" Version="..." /> -->
+    <ProjectReference Include="../../src/Kthoms.Operaton.ExternalTaskClient/Kthoms.Operaton.ExternalTaskClient.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="8.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="fraud-check.bpmn" LogicalName="fraud-check.bpmn" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,20 @@
+id: dotnet
+kind: client-sdk
+title: "C# External Task Client"
+shortDescription: "External task client for Operaton in C# (.NET 8, NuGet Kthoms.Operaton.ExternalTaskClient) with long polling, typed variables, filters, retries, BPMN errors, back-off and graceful shutdown."
+icon: "📦"
+buildSystem: dotnet
+compatibility: [2.0, 2.1, 2.2]
+since: 2.0
+status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: ".NET", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: nuget, name: Kthoms.Operaton.ExternalTaskClient }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/clients/dotnet/README.md"

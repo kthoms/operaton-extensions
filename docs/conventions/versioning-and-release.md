@@ -6,7 +6,7 @@ covers what contributors need to know.
 ## Versions
 
 - Each extension has its own [SemVer](https://semver.org) version, held by its aggregator POM
-  (shared by its modules) or, for clients, by `package.json`, `pyproject.toml` or `Cargo.toml`.
+  (shared by its modules) or, for clients, by `package.json`, `pyproject.toml`, `Cargo.toml` or `Directory.Build.props`.
   A Go client has no version file: its version is the tag.
 - `develop` always holds the next minor as `-SNAPSHOT`; the `release` branch holds the next patch of
   each released extension's latest minor.
@@ -43,7 +43,7 @@ release a pending patch first.
   given (`kinds`: all, java or clients); an unchanged extension is refused or skipped.
   Merging `develop` into `main` releases nothing.
 - **Registries**: Java artifacts go to Maven Central; clients to their registry (npm with
-  provenance, PyPI trusted publishing, crates.io; Go needs only the tag). The npm package is
+  provenance, PyPI trusted publishing, crates.io, NuGet; Go needs only the tag). The npm package is
   published after the release by the `Publish npm` workflow, started by a maintainer with a
   one-time code from the npm account. Secrets and details:
   [repository-design.md](repository-design.md#release).
