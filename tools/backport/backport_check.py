@@ -74,6 +74,9 @@ def load_origin(ext_dir: Path, root: Path) -> Origin:
     for key in REQUIRED_KEYS:
         if key not in data:
             raise fail(key, "is required but missing")
+    for key, value in data.items():
+        if value.strip() == "":
+            raise fail(key, "must not be empty")
 
     repo, license_id, track = data["repo"], data["license"], data["track"]
     ported, reviewed, archived = data["ported"], data["reviewed"], data["archived"]

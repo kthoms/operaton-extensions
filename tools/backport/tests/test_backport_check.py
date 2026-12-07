@@ -87,6 +87,12 @@ class LoadOriginTest(OriginTestCase):
     def test_empty_path_rejected(self):
         self.assertRejected(FULL.replace("path: engine-plugins/identity-scim", "path:"), "path")
 
+    def test_quoted_empty_value_rejected(self):
+        for key, current in (("license", "Apache-2.0"), ("ported", "v2.2.0"), ("reviewed", "v2.2.0")):
+            for bad in ('""', "''", '" "'):
+                with self.subTest(key=key, bad=bad):
+                    self.assertRejected(FULL.replace(f"{key}: {current}", f"{key}: {bad}"), key, "empty")
+
     def test_duplicate_key_rejected(self):
         self.assertRejected(FULL + "license: MIT\n", "license")
 
