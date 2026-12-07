@@ -34,6 +34,19 @@ public final class CleanupReports {
     /** The configuration prefix of the incident that reports instances due for cleanup when the sweep took them. */
     static final String DUE = "removal-due:";
 
+    /**
+     * Default longest incident message: 2000 characters, the width of ACT_RU_INCIDENT.INCIDENT_MSG_ on Oracle
+     * (NVARCHAR2(2000)). The engine does not shorten the message of an incident raised through an incident handler,
+     * so a longer one fails the command there.
+     */
+    public static final int DEFAULT_INCIDENT_MESSAGE_LIMIT = 2000;
+
+    /**
+     * Largest allowed limit: 4000 characters, the width of the column on PostgreSQL, MySQL, MariaDB, SQL Server, DB2
+     * and H2. No supported database stores a longer incident message.
+     */
+    public static final int MAX_INCIDENT_MESSAGE_LIMIT = 4000;
+
     private static final Logger LOG = LoggerFactory.getLogger(CleanupReports.class);
 
     private CleanupReports() {}
@@ -54,9 +67,16 @@ public final class CleanupReports {
      * engine's (job and external task ids), which matters because {@code DefaultIncidentHandler} resolves by
      * configuration across incident types.
      *
+     * @param incidentMessageLimit the longest stored message, see {@link #DEFAULT_INCIDENT_MESSAGE_LIMIT}; a longer
+     *     message is cut and ends in {@code ...} (the log line keeps it whole)
      * @return {@code true} if a new incident was raised
      */
-    static boolean report(CommandContext commandContext, String configuration, String tenantId, String message) {
+    static boolean report(
+            CommandContext commandContext,
+            String configuration,
+            String tenantId,
+            String message,
+            int incidentMessageLimit) {
         LOG.error("History Archive S3: {}", message);
         if (!commandContext
                 .getIncidentManager()
@@ -67,7 +87,7 @@ public final class CleanupReports {
         IncidentContext context = new IncidentContext();
         context.setConfiguration(configuration);
         context.setTenantId(tenantId);
-        handlerOf(commandContext).handleIncident(context, truncate(message));
+        handlerOf(commandContext).handleIncident(context, truncate(message, incidentMessageLimit));
         return true;
     }
 
@@ -102,8 +122,11 @@ public final class CleanupReports {
         return handler;
     }
 
-    private static String truncate(String message) {
-        // the engine stores the message in a column of 4000 characters
-        return message.length() <= 3900 ? message : message.substring(0, 3897) + "...";
+    /** The message cut to {@code limit} characters, ending in {@code ...} when cut and the limit leaves room. */
+    static String truncate(String message, int limit) {
+        if (message.length() <= limit) {
+            return message;
+        }
+        return limit > 3 ? message.substring(0, limit - 3) + "..." : message.substring(0, limit);
     }
 }

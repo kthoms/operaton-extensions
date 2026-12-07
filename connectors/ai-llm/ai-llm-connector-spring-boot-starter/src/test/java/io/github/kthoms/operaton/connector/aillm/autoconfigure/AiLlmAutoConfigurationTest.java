@@ -92,6 +92,21 @@ class AiLlmAutoConfigurationTest {
     }
 
     @Test
+    void mapsTheStringVariableLimitWithDefault2000() {
+        runner.withPropertyValues(
+                        "operaton.extensions.connector.ai-llm.models.default.provider=openai",
+                        "operaton.extensions.connector.ai-llm.models.default.model=m")
+                .run(context -> assertThat(context.getBean(AiLlmPlugin.class).getStringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(
+                        "operaton.extensions.connector.ai-llm.string-variable-limit=4000",
+                        "operaton.extensions.connector.ai-llm.models.default.provider=openai",
+                        "operaton.extensions.connector.ai-llm.models.default.model=m")
+                .run(context -> assertThat(context.getBean(AiLlmPlugin.class).getStringVariableLimit())
+                        .isEqualTo(4000));
+    }
+
+    @Test
     void canBeDisabled() {
         runner.withPropertyValues("operaton.extensions.connector.ai-llm.enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(AiLlmPlugin.class));

@@ -27,8 +27,9 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
  * <em>input parameters</em> ({@code operaton:inputOutput}), and write the response parameters as
  * process variables named {@code <resultPrefix><Name>} (default prefix {@code msgraph}, so {@code
  * msgraphItemId}, {@code msgraphWebUrl}, ...). Only text, number and boolean results become
- * variables; lists are available as their {@code ...Json} text. A text over 4000 characters (the
- * limit of a string variable, typically {@code itemsJson}) is stored as an object value in the JSON
+ * variables; lists are available as their {@code ...Json} text. A text over the registry's
+ * string-variable-limit (default 2000 characters, the text column on Oracle; typically {@code
+ * itemsJson}) is stored as an object value in the JSON
  * data format, which needs Spin JSON in the engine; without it the task fails with an explanation.
  *
  * <p>Three parameters exist only for delegates, because a delegate can use typed variables directly:
@@ -68,16 +69,20 @@ public abstract class AbstractGraphDelegate implements JavaDelegate {
             }
             parameters.put("attachments", attachments);
         }
-        Map<String, Object> result =
-                registry != null ? action.execute(registry, parameters) : action.execute(parameters);
-        writeResults(execution, parameters, result);
+        GraphAccountRegistry accounts = registry != null ? registry : GraphAccountRegistry.current();
+        Map<String, Object> result = action.execute(accounts, parameters);
+        writeResults(execution, parameters, result, accounts.stringVariableLimit());
     }
 
     /**
      * Converts every result to a storable variable value first and only then writes them, so a text
      * that cannot be stored leaves no partial result. Package-private for the unit test.
      */
-    void writeResults(DelegateExecution execution, Map<String, Object> parameters, Map<String, Object> result) {
+    void writeResults(
+            DelegateExecution execution,
+            Map<String, Object> parameters,
+            Map<String, Object> result,
+            int stringVariableLimit) {
         String prefix = text(parameters.get("resultPrefix")) != null ? text(parameters.get("resultPrefix")) : "msgraph";
         ProcessEngineConfigurationImpl configuration =
                 (ProcessEngineConfigurationImpl) execution.getProcessEngine().getProcessEngineConfiguration();
@@ -95,7 +100,7 @@ public abstract class AbstractGraphDelegate implements JavaDelegate {
                     || value instanceof Boolean) {
                 String name = variableName(prefix, entry.getKey());
                 Object plain = value instanceof CharSequence chars ? chars.toString() : value;
-                variables.put(name, LongText.variableValue(name, plain, configuration));
+                variables.put(name, LongText.variableValue(name, plain, stringVariableLimit, configuration));
             }
         }
         // converted before the first write, so a text that cannot be stored leaves no partial result

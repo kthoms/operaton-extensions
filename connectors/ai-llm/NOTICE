@@ -11,4 +11,4 @@ Ported files (original header kept, "Ported from" line added):
 - ai-llm-connector/src/main/java/io/github/kthoms/operaton/connector/aillm/internal/AgentLoop.java
   (from AgentConnectorImpl: invented tool names, refused versus failing tools, message texts)
 - ai-llm-connector/src/main/java/io/github/kthoms/operaton/connector/aillm/internal/LongText.java
-  (from AgentResponseImpl: answers over 4000 characters stored as JSON object values)
+  (from AgentResponseImpl: answers over the string-variable limit stored as JSON object values)

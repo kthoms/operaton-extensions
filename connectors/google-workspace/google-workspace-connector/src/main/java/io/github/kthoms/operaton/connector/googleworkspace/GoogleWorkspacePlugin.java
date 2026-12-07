@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.googleworkspace;
 
+import io.github.kthoms.operaton.connector.googleworkspace.internal.LongText;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin;
@@ -27,8 +28,12 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
  */
 public class GoogleWorkspacePlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
 
+    /** Default longest text result stored as a string variable: 2000, the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private Map<String, GoogleAccountConfig> accounts = new LinkedHashMap<>();
     private String defaultAccount;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
     private GoogleWorkspaceRegistry registry;
     private boolean ownsRegistry;
 
@@ -49,10 +54,21 @@ public class GoogleWorkspacePlugin extends AbstractProcessEnginePlugin implement
         this.defaultAccount = defaultAccount;
     }
 
+    /**
+     * Longest text result the delegate stores as a string variable, 1 to 4000; longer text is stored as a
+     * JSON object value. Default 2000, the width of the engine's text column ACT_RU_VARIABLE.TEXT_ on
+     * Oracle; on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 the column holds 4000. A value outside
+     * 1 to 4000 stops the engine at startup. Ignored when the plugin was given a ready registry (set it
+     * on the registry instead).
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+    }
+
     @Override
     public synchronized void preInit(ProcessEngineConfigurationImpl configuration) {
         if (registry == null) {
-            registry = new GoogleWorkspaceRegistry(accounts, defaultAccount);
+            registry = new GoogleWorkspaceRegistry(accounts, defaultAccount, stringVariableLimit);
             ownsRegistry = true;
         }
     }

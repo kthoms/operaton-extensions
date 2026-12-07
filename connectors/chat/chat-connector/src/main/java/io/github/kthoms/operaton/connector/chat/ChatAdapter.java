@@ -15,12 +15,12 @@ interface ChatAdapter {
      */
     ChatResult send(ChatMessage message, String channel);
 
-    /** Truncates a response body for {@link ChatResult#responseBody()}. */
-    static String cut(String body) {
-        if (body == null) {
-            return "";
-        }
-        return body.length() > 4000 ? body.substring(0, 4000) : body;
+    /**
+     * The response body for {@link ChatResult#responseBody()}: empty for none. {@link ChatClient} cuts it
+     * to its string-variable limit.
+     */
+    static String bodyOrEmpty(String body) {
+        return body == null ? "" : body;
     }
 
     /** Fails when a webhook provider is asked for a part it cannot express. */

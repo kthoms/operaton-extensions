@@ -81,10 +81,11 @@ class DelegateWritesNothingTest {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("first", "short");
         result.put("second", true);
-        result.put("itemsJson", "n".repeat(LongText.STRING_VARIABLE_LIMIT + 1));
+        result.put("itemsJson", "n".repeat(LongText.DEFAULT_STRING_VARIABLE_LIMIT + 1));
         result.put("last", "short too");
 
-        assertThatThrownBy(() -> new DriveListDelegate().writeResults(recorder.execution(), Map.of(), result))
+        assertThatThrownBy(() -> new DriveListDelegate()
+                        .writeResults(recorder.execution(), Map.of(), result, LongText.DEFAULT_STRING_VARIABLE_LIMIT))
                 .isInstanceOf(GraphException.class)
                 .hasMessageContaining("Cannot store the variable 'msgraphItemsJson'")
                 .hasMessageContaining("operaton-engine-plugin-spin");
@@ -97,9 +98,10 @@ class DelegateWritesNothingTest {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("first", "short");
         result.put("second", true);
-        result.put("third", "n".repeat(LongText.STRING_VARIABLE_LIMIT));
+        result.put("third", "n".repeat(LongText.DEFAULT_STRING_VARIABLE_LIMIT));
 
-        new DriveListDelegate().writeResults(recorder.execution(), Map.of(), result);
+        new DriveListDelegate()
+                .writeResults(recorder.execution(), Map.of(), result, LongText.DEFAULT_STRING_VARIABLE_LIMIT);
 
         assertThat(recorder.written).containsExactly("msgraphFirst", "msgraphSecond", "msgraphThird");
     }
@@ -108,12 +110,14 @@ class DelegateWritesNothingTest {
     void aLongCharSequenceOtherThanAStringIsCheckedToo() {
         ProcessEngineConfigurationImpl configuration =
                 (ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration();
-        StringBuilder text = new StringBuilder("n".repeat(LongText.STRING_VARIABLE_LIMIT + 1));
+        StringBuilder text = new StringBuilder("n".repeat(LongText.DEFAULT_STRING_VARIABLE_LIMIT + 1));
 
-        assertThatThrownBy(() -> LongText.variableValue("variable", text, configuration))
+        assertThatThrownBy(() ->
+                        LongText.variableValue("variable", text, LongText.DEFAULT_STRING_VARIABLE_LIMIT, configuration))
                 .isInstanceOf(GraphException.class)
                 .hasMessageContaining("Cannot store the variable 'variable'");
         StringBuilder shortText = new StringBuilder("short");
-        assertThat(LongText.variableValue("variable", shortText, configuration)).isSameAs(shortText);
+        assertThat(LongText.variableValue("variable", shortText, LongText.DEFAULT_STRING_VARIABLE_LIMIT, configuration))
+                .isSameAs(shortText);
     }
 }

@@ -106,7 +106,9 @@ Tokens, webhook URLs, base URLs and headers are never accepted as call parameter
 
 ### Results
 
-`ok` (always true; failures throw), `messageId` (Slack `ts`, Mattermost post id, `null` for webhooks), `threadId` (the id to reply to), `channel`, `status` (HTTP status), `provider`, `responseBody`.
+`ok` (always true; failures throw), `messageId` (Slack `ts`, Mattermost post id, `null` for webhooks), `threadId` (the id to reply to), `channel`, `status` (HTTP status), `provider`, `responseBody` (the provider's answer, cut to `string-variable-limit` characters).
+
+`responseBody` is cut so it fits a string variable: the engine stores one in the column `ACT_RU_VARIABLE.TEXT_`, which is `NVARCHAR2(2000)` on Oracle and 4000 characters wide on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 (the engine's create scripts `org/operaton/bpm/engine/db/create/activiti.<database>.create.engine.sql` in `operaton-engine`). A longer string fails the transaction when the engine flushes it, and the job's retry would post the message again. The default 2000 is safe on every database; on a database other than Oracle you may raise `string-variable-limit` up to 4000 to keep more of the answer.
 
 ### Rendering per provider
 
@@ -127,12 +129,13 @@ Every failure throws and reaches the engine (the job fails, retries, creates an 
 
 ## Configuration
 
-Spring Boot prefix `operaton.extensions.connector.chat.`; on a plain engine the same names are the setters of `ChatConnectorPlugin` (`channels`, `defaultConfig`) and `ChatChannelConfig`.
+Spring Boot prefix `operaton.extensions.connector.chat.`; on a plain engine the same names are the setters of `ChatConnectorPlugin` (`channels`, `defaultConfig`, `stringVariableLimit`) and `ChatChannelConfig`.
 
 | Property | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Switches the auto-configuration off. |
 | `default-config` | | Channel configuration used when a call names none; optional with exactly one channel. |
+| `string-variable-limit` | `2000` | Length the `responseBody` result is cut to, 1 to 4000 (see [Results](#results)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup, since no supported database stores more. With a registry you build yourself: the `ChatChannelRegistry` constructor. |
 | `channels.<name>.provider` | required | `slack-webhook`, `slack-api`, `teams-webhook`, `mattermost-webhook`, `mattermost-api`, `generic-webhook`. |
 | `channels.<name>.webhook-url` | | Webhook providers: the complete URL (a secret). |
 | `channels.<name>.token` | | API providers (required): bot or access token; `generic-webhook`: optional bearer token. A secret. |

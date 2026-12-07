@@ -123,7 +123,9 @@ public enum LlmOperation {
                 outputs.put(MODEL_NAME, result.modelName());
                 outputs.put(FINISH_REASON, result.finishReason());
                 usage = result.usage();
-                resultVariableValue = resultVariable == null ? null : LongText.textValue(result.text(), configuration);
+                resultVariableValue = resultVariable == null
+                        ? null
+                        : LongText.textValue(result.text(), service.stringVariableLimit(), configuration);
             }
             case EXTRACT -> {
                 String format = resultFormat(inputs);
@@ -137,8 +139,8 @@ public enum LlmOperation {
                 resultVariableValue = resultVariable == null
                         ? null
                         : "string".equals(format)
-                                ? LongText.textValue(result.json(), configuration)
-                                : LongText.jsonValue(result.value(), configuration);
+                                ? LongText.textValue(result.json(), service.stringVariableLimit(), configuration)
+                                : LongText.jsonValue(result.value(), service.stringVariableLimit(), configuration);
             }
             case AGENT -> {
                 LlmAgentResult result = service.agent(
@@ -153,7 +155,9 @@ public enum LlmOperation {
                 outputs.put(TOOL_CALLS, result.toolCalls());
                 outputs.put(MODEL_NAME, result.modelName());
                 usage = result.usage();
-                resultVariableValue = resultVariable == null ? null : LongText.textValue(result.text(), configuration);
+                resultVariableValue = resultVariable == null
+                        ? null
+                        : LongText.textValue(result.text(), service.stringVariableLimit(), configuration);
             }
             default -> throw new IllegalStateException("unknown operation " + this);
         }

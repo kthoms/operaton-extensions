@@ -56,7 +56,13 @@ final class SlackAdapter implements ChatAdapter {
                         transport.quote(response.body()));
             }
             return new ChatResult(
-                    true, null, null, channel, response.status(), provider.id(), ChatAdapter.cut(response.body()));
+                    true,
+                    null,
+                    null,
+                    channel,
+                    response.status(),
+                    provider.id(),
+                    ChatAdapter.bodyOrEmpty(response.body()));
         }
         String base = config.getBaseUrl() != null ? config.getBaseUrl() : DEFAULT_BASE_URL;
         HttpTransport.Response response = transport.post(
@@ -98,7 +104,7 @@ final class SlackAdapter implements ChatAdapter {
                 responseChannel != null ? responseChannel : channel,
                 response.status(),
                 provider.id(),
-                ChatAdapter.cut(response.body()));
+                ChatAdapter.bodyOrEmpty(response.body()));
     }
 
     /** The JSON document that is posted; deterministic (fixed key order), so it can be asserted exactly. */

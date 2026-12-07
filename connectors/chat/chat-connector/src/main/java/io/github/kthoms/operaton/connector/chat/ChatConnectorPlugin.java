@@ -31,6 +31,7 @@ public class ChatConnectorPlugin extends AbstractProcessEnginePlugin implements 
 
     private Map<String, ChatChannelConfig> channels = new LinkedHashMap<>();
     private String defaultConfig;
+    private int stringVariableLimit = ChatClient.DEFAULT_STRING_VARIABLE_LIMIT;
     private ChatChannelRegistry registry;
 
     public ChatConnectorPlugin() {}
@@ -50,10 +51,20 @@ public class ChatConnectorPlugin extends AbstractProcessEnginePlugin implements 
         this.defaultConfig = defaultConfig;
     }
 
+    /**
+     * Length the {@code responseBody} result is cut to, 1 to 4000, so it fits a string variable. Default
+     * 2000, the width of the engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; on PostgreSQL, MySQL,
+     * MariaDB, SQL Server, DB2 and H2 the column holds 4000. A value outside 1 to 4000 stops the engine at
+     * startup. Ignored when the plugin was given a ready registry (set it on the registry instead).
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+    }
+
     @Override
     public synchronized void preInit(ProcessEngineConfigurationImpl configuration) {
         if (registry == null) {
-            registry = new ChatChannelRegistry(channels, defaultConfig);
+            registry = new ChatChannelRegistry(channels, defaultConfig, stringVariableLimit);
         }
     }
 

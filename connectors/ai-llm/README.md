@@ -51,7 +51,7 @@ When not to use it:
   <groupId>org.operaton.bpm</groupId>
   <artifactId>operaton-engine-plugin-connect</artifactId>
 </dependency>
-<!-- Spin JSON: for JSON results stored as variables and for answers over 4000 characters -->
+<!-- Spin JSON: for JSON results stored as variables and for answers over string-variable-limit (2000) characters -->
 <dependency>
   <groupId>org.operaton.bpm</groupId>
   <artifactId>operaton-engine-plugin-spin</artifactId>
@@ -236,7 +236,7 @@ Use them with `operaton:class` (one instance per call), not as shared Spring bea
 | `templateVariables` | all | map | Values for the placeholders instead of the process variables. |
 | `temperature` | all | number | Overrides the model's temperature. |
 | `maxTokens` | all | integer | Overrides the model's `max-tokens`. |
-| `resultVariable` | all | string | Also writes the result (`text` or `result`) to this process variable; text over 4000 characters is stored as a JSON object value. |
+| `resultVariable` | all | string | Also writes the result (`text` or `result`) to this process variable; text over `string-variable-limit` characters (default 2000) is stored as a JSON object value. |
 | `jsonSchema` | extract | string or map | The JSON Schema. Required. |
 | `retries` | extract | integer | Retries after an invalid answer, 0 to 10; default `extract-retries`. |
 | `resultFormat` | extract | `json` or `string` | For `resultVariable`: JSON object value (needs Spin JSON) or JSON text. Default `json`. |
@@ -275,6 +275,7 @@ settings as setters (`AiLlmPlugin`, `LlmModelConfig`).
 | `default-model` | string | `default` | Model used when a task names none; must be configured. |
 | `extract-retries` | int | `2` | Retries of `llm-extract`, 0 to 10. |
 | `agent-max-iterations` | int | `10` | Maximum model calls of `llm-agent`, 1 to 50. |
+| `string-variable-limit` | int | `2000` | Longest text `resultVariable` stores as a string variable, 1 to 4000; longer text is stored as a JSON object value. See [Long answers](#long-answers). |
 | `models.<name>.provider` | string | (required) | `openai` (OpenAI and compatible servers), `azure-openai` or `anthropic`. |
 | `models.<name>.base-url` | string | provider's | API base URL, e.g. `http://localhost:11434/v1` (Ollama), `http://localhost:8000/v1` (vLLM), `http://localhost:1234/v1` (LM Studio), `https://<resource>.openai.azure.com/openai/v1` (Azure, required). |
 | `models.<name>.model` | string | (required) | Model name; deployment name for Azure. |
@@ -290,6 +291,18 @@ settings as setters (`AiLlmPlugin`, `LlmModelConfig`).
 
 The configuration is validated when the engine starts; an invalid value stops the start with a
 message naming the model and the property.
+
+### Long answers
+
+The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`, which is
+`NVARCHAR2(2000)` on Oracle and 4000 characters wide on PostgreSQL, MySQL, MariaDB, SQL Server,
+DB2 and H2 (the engine's create scripts `org/operaton/bpm/engine/db/create/activiti.<database>.create.engine.sql`
+in `operaton-engine`). A longer string fails the transaction when the engine flushes it, and the
+job's retry calls the model again. `resultVariable` therefore stores text over
+`string-variable-limit` characters as an object value in the JSON data format (needs Spin JSON),
+which reads back as the same `String`. The default 2000 is safe on every database; on a database
+other than Oracle you may raise it up to 4000. A value outside 1 to 4000 stops the engine at
+startup, since no supported database stores more.
 
 ## Compatibility
 
@@ -356,8 +369,9 @@ Made in best guess while building the extension:
 
 - No streaming, chat memory, RAG or MCP (see [When to use](#when-to-use)).
 - Bean tools accept only scalar parameters (strings, numbers, booleans, enums).
-- Connector outputs are plain values; an answer over 4000 characters mapped with an output
-  parameter is stored as a string variable, which exceeds the column size. Use `resultVariable`
+- Connector outputs are plain values; an answer over 2000 characters (Oracle) or 4000 characters
+  (the other databases) mapped with an output parameter is stored as a string variable, which
+  exceeds the column size. Use `resultVariable`
   (stores it as a JSON object value) or limit `maxTokens`.
 - Without a JSON serializer (Spin JSON), `resultVariable` with long text or `resultFormat: json`
   fails with an explanation.
@@ -367,6 +381,6 @@ Made in best guess while building the extension:
 Parts are ported from CIB seven `connect/ai-agent`
 (<https://github.com/cibseven/cibseven/tree/main/connect/ai-agent>, Apache-2.0), with the original
 headers kept: `internal/AgentLoop.java` (handling of invented tool names, refused versus failing
-tools, message texts) and `internal/LongText.java` (storing answers over 4000 characters as JSON
+tools, message texts) and `internal/LongText.java` (storing answers over the string-variable limit as JSON
 object values). The rest is written for this repository; the Connect provider registration follows
 Operaton's `connect/http-client`. See [NOTICE](NOTICE).

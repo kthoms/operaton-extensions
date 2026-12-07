@@ -19,10 +19,17 @@ public final class ChatClient {
 
     private static final Logger LOG = LoggerFactory.getLogger(ChatClient.class);
 
+    /** Default length the response body is cut to: 2000, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = 2000;
+
+    /** Largest allowed limit: 4000, the width of the text column on every other supported database. */
+    public static final int MAX_STRING_VARIABLE_LIMIT = 4000;
+
     private final String name;
     private final ChatChannelConfig config;
     private final ChatProvider provider;
     private final ChatAdapter adapter;
+    private final int stringVariableLimit;
 
     /**
      * @param name the channel name, used in log and error messages
@@ -30,10 +37,26 @@ public final class ChatClient {
      * @throws ChatException when the configuration is invalid
      */
     public ChatClient(String name, ChatChannelConfig config) {
-        this(name, config, Sleeper.real());
+        this(name, config, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param name the channel name, used in log and error messages
+     * @param config the validated configuration
+     * @param stringVariableLimit length {@link ChatResult#responseBody()} is cut to, 1 to 4000, so it fits
+     *     a string variable
+     * @throws ChatException when the configuration is invalid or the limit is outside 1 to 4000
+     */
+    public ChatClient(String name, ChatChannelConfig config, int stringVariableLimit) {
+        this(name, config, stringVariableLimit, Sleeper.real());
     }
 
     ChatClient(String name, ChatChannelConfig config, Sleeper sleeper) {
+        this(name, config, DEFAULT_STRING_VARIABLE_LIMIT, sleeper);
+    }
+
+    ChatClient(String name, ChatChannelConfig config, int stringVariableLimit, Sleeper sleeper) {
+        this.stringVariableLimit = checkStringVariableLimit(stringVariableLimit);
         config.validate(name);
         this.name = name;
         this.config = config;
@@ -52,6 +75,26 @@ public final class ChatClient {
         return name;
     }
 
+    /** The length {@link ChatResult#responseBody()} is cut to. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    /**
+     * Checks a configured string-variable limit.
+     *
+     * @return the limit
+     * @throws ChatException unless it is between 1 and {@value #MAX_STRING_VARIABLE_LIMIT}
+     */
+    static int checkStringVariableLimit(int limit) {
+        if (limit < 1 || limit > MAX_STRING_VARIABLE_LIMIT) {
+            throw new ChatException("string-variable-limit must be between 1 and " + MAX_STRING_VARIABLE_LIMIT
+                    + ", was " + limit + ": the engine stores a string variable in ACT_RU_VARIABLE.TEXT_, "
+                    + "2000 characters on Oracle and 4000 on the other databases; no supported database stores more");
+        }
+        return limit;
+    }
+
     /** The provider of this channel. */
     public ChatProvider provider() {
         return provider;
@@ -67,7 +110,17 @@ public final class ChatClient {
      */
     public ChatResult send(ChatMessage message) {
         String channel = message.channel() != null ? message.channel() : config.getDefaultChannel();
-        ChatResult result = adapter.send(message, channel);
+        ChatResult answer = adapter.send(message, channel);
+        ChatResult result = answer.responseBody().length() <= stringVariableLimit
+                ? answer
+                : new ChatResult(
+                        answer.ok(),
+                        answer.messageId(),
+                        answer.threadId(),
+                        answer.channel(),
+                        answer.status(),
+                        answer.provider(),
+                        answer.responseBody().substring(0, stringVariableLimit));
         LOG.debug("Posted a message through chat channel '{}' ({}): HTTP {}", name, provider.id(), result.status());
         return result;
     }

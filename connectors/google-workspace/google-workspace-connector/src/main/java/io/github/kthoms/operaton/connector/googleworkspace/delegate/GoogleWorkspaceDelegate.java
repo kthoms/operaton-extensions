@@ -25,8 +25,8 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
  * <p>Lists and maps of the result are not stored as variables (Java serialization of variables is
  * disabled in the engine by default): use the {@code ...Json} variants, {@code valuesJson}, {@code
  * rowsJson} and {@code filesJson}. A downloaded file is stored as the file variable {@code
- * <prefix>File} only, not additionally as bytes. A text over 4000 characters (the limit of a string
- * variable, typically a {@code ...Json} result) is stored as an object value in the JSON data format,
+ * <prefix>File} only, not additionally as bytes. A text over the registry's string-variable-limit
+ * (default 2000 characters, the text column on Oracle; typically a {@code ...Json} result) is stored as an object value in the JSON data format,
  * which needs Spin JSON in the engine; without it the task fails with an explanation.
  *
  * <p>Stateless and therefore safe as a singleton bean or when instantiated per class name. The
@@ -54,14 +54,18 @@ public class GoogleWorkspaceDelegate implements JavaDelegate {
         Map<String, Object> parameters = new HashMap<>(execution.getVariablesLocal());
         GoogleWorkspaceRegistry accounts = registry != null ? registry : GoogleWorkspaceRegistry.current();
         Map<String, Object> result = accounts.execute(parameters, false);
-        writeResults(execution, parameters, result);
+        writeResults(execution, parameters, result, accounts.stringVariableLimit());
     }
 
     /**
      * Converts every result to a storable variable value first and only then writes them, so a text
      * that cannot be stored leaves no partial result. Package-private for the unit test.
      */
-    void writeResults(DelegateExecution execution, Map<String, Object> parameters, Map<String, Object> result) {
+    void writeResults(
+            DelegateExecution execution,
+            Map<String, Object> parameters,
+            Map<String, Object> result,
+            int stringVariableLimit) {
         Object configured = parameters.get(RESULT_PREFIX);
         String prefix = configured == null || configured.toString().isBlank()
                 ? "google"
@@ -78,7 +82,7 @@ public class GoogleWorkspaceDelegate implements JavaDelegate {
             String name = prefix
                     + entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
                     + entry.getKey().substring(1);
-            variables.put(name, LongText.variableValue(name, entry.getValue(), configuration));
+            variables.put(name, LongText.variableValue(name, entry.getValue(), stringVariableLimit, configuration));
         }
         // converted before the first write, so a text that cannot be stored leaves no partial result
         variables.forEach(execution::setVariable);

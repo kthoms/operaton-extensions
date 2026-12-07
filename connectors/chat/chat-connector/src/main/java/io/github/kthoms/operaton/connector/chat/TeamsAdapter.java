@@ -55,7 +55,7 @@ final class TeamsAdapter implements ChatAdapter {
                 null,
                 response.status(),
                 ChatProvider.TEAMS_WEBHOOK.id(),
-                ChatAdapter.cut(response.body()));
+                ChatAdapter.bodyOrEmpty(response.body()));
     }
 
     /** The JSON document that is posted: a message with one Adaptive Card attachment. */

@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.history.HistoricVariableInstance;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
@@ -35,9 +36,10 @@ import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
 import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
 
 /**
- * Results longer than a string variable holds (4000 characters, the engine's VARCHAR(4000) text
- * column) in a real embedded engine: the delegate stores every such text result as a JSON object
- * value that reads back as the same string, keeps shorter ones as strings, and fails with an
+ * Results longer than the string-variable-limit (default 2000 characters, the width of the engine's
+ * text column ACT_RU_VARIABLE.TEXT_ on Oracle; raised to 4000, the width on the other databases) in a
+ * real embedded engine: the delegate stores every such text result as a JSON object value that reads
+ * back as the same string, keeps texts up to the limit as strings, and fails with an
  * explanation (instead of a database error at flush) when the engine has no JSON serializer. The
  * connector's response parameters are plain values: an output mapping of a long text fails when the
  * variable is stored, as the README states.
@@ -49,18 +51,21 @@ class LongTextEngineTest {
 
     private static ProcessEngine withSpin;
     private static ProcessEngine withoutSpin;
+    private static ProcessEngine raisedLimit;
 
     @BeforeAll
     static void startEngines() {
         WIREMOCK.start();
         withSpin = engine("gw-long-text-spin", true);
         withoutSpin = engine("gw-long-text-plain", false);
+        raisedLimit = engine("gw-long-text-raised", true, 4000);
     }
 
     @AfterAll
     static void stopEngines() {
         withSpin.close();
         withoutSpin.close();
+        raisedLimit.close();
         WIREMOCK.stop();
     }
 
@@ -71,6 +76,10 @@ class LongTextEngineTest {
     }
 
     private static ProcessEngine engine(String name, boolean spin) {
+        return engine(name, spin, null);
+    }
+
+    private static ProcessEngine engine(String name, boolean spin, Integer stringVariableLimit) {
         StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
         configuration.setProcessEngineName(name);
         configuration.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000");
@@ -80,6 +89,9 @@ class LongTextEngineTest {
         GoogleWorkspacePlugin google = new GoogleWorkspacePlugin();
         google.setAccounts(Map.of("main", Fixture.account("http://localhost:" + WIREMOCK.port())));
         google.setDefaultAccount("main");
+        if (stringVariableLimit != null) {
+            google.setStringVariableLimit(stringVariableLimit);
+        }
         List<ProcessEnginePlugin> plugins = new ArrayList<>();
         plugins.add(new ConnectProcessEnginePlugin());
         if (spin) {
@@ -144,8 +156,9 @@ class LongTextEngineTest {
     @ParameterizedTest(name = "{0} {1}")
     @CsvSource({"sheets.read, gwValuesJson", "sheets.read, gwRowsJson", "drive.list, gwFilesJson"})
     void theDelegateStoresEveryLongTextResultAsAJsonObjectValue(String operation, String variable) {
-        stubSheet(5000);
-        stubFolder(5000);
+        // 2500: longer than Oracle's 2000-character column, shorter than the 4000 of the other databases
+        stubSheet(2500);
+        stubFolder(2500);
 
         ProcessInstance instance = withSpin.getRuntimeService()
                 .startProcessInstanceByKey("gw-long-delegate", Map.of("operation", operation));
@@ -156,7 +169,7 @@ class LongTextEngineTest {
         assertThat(value.getSerializationDataFormat()).isEqualTo(Variables.SerializationDataFormats.JSON.getName());
         Object text = readBack(withSpin, instance, variable);
         assertThat(text).isInstanceOf(String.class);
-        assertThat((String) text).hasSizeGreaterThan(4000).startsWith("[").endsWith("]");
+        assertThat((String) text).hasSizeGreaterThan(2000).startsWith("[").endsWith("]");
 
         // the class: no result of the operation, named here or added later, is a string the column cannot hold
         for (HistoricVariableInstance any : withSpin.getHistoryService()
@@ -165,7 +178,7 @@ class LongTextEngineTest {
                 .disableCustomObjectDeserialization()
                 .list()) {
             if (ValueType.STRING.getName().equals(any.getTypeName())) {
-                assertThat((String) any.getValue()).as(any.getName()).hasSizeLessThanOrEqualTo(4000);
+                assertThat((String) any.getValue()).as(any.getName()).hasSizeLessThanOrEqualTo(2000);
             }
         }
     }
@@ -181,23 +194,36 @@ class LongTextEngineTest {
 
         HistoricVariableInstance stored = historic(withSpin, instance, variable);
         assertThat(stored.getTypeName()).isEqualTo(ValueType.STRING.getName());
-        assertThat((String) stored.getValue()).hasSizeLessThanOrEqualTo(4000);
+        assertThat((String) stored.getValue()).hasSizeLessThanOrEqualTo(2000);
     }
 
-    @Test
-    void theStringLimitItselfStaysAString() {
+    /** The limit itself stays a string, one character more becomes a JSON object value. */
+    @ParameterizedTest(name = "limit {0}: valuesJson of {1} characters is {2}")
+    @CsvSource({"default, 2000, String", "default, 2001, Object", "raised, 4000, String", "raised, 4001, Object"})
+    void theLimitItselfStaysAStringAndOneCharacterMoreIsAJsonObjectValue(
+            String limit, int length, String expectedType) {
         // valuesJson = [["name","note"],["r1","<n>"]]: 28 characters around the note
-        int noteLength = 4000
+        int noteLength = length
                 - Json.write(List.of(List.of("name", "note"), List.of("r1", "")))
                         .length();
         stubSheet(noteLength);
+        ProcessEngine engine = "default".equals(limit) ? withSpin : raisedLimit;
 
-        ProcessInstance instance = withSpin.getRuntimeService()
+        ProcessInstance instance = engine.getRuntimeService()
                 .startProcessInstanceByKey("gw-long-delegate", Map.of("operation", "sheets.read"));
 
-        HistoricVariableInstance stored = historic(withSpin, instance, "gwValuesJson");
-        assertThat(stored.getTypeName()).isEqualTo(ValueType.STRING.getName());
-        assertThat((String) stored.getValue()).hasSize(4000);
+        HistoricVariableInstance stored = historic(engine, instance, "gwValuesJson");
+        assertThat(stored.getTypeName()).isEqualToIgnoringCase(expectedType);
+        assertThat((String) readBack(engine, instance, "gwValuesJson")).hasSize(length);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, 4001})
+    void aLimitOutsideOneTo4000StopsTheEngineFromStarting(int limit) {
+        assertThatThrownBy(() -> engine("gw-long-text-invalid-" + Math.abs(limit), true, limit))
+                .isInstanceOf(GoogleWorkspaceException.class)
+                .hasMessageContaining("string-variable-limit must be between 1 and 4000, was " + limit)
+                .hasMessageContaining("2000 characters on Oracle");
     }
 
     @Test
