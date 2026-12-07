@@ -76,6 +76,40 @@ impl Api {
     }
 }
 
+/// Percent-encodes `value` as one URL path segment (RFC 3986: everything but unreserved
+/// characters is escaped, so `/`, `?`, `#` and `%` cannot change the request target).
+///
+/// The dot segments `.` and `..` are refused: URL parsers resolve them even when escaped
+/// (`%2E%2E`), so the request would address another resource. An empty id is refused too: it
+/// would turn `/external-task/{id}/complete` into `/external-task//complete`.
+pub(crate) fn segment(value: &str) -> Result<String> {
+    if value.is_empty() {
+        return Err(Error::State(
+            "the id is empty and cannot be used in a request path".to_string(),
+        ));
+    }
+    if value == "." || value == ".." {
+        return Err(Error::State(format!(
+            "the id {value:?} is a dot segment and cannot be used in a request path"
+        )));
+    }
+    let mut out = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'.' | b'_' | b'~' => {
+                out.push(byte as char)
+            }
+            _ => out.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    Ok(out)
+}
+
+/// The path of an action on one external task.
+pub(crate) fn task_path(task_id: &str, action: &str) -> Result<String> {
+    Ok(format!("/external-task/{}/{}", segment(task_id)?, action))
+}
+
 fn engine_error(status: u16, body: &str) -> Error {
     match serde_json::from_str::<Value>(body) {
         Ok(doc) if doc.is_object() => Error::Engine {
@@ -92,5 +126,22 @@ fn engine_error(status: u16, body: &str) -> Error {
             error_type: None,
             message: body.to_string(),
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::segment;
+
+    #[test]
+    fn multi_byte_characters_are_encoded_per_utf8_byte() {
+        assert_eq!(segment("ä/€").unwrap(), "%C3%A4%2F%E2%82%AC");
+    }
+
+    #[test]
+    fn empty_and_dot_segment_ids_are_refused() {
+        for id in ["", ".", ".."] {
+            assert!(segment(id).is_err(), "{id:?} must be refused");
+        }
     }
 }

@@ -24,7 +24,7 @@ use tokio::sync::{watch, Notify, OwnedSemaphorePermit, Semaphore};
 use tokio::task::JoinHandle;
 use tracing::{debug, error, info, warn};
 
-use crate::api::Api;
+use crate::api::{task_path, Api};
 use crate::config::ClientConfig;
 use crate::error::{Error, Result, TaskError};
 use crate::service::TaskService;
@@ -359,11 +359,11 @@ async fn report_undecodable(inner: &Inner, id: &str, cause: &Error) {
         "retries": 0,
         "retryTimeout": 0,
     });
-    if let Err(e) = inner
-        .api
-        .post(&format!("/external-task/{id}/failure"), Some(&body))
-        .await
-    {
+    let reported = match task_path(id, "failure") {
+        Ok(path) => inner.api.post(&path, Some(&body)).await,
+        Err(e) => Err(e),
+    };
+    if let Err(e) = reported {
         error!(task = %id, error = %e, "cannot report the undecodable task");
     }
 }
