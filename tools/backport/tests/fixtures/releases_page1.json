@@ -1,0 +1,37 @@
+{
+ "_comment": "v3.0.1 is real (camunda-external-task-client-js); v3.2.0-rc1 (prerelease), v2.9.9 (backport release created after v3.0.1 and v3.1.0, i.e. newest by date, lowest by version) and v9.9.9 (draft) are derived from it.",
+ "items": [
+  {
+   "tag_name": "v2.9.9",
+   "draft": false,
+   "prerelease": false,
+   "created_at": "2025-01-01T00:00:00Z",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/releases/tag/v2.9.9",
+   "body": "## What's Changed\r\n\r\n### Features\r\n- Update got package ([#3135](https://github.com/camunda/camunda-bpm-platform/issues/3135))\r\n- Rethrow errors when calling TaskService api ([#3222](https://github.co"
+  },
+  {
+   "tag_name": "v3.2.0-rc1",
+   "draft": false,
+   "prerelease": true,
+   "created_at": "2024-06-01T00:00:00Z",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/releases/tag/v3.2.0-rc1",
+   "body": "## What's Changed\r\n\r\n### Features\r\n- Update got package ([#3135](https://github.com/camunda/camunda-bpm-platform/issues/3135))\r\n- Rethrow errors when calling TaskService api ([#3222](https://github.co"
+  },
+  {
+   "tag_name": "v9.9.9",
+   "draft": true,
+   "prerelease": false,
+   "created_at": "2023-06-28T10:07:07Z",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/releases/tag/v9.9.9",
+   "body": "## What's Changed\r\n\r\n### Features\r\n- Update got package ([#3135](https://github.com/camunda/camunda-bpm-platform/issues/3135))\r\n- Rethrow errors when calling TaskService api ([#3222](https://github.co"
+  },
+  {
+   "tag_name": "v3.0.1",
+   "draft": false,
+   "prerelease": false,
+   "created_at": "2023-06-28T10:07:07Z",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/releases/tag/v3.0.1",
+   "body": "## What's Changed\r\n\r\n### Features\r\n- Update got package ([#3135](https://github.com/camunda/camunda-bpm-platform/issues/3135))\r\n- Rethrow errors when calling TaskService api ([#3222](https://github.co"
+  }
+ ]
+}

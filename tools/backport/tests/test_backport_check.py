@@ -1,16 +1,24 @@
 # Copyright the Operaton contributors.
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for tools/backport/backport_check.py (origin.yml loading)."""
+"""Tests for tools/backport/backport_check.py (origin.yml loading, GitHub query layer)."""
 
+import email.message
+import io
+import json
 import sys
 import tempfile
 import unittest
+import urllib.error
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import backport_check  # noqa: E402
-from backport_check import Origin, find_origins, load_origin  # noqa: E402
+from backport_check import (  # noqa: E402
+    Commit, GitHub, GitHubError, LicenseState, Origin, Ref, Release, RepoState, find_origins,
+    latest_ref, license_changed, license_state, load_origin, new_commits, releases_between, repo_state)
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
 SHA_A = "a" * 40
 SHA_B = "0123456789abcdef0123456789abcdef01234567"
@@ -149,6 +157,521 @@ class FindOriginsTest(OriginTestCase):
         self.write("repo: a/b\n", "plugins/broken")
         with self.assertRaises(ValueError):
             find_origins(self.root)
+
+
+# --------------------------------------------------------------------------------------------
+# GitHub query layer: helpers
+# --------------------------------------------------------------------------------------------
+
+API = "https://api.github.com"
+LATEST_SHA = "8e08ef66f5f62a52a9ef45b2b3eff8dfce1a80ba"  # v3.1.0 of camunda-external-task-client-js
+
+
+def fx(name):
+    return json.loads((FIXTURES / name).read_text(encoding="utf-8"))
+
+
+def origin(**overrides):
+    values = dict(ext="plugins/x", repo="o/r", path=None, license="Apache-2.0", track="releases",
+                  ported="v1.0.0", reviewed="v3.0.1", archived=False)
+    values.update(overrides)
+    return Origin(**values)
+
+
+LATEST = Ref("v3.1.0", LATEST_SHA, "2024-04-03T08:47:08Z")
+
+
+class FakeResponse:
+    def __init__(self, status, headers, raw):
+        self.status, self.headers, self._raw = status, headers, raw
+
+    def read(self):
+        return self._raw
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+def ok(body, **headers):
+    return 200, headers, body
+
+
+class FakeOpener:
+    """Serves ``{url: (status, headers, body)}``; any other URL fails the test. No network."""
+
+    def __init__(self, routes):
+        self.routes, self.requests = routes, []
+
+    def __call__(self, request, timeout=None):
+        self.requests.append(request)
+        url = request.full_url
+        if url not in self.routes:
+            raise AssertionError(f"unexpected request {request.get_method()} {url}")
+        status, headers, body = self.routes[url]
+        message = email.message.Message()
+        for key, value in {"X-RateLimit-Remaining": "4000", **headers}.items():
+            message[key] = value
+        if status >= 400:
+            raise urllib.error.HTTPError(url, status, "error", message, io.BytesIO(b""))
+        return FakeResponse(status, message, json.dumps(body).encode("utf-8"))
+
+    @property
+    def urls(self):
+        return [request.full_url for request in self.requests]
+
+
+class Pages(list):
+    """A route value that is several pages of one paginated resource."""
+
+
+def route(api_path, /, **params):
+    return api_path, tuple(sorted(params.items()))
+
+
+class FakeGitHub:
+    """Higher-level stand-in with get/get_pages/get_all; routes keyed by ``route(path, **params)``."""
+
+    def __init__(self, routes):
+        self.routes, self.calls = routes, []
+
+    def _lookup(self, path, params):
+        self.calls.append((path, dict(params or {})))
+        key = route(path, **(params or {}))
+        if key not in self.routes:
+            raise AssertionError(f"unexpected request {path} {params}")
+        value = self.routes[key]
+        if isinstance(value, GitHubError):
+            raise value
+        return value
+
+    def get(self, path, params=None):
+        value = self._lookup(path, params)
+        return value[0] if isinstance(value, Pages) else value
+
+    def get_pages(self, path, params=None):
+        value = self._lookup(path, params)
+        return list(value) if isinstance(value, Pages) else [value]
+
+    def get_all(self, path, params=None):
+        return [item for page in self.get_pages(path, params) for item in page]
+
+
+def release_routes(releases, ref_routes):
+    return {route("repos/o/r/releases", per_page=100): releases, **ref_routes}
+
+
+def releases_fixture():
+    return Pages([fx("releases_page1.json")["items"], fx("releases_page2.json")["items"]])
+
+
+# --------------------------------------------------------------------------------------------
+# GitHub query layer: latest ref
+# --------------------------------------------------------------------------------------------
+
+class LatestRefTest(unittest.TestCase):
+    def test_latest_release_by_version_not_date(self):
+        # page 1 holds v2.9.9 (newest by date, a backport), a prerelease, a draft and v3.0.1; page 2 v3.1.0
+        gh = FakeGitHub(release_routes(releases_fixture(), {
+            route("repos/o/r/git/ref/tags/v3.1.0"): fx("ref_tag_lightweight.json")}))
+        ref = latest_ref(gh, origin(), RepoState(False, "main"))
+        self.assertEqual(ref.name, "v3.1.0")
+        self.assertEqual(ref.sha, LATEST_SHA)
+        self.assertEqual(ref.date, fx("releases_page2.json")["items"][0]["created_at"])
+
+    def test_releases_paginated_highest_on_page_two(self):
+        link = f'<{API}/repos/o/r/releases?per_page=100&page=2>; rel="next"'
+        opener = FakeOpener({
+            f"{API}/repos/o/r/releases?per_page=100": ok(fx("releases_page1.json")["items"], Link=link),
+            f"{API}/repos/o/r/releases?per_page=100&page=2": ok(fx("releases_page2.json")["items"]),
+            f"{API}/repos/o/r/git/ref/tags/v3.1.0": ok(fx("ref_tag_lightweight.json")),
+        })
+        gh = GitHub("token", opener=opener)
+        ref = latest_ref(gh, origin(), RepoState(False, "main"))
+        self.assertEqual(ref.name, "v3.1.0")
+        self.assertEqual(gh.requests, 3)
+
+    def test_annotated_tag_dereferenced(self):
+        annotated = fx("ref_tag_annotated.json")
+        release = [{"tag_name": "1.0.0", "draft": False, "prerelease": False, "created_at": "2020-01-01T00:00:00Z",
+                    "html_url": "https://github.com/o/r/releases/tag/1.0.0", "body": ""}]
+        gh = FakeGitHub(release_routes(release, {
+            route("repos/o/r/git/ref/tags/1.0.0"): annotated,
+            route(f"repos/o/r/git/tags/{annotated['object']['sha']}"): fx("git_tag_annotated.json")}))
+        ref = latest_ref(gh, origin(reviewed="0.2"), RepoState(False, "main"))
+        self.assertEqual(ref.sha, fx("git_tag_annotated.json")["object"]["sha"])
+        self.assertNotEqual(ref.sha, annotated["object"]["sha"])
+        self.assertEqual(len(gh.calls), 3)
+
+    def test_unparseable_stable_tag_fails(self):
+        release = [{"tag_name": "release-final", "draft": False, "prerelease": False,
+                    "created_at": "2020-01-01T00:00:00Z", "html_url": "u", "body": ""}]
+        gh = FakeGitHub(release_routes(release, {}))
+        with self.assertRaisesRegex(GitHubError, "unparseable release tag 'release-final'"):
+            latest_ref(gh, origin(), RepoState(False, "main"))
+
+    def test_no_stable_release_fails(self):
+        gh = FakeGitHub(release_routes([], {}))
+        with self.assertRaisesRegex(GitHubError, "no stable release"):
+            latest_ref(gh, origin(), RepoState(False, "main"))
+
+    def test_commits_track_uses_default_branch_head(self):
+        sha = "6b16d60a90b5e4da0882ca413eacb0b473b0cd4b"
+        gh = FakeGitHub({route("repos/o/r/commits/main"): {
+            "sha": sha, "commit": {"committer": {"date": "2026-12-04T15:29:02Z"}}}})
+        ref = latest_ref(gh, origin(track="commits", reviewed=SHA_A), RepoState(False, "main"))
+        self.assertEqual(ref, Ref("main", sha, "2026-12-04T15:29:02Z"))
+        self.assertEqual([call[0] for call in gh.calls], ["repos/o/r/commits/main"])
+
+
+class RepoStateTest(unittest.TestCase):
+    def test_returns_state(self):
+        gh = FakeGitHub({route("repos/o/r"): fx("repo.json")})
+        self.assertEqual(repo_state(gh, origin()), RepoState(archived=False, default_branch="main"))
+
+    def test_archived_mismatch_fails(self):
+        gh = FakeGitHub({route("repos/o/r"): {"archived": True, "default_branch": "main"}})
+        with self.assertRaisesRegex(GitHubError, "archived=true but origin.yml records archived=false"):
+            repo_state(gh, origin())
+        gh = FakeGitHub({route("repos/o/r"): fx("repo.json")})
+        with self.assertRaisesRegex(GitHubError, "archived=false but origin.yml records archived=true"):
+            repo_state(gh, origin(archived=True))
+
+
+# --------------------------------------------------------------------------------------------
+# GitHub query layer: commits and releases between
+# --------------------------------------------------------------------------------------------
+
+COMPARE = f"repos/o/r/compare/v3.0.1...{LATEST_SHA}"
+
+
+class NewCommitsTest(unittest.TestCase):
+    def test_new_commits_from_single_compare(self):
+        compare = fx("compare_ahead.json")
+        gh = FakeGitHub({route(COMPARE, per_page=100): compare})
+        commits = new_commits(gh, origin(), LATEST)
+        self.assertEqual(len(commits), 8)
+        self.assertEqual([c.sha for c in commits], [c["sha"] for c in compare["commits"]])
+        first = compare["commits"][0]
+        self.assertEqual(commits[0], Commit(first["sha"], first["commit"]["committer"]["date"],
+                                            first["commit"]["message"].split("\n")[0], first["html_url"]))
+        self.assertEqual(len(gh.calls), 1)  # one compare, no per-commit calls, no history call without a path
+
+    def test_identical_is_empty(self):
+        gh = FakeGitHub({route(COMPARE, per_page=100): fx("compare_identical.json")})
+        self.assertEqual(new_commits(gh, origin(), LATEST), [])
+
+    def test_path_filter_intersects_full_history(self):
+        compare = fx("compare_ahead.json")
+        shas = [c["sha"] for c in compare["commits"]]
+        history = Pages([[{"sha": shas[3]}, {"sha": "f" * 40}], [{"sha": shas[0]}, {"sha": shas[6]}]])
+        gh = FakeGitHub({route(COMPARE, per_page=100): compare,
+                         route("repos/o/r/commits", sha=LATEST_SHA, path="sub/dir", per_page=100): history})
+        commits = new_commits(gh, origin(path="sub/dir"), LATEST)
+        self.assertEqual([c.sha for c in commits], [shas[0], shas[3], shas[6]])  # compare order kept
+
+    def test_old_dated_merge_commit_is_counted(self):
+        compare = fx("compare_ahead.json")
+        merge = compare["commits"][2]
+        merge["commit"]["committer"]["date"] = "2019-01-01T00:00:00Z"
+        merge["commit"]["message"] = "Merge pull request #7 from a/b\n\nbody"
+        gh = FakeGitHub({route(COMPARE, per_page=100): compare})
+        commits = new_commits(gh, origin(), LATEST)
+        self.assertIn(("Merge pull request #7 from a/b", "2019-01-01T00:00:00Z"),
+                      [(c.title, c.date) for c in commits])
+        for _, params in gh.calls:
+            self.assertNotIn("since", params)
+
+    def test_release_without_changes_under_path_opens_nothing(self):
+        gh = FakeGitHub({route(COMPARE, per_page=100): fx("compare_ahead.json"),
+                         route("repos/o/r/commits", sha=LATEST_SHA, path="sub/dir", per_page=100):
+                             [{"sha": "e" * 40}]})
+        self.assertEqual(new_commits(gh, origin(path="sub/dir"), LATEST), [])
+
+    def test_diverged_or_missing_reviewed_fails_only_that_extension(self):
+        routes = {
+            route("repos/o/diverged/compare/v1...%s" % LATEST_SHA, per_page=100): fx("compare_diverged.json"),
+            route("repos/o/behind/compare/v1...%s" % LATEST_SHA, per_page=100): fx("compare_behind.json"),
+            route("repos/o/gone/compare/v1...%s" % LATEST_SHA, per_page=100): GitHubError("HTTP 404", status=404),
+            route("repos/o/fine/compare/v1...%s" % LATEST_SHA, per_page=100): fx("compare_ahead.json"),
+        }
+        gh = FakeGitHub(routes)
+        errors, results = {}, {}
+        for name in ("diverged", "behind", "gone", "fine"):  # the caller's per-extension loop
+            ext_origin = origin(ext=f"plugins/{name}", repo=f"o/{name}", reviewed="v1")
+            try:
+                results[name] = new_commits(gh, ext_origin, LATEST)
+            except GitHubError as error:
+                errors[name] = str(error)
+        self.assertEqual(sorted(errors), ["behind", "diverged", "gone"])
+        self.assertIn("plugins/diverged", errors["diverged"])
+        self.assertIn("compare status 'diverged'", errors["diverged"])
+        self.assertIn("compare status 'behind'", errors["behind"])
+        self.assertEqual(list(results), ["fine"])
+        self.assertEqual(len(results["fine"]), 8)
+
+    def test_compare_pages_are_all_read(self):
+        compare = fx("compare_ahead.json")
+        page_one = dict(compare, commits=compare["commits"][:5])
+        page_two = dict(compare, commits=compare["commits"][5:])
+        gh = FakeGitHub({route(COMPARE, per_page=100): Pages([page_one, page_two])})
+        self.assertEqual(len(new_commits(gh, origin(), LATEST)), 8)
+
+
+class ReleasesBetweenTest(unittest.TestCase):
+    def setUp(self):
+        self.gh = FakeGitHub(release_routes(releases_fixture(), {}))
+
+    def test_only_releases_after_reviewed_up_to_latest(self):
+        self.assertEqual([r.tag for r in releases_between(self.gh, origin(reviewed="v3.0.1"), LATEST)], ["v3.1.0"])
+
+    def test_ordered_by_version_and_excludes_prerelease_and_draft(self):
+        releases = releases_between(self.gh, origin(reviewed="v2.0.0"), LATEST)
+        self.assertEqual([r.tag for r in releases], ["v2.9.9", "v3.0.1", "v3.1.0"])
+        self.assertIsInstance(releases[0], Release)
+        self.assertTrue(releases[2].url.endswith("/v3.1.0"))
+        self.assertTrue(releases[2].body.startswith("## What's Changed"))
+
+    def test_commits_track_is_empty_without_requests(self):
+        gh = FakeGitHub({})
+        self.assertEqual(releases_between(gh, origin(track="commits", reviewed=SHA_A), LATEST), [])
+        self.assertEqual(gh.calls, [])
+
+
+# --------------------------------------------------------------------------------------------
+# GitHub query layer: license
+# --------------------------------------------------------------------------------------------
+
+def blob(name, sha, kind="file"):
+    return {"name": name, "type": kind, "sha": sha}
+
+
+def license_routes(license_body, root_before, root_after, dir_before, dir_after, ref_after="v3.1.0"):
+    contents = "repos/o/r/contents"
+    return {
+        route("repos/o/r/license", ref="v3.1.0"): license_body,
+        route(contents, ref="v3.0.1"): root_before,
+        route(contents, ref=ref_after): root_after,
+        route(contents + "/sub/dir", ref="v3.0.1"): dir_before,
+        route(contents + "/sub/dir", ref=ref_after): dir_after,
+    }
+
+
+class LicenseTest(unittest.TestCase):
+    def state(self, routes, **overrides):
+        return license_state(FakeGitHub(routes), origin(path="sub/dir", **overrides), LATEST)
+
+    def test_unchanged_license(self):
+        root = [blob("LICENSE", "a" * 40), blob("package.json", "1" * 40)]
+        subdir = [blob("NOTICE", "b" * 40)]
+        state = self.state(license_routes(fx("license_apache.json"), root, root, subdir, subdir))
+        self.assertEqual(state, LicenseState("Apache-2.0", []))
+        self.assertFalse(license_changed(origin(), state))
+
+    def test_license_noassertion_is_a_change_unless_recorded(self):
+        root = [blob("LICENSE", "a" * 40)]
+        subdir = [blob("NOTICE", "b" * 40)]
+        state = self.state(license_routes(fx("license_noassertion.json"), root, root, subdir, subdir))
+        self.assertEqual(state.spdx, "NOASSERTION")
+        self.assertFalse(license_changed(origin(license="NOASSERTION"), state))  # the user recorded it
+        self.assertTrue(license_changed(origin(license="Apache-2.0"), state))
+        # a 404 (no license detected at all) reads as NOASSERTION too
+        routes = license_routes(fx("license_apache.json"), root, root, subdir, subdir)
+        routes[route("repos/o/r/license", ref="v3.1.0")] = GitHubError("HTTP 404", status=404)
+        missing = self.state(routes)
+        self.assertEqual(missing.spdx, "NOASSERTION")
+        self.assertTrue(license_changed(origin(license="Apache-2.0"), missing))
+        self.assertFalse(license_changed(origin(license="NOASSERTION"), missing))
+
+    def test_spdx_difference_is_a_change(self):
+        root = [blob("LICENSE", "a" * 40)]
+        state = self.state(license_routes(fx("license_apache.json"), root, root, [], []), license="MIT")
+        self.assertTrue(license_changed(origin(license="MIT"), state))
+
+    def test_license_file_blob_change_reported(self):
+        before = [blob("LICENSE", "a" * 40), blob("README.md", "1" * 40), blob("lib", "2" * 40, "dir")]
+        after = [blob("LICENSE", "c" * 40), blob("README.md", "9" * 40), blob("lib", "8" * 40, "dir")]
+        dir_before = [blob("NOTICE", "b" * 40)]
+        dir_after = [blob("NOTICE", "b" * 40), blob("NOTICE.txt", "d" * 40), blob("license.md", "e" * 40)]
+        state = self.state(license_routes(fx("license_apache.json"), before, after, dir_before, dir_after))
+        self.assertEqual(state.changed_files, ["LICENSE", "sub/dir/NOTICE.txt", "sub/dir/license.md"])
+        self.assertTrue(license_changed(origin(), state))
+
+    def test_license_dir_missing_at_reviewed_reported(self):
+        root = [blob("LICENSE", "a" * 40)]
+        routes = license_routes(fx("license_apache.json"), root, root,
+                                GitHubError("HTTP 404", status=404), [blob("NOTICE", "b" * 40)])
+        state = self.state(routes)
+        self.assertEqual(state.changed_files, ["sub/dir/ (directory missing at reviewed)"])
+        routes = license_routes(fx("license_apache.json"), root, root,
+                                [blob("NOTICE", "b" * 40)], GitHubError("HTTP 404", status=404))
+        self.assertEqual(self.state(routes).changed_files, ["sub/dir/ (directory missing at latest)"])
+
+    def test_directory_missing_at_both_ends_fails(self):
+        root = [blob("LICENSE", "a" * 40)]
+        missing = GitHubError("HTTP 404", status=404)
+        with self.assertRaisesRegex(GitHubError, "exists at neither"):
+            self.state(license_routes(fx("license_apache.json"), root, root, missing, missing))
+
+    def test_non_404_error_propagates(self):
+        root = [blob("LICENSE", "a" * 40)]
+        boom = GitHubError("HTTP 500", status=500)
+        with self.assertRaises(GitHubError):
+            self.state(license_routes(fx("license_apache.json"), root, root, boom, boom))
+
+    def test_commits_track_reads_contents_at_head_sha(self):
+        root = [blob("LICENSE", "a" * 40)]
+        routes = license_routes(fx("license_apache.json"), root, root, [], [], ref_after=LATEST_SHA)
+        routes[route("repos/o/r/license", ref="main")] = routes.pop(route("repos/o/r/license", ref="v3.1.0"))
+        gh = FakeGitHub(routes)
+        latest = Ref("main", LATEST_SHA, "2026-01-01T00:00:00Z")
+        state = license_state(gh, origin(track="commits", path="sub/dir", reviewed="v3.0.1"), latest)
+        self.assertEqual(state.changed_files, [])
+        self.assertLessEqual(len(gh.calls), 5)  # one license call plus at most four contents calls
+
+
+# --------------------------------------------------------------------------------------------
+# GitHub transport
+# --------------------------------------------------------------------------------------------
+
+class TransportTest(unittest.TestCase):
+    def test_get_all_follows_link_header(self):
+        def link(page):
+            return f'<{API}/repos/o/r/things?per_page=100&page={page}>; rel="next"'
+        opener = FakeOpener({
+            f"{API}/repos/o/r/things?per_page=100": ok([1, 2], Link=link(2)),
+            f"{API}/repos/o/r/things?per_page=100&page=2": ok([3], Link=link(3) + ', <x>; rel="last"'),
+            f"{API}/repos/o/r/things?per_page=100&page=3": ok([4, 5]),
+        })
+        gh = GitHub("token", opener=opener)
+        self.assertEqual(gh.get_all("repos/o/r/things", {"per_page": 100}), [1, 2, 3, 4, 5])
+        self.assertEqual(gh.requests, 3)
+
+    def test_link_to_foreign_host_refused(self):
+        for target in ("https://evil.example/repos/o/r/things?page=2", "http://api.github.com/repos/o/r/things?page=2"):
+            opener = FakeOpener({f"{API}/repos/o/r/things": ok([1], Link=f'<{target}>; rel="next"')})
+            gh = GitHub("token", opener=opener)
+            with self.assertRaisesRegex(GitHubError, "foreign host"):
+                gh.get_all("repos/o/r/things")
+            self.assertEqual(opener.urls, [f"{API}/repos/o/r/things"])  # the foreign URL was never requested
+
+    def test_refs_are_url_encoded(self):
+        gh_origin = origin(reviewed="release/1.0")
+        opener = FakeOpener({
+            f"{API}/repos/o/r/git/ref/tags/release%2F1.0": ok(fx("ref_tag_lightweight.json")),
+            f"{API}/repos/o/r/compare/release%2F1.0...{LATEST_SHA}?per_page=100": ok(fx("compare_identical.json")),
+        })
+        gh = GitHub("token", opener=opener)
+        self.assertEqual(backport_check._resolve_tag(gh, gh_origin, "release/1.0"), LATEST_SHA)
+        self.assertEqual(new_commits(gh, gh_origin, LATEST), [])
+        self.assertEqual(len(opener.urls), 2)
+
+    def test_http_error_is_a_failure_not_empty(self):
+        for status in (404, 500):
+            opener = FakeOpener({f"{API}/repos/o/r/releases?per_page=100": (status, {}, {"message": "x"}),
+                                 f"{API}/repos/o/r/compare/v3.0.1...{LATEST_SHA}?per_page=100": (status, {}, {})})
+            gh = GitHub("token", opener=opener)
+            with self.assertRaises(GitHubError) as caught:
+                gh.get_all("repos/o/r/releases", {"per_page": 100})
+            self.assertEqual(caught.exception.status, status)
+            self.assertEqual(str(caught.exception), f"HTTP {status} for GET /repos/o/r/releases")
+            with self.assertRaises(GitHubError):
+                new_commits(gh, origin(), LATEST)  # an error is never reported as "no new commits"
+
+    def test_network_error_is_a_failure(self):
+        def broken(request, timeout=None):
+            raise urllib.error.URLError("connection refused")
+        with self.assertRaisesRegex(GitHubError, "network error"):
+            GitHub("token", opener=broken).get("repos/o/r")
+
+    def test_non_json_body_is_a_failure(self):
+        class Html(FakeOpener):
+            def __call__(self, request, timeout=None):
+                message = email.message.Message()
+                message["X-RateLimit-Remaining"] = "4000"
+                return FakeResponse(200, message, b"<html>")
+        with self.assertRaisesRegex(GitHubError, "not JSON"):
+            GitHub("token", opener=Html({})).get("repos/o/r")
+
+    def test_low_rate_limit_trips_mid_extension(self):
+        compare = fx("compare_ahead.json")
+        opener = FakeOpener({
+            f"{API}/repos/o/r/compare/v3.0.1...{LATEST_SHA}?per_page=100": ok(compare, **{"X-RateLimit-Remaining": "60"}),
+            f"{API}/repos/o/r/commits?sha={LATEST_SHA}&path=sub%2Fdir&per_page=100":
+                ok([{"sha": "a" * 40}], **{"X-RateLimit-Remaining": "49"}),
+        })
+        gh = GitHub("token", opener=opener)
+        with self.assertRaisesRegex(GitHubError, "rate limit.*49 remaining"):
+            new_commits(gh, origin(path="sub/dir"), LATEST)  # trips on the second call, not "no commits"
+
+    def test_rate_limit_boundary(self):
+        for remaining, trips in (("50", False), ("49", True), ("0", True)):
+            opener = FakeOpener({f"{API}/repos/o/r": ok({}, **{"X-RateLimit-Remaining": remaining})})
+            gh = GitHub("token", opener=opener)
+            if trips:
+                with self.assertRaisesRegex(GitHubError, "rate limit"):
+                    gh.get("repos/o/r")
+            else:
+                self.assertEqual(gh.get("repos/o/r"), {})
+
+    def test_rate_limit_on_http_403_is_named(self):
+        opener = FakeOpener({f"{API}/repos/o/r": (403, {"X-RateLimit-Remaining": "0"}, {})})
+        with self.assertRaisesRegex(GitHubError, "rate limit"):
+            GitHub("token", opener=opener).get("repos/o/r")
+
+    def test_missing_rate_limit_header_fails(self):
+        class Bare(FakeOpener):
+            def __call__(self, request, timeout=None):
+                return FakeResponse(200, email.message.Message(), b"{}")
+        with self.assertRaisesRegex(GitHubError, "X-RateLimit-Remaining"):
+            GitHub("token", opener=Bare({})).get("repos/o/r")
+
+    def test_error_text_never_contains_token(self):
+        token = "ghp_SECRETTOKEN123"
+
+        def leaking(request, timeout=None):
+            raise urllib.error.URLError(f"failed with {token}")
+        openers = [
+            FakeOpener({f"{API}/repos/o/r": (500, {"X-Echo": token}, {"message": token})}),
+            FakeOpener({f"{API}/repos/o/r": (404, {}, {"message": token})}),
+            FakeOpener({f"{API}/repos/o/r": ok({}, **{"X-RateLimit-Remaining": "3", "X-Echo": token})}),
+            FakeOpener({f"{API}/repos/o/r": ok({}, Link=f'<https://evil.example/{token}>; rel="next"')}),
+            leaking,
+        ]
+        for opener in openers:
+            with self.assertRaises(GitHubError) as caught:
+                GitHub(token, opener=opener).get_all("repos/o/r")
+            self.assertNotIn(token, str(caught.exception))
+            self.assertNotIn(token, repr(caught.exception))
+        self.assertNotIn(token, str(GitHubError("dry run: write refused")))
+
+    def test_token_is_sent_only_as_authorization_header(self):
+        opener = FakeOpener({f"{API}/repos/o/r": ok({})})
+        GitHub("tok", opener=opener).get("repos/o/r")
+        request = opener.requests[0]
+        self.assertEqual(request.get_header("Authorization"), "Bearer tok")
+        self.assertNotIn("tok", request.full_url)
+
+    def test_dry_run_refuses_writes_at_transport(self):
+        opener = FakeOpener({f"{API}/repos/o/r": ok({"a": 1})})
+        gh = GitHub("token", dry_run=True, opener=opener)
+        for write in (lambda: gh.post("repos/o/r/issues", {"title": "t"}),
+                      lambda: gh.patch("repos/o/r/issues/1", {"state": "closed"})):
+            with self.assertRaisesRegex(GitHubError, "^dry run: write refused$"):
+                write()
+        self.assertEqual(opener.requests, [])
+        self.assertEqual(gh.requests, 0)
+        self.assertEqual(gh.get("repos/o/r"), {"a": 1})  # reads still work
+
+    def test_writes_send_json_when_not_dry_run(self):
+        opener = FakeOpener({f"{API}/repos/o/r/issues": ok({"number": 5}), f"{API}/repos/o/r/issues/5": ok({"ok": 1})})
+        gh = GitHub("token", opener=opener)
+        self.assertEqual(gh.post("repos/o/r/issues", {"title": "t"}), {"number": 5})
+        self.assertEqual(gh.patch("repos/o/r/issues/5", {"state": "closed"}), {"ok": 1})
+        self.assertEqual([r.get_method() for r in opener.requests], ["POST", "PATCH"])
+        self.assertEqual(json.loads(opener.requests[0].data), {"title": "t"})
 
 
 if __name__ == "__main__":
