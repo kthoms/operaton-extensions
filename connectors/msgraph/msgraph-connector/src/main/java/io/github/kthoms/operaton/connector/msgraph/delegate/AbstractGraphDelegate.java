@@ -8,13 +8,16 @@ import io.github.kthoms.operaton.connector.msgraph.GraphAccountRegistry;
 import io.github.kthoms.operaton.connector.msgraph.GraphDownload;
 import io.github.kthoms.operaton.connector.msgraph.GraphException;
 import io.github.kthoms.operaton.connector.msgraph.internal.GraphAction;
+import io.github.kthoms.operaton.connector.msgraph.internal.LongText;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.variable.value.FileValue;
 import org.operaton.bpm.engine.variable.value.TypedValue;
 
@@ -24,7 +27,9 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
  * <em>input parameters</em> ({@code operaton:inputOutput}), and write the response parameters as
  * process variables named {@code <resultPrefix><Name>} (default prefix {@code msgraph}, so {@code
  * msgraphItemId}, {@code msgraphWebUrl}, ...). Only text, number and boolean results become
- * variables; lists are available as their {@code ...Json} text.
+ * variables; lists are available as their {@code ...Json} text. A text over 4000 characters (the
+ * limit of a string variable, typically {@code itemsJson}) is stored as an object value in the JSON
+ * data format, which needs Spin JSON in the engine; without it the task fails with an explanation.
  *
  * <p>Three parameters exist only for delegates, because a delegate can use typed variables directly:
  * {@code contentVariable} (upload: the variable to upload, a file variable keeps its file name and
@@ -67,20 +72,27 @@ public abstract class AbstractGraphDelegate implements JavaDelegate {
                 registry != null ? action.execute(registry, parameters) : action.execute(parameters);
 
         String prefix = text(parameters.get("resultPrefix")) != null ? text(parameters.get("resultPrefix")) : "msgraph";
+        ProcessEngineConfigurationImpl configuration =
+                (ProcessEngineConfigurationImpl) execution.getProcessEngine().getProcessEngineConfiguration();
+        Map<String, Object> variables = new LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : result.entrySet()) {
             Object value = entry.getValue();
             if (value instanceof GraphDownload download) {
                 String target = text(parameters.get("targetVariable")) != null
                         ? text(parameters.get("targetVariable"))
                         : prefix + "Content";
-                execution.setVariable(target, download.getFileValue());
+                variables.put(target, download.getFileValue());
             } else if (value == null
                     || value instanceof CharSequence
                     || value instanceof Number
                     || value instanceof Boolean) {
-                execution.setVariable(variableName(prefix, entry.getKey()), value);
+                String name = variableName(prefix, entry.getKey());
+                Object plain = value instanceof CharSequence chars ? chars.toString() : value;
+                variables.put(name, LongText.variableValue(name, plain, configuration));
             }
         }
+        // converted before the first write, so a text that cannot be stored leaves no partial result
+        variables.forEach(execution::setVariable);
     }
 
     private Object typedValue(DelegateExecution execution, String variable) {
