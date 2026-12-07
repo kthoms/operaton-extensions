@@ -810,6 +810,15 @@ class SyncIssueTest(unittest.TestCase):
         self.assertEqual(body["title"], "Backport check: plugins/x (o/r) v3.0.1..v3.1.0")
         self.assertEqual(body["body"].split("\n", 1)[0], MARKER)
 
+    def test_commits_track_title_and_range_use_the_head_sha(self):
+        r = result(commits=[commit()], track="commits", reviewed=SHA_A)
+        latest = Ref("master", SHA_B, "2024-01-01T00:00:00Z")
+        r = CheckResult(r.origin, latest, r.commits, r.releases, r.license)
+        self.assertEqual(backport_check.issue_title(r), f"Backport check: plugins/x (o/r) {SHA_A}..{SHA_B}")
+        body = backport_check.issue_body(r)
+        self.assertIn(f"`{SHA_A}`..`{SHA_B}` of o/r", body)
+        self.assertNotIn("master", body)
+
     def test_existing_issue_is_updated_not_duplicated(self):
         r = result(commits=[commit()])
         gh = FakeIssues([issue(7, MARKER + "\nold")])

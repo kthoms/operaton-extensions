@@ -582,7 +582,7 @@ def _compare_url(r: CheckResult) -> str:
 
 def issue_title(r: CheckResult) -> str:
     return (f"Backport check: {r.origin.ext} ({r.origin.repo}) "
-            f"{r.origin.reviewed}..{_neutralise(r.latest.name)}")
+            f"{r.origin.reviewed}..{_neutralise(_at(r.origin, r.latest))}")
 
 
 def issue_body(r: CheckResult) -> str:
@@ -598,7 +598,7 @@ def issue_body(r: CheckResult) -> str:
         head += ["", "## License change: stop and decide before porting", "", _prose("\n".join(lines))]
     scope = f" under `{o.path}`" if o.path else ""
     head += ["", "## Range", "",
-             f"`{o.reviewed}`..`{r.latest.name.replace('`', '')}` of {o.repo}{scope}", "",
+             f"`{o.reviewed}`..`{_at(o, r.latest).replace('`', '')}` of {o.repo}{scope}", "",
              f"Compare: {_compare_url(r)}"]
     blocks = []
     for index, release in enumerate(r.releases):
