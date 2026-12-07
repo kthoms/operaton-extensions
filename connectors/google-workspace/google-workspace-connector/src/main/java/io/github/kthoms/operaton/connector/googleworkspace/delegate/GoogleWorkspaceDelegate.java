@@ -54,7 +54,14 @@ public class GoogleWorkspaceDelegate implements JavaDelegate {
         Map<String, Object> parameters = new HashMap<>(execution.getVariablesLocal());
         GoogleWorkspaceRegistry accounts = registry != null ? registry : GoogleWorkspaceRegistry.current();
         Map<String, Object> result = accounts.execute(parameters, false);
+        writeResults(execution, parameters, result);
+    }
 
+    /**
+     * Converts every result to a storable variable value first and only then writes them, so a text
+     * that cannot be stored leaves no partial result. Package-private for the unit test.
+     */
+    void writeResults(DelegateExecution execution, Map<String, Object> parameters, Map<String, Object> result) {
         Object configured = parameters.get(RESULT_PREFIX);
         String prefix = configured == null || configured.toString().isBlank()
                 ? "google"

@@ -70,7 +70,14 @@ public abstract class AbstractGraphDelegate implements JavaDelegate {
         }
         Map<String, Object> result =
                 registry != null ? action.execute(registry, parameters) : action.execute(parameters);
+        writeResults(execution, parameters, result);
+    }
 
+    /**
+     * Converts every result to a storable variable value first and only then writes them, so a text
+     * that cannot be stored leaves no partial result. Package-private for the unit test.
+     */
+    void writeResults(DelegateExecution execution, Map<String, Object> parameters, Map<String, Object> result) {
         String prefix = text(parameters.get("resultPrefix")) != null ? text(parameters.get("resultPrefix")) : "msgraph";
         ProcessEngineConfigurationImpl configuration =
                 (ProcessEngineConfigurationImpl) execution.getProcessEngine().getProcessEngineConfiguration();

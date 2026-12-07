@@ -15,7 +15,8 @@
  *  limitations under the License.
  *
  * Ported from https://github.com/cibseven/cibseven/blob/main/connect/ai-agent/src/main/java/org/cibseven/connect/ai/agent/impl/AgentResponseImpl.java (Apache-2.0)
- * Changes: Operaton packages, the check for a JSON serializer, the variable name in the message.
+ * Changes: Operaton packages, the check for a JSON serializer, the variable name in the message,
+ * API reduced to variableValue; remedy text changed.
  * Copied from connectors/ai-llm (internal/LongText.java), the extensions being
  * self-contained.
  */
@@ -44,16 +45,17 @@ public final class LongText {
     private LongText() {}
 
     /**
-     * The value for a result variable: a string over the limit as a JSON object value, anything else
+     * The value for a result variable: a text (any {@link CharSequence}) over the limit as a JSON object value, anything else
      * as it is.
      *
      * @throws GraphException for a string over the limit when no engine configuration is
      *     active or the engine has no JSON serializer, naming the variable and the remedy
      */
     public static Object variableValue(String name, Object value, ProcessEngineConfigurationImpl configuration) {
-        if (!(value instanceof String text) || text.length() <= STRING_VARIABLE_LIMIT) {
+        if (!(value instanceof CharSequence chars) || chars.length() <= STRING_VARIABLE_LIMIT) {
             return value;
         }
+        String text = chars.toString();
         ObjectValue converted = objectValue(text);
         String what = "the variable '" + name + "' of " + text.length() + " characters (more than "
                 + STRING_VARIABLE_LIMIT + ", the limit of a string variable)";

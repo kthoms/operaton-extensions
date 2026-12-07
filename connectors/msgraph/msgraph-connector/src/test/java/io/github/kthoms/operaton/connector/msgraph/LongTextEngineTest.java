@@ -89,11 +89,16 @@ class LongTextEngineTest {
 
     /** A folder of {@code count} files with 100-character names; 30 of them make itemsJson longer than 4000. */
     private static void stubFolder(int count) {
+        stubFolder(count, 96);
+    }
+
+    /** A folder of {@code count} files whose names are the 4-character index followed by {@code padding} characters. */
+    private static void stubFolder(int count, int padding) {
         List<Map<String, Object>> value = new ArrayList<>();
         for (int i = 0; i < count; i++) {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("id", "item-" + i);
-            item.put("name", String.format("%03d-", i) + "x".repeat(96));
+            item.put("name", String.format("%03d-", i) + "x".repeat(padding));
             item.put("size", 1024);
             item.put("file", Map.of("mimeType", "application/pdf"));
             item.put("webUrl", "https://contoso.sharepoint.com/Contracts/" + i + ".pdf");
@@ -164,6 +169,21 @@ class LongTextEngineTest {
         HistoricVariableInstance stored = historic(withSpin, instance, "filesItemsJson");
         assertThat(stored.getTypeName()).isEqualTo(ValueType.STRING.getName());
         assertThat((String) stored.getValue()).contains("\"id\":\"item-0\"").hasSizeLessThanOrEqualTo(4000);
+    }
+
+    @Test
+    void theStringLimitItselfStaysAString() {
+        // measure itemsJson of a one-file folder, then pad the name so the text is exactly 4000 characters
+        stubFolder(1, 0);
+        ProcessInstance probe = withSpin.getRuntimeService().startProcessInstanceByKey("msgraph-long-delegate");
+        int measured = ((String) readBack(withSpin, probe, "filesItemsJson")).length();
+        stubFolder(1, 4000 - measured);
+
+        ProcessInstance instance = withSpin.getRuntimeService().startProcessInstanceByKey("msgraph-long-delegate");
+
+        HistoricVariableInstance stored = historic(withSpin, instance, "filesItemsJson");
+        assertThat(stored.getTypeName()).isEqualTo(ValueType.STRING.getName());
+        assertThat((String) stored.getValue()).hasSize(4000);
     }
 
     @Test
