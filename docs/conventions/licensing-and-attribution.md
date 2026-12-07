@@ -49,12 +49,36 @@ A direct copy or port of code from another project:
    non-prerelease) release; `track: commits` follows the default branch, and `ported` and
    `reviewed` are then full 40-character commit SHAs. `reviewed` means: every upstream change up to
    this ref was looked at and either ported, skipped with a reason, or turned into a decision. It
-   advances only through a merged backport PR, never by hand.
+   advances only through a merged PR: a backport PR, or a maintainer PR that records a reviewed
+   stop or a rejected range. Never by a direct push.
 
 A scheduled check (`backport-check` workflow, the 1st and 15th of each month at 04:00 UTC, also
-runnable by hand) compares each `origin.yml` with its upstream and opens or updates one
-`backport-check` issue per extension that has new upstream changes, a license change or an archived
-upstream. The [`/backport` skill](../../.claude/skills/backport/SKILL.md) analyses such an issue,
+runnable by hand) compares each `origin.yml` with its upstream. Outcomes per extension:
+
+- New upstream commits (or releases) since `reviewed`, or a license change: one open
+  `backport-check` issue is opened, or updated if one is open. Only open issues are matched: an
+  issue closed by hand while upstream is still ahead is replaced by a new one on the next run, so
+  closing the issue does not dismiss the work; advancing `reviewed` by PR does.
+- Nothing new left: an open check issue for the extension is closed with a comment.
+- `archived: true` in `origin.yml`: the extension gets one repository-metadata read. If upstream is
+  no longer archived, the extension fails ("set `archived: false` in `origin.yml`"). With
+  `archived: false` and an archived upstream it fails too. No issue is ever opened for the
+  archived state; a failed extension fails the workflow run.
+- The upstream `path` no longer exists at the latest ref: the extension fails ("update
+  `origin.yml`").
+- A release whose tag is not a version is skipped with a log line.
+- A compare of more than 250 commits fails the extension. Recovery: advance `reviewed` by PR to an
+  intermediate upstream ref (an earlier release or commit) so the range fits, and repeat.
+
+A license stop (the `/backport` skill ends the extension before any PR) persists for the same
+`<reviewed>..<latest>` range. The maintainer clears it by merging a PR that updates `origin.yml`
+after reviewing the license change: `license` if the SPDX id changed, and/or `reviewed` advanced
+to the reviewed upstream ref. An injection stop persists for the same range; the maintainer clears
+it either by advancing `reviewed` past the range through a merged PR (range rejected) or by
+deleting the stop comment (retry). A `backport-error` is transient: the next run retries and edits
+the existing comment. Failed extensions never open issues of their own.
+
+The [`/backport` skill](../../.claude/skills/backport/SKILL.md) analyses such an issue,
 ports what is worth porting and opens a PR targeting `develop`. Backport PRs are labelled
 `backport` and never auto-merge; a person reviews and merges them. The files a backport adds
 get the same attribution as the original port: original header, the `Ported from` line, the

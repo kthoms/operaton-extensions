@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import backport_check  # noqa: E402
 from backport_check import (  # noqa: E402
-    CheckResult, Commit, GitHub, GitHubError, LicenseState, Origin, Ref, Release, RepoState, find_origins,
+    check, check_path_exists, sanitize_line, CheckResult, Commit, GitHub, GitHubError, LicenseState, Origin, Ref, Release, RepoState, find_origins,
     latest_ref, license_changed, license_state, load_origin, main, needs_issue, new_commits, releases_between, repo_state,
     sanitize, sync_issue)
 
@@ -310,12 +310,45 @@ class LatestRefTest(unittest.TestCase):
         self.assertNotEqual(ref.sha, annotated["object"]["sha"])
         self.assertEqual(len(gh.calls), 3)
 
-    def test_unparseable_stable_tag_fails(self):
+    def test_non_version_stable_tags_are_skipped_with_a_stderr_line(self):
+        def rel(tag):
+            return {"tag_name": tag, "draft": False, "prerelease": False, "created_at": "2020-01-01T00:00:00Z",
+                    "html_url": "u", "body": ""}
+        gh = FakeGitHub(release_routes([rel("camunda-bpm-7.23.0"), rel("nightly"), rel("v1.2.3")], {
+            route("repos/o/r/git/ref/tags/v1.2.3"): fx("ref_tag_lightweight.json")}))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            ref = latest_ref(gh, origin(), RepoState(False, "main"))
+            between = releases_between(gh, origin(reviewed="v1.0.0"), Ref("v1.2.3", LATEST_SHA, "d"))
+        self.assertEqual(ref.name, "v1.2.3")
+        self.assertEqual([r.tag for r in between], ["v1.2.3"])
+        lines = err.getvalue().splitlines()
+        self.assertIn("skipping release camunda-bpm-7.23.0: not a version tag", lines)
+        self.assertIn("skipping release nightly: not a version tag", lines)
+
+    def test_only_non_version_stable_tags_fail(self):
         release = [{"tag_name": "latest", "draft": False, "prerelease": False,
                     "created_at": "2020-01-01T00:00:00Z", "html_url": "u", "body": ""}]
         gh = FakeGitHub(release_routes(release, {}))
-        with self.assertRaisesRegex(GitHubError, "unparseable release tag 'latest'"):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaisesRegex(GitHubError, "no stable release"):
             latest_ref(gh, origin(), RepoState(False, "main"))
+
+    def test_api_sha_must_be_40_hex(self):
+        gh = FakeGitHub({route("repos/o/r/commits/main"): {
+            "sha": "abc", "commit": {"committer": {"date": "2026-12-04T15:29:02Z"}}}})
+        with self.assertRaisesRegex(GitHubError, "not a 40-hex"):
+            latest_ref(gh, origin(track="commits", reviewed=SHA_A), RepoState(False, "main"))
+        release = [{"tag_name": "1.0.0", "draft": False, "prerelease": False, "created_at": "2020-01-01T00:00:00Z",
+                    "html_url": "u", "body": ""}]
+        gh = FakeGitHub(release_routes(release, {route("repos/o/r/git/ref/tags/1.0.0"): {
+            "object": {"type": "commit", "sha": "--upload-pack=x"}}}))
+        with self.assertRaisesRegex(GitHubError, "not a 40-hex"):
+            latest_ref(gh, origin(reviewed="0.2"), RepoState(False, "main"))
+        compare = fx("compare_ahead.json")
+        compare["commits"][0]["sha"] = "ZZ"
+        gh = FakeGitHub({route(COMPARE, per_page=100): compare})
+        with self.assertRaisesRegex(GitHubError, "not a 40-hex"):
+            new_commits(gh, origin(), LATEST)
 
     def test_suffixed_tags_are_prereleases(self):
         def rel(tag):
@@ -352,8 +385,12 @@ class RepoStateTest(unittest.TestCase):
         with self.assertRaisesRegex(GitHubError, "archived=true but origin.yml records archived=false"):
             repo_state(gh, origin())
         gh = FakeGitHub({route("repos/o/r"): fx("repo.json")})
-        with self.assertRaisesRegex(GitHubError, "archived=false but origin.yml records archived=true"):
+        with self.assertRaisesRegex(GitHubError, "upstream is no longer archived: set archived: false in origin.yml"):
             repo_state(gh, origin(archived=True))
+
+    def test_archived_and_still_archived_is_fine(self):
+        gh = FakeGitHub({route("repos/o/r"): {"archived": True, "default_branch": "main"}})
+        self.assertEqual(repo_state(gh, origin(archived=True)), RepoState(archived=True, default_branch="main"))
 
 
 # --------------------------------------------------------------------------------------------
@@ -361,6 +398,8 @@ class RepoStateTest(unittest.TestCase):
 # --------------------------------------------------------------------------------------------
 
 COMPARE = f"repos/o/r/compare/v3.0.1...{LATEST_SHA}"
+OLDEST_DATE = "2023-06-28T10:10:28Z"  # the oldest committer date of compare_ahead.json
+SINCE_PARAM = "2023-06-28T10%3A10%3A28Z"
 
 
 class NewCommitsTest(unittest.TestCase):
@@ -384,9 +423,11 @@ class NewCommitsTest(unittest.TestCase):
         shas = [c["sha"] for c in compare["commits"]]
         history = Pages([[{"sha": shas[3]}, {"sha": "f" * 40}], [{"sha": shas[0]}, {"sha": shas[6]}]])
         gh = FakeGitHub({route(COMPARE, per_page=100): compare,
-                         route("repos/o/r/commits", sha=LATEST_SHA, path="sub/dir", per_page=100): history})
+                         route("repos/o/r/commits", sha=LATEST_SHA, path="sub/dir", since=OLDEST_DATE, per_page=100): history})
         commits = new_commits(gh, origin(path="sub/dir"), LATEST)
         self.assertEqual([c.sha for c in commits], [shas[0], shas[3], shas[6]])  # compare order kept
+        listing = [params for path, params in gh.calls if path == "repos/o/r/commits"]
+        self.assertEqual(listing, [{"sha": LATEST_SHA, "path": "sub/dir", "since": OLDEST_DATE, "per_page": 100}])
 
     def test_old_dated_merge_commit_is_counted(self):
         # reachability, not dates: the old-dated merge is only on page 2 of the path history
@@ -395,7 +436,7 @@ class NewCommitsTest(unittest.TestCase):
         merge["commit"]["committer"]["date"] = "2019-01-01T00:00:00Z"
         merge["commit"]["message"] = "Merge pull request #7 from a/b\n\nbody"
         shas = [c["sha"] for c in compare["commits"]]
-        history_url = f"{API}/repos/o/r/commits?sha={LATEST_SHA}&path=sub%2Fdir&per_page=100"
+        history_url = f"{API}/repos/o/r/commits?sha={LATEST_SHA}&path=sub%2Fdir&since=2019-01-01T00%3A00%3A00Z&per_page=100"
         opener = FakeOpener({
             f"{API}/{COMPARE}?per_page=100": ok(compare),
             history_url: ok([{"sha": shas[5]}], Link=f'<{history_url}&page=2>; rel="next"'),
@@ -407,11 +448,42 @@ class NewCommitsTest(unittest.TestCase):
         self.assertEqual(commits[0].date, "2019-01-01T00:00:00Z")
         self.assertEqual(commits[0].title, "Merge pull request #7 from a/b")
         self.assertEqual(gh.requests, 3)
-        self.assertFalse(any("since" in url for url in opener.urls))
+        history_urls = [url for url in opener.urls if "/commits?" in url]
+        self.assertEqual(len(history_urls), 2)
+        self.assertTrue(all(f"since=2019-01-01T00%3A00%3A00Z" in url for url in history_urls))  # `since` sent, URL-encoded
+
+    def test_since_filtering_endpoint_keeps_an_old_dated_compare_commit(self):
+        # reviewed is dated 2023-05; a compare-set commit is dated 2019. The commits endpoint honours
+        # `since` by committer date, so a `since` of reviewed's date would drop it: the oldest
+        # compare-set date must be sent instead.
+        compare = fx("compare_ahead.json")
+        old = compare["commits"][0]
+        old["commit"]["committer"]["date"] = "2019-01-01T00:00:00Z"
+        shas = [c["sha"] for c in compare["commits"]]
+        dates = {c["sha"]: c["commit"]["committer"]["date"] for c in compare["commits"]}
+
+        class Filtering(FakeGitHub):
+            def get_all(self, path, params=None):
+                self.calls.append((path, dict(params)))
+                if path != "repos/o/r/commits":
+                    return super().get_all(path, params)
+                return [{"sha": sha} for sha in (shas[0], shas[4], "f" * 40)
+                        if dates.get(sha, "2000-01-01T00:00:00Z") >= params["since"]]
+
+        gh = Filtering({route(COMPARE, per_page=100): compare})
+        commits = new_commits(gh, origin(path="sub/dir"), LATEST)
+        self.assertEqual([c.sha for c in commits], [shas[0], shas[4]])
+        self.assertEqual([p["since"] for path, p in gh.calls if path == "repos/o/r/commits"],
+                         ["2019-01-01T00:00:00Z"])
+
+    def test_empty_compare_set_makes_no_path_listing_call(self):
+        gh = FakeGitHub({route(COMPARE, per_page=100): fx("compare_identical.json")})
+        self.assertEqual(new_commits(gh, origin(path="sub/dir"), LATEST), [])
+        self.assertEqual([path for path, _ in gh.calls], [COMPARE])
 
     def test_release_without_changes_under_path_opens_nothing(self):
         gh = FakeGitHub({route(COMPARE, per_page=100): fx("compare_ahead.json"),
-                         route("repos/o/r/commits", sha=LATEST_SHA, path="sub/dir", per_page=100):
+                         route("repos/o/r/commits", sha=LATEST_SHA, path="sub/dir", since=OLDEST_DATE, per_page=100):
                              [{"sha": "e" * 40}]})
         self.assertEqual(new_commits(gh, origin(path="sub/dir"), LATEST), [])
 
@@ -456,6 +528,42 @@ class NewCommitsTest(unittest.TestCase):
             new_commits(gh, origin(), LATEST)
 
 
+class PathExistsTest(unittest.TestCase):
+    def test_present_path_passes(self):
+        gh = FakeGitHub({route("repos/o/r/contents/sub/dir", ref="v3.1.0"): []})
+        check_path_exists(gh, origin(path="sub/dir"), LATEST)
+
+    def test_no_path_makes_no_request(self):
+        gh = FakeGitHub({})
+        check_path_exists(gh, origin(), LATEST)
+        self.assertEqual(gh.calls, [])
+
+    def test_moved_path_fails_loudly(self):
+        gh = FakeGitHub({route("repos/o/r/contents/sub/dir", ref="v3.1.0"): GitHubError("HTTP 404", status=404)})
+        with self.assertRaisesRegex(GitHubError, "upstream path sub/dir not found at v3.1.0: update origin.yml"):
+            check_path_exists(gh, origin(path="sub/dir"), LATEST)
+
+    def test_other_errors_propagate(self):
+        gh = FakeGitHub({route("repos/o/r/contents/sub/dir", ref="v3.1.0"): GitHubError("HTTP 500", status=500)})
+        with self.assertRaisesRegex(GitHubError, "HTTP 500"):
+            check_path_exists(gh, origin(path="sub/dir"), LATEST)
+
+
+class RealOriginsTest(unittest.TestCase):
+    """Class test over the repository's own origin.yml files."""
+
+    def test_every_origin_in_the_repository_loads(self):
+        root = Path(__file__).resolve().parents[3]
+        files = sorted(root.glob("*/*/origin.yml"))
+        origins = find_origins(root)
+        self.assertEqual(len(origins), len(files))
+        self.assertGreaterEqual(len(origins), 15)
+        for o in origins:
+            if o.track == "commits":
+                self.assertRegex(o.ported, r"^[0-9a-f]{40}$", o.ext)
+                self.assertRegex(o.reviewed, r"^[0-9a-f]{40}$", o.ext)
+
+
 class ReleasesBetweenTest(unittest.TestCase):
     def setUp(self):
         self.gh = FakeGitHub(release_routes(releases_fixture(), {}))
@@ -498,6 +606,13 @@ def license_routes(license_body, root_before, root_after, dir_before, dir_after,
 class LicenseTest(unittest.TestCase):
     def state(self, routes, **overrides):
         return license_state(FakeGitHub(routes), origin(path="sub/dir", **overrides), LATEST)
+
+    def test_license_file_names_match_case_insensitively(self):
+        names = ["LICENSE", "license.md", "LICENCE", "Licence.txt", "NOTICE", "notice", "COPYING", "copying.LESSER"]
+        before = [blob(n, "a" * 40) for n in names] + [blob("README.md", "1" * 40)]
+        after = [blob(n, "b" * 40) for n in names] + [blob("README.md", "2" * 40)]
+        state = self.state(license_routes(fx("license_apache.json"), before, after, [], []))
+        self.assertEqual(sorted(state.changed_files), sorted(names))  # README.md is not a license file
 
     def test_unchanged_license(self):
         root = [blob("LICENSE", "a" * 40), blob("package.json", "1" * 40)]
@@ -665,7 +780,7 @@ class TransportTest(unittest.TestCase):
         compare = fx("compare_ahead.json")
         opener = FakeOpener({
             f"{API}/repos/o/r/compare/v3.0.1...{LATEST_SHA}?per_page=100": ok(compare, **{"X-RateLimit-Remaining": "60"}),
-            f"{API}/repos/o/r/commits?sha={LATEST_SHA}&path=sub%2Fdir&per_page=100":
+            f"{API}/repos/o/r/commits?sha={LATEST_SHA}&path=sub%2Fdir&since={SINCE_PARAM}&per_page=100":
                 ok([{"sha": "a" * 40}], **{"X-RateLimit-Remaining": "49"}),
         })
         gh = GitHub("token", opener=opener)
@@ -771,6 +886,12 @@ class FakeIssues:
 
     def __init__(self, issues=(), dry_run=False):
         self.issues, self.dry_run, self.writes, self.requests = list(issues), dry_run, [], 0
+        self.repo_reads, self.upstream_archived = [], True
+
+    def get(self, path, params=None):  # the one repo-metadata read an archived origin gets
+        assert path == "repos/cibseven/cibseven" and params is None, (path, params)
+        self.repo_reads.append(path)
+        return {"archived": self.upstream_archived, "default_branch": "main"}
 
     def get_all(self, path, params=None):
         assert path == ISSUES, path
@@ -965,6 +1086,41 @@ class SanitizeTest(unittest.TestCase):
         self.assertEqual(sanitize("<!-->visible"), "visible")
         self.assertEqual(sanitize("a<!--x--!>b"), "ab")
 
+    def test_line_collapses_whitespace(self):
+        self.assertEqual(sanitize_line("a\r\nb\tc\n\n d  "), "a b c d")
+        self.assertEqual(sanitize_line(""), "")
+
+    def test_line_strips_comments_including_spliced(self):
+        self.assertEqual(sanitize_line("a <!-- x --> b"), "a b")
+        self.assertNotIn("<!--", sanitize_line("<!-<!-- x -->- visible"))
+
+    def test_line_defuses_raw_html_after_comment_stripping(self):
+        self.assertEqual(sanitize_line("<img src=x>"), "\u2039img src=x\u203a")
+        self.assertEqual(sanitize_line("a <!-- <b> --> <details>"), "a \u2039details\u203a")
+        self.assertEqual(len(sanitize_line("<" * 121)), 120)
+        self.assertEqual(sanitize_line("<" * 120), "\u2039" * 120)
+        self.assertEqual(sanitize("<img src=x>"), "<img src=x>")  # fenced sanitize is unaffected
+
+    def test_line_defuses_markdown_links_and_images(self):
+        self.assertEqual(sanitize_line("![t](http://e/x.png)"), "![t]\u200b(http://e/x.png)")
+        self.assertEqual(sanitize_line("[a](b)"), "[a]\u200b(b)")
+
+    def test_line_neutralises_mentions_and_references(self):
+        out = sanitize_line("@user fixes #12 and owner/repo#3")
+        self.assertEqual(out, "@\u200buser fixes #\u200b12 and owner/repo#\u200b3")
+
+    def test_line_cap_exactly_120_and_121(self):
+        self.assertEqual(sanitize_line("x" * 120), "x" * 120)
+        cut = sanitize_line("x" * 121)
+        self.assertEqual(len(cut), 120)
+        self.assertEqual(cut, "x" * 119 + "…")
+
+    def test_line_subcommand(self):
+        out = io.StringIO()
+        with unittest.mock.patch("sys.stdin", io.StringIO("fix @a\n#1\t<!-- c -->")), contextlib.redirect_stdout(out):
+            self.assertEqual(main(["sanitize", "--line"]), 0)
+        self.assertEqual(out.getvalue(), "fix @\u200ba #\u200b1\n")
+
     def test_sanitize_cap_smaller_than_suffix_raises(self):
         with self.assertRaises(ValueError):
             sanitize("y" * 100, cap=5)
@@ -1027,6 +1183,26 @@ class MainTest(OriginTestCase):
         self.assertEqual(code, 0)
         self.assertNotIn("plugins/c", called)
         self.assertIn("plugins/c: skipped (archived)", out)
+
+    def test_archived_origin_gets_one_metadata_read(self):
+        code, out, _ = self.run_main(check_fn=lambda gh, o: result(ext=o.ext))
+        self.assertEqual(code, 0)
+        self.assertEqual(self.gh.repo_reads, ["repos/cibseven/cibseven"])  # only plugins/c is archived: exactly one read
+
+    def test_archived_origin_whose_upstream_is_active_fails(self):
+        self.gh.upstream_archived = False
+        code, out, err = self.run_main(check_fn=lambda gh, o: result(ext=o.ext))
+        self.assertEqual(code, 1)
+        self.assertIn("upstream is no longer archived: set archived: false in origin.yml", out + err)
+        self.assertNotIn("plugins/c: skipped", out)
+
+    def test_not_archived_origin_whose_upstream_is_archived_still_fails(self):
+        def check_fn(gh, o):
+            return check(FakeGitHub({route(f"repos/{o.repo}"): {
+                "archived": True, "default_branch": "main"}}), o)
+        code, out, err = self.run_main(check_fn=check_fn)
+        self.assertEqual(code, 1)
+        self.assertIn("archived=true but origin.yml records archived=false", out + err)
 
     def test_options_before_and_after_subcommand_are_honoured(self):
         self.gh.dry_run = True

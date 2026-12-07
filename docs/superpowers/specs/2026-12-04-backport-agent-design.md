@@ -229,3 +229,14 @@ declined.
 - The `backport-analyst` agent is read-only; porting reuses the existing engineer agents.
 - The new workflow needs the user's approval as a person (CLAUDE.md "Protected Files"):
   given by choosing this approach; restated at PR review.
+
+## Changes after the final review
+
+The final review (`docs/review-findings/feature-backport-agent.md`) superseded parts of the
+sections above. The authoritative text is `.claude/skills/backport/SKILL.md`.
+
+- No local execution in the unattended routine: no build, test or run of ported or upstream-derived code, in any mode; CI `build-result` is the verification (see `.claude/skills/backport/SKILL.md`, steps 6 and 8).
+- License check is mechanical: blob-id comparison of the upstream license and notice files against the accepted list, replacing the `license-reviewer` agent; no agent reads license texts (see `.claude/skills/backport/SKILL.md`, step 4).
+- Unattended porting uses the `backport-engineer` agent (no shell, edits files only, returns one commit message per upstream change), replacing reuse of the existing engineer agents (see `.claude/skills/backport/SKILL.md`, step 7 and `.claude/agents/backport-engineer.md`).
+- Path gate before every push: `git diff --no-renames` against `origin/develop` must show only paths under the extension and the root `NOTICE`, no lockfiles (see `.claude/skills/backport/SKILL.md`, "Path gate before every push").
+- Progress marker keyed on `<ext> <from>`, where `from` is the `reviewed` ref the split started from, so a moving end ref does not change the key (see `.claude/skills/backport/SKILL.md`, "Markers" and step 2).

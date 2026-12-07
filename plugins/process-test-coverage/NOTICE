@@ -10,9 +10,15 @@ Ported from camunda-process-test-coverage
   https://github.com/camunda-community-hub/camunda-process-test-coverage
   Copyright (C) 2019 - 2024 Camunda (upstream file headers at 3.0.1)
   Copyright 2020 FlowSquad GmbH (upstream file headers of ElementCoverageParseListener, CompensationEventCoverageHandler and
-    ProcessCoverageConfigurator at 3.0.1)
+    ProcessCoverageConfigurator at 3.0.1; the local files that derive from them carry the line, see the mapping below)
   License: Apache-2.0 (upstream LICENSE.md at 3.0.1: "Copyright 2020 Camunda Services GmbH"; no upstream NOTICE)
   Files (translated from Kotlin to Java and adapted to Operaton):
-    internal/CoverageExecutionListener.java, internal/CoverageParseListener.java,
-    internal/CompensationCoverageHandler.java, model/ProcessModel.java,
-    ProcessTestCoverageExtension.java, ExcludeFromProcessCoverage.java
+    ProcessTestCoveragePlugin.java, internal/CoverageExecutionListener.java,
+    internal/CoverageParseListener.java, internal/CompensationCoverageHandler.java,
+    model/ProcessModel.java, ProcessTestCoverageExtension.java, ExcludeFromProcessCoverage.java
+  Upstream counterparts of the files carrying the FlowSquad line (engine-platform-7, Kotlin):
+    ProcessTestCoveragePlugin.java            <- ProcessCoverageConfigurator.kt (registers the parse listener and the
+                                                 compensation handler)
+    internal/CoverageParseListener.java       <- ElementCoverageParseListener.kt (the parse* methods)
+    internal/CoverageExecutionListener.java   <- ElementCoverageParseListener.kt (the execution listener logic)
+    internal/CompensationCoverageHandler.java <- CompensationEventCoverageHandler.kt

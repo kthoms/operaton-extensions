@@ -17,7 +17,8 @@
 # A change to plugins/pom.xml or connectors/pom.xml selects every extension of that kind.
 # A change inside an extension selects it, unless every changed file of it is documentation or
 # metadata that no build reads: Markdown files and its docs/ folder (outside any src/ folder; a
-# client's own README.md and CHANGELOG.md excepted, which its package carries), and extension.yml
+# client's own README.md and CHANGELOG.md excepted, which its package carries), origin.yml (the
+# record of the upstream a port follows) and extension.yml
 # when the keys
 # the build reads (id, kind, buildSystem, compatibility) are unchanged. Those changes are checked
 # by the structure check of the changes job, not by a build.
@@ -91,6 +92,7 @@ no_build_needed() {
       # a client packages them (pyproject readme, npm files, Cargo readme): a build input there
       [ "$(ext_py manifest-at "$ext" "$HEAD" buildSystem)" = maven ] ;;
     *.md | docs/*) return 0 ;;
+    origin.yml) return 0 ;; # the record of the upstream a port follows: read by no build (as release-info.sh)
     extension.yml) ! build_keys_changed "$ext" ;;
     *) return 1 ;;
   esac

@@ -257,8 +257,30 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
 - Runs the unit tests of `tools/backport/`, then `backport_check.py check` with the `GITHUB_TOKEN`
   in that step only: for every extension with an `origin.yml` it looks for new upstream commits or a
   license change since the reviewed state and opens or updates one `backport-check` issue per
-  extension. Failures are collected per extension and fail the run. Backport PRs are never
-  auto-merged (`auto-merge.yml` skips them).
+  extension, and closes an open issue with a comment when nothing new is left. Only open issues
+  are matched: an issue closed by hand while upstream is still ahead is replaced by a new one on
+  the next run (closing does not dismiss the work; advancing `reviewed` by PR does).
+- `archived: true` origins get one metadata read; an upstream that is no longer archived, an
+  archived upstream with `archived: false`, and an upstream `path` that no longer exists all fail
+  that extension. No issue is opened for the archived state. Releases whose tag is not a version
+  are skipped with a log line. A compare of more than 250 commits fails the extension; advance
+  `reviewed` by PR to an intermediate upstream ref and repeat.
+- Failures are collected per extension and fail the run. Backport PRs are never auto-merged
+  (`auto-merge.yml` skips them).
+- `reviewed` advances only through a merged PR (a backport PR, or a maintainer PR recording a
+  reviewed stop or rejection). A license stop is cleared by merging a PR that updates `origin.yml`
+  (`license` and/or `reviewed`); an injection stop by advancing `reviewed` past the range or by
+  deleting the stop comment.
+- **Labels (one-time setup)**: create them once, the workflow and the `/backport` skill do not:
+
+  ```bash
+  gh label create backport --description "Backport of upstream changes"
+  gh label create backport-check --description "Upstream change check issue"
+  gh label create backport-decision --description "Upstream change needing a decision"
+  gh label create backport:port --description "Maintainer approval to port (applied only by the maintainer)"
+  ```
+
+  `backport:port` is applied only by the maintainer.
 
 ## Dry runs
 

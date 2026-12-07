@@ -27,6 +27,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+if sys.version_info < (3, 10):  # the module uses 3.10 syntax (``X | None``): fail clearly, not with a TypeError
+    sys.exit(f"error: backport_check.py needs Python 3.10 or newer, found {sys.version.split()[0]}")
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".github" / "scripts"))
 
 import ext  # noqa: E402  (shared flat-YAML parser; ext.py itself is not changed)
@@ -137,7 +140,7 @@ MIN_RATE_LIMIT_REMAINING = 50
 PER_PAGE = 100
 MAX_TAG_DEREFERENCES = 5
 NOASSERTION = "NOASSERTION"
-LICENSE_PREFIXES = ("LICENSE", "NOTICE")
+LICENSE_PREFIXES = ("LICENSE", "LICENCE", "NOTICE", "COPYING")  # matched case-insensitively
 _NEXT_LINK_RE = re.compile(r'<([^>]*)>\s*;\s*rel="next"')
 _VERSION_RE = re.compile(r"^v?(\d+(?:\.\d+)*)$")
 # A numeric version followed by a pre-release/build suffix (-alpha1, -rc.1, .alpha.2, .M1, +build5).
@@ -299,7 +302,6 @@ class GitHub:
         match = _NEXT_LINK_RE.search(headers.get("Link") or "")
         if not match:
             return None
-        target = urllib.parse.urlsplit(match.group(1))
         if not _same_origin(match.group(1), self._host, self._port):
             raise GitHubError(f"refusing Link next to a foreign host after GET "
                               f"{urllib.parse.urlsplit(current).path}")
@@ -330,6 +332,12 @@ def _q(segment: str) -> str:
     return urllib.parse.quote(segment, safe="")
 
 
+def _check_sha(sha: Any, where: str) -> str:
+    if not isinstance(sha, str) or not FULL_SHA_RE.match(sha):
+        raise GitHubError(f"unexpected response from {where}: sha is not a 40-hex commit id")
+    return sha
+
+
 def _field(data: Any, *keys: str, where: str) -> Any:
     """``data[k1][k2]...``; a missing key or a non-object raises GitHubError naming ``where``."""
     for key in keys:
@@ -350,10 +358,18 @@ def _version_key(tag: str) -> tuple[int, ...]:
 
 
 def _stable_releases(gh, origin: Origin) -> list[dict]:
+    """Stable (not draft, pre-release or suffixed) releases whose tag is a version; other tags are skipped, loudly."""
     releases = gh.get_all(f"repos/{origin.repo}/releases", {"per_page": PER_PAGE})
-    return [release for release in releases
-            if not release.get("draft") and not release.get("prerelease")
-            and not _SUFFIXED_VERSION_RE.match(_field(release, "tag_name", where="releases"))]
+    kept = []
+    for release in releases:
+        tag = _field(release, "tag_name", where="releases")
+        if release.get("draft") or release.get("prerelease") or _SUFFIXED_VERSION_RE.match(tag):
+            continue
+        if not _VERSION_RE.match(tag):
+            print(f"skipping release {tag}: not a version tag", file=sys.stderr)
+            continue
+        kept.append(release)
+    return kept
 
 
 def _at(origin: Origin, latest: Ref) -> str:
@@ -368,6 +384,8 @@ def repo_state(gh, origin: Origin) -> RepoState:
     default_branch = _field(data, "default_branch", where=where)
     if not isinstance(archived, bool):
         raise GitHubError(f"unexpected response from {where}: 'archived' is not a boolean")
+    if archived != origin.archived and origin.archived:
+        raise GitHubError(f"{origin.ext}: upstream is no longer archived: set archived: false in origin.yml")
     if archived != origin.archived:
         raise GitHubError(f"{origin.ext}: upstream {origin.repo} archived={str(archived).lower()} but "
                           f"origin.yml records archived={str(origin.archived).lower()}")
@@ -379,6 +397,7 @@ def _resolve_tag(gh, origin: Origin, tag: str) -> str:
     obj = _field(gh.get(where), "object", where=where)
     for _ in range(MAX_TAG_DEREFERENCES):
         kind, sha = _field(obj, "type", where=where), _field(obj, "sha", where=where)
+        _check_sha(sha, where)
         if kind == "commit":
             return sha
         if kind != "tag":
@@ -393,7 +412,7 @@ def latest_ref(gh, origin: Origin, state: RepoState) -> Ref:
     if origin.track == "commits":
         where = f"repos/{origin.repo}/commits/{_q(state.default_branch)}"
         head = gh.get(where)
-        return Ref(name=state.default_branch, sha=_field(head, "sha", where=where),
+        return Ref(name=state.default_branch, sha=_check_sha(_field(head, "sha", where=where), where),
                    date=_field(head, "commit", "committer", "date", where=where))
     stable = _stable_releases(gh, origin)
     if not stable:
@@ -405,7 +424,7 @@ def latest_ref(gh, origin: Origin, state: RepoState) -> Ref:
 
 def _commit(raw: dict, where: str) -> Commit:
     message = _field(raw, "commit", "message", where=where)
-    return Commit(sha=_field(raw, "sha", where=where),
+    return Commit(sha=_check_sha(_field(raw, "sha", where=where), where),
                   date=_field(raw, "commit", "committer", "date", where=where),
                   title=message.split("\n", 1)[0],
                   url=_field(raw, "html_url", where=where))
@@ -429,8 +448,11 @@ def new_commits(gh, origin: Origin, latest: Ref) -> list[Commit]:
                           f"(truncated) for /{where}")
     if origin.path is None or not commits:
         return commits
+    # bound the listing with ``since`` = the oldest committer date in the compare set: every commit
+    # being intersected is at least that new, so the result is exact and pagination still stops early
+    since = min(commit.date for commit in commits)
     history = gh.get_all(f"repos/{origin.repo}/commits",
-                         {"sha": latest.sha, "path": origin.path, "per_page": PER_PAGE})
+                         {"sha": latest.sha, "path": origin.path, "since": since, "per_page": PER_PAGE})
     touching = {_field(raw, "sha", where="commits") for raw in history}
     return [commit for commit in commits if commit.sha in touching]
 
@@ -523,10 +545,26 @@ class CheckResult:
     license: LicenseState
 
 
+def check_path_exists(gh, origin: Origin, latest: Ref) -> None:
+    """A moved or removed upstream path fails the extension instead of reading as "nothing new"."""
+    if not origin.path:
+        return
+    at = _at(origin, latest)
+    where = f"repos/{origin.repo}/contents/{urllib.parse.quote(origin.path, safe='/')}"
+    try:
+        gh.get(where, {"ref": at})
+    except GitHubError as error:
+        if error.status == 404:
+            raise GitHubError(f"{origin.ext}: upstream path {origin.path} not found at {at}: "
+                              f"update origin.yml") from None
+        raise
+
+
 def check(gh, origin: Origin) -> CheckResult:
     """Everything new upstream since ``origin.reviewed``; raises GitHubError, never returns "nothing" on error."""
     state = repo_state(gh, origin)
     latest = latest_ref(gh, origin, state)
+    check_path_exists(gh, origin, latest)
     return CheckResult(origin=origin, latest=latest, commits=new_commits(gh, origin, latest),
                        releases=releases_between(gh, origin, latest),
                        license=license_state(gh, origin, latest))
@@ -686,6 +724,7 @@ def _run_check(args) -> int:
         try:
             origin = load_origin(file.parent, root)
             if origin.archived:
+                repo_state(gh, origin)  # one metadata read: fails when upstream is no longer archived
                 outcome = "skipped (archived)"
             else:
                 outcome = sync_issue(gh, repo, check(gh, origin), args.issue_author, args.label)
@@ -720,7 +759,25 @@ def _fenced_capped(text: str, cap: int) -> str:
     raise ValueError(f"cannot fit a fenced block into {cap} characters")  # unreachable for cap >= 100
 
 
-def _run_sanitize(_args) -> int:
+LINE_CAP = 120
+
+
+def sanitize_line(text: str, cap: int = LINE_CAP) -> str:
+    """One line of upstream text for a subject, title or progress entry: comments stripped, whitespace
+    collapsed, mentions and references defused, at most ``cap`` characters (cut with an ellipsis)."""
+    # unfenced output: raw HTML would render, so angle brackets become single guillemets (after comment stripping)
+    text = _neutralise(text).replace("<", "\u2039").replace(">", "\u203a")
+    text = text.replace("](", "]" + ZWSP + "(")  # no Markdown link or image renders
+    text = " ".join(text.split())
+    if len(text) <= cap:
+        return text
+    return text[:cap - 1].rstrip() + "…"
+
+
+def _run_sanitize(args) -> int:
+    if args.line:
+        sys.stdout.write(sanitize_line(sys.stdin.read()) + "\n")
+        return 0
     sys.stdout.write(_fenced_capped(sys.stdin.read(), ISSUE_BODY_CAP))
     return 0
 
@@ -741,7 +798,9 @@ def main(argv: list[str]) -> int:
                        help="read only, report what would be written")
         p.add_argument("--issue-author", default=default("github-actions[bot]"))
         p.add_argument("--label", default=default("backport-check"))
-    sub.add_parser("sanitize", help="stdin to stdout: neutralise upstream text for posting")
+    sanitize_parser = sub.add_parser("sanitize", help="stdin to stdout: neutralise upstream text for posting")
+    sanitize_parser.add_argument("--line", action="store_true",
+                                 help="one unfenced line of at most 120 characters (subjects, titles)")
     args = parser.parse_args(argv)
     if args.command == "sanitize":
         return _run_sanitize(args)

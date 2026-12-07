@@ -446,6 +446,11 @@ class BuildSelectionTest(unittest.TestCase):
              ["connectors/s3"]),
             ("a client's packaged README", {"clients/python/README.md": append("x\n")}, ["clients/python"]),
             ("a client's docs", {"clients/python/docs/guide.md": append("x\n")}, []),
+            ("origin.yml (upstream record, metadata only)",
+             {"connectors/s3/origin.yml": append("reviewed: " + "a" * 40 + "\n")}, []),
+            ("origin.yml next to a source change",
+             {"connectors/s3/origin.yml": append("x: y\n"), "connectors/s3/s3-connector/pom.xml": append("\n")},
+             ["connectors/s3"]),
         ]
         for name, edits, expected in cases:
             with self.subTest(name):
@@ -465,6 +470,36 @@ class BuildSelectionTest(unittest.TestCase):
                 self.assertTrue(selected)
                 self.assertEqual({e.split("/")[0] for e in selected}, kinds)
                 self.tearDown()
+
+    def needs_release(self):
+        out = subprocess.run(["bash", ".github/scripts/release-info.sh", "needs-release", "connectors/s3", "HEAD"],
+                             cwd=self.dir, check=True, capture_output=True, text=True).stdout
+        return out.strip()
+
+    def test_origin_yml_alone_is_not_a_release_change(self):
+        # the last x.y.0 tag of the extension is the base commit; origin.yml is the record of the upstream
+        tag = "connectors/s3/v0.2.0"
+        self.git("tag", tag, self.base)
+        try:
+            self.assertEqual(self.needs_release(), "false")
+            self.change({"connectors/s3/origin.yml": lambda t: t + "reviewed: " + "a" * 40 + "\n"})
+            self.assertEqual(self.needs_release(), "false")
+            self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})
+            self.assertEqual(self.needs_release(), "true")
+        finally:
+            self.git("tag", "-d", tag)
+
+    def test_changelog_leaves_out_origin_yml_only_commits(self):
+        self.change({"connectors/s3/origin.yml": lambda t: "reviewed: " + "a" * 40 + "\n"})
+        self.git("commit", "-q", "--amend", "-m", "chore: record upstream review")
+        self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})
+        self.git("commit", "-q", "--amend", "-m", "fix: a source change")
+        notes = self.dir / "notes.md"
+        subprocess.run(["bash", ".github/scripts/changelog.sh", "connectors/s3", self.base, "0.2.0", str(notes)],
+                       cwd=self.dir, check=True, capture_output=True, text=True)
+        text = notes.read_text(encoding="utf-8")
+        self.assertIn("a source change", text)
+        self.assertNotIn("record upstream review", text)
 
     def test_a_rename_out_of_src_selects_a_build(self):
         src = "connectors/s3/s3-connector/src/main/resources/prompt.md"

@@ -17,7 +17,7 @@ see docs/conventions/licensing-and-attribution.md.
 - camunda-community-hub/camunda-process-test-coverage
   https://github.com/camunda-community-hub/camunda-process-test-coverage
   Apache-2.0, Copyright (C) 2019 - 2024 Camunda and Copyright 2020 FlowSquad GmbH (upstream file headers at 3.0.1); upstream LICENSE.md: Copyright 2020 Camunda Services GmbH; no upstream NOTICE
-  Used in: plugins/process-test-coverage (internal/CoverageExecutionListener.java, internal/CoverageParseListener.java, internal/CompensationCoverageHandler.java, model/ProcessModel.java, ProcessTestCoverageExtension.java, ExcludeFromProcessCoverage.java)
+  Used in: plugins/process-test-coverage (ProcessTestCoveragePlugin.java, derived from engine-platform-7 ProcessCoverageConfigurator; internal/CoverageExecutionListener.java, internal/CoverageParseListener.java, internal/CompensationCoverageHandler.java, model/ProcessModel.java, ProcessTestCoverageExtension.java, ExcludeFromProcessCoverage.java)
 
 - camunda-community-hub/camunda-platform-7-camel
   https://github.com/camunda-community-hub/camunda-platform-7-camel
