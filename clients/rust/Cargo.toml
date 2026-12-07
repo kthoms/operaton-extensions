@@ -1,6 +1,6 @@
 [package]
 name = "operaton-external-task-client"
-version = "0.1.0"
+version = "0.2.0-SNAPSHOT"
 edition = "2021"
 description = "External task client for Operaton: long-polling fetch-and-lock workers over the REST API, typed variables, retries, BPMN errors and graceful shutdown."
 license = "Apache-2.0"
