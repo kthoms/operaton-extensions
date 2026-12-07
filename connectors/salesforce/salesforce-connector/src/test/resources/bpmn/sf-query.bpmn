@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sf-query" targetNamespace="http://operaton.org/extensions/salesforce/test">
+  <bpmn:process id="sf-query" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="findContacts" name="Find contacts">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">query</operaton:inputParameter>
+            <operaton:inputParameter name="soql">SELECT Id, Email FROM Contact WHERE AccountId = :accountId AND Email = :email</operaton:inputParameter>
+            <operaton:inputParameter name="parameters">
+              <operaton:map>
+                <operaton:entry key="accountId">${accountId}</operaton:entry>
+                <operaton:entry key="email">${email}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="contactsJson">${recordsJson}</operaton:outputParameter>
+            <operaton:outputParameter name="contactCount">${recordCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>salesforce</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="findContacts"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="findContacts" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

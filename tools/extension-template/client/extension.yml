@@ -3,7 +3,7 @@ kind: client-sdk
 title: "__TITLE__"
 shortDescription: "TODO one sentence — an Operaton external task client for this language."
 icon: "📦"
-buildSystem: TODO npm | python | go | cargo
+buildSystem: TODO npm | python | go | cargo | dotnet
 compatibility: [2.2]
 since: 2.2
 status: incubating
@@ -13,7 +13,7 @@ tags:
   - { label: "TODO language", category: runtime }
   - { label: "Incubating", category: concept }
 coordinates:
-  - { type: TODO npm | pypi | go | crates, name: "TODO package or module name" }
+  - { type: TODO npm | pypi | go | crates | nuget, name: "TODO package or module name" }
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"

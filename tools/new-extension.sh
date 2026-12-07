@@ -3,7 +3,7 @@
 #
 #   tools/new-extension.sh plugin <name> ["Title"]
 #   tools/new-extension.sh connector <name> ["Title"]
-#   tools/new-extension.sh client <js|python|go|rust> ["Title"]
+#   tools/new-extension.sh client <js|python|go|rust|dotnet> ["Title"]
 #
 # Java extensions (plugin, connector) get the full template and are registered in
 # plugins/pom.xml or connectors/pom.xml. A client gets the manifest, README and example skeleton;
@@ -27,7 +27,7 @@ case "$KIND" in
   plugin | connector) KINDS="${KIND}s" ;;
   client)
     KINDS=clients
-    [[ "$NAME" =~ ^(js|python|go|rust)$ ]] || { echo "error: client language must be js, python, go or rust" >&2; exit 2; }
+    [[ "$NAME" =~ ^(js|python|go|rust|dotnet)$ ]] || { echo "error: client language must be js, python, go, rust or dotnet" >&2; exit 2; }
     ;;
   *) usage ;;
 esac
@@ -83,7 +83,7 @@ done
 find "$TARGET" -type f | while read -r file; do substitute "$file"; done
 
 if [[ "$KIND" == client ]]; then
-  case "$NAME" in js) BUILD=npm ;; python) BUILD=python ;; go) BUILD=go ;; rust) BUILD=cargo ;; esac
+  case "$NAME" in js) BUILD=npm ;; python) BUILD=python ;; go) BUILD=go ;; rust) BUILD=cargo ;; dotnet) BUILD=dotnet ;; esac
   sed -i.bak "s/^buildSystem: .*/buildSystem: $BUILD/" "$TARGET/extension.yml" && rm -f "$TARGET/extension.yml.bak"
 fi
 

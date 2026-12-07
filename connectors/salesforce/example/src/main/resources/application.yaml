@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      salesforce:
+        orgs:
+          crm:
+            # The defaults talk to the fake Salesforce (WireMock) of compose.yaml with throwaway credentials.
+            # For a real org: the My Domain URL and the consumer key and secret of an external client app
+            # with the client credentials flow enabled and a run-as user.
+            auth-flow: client-credentials
+            login-url: ${SALESFORCE_LOGIN_URL:http://localhost:8089}
+            client-id: ${SALESFORCE_CLIENT_ID:demo-consumer-key}
+            client-secret: ${SALESFORCE_CLIENT_SECRET:demo-consumer-secret}
+            api-version: "62.0"

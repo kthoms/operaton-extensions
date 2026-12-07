@@ -9,15 +9,15 @@ with the differences below.
 
 ## Toolchains
 
-| | JavaScript/TypeScript (`js`) | Python (`python`) | Go (`go`) | Rust (`rust`) |
-|---|---|---|---|---|
-| Version | Node 22+ | Python 3.10+ | Go 1.23+ | stable, edition 2021 |
-| Project | `package.json`; ESM and CJS build | `pyproject.toml`, hatchling, `src/` layout | `go.mod` | `Cargo.toml` |
-| Format | prettier | `ruff format` | `gofmt` | `rustfmt` |
-| Lint | eslint | `ruff check`; mypy optional | `go vet` | `clippy -D warnings` |
-| Tests | vitest | pytest | standard `testing` | `cargo test` |
-| Style | strict TypeScript | type hints on the public API | `context.Context` first parameter on blocking calls | `tokio` async, `reqwest` |
-| Registry | npm | PyPI | tag only | crates.io |
+| | JavaScript/TypeScript (`js`) | Python (`python`) | Go (`go`) | Rust (`rust`) | C# (`dotnet`) |
+|---|---|---|---|---|---|
+| Version | Node 22+ | Python 3.10+ | Go 1.23+ | stable, edition 2021 | .NET 8 (LTS) |
+| Project | `package.json`; ESM and CJS build | `pyproject.toml`, hatchling, `src/` layout | `go.mod` | `Cargo.toml` | `*.sln`, `src/<Package>/*.csproj`, version in `Directory.Build.props` |
+| Format | prettier | `ruff format` | `gofmt` | `rustfmt` | `dotnet format --verify-no-changes` |
+| Lint | eslint | `ruff check`; mypy optional | `go vet` | `clippy -D warnings` | build with warnings as errors, nullable enabled |
+| Tests | vitest | pytest | standard `testing` | `cargo test` | xUnit; integration tests carry `[Trait("Category", "Integration")]` |
+| Style | strict TypeScript | type hints on the public API | `context.Context` first parameter on blocking calls | `tokio` async, `reqwest` | `async`/`await` with a `CancellationToken` on blocking calls, `System.Net.Http` |
+| Registry | npm | PyPI | tag only | crates.io | NuGet |
 
 Format and lint checks must pass in CI; fix formatting with the formatter, not by hand.
 Every source file carries the license header (as a comment, in the language's style) as in
@@ -60,7 +60,7 @@ drops a locked task silently.
   in `compatibility` (pull requests into `develop`: the newest minor and the minors they add or
   re-pin).
 - A toolchain that is not installed locally (Go, Rust, ...) runs from its official Docker image
-  (`golang:1.x`, `rust:1`), with the worktree mounted and a named cache volume; CI uses the native
+  (`golang:1.x`, `rust:1`, `mcr.microsoft.com/dotnet/sdk:8.0`), with the worktree mounted and a named cache volume; CI uses the native
   `setup-*` actions.
 - Integration tests deploy a process, run the worker end to end and assert the process result.
   No sleeps; poll with a timeout.
@@ -82,6 +82,7 @@ Releases are done by the release workflow, never by hand
 | `python` | PyPI `operaton-external-task-client` | trusted publishing |
 | `go` | `github.com/kthoms/operaton-extensions/clients/go` | the tag `clients/go/v<version>` |
 | `rust` | crates.io `operaton-external-task-client` | `cargo publish` |
+| `dotnet` | NuGet `Kthoms.Operaton.ExternalTaskClient` | `dotnet nuget push` (job `publish-nuget`, `NUGET_API_KEY`, a secret of the environment `release`) |
 
 npm packages of projects on the GitHub account `kthoms` are published to the npm organization
 `kthoms`: the package scope is `@kthoms` (`@kthoms/operaton-external-task-client`), published with

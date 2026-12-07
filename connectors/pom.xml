@@ -47,6 +47,7 @@
     <module>opensearch</module>
     <module>pulsar</module>
     <module>twilio</module>
+    <module>salesforce</module>
     <module>sms</module>
     <!-- extensions:end -->
   </modules>
