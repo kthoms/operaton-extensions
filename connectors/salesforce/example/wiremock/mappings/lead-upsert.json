@@ -1,0 +1,8 @@
+{
+  "request": { "method": "PATCH", "urlPathPattern": "/services/data/v62.0/sobjects/Lead/Web_Form_Id__c/.+" },
+  "response": {
+    "status": 201,
+    "headers": { "Content-Type": "application/json;charset=UTF-8" },
+    "jsonBody": { "id": "00QDEMO0000LeadAAA", "success": true, "errors": [], "created": true }
+  }
+}
