@@ -30,7 +30,7 @@
     <mcp-sdk.version>2.2.0</mcp-sdk.version>
     <jackson.version>2.23.0</jackson.version>
     <!-- embedded servlet container of the tests (the in-process MCP servers); the Spring Boot BOM of the starter manages the same line -->
-    <tomcat.version>11.0.27</tomcat.version>
+    <tomcat.version>11.0.29</tomcat.version>
   </properties>
 
   <dependencyManagement>
