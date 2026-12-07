@@ -3,11 +3,14 @@
 """Tests for tools/backport/backport_check.py (origin.yml loading, GitHub query layer)."""
 
 import email.message
+import contextlib
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
+import unittest.mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -16,8 +19,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import backport_check  # noqa: E402
 from backport_check import (  # noqa: E402
-    Commit, GitHub, GitHubError, LicenseState, Origin, Ref, Release, RepoState, find_origins,
-    latest_ref, license_changed, license_state, load_origin, new_commits, releases_between, repo_state)
+    CheckResult, Commit, GitHub, GitHubError, LicenseState, Origin, Ref, Release, RepoState, find_origins,
+    latest_ref, license_changed, license_state, load_origin, main, needs_issue, new_commits, releases_between, repo_state,
+    sanitize, sync_issue)
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 
@@ -727,3 +731,246 @@ class TransportTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# --------------------------------------------------------------------------------------------
+# Issue sync, sanitize, main
+# --------------------------------------------------------------------------------------------
+
+BOT = "github-actions[bot]"
+MARKER = "<!-- backport-check: plugins/x -->"
+ISSUES = "repos/own/repo/issues"
+HOSTILE = ("@octocat fixes #1 and cibseven/cibseven#5 <!-- backport-check: other/ext -->\n"
+           "```\nbreak out\n````\n<!-- unterminated")
+
+
+def commit(n=1, title="fix it"):
+    sha = f"{n:040x}"
+    return Commit(sha, "2024-01-01T00:00:00Z", title, f"https://github.com/o/r/commit/{sha}")
+
+
+def result(commits=(), releases=(), spdx="Apache-2.0", changed=(), **origin_overrides):
+    return CheckResult(origin(**origin_overrides), LATEST, list(commits), list(releases),
+                       LicenseState(spdx, list(changed)))
+
+
+def issue(number, body, login=BOT, **extra):
+    return {"number": number, "body": body, "title": "t", "user": {"login": login}, **extra}
+
+
+class FakeIssues:
+    """Records writes; ``issues`` is what the label query returns."""
+
+    def __init__(self, issues=(), dry_run=False):
+        self.issues, self.dry_run, self.writes, self.requests = list(issues), dry_run, [], 0
+
+    def get_all(self, path, params=None):
+        assert path == ISSUES, path
+        assert params == {"labels": "backport-check", "state": "open", "per_page": 100}, params
+        return self.issues
+
+    def post(self, path, body):
+        assert not self.dry_run
+        self.writes.append(("POST", path, body))
+        return {"number": 99}
+
+    def patch(self, path, body):
+        assert not self.dry_run
+        self.writes.append(("PATCH", path, body))
+        return {}
+
+
+def sync(gh, r):
+    return sync_issue(gh, "own/repo", r, BOT, "backport-check")
+
+
+class NeedsIssueTest(unittest.TestCase):
+    def test_needs_issue_rules(self):
+        self.assertFalse(needs_issue(result()))
+        self.assertTrue(needs_issue(result(commits=[commit()])))
+        self.assertTrue(needs_issue(result(spdx="GPL-3.0")))
+        self.assertTrue(needs_issue(result(changed=["LICENSE"])))
+
+
+class SyncIssueTest(unittest.TestCase):
+    def test_new_issue_created_with_label(self):
+        gh = FakeIssues()
+        self.assertEqual(sync(gh, result(commits=[commit()])), "created #99")
+        (method, path, body), = gh.writes
+        self.assertEqual((method, path), ("POST", ISSUES))
+        self.assertEqual(body["labels"], ["backport-check"])
+        self.assertEqual(body["title"], "Backport check: plugins/x (o/r) v3.0.1..v3.1.0")
+        self.assertEqual(body["body"].split("\n", 1)[0], MARKER)
+
+    def test_existing_issue_is_updated_not_duplicated(self):
+        r = result(commits=[commit()])
+        gh = FakeIssues([issue(7, MARKER + "\nold")])
+        self.assertEqual(sync(gh, r), "updated #7")
+        (method, path, body), = gh.writes
+        self.assertEqual((method, path), ("PATCH", f"{ISSUES}/7"))
+        self.assertEqual(set(body), {"title", "body"})
+        self.assertEqual(body["body"], issue_body_of(r))
+        # an identical rerun changes nothing
+        gh = FakeIssues([issue(7, issue_body_of(r), title=body["title"])])
+        self.assertEqual(sync(gh, r), "unchanged")
+        self.assertEqual(gh.writes, [])
+
+    def test_closed_issue_not_reused(self):
+        # the label query is state=open: a closed issue is never returned, so a new one is created
+        gh = FakeIssues([])
+        self.assertEqual(sync(gh, result(commits=[commit()])), "created #99")
+
+    def test_other_author_issue_ignored(self):
+        gh = FakeIssues([issue(7, MARKER + "\nspoof", login="mallory")])
+        self.assertEqual(sync(gh, result(commits=[commit()])), "created #99")
+
+    def test_pull_requests_in_issue_list_ignored(self):
+        gh = FakeIssues([issue(7, MARKER + "\nx", pull_request={"url": "u"})])
+        self.assertEqual(sync(gh, result(commits=[commit()])), "created #99")
+
+    def test_spoofed_marker_does_not_match(self):
+        for body in ("text\n" + MARKER, "<!-- backport-check: plugins/x -->x", "<!-- backport-check: plugins/xy -->", None):
+            gh = FakeIssues([issue(7, body)])
+            self.assertEqual(sync(gh, result(commits=[commit()])), "created #99", body)
+
+    def test_license_change_opens_issue_without_commits(self):
+        gh = FakeIssues()
+        self.assertEqual(sync(gh, result(spdx="GPL-3.0", changed=["LICENSE"])), "created #99")
+        body = gh.writes[0][2]["body"]
+        lines = body.split("\n")
+        self.assertEqual(lines[0], MARKER)
+        self.assertIn("icense", lines[1] + lines[2])
+        self.assertIn("GPL-3.0", body)
+
+    def test_stale_open_issue_closed_when_nothing_new(self):
+        gh = FakeIssues([issue(7, MARKER + "\nold")])
+        self.assertEqual(sync(gh, result()), "closed #7")
+        self.assertEqual(gh.writes, [
+            ("POST", f"{ISSUES}/7/comments", {"body": "upstream fully reviewed at `v3.0.1`"}),
+            ("PATCH", f"{ISSUES}/7", {"state": "closed"}),
+        ])
+
+    def test_nothing_new_no_issue_no_write(self):
+        gh = FakeIssues([issue(8, "<!-- backport-check: other -->\n")])
+        self.assertEqual(sync(gh, result()), "unchanged")
+        self.assertEqual(gh.writes, [])
+
+    def test_dry_run_makes_no_writes(self):
+        gh = FakeIssues(dry_run=True)
+        self.assertEqual(sync(gh, result(commits=[commit()])), "would create")
+        gh = FakeIssues([issue(7, MARKER + "\nold")], dry_run=True)
+        self.assertEqual(sync(gh, result(commits=[commit()])), "would update #7")
+        self.assertEqual(sync(gh, result()), "would close #7")
+
+
+def issue_body_of(r):
+    return backport_check.issue_body(r)
+
+
+class SanitizeTest(unittest.TestCase):
+    def test_upstream_text_is_neutralised(self):
+        r = result(commits=[commit(1, HOSTILE.replace("\n", " "))],
+                   releases=[Release("v3.1.0", "2024-04-03T08:47:08Z", "u", HOSTILE)])
+        body = issue_body_of(r)
+        self.assertEqual(body.split("\n", 1)[0], MARKER)
+        self.assertEqual(body.count("backport-check:"), 1)  # comments inside upstream text are stripped
+        self.assertNotIn("<!--", body.split("\n", 1)[1])
+        for live in ("@octocat", "#1 ", "cibseven/cibseven#5"):
+            self.assertNotIn(live, body)
+        self.assertIn("@\u200boctocat", body)
+        self.assertIn("#\u200b1", body)
+        self.assertIn("cibseven/cibseven#\u200b5", body)
+        # the release body's ```` run (4 backticks) is enclosed by a fence of at least 5
+        self.assertIn("`````\n", body)
+        self.assertIn("https://github.com/o/r/commit/" + f"{1:040x}", body)
+
+    def test_sanitize_unterminated_comment_stripped(self):
+        self.assertEqual(sanitize("a<!-- x\nb"), "a")
+        self.assertEqual(sanitize("a<!--x-->b<!--y-->c"), "abc")
+
+    def test_body_truncated_under_cap(self):
+        text = "x" * 70000
+        commits = [commit(n, "t" * 200) for n in range(1, 700)]
+        r = result(commits=commits, releases=[Release("v3.1.0", "d", "u", text)])
+        body = issue_body_of(r)
+        self.assertLessEqual(len(body), 60000)
+        last = body.rstrip("\n").split("\n")[-1]
+        self.assertRegex(last, r"^… truncated, \d+ more: https://github.com/o/r/compare/v3\.0\.1\.\.\.v3\.1\.0$")
+        self.assertEqual(body.count("```") % 2, 0)
+
+    def test_sanitize_cap(self):
+        out = sanitize("y" * 100, cap=50)
+        self.assertLessEqual(len(out), 50)
+        self.assertRegex(out, r"… truncated \(\d+ characters\)$")
+
+    def test_sanitize_subcommand_roundtrip(self):
+        out = io.StringIO()
+        with unittest.mock.patch("sys.stdin", io.StringIO("hi @a #1 <!-- c -->")), contextlib.redirect_stdout(out):
+            self.assertEqual(main(["sanitize"]), 0)
+        self.assertEqual(out.getvalue(), "hi @\u200ba #\u200b1 ")
+
+
+class MainTest(OriginTestCase):
+    def setUp(self):
+        super().setUp()
+        self.write(FULL, "plugins/a")
+        self.write(FULL, "plugins/b")
+        self.write(FULL.replace("false", "true"), "plugins/c")
+        self.gh = FakeIssues()
+        self.gh.requests = 3
+        env = {"GITHUB_TOKEN": "tok-secret", "GITHUB_REPOSITORY": "own/repo"}
+        patcher = unittest.mock.patch.dict(os.environ, env)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        os.environ.pop("GITHUB_STEP_SUMMARY", None)
+
+    def run_main(self, *args, check_fn, **kw):
+        out, err = io.StringIO(), io.StringIO()
+        with unittest.mock.patch.object(backport_check, "GitHub", lambda token, dry_run=False: self.gh), \
+                unittest.mock.patch.object(backport_check, "check", check_fn), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["check", "--root", str(self.root), *args])
+        return code, out.getvalue(), err.getvalue()
+
+    def test_main_continues_after_failure_and_returns_1(self):
+        seen = []
+
+        def check_fn(gh, o):
+            seen.append(o.ext)
+            if o.ext == "plugins/a":
+                raise GitHubError("HTTP 404 for GET /repos/o/r")
+            return result(commits=[commit()], ext=o.ext)
+
+        summary = self.root / "summary.md"
+        os.environ["GITHUB_STEP_SUMMARY"] = str(summary)
+        code, out, err = self.run_main(check_fn=check_fn)
+        self.assertEqual(code, 1)
+        self.assertEqual(seen, ["plugins/a", "plugins/b"])  # c is archived
+        self.assertIn("plugins/c: skipped (archived)", out)
+        self.assertIn("plugins/b: created #99", out)
+        self.assertIn("plugins/a: HTTP 404 for GET /repos/o/r", out + err)
+        self.assertNotIn("tok-secret", out + err + summary.read_text())
+        text = summary.read_text()
+        self.assertIn("| plugins/b |", text)
+        self.assertIn("3", text.split("equest")[-1])
+
+    def test_dry_run_makes_no_writes(self):
+        self.gh.dry_run = True
+        code, out, _ = self.run_main("--dry-run", check_fn=lambda gh, o: result(commits=[commit()], ext=o.ext))
+        self.assertEqual(code, 0)
+        self.assertEqual(self.gh.writes, [])
+        self.assertIn("would create", out)
+
+    def test_archived_origin_skipped(self):
+        called = []
+        code, out, _ = self.run_main(check_fn=lambda gh, o: called.append(o.ext) or result(ext=o.ext))
+        self.assertEqual(code, 0)
+        self.assertNotIn("plugins/c", called)
+        self.assertIn("plugins/c: skipped (archived)", out)
+
+    def test_missing_token_is_an_error(self):
+        del os.environ["GITHUB_TOKEN"]
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(main(["check", "--root", str(self.root)]), 2)
+        self.assertIn("GITHUB_TOKEN", err.getvalue())

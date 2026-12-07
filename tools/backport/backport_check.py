@@ -15,7 +15,9 @@ rate limit, unexpected response shape, unreachable ``reviewed``); it never retur
 result in place of an error. Error text carries the status and the API path only.
 """
 
+import argparse
 import json
+import os
 import re
 import sys
 import urllib.error
@@ -496,3 +498,218 @@ def license_state(gh, origin: Origin, latest: Ref) -> LicenseState:
 def license_changed(origin: Origin, state: LicenseState) -> bool:
     """A license change: SPDX differs from the recorded one (NOASSERTION counts as an id), or any file changed."""
     return state.spdx != origin.license or bool(state.changed_files)
+
+
+# --------------------------------------------------------------------------------------------
+# Check, issue rendering, issue sync
+# --------------------------------------------------------------------------------------------
+
+ISSUE_BODY_CAP = 60000
+PROSE_CAP = 20000
+ZWSP = "​"
+_HTML_COMMENT_RE = re.compile(r"<!--.*?(?:-->|\Z)", re.DOTALL)
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    origin: Origin
+    latest: Ref
+    commits: list[Commit]
+    releases: list[Release]
+    license: LicenseState
+
+
+def check(gh, origin: Origin) -> CheckResult:
+    """Everything new upstream since ``origin.reviewed``; raises GitHubError, never returns "nothing" on error."""
+    state = repo_state(gh, origin)
+    latest = latest_ref(gh, origin, state)
+    return CheckResult(origin=origin, latest=latest, commits=new_commits(gh, origin, latest),
+                       releases=releases_between(gh, origin, latest),
+                       license=license_state(gh, origin, latest))
+
+
+def needs_issue(result: CheckResult) -> bool:
+    return bool(result.commits) or license_changed(result.origin, result.license)
+
+
+def _neutralise(text: str) -> str:
+    """Strip HTML comments (an unterminated one to the end) and defuse mentions and references."""
+    text = _HTML_COMMENT_RE.sub("", text)
+    return text.replace("@", "@" + ZWSP).replace("#", "#" + ZWSP)
+
+
+def sanitize(text: str, cap: int = ISSUE_BODY_CAP) -> str:
+    """Make upstream text safe to post: no live comments, mentions or references; at most ``cap`` characters."""
+    text = _neutralise(text)
+    if len(text) <= cap:
+        return text
+    keep = max(0, cap - len(f"\n… truncated ({len(text)} characters)"))
+    cut = len(text) - keep
+    return text[:keep] + f"\n… truncated ({cut} characters)"
+
+
+def _fence(text: str) -> str:
+    """Prose in a fenced block whose fence is longer than any backtick run inside it."""
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}\n{text}\n{fence}"
+
+
+def _prose(text: str) -> str:
+    return _fence(sanitize(text, PROSE_CAP).strip("\n") or "(empty)")
+
+
+def marker(ext_name: str) -> str:
+    return f"<!-- backport-check: {ext_name} -->"
+
+
+def _compare_url(r: CheckResult) -> str:
+    return (f"https://github.com/{r.origin.repo}/compare/{_q(r.origin.reviewed)}..."
+            f"{_q(_at(r.origin, r.latest))}")
+
+
+def issue_title(r: CheckResult) -> str:
+    return (f"Backport check: {r.origin.ext} ({r.origin.repo}) "
+            f"{r.origin.reviewed}..{_neutralise(r.latest.name)}")
+
+
+def issue_body(r: CheckResult) -> str:
+    """The issue body: marker line, license warning, range, compare link, releases, commits; capped.
+
+    Only upstream text goes through ``sanitize``; the marker and the issue's own structure never do.
+    """
+    o = r.origin
+    head = [marker(o.ext)]
+    if license_changed(o, r.license):
+        lines = [f"SPDX id now: {r.license.spdx} (recorded: {o.license})"]
+        lines += [f"changed: {name}" for name in r.license.changed_files]
+        head += ["", "## License change: stop and decide before porting", "", _prose("\n".join(lines))]
+    scope = f" under `{o.path}`" if o.path else ""
+    head += ["", "## Range", "",
+             f"`{o.reviewed}`..`{r.latest.name.replace('`', '')}` of {o.repo}{scope}", "",
+             f"Compare: {_compare_url(r)}"]
+    blocks = []
+    for index, release in enumerate(r.releases):
+        block = [""] if index else ["", "## Releases", ""]
+        block += [f"### {_neutralise(release.tag)}",
+                  f"https://github.com/{o.repo}/releases/tag/{_q(release.tag)}", "", _prose(release.body)]
+        blocks.append("\n".join(block))
+    for index, c in enumerate(r.commits):
+        block = [""] if index else ["", "## Commits", ""]
+        block += [f"- https://github.com/{o.repo}/commit/{c.sha}", "", _prose(c.title)]
+        blocks.append("\n".join(block))
+    text = "\n".join(head)
+    full = text + "".join("\n" + block for block in blocks)
+    if len(full) <= ISSUE_BODY_CAP:
+        return full
+    reserve = len(f"\n\n… truncated, {len(blocks)} more: {_compare_url(r)}")
+    kept = 0
+    for block in blocks:
+        if len(text) + len(block) + 1 + reserve > ISSUE_BODY_CAP:
+            break
+        text += "\n" + block
+        kept += 1
+    return text + f"\n\n… truncated, {len(blocks) - kept} more: {_compare_url(r)}"
+
+
+def sync_issue(gh, own_repo: str, r: CheckResult, author: str, label: str) -> str:
+    """Create, update or close the check issue of ``r.origin.ext``; the body belongs to this function."""
+    first_line = marker(r.origin.ext)
+    open_issues = gh.get_all(f"repos/{own_repo}/issues", {"labels": label, "state": "open", "per_page": PER_PAGE})
+    existing = next((i for i in open_issues
+                     if "pull_request" not in i
+                     and (i.get("user") or {}).get("login") == author
+                     and (i.get("body") or "").split("\n", 1)[0] == first_line), None)
+    dry = getattr(gh, "dry_run", False)
+    if needs_issue(r):
+        title, body = issue_title(r), issue_body(r)
+        if existing is None:
+            if dry:
+                return "would create"
+            created = gh.post(f"repos/{own_repo}/issues", {"title": title, "body": body, "labels": [label]})
+            return f"created #{_field(created, 'number', where='create issue')}"
+        number = existing["number"]
+        if existing.get("title") == title and existing.get("body") == body:
+            return "unchanged"
+        if dry:
+            return f"would update #{number}"
+        gh.patch(f"repos/{own_repo}/issues/{number}", {"title": title, "body": body})
+        return f"updated #{number}"
+    if existing is None:
+        return "unchanged"
+    number = existing["number"]
+    if dry:
+        return f"would close #{number}"
+    gh.post(f"repos/{own_repo}/issues/{number}/comments",
+            {"body": f"upstream fully reviewed at `{r.origin.reviewed}`"})
+    gh.patch(f"repos/{own_repo}/issues/{number}", {"state": "closed"})
+    return f"closed #{number}"
+
+
+# --------------------------------------------------------------------------------------------
+# CLI
+# --------------------------------------------------------------------------------------------
+
+def _run_check(args) -> int:
+    token = os.environ.get("GITHUB_TOKEN")
+    if not token:
+        print("error: GITHUB_TOKEN is not set", file=sys.stderr)
+        return 2
+    repo = args.repo or os.environ.get("GITHUB_REPOSITORY")
+    if not repo:
+        print("error: --repo is not given and GITHUB_REPOSITORY is not set", file=sys.stderr)
+        return 2
+    gh = GitHub(token, dry_run=args.dry_run)
+    failures: list[str] = []
+    rows: list[tuple[str, str]] = []
+    for origin in find_origins(Path(args.root)):
+        if origin.archived:
+            outcome = "skipped (archived)"
+        else:
+            try:
+                outcome = sync_issue(gh, repo, check(gh, origin), args.issue_author, args.label)
+            except (GitHubError, ValueError) as error:
+                failures.append(f"{origin.ext}: {error}")
+                outcome = f"FAILED: {error}"
+        rows.append((origin.ext, outcome))
+        print(f"{origin.ext}: {outcome}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        lines = ["## Backport check", "", "| Extension | Result |", "| --- | --- |"]
+        lines += [f"| {name} | {outcome.replace('|', '/')} |" for name, outcome in rows]
+        lines += ["", f"GitHub API requests: {gh.requests}", ""]
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write("\n".join(lines))
+    if failures:
+        print(f"\n{len(failures)} extension(s) failed:", file=sys.stderr)
+        for failure in failures:
+            print(f"  {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _run_sanitize(_args) -> int:
+    sys.stdout.write(sanitize(sys.stdin.read()))
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    root_default = Path(__file__).resolve().parents[2]
+    parser = argparse.ArgumentParser(prog="backport_check.py", description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="command")
+    check_parser = sub.add_parser("check", help="query upstreams and sync the backport-check issues (default)")
+    for p in (parser, check_parser):
+        p.add_argument("--root", default=str(root_default), help="repository root")
+        p.add_argument("--repo", default=None, help="this repository (default $GITHUB_REPOSITORY)")
+        p.add_argument("--dry-run", action="store_true", help="read only, report what would be written")
+        p.add_argument("--issue-author", default="github-actions[bot]")
+        p.add_argument("--label", default="backport-check")
+    sub.add_parser("sanitize", help="stdin to stdout: neutralise upstream text for posting")
+    args = parser.parse_args(argv)
+    if args.command == "sanitize":
+        return _run_sanitize(args)
+    return _run_check(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
