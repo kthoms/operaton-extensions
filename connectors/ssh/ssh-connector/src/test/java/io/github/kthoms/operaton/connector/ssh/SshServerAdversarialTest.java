@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -37,26 +38,44 @@ class SshServerAdversarialTest {
 
     @Test
     void aConnectionDroppedUnderARunningCommandFailsLoudlyInsteadOfHanging() throws Exception {
+        // The container is shared by every test class of the JVM, and commands abandoned on a timeout
+        // (sleep 60) keep running there: only a process with a marker unique to this run identifies
+        // this test's command, and only the sshd processes above it are this test's session.
+        String sleep = "sleep " + ThreadLocalRandom.current().nextInt(100_000_000, 1_000_000_000);
         CompletableFuture<SshCommandResult> run = CompletableFuture.supplyAsync(() -> run(
                 SshContainerSupport.demo(),
-                new SshCommand("echo started; sleep 120", null, Duration.ofSeconds(100), null)));
-        // wait until the command really runs on the server, then kill that session's sshd process
-        long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
-        while (!SshContainerSupport.exec("sh", "-c", "pgrep -u demo -x sleep || true")
-                .strip()
-                .matches("\\d+(\\s+\\d+)*")) {
-            if (System.nanoTime() > deadline) {
-                throw new AssertionError("the command never started on the server");
+                new SshCommand("echo started; " + sleep, null, Duration.ofSeconds(100), null)));
+        try {
+            long deadline = System.nanoTime() + Duration.ofSeconds(30).toNanos();
+            while (SshContainerSupport.exec("sh", "-c", "pgrep -u demo -x -f '" + sleep + "' || true")
+                    .isBlank()) {
+                if (System.nanoTime() > deadline) {
+                    throw new AssertionError("the command never started on the server");
+                }
+                Thread.sleep(200);
             }
-            Thread.sleep(200);
-        }
-        SshContainerSupport.exec("sh", "-c", "pkill -KILL -u demo -f 'sshd-session' || pkill -KILL -u demo sshd");
+            // kill the sshd-session processes (monitor and session child) above this command; exit
+            // code 4 (exec fails) when there is none, so the kill provably hit this session
+            String killed = SshContainerSupport.exec(
+                    "sh",
+                    "-c",
+                    "p=$(pgrep -u demo -x -f '" + sleep + "') || exit 3; s=''; while [ \"$p\" -gt 1 ]; do"
+                            + " case \"$(tr '\\0' ' ' < /proc/$p/cmdline)\" in sshd-session*) s=\"$s $p\";; esac;"
+                            + " p=$(awk '/^PPid:/{print $2}' /proc/$p/status); done;"
+                            + " [ -n \"$s\" ] || exit 4; kill -KILL $s && echo $s");
+            assertThat(killed.strip()).matches("\\d+(\\s+\\d+)*");
+            long killedAt = System.nanoTime();
 
-        assertThatThrownBy(() -> run.get(60, TimeUnit.SECONDS))
-                .isInstanceOf(ExecutionException.class)
-                .cause()
-                .isInstanceOf(SshConnectorException.class);
-        SshContainerSupport.exec("sh", "-c", "pkill -KILL -u demo sleep || true");
+            // well below the command timeout of 100 s: the drop itself fails the call, not the timeout
+            assertThatThrownBy(() -> run.get(30, TimeUnit.SECONDS))
+                    .isInstanceOf(ExecutionException.class)
+                    .cause()
+                    .isInstanceOf(SshConnectorException.class)
+                    .isNotInstanceOf(SshCommandTimeoutException.class);
+            assertThat(Duration.ofNanos(System.nanoTime() - killedAt)).isLessThan(Duration.ofSeconds(30));
+        } finally {
+            SshContainerSupport.exec("sh", "-c", "pkill -KILL -u demo -x -f '" + sleep + "' || true");
+        }
     }
 
     @Test
