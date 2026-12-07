@@ -311,11 +311,22 @@ class LatestRefTest(unittest.TestCase):
         self.assertEqual(len(gh.calls), 3)
 
     def test_unparseable_stable_tag_fails(self):
-        release = [{"tag_name": "release-final", "draft": False, "prerelease": False,
+        release = [{"tag_name": "latest", "draft": False, "prerelease": False,
                     "created_at": "2020-01-01T00:00:00Z", "html_url": "u", "body": ""}]
         gh = FakeGitHub(release_routes(release, {}))
-        with self.assertRaisesRegex(GitHubError, "unparseable release tag 'release-final'"):
+        with self.assertRaisesRegex(GitHubError, "unparseable release tag 'latest'"):
             latest_ref(gh, origin(), RepoState(False, "main"))
+
+    def test_suffixed_tags_are_prereleases(self):
+        def rel(tag):
+            return {"tag_name": tag, "draft": False, "prerelease": False, "created_at": "2020-01-01T00:00:00Z",
+                    "html_url": "u", "body": ""}
+        tags = ["v1.1.0-alpha1", "2.0.0.alpha.2", "v3.0.0-rc.1", "1.2.3+build5", "v4.0.0.M1", "v1.2.3"]
+        gh = FakeGitHub(release_routes([rel(t) for t in tags], {
+            route("repos/o/r/git/ref/tags/v1.2.3"): fx("ref_tag_lightweight.json")}))
+        self.assertEqual(latest_ref(gh, origin(), RepoState(False, "main")).name, "v1.2.3")
+        between = releases_between(gh, origin(reviewed="v1.0.0"), Ref("v1.2.3", LATEST_SHA, "d"))
+        self.assertEqual([r.tag for r in between], ["v1.2.3"])
 
     def test_no_stable_release_fails(self):
         gh = FakeGitHub(release_routes([], {}))

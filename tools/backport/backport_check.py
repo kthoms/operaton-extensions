@@ -140,6 +140,8 @@ NOASSERTION = "NOASSERTION"
 LICENSE_PREFIXES = ("LICENSE", "NOTICE")
 _NEXT_LINK_RE = re.compile(r'<([^>]*)>\s*;\s*rel="next"')
 _VERSION_RE = re.compile(r"^v?(\d+(?:\.\d+)*)$")
+# A numeric version followed by a pre-release/build suffix (-alpha1, -rc.1, .alpha.2, .M1, +build5).
+_SUFFIXED_VERSION_RE = re.compile(r"^v?\d+(?:\.\d+)*(?:[-+]|\.[A-Za-z])")
 
 
 class GitHubError(Exception):
@@ -349,7 +351,9 @@ def _version_key(tag: str) -> tuple[int, ...]:
 
 def _stable_releases(gh, origin: Origin) -> list[dict]:
     releases = gh.get_all(f"repos/{origin.repo}/releases", {"per_page": PER_PAGE})
-    return [release for release in releases if not release.get("draft") and not release.get("prerelease")]
+    return [release for release in releases
+            if not release.get("draft") and not release.get("prerelease")
+            and not _SUFFIXED_VERSION_RE.match(_field(release, "tag_name", where="releases"))]
 
 
 def _at(origin: Origin, latest: Ref) -> str:
