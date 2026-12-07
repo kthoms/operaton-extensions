@@ -13,7 +13,7 @@ tags:
   - { label: "Python", category: runtime }
   - { label: "Incubating", category: concept }
 coordinates:
-  - { type: pypi, name: operaton-external-task-client }
+  - { type: pypi, name: operaton-external-task-client, version: "0.1.0" }
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"
