@@ -1,6 +1,6 @@
 # JReleaser configuration for the release of one client (clients/<language>): the GitHub release
 # only. The package itself is published by the language's own tooling in release-extension.yml
-# (npm with provenance, PyPI trusted publishing, cargo publish; Go needs only the tag), so there
+# (npm with provenance, PyPI trusted publishing, cargo publish, dotnet nuget push; Go needs only the tag), so there
 # is no deploy and nothing to sign here.
 #
 # A template like jreleaser.yml: .github/scripts/jreleaser-config.sh renders it per extension.

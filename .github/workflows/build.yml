@@ -178,6 +178,11 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt,clippy
           rustup default stable
+      - name: Set up .NET
+        if: matrix.build == 'dotnet'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
 
       # Java: unit and engine tests of the artifact modules against the pinned Operaton version
       - name: Test artifact modules
@@ -260,6 +265,11 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt,clippy
           rustup default stable
+      - name: Set up .NET
+        if: matrix.build == 'dotnet'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '8.0.x'
 
       # Java: the whole extension (aggregator, artifact modules, example with its Testcontainers
       # ITs; Docker is available on the runner) at the default Operaton version of the parent POM
