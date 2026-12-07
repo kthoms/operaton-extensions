@@ -340,27 +340,42 @@ public class ClientTests
     public async Task Never_more_tasks_run_at_once_than_max_tasks()
     {
         var engine = new FakeEngine();
-        engine.EnqueueTasks(FakeEngine.TaskJson("t1", "topic-a"), FakeEngine.TaskJson("t2", "topic-a"));
-        engine.EnqueueTasks(FakeEngine.TaskJson("t3", "topic-a"), FakeEngine.TaskJson("t4", "topic-a"));
+        string[] ids = ["t1", "t2", "t3", "t4"];
+        engine.EnqueueBacklog(ids.Select(id => FakeEngine.TaskJson(id, "topic-a")).ToArray());
         var running = 0;
         var peak = 0;
-        var done = 0;
+        var started = ids.ToDictionary(id => id, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+        var gates = ids.ToDictionary(id => id, _ => new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
         await using var client = NewClient(engine, Make(maxTasks: 2));
-        client.Subscribe("topic-a", async (_, _, ct) =>
+        client.Subscribe("topic-a", async (task, _, ct) =>
         {
-            var now = Interlocked.Increment(ref running);
-            InterlockedMax(ref peak, now);
-            await Task.Delay(30, ct);
-            Interlocked.Decrement(ref running);
-            Interlocked.Increment(ref done);
+            InterlockedMax(ref peak, Interlocked.Increment(ref running));
+            started[task.Id].SetResult();
+            try
+            {
+                await gates[task.Id].Task.WaitAsync(ct);
+            }
+            finally
+            {
+                Interlocked.Decrement(ref running);
+            }
         });
         client.Start();
 
+        // both slots fill; each next task can start only after a running one has finished
+        await started["t1"].Task.WaitAsync(TimeSpan.FromSeconds(20));
+        await started["t2"].Task.WaitAsync(TimeSpan.FromSeconds(20));
+        gates["t1"].SetResult();
+        await started["t3"].Task.WaitAsync(TimeSpan.FromSeconds(20));
+        gates["t2"].SetResult();
+        await started["t4"].Task.WaitAsync(TimeSpan.FromSeconds(20));
+        gates["t3"].SetResult();
+        gates["t4"].SetResult();
         await engine.WaitForPathAsync("/external-task/t4/complete");
         await client.StopAsync();
 
-        Assert.Equal(4, done);
         Assert.True(peak <= 2, $"{peak} handlers ran at once");
+        Assert.DoesNotContain(engine.Requests, r => r.Path.EndsWith("/unlock", StringComparison.Ordinal));
         Assert.All(
             engine.Requests.Where(r => r.Path.EndsWith("/fetchAndLock", StringComparison.Ordinal)),
             r => Assert.True(r.Body["maxTasks"]!.GetValue<int>() <= 2));

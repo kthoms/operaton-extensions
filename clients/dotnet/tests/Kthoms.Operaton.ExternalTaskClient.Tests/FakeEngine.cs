@@ -30,6 +30,7 @@ internal sealed class FakeEngine : HttpMessageHandler
     private readonly object gate = new();
     private readonly List<Recorded> requests = [];
     private readonly Queue<Func<HttpResponseMessage>> fetchAnswers = new();
+    private readonly Queue<string> backlog = new();
     private readonly SemaphoreSlim signal = new(0);
     private readonly Dictionary<string, HttpStatusCode> failing = [];
 
@@ -50,6 +51,21 @@ internal sealed class FakeEngine : HttpMessageHandler
 
     public void EnqueueTasks(params string[] taskJson) =>
         Enqueue(() => Json(HttpStatusCode.OK, "[" + string.Join(",", taskJson) + "]"));
+
+    /// <summary>
+    /// Tasks the engine hands out like the real one: each fetch-and-lock gets at most the <c>maxTasks</c> it asked for, in order, and
+    /// the rest stay locked up in the engine for a later fetch. Used when no scripted answer (<see cref="EnqueueTasks"/>) is queued.
+    /// </summary>
+    public void EnqueueBacklog(params string[] taskJson)
+    {
+        lock (gate)
+        {
+            foreach (var task in taskJson)
+            {
+                backlog.Enqueue(task);
+            }
+        }
+    }
 
     public void EnqueueFetchError(HttpStatusCode status) => Enqueue(() => Json(status, """{"type":"RestException","message":"boom"}"""));
 
@@ -109,6 +125,12 @@ internal sealed class FakeEngine : HttpMessageHandler
                 if (fetchAnswers.Count > 0)
                 {
                     answer = fetchAnswers.Dequeue();
+                }
+                else if (backlog.Count > 0)
+                {
+                    var take = Math.Min(backlog.Count, recorded.Body["maxTasks"]!.GetValue<int>());
+                    var batch = Enumerable.Range(0, take).Select(_ => backlog.Dequeue()).ToArray();
+                    answer = () => Json(HttpStatusCode.OK, "[" + string.Join(",", batch) + "]");
                 }
             }
             else
