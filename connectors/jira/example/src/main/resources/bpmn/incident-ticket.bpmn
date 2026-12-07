@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_incident_ticket" targetNamespace="http://operaton.org/extensions/connector/jira/example">
+  <bpmn:process id="incident-ticket" name="Incident ticket" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Incident reported">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="findTicket" name="Find open ticket">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="jql">project = OPS AND labels = "incident-${incidentId}" AND statusCategory != Done</operaton:inputParameter>
+            <operaton:inputParameter name="maxResults">1</operaton:inputParameter>
+            <operaton:outputParameter name="existingCount">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="existingKey">${count &gt; 0 ? keys[0] : null}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>jira-search-issues</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="ticketExists" name="Ticket exists?" default="f3">
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="createTicket" name="Create ticket">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="project">OPS</operaton:inputParameter>
+            <operaton:inputParameter name="issueType">Bug</operaton:inputParameter>
+            <operaton:inputParameter name="summary">[${severity}] ${title}</operaton:inputParameter>
+            <operaton:inputParameter name="description">${description}</operaton:inputParameter>
+            <operaton:inputParameter name="priority">${priority}</operaton:inputParameter>
+            <operaton:inputParameter name="labels">incident-${incidentId}</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">BAD_REQUEST,FORBIDDEN</operaton:inputParameter>
+            <operaton:outputParameter name="ticketKey">${issueKey}</operaton:outputParameter>
+            <operaton:outputParameter name="ticketUrl">${issueUrl}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>jira-create-issue</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="ticketRejected" name="Jira rejected the ticket" attachedToRef="createTicket">
+      <bpmn:outgoing>e1</bpmn:outgoing>
+      <bpmn:errorEventDefinition operaton:errorCodeVariable="ticketErrorCode" operaton:errorMessageVariable="ticketErrorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="assignOnCall" name="Assign to on-call engineer" operaton:delegateExpression="${jiraAssignIssueDelegate}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="issueKey">${ticketKey}</operaton:inputParameter>
+          <operaton:inputParameter name="assignee">${onCallAccountId}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="resolve" name="Resolve incident" operaton:candidateGroups="engineers">
+      <bpmn:documentation>Resolve incident ${incidentId}: ${title}. Ticket: ${ticketKey}.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="resolution" label="Resolution" type="string"/>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f6</bpmn:incoming>
+      <bpmn:outgoing>f7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="closeTicket" name="Close ticket">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="issueKey">${ticketKey}</operaton:inputParameter>
+            <operaton:inputParameter name="transition">Done</operaton:inputParameter>
+            <operaton:inputParameter name="comment">Resolved in the incident process: ${resolution}</operaton:inputParameter>
+            <operaton:outputParameter name="ticketStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>jira-transition-issue</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f7</bpmn:incoming>
+      <bpmn:outgoing>f8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="incidentClosed" name="Incident closed">
+      <bpmn:incoming>f8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="commentExisting" name="Comment on existing ticket">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="issueKey">${existingKey}</operaton:inputParameter>
+            <operaton:inputParameter name="comment">Reported again: ${title}</operaton:inputParameter>
+            <operaton:outputParameter name="commentId">${commentId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>jira-add-comment</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:outgoing>f9</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="linkedToExisting" name="Linked to existing ticket">
+      <bpmn:incoming>f9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="ticketNotCreated" name="Ticket not created">
+      <bpmn:incoming>e1</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="findTicket"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="findTicket" targetRef="ticketExists"/>
+    <bpmn:sequenceFlow id="f3" name="no" sourceRef="ticketExists" targetRef="createTicket"/>
+    <bpmn:sequenceFlow id="f4" name="yes" sourceRef="ticketExists" targetRef="commentExisting">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${existingCount &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f5" sourceRef="createTicket" targetRef="assignOnCall"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="assignOnCall" targetRef="resolve"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="resolve" targetRef="closeTicket"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="closeTicket" targetRef="incidentClosed"/>
+    <bpmn:sequenceFlow id="f9" sourceRef="commentExisting" targetRef="linkedToExisting"/>
+    <bpmn:sequenceFlow id="e1" sourceRef="ticketRejected" targetRef="ticketNotCreated"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="incident-ticket">
+      <bpmndi:BPMNShape id="S_start" bpmnElement="start"><dc:Bounds x="152" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="128" y="185" width="84" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_findTicket" bpmnElement="findTicket"><dc:Bounds x="240" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_ticketExists" bpmnElement="ticketExists" isMarkerVisible="true"><dc:Bounds x="395" y="135" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="387" y="111" width="66" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_createTicket" bpmnElement="createTicket"><dc:Bounds x="500" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_ticketRejected" bpmnElement="ticketRejected"><dc:Bounds x="532" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="448" y="206" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_assignOnCall" bpmnElement="assignOnCall"><dc:Bounds x="650" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_resolve" bpmnElement="resolve"><dc:Bounds x="800" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_closeTicket" bpmnElement="closeTicket"><dc:Bounds x="950" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_incidentClosed" bpmnElement="incidentClosed"><dc:Bounds x="1102" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1081" y="185" width="78" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_commentExisting" bpmnElement="commentExisting"><dc:Bounds x="370" y="260" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_linkedToExisting" bpmnElement="linkedToExisting"><dc:Bounds x="522" y="282" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="500" y="325" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_ticketNotCreated" bpmnElement="ticketNotCreated"><dc:Bounds x="632" y="282" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="610" y="325" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_f1" bpmnElement="f1"><di:waypoint x="188" y="160"/><di:waypoint x="240" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f2" bpmnElement="f2"><di:waypoint x="340" y="160"/><di:waypoint x="395" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f3" bpmnElement="f3"><di:waypoint x="445" y="160"/><di:waypoint x="500" y="160"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="465" y="142" width="14" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f4" bpmnElement="f4"><di:waypoint x="420" y="185"/><di:waypoint x="420" y="260"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="426" y="215" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f5" bpmnElement="f5"><di:waypoint x="600" y="160"/><di:waypoint x="650" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f6" bpmnElement="f6"><di:waypoint x="750" y="160"/><di:waypoint x="800" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f7" bpmnElement="f7"><di:waypoint x="900" y="160"/><di:waypoint x="950" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f8" bpmnElement="f8"><di:waypoint x="1050" y="160"/><di:waypoint x="1102" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f9" bpmnElement="f9"><di:waypoint x="470" y="300"/><di:waypoint x="522" y="300"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_e1" bpmnElement="e1"><di:waypoint x="550" y="218"/><di:waypoint x="550" y="240"/><di:waypoint x="650" y="240"/><di:waypoint x="650" y="282"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

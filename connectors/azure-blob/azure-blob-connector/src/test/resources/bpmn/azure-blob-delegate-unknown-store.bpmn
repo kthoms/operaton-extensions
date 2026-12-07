@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_azure-blob-delegate-unknown-store" targetNamespace="http://operaton.org/extensions/azure-blob/test">
+  <bpmn:process id="azure-blob-delegate-unknown-store" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="before" name="before" operaton:expression="${execution.setVariable('reached', true)}"/>
+    <bpmn:serviceTask id="call" name="call" operaton:class="io.github.kthoms.operaton.connector.azureblob.delegate.AzureBlobPutDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="store">nope</operaton:inputParameter>
+          <operaton:inputParameter name="key">k</operaton:inputParameter>
+          <operaton:inputParameter name="content">x</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="before"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="before" targetRef="call"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="call" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -1,0 +1,10 @@
+io.github.kthoms.operaton.connector.github.connector.IssueCreateConnectorProvider
+io.github.kthoms.operaton.connector.github.connector.IssueUpdateConnectorProvider
+io.github.kthoms.operaton.connector.github.connector.IssueCloseConnectorProvider
+io.github.kthoms.operaton.connector.github.connector.IssueCommentConnectorProvider
+io.github.kthoms.operaton.connector.github.connector.IssueLabelsAddConnectorProvider
+io.github.kthoms.operaton.connector.github.connector.PrCreateConnectorProvider
+io.github.kthoms.operaton.connector.github.connector.PrGetConnectorProvider
+io.github.kthoms.operaton.connector.github.connector.CommitStatusConnectorProvider
+io.github.kthoms.operaton.connector.github.connector.WorkflowDispatchConnectorProvider
+io.github.kthoms.operaton.connector.github.connector.ReleaseCreateConnectorProvider

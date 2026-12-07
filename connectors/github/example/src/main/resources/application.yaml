@@ -1,0 +1,29 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      github:
+        default-account: releases
+        accounts:
+          releases:
+            # without GITHUB_API_URL and GITHUB_TOKEN the example talks to the WireMock stub of compose.yaml;
+            # for a real repository use https://api.github.com (or https://<host>/api/v3 for Enterprise Server)
+            base-url: ${GITHUB_API_URL:http://localhost:8089}
+            token: ${GITHUB_TOKEN:stub-token-not-real}
+            default-owner: ${GITHUB_OWNER:acme}
+            default-repo: ${GITHUB_REPO:platform}
+release:
+  # how long the release gate waits before it asks again while a commit's checks are still running
+  ci-poll-interval: PT30S
+  # after this many checks of a commit whose checks keep running the gate hands over to a release manager
+  max-ci-attempts: 20

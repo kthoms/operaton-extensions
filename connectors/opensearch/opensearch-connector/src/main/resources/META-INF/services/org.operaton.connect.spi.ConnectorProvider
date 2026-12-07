@@ -1,0 +1,6 @@
+io.github.kthoms.operaton.connector.opensearch.connect.OpenSearchConnectorProviders$Index
+io.github.kthoms.operaton.connector.opensearch.connect.OpenSearchConnectorProviders$Get
+io.github.kthoms.operaton.connector.opensearch.connect.OpenSearchConnectorProviders$Update
+io.github.kthoms.operaton.connector.opensearch.connect.OpenSearchConnectorProviders$Delete
+io.github.kthoms.operaton.connector.opensearch.connect.OpenSearchConnectorProviders$Search
+io.github.kthoms.operaton.connector.opensearch.connect.OpenSearchConnectorProviders$Bulk

@@ -1,0 +1,7 @@
+dn: dc=example,dc=org
+objectClass: top
+objectClass: dcObject
+objectClass: organization
+o: Example
+dc: example
+

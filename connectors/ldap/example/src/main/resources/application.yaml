@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      ldap:
+        connections:
+          default:
+            url: ldap://localhost:1389
+            bind-dn: cn=admin,dc=example,dc=org
+            bind-password: admin-secret
+            base-dn: dc=example,dc=org
+example:
+  directory:
+    people-dn: ou=people,dc=example,dc=org
