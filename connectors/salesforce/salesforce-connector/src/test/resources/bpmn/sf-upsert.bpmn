@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sf-upsert" targetNamespace="http://operaton.org/extensions/salesforce/test">
+  <bpmn:process id="sf-upsert" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="upsertLead" name="Upsert lead">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">upsert</operaton:inputParameter>
+            <operaton:inputParameter name="sObject">Lead</operaton:inputParameter>
+            <operaton:inputParameter name="externalIdField">Web_Form_Id__c</operaton:inputParameter>
+            <operaton:inputParameter name="externalId">${formId}</operaton:inputParameter>
+            <operaton:inputParameter name="record">
+              <operaton:map>
+                <operaton:entry key="LastName">${lastName}</operaton:entry>
+                <operaton:entry key="Company">${company}</operaton:entry>
+                <operaton:entry key="NumberOfEmployees">${employees}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="leadId">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="leadCreated">${created}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>salesforce</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="upsertLead"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="upsertLead" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
