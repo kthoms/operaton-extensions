@@ -12,6 +12,7 @@
 #   python  venv + pip -e .[dev]   ruff check .                        pytest -m "not integration"  pytest -m integration          python -m build
 #   go      go mod download        go vet ./... + gofmt -l             go test ./...                go test -tags=integration ./...  (nothing)
 #   cargo   cargo fetch            cargo fmt --check + clippy -D warn  cargo test                   cargo test --features integration  cargo package
+#   dotnet  dotnet restore         dotnet format --verify + build -warnaserror  dotnet test (not Integration)  dotnet test (Integration)  dotnet pack
 #
 # integration expects a running engine: OPERATON_URL (default http://localhost:8080/engine-rest)
 # and OPERATON_VERSION (see operaton-engine.sh).
@@ -64,6 +65,14 @@ case "$BUILD:$STAGE" in
   # --allow-dirty: the release version is committed after this stage (release-extension.yml), so the
   # working tree holds the bumped Cargo.toml when the crate is packaged
   cargo:package) run cargo package --allow-dirty ;;
+
+  dotnet:install) run dotnet restore ;;
+  dotnet:lint)
+    run dotnet format --verify-no-changes --no-restore
+    run dotnet build -c Release --no-restore -warnaserror ;;
+  dotnet:unit) run dotnet test -c Release --filter "Category!=Integration" ;;
+  dotnet:integration) run dotnet test -c Release --filter "Category=Integration" ;;
+  dotnet:package) run dotnet pack -c Release -o artifacts/nupkg ;;
 
   *) die "$EXT: no stage '$STAGE' for build '$BUILD'" ;;
 esac

@@ -18,8 +18,8 @@
 #   - pom.xml (groupId io.github.kthoms.operaton.<kind>.<name>, artifactId <name>-<kind>-parent), example/pom.xml
 #   - <name>-<kind>/pom.xml with src/test/java and the package folder
 #     src/main/java/io/github/kthoms/operaton/<kind>/<name-without-dashes>/
-# Clients (clients/<language>; build: npm | python | go | cargo):
-#   - the native project file (package.json | pyproject.toml | go.mod | Cargo.toml)
+# Clients (clients/<language>; build: npm | python | go | cargo | dotnet):
+#   - the native project file (package.json | pyproject.toml | go.mod | Cargo.toml | *.sln)
 #   - tests (the language's usual test location)
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -161,7 +161,8 @@ check_client() {
     python) expected_build=python ;;
     go) expected_build=go ;;
     rust) expected_build=cargo ;;
-    *) err "clients/$NAME: the folder must be named after the language (js, python, go, rust)" ;;
+    dotnet) expected_build=dotnet ;;
+    *) err "clients/$NAME: the folder must be named after the language (js, python, go, rust, dotnet)" ;;
   esac
   [ -z "$expected_build" ] || [ "$BUILD" = "$expected_build" ] || err "extension.yml: build '$BUILD', expected '$expected_build' for clients/$NAME"
   case "$BUILD" in
@@ -169,9 +170,10 @@ check_client() {
     python) native=pyproject.toml ;;
     go) native=go.mod ;;
     cargo) native=Cargo.toml ;;
+    dotnet) native='*.sln' ;;
     *) return ;;
   esac
-  if [ -f "$EXT/$native" ]; then ok "$native"; else err "$native is missing (build: $BUILD)"; fi
+  if [ -n "$(find "$EXT" -maxdepth 1 -name "$native" -print | head -1)" ]; then ok "$native"; else err "$native is missing (build: $BUILD)"; fi
   case "$BUILD" in
     npm)
       { [ -d "$EXT/test" ] || [ -d "$EXT/tests" ] || [ -d "$EXT/src/__tests__" ] ||
@@ -189,6 +191,8 @@ check_client() {
       fi ;;
     cargo)
       { [ -d "$EXT/tests" ] || grep -rqs '#\[cfg(test)\]' "$EXT/src"; } && tests=1 ;;
+    dotnet)
+      [ -n "$(find "$EXT" -path "$EXT/example" -prune -o -type f -name '*Tests.cs' -print | head -1)" ] && tests=1 ;;
   esac
   if [ "$tests" -eq 1 ]; then ok "tests"; else err "no tests found (the language's usual test location)"; fi
 }

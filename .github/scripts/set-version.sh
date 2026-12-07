@@ -12,6 +12,7 @@
 #   npm     package.json (+ package-lock.json)
 #   python  pyproject.toml [project].version
 #   cargo   Cargo.toml [package].version (+ Cargo.lock)
+#   dotnet  Directory.Build.props <Version>
 #   go      nothing: the tag is the version
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -23,9 +24,9 @@ cd_repo_root
 
 BUILD="$(manifest_get "$EXT" buildSystem)" || die "$EXT: extension.yml has no 'buildSystem'"
 case "$BUILD" in
-  maven | npm | python | cargo)
+  maven | npm | python | cargo | dotnet)
     ext_py set-version "$EXT" "$VERSION"
-    git ls-files --modified -- "$EXT" | grep -E '(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock)$' || true ;;
+    git ls-files --modified -- "$EXT" | grep -E '(^|/)(pom\.xml|package\.json|package-lock\.json|pyproject\.toml|Cargo\.toml|Cargo\.lock|Directory\.Build\.props)$' || true ;;
   go) ;;
   *) die "$EXT: unknown build '$BUILD'" ;;
 esac
