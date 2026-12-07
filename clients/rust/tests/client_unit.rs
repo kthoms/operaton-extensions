@@ -697,10 +697,11 @@ async fn an_undecodable_task_with_a_hostile_id_is_failed_at_the_escaped_path() {
     assert_eq!(paths, ["/external-task/a%2Fb%3Fc%23d/failure"]);
 }
 
-/// `.` and `..` cannot be sent as a segment, so every action fails loudly without a request.
+/// `.`, `..` and an empty id cannot be sent as a segment, so every action fails loudly without a
+/// request.
 #[tokio::test]
 async fn dot_segment_ids_are_refused_without_a_request() {
-    for id in [".", ".."] {
+    for id in ["", ".", ".."] {
         let mut task = task_json(id, "t", Value::Null);
         task["processInstanceId"] = json!(id);
         task["executionId"] = json!(id);

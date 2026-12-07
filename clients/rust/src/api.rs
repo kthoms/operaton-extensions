@@ -80,8 +80,14 @@ impl Api {
 /// characters is escaped, so `/`, `?`, `#` and `%` cannot change the request target).
 ///
 /// The dot segments `.` and `..` are refused: URL parsers resolve them even when escaped
-/// (`%2E%2E`), so the request would address another resource.
+/// (`%2E%2E`), so the request would address another resource. An empty id is refused too: it
+/// would turn `/external-task/{id}/complete` into `/external-task//complete`.
 pub(crate) fn segment(value: &str) -> Result<String> {
+    if value.is_empty() {
+        return Err(Error::State(
+            "the id is empty and cannot be used in a request path".to_string(),
+        ));
+    }
     if value == "." || value == ".." {
         return Err(Error::State(format!(
             "the id {value:?} is a dot segment and cannot be used in a request path"
@@ -120,5 +126,22 @@ fn engine_error(status: u16, body: &str) -> Error {
             error_type: None,
             message: body.to_string(),
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::segment;
+
+    #[test]
+    fn multi_byte_characters_are_encoded_per_utf8_byte() {
+        assert_eq!(segment("ä/€").unwrap(), "%C3%A4%2F%E2%82%AC");
+    }
+
+    #[test]
+    fn empty_and_dot_segment_ids_are_refused() {
+        for id in ["", ".", ".."] {
+            assert!(segment(id).is_err(), "{id:?} must be refused");
+        }
     }
 }
