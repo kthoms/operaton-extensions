@@ -33,7 +33,8 @@ public class GoogleWorkspaceAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
     public GoogleWorkspaceRegistry googleWorkspaceRegistry(GoogleWorkspaceProperties properties) {
-        return new GoogleWorkspaceRegistry(properties.getAccounts(), properties.getDefaultAccount());
+        return new GoogleWorkspaceRegistry(
+                properties.getAccounts(), properties.getDefaultAccount(), properties.getStringVariableLimit());
     }
 
     @Bean

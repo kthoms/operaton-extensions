@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.msgraph;
 
+import io.github.kthoms.operaton.connector.msgraph.internal.LongText;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,6 +25,7 @@ public final class GraphAccountRegistry {
 
     private final Map<String, GraphClient> clients = new LinkedHashMap<>();
     private final String defaultAccount;
+    private final int stringVariableLimit;
 
     /**
      * @param configs the accounts by name; at least one
@@ -39,7 +41,21 @@ public final class GraphAccountRegistry {
      */
     public GraphAccountRegistry(
             Map<String, GraphAccountConfig> configs, String defaultAccount, RefreshTokenStore store) {
-        this(configs, defaultAccount, Sleeper.real(), Clock.systemUTC(), store);
+        this(configs, defaultAccount, store, LongText.DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param store keeps the rotated refresh tokens of delegated accounts, see {@link RefreshTokenStore}
+     * @param stringVariableLimit longest text result a delegate stores as a string variable, 1 to 4000;
+     *     longer text is stored as a JSON object value
+     * @throws GraphException for an invalid configuration or a limit outside 1 to 4000
+     */
+    public GraphAccountRegistry(
+            Map<String, GraphAccountConfig> configs,
+            String defaultAccount,
+            RefreshTokenStore store,
+            int stringVariableLimit) {
+        this(configs, defaultAccount, Sleeper.real(), Clock.systemUTC(), store, stringVariableLimit);
     }
 
     GraphAccountRegistry(Map<String, GraphAccountConfig> configs, String defaultAccount, Sleeper sleeper, Clock clock) {
@@ -52,6 +68,17 @@ public final class GraphAccountRegistry {
             Sleeper sleeper,
             Clock clock,
             RefreshTokenStore store) {
+        this(configs, defaultAccount, sleeper, clock, store, LongText.DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    GraphAccountRegistry(
+            Map<String, GraphAccountConfig> configs,
+            String defaultAccount,
+            Sleeper sleeper,
+            Clock clock,
+            RefreshTokenStore store,
+            int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         if (store == null) {
             throw new GraphException("The RefreshTokenStore must not be null");
         }
@@ -74,6 +101,11 @@ public final class GraphAccountRegistry {
                     + "' is not configured; configured: " + clients.keySet());
         }
         this.defaultAccount = defaultAccount == null || defaultAccount.isBlank() ? null : defaultAccount;
+    }
+
+    /** Longest text result a delegate stores as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /** The accounts whose {@link GraphAccountConfig#worstCaseCall()} is longer than {@code lockTimeMillis}. */

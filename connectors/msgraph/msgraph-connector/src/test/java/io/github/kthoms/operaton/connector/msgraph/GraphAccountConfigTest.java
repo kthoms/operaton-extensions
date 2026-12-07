@@ -136,4 +136,28 @@ class GraphAccountConfigTest {
                         .account())
                 .isEqualTo("only");
     }
+
+    @Test
+    void aLimitSetOnThePluginThatDiffersFromTheGivenRegistryStopsTheEngine() {
+        GraphAccountRegistry registryA =
+                new GraphAccountRegistry(Map.of("a", valid()), null, new InMemoryRefreshTokenStore());
+        GraphConnectorPlugin pluginA = new GraphConnectorPlugin(registryA);
+        pluginA.setStringVariableLimit(4000);
+
+        assertThatThrownBy(() -> pluginA.preInit(null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("string-variable-limit 4000 was set on the plugin")
+                .hasMessageContaining("a ready registry with string-variable-limit 2000");
+
+        GraphAccountRegistry registryB =
+                new GraphAccountRegistry(Map.of("a", valid()), null, new InMemoryRefreshTokenStore(), 4000);
+        GraphConnectorPlugin pluginB = new GraphConnectorPlugin(registryB);
+        pluginB.setStringVariableLimit(4000);
+        pluginB.preInit(null);
+        assertThat(pluginB.getRegistry()).isSameAs(registryB);
+
+        GraphConnectorPlugin pluginC = new GraphConnectorPlugin(registryA);
+        pluginC.preInit(null);
+        assertThat(pluginC.getRegistry().stringVariableLimit()).isEqualTo(2000);
+    }
 }

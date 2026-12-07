@@ -18,6 +18,7 @@ import io.github.kthoms.operaton.connector.aillm.internal.AgentLoop;
 import io.github.kthoms.operaton.connector.aillm.internal.ChatModelFactory;
 import io.github.kthoms.operaton.connector.aillm.internal.ConfiguredModel;
 import io.github.kthoms.operaton.connector.aillm.internal.JsonSchemaCheck;
+import io.github.kthoms.operaton.connector.aillm.internal.LongText;
 import io.github.kthoms.operaton.connector.aillm.internal.PromptTemplate;
 import io.github.kthoms.operaton.connector.aillm.internal.Values;
 import io.github.kthoms.operaton.connector.aillm.tool.LlmTool;
@@ -52,6 +53,7 @@ public final class LlmService {
     private final String defaultModel;
     private final int extractRetries;
     private final int agentMaxIterations;
+    private final int stringVariableLimit;
     private final Map<String, LlmTool> tools;
 
     /**
@@ -70,7 +72,36 @@ public final class LlmService {
             int extractRetries,
             int agentMaxIterations,
             List<LlmTool> tools) {
-        this(models, defaultModel, extractRetries, agentMaxIterations, tools, ChatModelFactory::create);
+        this(models, defaultModel, extractRetries, agentMaxIterations, LongText.DEFAULT_STRING_VARIABLE_LIMIT, tools);
+    }
+
+    /**
+     * Validates the configuration and builds the chat models. No provider is called here.
+     *
+     * @param models the named models; at least one
+     * @param defaultModel the model used when a call names none
+     * @param extractRetries default number of retries of {@code llm-extract} after an invalid answer
+     * @param agentMaxIterations default maximum number of model calls of {@code llm-agent}
+     * @param stringVariableLimit longest text {@code resultVariable} stores as a string variable, 1 to
+     *     4000; longer text is stored as a JSON object value
+     * @param tools the tools agents may enable by name
+     * @throws AiLlmException on any invalid value
+     */
+    public LlmService(
+            Map<String, LlmModelConfig> models,
+            String defaultModel,
+            int extractRetries,
+            int agentMaxIterations,
+            int stringVariableLimit,
+            List<LlmTool> tools) {
+        this(
+                models,
+                defaultModel,
+                extractRetries,
+                agentMaxIterations,
+                stringVariableLimit,
+                tools,
+                ChatModelFactory::create);
     }
 
     LlmService(
@@ -78,6 +109,24 @@ public final class LlmService {
             String defaultModel,
             int extractRetries,
             int agentMaxIterations,
+            List<LlmTool> tools,
+            Function<LlmModelConfig, dev.langchain4j.model.chat.ChatModel> factory) {
+        this(
+                models,
+                defaultModel,
+                extractRetries,
+                agentMaxIterations,
+                LongText.DEFAULT_STRING_VARIABLE_LIMIT,
+                tools,
+                factory);
+    }
+
+    LlmService(
+            Map<String, LlmModelConfig> models,
+            String defaultModel,
+            int extractRetries,
+            int agentMaxIterations,
+            int stringVariableLimit,
             List<LlmTool> tools,
             Function<LlmModelConfig, dev.langchain4j.model.chat.ChatModel> factory) {
         if (models == null || models.isEmpty()) {
@@ -107,6 +156,7 @@ public final class LlmService {
         this.defaultModel = defaultModel;
         this.extractRetries = checkRetries(extractRetries, "extract-retries");
         this.agentMaxIterations = checkIterations(agentMaxIterations, "agent-max-iterations");
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         Map<String, LlmTool> toolMap = new LinkedHashMap<>();
         for (LlmTool tool : tools == null ? List.<LlmTool>of() : tools) {
             if (ProcessVariableTool.NAME.equals(tool.name())) {
@@ -309,6 +359,11 @@ public final class LlmService {
             builder.maxOutputTokens(request.maxTokens());
         }
         return builder;
+    }
+
+    /** Longest text {@code resultVariable} stores as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     private static int checkRetries(int value, String name) {

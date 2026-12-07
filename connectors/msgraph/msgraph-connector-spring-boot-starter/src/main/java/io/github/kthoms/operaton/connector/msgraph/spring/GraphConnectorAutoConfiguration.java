@@ -45,7 +45,8 @@ public class GraphConnectorAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public GraphAccountRegistry graphAccountRegistry(GraphConnectorProperties properties, RefreshTokenStore store) {
-        return new GraphAccountRegistry(properties.getAccounts(), properties.getDefaultAccount(), store);
+        return new GraphAccountRegistry(
+                properties.getAccounts(), properties.getDefaultAccount(), store, properties.getStringVariableLimit());
     }
 
     @Bean

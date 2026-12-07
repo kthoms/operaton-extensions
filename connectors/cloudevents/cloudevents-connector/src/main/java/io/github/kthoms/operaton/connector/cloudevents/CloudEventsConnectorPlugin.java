@@ -203,8 +203,10 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
     }
 
     /**
-     * The longest string a mapped process variable may have; default 4000, use 2000 on Oracle. A longer value is
-     * refused with 422 because the engine cannot store it.
+     * The longest string a mapped process variable may have, 1 to 4000; default 2000, the width of the engine's text
+     * column ACT_RU_VARIABLE.TEXT_ on Oracle (on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 it holds 4000). A
+     * longer value is refused with 422 because the engine cannot store it; a value outside 1 to 4000 stops the
+     * engine at startup.
      */
     public void setMaxVariableLength(int maxVariableLength) {
         this.maxVariableLength = maxVariableLength;

@@ -14,6 +14,8 @@ import io.github.kthoms.operaton.plugin.historyarchives3.internal.Settings;
 import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -124,6 +126,30 @@ class HistoryArchiveS3AutoConfigurationTest {
                         .hasFailed()
                         .getFailure()
                         .hasStackTraceContaining("batch-history-time-to-live must be a number of days"));
+    }
+
+    @Test
+    void theIncidentMessageLimitDefaultsTo2000AndCanBeRaisedTo4000() {
+        runner.withPropertyValues(P + "bucket=b")
+                .run(context -> assertThat(context.getBean(HistoryArchiveS3Plugin.class)
+                                .validate()
+                                .incidentMessageLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(P + "bucket=b", P + "incident-message-limit=4000")
+                .run(context -> assertThat(context.getBean(HistoryArchiveS3Plugin.class)
+                                .validate()
+                                .incidentMessageLimit())
+                        .isEqualTo(4000));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 4001})
+    void anIncidentMessageLimitOutsideOneTo4000FailsTheContext(int limit) {
+        runner.withPropertyValues(P + "bucket=b", P + "incident-message-limit=" + limit)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("incident-message-limit must be between 1 and 4000, was " + limit));
     }
 
     @Test
