@@ -25,7 +25,7 @@
   </modules>
 
   <properties>
-    <unboundid-ldapsdk.version>7.0.3</unboundid-ldapsdk.version>
+    <unboundid-ldapsdk.version>7.0.6</unboundid-ldapsdk.version>
   </properties>
 
   <build>
