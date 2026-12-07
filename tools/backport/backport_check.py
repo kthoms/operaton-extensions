@@ -709,11 +709,19 @@ def _run_check(args) -> int:
     return 0
 
 
+def _fenced_capped(text: str, cap: int) -> str:
+    """``text`` sanitised and fenced, at most ``cap`` characters; the fence is sized from the truncated text."""
+    for inner in (cap - 8, (cap - 4) // 3):
+        # first try: a 3-backtick fence's room; if the kept text holds a long backtick run the fence
+        # outgrows that room, so fall back to the room that fits even an all-backtick text
+        out = _fence(sanitize(text, inner))
+        if len(out) <= cap:
+            return out
+    raise ValueError(f"cannot fit a fenced block into {cap} characters")  # unreachable for cap >= 100
+
+
 def _run_sanitize(_args) -> int:
-    text = sys.stdin.read()
-    longest = max((len(run) for run in re.findall(r"`+", _neutralise(text))), default=0)
-    overhead = 2 * max(3, longest + 1) + 2  # both fence lines and their newlines
-    sys.stdout.write(_fence(sanitize(text, ISSUE_BODY_CAP - overhead)))
+    sys.stdout.write(_fenced_capped(sys.stdin.read(), ISSUE_BODY_CAP))
     return 0
 
 

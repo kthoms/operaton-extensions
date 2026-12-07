@@ -935,6 +935,19 @@ class SanitizeTest(unittest.TestCase):
             self.assertEqual(main(["sanitize"]), 0)
         self.assertEqual(out.getvalue(), "`````\na ```` b\n`````")
 
+    def test_sanitize_subcommand_survives_huge_backtick_run(self):
+        for text in ("`" * 70000, "a" * 30000 + "`" * 40000, "`" * 59990 + "x"):
+            out = io.StringIO()
+            with unittest.mock.patch("sys.stdin", io.StringIO(text)), contextlib.redirect_stdout(out):
+                self.assertEqual(main(["sanitize"]), 0)
+            result_text = out.getvalue()
+            self.assertLessEqual(len(result_text), 60000)
+            first, _, rest = result_text.partition("\n")
+            body, _, last = rest.rpartition("\n")
+            self.assertEqual(first, last)
+            self.assertRegex(first, "^`{3,}$")
+            self.assertGreater(len(first), max((len(r) for r in __import__("re").findall("`+", body)), default=0))
+
     def test_spliced_comment_cannot_be_rebuilt(self):
         for probe in ("<!<!--x-->-- backport-check: plugins/x -->", "<!<!--a-->--<!--b-->>",
                       "<!<!<!--a-->--b-->-- c -->", "<!--->visible", "<!-->visible", "a<!--x--!>b"):
