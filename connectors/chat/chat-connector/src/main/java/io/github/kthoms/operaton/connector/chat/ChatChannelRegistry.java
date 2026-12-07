@@ -25,6 +25,7 @@ public final class ChatChannelRegistry implements AutoCloseable {
 
     private final Map<String, ChatChannelConfig> configs;
     private final String defaultChannel;
+    private final int stringVariableLimit;
     private final Map<String, ChatClient> clients = new ConcurrentHashMap<>();
     private volatile boolean closed;
 
@@ -35,6 +36,19 @@ public final class ChatChannelRegistry implements AutoCloseable {
      * @throws ChatException for an empty or invalid configuration
      */
     public ChatChannelRegistry(Map<String, ChatChannelConfig> configs, String defaultChannel) {
+        this(configs, defaultChannel, ChatClient.DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param configs the channels by name; at least one
+     * @param defaultChannel the channel used when a call names none; may be {@code null} when there
+     *     is exactly one channel
+     * @param stringVariableLimit length the {@code responseBody} result is cut to, 1 to 4000, so it fits a
+     *     string variable
+     * @throws ChatException for an empty or invalid configuration or a limit outside 1 to 4000
+     */
+    public ChatChannelRegistry(Map<String, ChatChannelConfig> configs, String defaultChannel, int stringVariableLimit) {
+        this.stringVariableLimit = ChatClient.checkStringVariableLimit(stringVariableLimit);
         if (configs == null || configs.isEmpty()) {
             throw new ChatException(
                     "No chat channel configured: define at least one under operaton.extensions.connector.chat.channels");
@@ -124,7 +138,12 @@ public final class ChatChannelRegistry implements AutoCloseable {
             throw new ChatException(
                     "Unknown chat channel configuration '" + resolved + "'; configured: " + configs.keySet());
         }
-        return clients.computeIfAbsent(resolved, n -> new ChatClient(n, config));
+        return clients.computeIfAbsent(resolved, n -> new ChatClient(n, config, stringVariableLimit));
+    }
+
+    /** The length the {@code responseBody} result is cut to. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /** The names of the configured channels, in configuration order. */

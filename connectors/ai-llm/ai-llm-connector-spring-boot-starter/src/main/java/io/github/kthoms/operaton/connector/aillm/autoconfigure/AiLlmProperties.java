@@ -28,6 +28,12 @@ public class AiLlmProperties {
     /** Maximum number of model calls of llm-agent (1 to 50). */
     private int agentMaxIterations = AiLlmPlugin.DEFAULT_AGENT_MAX_ITERATIONS;
 
+    /**
+     * Longest text resultVariable stores as a string variable (1 to 4000); longer text is stored as a JSON
+     * object value. Default 2000, the engine's text column on Oracle; 4000 fits the other databases.
+     */
+    private int stringVariableLimit = AiLlmPlugin.DEFAULT_STRING_VARIABLE_LIMIT;
+
     /** The named models: models.<name>.provider, base-url, model, api-key, temperature, timeout, max-tokens, ... */
     private Map<String, LlmModelConfig> models = new LinkedHashMap<>();
 
@@ -64,6 +70,14 @@ public class AiLlmProperties {
 
     public void setAgentMaxIterations(int agentMaxIterations) {
         this.agentMaxIterations = agentMaxIterations;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public Map<String, LlmModelConfig> getModels() {

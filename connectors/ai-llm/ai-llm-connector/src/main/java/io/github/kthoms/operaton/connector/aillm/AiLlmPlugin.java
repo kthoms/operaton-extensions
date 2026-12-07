@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.aillm;
 
+import io.github.kthoms.operaton.connector.aillm.internal.LongText;
 import io.github.kthoms.operaton.connector.aillm.tool.LlmTool;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -35,10 +36,14 @@ public class AiLlmPlugin extends AbstractProcessEnginePlugin {
     /** Default maximum number of model calls of {@code llm-agent}. */
     public static final int DEFAULT_AGENT_MAX_ITERATIONS = 10;
 
+    /** Default longest text stored as a string variable: 2000, the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private Map<String, LlmModelConfig> models = new LinkedHashMap<>();
     private String defaultModel = DEFAULT_MODEL_NAME;
     private int extractRetries = DEFAULT_EXTRACT_RETRIES;
     private int agentMaxIterations = DEFAULT_AGENT_MAX_ITERATIONS;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
     private List<LlmTool> tools = new ArrayList<>();
 
     private volatile LlmService service;
@@ -47,7 +52,8 @@ public class AiLlmPlugin extends AbstractProcessEnginePlugin {
     public void preInit(ProcessEngineConfigurationImpl configuration) {
         Map<String, LlmModelConfig> copies = new LinkedHashMap<>();
         models.forEach((name, config) -> copies.put(name, config == null ? null : new LlmModelConfig(config)));
-        service = new LlmService(copies, defaultModel, extractRetries, agentMaxIterations, List.copyOf(tools));
+        service = new LlmService(
+                copies, defaultModel, extractRetries, agentMaxIterations, stringVariableLimit, List.copyOf(tools));
     }
 
     /**
@@ -141,6 +147,20 @@ public class AiLlmPlugin extends AbstractProcessEnginePlugin {
     /** Maximum number of model calls of {@code llm-agent}, 1 to 50. Default 10. */
     public void setAgentMaxIterations(int agentMaxIterations) {
         this.agentMaxIterations = agentMaxIterations;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    /**
+     * Longest text {@code resultVariable} stores as a string variable, 1 to 4000; longer text is stored
+     * as a JSON object value. Default 2000, the width of the engine's text column ACT_RU_VARIABLE.TEXT_
+     * on Oracle; on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 the column holds 4000. A value
+     * outside 1 to 4000 stops the engine at startup.
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public List<LlmTool> getTools() {

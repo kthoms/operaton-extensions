@@ -20,6 +20,8 @@ import io.github.kthoms.operaton.connector.cloudevents.outbound.CloudEventTarget
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -201,6 +203,26 @@ class CloudEventsStarterTest {
                         .hasFailed()
                         .getFailure()
                         .hasStackTraceContaining("default CloudEvents target 'c' is not configured"));
+    }
+
+    @Test
+    void maxVariableLengthDefaultsTo2000() {
+        assertThat(new CloudEventsConnectorProperties().getInbound().getMaxVariableLength())
+                .isEqualTo(2000);
+        inbound()
+                .withPropertyValues(PREFIX + "inbound.max-variable-length=4000")
+                .run(context -> assertThat(context).hasNotFailed());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 4001})
+    void aMaxVariableLengthOutsideOneTo4000PreventsStartup(int limit) {
+        inbound()
+                .withPropertyValues(PREFIX + "inbound.max-variable-length=" + limit)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("maxVariableLength must be between 1 and 4000, was " + limit));
     }
 
     @Test

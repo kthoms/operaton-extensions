@@ -49,6 +49,7 @@
     <module>twilio</module>
     <module>salesforce</module>
     <module>sms</module>
+    <module>ssh</module>
     <!-- extensions:end -->
   </modules>
 </project>

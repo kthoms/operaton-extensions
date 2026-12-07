@@ -1,0 +1,18 @@
+#!/bin/sh
+# Simulated release deployment on the target host of the example (not a real deployment tool):
+# installs release <version> into ~/releases/<version> and points ~/current at it.
+# Anything that is not a version number x.y.z is refused with exit code 65.
+set -eu
+if [ "$#" -ne 1 ]; then
+  echo "usage: deploy-release <version>" >&2
+  exit 64
+fi
+release=$1
+if ! printf '%s' "$release" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+  echo "deploy-release: '$release' is not a release version (expected x.y.z)" >&2
+  exit 65
+fi
+mkdir -p "$HOME/releases/$release"
+echo "$release" > "$HOME/releases/$release/VERSION"
+ln -sfn "$HOME/releases/$release" "$HOME/current"
+echo "release $release is live"

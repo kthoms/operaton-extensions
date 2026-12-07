@@ -45,6 +45,7 @@ extensions:
   - include: connectors/salesforce/extension.yml
   - include: connectors/sftp/extension.yml
   - include: connectors/sms/extension.yml
+  - include: connectors/ssh/extension.yml
   - include: connectors/twilio/extension.yml
   - include: connectors/vector-store/extension.yml
   - include: connectors/webhook/extension.yml

@@ -19,6 +19,9 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.history.HistoricVariableInstance;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
@@ -31,9 +34,10 @@ import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
 import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
 
 /**
- * Results longer than a string variable holds (4000 characters, the engine's VARCHAR(4000) text
- * column) in a real embedded engine: the delegates store every such text result as a JSON object
- * value that reads back as the same string, keep shorter ones as strings, and fail with an
+ * Results longer than the string-variable-limit (default 2000 characters, the width of the engine's
+ * text column ACT_RU_VARIABLE.TEXT_ on Oracle; raised to 4000, the width on the other databases) in a
+ * real embedded engine: the delegates store every such text result as a JSON object value that reads
+ * back as the same string, keep texts up to the limit as strings, and fail with an
  * explanation (instead of a database error at flush) when the engine has no JSON serializer. The
  * connectors' response parameters are plain values: an output mapping of a long text fails when the
  * variable is stored, as the README states.
@@ -44,17 +48,20 @@ class LongTextEngineTest {
 
     private static ProcessEngine withSpin;
     private static ProcessEngine withoutSpin;
+    private static ProcessEngine raisedLimit;
 
     @BeforeAll
     static void startEngines() {
         withSpin = engine("msgraph-long-text-spin", true);
         withoutSpin = engine("msgraph-long-text-plain", false);
+        raisedLimit = engine("msgraph-long-text-raised", true, 4000);
     }
 
     @AfterAll
     static void stopEngines() {
         withSpin.close();
         withoutSpin.close();
+        raisedLimit.close();
     }
 
     @BeforeEach
@@ -63,6 +70,10 @@ class LongTextEngineTest {
     }
 
     private static ProcessEngine engine(String name, boolean spin) {
+        return engine(name, spin, null);
+    }
+
+    private static ProcessEngine engine(String name, boolean spin, Integer stringVariableLimit) {
         StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
         configuration.setProcessEngineName(name);
         configuration.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000");
@@ -72,6 +83,9 @@ class LongTextEngineTest {
         GraphConnectorPlugin graph = new GraphConnectorPlugin();
         graph.setAccounts(Map.of("app", GraphStub.app()));
         graph.setDefaultAccount("app");
+        if (stringVariableLimit != null) {
+            graph.setStringVariableLimit(stringVariableLimit);
+        }
         List<ProcessEnginePlugin> plugins = new ArrayList<>();
         plugins.add(new ConnectProcessEnginePlugin());
         if (spin) {
@@ -87,7 +101,10 @@ class LongTextEngineTest {
         return engine;
     }
 
-    /** A folder of {@code count} files with 100-character names; 30 of them make itemsJson longer than 4000. */
+    /**
+     * A folder of {@code count} files with 100-character names; 10 of them make itemsJson longer than 2000
+     * and shorter than 4000 (about 2700), 30 of them longer than 4000.
+     */
     private static void stubFolder(int count) {
         stubFolder(count, 96);
     }
@@ -132,7 +149,8 @@ class LongTextEngineTest {
 
     @Test
     void theDelegateStoresALongTextResultAsAJsonObjectValue() {
-        stubFolder(30);
+        // longer than Oracle's 2000-character column, shorter than the 4000 of the other databases
+        stubFolder(10);
 
         ProcessInstance instance = withSpin.getRuntimeService().startProcessInstanceByKey("msgraph-long-delegate");
 
@@ -143,10 +161,10 @@ class LongTextEngineTest {
         Object text = readBack(withSpin, instance, "filesItemsJson");
         assertThat(text).isInstanceOf(String.class);
         assertThat((String) text)
-                .hasSizeGreaterThan(4000)
+                .hasSizeBetween(2001, 4000)
                 .startsWith("[{\"id\":\"item-0\"")
                 .endsWith("}]");
-        assertThat(readBack(withSpin, instance, "filesCount")).isEqualTo(30);
+        assertThat(readBack(withSpin, instance, "filesCount")).isEqualTo(10);
 
         // the class: no result of the operation, named here or added later, is a string the column cannot hold
         for (HistoricVariableInstance any : withSpin.getHistoryService()
@@ -155,7 +173,7 @@ class LongTextEngineTest {
                 .disableCustomObjectDeserialization()
                 .list()) {
             if (ValueType.STRING.getName().equals(any.getTypeName())) {
-                assertThat((String) any.getValue()).as(any.getName()).hasSizeLessThanOrEqualTo(4000);
+                assertThat((String) any.getValue()).as(any.getName()).hasSizeLessThanOrEqualTo(2000);
             }
         }
     }
@@ -168,22 +186,35 @@ class LongTextEngineTest {
 
         HistoricVariableInstance stored = historic(withSpin, instance, "filesItemsJson");
         assertThat(stored.getTypeName()).isEqualTo(ValueType.STRING.getName());
-        assertThat((String) stored.getValue()).contains("\"id\":\"item-0\"").hasSizeLessThanOrEqualTo(4000);
+        assertThat((String) stored.getValue()).contains("\"id\":\"item-0\"").hasSizeLessThanOrEqualTo(2000);
     }
 
-    @Test
-    void theStringLimitItselfStaysAString() {
-        // measure itemsJson of a one-file folder, then pad the name so the text is exactly 4000 characters
+    /** The limit itself stays a string, one character more becomes a JSON object value. */
+    @ParameterizedTest(name = "limit {0}: itemsJson of {1} characters is {2}")
+    @CsvSource({"default, 2000, String", "default, 2001, Object", "raised, 4000, String", "raised, 4001, Object"})
+    void theLimitItselfStaysAStringAndOneCharacterMoreIsAJsonObjectValue(
+            String limit, int length, String expectedType) {
+        ProcessEngine engine = "default".equals(limit) ? withSpin : raisedLimit;
+        // measure itemsJson of a one-file folder, then pad the name so the text has exactly the length
         stubFolder(1, 0);
-        ProcessInstance probe = withSpin.getRuntimeService().startProcessInstanceByKey("msgraph-long-delegate");
-        int measured = ((String) readBack(withSpin, probe, "filesItemsJson")).length();
-        stubFolder(1, 4000 - measured);
+        ProcessInstance probe = engine.getRuntimeService().startProcessInstanceByKey("msgraph-long-delegate");
+        int measured = ((String) readBack(engine, probe, "filesItemsJson")).length();
+        stubFolder(1, length - measured);
 
-        ProcessInstance instance = withSpin.getRuntimeService().startProcessInstanceByKey("msgraph-long-delegate");
+        ProcessInstance instance = engine.getRuntimeService().startProcessInstanceByKey("msgraph-long-delegate");
 
-        HistoricVariableInstance stored = historic(withSpin, instance, "filesItemsJson");
-        assertThat(stored.getTypeName()).isEqualTo(ValueType.STRING.getName());
-        assertThat((String) stored.getValue()).hasSize(4000);
+        HistoricVariableInstance stored = historic(engine, instance, "filesItemsJson");
+        assertThat(stored.getTypeName()).isEqualToIgnoringCase(expectedType);
+        assertThat((String) readBack(engine, instance, "filesItemsJson")).hasSize(length);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, 4001})
+    void aLimitOutsideOneTo4000StopsTheEngineFromStarting(int limit) {
+        assertThatThrownBy(() -> engine("msgraph-long-text-invalid-" + Math.abs(limit), true, limit))
+                .isInstanceOf(GraphException.class)
+                .hasMessageContaining("string-variable-limit must be between 1 and 4000, was " + limit)
+                .hasMessageContaining("2000 characters on Oracle");
     }
 
     @Test

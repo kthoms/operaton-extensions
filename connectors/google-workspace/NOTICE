@@ -9,4 +9,4 @@ Apache License 2.0, Copyright CIB software GmbH and/or licensed to CIB software 
 
 Ported files (original header kept, "Ported from" line added):
 - google-workspace-connector/src/main/java/io/github/kthoms/operaton/connector/googleworkspace/internal/LongText.java
-  (from AgentResponseImpl, via connectors/ai-llm: texts over 4000 characters stored as JSON object values)
+  (from AgentResponseImpl, via connectors/ai-llm: texts over the string-variable limit stored as JSON object values)

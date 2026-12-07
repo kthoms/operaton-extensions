@@ -49,7 +49,7 @@ final class GenericAdapter implements ChatAdapter {
                 channel,
                 response.status(),
                 ChatProvider.GENERIC_WEBHOOK.id(),
-                ChatAdapter.cut(response.body()));
+                ChatAdapter.bodyOrEmpty(response.body()));
     }
 
     /** The JSON document that is posted: only the parts that are set. */
