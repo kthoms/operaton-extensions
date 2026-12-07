@@ -38,7 +38,7 @@ Maven (embedded engine or Spring Boot):
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.bpmn-lint</groupId>
   <artifactId>bpmn-lint-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -67,7 +67,7 @@ or in `bpm-platform.xml` / `processEnginePlugins`:
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.bpmn-lint</groupId>
   <artifactId>bpmn-lint-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
