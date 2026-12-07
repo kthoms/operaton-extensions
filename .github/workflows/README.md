@@ -251,6 +251,15 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
   newer than the newest `compatibility/operaton-<minor>/` folder, `compat-new-minor.sh --create`
   copies that folder with the latest final patch, and a PR to `develop` is opened with `gh`.
 
+### Backport check (`backport-check.yml`)
+
+- **Triggers**: the 1st and 15th of each month (04:00 UTC); manual dispatch.
+- Runs the unit tests of `tools/backport/`, then `backport_check.py check` with the `GITHUB_TOKEN`
+  in that step only: for every extension with an `origin.yml` it looks for new upstream commits or a
+  license change since the reviewed state and opens or updates one `backport-check` issue per
+  extension. Failures are collected per extension and fail the run. Backport PRs are never
+  auto-merged (`auto-merge.yml` skips them).
+
 ## Dry runs
 
 Every release workflow has a `dry_run` input. A real release whose publishing secrets are missing

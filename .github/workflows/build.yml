@@ -50,6 +50,9 @@ jobs:
           python3 tools/generate-catalog.py --check
           python3 -m unittest discover -s .github/scripts -p 'test_*.py'
 
+      - name: The backport check's unit tests pass
+        run: python3 -m unittest discover -s tools/backport/tests
+
       # every extension, on every run: a few seconds, and the check that covers changes of
       # documentation and metadata, which select no build
       - name: The structure of every extension

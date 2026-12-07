@@ -14,3 +14,5 @@ build: ['^build(\([^)]*\))?!?:']
 dependencies: ['^[a-z]+\(deps(-dev)?\)!?:', '^deps(\([^)]*\))?!?:', '^bump ']
 compatibility: ['^[a-z]+\(compatibility\)!?:', 'operaton-bom']
 breaking: ['^[a-z]+(\([^)]*\))?!:']
+# a port of upstream changes, see docs/conventions/licensing-and-attribution.md
+backport: ['^[a-z]+\([^)]*\)!?: backport ']
