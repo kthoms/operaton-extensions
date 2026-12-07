@@ -162,7 +162,7 @@ Accounts are configured by name; a call selects one with `account`. Properties o
 |---|---|---|
 | `enabled` (starter) | `true` | Switches the auto-configuration off |
 | `default-account` | the only account | Account used when a call names none |
-| `string-variable-limit` | `2000` | Longest text result a delegate stores as a string variable, 1 to 4000; longer text is stored as a JSON object value (see **Long texts** under [Usage](#usage)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup, since no supported database stores more. Plain engine: `GraphConnectorPlugin.setStringVariableLimit`, or the `GraphAccountRegistry` constructor when you pass a registry |
+| `string-variable-limit` | `2000` | Longest text result a delegate stores as a string variable, 1 to 4000; longer text is stored as a JSON object value (see **Long texts** under [Usage](#usage)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup, since no supported database stores more. Plain engine: `GraphConnectorPlugin.setStringVariableLimit`, or the `GraphAccountRegistry` constructor when you pass a registry. Upgrading from 0.1.x: the default was 4000; set 4000 on a database other than Oracle to keep the old behaviour. |
 | `accounts.<name>.tenant-id` | required | Entra tenant id or verified domain |
 | `accounts.<name>.client-id` | required | Application (client) id of the app registration |
 | `accounts.<name>.client-secret` | none | Client secret (client credentials grant) |

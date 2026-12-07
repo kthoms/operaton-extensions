@@ -43,6 +43,7 @@ public class GraphConnectorPlugin extends AbstractProcessEnginePlugin {
     private String defaultAccount;
     private RefreshTokenStore refreshTokenStore = new InMemoryRefreshTokenStore();
     private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
+    private boolean stringVariableLimitSet;
     private GraphAccountRegistry registry;
 
     public GraphConnectorPlugin() {}
@@ -74,17 +75,25 @@ public class GraphConnectorPlugin extends AbstractProcessEnginePlugin {
      * Longest text result a delegate stores as a string variable, 1 to 4000; longer text is stored as a
      * JSON object value. Default 2000, the width of the engine's text column ACT_RU_VARIABLE.TEXT_ on
      * Oracle; on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 the column holds 4000. A value outside
-     * 1 to 4000 stops the engine at startup. Ignored when the plugin was given a ready registry (set it
-     * on the registry instead).
+     * 1 to 4000 stops the engine at startup. With a ready registry, set it on the registry instead: a different value
+     * here stops the engine at startup.
      */
     public void setStringVariableLimit(int stringVariableLimit) {
         this.stringVariableLimit = stringVariableLimit;
+        this.stringVariableLimitSet = true;
     }
 
     @Override
     public synchronized void preInit(ProcessEngineConfigurationImpl configuration) {
         if (registry == null) {
             registry = new GraphAccountRegistry(accounts, defaultAccount, refreshTokenStore, stringVariableLimit);
+        }
+        if (stringVariableLimitSet && stringVariableLimit != registry.stringVariableLimit()) {
+            throw new IllegalStateException(
+                    "string-variable-limit " + stringVariableLimit + " was set on the plugin, but"
+                            + " the plugin was given a ready registry with string-variable-limit "
+                            + registry.stringVariableLimit()
+                            + "; set the limit on the registry (the GraphAccountRegistry constructor) instead");
         }
     }
 

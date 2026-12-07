@@ -122,11 +122,19 @@ public final class CleanupReports {
         return handler;
     }
 
-    /** The message cut to {@code limit} characters, ending in {@code ...} when cut and the limit leaves room. */
+    /**
+     * The message cut to at most {@code limit} characters, ending in {@code ...} when cut and the limit leaves room.
+     * The cut never splits a surrogate pair: when the last kept character is a high surrogate, it goes too.
+     */
     static String truncate(String message, int limit) {
         if (message.length() <= limit) {
             return message;
         }
-        return limit > 3 ? message.substring(0, limit - 3) + "..." : message.substring(0, limit);
+        String suffix = limit > 3 ? "..." : "";
+        int end = limit - suffix.length();
+        if (end > 0 && Character.isHighSurrogate(message.charAt(end - 1))) {
+            end--;
+        }
+        return message.substring(0, end) + suffix;
     }
 }

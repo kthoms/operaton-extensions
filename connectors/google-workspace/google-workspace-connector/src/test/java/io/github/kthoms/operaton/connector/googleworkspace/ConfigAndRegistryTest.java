@@ -119,4 +119,26 @@ class ConfigAndRegistryTest {
                 .isInstanceOf(GoogleWorkspaceException.class)
                 .hasMessageContaining("must run inside a process engine command");
     }
+
+    @Test
+    void aLimitSetOnThePluginThatDiffersFromTheGivenRegistryStopsTheEngine() {
+        GoogleWorkspaceRegistry registryA = new GoogleWorkspaceRegistry(Map.of("a", valid()), null);
+        GoogleWorkspacePlugin pluginA = new GoogleWorkspacePlugin(registryA);
+        pluginA.setStringVariableLimit(4000);
+
+        assertThatThrownBy(() -> pluginA.preInit(null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("string-variable-limit 4000 was set on the plugin")
+                .hasMessageContaining("a ready registry with string-variable-limit 2000");
+
+        GoogleWorkspaceRegistry registryB = new GoogleWorkspaceRegistry(Map.of("a", valid()), null, 4000);
+        GoogleWorkspacePlugin pluginB = new GoogleWorkspacePlugin(registryB);
+        pluginB.setStringVariableLimit(4000);
+        pluginB.preInit(null);
+        assertThat(pluginB.getRegistry()).isSameAs(registryB);
+
+        GoogleWorkspacePlugin pluginC = new GoogleWorkspacePlugin(registryA);
+        pluginC.preInit(null);
+        assertThat(pluginC.getRegistry().stringVariableLimit()).isEqualTo(2000);
+    }
 }

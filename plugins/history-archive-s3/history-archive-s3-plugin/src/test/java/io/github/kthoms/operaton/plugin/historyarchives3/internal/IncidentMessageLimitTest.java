@@ -99,6 +99,25 @@ class IncidentMessageLimitTest {
         assertThatThrownBy(() -> report("m".repeat(4001), 4001)).hasStackTraceContaining("INCIDENT_MSG_");
     }
 
+    @ParameterizedTest(name = "limit {0}")
+    @CsvSource({"2000", "4000"})
+    void theCutNeverSplitsASurrogatePair(int limit) {
+        // an emoji (two chars) whose high surrogate is the last char kept before the "..."
+        String message = "m".repeat(limit - 4) + "\uD83D\uDE00" + "m".repeat(10);
+
+        Incident incident = report(message, limit);
+
+        assertThat(incident.getIncidentMessage()).isEqualTo("m".repeat(limit - 4) + "...");
+        assertThat(incident.getIncidentMessage()).hasSizeLessThanOrEqualTo(limit);
+    }
+
+    @Test
+    void aTinyLimitNeverSplitsASurrogatePairEither() {
+        assertThat(CleanupReports.truncate("ab\uD83D\uDE00cd", 3)).isEqualTo("ab");
+        assertThat(CleanupReports.truncate("a\uD83D\uDE00cdef", 5)).isEqualTo("a...");
+        assertThat(CleanupReports.truncate("ab\uD83D\uDE00cdefg", 7)).isEqualTo("ab\uD83D\uDE00...");
+    }
+
     @Test
     void aTinyLimitCutsWithoutTheEllipsis() {
         assertThat(CleanupReports.truncate("abcdef", 3)).isEqualTo("abc");

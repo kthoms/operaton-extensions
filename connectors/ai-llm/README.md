@@ -275,7 +275,7 @@ settings as setters (`AiLlmPlugin`, `LlmModelConfig`).
 | `default-model` | string | `default` | Model used when a task names none; must be configured. |
 | `extract-retries` | int | `2` | Retries of `llm-extract`, 0 to 10. |
 | `agent-max-iterations` | int | `10` | Maximum model calls of `llm-agent`, 1 to 50. |
-| `string-variable-limit` | int | `2000` | Longest text `resultVariable` stores as a string variable, 1 to 4000; longer text is stored as a JSON object value. See [Long answers](#long-answers). |
+| `string-variable-limit` | int | `2000` | Longest text `resultVariable` stores as a string variable, 1 to 4000; longer text is stored as a JSON object value. See [Long answers](#long-answers). Upgrading from 0.1.x: the default was 4000; set 4000 on a database other than Oracle to keep the old behaviour. |
 | `models.<name>.provider` | string | (required) | `openai` (OpenAI and compatible servers), `azure-openai` or `anthropic`. |
 | `models.<name>.base-url` | string | provider's | API base URL, e.g. `http://localhost:11434/v1` (Ollama), `http://localhost:8000/v1` (vLLM), `http://localhost:1234/v1` (LM Studio), `https://<resource>.openai.azure.com/openai/v1` (Azure, required). |
 | `models.<name>.model` | string | (required) | Model name; deployment name for Azure. |

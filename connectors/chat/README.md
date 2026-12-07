@@ -135,7 +135,7 @@ Spring Boot prefix `operaton.extensions.connector.chat.`; on a plain engine the 
 |---|---|---|
 | `enabled` | `true` | Switches the auto-configuration off. |
 | `default-config` | | Channel configuration used when a call names none; optional with exactly one channel. |
-| `string-variable-limit` | `2000` | Length the `responseBody` result is cut to, 1 to 4000 (see [Results](#results)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup, since no supported database stores more. With a registry you build yourself: the `ChatChannelRegistry` constructor. |
+| `string-variable-limit` | `2000` | Length the `responseBody` result is cut to, 1 to 4000 (see [Results](#results)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup, since no supported database stores more. With a registry you build yourself: the `ChatChannelRegistry` constructor. Upgrading from 0.1.x: the default was 4000; set 4000 on a database other than Oracle to keep the old behaviour. |
 | `channels.<name>.provider` | required | `slack-webhook`, `slack-api`, `teams-webhook`, `mattermost-webhook`, `mattermost-api`, `generic-webhook`. |
 | `channels.<name>.webhook-url` | | Webhook providers: the complete URL (a secret). |
 | `channels.<name>.token` | | API providers (required): bot or access token; `generic-webhook`: optional bearer token. A secret. |

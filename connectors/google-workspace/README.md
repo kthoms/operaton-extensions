@@ -186,7 +186,7 @@ Spring Boot properties under `operaton.extensions.connector.google-workspace.` (
 |---|---|---|
 | `enabled` | `true` | Switches the starter off |
 | `default-account` | | Account used when a call names none; optional with exactly one account |
-| `string-variable-limit` | `2000` | Longest text result the delegate stores as a string variable, 1 to 4000; longer text is stored as a JSON object value (see "Long texts" under [Results](#results)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup, since no supported database stores more. Plain engine: `GoogleWorkspacePlugin.setStringVariableLimit`, or the `GoogleWorkspaceRegistry` constructor when you pass a registry |
+| `string-variable-limit` | `2000` | Longest text result the delegate stores as a string variable, 1 to 4000; longer text is stored as a JSON object value (see "Long texts" under [Results](#results)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup, since no supported database stores more. Plain engine: `GoogleWorkspacePlugin.setStringVariableLimit`, or the `GoogleWorkspaceRegistry` constructor when you pass a registry. Upgrading from 0.1.x: the default was 4000; set 4000 on a database other than Oracle to keep the old behaviour. |
 | `accounts.<name>.service-account-key-path` | | Path of the service account JSON key; exactly one of path and json |
 | `accounts.<name>.service-account-key-json` | | The key's JSON content (secret) |
 | `accounts.<name>.subject` | | User to impersonate (domain-wide delegation); required (checked at startup) when `scopes` contains a Gmail scope |

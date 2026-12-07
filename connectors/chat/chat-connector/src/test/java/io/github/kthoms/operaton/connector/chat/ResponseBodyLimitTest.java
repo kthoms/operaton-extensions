@@ -13,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.github.tomakehurst.wiremock.junit5.WireMockExtension;
 import java.util.Map;
 import java.util.function.Function;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -107,6 +108,27 @@ class ResponseBodyLimitTest {
         assertThat(result.responseBody()).isEqualTo(body.substring(0, Math.min(length, limit)));
     }
 
+    @ParameterizedTest(name = "limit {0}")
+    @ValueSource(ints = {2000, 4000})
+    void theCutNeverSplitsASurrogatePair(int limit) {
+        // an emoji (two chars) whose high surrogate is the last char the limit would keep
+        String body = "g".repeat(limit - 1) + "\uD83D\uDE00" + "tail";
+        wm.stubFor(post("/relay/messages")
+                .willReturn(aResponse()
+                        .withStatus(200)
+                        .withHeader("Content-Type", "text/plain; charset=UTF-8")
+                        .withBody(body)));
+        ChatClient client = new ChatClient("relay", Channels.generic(wm), limit);
+
+        String cut = client.send(ChatMessage.builder().text("hi").build()).responseBody();
+
+        assertThat(cut).isEqualTo("g".repeat(limit - 1));
+        assertThat(Character.isHighSurrogate(cut.charAt(cut.length() - 1))).isFalse();
+        // the emoji fits whole when the limit leaves room for both chars
+        assertThat(ChatClient.cut(body, limit + 1)).isEqualTo("g".repeat(limit - 1) + "\uD83D\uDE00");
+        assertThat(ChatClient.cut("\uD83D\uDE00", 1)).isEmpty();
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, -1, 4001})
     void aLimitOutsideOneTo4000IsRefused(int limit) {
@@ -126,5 +148,27 @@ class ResponseBodyLimitTest {
 
         assertThat(registry.stringVariableLimit()).isEqualTo(limit);
         assertThat(registry.channel("relay").stringVariableLimit()).isEqualTo(limit);
+    }
+
+    @Test
+    void aLimitSetOnThePluginThatDiffersFromTheGivenRegistryStopsTheEngine() {
+        ChatChannelRegistry registryA = new ChatChannelRegistry(Map.of("relay", Channels.generic(wm)), null);
+        ChatConnectorPlugin pluginA = new ChatConnectorPlugin(registryA);
+        pluginA.setStringVariableLimit(4000);
+
+        assertThatThrownBy(() -> pluginA.preInit(null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("string-variable-limit 4000 was set on the plugin")
+                .hasMessageContaining("a ready registry with string-variable-limit 2000");
+
+        ChatChannelRegistry registryB = new ChatChannelRegistry(Map.of("relay", Channels.generic(wm)), null, 4000);
+        ChatConnectorPlugin pluginB = new ChatConnectorPlugin(registryB);
+        pluginB.setStringVariableLimit(4000);
+        pluginB.preInit(null);
+        assertThat(pluginB.getRegistry()).isSameAs(registryB);
+
+        ChatConnectorPlugin pluginC = new ChatConnectorPlugin(registryA);
+        pluginC.preInit(null);
+        assertThat(pluginC.getRegistry().stringVariableLimit()).isEqualTo(2000);
     }
 }

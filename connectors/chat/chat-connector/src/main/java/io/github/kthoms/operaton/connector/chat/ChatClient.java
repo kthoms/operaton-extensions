@@ -95,6 +95,18 @@ public final class ChatClient {
         return limit;
     }
 
+    /**
+     * The first {@code limit} characters of {@code text}, one fewer when the last of them is a high surrogate: the
+     * result never ends in half a surrogate pair. Package-private for the test.
+     */
+    static String cut(String text, int limit) {
+        if (text.length() <= limit) {
+            return text;
+        }
+        int end = Character.isHighSurrogate(text.charAt(limit - 1)) ? limit - 1 : limit;
+        return text.substring(0, end);
+    }
+
     /** The provider of this channel. */
     public ChatProvider provider() {
         return provider;
@@ -120,7 +132,7 @@ public final class ChatClient {
                         answer.channel(),
                         answer.status(),
                         answer.provider(),
-                        answer.responseBody().substring(0, stringVariableLimit));
+                        cut(answer.responseBody(), stringVariableLimit));
         LOG.debug("Posted a message through chat channel '{}' ({}): HTTP {}", name, provider.id(), result.status());
         return result;
     }

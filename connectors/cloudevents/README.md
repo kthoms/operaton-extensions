@@ -219,7 +219,7 @@ Spring Boot properties `operaton.extensions.connector.cloudevents.*` (the plugin
 | `inbound.previous-token` | none | still accepted while senders switch to a new token |
 | `inbound.allow-unauthenticated` | `false` | explicitly allow events without a token |
 | `inbound.max-body-size` | `1MB` | larger bodies are 413 |
-| `inbound.max-variable-length` | `2000` | longest string a mapped variable may have, 1 to 4000; longer is 422. 2000 is the text column on Oracle; on the other databases you may raise it to 4000 (see **Large data**) |
+| `inbound.max-variable-length` | `2000` | longest string a mapped variable may have, 1 to 4000; longer is 422. 2000 is the text column on Oracle; on the other databases you may raise it to 4000 (see **Large data**). Upgrading from 0.1.x: the default was 4000; set 4000 on a database other than Oracle to keep the old behaviour. Values above 4000, which 0.1.x accepted up to 4,000,000, now stop the startup. |
 | `inbound.on-duplicate` | `OK` | `OK` (200) or `CONFLICT` (409) for a duplicate event |
 | `inbound.allowed-origins` | empty | origins that may pass the validation handshake; empty: any, with a WARN at startup |
 | `inbound.idempotency.store` | `memory` | `memory` (one JVM, lost on restart, capped at 100000 keys) or `jdbc` (the engine's data source) |
