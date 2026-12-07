@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sms-roundtrip" targetNamespace="http://operaton.org/extensions/sms/test">
+  <!-- Sends one SMS with the sms-send connector and waits for its delivery status; null variables mean "not set" -->
+  <bpmn:message id="statusMessage" name="SmsDeliveryStatus"/>
+  <bpmn:process id="sms-roundtrip" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="send" name="send">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="config">${cfg}</operaton:inputParameter>
+            <operaton:inputParameter name="to">${to}</operaton:inputParameter>
+            <operaton:inputParameter name="from">${from}</operaton:inputParameter>
+            <operaton:inputParameter name="text">${text}</operaton:inputParameter>
+            <operaton:inputParameter name="deliveryMode">${mode}</operaton:inputParameter>
+            <operaton:outputParameter name="smsReference">${reference}</operaton:outputParameter>
+            <operaton:outputParameter name="sentMessageId">${messageId}</operaton:outputParameter>
+            <operaton:outputParameter name="sentProvider">${provider}</operaton:outputParameter>
+            <operaton:outputParameter name="sentDeliveryMode">${deliveryMode}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>sms-send</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="awaitStatus" name="await status">
+      <bpmn:messageEventDefinition messageRef="statusMessage"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="send" targetRef="awaitStatus"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="awaitStatus" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

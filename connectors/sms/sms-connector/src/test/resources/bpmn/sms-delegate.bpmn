@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sms-delegate" targetNamespace="http://operaton.org/extensions/sms/test">
+  <!-- Sends with the delegate through the gateway, immediately, and waits for the status under its own message name -->
+  <bpmn:message id="reminderStatus" name="ReminderStatus"/>
+  <bpmn:process id="sms-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="send" name="send" operaton:class="io.github.kthoms.operaton.connector.sms.delegate.SmsSendDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="config">gateway</operaton:inputParameter>
+          <operaton:inputParameter name="to">${to}</operaton:inputParameter>
+          <operaton:inputParameter name="text">Your appointment is tomorrow at 09:00</operaton:inputParameter>
+          <operaton:inputParameter name="deliveryMode">IMMEDIATE</operaton:inputParameter>
+          <operaton:inputParameter name="statusMessageName">ReminderStatus</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">reminder</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="awaitStatus" name="await status">
+      <bpmn:messageEventDefinition messageRef="reminderStatus"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="send" targetRef="awaitStatus"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="awaitStatus" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

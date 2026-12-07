@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sms-rollback" targetNamespace="http://operaton.org/extensions/sms/test">
+  <!-- Queues an SMS, then fails in the same transaction: no job may remain and nothing may be sent -->
+  <bpmn:process id="sms-rollback" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="send" name="send">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="to">+4915112345678</operaton:inputParameter>
+            <operaton:inputParameter name="text">never sent</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>sms-send</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="fail" name="fail" operaton:class="io.github.kthoms.operaton.connector.sms.FailingDelegate"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="send" targetRef="fail"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="fail" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
