@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**19 plugins · 31 connectors · 4 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**19 plugins · 32 connectors · 4 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -77,6 +77,7 @@ yet shows its status, "Incubating".
 | [Redis connector](connectors/redis/README.md) | Use Redis from Operaton processes: key/value, hash, list, pub/sub, stream and distributed lock operations in service tasks, and start processes or correlate messages from Redis Streams. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [S3 Connector](connectors/s3/README.md) | Store, fetch, list, copy, delete and presign objects on S3-compatible storage from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [SFTP Connector](connectors/sftp/README.md) | Transfer, list, move and delete files on SFTP servers from BPMN processes and start processes from files that arrive on a server. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [SSH Connector](connectors/ssh/README.md) | Run commands on remote hosts over SSH from BPMN processes, with verified host keys, timeouts, and the exit code, stdout and stderr as process variables. | 2.0, 2.1, 2.2 | Incubating |
 | [Twilio connector](connectors/twilio/README.md) | Sends SMS, MMS and WhatsApp messages, runs Verify one-time-code checks and fetches message status through the Twilio REST API from BPMN service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Vector Store connector](connectors/vector-store/README.md) | Ingests documents into a vector store and retrieves the most similar chunks from BPMN service tasks - chunking, embedding, similarity search with metadata filter and delete by document - on pgvector or in memory, built on LangChain4j. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Webhook connector](connectors/webhook/README.md) | Starts Operaton processes and correlates messages from signed inbound HTTP webhooks (GitHub, Stripe and any other sender), with HMAC and token verification and idempotent delivery. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
