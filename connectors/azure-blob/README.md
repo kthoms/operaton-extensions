@@ -20,7 +20,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.azure-blob</groupId>
   <artifactId>azure-blob-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -36,7 +36,7 @@ Configure at least one store (see Configuration); the application refuses to sta
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.azure-blob</groupId>
   <artifactId>azure-blob-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -51,7 +51,7 @@ configuration.getProcessEnginePlugins().add(blob);
 // after the engine is closed: blob.close();
 ```
 
-**Shared engine / distribution**: put `azure-blob-connector-VERSION.jar` and the jars it depends on (Azure SDK for Java, Jackson, MSAL) into the engine's `lib/` and add `io.github.kthoms.operaton.connector.azureblob.AzureBlobConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`. The dependencies bring the JDK HTTP client of the Azure SDK, not Netty, so no Netty version has to match the host.
+**Shared engine / distribution**: put `azure-blob-connector-0.1.0.jar` and the jars it depends on (Azure SDK for Java, Jackson, MSAL) into the engine's `lib/` and add `io.github.kthoms.operaton.connector.azureblob.AzureBlobConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`. The dependencies bring the JDK HTTP client of the Azure SDK, not Netty, so no Netty version has to match the host.
 
 ## Usage
 

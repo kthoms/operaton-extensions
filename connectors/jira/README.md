@@ -25,7 +25,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.jira</groupId>
   <artifactId>jira-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -41,7 +41,7 @@ Configure at least one instance (see Configuration); the application refuses to 
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.jira</groupId>
   <artifactId>jira-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -58,7 +58,7 @@ configuration.getProcessEnginePlugins().add(jira);
 // ... after the engine is closed: jira.close();
 ```
 
-**Shared engine / distribution**: put `jira-connector-VERSION.jar` into the engine's `lib/`. The plugin's `instances` are objects, which the engine's `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `JiraConnectorPlugin` that builds its instances in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
+**Shared engine / distribution**: put `jira-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `instances` are objects, which the engine's `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `JiraConnectorPlugin` that builds its instances in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
 
 **Jira side**: for Cloud create an API token at <https://id.atlassian.com/manage-profile/security/api-tokens> for a dedicated service account that has exactly the project permissions the process needs (Browse, Create, Edit, Transition, Assign, Add comments). For Data Center create a personal access token in the profile of such a user. Put the token in the environment, never in the model or the repository.
 
