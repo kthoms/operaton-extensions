@@ -70,6 +70,7 @@ public class HistoryArchiveS3AutoConfiguration {
                 commaSeparated("sweep-process-definition-keys", properties.getSweepProcessDefinitionKeys()));
         plugin.setSweepTenantIds(commaSeparated("sweep-tenant-ids", properties.getSweepTenantIds()));
         plugin.setBatchHistoryTimeToLive(properties.getBatchHistoryTimeToLive());
+        plugin.setIncidentMessageLimit(properties.getIncidentMessageLimit());
         plugin.validate();
         return plugin;
     }

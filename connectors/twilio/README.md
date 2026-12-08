@@ -6,7 +6,7 @@ Sends SMS, MMS and WhatsApp messages (free text and approved content templates),
 
 Use it when a process has to reach a person on their phone: text a delivery notice, send a WhatsApp template message ("your appointment is tomorrow"), confirm a sensitive step with a one-time code (payout release, password reset, sign-off), or look up whether a message was delivered. It authenticates with an account SID plus auth token or an API key and calls the Twilio REST API directly with the JDK HTTP client; there is no Twilio SDK on the classpath.
 
-Not for everything in Twilio: voice calls, Conversations, Lookup, number provisioning and the Verify TOTP, push and passkey factors are not covered (the Verify channels `sms`, `call`, `whatsapp` and `email` are). Inbound traffic (delivery-status callbacks, incoming messages) is not handled here; see "Inbound callbacks" below for what the [webhook connector](../webhook/) can and cannot do.
+Not for everything in Twilio: voice calls, Conversations, Lookup, number provisioning and the Verify TOTP, push and passkey factors are not covered (the Verify channels `sms`, `call`, `whatsapp` and `email` are). Inbound traffic (delivery-status callbacks, incoming messages) is not handled here; see "Inbound callbacks" below for what the [webhook connector](../webhook/) can and cannot do. For SMS whose verified delivery status is correlated back into the sending process instance, use the [SMS connector](../sms/).
 
 Phone numbers are personal data. The connector never writes a number in full to a log or an exception message (it shows `+*********10`), but the numbers you pass in and Twilio's answer (`to`, `from`) become process variables if you map them, and end up in history. Map only what you need and set a short history time to live.
 
@@ -20,7 +20,7 @@ The connectors are registered through the Operaton Connect SPI. The host needs t
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.twilio</groupId>
   <artifactId>twilio-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -36,7 +36,7 @@ Configure at least one account (see Configuration); the application refuses to s
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.twilio</groupId>
   <artifactId>twilio-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -52,7 +52,7 @@ configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
 configuration.getProcessEnginePlugins().add(twilio);
 ```
 
-**Shared engine**: put `twilio-connector-VERSION.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the `bpm-platform.xml` property mapping (text, numbers, booleans only) cannot set, so a shared engine needs a small subclass of `TwilioConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
+**Shared engine**: put `twilio-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the `bpm-platform.xml` property mapping (text, numbers, booleans only) cannot set, so a shared engine needs a small subclass of `TwilioConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
 
 **Twilio side**: create an API key (Console, Account, API keys) rather than using the auth token, buy or verify a sender (a number, a WhatsApp sender or an alphanumeric id) or create a Messaging Service, and for one-time codes create a Verify Service (`VA...`). WhatsApp template messages need a content template approved by WhatsApp (`HX...`).
 

@@ -1,0 +1,9 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: camunda-community-hub/camunda-process-test-coverage
+path: extension
+license: Apache-2.0
+track: releases
+ported: 3.0.1
+reviewed: 3.0.1
+archived: true

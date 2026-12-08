@@ -53,7 +53,7 @@ final class MattermostAdapter implements ChatAdapter {
                     transport.quote(response.body()));
         }
         return new ChatResult(
-                true, null, null, channel, response.status(), provider.id(), ChatAdapter.cut(response.body()));
+                true, null, null, channel, response.status(), provider.id(), ChatAdapter.bodyOrEmpty(response.body()));
     }
 
     private ChatResult sendApi(ChatMessage message, String channel) {
@@ -90,7 +90,7 @@ final class MattermostAdapter implements ChatAdapter {
                 responseChannel != null ? responseChannel : channelId,
                 response.status(),
                 provider.id(),
-                ChatAdapter.cut(response.body()));
+                ChatAdapter.bodyOrEmpty(response.body()));
     }
 
     private String resolveChannelId(String channel, Map<String, String> auth) {

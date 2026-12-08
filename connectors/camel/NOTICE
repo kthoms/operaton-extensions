@@ -2,7 +2,7 @@ Operaton Apache Camel connector
 
 Contains code ported from camunda-platform-7-camel (camunda-bpm-camel)
   https://github.com/camunda-community-hub/camunda-platform-7-camel
-  License: Apache-2.0
+  License: Apache-2.0 (no copyright line in the upstream LICENSE.txt at f50c4d9908f57f48d2dba9c979af1686bcefc9dd, no upstream NOTICE)
   Files: under camel-connector/src/main/java: OperatonBpmComponent, OperatonBpmEndpoint, OperatonBpmConstants,
          CamelSender, CamelService, CamelServiceImpl, producer/ (StartProcessProducer, MessageProducer,
          SignalProducer, Exchanges), externaltask/ (ExternalTaskConsumer, ExternalTaskProducer,

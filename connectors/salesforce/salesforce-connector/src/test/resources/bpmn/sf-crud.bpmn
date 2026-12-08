@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sf-crud" targetNamespace="http://operaton.org/extensions/salesforce/test">
+  <bpmn:process id="sf-create" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sf-create"/>
+    <bpmn:serviceTask id="task-sf-create" name="Create task">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">create</operaton:inputParameter>
+            <operaton:inputParameter name="sObject">Task</operaton:inputParameter>
+            <operaton:inputParameter name="record"><operaton:map><operaton:entry key="Subject">${subject}</operaton:entry><operaton:entry key="Priority">High</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="taskId">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="taskStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>salesforce</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sf-create"/>
+    <bpmn:sequenceFlow id="f1-sf-create" sourceRef="start-sf-create" targetRef="task-sf-create"/>
+    <bpmn:sequenceFlow id="f2-sf-create" sourceRef="task-sf-create" targetRef="end-sf-create"/>
+  </bpmn:process>
+  <bpmn:process id="sf-update" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sf-update"/>
+    <bpmn:serviceTask id="task-sf-update" name="Update task">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">update</operaton:inputParameter>
+            <operaton:inputParameter name="sObject">Task</operaton:inputParameter>
+            <operaton:inputParameter name="recordId">${taskId}</operaton:inputParameter>
+            <operaton:inputParameter name="record"><operaton:map><operaton:entry key="Status">${newStatus}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="updatedId">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="updateStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>salesforce</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sf-update"/>
+    <bpmn:sequenceFlow id="f1-sf-update" sourceRef="start-sf-update" targetRef="task-sf-update"/>
+    <bpmn:sequenceFlow id="f2-sf-update" sourceRef="task-sf-update" targetRef="end-sf-update"/>
+  </bpmn:process>
+  <bpmn:process id="sf-delete" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sf-delete"/>
+    <bpmn:serviceTask id="task-sf-delete" name="Delete task">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">delete</operaton:inputParameter>
+            <operaton:inputParameter name="sObject">Task</operaton:inputParameter>
+            <operaton:inputParameter name="recordId">${taskId}</operaton:inputParameter>
+            <operaton:outputParameter name="deletedId">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="deleteStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>salesforce</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sf-delete"/>
+    <bpmn:sequenceFlow id="f1-sf-delete" sourceRef="start-sf-delete" targetRef="task-sf-delete"/>
+    <bpmn:sequenceFlow id="f2-sf-delete" sourceRef="task-sf-delete" targetRef="end-sf-delete"/>
+  </bpmn:process>
+  <bpmn:process id="sf-upsert-multi" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sf-upsert-multi"/>
+    <bpmn:serviceTask id="task-sf-upsert-multi" name="Upsert lead">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">upsert</operaton:inputParameter>
+            <operaton:inputParameter name="sObject">Lead</operaton:inputParameter>
+            <operaton:inputParameter name="externalIdField">Web_Form_Id__c</operaton:inputParameter>
+            <operaton:inputParameter name="externalId">${formId}</operaton:inputParameter>
+            <operaton:inputParameter name="record">{"LastName":"Dup"}</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">MULTIPLE_CHOICES</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>salesforce</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-sf-upsert-multi"/>
+    <bpmn:sequenceFlow id="f1-sf-upsert-multi" sourceRef="start-sf-upsert-multi" targetRef="task-sf-upsert-multi"/>
+    <bpmn:sequenceFlow id="f2-sf-upsert-multi" sourceRef="task-sf-upsert-multi" targetRef="end-sf-upsert-multi"/>
+    <bpmn:boundaryEvent id="multiple-sf-upsert-multi" attachedToRef="task-sf-upsert-multi">
+      <bpmn:errorEventDefinition errorRef="Error_multi"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="endMultiple-sf-upsert-multi"/>
+    <bpmn:sequenceFlow id="f3-sf-upsert-multi" sourceRef="multiple-sf-upsert-multi" targetRef="endMultiple-sf-upsert-multi"/>
+  </bpmn:process>
+  <bpmn:error id="Error_multi" name="multiple" errorCode="MULTIPLE_CHOICES"/>
+</bpmn:definitions>

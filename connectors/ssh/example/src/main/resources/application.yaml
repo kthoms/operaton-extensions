@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      ssh:
+        default-server: web-01
+        servers:
+          web-01:
+            # the target host of compose.yaml; its host key is the throwaway key in ssh/
+            host: localhost
+            port: 2222
+            username: deployer
+            password: deployer
+            host-key-fingerprint: SHA256:7nON4E4auIckJWW4t6BPvWJNOXrqng6JRMvO3PTFyC4
+            command-timeout: PT10M

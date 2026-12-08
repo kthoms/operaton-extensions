@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+  <!-- The providers point at an in-JVM WireMock server; TestProviders builds them from the port AbstractSmsEngineTest publishes -->
+  <bean id="processEngineConfiguration" class="org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration">
+    <property name="jdbcUrl" value="jdbc:h2:mem:operaton-sms;DB_CLOSE_DELAY=1000" />
+    <property name="databaseSchemaUpdate" value="true" />
+    <property name="jobExecutorActivate" value="false" />
+    <property name="history" value="full" />
+    <property name="processEnginePlugins">
+      <list>
+        <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
+        <bean class="io.github.kthoms.operaton.connector.sms.SmsConnectorPlugin">
+          <property name="defaultConfig" value="twilio"/>
+          <!-- three attempts, a minute apart; the tests run the jobs themselves -->
+          <property name="jobRetryTimeCycle" value="R3/PT1M"/>
+          <property name="jobPriority" value="7"/>
+          <property name="providers">
+            <map>
+              <entry key="twilio"><bean class="io.github.kthoms.operaton.connector.sms.TestProviders" factory-method="twilio"/></entry>
+              <entry key="vonage"><bean class="io.github.kthoms.operaton.connector.sms.TestProviders" factory-method="vonage"/></entry>
+              <entry key="gateway"><bean class="io.github.kthoms.operaton.connector.sms.TestProviders" factory-method="gateway"/></entry>
+              <entry key="vonage-unsigned"><bean class="io.github.kthoms.operaton.connector.sms.TestProviders" factory-method="vonageUnsigned"/></entry>
+            </map>
+          </property>
+        </bean>
+      </list>
+    </property>
+  </bean>
+</beans>

@@ -27,7 +27,9 @@ the rules.
 3. **Sources and licenses.** For every project you take code or design from: its license
    (`gh api repos/<owner>/<repo> -q .license.spdx_id`). Port only Apache-2.0/MIT/BSD code; keep
    the original header, add "Ported from <url> (<license>)", add the NOTICE entries (extension
-   and root). Ideas from n8n or Camunda 8 connectors: reimplement, copy nothing.
+   and root). A port also adds `<kind>/<name>/origin.yml` (schema in
+   `docs/conventions/licensing-and-attribution.md`); the templates carry none, an extension
+   written from scratch has none. Ideas from n8n or Camunda 8 connectors: reimplement, copy nothing.
 4. **Scaffold.** `tools/new-extension.sh <kind> <name> "<Title>"`. Fill `extension.yml`
    (shortDescription, compatibility — start with the minors you will actually verify — and
    `requires`, `operatonVersion`, `coordinates`, `tags`, `authors`; schema in

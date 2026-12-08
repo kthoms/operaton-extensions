@@ -1,0 +1,44 @@
+# Twice a month: runs tools/backport/backport_check.py, which compares the upstream sources of the
+# ported extensions (origin.yml) with the last reviewed state and opens or updates one
+# `backport-check` issue per extension with new upstream commits or a changed license, and closes
+# an open one when nothing new is left (only open issues are matched). Archived origins get one
+# metadata read; a mismatch with upstream in either direction, a vanished upstream path or a
+# compare of more than 250 commits fails that extension and the run; no issue is opened for the
+# archived state. It only reads upstream and writes issues; porting stays a deliberate, reviewed
+# change.
+# See docs/conventions/licensing-and-attribution.md.
+name: Backport check
+
+on:
+  schedule:
+    - cron: '0 4 1,15 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: backport-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check the upstream sources of ported extensions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write # open and update the backport-check issues
+    steps:
+      - name: Checkout develop
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: develop
+          persist-credentials: false
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s tools/backport/tests
+
+      - name: Check upstream sources
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/backport/backport_check.py check

@@ -38,6 +38,7 @@ import java.util.Set;
  * @param sweepTenantIds a sweep only takes these tenants; empty means all
  * @param batchHistoryTimeToLive time to live of the history of finished archive batches in the engine's format
  *     ({@code P<n>D} or a number of days), or {@code null}
+ * @param incidentMessageLimit the longest message of a cleanup-report incident, 1 to 4000
  */
 public record Settings(
         String bucket,
@@ -62,7 +63,8 @@ public record Settings(
         int sweepMaxInstances,
         Set<String> sweepProcessDefinitionKeys,
         Set<String> sweepTenantIds,
-        String batchHistoryTimeToLive) {
+        String batchHistoryTimeToLive,
+        int incidentMessageLimit) {
 
     @Override
     public String toString() {

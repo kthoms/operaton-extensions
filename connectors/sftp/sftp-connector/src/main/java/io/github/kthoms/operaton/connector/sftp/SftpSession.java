@@ -199,7 +199,7 @@ public final class SftpSession implements AutoCloseable {
      */
     public GetResult get(String path, long maxBytes, boolean deleteAfter) {
         requirePath(path);
-        long limit = Math.min(maxBytes, server.config().getMaxDownloadBytes());
+        long limit = Math.min(maxBytes, server.settings().getMaxDownloadBytes());
         if (limit <= 0) {
             throw new SftpConnectorException(
                     operation("get", path) + ": the size limit must be positive, was " + limit);
@@ -261,7 +261,7 @@ public final class SftpSession implements AutoCloseable {
             throw new SftpConnectorException(operation("list", path) + ": depth must be between 1 and " + MAX_LIST_DEPTH
                     + ", was " + options.depth());
         }
-        int cap = Math.min(options.maxEntries(), server.config().getMaxListEntries());
+        int cap = Math.min(options.maxEntries(), server.settings().getMaxListEntries());
         List<Entry> result = new ArrayList<>();
         try {
             // breadth-first by level so 'depth' is exact; each directory is sorted by name for stable results

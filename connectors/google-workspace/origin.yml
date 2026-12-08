@@ -1,0 +1,11 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+# Only LongText is ported (from connect/ai-agent AgentResponseImpl, via connectors/ai-llm); the check tracks the
+# whole connect/ai-agent directory, so the analyst skips upstream changes that do not touch that code.
+repo: cibseven/cibseven
+path: connect/ai-agent
+license: Apache-2.0
+track: releases
+ported: v3.0.0
+reviewed: v3.0.0
+archived: false

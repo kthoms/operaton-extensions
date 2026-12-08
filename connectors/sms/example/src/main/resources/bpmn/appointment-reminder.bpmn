@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" id="Definitions_appointment-reminder" targetNamespace="http://operaton.org/extensions/sms/example">
+  <bpmn:message id="Message_deliveryStatus" name="SmsDeliveryStatus" />
+  <bpmn:process id="appointment-reminder" name="Appointment reminder" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="AppointmentBooked" name="Appointment booked">
+      <bpmn:outgoing>Flow_toSend</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="SendReminderSms" name="Send reminder SMS" operaton:delegateExpression="${smsSendDelegate}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="to">${mobile}</operaton:inputParameter>
+          <operaton:inputParameter name="text">Hello ${patientName}, this is Acme Dental: your appointment is on ${appointmentTime}. Please call us if you cannot come.</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_toSend</bpmn:incoming>
+      <bpmn:outgoing>Flow_toAwait</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:eventBasedGateway id="AwaitDelivery" name="Await delivery">
+      <bpmn:incoming>Flow_toAwait</bpmn:incoming>
+      <bpmn:outgoing>Flow_statusReported</bpmn:outgoing>
+      <bpmn:outgoing>Flow_noStatus</bpmn:outgoing>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="DeliveryStatusReceived" name="Delivery status received">
+      <bpmn:incoming>Flow_statusReported</bpmn:incoming>
+      <bpmn:outgoing>Flow_toDelivered</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_status" messageRef="Message_deliveryStatus" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="NoStatusWithinOneDay" name="No status within 1 day">
+      <bpmn:incoming>Flow_noStatus</bpmn:incoming>
+      <bpmn:outgoing>Flow_timeoutToCall</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerEventDefinition_day">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">P1D</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="Delivered" name="Delivered?">
+      <bpmn:incoming>Flow_toDelivered</bpmn:incoming>
+      <bpmn:outgoing>Flow_yes</bpmn:outgoing>
+      <bpmn:outgoing>Flow_no</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="ReminderDelivered" name="Reminder delivered">
+      <bpmn:incoming>Flow_yes</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="CallPatient" name="Call patient" operaton:candidateGroups="frontdesk">
+      <bpmn:incoming>Flow_no</bpmn:incoming>
+      <bpmn:incoming>Flow_timeoutToCall</bpmn:incoming>
+      <bpmn:outgoing>Flow_toCalled</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="PatientCalled" name="Patient called">
+      <bpmn:incoming>Flow_toCalled</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_toSend" sourceRef="AppointmentBooked" targetRef="SendReminderSms" />
+    <bpmn:sequenceFlow id="Flow_toAwait" sourceRef="SendReminderSms" targetRef="AwaitDelivery" />
+    <bpmn:sequenceFlow id="Flow_statusReported" name="status reported" sourceRef="AwaitDelivery" targetRef="DeliveryStatusReceived" />
+    <bpmn:sequenceFlow id="Flow_noStatus" name="no status" sourceRef="AwaitDelivery" targetRef="NoStatusWithinOneDay" />
+    <bpmn:sequenceFlow id="Flow_toDelivered" sourceRef="DeliveryStatusReceived" targetRef="Delivered" />
+    <bpmn:sequenceFlow id="Flow_yes" name="yes" sourceRef="Delivered" targetRef="ReminderDelivered">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${smsDeliveryStatus == 'DELIVERED'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_no" name="no" sourceRef="Delivered" targetRef="CallPatient">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${smsDeliveryStatus != 'DELIVERED'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_timeoutToCall" sourceRef="NoStatusWithinOneDay" targetRef="CallPatient" />
+    <bpmn:sequenceFlow id="Flow_toCalled" sourceRef="CallPatient" targetRef="PatientCalled" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="appointment-reminder">
+      <bpmndi:BPMNShape id="AppointmentBooked_di" bpmnElement="AppointmentBooked">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="138" y="225" width="64" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SendReminderSms_di" bpmnElement="SendReminderSms">
+        <dc:Bounds x="240" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="AwaitDelivery_di" bpmnElement="AwaitDelivery">
+        <dc:Bounds x="395" y="175" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="385" y="145" width="70" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DeliveryStatusReceived_di" bpmnElement="DeliveryStatusReceived">
+        <dc:Bounds x="532" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="510" y="225" width="80" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="NoStatusWithinOneDay_di" bpmnElement="NoStatusWithinOneDay">
+        <dc:Bounds x="532" y="352" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="510" y="395" width="80" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Delivered_di" bpmnElement="Delivered" isMarkerVisible="true">
+        <dc:Bounds x="625" y="175" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="623" y="145" width="54" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ReminderDelivered_di" bpmnElement="ReminderDelivered">
+        <dc:Bounds x="782" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="768" y="225" width="64" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="CallPatient_di" bpmnElement="CallPatient">
+        <dc:Bounds x="750" y="330" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="PatientCalled_di" bpmnElement="PatientCalled">
+        <dc:Bounds x="912" y="352" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="897" y="395" width="66" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_toSend_di" bpmnElement="Flow_toSend">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="240" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toAwait_di" bpmnElement="Flow_toAwait">
+        <di:waypoint x="340" y="200" />
+        <di:waypoint x="395" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_statusReported_di" bpmnElement="Flow_statusReported">
+        <di:waypoint x="445" y="200" />
+        <di:waypoint x="532" y="200" />
+        <bpmndi:BPMNLabel><dc:Bounds x="450" y="182" width="76" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_noStatus_di" bpmnElement="Flow_noStatus">
+        <di:waypoint x="420" y="225" />
+        <di:waypoint x="420" y="370" />
+        <di:waypoint x="532" y="370" />
+        <bpmndi:BPMNLabel><dc:Bounds x="440" y="352" width="46" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toDelivered_di" bpmnElement="Flow_toDelivered">
+        <di:waypoint x="568" y="200" />
+        <di:waypoint x="625" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_yes_di" bpmnElement="Flow_yes">
+        <di:waypoint x="675" y="200" />
+        <di:waypoint x="782" y="200" />
+        <bpmndi:BPMNLabel><dc:Bounds x="720" y="182" width="18" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_no_di" bpmnElement="Flow_no">
+        <di:waypoint x="650" y="225" />
+        <di:waypoint x="650" y="290" />
+        <di:waypoint x="800" y="290" />
+        <di:waypoint x="800" y="330" />
+        <bpmndi:BPMNLabel><dc:Bounds x="658" y="253" width="14" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_timeoutToCall_di" bpmnElement="Flow_timeoutToCall">
+        <di:waypoint x="568" y="370" />
+        <di:waypoint x="750" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_toCalled_di" bpmnElement="Flow_toCalled">
+        <di:waypoint x="850" y="370" />
+        <di:waypoint x="912" y="370" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

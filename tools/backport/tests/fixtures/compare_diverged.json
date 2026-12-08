@@ -1,0 +1,39 @@
+{
+ "_comment": "derived: no real diverged pair was recorded; shape taken from compare_ahead.json with the status the GitHub API documents.",
+ "status": "diverged",
+ "ahead_by": 3,
+ "behind_by": 2,
+ "total_commits": 3,
+ "commits": [
+  {
+   "sha": "18d0140d13977a259c83e709aaf5fa0d430303a8",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/commit/18d0140d13977a259c83e709aaf5fa0d430303a8",
+   "commit": {
+    "message": "chore(release): set next development version",
+    "committer": {
+     "date": "2023-06-28T10:10:28Z"
+    }
+   }
+  },
+  {
+   "sha": "00119948d77d27e4999b9b6aff06f029535849a0",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/commit/00119948d77d27e4999b9b6aff06f029535849a0",
+   "commit": {
+    "message": "chore(examples): adjust examples to 7.20 release (#284)\n\nrelated to camunda/camunda-bpm-platform#3330",
+    "committer": {
+     "date": "2023-09-28T15:04:47Z"
+    }
+   }
+  },
+  {
+   "sha": "47594e1e254e57c785717140cd8778a70c2fdcf8",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/commit/47594e1e254e57c785717140cd8778a70c2fdcf8",
+   "commit": {
+    "message": "Update NOTICE file",
+    "committer": {
+     "date": "2024-01-11T15:57:25Z"
+    }
+   }
+  }
+ ]
+}

@@ -1,5 +1,6 @@
 /*
  * Copyright (C) 2019 - 2024 Camunda
+ * Copyright 2020 FlowSquad GmbH
  * Modifications Copyright 2026 the Operaton Extensions contributors
  *
  * Licensed under the Apache License, Version 2.0 (the "License");

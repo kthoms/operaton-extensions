@@ -1,0 +1,8 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: camunda-community-hub/camunda-dmn-xlsx
+license: Apache-2.0
+track: commits
+ported: 78ea0651b04630ad40b0188ef2884b5b9f10f08b
+reviewed: 78ea0651b04630ad40b0188ef2884b5b9f10f08b
+archived: false

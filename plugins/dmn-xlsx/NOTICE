@@ -5,7 +5,7 @@ Licensed under the Apache License, Version 2.0.
 
 This extension is a port of camunda-dmn-xlsx
 https://github.com/camunda-community-hub/camunda-dmn-xlsx
-Apache License 2.0, Copyright Camunda Services GmbH and contributors
+Apache License 2.0 (no copyright line in the upstream LICENSE at 0.4.0 or in its source files; no upstream NOTICE)
 
 The converter was reimplemented on Apache POI (the original reads the workbook with docx4j) and
 the engine plugin was adapted to org.operaton. Ported files (original header kept, "Ported from"

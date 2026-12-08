@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      sms:
+        providers:
+          twilio:
+            # WireMock from compose.yaml plays Twilio; in a real setup drop base-url and use your account's values
+            provider: twilio
+            base-url: ${TWILIO_BASE_URL:http://localhost:8090}
+            account-sid: ${TWILIO_ACCOUNT_SID:AC00000000000000000000000000000000}
+            auth-token: ${TWILIO_AUTH_TOKEN:demo-auth-token}
+            from: ${TWILIO_FROM:+15005550006}
+            # the public URL at which Twilio reaches this application's callback endpoint
+            callback-url: ${SMS_CALLBACK_URL:http://localhost:8080/operaton-sms/callbacks/twilio}

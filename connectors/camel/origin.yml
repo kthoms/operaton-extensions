@@ -1,0 +1,8 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: camunda-community-hub/camunda-platform-7-camel
+license: Apache-2.0
+track: commits
+ported: f50c4d9908f57f48d2dba9c979af1686bcefc9dd
+reviewed: f50c4d9908f57f48d2dba9c979af1686bcefc9dd
+archived: false

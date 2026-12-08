@@ -477,6 +477,8 @@ switch with "frugal", "max parallel" or "parallel --cap=N".
 | `release-engineer` | mid tier | a change to the release workflow, the release branch or publishing |
 | `docs-writer` | cheapest tier | the doc states a contract, an install procedure or example code others run (→ mid tier) |
 | `license-reviewer` | mid tier | a direct copy or port from another project (→ strongest tier) |
+| `backport-analyst` | mid tier | the range touches engine command execution, transactions or a non-public engine API |
+| `backport-engineer` | mid tier | never |
 | `security-reviewer` | strongest tier | n/a |
 | `code-reviewer` | strongest tier | n/a |
 

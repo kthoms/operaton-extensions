@@ -78,6 +78,9 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
     private static final String ALL_PARTS =
             Arrays.stream(ArchivePart.values()).map(ArchivePart::name).collect(Collectors.joining(","));
 
+    /** Default longest incident message: 2000, the width of ACT_RU_INCIDENT.INCIDENT_MSG_ on Oracle. */
+    public static final int DEFAULT_INCIDENT_MESSAGE_LIMIT = CleanupReports.DEFAULT_INCIDENT_MESSAGE_LIMIT;
+
     private String bucket;
     private String prefix = "history/";
     private String endpoint;
@@ -101,6 +104,7 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
     private String sweepProcessDefinitionKeys;
     private String sweepTenantIds;
     private String batchHistoryTimeToLive;
+    private int incidentMessageLimit = DEFAULT_INCIDENT_MESSAGE_LIMIT;
 
     private volatile Settings settings;
     private volatile ArchiveStore store;
@@ -246,6 +250,16 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
     }
 
     /**
+     * The longest message of a cleanup-report incident, 1 to 4000; a longer message is cut (the ERROR log line keeps
+     * it whole). Default 2000, the width of the engine's column ACT_RU_INCIDENT.INCIDENT_MSG_ on Oracle; on
+     * PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 it holds 4000. A value outside 1 to 4000 stops the engine at
+     * startup.
+     */
+    public void setIncidentMessageLimit(int incidentMessageLimit) {
+        this.incidentMessageLimit = incidentMessageLimit;
+    }
+
+    /**
      * Validates the configuration; called by {@code preInit} and usable for fail-fast startup checks.
      *
      * @return the validated, immutable settings
@@ -271,6 +285,12 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
         if (jobsPerSeed < 0) {
             throw new IllegalArgumentException(
                     "History Archive S3: jobs-per-seed must not be negative, was " + jobsPerSeed);
+        }
+        if (incidentMessageLimit < 1 || incidentMessageLimit > CleanupReports.MAX_INCIDENT_MESSAGE_LIMIT) {
+            throw new IllegalArgumentException("History Archive S3: incident-message-limit must be between 1 and "
+                    + CleanupReports.MAX_INCIDENT_MESSAGE_LIMIT + ", was " + incidentMessageLimit
+                    + ": the engine stores an incident message in ACT_RU_INCIDENT.INCIDENT_MSG_, 2000 characters on"
+                    + " Oracle and 4000 on the other databases; no supported database stores more");
         }
         if (sweepMaxInstances < 1) {
             throw new IllegalArgumentException(
@@ -321,7 +341,8 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
                 sweepMaxInstances,
                 list("sweep-process-definition-keys", sweepProcessDefinitionKeys),
                 list("sweep-tenant-ids", sweepTenantIds),
-                batchTtl);
+                batchTtl,
+                incidentMessageLimit);
     }
 
     // ---- engine lifecycle --------------------------------------------------------------------

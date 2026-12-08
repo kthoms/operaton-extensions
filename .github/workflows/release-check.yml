@@ -7,7 +7,7 @@
 #   detect         the extensions a release from main would release after the merge, and their plans
 #   release        one dry-run release-extension.yml call per extension (check mode: throwaway signing
 #                  key, placeholder Maven Central credentials; builds, tests, stages, signs, changelog,
-#                  JReleaser validation, npm/cargo publish dry runs, local tag and release branch)
+#                  JReleaser validation, npm/cargo/nuget publish dry runs, local tag and release branch)
 #   prepare-develop  the commit the real release makes on develop afterwards, made locally
 #   release-check  the single result to require on main
 #

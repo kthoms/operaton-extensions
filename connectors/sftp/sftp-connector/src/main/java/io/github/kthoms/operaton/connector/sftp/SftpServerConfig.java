@@ -11,8 +11,11 @@ import java.util.regex.Pattern;
 
 /**
  * Configuration of one named SFTP server. A plain mutable bean so it binds from Spring Boot
- * properties, XML or code; {@link SftpServerRegistry} validates it at startup and never mutates it
- * afterwards. The secrets ({@code password}, {@code privateKey}, {@code privateKeyPassphrase}) are
+ * properties, XML or code; {@link SftpServer} copies it when the server is registered and validates
+ * the copy, so a later change to this object has no effect. The copy reads every setting, secrets
+ * included, through the getters exactly once, at that moment: a subclass may override a getter (a
+ * vault lookup, say), but the value is not looked up again, so to rotate a secret restart the
+ * engine or application, or register the server again. The secrets ({@code password}, {@code privateKey}, {@code privateKeyPassphrase}) are
  * never part of {@link #toString()}, of an exception message or of a log line, and a call cannot
  * supply or override any connection setting.
  *
@@ -186,22 +189,73 @@ public class SftpServerConfig {
         this.maxListEntries = maxListEntries;
     }
 
+    /**
+     * An independent copy of all settings, secrets included; for the server's own use only. Every value
+     * is read through its getter, so a subclass that overrides a getter (a vault lookup, say) is honoured.
+     */
+    SftpServerConfig copy() {
+        SftpServerConfig copy = new SftpServerConfig();
+        copy.setHost(getHost());
+        copy.setPort(getPort());
+        copy.setUsername(getUsername());
+        copy.setPassword(getPassword());
+        copy.setPrivateKey(getPrivateKey());
+        copy.setPrivateKeyPassphrase(getPrivateKeyPassphrase());
+        copy.setKnownHosts(getKnownHosts());
+        copy.setHostKeyFingerprint(getHostKeyFingerprint());
+        copy.setStrictHostKeyChecking(isStrictHostKeyChecking());
+        copy.setConnectTimeout(getConnectTimeout());
+        copy.setAuthTimeout(getAuthTimeout());
+        copy.setOperationTimeout(getOperationTimeout());
+        copy.setMaxDownloadBytes(getMaxDownloadBytes());
+        copy.setMaxListEntries(getMaxListEntries());
+        return copy;
+    }
+
+    /**
+     * An independent copy without {@code password}, {@code privateKey} and {@code privateKeyPassphrase}.
+     * The secret getters are not called, so a lookup behind them does not run for the public view.
+     */
+    SftpServerConfig copyWithoutSecrets() {
+        SftpServerConfig copy = new SftpServerConfig();
+        copy.setHost(getHost());
+        copy.setPort(getPort());
+        copy.setUsername(getUsername());
+        copy.setKnownHosts(getKnownHosts());
+        copy.setHostKeyFingerprint(getHostKeyFingerprint());
+        copy.setStrictHostKeyChecking(isStrictHostKeyChecking());
+        copy.setConnectTimeout(getConnectTimeout());
+        copy.setAuthTimeout(getAuthTimeout());
+        copy.setOperationTimeout(getOperationTimeout());
+        copy.setMaxDownloadBytes(getMaxDownloadBytes());
+        copy.setMaxListEntries(getMaxListEntries());
+        return copy;
+    }
+
     /** Checks the configuration; throws {@link SftpConnectorException} naming the server and the problem. */
     void validate(String serverName) {
         String where = "SFTP server '" + serverName + "': ";
+        String host = getHost();
+        int port = getPort();
+        String password = getPassword();
+        String privateKey = getPrivateKey();
+        String knownHosts = getKnownHosts();
+        String hostKeyFingerprint = getHostKeyFingerprint();
+        long maxDownloadBytes = getMaxDownloadBytes();
+        int maxListEntries = getMaxListEntries();
         if (host == null) {
             throw new SftpConnectorException(where + "host is required");
         }
         if (port < 1 || port > 65535) {
             throw new SftpConnectorException(where + "port must be between 1 and 65535, was " + port);
         }
-        if (username == null) {
+        if (getUsername() == null) {
             throw new SftpConnectorException(where + "username is required");
         }
         if (password == null && privateKey == null) {
             throw new SftpConnectorException(where + "set password or private-key");
         }
-        if (privateKeyPassphrase != null && privateKey == null) {
+        if (getPrivateKeyPassphrase() != null && privateKey == null) {
             throw new SftpConnectorException(where + "private-key-passphrase requires private-key");
         }
         if (knownHosts != null && hostKeyFingerprint != null) {
@@ -221,7 +275,7 @@ public class SftpServerConfig {
                         where + "known-hosts file '" + knownHosts + "' does not exist or is not readable");
             }
         }
-        if (strictHostKeyChecking && knownHosts == null && hostKeyFingerprint == null) {
+        if (isStrictHostKeyChecking() && knownHosts == null && hostKeyFingerprint == null) {
             throw new SftpConnectorException(where
                     + "host key verification is on but there is nothing to verify against: set known-hosts or "
                     + "host-key-fingerprint (strict-host-key-checking=false disables the check and is for tests only)");
@@ -233,9 +287,9 @@ public class SftpServerConfig {
         if (maxListEntries < 1) {
             throw new SftpConnectorException(where + "max-list-entries must be positive, was " + maxListEntries);
         }
-        checkPositive(where, "connect-timeout", connectTimeout);
-        checkPositive(where, "auth-timeout", authTimeout);
-        checkPositive(where, "operation-timeout", operationTimeout);
+        checkPositive(where, "connect-timeout", getConnectTimeout());
+        checkPositive(where, "auth-timeout", getAuthTimeout());
+        checkPositive(where, "operation-timeout", getOperationTimeout());
     }
 
     private static void checkPositive(String where, String property, Duration value) {

@@ -1,0 +1,13 @@
+{
+ "_comment": "v3.1.0 is real; it is the highest stable version and sits on page 2.",
+ "items": [
+  {
+   "tag_name": "v3.1.0",
+   "draft": false,
+   "prerelease": false,
+   "created_at": "2024-04-03T08:47:08Z",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/releases/tag/v3.1.0",
+   "body": "## What's Changed\r\n\r\n### Features\r\n- Update dependencies ([#3698](https://github.com/camunda/camunda-bpm-platform/issues/3698),[#3906](https://github.com/camunda/camunda-bpm-platform/issues/3906))\r\n- "
+  }
+ ]
+}

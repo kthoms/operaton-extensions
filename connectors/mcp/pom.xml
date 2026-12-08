@@ -12,7 +12,7 @@
   <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
   <groupId>io.github.kthoms.operaton.connector.mcp</groupId>
   <artifactId>mcp-connector-parent</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.2.0-SNAPSHOT</version>
   <packaging>pom</packaging>
 
   <name>Operaton Model Context Protocol (MCP)</name>
@@ -30,7 +30,7 @@
     <mcp-sdk.version>2.2.0</mcp-sdk.version>
     <jackson.version>2.23.0</jackson.version>
     <!-- embedded servlet container of the tests (the in-process MCP servers); the Spring Boot BOM of the starter manages the same line -->
-    <tomcat.version>11.0.27</tomcat.version>
+    <tomcat.version>11.0.29</tomcat.version>
   </properties>
 
   <dependencyManagement>

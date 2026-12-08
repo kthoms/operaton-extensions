@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.plugin.historyarchives3.spring;
 
 import io.github.kthoms.operaton.plugin.historyarchives3.ArchivePart;
 import io.github.kthoms.operaton.plugin.historyarchives3.Compression;
+import io.github.kthoms.operaton.plugin.historyarchives3.HistoryArchiveS3Plugin;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -58,6 +59,11 @@ public class HistoryArchiveS3Properties {
     private Duration sweepMinAge = Duration.ofMinutes(5);
     /** The first sweep takes instances that finished at or after this instant; default: all. */
     private Instant sweepStartFrom = Instant.EPOCH;
+    /**
+     * The longest message of a cleanup-report incident (1 to 4000). Default 2000, the engine's incident message column
+     * on Oracle; 4000 fits the other databases.
+     */
+    private int incidentMessageLimit = HistoryArchiveS3Plugin.DEFAULT_INCIDENT_MESSAGE_LIMIT;
     /** The most instances one sweep puts into one batch. */
     private int sweepMaxInstances = 10_000;
     /** A sweep only takes instances of these process definition keys; default all. */
@@ -249,6 +255,14 @@ public class HistoryArchiveS3Properties {
 
     public void setSweepTenantIds(List<String> sweepTenantIds) {
         this.sweepTenantIds = sweepTenantIds;
+    }
+
+    public int getIncidentMessageLimit() {
+        return incidentMessageLimit;
+    }
+
+    public void setIncidentMessageLimit(int incidentMessageLimit) {
+        this.incidentMessageLimit = incidentMessageLimit;
     }
 
     public String getBatchHistoryTimeToLive() {

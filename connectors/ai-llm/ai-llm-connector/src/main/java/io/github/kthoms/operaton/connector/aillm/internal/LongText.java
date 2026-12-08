@@ -15,7 +15,8 @@
  *  limitations under the License.
  *
  * Ported from https://github.com/cibseven/cibseven/blob/main/connect/ai-agent/src/main/java/org/cibseven/connect/ai/agent/impl/AgentResponseImpl.java (Apache-2.0)
- * Changes: Operaton packages, the check for a JSON serializer, values for JSON documents.
+ * Changes: Operaton packages, the check for a JSON serializer, values for JSON documents, a
+ * configurable limit (string-variable-limit, default 2000).
  */
 package io.github.kthoms.operaton.connector.aillm.internal;
 
@@ -26,23 +27,47 @@ import org.operaton.bpm.engine.variable.Variables;
 import org.operaton.bpm.engine.variable.value.ObjectValue;
 
 /**
- * Turns model output into variable values the engine can store. A string variable is stored in a
- * VARCHAR(4000) column; a longer answer would fail at flush time with a database error. Such text is
- * stored as an object value in the JSON data format (a byte array row instead), which reads back as
+ * Turns model output into variable values the engine can store. A string variable is stored in the
+ * engine's text column ACT_RU_VARIABLE.TEXT_, NVARCHAR2(2000) on Oracle and 4000 characters wide on
+ * PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 (the engine's create scripts); a longer answer
+ * would fail at flush time with a database error. Text over the configured limit (string-variable-limit,
+ * default 2000) is stored as an object value in the JSON data format (a byte array row instead), which reads back as
  * the same {@code String} in expressions and delegates. That needs a JSON serializer in the engine
  * (Spin JSON, {@code operaton-engine-plugin-spin} with {@code operaton-spin-dataformat-json-jackson});
  * without one the call fails with an explanation instead of the database error. Stateless.
  */
 public final class LongText {
 
-    /** Longest string the engine stores in a string variable. */
-    public static final int STRING_VARIABLE_LIMIT = 4000;
+    /** Default longest string stored as a string variable: the width of the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = 2000;
+
+    /** Largest allowed limit: the width of the text column on every other supported database. */
+    public static final int MAX_STRING_VARIABLE_LIMIT = 4000;
 
     private LongText() {}
 
-    /** A value for text: the string itself, or a JSON object value if it is longer than the limit. */
-    public static Object textValue(String text, ProcessEngineConfigurationImpl configuration) {
-        if (text == null || text.length() <= STRING_VARIABLE_LIMIT) {
+    /**
+     * Checks a configured limit.
+     *
+     * @return the limit
+     * @throws AiLlmException unless it is between 1 and {@value #MAX_STRING_VARIABLE_LIMIT}
+     */
+    public static int checkLimit(int limit) {
+        if (limit < 1 || limit > MAX_STRING_VARIABLE_LIMIT) {
+            throw new AiLlmException("string-variable-limit must be between 1 and " + MAX_STRING_VARIABLE_LIMIT
+                    + ", was " + limit + ": the engine stores a string variable in ACT_RU_VARIABLE.TEXT_, "
+                    + "2000 characters on Oracle and 4000 on the other databases; no supported database stores more");
+        }
+        return limit;
+    }
+
+    /**
+     * A value for text: the string itself, or a JSON object value if it is longer than {@code limit}.
+     *
+     * @param limit the longest text stored as a string, see {@link #checkLimit}
+     */
+    public static Object textValue(String text, int limit, ProcessEngineConfigurationImpl configuration) {
+        if (text == null || text.length() <= limit) {
             return text;
         }
         ObjectValue value = Variables.objectValue(text)
@@ -51,8 +76,7 @@ public final class LongText {
         requireSerializer(
                 value,
                 configuration,
-                "an answer of " + text.length() + " characters (more than " + STRING_VARIABLE_LIMIT
-                        + ", the limit of a string variable)");
+                "an answer of " + text.length() + " characters (more than " + limit + ", the string-variable-limit)");
         return value;
     }
 
@@ -60,9 +84,9 @@ public final class LongText {
      * A value for a parsed JSON document: maps and lists as an object value in the JSON data format
      * (needs a JSON serializer, see above), strings as {@link #textValue}, other scalars as they are.
      */
-    public static Object jsonValue(Object document, ProcessEngineConfigurationImpl configuration) {
+    public static Object jsonValue(Object document, int limit, ProcessEngineConfigurationImpl configuration) {
         if (document instanceof String text) {
-            return textValue(text, configuration);
+            return textValue(text, limit, configuration);
         }
         if (!(document instanceof java.util.Map<?, ?>) && !(document instanceof java.util.List<?>)) {
             return document;

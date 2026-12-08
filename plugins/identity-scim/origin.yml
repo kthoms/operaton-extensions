@@ -1,0 +1,9 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: cibseven/cibseven
+path: engine-plugins/identity-scim
+license: Apache-2.0
+track: releases
+ported: v3.0.0
+reviewed: v3.0.0
+archived: false

@@ -1,6 +1,6 @@
 {
   "name": "@kthoms/operaton-external-task-client",
-  "version": "0.1.0",
+  "version": "0.2.0-SNAPSHOT",
   "description": "External task client for Operaton in TypeScript: fetch-and-lock with long polling, typed variables, graceful shutdown",
   "license": "Apache-2.0",
   "type": "module",

@@ -8,7 +8,7 @@
 3. **Create it:**
    ```bash
    tools/new-extension.sh <plugin|connector> <name>
-   tools/new-extension.sh client <language>      # js | python | go | rust
+   tools/new-extension.sh client <language>      # js | python | go | rust | dotnet
    ```
    This creates `<kinds>/<name>/` (or `clients/<language>/`) from `tools/extension-template/` ([module-structure.md](module-structure.md)).
 4. **Fill the manifest** `extension.yml` ([schema](repository-design.md#the-manifest-extensionyml)):
@@ -18,6 +18,9 @@
    and `authors`. Leave the coordinates' `version` out: the release adds it. `check-structure.sh`
    rejects an inconsistent manifest and any `TODO` left in it. Keep the POM `<name>` and
    `<description>` in line.
+   **A port also adds `origin.yml`** (upstream repository, path, license, track, `ported` and
+   `reviewed` refs; [schema](licensing-and-attribution.md#ports-and-direct-copies)), so the
+   twice-monthly backport check can watch the upstream. Extensions written from scratch have none.
 5. **Implement** following [coding.md](coding.md) (clients: [clients.md](clients.md)). Unimplemented parts fail loudly (Java: `UnsupportedOperationException("not implemented: …")`).
 6. **Test**: unit and engine tests, Testcontainers for external systems. Make sure every declared
    minor passes ([compatibility.md](compatibility.md)). Format and verify with the extension's own tooling (Java: `./mvnw spotless:apply`,

@@ -1,0 +1,8 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: camunda-community-hub/camunda-platform-7-graphql
+license: Apache-2.0
+track: releases
+ported: 0.5.0
+reviewed: 0.5.0
+archived: false
