@@ -189,7 +189,7 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
     (`release-git.sh commit-tag`), push the tag. Java: JReleaser `full-release` (GitHub release +
     Maven Central, signed) with [`jreleaser/jreleaser.yml`](../jreleaser/jreleaser.yml).
   - `publish-npm` (dry run only: `npm publish --dry-run`; the real publish is `publish-npm.yml`),
-    `publish-pypi` (trusted publishing, environment `pypi`), `publish-cargo` (`cargo publish`), `publish-nuget` (`dotnet pack`, `dotnet nuget push` with a short-lived key from NuGet trusted publishing, `NUGET_USER`); Go
+    `publish-pypi` (trusted publishing, environment `pypi`), `publish-cargo` (`cargo publish`), `pack-nuget` (`dotnet pack`, without `id-token`, also in dry runs) and `publish-nuget` (real releases only: `dotnet nuget push` with a short-lived key from NuGet trusted publishing, `NUGET_USER`); Go
     needs only the tag.
   - `github-release` (clients): JReleaser `release` with
     [`jreleaser/jreleaser-client.yml`](../jreleaser/jreleaser-client.yml).
