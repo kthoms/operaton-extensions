@@ -1,0 +1,9 @@
+{
+ "sha": "af5bf49b9050d74320a061b130ac4a8aa246ed5e",
+ "tag": "1.0.0",
+ "object": {
+  "sha": "7903053a4cf49722a0e65b307a403d1d565a72ad",
+  "type": "commit",
+  "url": "https://api.github.com/repos/camunda-community-hub/camunda-platform-scenario/git/commits/7903053a4cf49722a0e65b307a403d1d565a72ad"
+ }
+}

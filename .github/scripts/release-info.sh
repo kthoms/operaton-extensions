@@ -104,10 +104,11 @@ released_version_at() {
   esac
 }
 
-# true when anything in <ext> differs between <tag> and <ref>, ignoring CHANGELOG.md, the
-# extension's own version in its build files (the release commit and the -SNAPSHOT bumps) and the
-# released version recorded in its install metadata (extension.yml coordinates and the Markdown
-# documentation, which develop and the release branch advance after a later patch release).
+# true when anything in <ext> differs between <tag> and <ref>, ignoring CHANGELOG.md, origin.yml
+# (the record of the upstream a port follows), the extension's own version in its build files
+# (the release commit and the -SNAPSHOT bumps) and the released version recorded in its install
+# metadata (extension.yml coordinates and the Markdown documentation, which develop and the
+# release branch advance after a later patch release).
 differs_from_tag() {
   local ext="$1" tag="$2" ref="$3" tag_version ref_version ref_released f
   tag_version="${tag##*/v}"
@@ -116,6 +117,7 @@ differs_from_tag() {
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     [ "$f" = "$ext/CHANGELOG.md" ] && continue
+    [ "$f" = "$ext/origin.yml" ] && continue
     if [[ "$f" =~ $VERSION_FILES_RE ]]; then
       if git cat-file -e "$tag:$f" 2>/dev/null && git cat-file -e "$ref:$f" 2>/dev/null &&
         [ "$(git show "$tag:$f" | ext_py normalize "$tag_version")" = "$(git show "$ref:$f" | ext_py normalize "$ref_version")" ]; then

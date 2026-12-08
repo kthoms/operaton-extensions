@@ -6,7 +6,8 @@ Licensed under the Apache License, Version 2.0.
 This extension is a port and generalisation of
 email-incident-notification-plugin
 https://github.com/camunda-community-hub/email-incident-notification-plugin
-Apache License 2.0, Copyright 2020 "J-IT" IT-Dienstleistungs GesmbH, Vienna, Austria
+Apache License 2.0, Copyright 2020, 2021 “J-IT“ IT-Dienstleistungs GesmbH, Vienna, Austria
+(upstream LICENSE at 65fcaeb401ac06dcc2b4b779a19ec02ba1f1f086; its source headers say 2020 and 2021; no upstream NOTICE)
 
 Ported files (original header kept, "Ported from" line added): IncidentInfo,
 MessageRenderer, EmailChannel, IncidentDispatcher, IncidentNotifyingHandler,

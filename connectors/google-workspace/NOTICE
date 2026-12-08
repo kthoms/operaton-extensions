@@ -6,6 +6,22 @@ Licensed under the Apache License, Version 2.0.
 This extension contains code ported from CIB seven connect/ai-agent
 https://github.com/cibseven/cibseven/tree/main/connect/ai-agent
 Apache License 2.0, Copyright CIB software GmbH and/or licensed to CIB software GmbH
+The upstream LICENSE at v3.0.0 has no copyright line. The NOTICE file of that project (root NOTICE at v3.0.0),
+reproduced as Apache License 2.0 section 4(d) requires:
+
+    Camunda
+    Copyright 2013-2025 Camunda Services GmbH
+
+    This product includes software developed by The Apache Software
+    Foundation (http://www.apache.org/).
+
+    This product includes software developed by Odysseus Software GmbH
+    (http://www.odysseus.de/).
+
+    This product includes software developed by Quartz
+    (http://www.quartz-scheduler.org/)
+
+Source: https://github.com/cibseven/cibseven/blob/v3.0.0/NOTICE
 
 Ported files (original header kept, "Ported from" line added):
 - google-workspace-connector/src/main/java/io/github/kthoms/operaton/connector/googleworkspace/internal/LongText.java

@@ -1,0 +1,9 @@
+{
+ "_comment": "derived: spdx_id as the API returns it for an unrecognised license text.",
+ "license": {
+  "key": "other",
+  "name": "Other",
+  "spdx_id": "NOASSERTION",
+  "url": null
+ }
+}

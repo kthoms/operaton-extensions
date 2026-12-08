@@ -1,0 +1,9 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: camunda-community-hub/camunda-platform-7-mail
+path: extension/core
+license: Apache-2.0
+track: releases
+ported: 7.23.0
+reviewed: 7.23.0
+archived: false

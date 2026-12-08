@@ -9,7 +9,7 @@ Third-party code
 Ported from camunda-platform-7-mockito
   https://github.com/camunda-community-hub/camunda-platform-7-mockito
   Original authors: Jan Galinski, Holisticon AG, and the camunda-platform-7-mockito contributors
-  License: Apache-2.0
+  License: Apache-2.0 (no copyright line in the upstream LICENSE at 7.24.2, no upstream NOTICE)
   Files (adapted to org.operaton, JUnit 5 and Mockito 5, and reworked):
     Expressions.java, DelegateExpressions.java, ProcessExpressions.java, QueryMocks.java,
     function/NameForType.java, internal/DelegateExpressionParser.java (from ParseDelegateExpressions),

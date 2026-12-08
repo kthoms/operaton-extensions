@@ -1,6 +1,10 @@
 /*
- * Copyright 2026 the Operaton Extensions contributors
+ * Copyright (C) 2019 - 2024 Camunda
+ * Modifications Copyright 2026 the Operaton Extensions contributors
  * SPDX-License-Identifier: Apache-2.0
+ *
+ * Ported from https://github.com/camunda-community-hub/camunda-process-test-coverage (Apache-2.0),
+ * translated from Kotlin to Java and adapted to Operaton.
  */
 package io.github.kthoms.operaton.plugin.processtestcoverage.model;
 
