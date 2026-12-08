@@ -13,7 +13,7 @@ tags:
   - { label: "Go", category: runtime }
   - { label: "Incubating", category: concept }
 coordinates:
-  - { type: go, name: "github.com/kthoms/operaton-extensions/clients/go" }
+  - { type: go, name: "github.com/kthoms/operaton-extensions/clients/go", version: "0.1.0" }
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"
