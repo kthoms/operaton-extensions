@@ -120,13 +120,14 @@ Rules:
 ### One client (external task client)
 
 ```
-clients/<language>/                 language: js | python | go | rust
-  extension.yml                     kind: client-sdk, buildSystem: npm | python | go | cargo
+clients/<language>/                 language: js | python | go | rust | dotnet
+  extension.yml                     kind: client-sdk, buildSystem: npm | python | go | cargo | dotnet
   README.md, CHANGELOG.md, NOTICE (when ported), docs/
   <the language's native project>   package.json + src/ (TypeScript, published as @kthoms/operaton-external-task-client),
                                     pyproject.toml + src/ (PyPI operaton-external-task-client),
                                     go.mod (module github.com/kthoms/operaton-extensions/clients/go),
-                                    Cargo.toml + src/ (crates.io operaton-external-task-client)
+                                    Cargo.toml + src/ (crates.io operaton-external-task-client),
+                                    Kthoms.Operaton.ExternalTaskClient.sln + src/ (C#, NuGet Kthoms.Operaton.ExternalTaskClient)
   tests/ or the language's test folder   unit tests + integration tests against a real engine
   example/                          a near-real-world worker with compose.yaml starting operaton/operaton
 ```
@@ -351,11 +352,11 @@ other branch, so no other branch can run an edited `release.yml` with the secret
 ## Dependency updates (Dependabot)
 
 - `develop`: Maven updates (minor and patch) for `parent/`, every Java extension and its example, as
-  **one pull request per library** across all of them (`group-by: dependency-name`); npm, pip, gomod
-  and cargo updates for each client; GitHub Actions updates.
+  **one pull request per library** across all of them (`group-by: dependency-name`); npm, pip, gomod,
+  cargo and nuget updates for each client; GitHub Actions updates.
 - `compatibility/*`: patch updates only (keeps each minor on its latest patch).
 - `release`: static entries (Maven for `parent/`, the Java extensions and their examples, grouped
-  per library; npm, pip, gomod and cargo for the clients and their examples), minor and patch
+  per library; npm, pip, gomod, cargo and nuget for the clients and their examples), minor and patch
   updates only (major excluded); `compatibility/*` patch updates only. No GitHub Actions entry:
   `.github/` on `release` is replaced from the tag at every minor release. Nothing is added per
   release. Only the Maven updates are auto-merged on `release` (as on `develop`); the client and

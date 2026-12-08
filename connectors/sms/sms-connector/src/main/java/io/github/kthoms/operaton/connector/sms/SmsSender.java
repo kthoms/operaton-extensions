@@ -1,0 +1,148 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.sms;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import org.operaton.bpm.engine.delegate.DelegateExecution;
+import org.operaton.bpm.engine.impl.context.Context;
+import org.operaton.bpm.engine.impl.interceptor.CommandContext;
+import org.operaton.bpm.engine.impl.jobexecutor.JobHandler;
+import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/**
+ * Sends a message for the process instance of a service task, by an engine job or inside the engine transaction.
+ * Stateless apart from the registry it reads, so safe under the job executor.
+ *
+ * <p>In both modes the message is validated in the transaction (invalid input, provider limits included, fails the
+ * task before anything is sent or queued), and when the configuration has a {@code callback-url} the reference is
+ * stored in the process variable {@link SmsReference#awaitedVariable()}, which the callback handler requires for the
+ * correlation. {@link DeliveryMode#JOB} then creates a send job ({@link SmsSendJobHandler}); {@link
+ * DeliveryMode#IMMEDIATE} calls the provider at once.
+ */
+public final class SmsSender {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SmsSender.class);
+
+    private final SmsProviderRegistry registry;
+
+    public SmsSender(SmsProviderRegistry registry) {
+        this.registry = Objects.requireNonNull(registry, "registry");
+    }
+
+    /**
+     * What happened to a message.
+     *
+     * @param config the provider configuration used
+     * @param provider the provider id
+     * @param reference the reference the delivery callbacks are correlated with
+     * @param deliveryMode when it is sent
+     * @param result the provider's answer; {@code null} for {@link DeliveryMode#JOB}, which sends later
+     */
+    public record Dispatch(
+            String config, String provider, String reference, DeliveryMode deliveryMode, SmsSendResult result) {
+
+        /** The dispatch as result values: reference, provider, config, deliveryMode, messageId, providerStatus. */
+        public Map<String, Object> toMap() {
+            Map<String, Object> values = new LinkedHashMap<>();
+            values.put("reference", reference);
+            values.put("provider", provider);
+            values.put("config", config);
+            values.put("deliveryMode", deliveryMode.name());
+            // null until the provider was called: JOB sends later, its id arrives with the callback
+            values.put("messageId", result == null ? null : result.messageId());
+            values.put("providerStatus", result == null ? null : result.providerStatus());
+            return values;
+        }
+    }
+
+    /**
+     * Sends {@code message} for the process instance of {@code execution} in {@code mode}. Must run inside the
+     * engine command that executes the service task.
+     *
+     * @throws SmsException for invalid input or when no engine command is active; {@link SmsSendException} for a
+     *     failed {@link DeliveryMode#IMMEDIATE} send
+     */
+    public Dispatch send(SmsMessage message, DeliveryMode mode, DelegateExecution execution) {
+        Objects.requireNonNull(mode, "mode");
+        Objects.requireNonNull(execution, "execution");
+        SmsProviderRegistry.Entry entry = registry.entry(message.config());
+        SmsMessage resolved = message.from() != null
+                ? message
+                : message.withFrom(entry.config().getFrom());
+        if (resolved.from() == null
+                && !SmsProviderConfig.TWILIO.equals(entry.provider().id())) {
+            throw new SmsException("No sender: set the 'from' parameter or 'from' of SMS provider configuration '"
+                    + entry.name() + "'");
+        }
+        SmsReference reference = SmsReference.create(execution.getProcessInstanceId(), message.statusMessageName());
+        entry.provider().validate(resolved, reference);
+        CommandContext commandContext = commandContext(reference);
+        if (entry.config().getCallbackUrl() != null) {
+            execution.getProcessInstance().setVariableLocal(reference.awaitedVariable(), reference.toString());
+        }
+
+        if (mode == DeliveryMode.IMMEDIATE) {
+            SmsSendResult result = entry.provider().send(resolved, reference);
+            requireStorable(result.messageId(), "message id", entry, reference, registry.stringVariableLimit());
+            requireStorable(result.providerStatus(), "status", entry, reference, registry.stringVariableLimit());
+            LOG.debug(
+                    "SMS {} to {} accepted by '{}' as {}",
+                    reference,
+                    PhoneNumbers.mask(resolved.to()),
+                    entry.name(),
+                    result.messageId());
+            return new Dispatch(entry.name(), entry.provider().id(), reference.toString(), mode, result);
+        }
+
+        if (!(execution instanceof ExecutionEntity executionEntity)) {
+            throw new SmsException("Cannot queue SMS " + reference + ": the execution is not an engine execution ("
+                    + execution.getClass().getName() + ")");
+        }
+        JobHandler<?> handler =
+                commandContext.getProcessEngineConfiguration().getJobHandlers().get(SmsSendJobHandler.TYPE);
+        if (!(handler instanceof SmsSendJobHandler jobHandler)) {
+            throw new SmsException("Cannot queue SMS " + reference + ": the SmsConnectorPlugin is not registered with"
+                    + " this process engine, so it has no '" + SmsSendJobHandler.TYPE + "' job handler");
+        }
+        String jobId = jobHandler.schedule(commandContext, executionEntity, entry.name(), resolved, reference);
+        LOG.debug(
+                "SMS {} to {} via '{}' queued as job {}",
+                reference,
+                PhoneNumbers.mask(resolved.to()),
+                entry.name(),
+                jobId);
+        return new Dispatch(entry.name(), entry.provider().id(), reference.toString(), mode, null);
+    }
+
+    private static CommandContext commandContext(SmsReference reference) {
+        CommandContext commandContext;
+        try {
+            commandContext = Context.getCommandContext();
+        } catch (IllegalStateException e) {
+            // Operaton 2.2 throws when no command is active; earlier versions return null
+            throw new SmsException("Cannot send SMS " + reference + ": no engine command is active", e);
+        }
+        if (commandContext == null) {
+            throw new SmsException("Cannot send SMS " + reference + ": no engine command is active");
+        }
+        return commandContext;
+    }
+
+    private static void requireStorable(
+            String value, String what, SmsProviderRegistry.Entry entry, SmsReference reference, int limit) {
+        if (value != null && value.length() > limit) {
+            throw new SmsSendException(
+                    "'" + entry.name() + "' accepted SMS " + reference + " but answered with a " + what + " of "
+                            + value.length() + " characters, more than the string-variable-limit of " + limit,
+                    entry.provider().id(),
+                    200,
+                    null);
+        }
+    }
+}

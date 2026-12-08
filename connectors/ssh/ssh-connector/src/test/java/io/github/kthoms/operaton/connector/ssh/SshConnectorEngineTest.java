@@ -1,0 +1,214 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.ssh;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.util.Map;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.operaton.bpm.engine.history.HistoricVariableInstance;
+import org.operaton.bpm.engine.runtime.Incident;
+import org.operaton.bpm.engine.runtime.Job;
+import org.operaton.bpm.engine.runtime.ProcessInstance;
+import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
+
+/** The connector and the delegate run from BPMN in an embedded engine against a real OpenSSH server. */
+class SshConnectorEngineTest {
+
+    @RegisterExtension
+    static ProcessEngineExtension engine = ProcessEngineExtension.builder().build();
+
+    @BeforeAll
+    static void container() {
+        SshContainerSupport.ensureStarted();
+    }
+
+    @BeforeEach
+    void deploy() {
+        var deployment = engine.getRepositoryService().createDeployment().name("ssh-test");
+        for (String name : new String[] {
+            "ssh-exec",
+            "ssh-exec-stdin",
+            "ssh-exit-fail",
+            "ssh-exit-bpmn-error",
+            "ssh-exit-return",
+            "ssh-exit-codes",
+            "ssh-timeout",
+            "ssh-secret-per-call",
+            "ssh-unknown-parameter",
+            "ssh-error-code-without-mode",
+            "ssh-unknown-server",
+            "ssh-wrong-host-key",
+            "ssh-delegate"
+        }) {
+            deployment.addClasspathResource("bpmn/" + name + ".bpmn");
+        }
+        engine.manageDeployment(deployment.deploy());
+    }
+
+    private static ProcessInstance start(String key, Map<String, Object> variables) {
+        return engine.getRuntimeService().startProcessInstanceByKey(key, variables);
+    }
+
+    private static Object historic(ProcessInstance instance, String name) {
+        HistoricVariableInstance value = engine.getHistoryService()
+                .createHistoricVariableInstanceQuery()
+                .processInstanceId(instance.getId())
+                .variableName(name)
+                .singleResult();
+        assertThat(value).as("variable %s", name).isNotNull();
+        return value.getValue();
+    }
+
+    private static void assertCompleted(ProcessInstance instance) {
+        assertThat(engine.getHistoryService()
+                        .createHistoricProcessInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .finished()
+                        .count())
+                .isEqualTo(1);
+    }
+
+    @Test
+    void theConnectorReturnsExitCodeOutputAndQuotesArguments() {
+        ProcessInstance instance = start("ssh-exec", Map.of("release", "2.4.1; reboot"));
+
+        assertCompleted(instance);
+        assertThat(historic(instance, "exitCode")).isEqualTo(0);
+        assertThat(historic(instance, "success")).isEqualTo(true);
+        assertThat(historic(instance, "stdout")).isEqualTo("[2.4.1; reboot][two words][it's]");
+        assertThat(historic(instance, "stderr")).isEqualTo("");
+        assertThat((Long) historic(instance, "durationMillis")).isNotNegative();
+        assertThat(historic(instance, "usedServer")).isEqualTo("main");
+    }
+
+    @Test
+    void theConnectorPassesStdin() {
+        ProcessInstance instance = start("ssh-exec-stdin", Map.of("text", "hello"));
+
+        assertThat(historic(instance, "upper")).isEqualTo("HELLO");
+    }
+
+    @Test
+    void anUnsuccessfulExitFailsTheJobAndEndsInAnIncident() {
+        ProcessInstance instance = start("ssh-exit-fail", Map.of());
+        Job job = engine.getManagementService()
+                .createJobQuery()
+                .processInstanceId(instance.getId())
+                .singleResult();
+        engine.getManagementService().setJobRetries(job.getId(), 1);
+
+        assertThatThrownBy(() -> engine.getManagementService().executeJob(job.getId()))
+                .isInstanceOf(SshCommandFailedException.class)
+                .hasMessageContaining("exited with code 4 (success: [0]); stderr: disk full");
+        Incident incident = engine.getRuntimeService()
+                .createIncidentQuery()
+                .processInstanceId(instance.getId())
+                .singleResult();
+        assertThat(incident).isNotNull();
+        assertThat(incident.getIncidentMessage()).contains("exited with code 4");
+    }
+
+    @Test
+    void anUnsuccessfulExitCanThrowABpmnError() {
+        ProcessInstance instance = start("ssh-exit-bpmn-error", Map.of());
+
+        assertThat(engine.getTaskService()
+                        .createTaskQuery()
+                        .processInstanceId(instance.getId())
+                        .singleResult()
+                        .getTaskDefinitionKey())
+                .isEqualTo("investigate");
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "failureCode"))
+                .isEqualTo("DEPLOY_FAILED");
+        assertThat((String) engine.getRuntimeService().getVariable(instance.getId(), "failureMessage"))
+                .contains("exited with code 2", "stderr: no space left");
+    }
+
+    @Test
+    void anUnsuccessfulExitCanBeReturnedToTheModel() {
+        ProcessInstance instance = start("ssh-exit-return", Map.of());
+
+        assertCompleted(instance);
+        assertThat(historic(instance, "exitCode")).isEqualTo(1);
+        assertThat(historic(instance, "success")).isEqualTo(false);
+    }
+
+    @Test
+    void successExitCodesWidenWhatCountsAsSuccess() {
+        ProcessInstance instance = start("ssh-exit-codes", Map.of());
+
+        assertCompleted(instance);
+        assertThat(historic(instance, "exitCode")).isEqualTo(1);
+        assertThat(historic(instance, "success")).isEqualTo(true);
+    }
+
+    @Test
+    void aCommandThatRunsTooLongFailsTheTask() {
+        assertThatThrownBy(() -> start("ssh-timeout", Map.of()))
+                .isInstanceOf(SshCommandTimeoutException.class)
+                .hasMessageContaining("did not finish within PT2S");
+    }
+
+    @Test
+    void theDelegateWritesPrefixedVariablesAndKeepsThemOnABpmnError() {
+        ProcessInstance instance = start("ssh-delegate", Map.of());
+
+        assertThat(engine.getRuntimeService().getVariables(instance.getId()))
+                .containsEntry("answerStdout", "42\n")
+                .containsEntry("answerExitCode", 0)
+                .containsEntry("answerSuccess", true)
+                .containsEntry("sshExitCode", 5)
+                .containsEntry("sshSuccess", false)
+                .containsEntry("sshStderr", "rollout failed\n")
+                .containsEntry("failureCode", "DEPLOY_FAILED");
+        assertThat(engine.getTaskService()
+                        .createTaskQuery()
+                        .processInstanceId(instance.getId())
+                        .singleResult()
+                        .getTaskDefinitionKey())
+                .isEqualTo("investigate");
+    }
+
+    @Test
+    void connectionSettingsOnACallAreRefused() {
+        assertThatThrownBy(() -> start("ssh-secret-per-call", Map.of()))
+                .isInstanceOf(SshConnectorException.class)
+                .hasMessageContaining("parameter 'password' is not accepted on a call")
+                .hasMessageNotContaining("guessed");
+    }
+
+    @Test
+    void aMisspeltParameterIsRefused() {
+        assertThatThrownBy(() -> start("ssh-unknown-parameter", Map.of()))
+                .isInstanceOf(SshConnectorException.class)
+                .hasMessageContaining("unknown parameter(s) [onExitFaliure]");
+    }
+
+    @Test
+    void anErrorCodeWithoutBpmnErrorModeIsRefused() {
+        assertThatThrownBy(() -> start("ssh-error-code-without-mode", Map.of()))
+                .isInstanceOf(SshConnectorException.class)
+                .hasMessageContaining("'errorCode' is only used with onExitFailure=bpmn-error");
+    }
+
+    @Test
+    void anUnknownServerIsRefused() {
+        assertThatThrownBy(() -> start("ssh-unknown-server", Map.of()))
+                .isInstanceOf(SshConnectorException.class)
+                .hasMessageContaining("Unknown SSH server 'nowhere'; configured servers: [main, pinned-wrong]");
+    }
+
+    @Test
+    void aWrongHostKeyFailsTheTask() {
+        assertThatThrownBy(() -> start("ssh-wrong-host-key", Map.of()))
+                .isInstanceOf(SshHostKeyException.class)
+                .hasMessageContaining("does not match host-key-fingerprint");
+    }
+}

@@ -1,0 +1,10 @@
+{
+ "ref": "refs/tags/1.0.0",
+ "node_id": "MDM6UmVmNjc0MTUyNTI6cmVmcy90YWdzLzEuMC4w",
+ "url": "https://api.github.com/repos/camunda-community-hub/camunda-platform-scenario/git/refs/tags/1.0.0",
+ "object": {
+  "sha": "af5bf49b9050d74320a061b130ac4a8aa246ed5e",
+  "type": "tag",
+  "url": "https://api.github.com/repos/camunda-community-hub/camunda-platform-scenario/git/tags/af5bf49b9050d74320a061b130ac4a8aa246ed5e"
+ }
+}

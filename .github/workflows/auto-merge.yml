@@ -175,6 +175,13 @@ jobs:
                 console.log(`  ⏭️  Base ${listed.base.ref} is never auto-merged`);
                 continue;
               }
+              // Backport PRs are always reviewed by a person, whatever rule they would match.
+              if (listed.labels.some(l => l.name === 'backport') ||
+                  listed.head.ref.includes('-backport-') ||
+                  /^[a-z]+\([^)]*\)!?: backport /.test(listed.title)) {
+                console.log('  ⏭️  Backport PR, never auto-merged');
+                continue;
+              }
               const rule = rules.find(r => matchesRule(listed, r));
               if (!rule) { console.log('  ⏭️  No matching rule'); continue; }
 

@@ -1,0 +1,9 @@
+{
+  "request": { "method": "POST", "urlPattern": "/2010-04-01/Accounts/AC[0-9a-f]{32}/Messages\\.json" },
+  "response": {
+    "status": 201,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "sid": "SM{{randomValue length=32 type='HEXADECIMAL'}}", "status": "queued" },
+    "transformers": ["response-template"]
+  }
+}

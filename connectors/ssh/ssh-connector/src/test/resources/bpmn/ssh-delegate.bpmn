@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_ssh-delegate" targetNamespace="http://operaton.org/extensions/ssh/test">
+  <bpmn:error id="deployFailed" errorCode="DEPLOY_FAILED"/>
+  <bpmn:process id="ssh-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="answer"/>
+    <bpmn:serviceTask id="answer" name="Run command" operaton:class="io.github.kthoms.operaton.connector.ssh.delegate.SshExecDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+            <operaton:inputParameter name="command">echo $((6 * 7))</operaton:inputParameter>
+            <operaton:inputParameter name="resultPrefix">answer</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f1" sourceRef="answer" targetRef="run"/>
+    <bpmn:serviceTask id="run" name="Run command" operaton:class="io.github.kthoms.operaton.connector.ssh.delegate.SshExecDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+            <operaton:inputParameter name="command">echo 'rollout failed' &gt;&amp;2; exit 5</operaton:inputParameter>
+            <operaton:inputParameter name="onExitFailure">bpmn-error</operaton:inputParameter>
+            <operaton:inputParameter name="errorCode">DEPLOY_FAILED</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="failed" attachedToRef="run">
+      <bpmn:errorEventDefinition errorRef="deployFailed" operaton:errorCodeVariable="failureCode" operaton:errorMessageVariable="failureMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="ff" sourceRef="failed" targetRef="investigate"/>
+    <bpmn:userTask id="investigate" name="Investigate failure"/>
+    <bpmn:sequenceFlow id="fe" sourceRef="run" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

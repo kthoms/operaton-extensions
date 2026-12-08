@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_async-retry" targetNamespace="http://operaton.org/extensions/sms/test">
+  <!-- Jobs of other activities must keep the engine's own retry behaviour while the SMS plugin wraps the failed-job
+       command factory: one with its own retry cycle, one without -->
+  <bpmn:process id="async-with-cycle" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="fail" name="fail" operaton:asyncBefore="true" operaton:class="io.github.kthoms.operaton.connector.sms.FailingDelegate">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R2/PT7M</operaton:failedJobRetryTimeCycle>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="fail"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="fail" targetRef="end"/>
+  </bpmn:process>
+  <bpmn:process id="async-plain" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="plainStart"/>
+    <bpmn:serviceTask id="plainFail" name="fail" operaton:asyncBefore="true" operaton:class="io.github.kthoms.operaton.connector.sms.FailingDelegate"/>
+    <bpmn:endEvent id="plainEnd"/>
+    <bpmn:sequenceFlow id="p1" sourceRef="plainStart" targetRef="plainFail"/>
+    <bpmn:sequenceFlow id="p2" sourceRef="plainFail" targetRef="plainEnd"/>
+  </bpmn:process>
+</bpmn:definitions>

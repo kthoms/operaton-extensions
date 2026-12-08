@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sf-delegate" targetNamespace="http://operaton.org/extensions/salesforce/test">
+  <bpmn:process id="sf-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="readLead" name="Read lead" operaton:class="io.github.kthoms.operaton.connector.salesforce.delegate.SalesforceDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">get</operaton:inputParameter>
+          <operaton:inputParameter name="sObject">Lead</operaton:inputParameter>
+          <operaton:inputParameter name="recordId">${leadId}</operaton:inputParameter>
+          <operaton:inputParameter name="fields">Id,Rating</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">lead</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="readLead"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="readLead" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

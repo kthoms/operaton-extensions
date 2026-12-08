@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_release-deployment" targetNamespace="http://operaton.org/extensions/ssh/example">
+  <bpmn:error id="deploymentFailedError" name="Deployment failed" errorCode="DEPLOYMENT_FAILED"/>
+  <bpmn:process id="release-deployment" name="Release deployment" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="releaseRequested" name="Release requested">
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="release" label="Release (x.y.z)" type="string">
+            <operaton:validation>
+              <operaton:constraint name="required"/>
+            </operaton:validation>
+          </operaton:formField>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>toCheckDiskSpace</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="toCheckDiskSpace" sourceRef="releaseRequested" targetRef="checkDiskSpace"/>
+    <bpmn:serviceTask id="checkDiskSpace" name="Check free disk space" operaton:asyncBefore="true">
+      <bpmn:documentation>ssh-exec connector with onExitFailure=return: the exit code of 'test' is the answer, not an error.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="server">web-01</operaton:inputParameter>
+            <operaton:inputParameter name="command">free=$(df -Pk "$HOME" | awk 'NR==2 {print $4}'); echo "$free"; test "$free" -ge 102400</operaton:inputParameter>
+            <operaton:inputParameter name="onExitFailure">return</operaton:inputParameter>
+            <operaton:inputParameter name="timeout">PT30S</operaton:inputParameter>
+            <operaton:outputParameter name="freeKb">${stdout.trim()}</operaton:outputParameter>
+            <operaton:outputParameter name="enoughSpace">${success}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>ssh-exec</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toCheckDiskSpace</bpmn:incoming>
+      <bpmn:outgoing>toEnoughSpace</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="toEnoughSpace" sourceRef="checkDiskSpace" targetRef="enoughSpaceGateway"/>
+    <bpmn:exclusiveGateway id="enoughSpaceGateway" name="Enough disk space?">
+      <bpmn:incoming>toEnoughSpace</bpmn:incoming>
+      <bpmn:outgoing>spaceNo</bpmn:outgoing>
+      <bpmn:outgoing>spaceYes</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="spaceNo" name="no" sourceRef="enoughSpaceGateway" targetRef="deploymentRefused">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${!enoughSpace}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:endEvent id="deploymentRefused" name="Deployment refused">
+      <bpmn:incoming>spaceNo</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="spaceYes" name="yes" sourceRef="enoughSpaceGateway" targetRef="approveDeployment">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${enoughSpace}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:userTask id="approveDeployment" name="Approve deployment" operaton:candidateGroups="operations">
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="approved" label="Deploy this release now?" type="boolean"/>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>spaceYes</bpmn:incoming>
+      <bpmn:outgoing>toApproved</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="toApproved" sourceRef="approveDeployment" targetRef="approvedGateway"/>
+    <bpmn:exclusiveGateway id="approvedGateway" name="Approved?">
+      <bpmn:incoming>toApproved</bpmn:incoming>
+      <bpmn:outgoing>approvedNo</bpmn:outgoing>
+      <bpmn:outgoing>approvedYes</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="approvedNo" name="no" sourceRef="approvedGateway" targetRef="deploymentRejected">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${!approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:endEvent id="deploymentRejected" name="Deployment rejected">
+      <bpmn:incoming>approvedNo</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="approvedYes" name="yes" sourceRef="approvedGateway" targetRef="deployRelease">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:serviceTask id="deployRelease" name="Deploy release" operaton:asyncBefore="true" operaton:delegateExpression="${sshExecDelegate}">
+      <bpmn:documentation>SshExecDelegate: the release is passed as a quoted argument; a refused release becomes the BPMN error DEPLOYMENT_FAILED.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="server">web-01</operaton:inputParameter>
+          <operaton:inputParameter name="command">deploy-release</operaton:inputParameter>
+          <operaton:inputParameter name="arguments">
+            <operaton:list>
+              <operaton:value>${release}</operaton:value>
+            </operaton:list>
+          </operaton:inputParameter>
+          <operaton:inputParameter name="onExitFailure">bpmn-error</operaton:inputParameter>
+          <operaton:inputParameter name="errorCode">DEPLOYMENT_FAILED</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">deploy</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>approvedYes</bpmn:incoming>
+      <bpmn:outgoing>toReleaseDeployed</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="toReleaseDeployed" sourceRef="deployRelease" targetRef="releaseDeployed"/>
+    <bpmn:endEvent id="releaseDeployed" name="Release deployed">
+      <bpmn:incoming>toReleaseDeployed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:boundaryEvent id="deploymentFailed" name="Deployment failed" attachedToRef="deployRelease">
+      <bpmn:outgoing>toInvestigate</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="deploymentFailedDefinition" errorRef="deploymentFailedError" operaton:errorMessageVariable="deploymentError"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="toInvestigate" sourceRef="deploymentFailed" targetRef="investigateFailedDeployment"/>
+    <bpmn:userTask id="investigateFailedDeployment" name="Investigate failed deployment" operaton:candidateGroups="operations">
+      <bpmn:documentation>The exit code and stderr of deploy-release are in deployExitCode, deployStderr and deploymentError.</bpmn:documentation>
+      <bpmn:incoming>toInvestigate</bpmn:incoming>
+      <bpmn:outgoing>toDeploymentFailedEnd</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="toDeploymentFailedEnd" sourceRef="investigateFailedDeployment" targetRef="deploymentAbandoned"/>
+    <bpmn:endEvent id="deploymentAbandoned" name="Deployment abandoned">
+      <bpmn:incoming>toDeploymentFailedEnd</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_release-deployment">
+    <bpmndi:BPMNPlane id="BPMNPlane_release-deployment" bpmnElement="release-deployment">
+      <bpmndi:BPMNShape id="releaseRequested_di" bpmnElement="releaseRequested">
+        <dc:Bounds x="152" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="126" y="225" width="88" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="checkDiskSpace_di" bpmnElement="checkDiskSpace">
+        <dc:Bounds x="240" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="enoughSpaceGateway_di" bpmnElement="enoughSpaceGateway" isMarkerVisible="true">
+        <dc:Bounds x="395" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="372" y="145" width="96" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="deploymentRefused_di" bpmnElement="deploymentRefused">
+        <dc:Bounds x="402" y="302" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="372" y="345" width="96" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approveDeployment_di" bpmnElement="approveDeployment">
+        <dc:Bounds x="500" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approvedGateway_di" bpmnElement="approvedGateway" isMarkerVisible="true">
+        <dc:Bounds x="655" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="654" y="145" width="52" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="deploymentRejected_di" bpmnElement="deploymentRejected">
+        <dc:Bounds x="662" y="302" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="630" y="345" width="100" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="deployRelease_di" bpmnElement="deployRelease">
+        <dc:Bounds x="760" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="releaseDeployed_di" bpmnElement="releaseDeployed">
+        <dc:Bounds x="932" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="906" y="225" width="88" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="deploymentFailed_di" bpmnElement="deploymentFailed">
+        <dc:Bounds x="792" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="836" y="258" width="88" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="investigateFailedDeployment_di" bpmnElement="investigateFailedDeployment">
+        <dc:Bounds x="760" y="300" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="deploymentAbandoned_di" bpmnElement="deploymentAbandoned">
+        <dc:Bounds x="932" y="322" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="896" y="365" width="108" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toCheckDiskSpace_di" bpmnElement="toCheckDiskSpace">
+        <di:waypoint x="188" y="200"/>
+        <di:waypoint x="240" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toEnoughSpace_di" bpmnElement="toEnoughSpace">
+        <di:waypoint x="340" y="200"/>
+        <di:waypoint x="395" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="spaceNo_di" bpmnElement="spaceNo">
+        <di:waypoint x="420" y="225"/>
+        <di:waypoint x="420" y="302"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="426" y="255" width="14" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="spaceYes_di" bpmnElement="spaceYes">
+        <di:waypoint x="445" y="200"/>
+        <di:waypoint x="500" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="463" y="182" width="19" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toApproved_di" bpmnElement="toApproved">
+        <di:waypoint x="600" y="200"/>
+        <di:waypoint x="655" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="approvedNo_di" bpmnElement="approvedNo">
+        <di:waypoint x="680" y="225"/>
+        <di:waypoint x="680" y="302"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="686" y="255" width="14" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="approvedYes_di" bpmnElement="approvedYes">
+        <di:waypoint x="705" y="200"/>
+        <di:waypoint x="760" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="723" y="182" width="19" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toReleaseDeployed_di" bpmnElement="toReleaseDeployed">
+        <di:waypoint x="860" y="200"/>
+        <di:waypoint x="932" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toInvestigate_di" bpmnElement="toInvestigate">
+        <di:waypoint x="810" y="258"/>
+        <di:waypoint x="810" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toDeploymentFailedEnd_di" bpmnElement="toDeploymentFailedEnd">
+        <di:waypoint x="860" y="340"/>
+        <di:waypoint x="932" y="340"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

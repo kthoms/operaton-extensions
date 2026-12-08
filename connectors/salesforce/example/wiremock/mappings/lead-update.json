@@ -1,0 +1,4 @@
+{
+  "request": { "method": "PATCH", "urlPath": "/services/data/v62.0/sobjects/Lead/00QDEMO0000LeadAAA" },
+  "response": { "status": 204 }
+}

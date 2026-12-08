@@ -1,0 +1,37 @@
+# Local services for running the example: docker compose up -d --wait
+# Target host: SSH on localhost:2222, user deployer / password deployer, login shell, the script
+# deploy-release on the PATH. The host key is the throwaway key in ssh/ (its fingerprint is pinned in
+# application.yaml); never use it anywhere else.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  web-01:
+    image: lscr.io/linuxserver/openssh-server:10.3_p1-r2-ls246
+    environment:
+      # sshd runs as this user; an id other than the usual desktop user's (1000) keeps the read-only
+      # host key mount usable when a checkout leaves the key file world-readable
+      PUID: "2000"
+      PGID: "2000"
+      USER_NAME: deployer
+      USER_PASSWORD: deployer
+      PASSWORD_ACCESS: "true"
+    ports:
+      - "2222:2222"
+    volumes:
+      - ./ssh/ssh_host_ed25519_key:/config/ssh_host_keys/ssh_host_ed25519_key:ro
+      - ./ssh/ssh_host_ed25519_key.pub:/config/ssh_host_keys/ssh_host_ed25519_key.pub:ro
+      - ./ssh/deploy-release:/usr/local/bin/deploy-release:ro
+    healthcheck:
+      test: ["CMD-SHELL", "nc -z localhost 2222"]
+      interval: 5s
+      retries: 20

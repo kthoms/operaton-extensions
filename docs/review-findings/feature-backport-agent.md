@@ -1,0 +1,32 @@
+## 2026-12-07 — feature/backport-agent — backport agent (origin.yml, check workflow, /backport skill)
+
+- Mode: peer (degraded to isolated: no reviewer loaded SendMessage, no cross-talk) — Verdict: APPROVE-CONVERGENCE — Reviewers completed: 4/4 (release-engineer + connector-engineer, security-reviewer + license-reviewer, docs-writer + plugin-engineer + client-engineer, zero-context)
+- Requirement fidelity: Mostly addressed (0 CRITICAL, 7 WARNING), against plan docs/superpowers/plans/2026-12-06-backport-agent.md and spec docs/superpowers/specs/2026-12-04-backport-agent-design.md
+- CRITICAL: 1 | WARNING: 23 | SUGGESTION: 18 | NOTE: 21 — Fixed: 1 CRITICAL, 22 WARNING, 9 SUGGESTION | Deferred: 1 (Java jars ship no NOTICE: parent/pom.xml, pre-existing class across all Java extensions, raised to the user as a separate change)
+- Per reviewer (BLOCK/REQUEST_CHANGES/SUGGEST/NOTE): release-engineer 0/4/3/6, security-reviewer 1/7/4/6, docs-writer 0/7/2/4, zero-context 0/6/9/5
+- Per source (actionable/total): fidelity 6/7, second-opinion-intent NOT_RUN (not configured), external tools NOT_RUN (none configured), release-engineer 6/13, security-reviewer 11/18, docs-writer 7/13, zero-context 10/20, second-opinion-gate NOT_RUN (not configured)
+- Top patterns:
+  - Docs describing the check's behaviour drifted from the code: archived handling, closing stale issues, how a stop clears.
+  - Stops with no documented way to clear them: license, injection, error, abandoned branch.
+  - The unattended routine ran upstream-derived code and read upstream prose in the context that holds the maintainer's credentials.
+  - The single-line sanitiser was missing.
+  - A sibling consumer missed a new metadata file: `origin.yml` was skipped by release-info.sh but not by changed-extensions.sh or changelog.sh.
+  - A NOTICE file list was incomplete (ProcessTestCoveragePlugin.java).
+- Lead corrections during the fix pass:
+  - The first `since` bound (reviewed's committer date) would silently drop old-dated merged commits. It was replaced by the oldest compare-set committer date.
+  - The step-3b P3 pattern matched 30 legitimate javadoc lines in cibseven connect/ai-agent. It was narrowed, and hits in upstream code became advisory (the analyst decides).
+- Root cause + prevention: not a bug-fix diff.
+- Focused second passes (security-reviewer, 3 passes, the cap):
+  - Pass 2: 0 BLOCK, 3 REQUEST_CHANGES, 2 SUGGEST. All fixed:
+    - a path gate before every push;
+    - a mechanical license blob comparison, so no agent reads license texts;
+    - commit messages scanned as prose;
+    - `sanitize --line` defuses `<` and `>`;
+    - step 1 filters by author before printing.
+  - Pass 3: 0 BLOCK, 4 REQUEST_CHANGES. All fixed after the cap, verified by tests and grep only, with no fourth review pass:
+    - the path gate uses `--no-renames`;
+    - license file names match case-insensitively, including LICENCE and COPYING (script and skill);
+    - commit messages are scanned with P1-P3 only;
+    - the new `backport-engineer` agent (no shell) handles the unattended routine;
+    - Markdown links are defused in `sanitize --line`.
+- Final verification: tools/backport/tests 112 OK; .github/scripts tests 27 OK; catalog up to date.

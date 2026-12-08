@@ -1,0 +1,88 @@
+{
+ "status": "ahead",
+ "ahead_by": 8,
+ "behind_by": 0,
+ "total_commits": 8,
+ "commits": [
+  {
+   "sha": "18d0140d13977a259c83e709aaf5fa0d430303a8",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/commit/18d0140d13977a259c83e709aaf5fa0d430303a8",
+   "commit": {
+    "message": "chore(release): set next development version",
+    "committer": {
+     "date": "2023-06-28T10:10:28Z"
+    }
+   }
+  },
+  {
+   "sha": "00119948d77d27e4999b9b6aff06f029535849a0",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/commit/00119948d77d27e4999b9b6aff06f029535849a0",
+   "commit": {
+    "message": "chore(examples): adjust examples to 7.20 release (#284)\n\nrelated to camunda/camunda-bpm-platform#3330",
+    "committer": {
+     "date": "2023-09-28T15:04:47Z"
+    }
+   }
+  },
+  {
+   "sha": "47594e1e254e57c785717140cd8778a70c2fdcf8",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/commit/47594e1e254e57c785717140cd8778a70c2fdcf8",
+   "commit": {
+    "message": "Update NOTICE file",
+    "committer": {
+     "date": "2024-01-11T15:57:25Z"
+    }
+   }
+  },
+  {
+   "sha": "621a6255431925407bf01decd1d98e740f86fafe",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/commit/621a6255431925407bf01decd1d98e740f86fafe",
+   "commit": {
+    "message": "chore(project): add `pom.xml` file",
+    "committer": {
+     "date": "2024-01-15T15:42:45Z"
+    }
+   }
+  },
+  {
+   "sha": "036b73efe6e90efe16e07a697eaf5648f1462f6b",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/commit/036b73efe6e90efe16e07a697eaf5648f1462f6b",
+   "commit": {
+    "message": "feat(client): add sort by create time capability\n\nrelated to https://github.com/camunda/camunda-bpm-platform/issues/3928",
+    "committer": {
+     "date": "2024-01-22T15:50:12Z"
+    }
+   }
+  },
+  {
+   "sha": "b815c724a8f0bcaf5734ee86514d2308f42936e4",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/commit/b815c724a8f0bcaf5734ee86514d2308f42936e4",
+   "commit": {
+    "message": "chore(deps): update all dependencies (#286)\n\nrelated to camunda/camunda-bpm-platform#3698",
+    "committer": {
+     "date": "2024-02-07T09:36:22Z"
+    }
+   }
+  },
+  {
+   "sha": "bccb05b65178022505801585c470344d343f280e",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/commit/bccb05b65178022505801585c470344d343f280e",
+   "commit": {
+    "message": "chore(deps): update all dependencies (#287)\n\nrelated to camunda/camunda-bpm-platform#3698",
+    "committer": {
+     "date": "2024-02-07T14:21:56Z"
+    }
+   }
+  },
+  {
+   "sha": "8e08ef66f5f62a52a9ef45b2b3eff8dfce1a80ba",
+   "html_url": "https://github.com/camunda/camunda-external-task-client-js/commit/8e08ef66f5f62a52a9ef45b2b3eff8dfce1a80ba",
+   "commit": {
+    "message": "chore(release): prepare release of version 3.1.0",
+    "committer": {
+     "date": "2024-04-03T08:47:08Z"
+    }
+   }
+  }
+ ]
+}
