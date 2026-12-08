@@ -189,7 +189,7 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
     (`release-git.sh commit-tag`), push the tag. Java: JReleaser `full-release` (GitHub release +
     Maven Central, signed) with [`jreleaser/jreleaser.yml`](../jreleaser/jreleaser.yml).
   - `publish-npm` (dry run only: `npm publish --dry-run`; the real publish is `publish-npm.yml`),
-    `publish-pypi` (trusted publishing, environment `pypi`), `publish-cargo` (`cargo publish`), `publish-nuget` (`dotnet pack`, `dotnet nuget push`, `NUGET_API_KEY`); Go
+    `publish-pypi` (trusted publishing, environment `pypi`), `publish-cargo` (`cargo publish`), `publish-nuget` (`dotnet pack`, `dotnet nuget push` with a short-lived key from NuGet trusted publishing, `NUGET_USER`); Go
     needs only the tag.
   - `github-release` (clients): JReleaser `release` with
     [`jreleaser/jreleaser-client.yml`](../jreleaser/jreleaser-client.yml).
@@ -286,7 +286,7 @@ the merge*, and stops only before the remote writes (pushing tags and branches, 
 
 Every release workflow has a `dry_run` input. A real release whose publishing secrets are missing
 from the `release` environment fails with an error naming them (Java: the GPG and Maven Central
-secrets; cargo: `CARGO_REGISTRY_TOKEN`; dotnet: `NUGET_API_KEY`; npm, Python and Go need none here: npm is published by
+secrets; cargo: `CARGO_REGISTRY_TOKEN`; dotnet: `NUGET_USER` (the nuget.org user that owns the trusted publishing policy); npm, Python and Go need none here: npm is published by
 `publish-npm.yml`); it never turns into a dry run that looks green. A dry run builds, tests, writes the changelog and
 makes the release commit, tag and the update of `release` locally, runs `npm publish --dry-run` /
 `cargo publish --dry-run` / JReleaser with `JRELEASER_DRY_RUN=true` (Java only when the secrets
@@ -306,7 +306,8 @@ checks on pull requests).
 | `MAVENCENTRAL_USERNAME`, `MAVENCENTRAL_PASSWORD` | Maven Central Portal user token |
 | `NPM_TOKEN` (secret of the environment `release`) | `publish-npm.yml`: publishing the JS client (`@kthoms/operaton-external-task-client`) to the npm organization `kthoms`; the token's user needs publish rights there and keeps 2FA on (the code is typed at the run) |
 | `CARGO_REGISTRY_TOKEN` | publishing the Rust client to crates.io |
-| `NUGET_API_KEY` | publishing the .NET client to NuGet (environment `release`) |
+| `NUGET_USER` (secret of the environment `release`) | publishing the .NET client to NuGet: the nuget.org user name (not the email) passed to `NuGet/login`; no API key is stored |
+| — | NuGet uses trusted publishing: register this repository, workflow `release-extension.yml` and environment `release` as trusted publishing policy of `Kthoms.Operaton.ExternalTaskClient*` on nuget.org |
 | — | PyPI uses trusted publishing: register this repository, workflow `release-extension.yml` and environment `pypi` as trusted publisher of `operaton-external-task-client` |
 
 Repository settings the workflows rely on:

@@ -6,7 +6,7 @@
 #                  write the changelog, commit on a detached HEAD, tag, push the tag;
 #                  Java: JReleaser full-release (GitHub release + Maven Central, signed)
 #   publish-*      clients: npm (dry run only; publish-npm.yml publishes, with a one-time code), PyPI (trusted
-#                  publishing), crates.io, NuGet; Go: tag only
+#                  publishing), crates.io, NuGet (trusted publishing); Go: tag only
 #   github-release clients: JReleaser creates the GitHub release
 #   released       a real release only: marks it as such (publish-npm.yml checks this job) and,
 #                  for npm, names the values for the Publish npm workflow
@@ -58,7 +58,7 @@ on:
         required: false
       CARGO_REGISTRY_TOKEN:
         required: false
-      NUGET_API_KEY:
+      NUGET_USER:
         required: false
     # no outputs: release.yml recognises the released extensions by their tags
 
@@ -127,7 +127,7 @@ jobs:
           HAS_GPG: ${{ secrets.GPG_PUBLIC_KEY != '' && secrets.GPG_PRIVATE_KEY != '' && secrets.GPG_PASSPHRASE != '' }}
           HAS_MAVENCENTRAL: ${{ secrets.MAVENCENTRAL_USERNAME != '' && secrets.MAVENCENTRAL_PASSWORD != '' }}
           HAS_CARGO: ${{ secrets.CARGO_REGISTRY_TOKEN != '' }}
-          HAS_NUGET: ${{ secrets.NUGET_API_KEY != '' }}
+          HAS_NUGET: ${{ secrets.NUGET_USER != '' }}
         run: |
           case "$BUILD" in
             maven) SECRETS_OK=$([ "$HAS_GPG" = true ] && [ "$HAS_MAVENCENTRAL" = true ] && echo true || echo false) ;;
@@ -138,7 +138,7 @@ jobs:
           DRY_RUN="$INPUT_DRY_RUN"
           if [ "$SECRETS_OK" != true ] && [ "$DRY_RUN" != true ]; then
             # a real release never turns into a green dry run: it would look released and publish nothing
-            echo "::error::Secrets for publishing a $BUILD extension are missing from the release environment (GPG_* and MAVENCENTRAL_* for maven, CARGO_REGISTRY_TOKEN for cargo, NUGET_API_KEY for dotnet): add them, or run with dry_run"
+            echo "::error::Secrets for publishing a $BUILD extension are missing from the release environment (GPG_* and MAVENCENTRAL_* for maven, CARGO_REGISTRY_TOKEN for cargo, NUGET_USER for dotnet, the nuget.org user of the trusted publishing policy): add them, or run with dry_run"
             exit 1
           fi
           echo "dry_run=$DRY_RUN" >> "$GITHUB_OUTPUT"
@@ -439,6 +439,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      id-token: write # NuGet trusted publishing: the OIDC token is exchanged for a one-hour API key
     steps:
       - name: Download the release files
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -457,10 +458,16 @@ jobs:
           cd "src/$EXT"
           dotnet pack -c Release -o "$RUNNER_TEMP/nupkg"
           ls -l "$RUNNER_TEMP/nupkg"
+      - name: NuGet login (trusted publishing)
+        id: login
+        if: needs.release.outputs.dry_run != 'true'
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ secrets.NUGET_USER }}
       - name: Publish
         if: needs.release.outputs.dry_run != 'true'
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
           dotnet nuget push "$RUNNER_TEMP"/nupkg/*.nupkg --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
 

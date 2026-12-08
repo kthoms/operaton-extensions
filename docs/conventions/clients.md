@@ -82,7 +82,7 @@ Releases are done by the release workflow, never by hand
 | `python` | PyPI `operaton-external-task-client` | trusted publishing |
 | `go` | `github.com/kthoms/operaton-extensions/clients/go` | the tag `clients/go/v<version>` |
 | `rust` | crates.io `operaton-external-task-client` | `cargo publish` |
-| `dotnet` | NuGet `Kthoms.Operaton.ExternalTaskClient` | `dotnet nuget push` (job `publish-nuget`, `NUGET_API_KEY`, a secret of the environment `release`) |
+| `dotnet` | NuGet `Kthoms.Operaton.ExternalTaskClient` | `dotnet nuget push` (job `publish-nuget`, trusted publishing through `NuGet/login`; `NUGET_USER`, a secret of the environment `release`, names the nuget.org user) |
 
 npm packages of projects on the GitHub account `kthoms` are published to the npm organization
 `kthoms`: the package scope is `@kthoms` (`@kthoms/operaton-external-task-client`), published with
