@@ -400,6 +400,10 @@ jobs:
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: release/dist/
+          # PyPI checks the login against this reusable workflow (job_workflow_ref) but the attestation
+          # certificate names the calling release.yml (workflow_ref), so no trusted publisher can match
+          # both: the upload is refused with "Invalid attestations". Without attestations only the login is checked.
+          attestations: false
 
   publish-cargo:
     name: "Publish ${{ inputs.extension }} to crates.io"
