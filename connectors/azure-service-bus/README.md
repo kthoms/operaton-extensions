@@ -26,7 +26,7 @@ Plain engine or any JVM application:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.azure-service-bus</groupId>
   <artifactId>azure-service-bus-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -49,7 +49,7 @@ Spring Boot:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.azure-service-bus</groupId>
   <artifactId>azure-service-bus-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
