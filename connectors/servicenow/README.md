@@ -16,7 +16,7 @@ Maven (embedded engine or Spring Boot). The connector needs the Operaton Connect
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.servicenow</groupId>
   <artifactId>servicenow-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -40,7 +40,7 @@ configuration.getProcessEnginePlugins().add(plugin);
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.servicenow</groupId>
   <artifactId>servicenow-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -59,7 +59,7 @@ operaton:
             allowed-tables: incident, sc_request, change_request
 ```
 
-**Shared engine / distribution**: put `servicenow-connector-VERSION.jar` into the engine's `lib/` folder and add `ServiceNowPlugin` with its `instances` to the process engine plugins of `bpm-platform.xml`.
+**Shared engine / distribution**: put `servicenow-connector-0.1.0.jar` into the engine's `lib/` folder and add `ServiceNowPlugin` with its `instances` to the process engine plugins of `bpm-platform.xml`.
 
 ### Setting up ServiceNow
 
