@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    # the user operation log, which the plugin exports, is written at history level full only
+    history-level: full
+    filter:
+      create: All tasks
+  extensions:
+    plugin:
+      audit-export:
+        sink: http
+        format: json
+        http:
+          url: http://localhost:8089/siem/events
+          # a real SIEM needs a token: authorization: "Splunk ${SIEM_TOKEN}" (set it from the environment)
+        poll-interval: 5s
+        commit-lag: 2s

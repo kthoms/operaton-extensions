@@ -1,0 +1,26 @@
+# Local services for running the example: docker compose up -d --wait
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  siem:
+    # Stands in for the SIEM's HTTP collector: accepts POST /siem/events and records every request.
+    # Look at what it received: http://localhost:8089/__admin/requests
+    image: wiremock/wiremock:3.13.2
+    ports:
+      - "8089:8080"
+    volumes:
+      - ./wiremock:/home/wiremock:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/__admin/health || wget -qO- http://localhost:8080/__admin/health"]
+      interval: 5s
+      retries: 10
