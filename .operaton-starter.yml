@@ -18,6 +18,7 @@ extensions:
   - include: connectors/a2a/extension.yml
   - include: connectors/ai-llm/extension.yml
   - include: connectors/amqp/extension.yml
+  - include: connectors/aws-lambda/extension.yml
   - include: connectors/aws-sqs-sns/extension.yml
   - include: connectors/azure-blob/extension.yml
   - include: connectors/azure-service-bus/extension.yml
@@ -53,6 +54,7 @@ extensions:
   - include: connectors/twilio/extension.yml
   - include: connectors/vector-store/extension.yml
   - include: connectors/webhook/extension.yml
+  - include: plugins/audit-export/extension.yml
   - include: plugins/bpmn-lint/extension.yml
   - include: plugins/business-calendar/extension.yml
   - include: plugins/correlation-inbox/extension.yml

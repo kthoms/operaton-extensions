@@ -46,26 +46,47 @@ public final class ServiceNowClient {
     /** The error codes {@code bpmnErrorCodes} may list: the business outcomes of a record call. */
     static final Set<String> BPMN_ERROR_CODES = Set.of("BAD_REQUEST", "FORBIDDEN", "NOT_FOUND", "CONFLICT");
 
+    private static final int READS = -1;
+    private static final int UNBOUNDED = Integer.MAX_VALUE;
+    private static final int SYS_ID_LENGTH = 32;
+
     private static final Pattern TABLE = Pattern.compile("[a-z][a-z0-9_]{0,79}");
     private static final Pattern FIELD = Pattern.compile("[a-z_][a-z0-9_]{0,79}(\\.[a-z_][a-z0-9_]{0,79}){0,5}");
     private static final Pattern SYS_ID = Pattern.compile("[0-9a-fA-F]{32}");
     private static final Pattern DISPLAY_VALUE = Pattern.compile("true|false|all");
     private static final Set<String> COMMON = Set.of("operation", "instance", "bpmnErrorCodes");
 
-    private enum Operation {
-        CREATE("create", "table", "record", "fields", "displayValue"),
-        GET("get", "table", "sysId", "fields", "displayValue"),
-        UPDATE("update", "table", "sysId", "record", "fields", "displayValue"),
-        DELETE("delete", "table", "sysId"),
-        QUERY("query", "table", "query", "filter", "orderBy", "fields", "displayValue", "maxRecords");
+    /** The operations. {@code writeResultLength} tells whether the call changes ServiceNow. */
+    enum Operation {
+        CREATE(UNBOUNDED, "create", "table", "record", "fields", "displayValue"),
+        GET(READS, "get", "table", "sysId", "fields", "displayValue"),
+        UPDATE(UNBOUNDED, "update", "table", "sysId", "record", "fields", "displayValue"),
+        // the result of a delete echoes the sys_id (32 hexadecimal digits) and the operation name
+        DELETE(SYS_ID_LENGTH, "delete", "table", "sysId"),
+        QUERY(READS, "query", "table", "query", "filter", "orderBy", "fields", "displayValue", "maxRecords");
 
         private final String id;
+        private final int writeResultLength;
         private final Set<String> parameters;
 
-        Operation(String id, String... parameters) {
+        Operation(int writeResultLength, String id, String... parameters) {
             this.id = id;
+            this.writeResultLength = writeResultLength;
             this.parameters =
                     Stream.concat(COMMON.stream(), Stream.of(parameters)).collect(Collectors.toUnmodifiableSet());
+        }
+
+        /** Whether the operation changes something in ServiceNow, so that a repeat repeats the change. */
+        boolean writes() {
+            return writeResultLength != READS;
+        }
+
+        /**
+         * The length of the longest text the result of this operation holds that the caller cannot bound
+         * ({@link #UNBOUNDED} for a record), or {@code 0} for an operation that does not write.
+         */
+        int writeResultLength() {
+            return writeResultLength == READS ? 0 : writeResultLength;
         }
 
         static Operation byId(String id) {
@@ -102,6 +123,19 @@ public final class ServiceNowClient {
     /** The instance's {@code string-variable-limit}: the longest text the delegate stores as a string variable. */
     public int stringVariableLimit() {
         return config.getStringVariableLimit();
+    }
+
+    /**
+     * Resolves the operation the way {@link #execute} does (same parameter parser, so surrounding
+     * whitespace is ignored) and tells how long a result text of a changing operation can be.
+     *
+     * @return {@code 0} when the operation does not change ServiceNow, {@link Integer#MAX_VALUE} when its
+     *     result holds the written record (any length), else the length of the longest echoed text
+     * @throws ServiceNowException when the operation is missing or unknown, as {@link #execute} does
+     */
+    public static int writeResultLength(Map<String, Object> parameters) {
+        return Operation.byId(new Params(parameters, "servicenow").required("operation"))
+                .writeResultLength();
     }
 
     /** The configured name of the instance. */

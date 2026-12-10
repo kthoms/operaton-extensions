@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_expense-claim" targetNamespace="http://operaton.org/extensions/audit-export">
+  <bpmn:process id="expense-claim" name="Expense claim" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="claimSubmitted" name="Claim submitted">
+      <bpmn:outgoing>toApprove</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="approveClaim" name="Approve expense claim" operaton:candidateGroups="managers">
+      <bpmn:incoming>toApprove</bpmn:incoming>
+      <bpmn:outgoing>toDecision</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="claimApproved" name="Claim approved?" default="toRejected">
+      <bpmn:incoming>toDecision</bpmn:incoming>
+      <bpmn:outgoing>toPaid</bpmn:outgoing>
+      <bpmn:outgoing>toRejected</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="claimPaid" name="Claim approved">
+      <bpmn:incoming>toPaid</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="claimRejected" name="Claim rejected">
+      <bpmn:incoming>toRejected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="toApprove" sourceRef="claimSubmitted" targetRef="approveClaim" />
+    <bpmn:sequenceFlow id="toDecision" sourceRef="approveClaim" targetRef="claimApproved" />
+    <bpmn:sequenceFlow id="toPaid" name="yes" sourceRef="claimApproved" targetRef="claimPaid">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="toRejected" name="no" sourceRef="claimApproved" targetRef="claimRejected" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="expense-claim">
+      <bpmndi:BPMNShape id="claimSubmitted_di" bpmnElement="claimSubmitted">
+        <dc:Bounds x="152" y="132" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="175" width="80" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approveClaim_di" bpmnElement="approveClaim">
+        <dc:Bounds x="240" y="110" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="claimApproved_di" bpmnElement="claimApproved" isMarkerVisible="true">
+        <dc:Bounds x="395" y="125" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="380" y="95" width="80" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="claimPaid_di" bpmnElement="claimPaid">
+        <dc:Bounds x="522" y="82" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="502" y="125" width="76" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="claimRejected_di" bpmnElement="claimRejected">
+        <dc:Bounds x="522" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="504" y="225" width="72" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toApprove_di" bpmnElement="toApprove">
+        <di:waypoint x="188" y="150" /><di:waypoint x="240" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toDecision_di" bpmnElement="toDecision">
+        <di:waypoint x="340" y="150" /><di:waypoint x="395" y="150" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toPaid_di" bpmnElement="toPaid">
+        <di:waypoint x="420" y="125" /><di:waypoint x="420" y="100" /><di:waypoint x="522" y="100" />
+        <bpmndi:BPMNLabel><dc:Bounds x="426" y="82" width="18" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toRejected_di" bpmnElement="toRejected">
+        <di:waypoint x="420" y="175" /><di:waypoint x="420" y="200" /><di:waypoint x="522" y="200" />
+        <bpmndi:BPMNLabel><dc:Bounds x="428" y="203" width="14" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

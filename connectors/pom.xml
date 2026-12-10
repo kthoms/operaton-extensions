@@ -53,6 +53,7 @@
     <module>servicenow</module>
     <module>odata</module>
     <module>spreadsheet</module>
+    <module>aws-lambda</module>
     <module>azure-service-bus</module>
     <!-- extensions:end -->
   </modules>
