@@ -14,7 +14,6 @@ Ordered by priority, highest first.
 | Kind | Extension | What and why | Source / reuse | Test approach |
 |---|---|---|---|---|
 | connector | azure-service-bus | Send to Azure Service Bus queues and topics after the engine transaction commits; start processes and correlate messages from queues and subscriptions (settle only after the engine call succeeded). Completes the cloud messaging set next to SQS/SNS and Pub/Sub. | Fresh (Azure SDK for Java, MIT) | Testcontainers Service Bus emulator |
-| connector | aws-lambda | Invoke AWS Lambda functions synchronously or asynchronously from service tasks, with function errors mapped to BPMN errors and the payload size checked before the call. | Fresh (AWS SDK for Java v2, Apache-2.0) | Testcontainers LocalStack |
 | plugin | audit-export | Exports the user operation log and authorization changes to a SIEM after commit (syslog RFC 5424, CEF, JSON over HTTP), with a durable cursor so nothing is lost or sent twice. | Fresh | Embedded engine with a syslog/HTTP receiver container |
 | connector | transform | Transform data in service tasks with XSLT, XPath, JSONata and JSON Pointer, without a script task. | Fresh (Saxon-HE MPL-2.0, JSONata4Java Apache-2.0) | Embedded engine with fixture documents |
 | connector | dynamodb | Get, put, update (with condition expressions), delete, query and transact items in Amazon DynamoDB from service tasks; conditional writes give idempotent steps. | Fresh (AWS SDK for Java v2, Apache-2.0) | Testcontainers LocalStack or DynamoDB Local |
