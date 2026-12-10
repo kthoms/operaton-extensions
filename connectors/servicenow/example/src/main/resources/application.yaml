@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      servicenow:
+        default-instance: itsm
+        instances:
+          itsm:
+            # WireMock from compose.yaml plays the instance; use your instance URL and the Client ID and
+            # Secret of an Application Registry "OAuth API endpoint for external clients" record in a real setup
+            auth: oauth-client-credentials
+            instance-url: ${SERVICENOW_URL:http://localhost:8089}
+            client-id: ${SERVICENOW_CLIENT_ID:demo-client-id}
+            client-secret: ${SERVICENOW_CLIENT_SECRET:demo-client-secret}
+            allowed-tables: incident

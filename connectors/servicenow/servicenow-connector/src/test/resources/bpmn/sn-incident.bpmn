@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sn-incident" targetNamespace="http://operaton.org/extensions/servicenow/test">
+  <bpmn:process id="sn-create" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-create"/>
+    <bpmn:serviceTask id="create-incident" name="Create incident">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">create</operaton:inputParameter>
+            <operaton:inputParameter name="table">incident</operaton:inputParameter>
+            <operaton:inputParameter name="record"><operaton:map><operaton:entry key="short_description">${summary}</operaton:entry><operaton:entry key="urgency">2</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="incidentSysId">${sysId}</operaton:outputParameter>
+            <operaton:outputParameter name="incidentNumber">${number}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>servicenow</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-create"/>
+    <bpmn:sequenceFlow id="c1" sourceRef="start-create" targetRef="create-incident"/>
+    <bpmn:sequenceFlow id="c2" sourceRef="create-incident" targetRef="end-create"/>
+  </bpmn:process>
+  <bpmn:process id="sn-query" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-query"/>
+    <bpmn:serviceTask id="query-incidents" name="Query open incidents">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">query</operaton:inputParameter>
+            <operaton:inputParameter name="instance">legacy</operaton:inputParameter>
+            <operaton:inputParameter name="table">incident</operaton:inputParameter>
+            <operaton:inputParameter name="query">active=true^priority&lt;=2</operaton:inputParameter>
+            <operaton:inputParameter name="filter"><operaton:map><operaton:entry key="caller_id">${caller}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="maxRecords">5</operaton:inputParameter>
+            <operaton:outputParameter name="openCount">${recordCount}</operaton:outputParameter>
+            <operaton:outputParameter name="openJson">${recordsJson}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>servicenow</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-query"/>
+    <bpmn:sequenceFlow id="q1" sourceRef="start-query" targetRef="query-incidents"/>
+    <bpmn:sequenceFlow id="q2" sourceRef="query-incidents" targetRef="end-query"/>
+  </bpmn:process>
+  <bpmn:process id="sn-error" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-error"/>
+    <bpmn:serviceTask id="resolve-incident" name="Resolve incident">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">update</operaton:inputParameter>
+            <operaton:inputParameter name="table">incident</operaton:inputParameter>
+            <operaton:inputParameter name="sysId">${sysId}</operaton:inputParameter>
+            <operaton:inputParameter name="record">{"state":"6"}</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">${codes}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>servicenow</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-error"/>
+    <bpmn:sequenceFlow id="e1" sourceRef="start-error" targetRef="resolve-incident"/>
+    <bpmn:sequenceFlow id="e2" sourceRef="resolve-incident" targetRef="end-error"/>
+    <bpmn:boundaryEvent id="notFound" attachedToRef="resolve-incident">
+      <bpmn:errorEventDefinition errorRef="Error_nf"/>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="forbidden" attachedToRef="resolve-incident">
+      <bpmn:errorEventDefinition errorRef="Error_forbidden"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="endNotFound"/>
+    <bpmn:endEvent id="endForbidden"/>
+    <bpmn:sequenceFlow id="e3" sourceRef="notFound" targetRef="endNotFound"/>
+    <bpmn:sequenceFlow id="e4" sourceRef="forbidden" targetRef="endForbidden"/>
+  </bpmn:process>
+  <bpmn:process id="sn-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-delegate"/>
+    <bpmn:serviceTask id="read-incident" name="Read incident" operaton:class="io.github.kthoms.operaton.connector.servicenow.delegate.ServiceNowDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">get</operaton:inputParameter>
+          <operaton:inputParameter name="table">incident</operaton:inputParameter>
+          <operaton:inputParameter name="sysId">${sysId}</operaton:inputParameter>
+          <operaton:inputParameter name="fields">number,state</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">inc</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-delegate"/>
+    <bpmn:sequenceFlow id="d1" sourceRef="start-delegate" targetRef="read-incident"/>
+    <bpmn:sequenceFlow id="d2" sourceRef="read-incident" targetRef="end-delegate"/>
+  </bpmn:process>
+  <bpmn:error id="Error_nf" name="not found" errorCode="NOT_FOUND"/>
+  <bpmn:error id="Error_forbidden" name="forbidden" errorCode="FORBIDDEN"/>
+</bpmn:definitions>
