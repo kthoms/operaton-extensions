@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: operaton
       POSTGRES_PASSWORD: operaton
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U operaton"]
       interval: 5s
@@ -19,8 +19,8 @@ services:
       ARTEMIS_USER: operaton
       ARTEMIS_PASSWORD: operaton
     ports:
-      - "61616:61616"
-      - "8161:8161"
+      - "127.0.0.1:61616:61616"
+      - "127.0.0.1:8161:8161"
     healthcheck:
       test: ["CMD-SHELL", "/var/lib/artemis-instance/bin/artemis check node --up --user operaton --password operaton"]
       interval: 5s

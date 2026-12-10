@@ -143,7 +143,7 @@ npm run lint               # eslint, prettier --check, tsc --noEmit
 npm test                   # unit tests (vitest, mocked fetch), no engine needed
 npm run build              # tsup: ESM + CJS + .d.ts in dist/
 # integration tests: a real engine, deploys BPMN over REST, runs the client end to end
-docker run -d --rm --name operaton-it -p 8080:8080 operaton/operaton:2.2.2
+docker run -d --rm --name operaton-it -p 127.0.0.1:8080:8080 operaton/operaton:2.2.2
 OPERATON_URL=http://localhost:8080/engine-rest npm run test:integration
 docker stop operaton-it
 ```

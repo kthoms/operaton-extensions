@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: operaton
       POSTGRES_PASSWORD: operaton
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U operaton"]
       interval: 5s
@@ -17,7 +17,7 @@ services:
     environment:
       SERVICES: s3
     ports:
-      - "4566:4566"
+      - "127.0.0.1:4566:4566"
     volumes:
       # creates the bucket "claims-history" once S3 is up, then marks the container ready
       - ./localstack-init/10-create-bucket.sh:/etc/localstack/init/ready.d/10-create-bucket.sh:ro

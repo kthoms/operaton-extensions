@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_lambda-invoke-async" targetNamespace="http://operaton.org/extensions/aws-lambda/test">
+  <bpmn:error id="Error_rejected" name="OrderRejected" errorCode="OrderRejected"/>
+  <bpmn:process id="lambda-invoke-async" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="invoke" name="Invoke function" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+          <operaton:inputParameter name="connection">${connection}</operaton:inputParameter>
+          <operaton:inputParameter name="functionName">${functionName}</operaton:inputParameter>
+          <operaton:inputParameter name="qualifier">${qualifier}</operaton:inputParameter>
+          <operaton:inputParameter name="invocationType">${invocationType}</operaton:inputParameter>
+          <operaton:inputParameter name="onFunctionError">${onFunctionError}</operaton:inputParameter>
+          <operaton:inputParameter name="logTail">${withLog}</operaton:inputParameter>
+          <operaton:inputParameter name="payload">${request}</operaton:inputParameter>
+          <operaton:outputParameter name="reply">${payload}</operaton:outputParameter>
+          <operaton:outputParameter name="status">${statusCode}</operaton:outputParameter>
+          <operaton:outputParameter name="executedVersion">${executedVersion}</operaton:outputParameter>
+          <operaton:outputParameter name="requestId">${requestId}</operaton:outputParameter>
+          <operaton:outputParameter name="functionError">${functionError}</operaton:outputParameter>
+          <operaton:outputParameter name="errorType">${errorType}</operaton:outputParameter>
+          <operaton:outputParameter name="errorMessage">${errorMessage}</operaton:outputParameter>
+          <operaton:outputParameter name="logs">${logTail}</operaton:outputParameter>
+          <operaton:outputParameter name="payloadLength">${payloadLength}</operaton:outputParameter>
+          <operaton:outputParameter name="payloadOverflow">${payloadOverflow}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>lambda-invoke</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="failed" attachedToRef="invoke">
+      <bpmn:errorEventDefinition  operaton:errorMessageVariable="failureMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="invoke"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="invoke" targetRef="completed"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="failed" targetRef="rejected"/>
+    <bpmn:endEvent id="completed"/>
+    <bpmn:endEvent id="rejected"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -1,0 +1,18 @@
+{
+  "request": { "method": "POST", "url": "/api/now/table/incident?sysparm_exclude_reference_link=true" },
+  "response": {
+    "status": 201,
+    "headers": { "Content-Type": "application/json;charset=UTF-8" },
+    "jsonBody": {
+      "result": {
+        "sys_id": "46d44a23a9fe19810012d100cca80666",
+        "number": "INC0010043",
+        "state": "1",
+        "urgency": "2",
+        "correlation_id": "INC-1",
+        "short_description": "[SEV2] Checkout is down",
+        "sys_created_on": "2026-12-10 08:15:00"
+      }
+    }
+  }
+}

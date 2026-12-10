@@ -51,7 +51,7 @@ configuration.getProcessEnginePlugins().add(blob);
 // after the engine is closed: blob.close();
 ```
 
-**Shared engine / distribution**: put `azure-blob-connector-0.1.0.jar` and the jars it depends on (Azure SDK for Java, Jackson, MSAL) into the engine's `lib/` and add `io.github.kthoms.operaton.connector.azureblob.AzureBlobConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`. The dependencies bring the JDK HTTP client of the Azure SDK, not Netty, so no Netty version has to match the host.
+**Shared engine / distribution**: put `azure-blob-connector-0.1.0.jar` and the jars it depends on (Azure SDK for Java, `jackson-datatype-jsr310`, MSAL; the other Jackson jars are the engine's, which the connector uses) into the engine's `lib/` and add `io.github.kthoms.operaton.connector.azureblob.AzureBlobConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`. The dependencies bring the JDK HTTP client of the Azure SDK, not Netty, so no Netty version has to match the host.
 
 ## Usage
 

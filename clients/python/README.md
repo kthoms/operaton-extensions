@@ -152,7 +152,7 @@ Integration tests (`OPERATON_URL`, `OPERATON_VERSION`) deploy a BPMN with an ext
 the worker and assert completion, failure with retries and an incident, BPMN error routing,
 lock extension, unlock, filters, the asyncio client, graceful stop and the example. Start an
 engine with `.github/scripts/operaton-engine.sh start <version>` or
-`docker run -d --rm -p 8080:8080 operaton/operaton:2.2.2`; the tests deploy uniquely named
+`docker run -d --rm -p 127.0.0.1:8080:8080 operaton/operaton:2.2.2`; the tests deploy uniquely named
 processes and can share an engine.
 
 Design decisions and best guesses:

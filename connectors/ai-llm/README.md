@@ -374,7 +374,7 @@ Made in best guess while building the extension:
   exceeds the column size. Use `resultVariable`
   (stores it as a JSON object value) or limit `maxTokens`.
 - Without a JSON serializer (Spin JSON), `resultVariable` with long text or `resultFormat: json`
-  fails with an explanation.
+  fails with an explanation. An agent with `tools` and a `resultVariable` is refused before the model or any tool is called when the engine has no JSON serializer, also for a short answer: the length of the answer is unknown before the call, a tool may change another system, and a job retry after a failure to store the answer would run the tool again. Add `operaton-engine-plugin-spin` and `operaton-spin-dataformat-json-jackson` to use it. An agent without `tools`, or without `resultVariable`, is not refused; with `tools` but no `resultVariable` the answer is only an output value, and one that an output mapping stores in a variable longer than the database column fails at the end of the task, after the tools ran, so map only values you know to be short.
 
 ### Sources
 

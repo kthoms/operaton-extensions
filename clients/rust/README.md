@@ -113,7 +113,7 @@ OPERATON_URL=http://localhost:8080/engine-rest cargo test --features integration
 cargo package
 ```
 
-CI runs the same stages through `.github/scripts/client-build.sh clients/rust <stage>` with a native `rustup` stable toolchain (`rustfmt`, `clippy`). The integration tests (`OPERATON_URL`, `OPERATON_VERSION`) deploy a BPMN with an external task, run the client end to end and assert completion with typed variables, failures counting retries down to an incident, BPMN error routing to the boundary event and filters. Each test uses its own topic, so they share one engine. Start an engine with `docker run -d --rm -p 8080:8080 operaton/operaton:2.2.2`. The example has its own tests: `cd example && OPERATON_URL=... cargo test --features integration`.
+CI runs the same stages through `.github/scripts/client-build.sh clients/rust <stage>` with a native `rustup` stable toolchain (`rustfmt`, `clippy`). The integration tests (`OPERATON_URL`, `OPERATON_VERSION`) deploy a BPMN with an external task, run the client end to end and assert completion with typed variables, failures counting retries down to an incident, BPMN error routing to the boundary event and filters. Each test uses its own topic, so they share one engine. Start an engine with `docker run -d --rm -p 127.0.0.1:8080:8080 operaton/operaton:2.2.2`. The example has its own tests: `cd example && OPERATON_URL=... cargo test --features integration`.
 
 This crate was developed and verified without a local Rust install, using the official `rust:1` Docker image as the toolchain (engine in a container on a user-defined network, `OPERATON_URL=http://<engine-container>:8080/engine-rest`); verified against 2.0.0, 2.1.6 and 2.2.2.
 

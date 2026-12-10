@@ -1,7 +1,7 @@
 <Project>
   <PropertyGroup>
     <!-- the release version: set by .github/scripts/set-version.sh (x.y.z-SNAPSHOT between releases) -->
-    <Version>0.1.0-SNAPSHOT</Version>
+    <Version>0.2.0-SNAPSHOT</Version>
     <TargetFramework>net8.0</TargetFramework>
     <LangVersion>12.0</LangVersion>
     <Nullable>enable</Nullable>

@@ -1,0 +1,24 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      aws-lambda:
+        default-connection: orders
+        connections:
+          orders:
+            # LocalStack from compose.yaml; leave endpoint and the keys out to call AWS with the default credential chain
+            endpoint: http://localhost:4566
+            region: us-east-1
+            access-key: test
+            secret-key: test
+            socket-timeout: PT1M

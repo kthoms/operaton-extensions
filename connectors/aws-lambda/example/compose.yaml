@@ -1,0 +1,31 @@
+# Local services for running the example: docker compose up -d --wait
+# Lambda: LocalStack on http://127.0.0.1:4566 (loopback only: it holds the Docker socket) (credentials test/test), functions credit-check and notify-warehouse
+# created at startup from ./localstack/functions. LocalStack starts the function runtimes as containers,
+# so it needs the Docker socket.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  lambda:
+    image: localstack/localstack:3.8
+    environment:
+      SERVICES: lambda,logs
+    ports:
+      - "127.0.0.1:4566:4566"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./localstack/init-functions.sh:/etc/localstack/init/ready.d/10-functions.sh:ro
+      - ./localstack/functions:/functions:ro
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /tmp/init-done"]
+      interval: 5s
+      retries: 40
