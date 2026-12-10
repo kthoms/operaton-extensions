@@ -101,9 +101,12 @@ class SettlementTest {
     }
 
     /**
-     * A thread interrupted during the retry backoff still abandons the message at once: the abandon runs with the
-     * interrupt flag cleared. With a 60 s backoff only a prompt abandon brings the message back within seconds (its
-     * lock lasts 10 s).
+     * A thread interrupted during the retry backoff still abandons the message at once, and the message comes back at
+     * once over the same connection. The interrupt must reach neither the blocking abandon (it would throw at once) nor
+     * the client after the handler returned: the client signals its AMQP I/O through an NIO pipe, which an interrupted
+     * thread closes, and the client then rebuilds the whole connection (about 6 s on the emulator) before the message
+     * comes back. With a 60 s backoff and a 10 s lock, only a prompt abandon on a live connection brings it back within
+     * 3 s.
      */
     @Test
     void anInterruptDuringTheBackoffStillAbandonsTheMessageAtOnce() {
@@ -119,10 +122,89 @@ class SettlementTest {
 
             handler.thread.get().interrupt();
 
-            await().atMost(Duration.ofSeconds(7)).until(() -> handler.calls.get() == 2);
+            await().atMost(Duration.ofSeconds(3)).until(() -> handler.calls.get() == 2);
+            assertThat(consumer.failures()).isEmpty();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new AssertionError(e);
         }
+    }
+
+    /** Holds the message "slow" in the engine until released, fails every other one. */
+    private static final class SlowAndFailing extends MessageHandler {
+        final java.util.concurrent.CountDownLatch releaseSlow = new java.util.concurrent.CountDownLatch(1);
+        final AtomicInteger calls = new AtomicInteger();
+
+        SlowAndFailing(InboundSubscription subscription) {
+            super(subscription, null);
+        }
+
+        @Override
+        void verifyEngine() {}
+
+        @Override
+        void handle(InboundMessage message) {
+            calls.incrementAndGet();
+            if (!message.body().equals("\"slow\"")) {
+                throw new IllegalStateException("not yet");
+            }
+            try {
+                if (!releaseSlow.await(30, java.util.concurrent.TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("never released");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }
+    }
+
+    /**
+     * A message abandoned while stopping is available again at once, also while the stop still waits for another
+     * handler. A handler that returned to the client while it closes lets it take one more message (here the one just
+     * abandoned), which it never hands to a handler, so that message would only come back after its lock (10 s), with
+     * one more delivery counted. The handlers therefore return only after the client stopped receiving.
+     */
+    @Test
+    void aMessageAbandonedWhileTheStopWaitsForAnotherHandlerIsAvailableAgainAtOnce() throws InterruptedException {
+        InboundSubscription subscription = InboundSubscription.builder("in-stop-parallel")
+                .connection("azure")
+                .queue("in-stop-parallel")
+                .startProcess("unused")
+                .concurrency(2)
+                .retryBackoff(Duration.ofSeconds(60))
+                .build();
+        SlowAndFailing handler = new SlowAndFailing(subscription);
+        ServiceBusProcessConsumer consumer = ServiceBusProcessConsumer.create(
+                subscription, registry.connection("azure"), handler, Duration.ofSeconds(20));
+        Thread closer = new Thread(consumer::close, "test-close");
+        try {
+            consumer.start();
+            EmulatorSupport.sendToQueue("in-stop-parallel", "\"slow\"");
+            EmulatorSupport.sendToQueue("in-stop-parallel", "\"fail\"");
+            // "slow" is in the engine, "fail" in its backoff
+            await().atMost(Duration.ofSeconds(30)).until(() -> handler.calls.get() == 2);
+            Thread.sleep(500);
+
+            closer.start();
+            // the stop ends the backoff of "fail" at once and abandons it, but waits for "slow"
+            Thread.sleep(2000);
+            handler.releaseSlow.countDown();
+            closer.join(30_000);
+            assertThat(closer.isAlive()).isFalse();
+        } finally {
+            handler.releaseSlow.countDown();
+            consumer.close();
+        }
+
+        assertThat(EmulatorSupport.receiveFromQueue("in-stop-parallel", 1, Duration.ofSeconds(4)))
+                .singleElement()
+                .satisfies(m -> {
+                    assertThat(m.getBody().toString()).isEqualTo("\"fail\"");
+                    assertThat(m.getDeliveryCount()).isEqualTo(1);
+                });
+        // "slow" was completed
+        assertThat(EmulatorSupport.queueStaysEmpty("in-stop-parallel", Duration.ofSeconds(2)))
+                .isTrue();
     }
 }

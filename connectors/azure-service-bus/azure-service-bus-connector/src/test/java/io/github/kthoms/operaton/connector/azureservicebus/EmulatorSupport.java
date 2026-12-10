@@ -72,7 +72,8 @@ public final class EmulatorSupport {
             "send-close-cutoff",
             "send-late-batch",
             "in-sneaky",
-            "in-interrupt");
+            "in-interrupt",
+            "in-stop-parallel");
 
     /** Queues that require sessions. */
     public static final List<String> SESSION_QUEUES =

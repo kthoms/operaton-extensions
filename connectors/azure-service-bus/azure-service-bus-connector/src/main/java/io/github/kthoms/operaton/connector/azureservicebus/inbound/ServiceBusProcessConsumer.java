@@ -45,8 +45,11 @@ import org.slf4j.LoggerFactory;
  * before the completion was sent processes the message again, and so does a lock that expired while the engine call
  * ran. While a message is handled, the client renews its lock up to {@code maxLockRenewal}.
  *
- * <p><b>Shutdown</b> ({@link #close()}): no new messages are received; messages that were received but not yet handled
- * are abandoned, the messages in progress finish first (up to the shutdown timeout).
+ * <p><b>Shutdown</b> ({@link #close()}): a retry backoff ends at once and its message is abandoned; the messages in
+ * progress finish first (up to the shutdown timeout); a message handed to a handler while stopping is abandoned. The
+ * handlers do not return to the client until it has stopped receiving: the client asks for one more message for every
+ * handler that returns while it closes and never hands that message to a handler, so it (often the message just
+ * abandoned) would only come back when its lock expires.
  */
 public final class ServiceBusProcessConsumer implements AutoCloseable {
 
@@ -64,11 +67,25 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
     private final AzureConnection connection;
     private final MessageHandler handler;
     private final Duration shutdownTimeout;
+    /**
+     * How long the client's own close waits for the handlers. The client asks for one more message for every handler
+     * that returns while it closes, and the message the broker then hands out (the one just abandoned, often) is never
+     * handed to a handler: it stays locked until its lock expires. So the handlers do not return while the client
+     * closes ({@link #park()}), {@link #close()} waits for them itself, and the client's wait only has to end at once.
+     */
+    private static final Duration CLIENT_DRAIN_TIMEOUT = Duration.ofMillis(1);
+
     private final Object inFlightLock = new Object();
+    /** Handlers inside {@link #receive}. */
     private int inFlight;
+    /** Handlers that settled their message while stopping and wait in {@link #park()}. */
+    private int parked;
+
     private volatile boolean stopping;
     /** Released by {@link #close()}: ends every retry backoff at once. */
     private final java.util.concurrent.CountDownLatch stopSignal = new java.util.concurrent.CountDownLatch(1);
+    /** Released by {@link #close()} once the client no longer receives: the parked handlers return. */
+    private final java.util.concurrent.CountDownLatch receivingEnded = new java.util.concurrent.CountDownLatch(1);
 
     private boolean started;
     private boolean closed;
@@ -174,6 +191,7 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
                 .maxConcurrentCalls(subscription.concurrency())
                 .prefetchCount(subscription.prefetchCount())
                 .maxAutoLockRenewDuration(subscription.maxLockRenewal())
+                .drainTimeout(CLIENT_DRAIN_TIMEOUT)
                 .processMessage(this::receive)
                 .processError(this::onError);
         if (subscription.queue() != null) {
@@ -194,6 +212,7 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
                 .maxConcurrentCalls(subscription.concurrency())
                 .prefetchCount(subscription.prefetchCount())
                 .maxAutoLockRenewDuration(subscription.maxLockRenewal())
+                .drainTimeout(CLIENT_DRAIN_TIMEOUT)
                 .processMessage(this::receive)
                 .processError(this::onError);
         if (subscription.queue() != null) {
@@ -247,9 +266,23 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
         stopSignal.countDown();
         if (current != null) {
             long deadline = System.nanoTime() + shutdownTimeout.toNanos();
-            // stop() of the client may wait for the handlers, which a stuck engine call never ends: bound it
-            runBounded("stop", current::stop, deadline);
-            awaitHandlers(deadline);
+            try {
+                // the handlers settle their messages (a backoff ends at once) and park; a stuck engine call is waited
+                // for up to the deadline
+                awaitSettled(deadline);
+                // ends the receiving while the handlers are parked, so the client asks for no further message; its own
+                // wait for the handlers ends at once (CLIENT_DRAIN_TIMEOUT). Bounded: a stuck client must not hang
+                runBounded(
+                        "stop",
+                        current::stop,
+                        Math.max(
+                                deadline,
+                                System.nanoTime() + Duration.ofSeconds(5).toNanos()));
+            } finally {
+                receivingEnded.countDown();
+            }
+            awaitHandlers(
+                    Math.max(deadline, System.nanoTime() + Duration.ofSeconds(1).toNanos()));
             runBounded(
                     "close",
                     current::close,
@@ -292,6 +325,60 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
         }
     }
 
+    /** Waits until every handler in progress has settled its message and parked, or the deadline passed. */
+    private void awaitSettled(long deadline) {
+        synchronized (inFlightLock) {
+            while (inFlight > parked) {
+                long left = deadline - System.nanoTime();
+                if (left <= 0) {
+                    // awaitHandlers() logs the handlers that still have not finished
+                    return;
+                }
+                try {
+                    inFlightLock.wait(Math.max(1, left / 1_000_000));
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    LOG.warn(
+                            "Service Bus subscription '{}': interrupted while waiting for the handlers; stopping now",
+                            subscription.name());
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * Called on the handler thread after its message was settled while stopping: holds the client's thread until the
+     * client no longer receives. A handler that returned earlier would let the closing client take one more message
+     * (often the one just abandoned) that it never hands to a handler, so it would only come back when its lock
+     * expires.
+     */
+    private void park() {
+        synchronized (inFlightLock) {
+            parked++;
+            inFlightLock.notifyAll();
+        }
+        try {
+            // bounded: close() releases it in any case; the margin covers the client's stop after the deadline
+            if (!receivingEnded.await(
+                    shutdownTimeout.plusSeconds(10).toNanos(), java.util.concurrent.TimeUnit.NANOSECONDS)) {
+                LOG.warn(
+                        "Service Bus subscription '{}': the processor did not stop receiving within {}; the handler"
+                                + " returns",
+                        subscription.name(),
+                        shutdownTimeout.plusSeconds(10));
+            }
+        } catch (InterruptedException e) {
+            // the client's stop cancels its receiving and may interrupt the handler threads: that is the end of the
+            // wait; the flag is cleared by receive()
+            Thread.currentThread().interrupt();
+        } finally {
+            synchronized (inFlightLock) {
+                parked--;
+            }
+        }
+    }
+
     private void awaitHandlers(long deadline) {
         synchronized (inFlightLock) {
             while (inFlight > 0) {
@@ -322,11 +409,32 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
         }
         try {
             handle(context);
+            if (stopping) {
+                park();
+            }
         } finally {
+            clearInterrupt("returning to the client");
             synchronized (inFlightLock) {
                 inFlight--;
                 inFlightLock.notifyAll();
             }
+        }
+    }
+
+    /**
+     * Clears the interrupt flag of the handler thread, which belongs to the client. An interrupt asks the handler to
+     * end its wait (the retry backoff, the parking); once it has, the flag must not reach the client: its blocking
+     * settlement would throw at once, and its AMQP I/O, signalled through an NIO pipe, closes the pipe on an interrupted
+     * thread ({@code ClosedByInterruptException}), which tears down the whole connection; every message then waits
+     * for the reconnect.
+     */
+    private void clearInterrupt(String where) {
+        if (Thread.interrupted()) {
+            LOG.info(
+                    "Service Bus subscription '{}': the handler thread was interrupted; the interrupt ended its wait"
+                            + " and is cleared before {}",
+                    subscription.name(),
+                    where);
         }
     }
 
@@ -382,50 +490,41 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
         settle(message, "completed", context::complete);
     }
 
-    /**
-     * Waits the retry backoff and abandons the message. The blocking abandon must not run with the interrupt flag set
-     * (the client's blocking call would throw at once and the message would only come back when its lock expires), so
-     * the flag is cleared for it and restored afterwards.
-     */
+    /** Waits the retry backoff and abandons the message. */
     private void abandonAfterBackoff(ServiceBusReceivedMessage message, ServiceBusReceivedMessageContext context) {
-        boolean interrupted = backoff();
-        interrupted |= Thread.interrupted();
-        try {
-            settle(message, "abandoned", context::abandon);
-        } finally {
-            if (interrupted) {
-                Thread.currentThread().interrupt();
-            }
-        }
+        backoff();
+        settle(message, "abandoned", context::abandon);
     }
 
     /**
      * Holds the message of a failed engine call for the retry backoff; the client renews its lock meanwhile, so the
-     * message is not delivered to anyone else. A stop ends the wait at once.
-     *
-     * @return whether the thread was interrupted during the wait (the flag is cleared; the caller restores it)
+     * message is not delivered to anyone else. A stop or an interrupt ends the wait at once; the interrupt is consumed
+     * here (see {@link #clearInterrupt}).
      */
-    private boolean backoff() {
+    private void backoff() {
         if (subscription.retryBackoff().isZero()) {
-            return false;
+            return;
         }
         try {
             if (stopSignal.await(subscription.retryBackoff().toNanos(), java.util.concurrent.TimeUnit.NANOSECONDS)) {
                 LOG.debug("Service Bus subscription '{}': retry backoff ended by stop", subscription.name());
             }
-            return false;
         } catch (InterruptedException e) {
-            // abandon now; the thread's owner asked it to end
-            return true;
+            LOG.info(
+                    "Service Bus subscription '{}': retry backoff ended by an interrupt of the handler thread; the"
+                            + " message is abandoned now",
+                    subscription.name());
         }
     }
 
     /**
      * Settles a message. A settlement that fails (the lock expired, the link broke) is not an engine failure: the
      * message is delivered again, which at-least-once processing allows; it is logged and never thrown, as the
-     * processor would only report it again.
+     * processor would only report it again. It never runs with the interrupt flag set: the client's blocking call would
+     * throw at once and the message would only come back when its lock expires.
      */
     private void settle(ServiceBusReceivedMessage message, String what, Runnable settlement) {
+        clearInterrupt("the settlement");
         try {
             settlement.run();
         } catch (RuntimeException e) {
