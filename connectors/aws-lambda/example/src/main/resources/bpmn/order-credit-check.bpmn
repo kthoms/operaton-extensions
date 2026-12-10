@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_order_credit_check" targetNamespace="http://operaton.org/extensions/connector/aws-lambda/example">
+  <bpmn:error id="Error_credit_rejected" name="Credit rejected" errorCode="CreditRejected"/>
+  <bpmn:process id="order-credit-check" name="Order credit check" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Order received">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="check" name="Check credit">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="functionName">credit-check</operaton:inputParameter>
+            <!-- a raised Python exception is reported as "Unhandled" (LocalStack); bpmnError makes them all BPMN errors,
+                 CreditRejected is routed below, anything else (a bug in the function) is caught by the second boundary -->
+            <operaton:inputParameter name="onFunctionError">bpmnError</operaton:inputParameter>
+            <operaton:inputParameter name="payload">
+              <operaton:map>
+                <operaton:entry key="orderId">${orderId}</operaton:entry>
+                <operaton:entry key="customer">${customer}</operaton:entry>
+                <operaton:entry key="amount">${amount}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="creditDecision">${payload}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>lambda-invoke</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="notify" name="Notify warehouse">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="functionName">notify-warehouse</operaton:inputParameter>
+            <operaton:inputParameter name="invocationType">Event</operaton:inputParameter>
+            <operaton:inputParameter name="payload">
+              <operaton:map>
+                <operaton:entry key="orderId">${orderId}</operaton:entry>
+                <operaton:entry key="customer">${customer}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="warehouseRequestId">${requestId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>lambda-invoke</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="accepted" name="Order accepted">
+      <bpmn:incoming>f3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:boundaryEvent id="creditRejected" name="Credit rejected" attachedToRef="check">
+      <bpmn:outgoing>f4</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_rejected" errorRef="Error_credit_rejected" operaton:errorMessageVariable="rejectionReason"/>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="creditCheckFailed" name="Credit check failed" attachedToRef="check">
+      <bpmn:outgoing>f5</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_failed" operaton:errorCodeVariable="failureCode" operaton:errorMessageVariable="failureReason"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="rejected" name="Order rejected">
+      <bpmn:incoming>f4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="failed" name="Credit check failed">
+      <bpmn:incoming>f5</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="check"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="check" targetRef="notify"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="notify" targetRef="accepted"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="creditRejected" targetRef="rejected"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="creditCheckFailed" targetRef="failed"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-credit-check">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="133" y="145" width="75" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="check_di" bpmnElement="check">
+        <dc:Bounds x="240" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="notify_di" bpmnElement="notify">
+        <dc:Bounds x="400" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="accepted_di" bpmnElement="accepted">
+        <dc:Bounds x="562" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="543" y="145" width="75" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="creditRejected_di" bpmnElement="creditRejected">
+        <dc:Bounds x="250" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="196" y="173" width="50" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="creditCheckFailed_di" bpmnElement="creditCheckFailed">
+        <dc:Bounds x="294" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="338" y="173" width="60" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected_di" bpmnElement="rejected">
+        <dc:Bounds x="250" y="242" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="233" y="285" width="71" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="failed_di" bpmnElement="failed">
+        <dc:Bounds x="362" y="242" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="353" y="285" width="54" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
+        <di:waypoint x="188" y="120"/><di:waypoint x="240" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2">
+        <di:waypoint x="340" y="120"/><di:waypoint x="400" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3">
+        <di:waypoint x="500" y="120"/><di:waypoint x="562" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4">
+        <di:waypoint x="268" y="178"/><di:waypoint x="268" y="242"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5">
+        <di:waypoint x="312" y="178"/><di:waypoint x="312" y="260"/><di:waypoint x="362" y="260"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

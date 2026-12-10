@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="servicebus-send-then-fail" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <serviceTask id="send" name="Send message">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">azure</operaton:inputParameter>
+            <operaton:inputParameter name="queue">${execution.getVariable('queue')}</operaton:inputParameter>
+            <operaton:inputParameter name="topic">${execution.getVariable('topic')}</operaton:inputParameter>
+            <operaton:inputParameter name="message">${payload}</operaton:inputParameter>
+            <operaton:inputParameter name="properties">${execution.getVariable('properties')}</operaton:inputParameter>
+            <operaton:inputParameter name="subject">${execution.getVariable('subject')}</operaton:inputParameter>
+            <operaton:inputParameter name="sessionId">${execution.getVariable('sessionId')}</operaton:inputParameter>
+            <operaton:inputParameter name="messageId">${execution.getVariable('messageId')}</operaton:inputParameter>
+            <operaton:inputParameter name="timeToLive">${execution.getVariable('timeToLive')}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>servicebus-send</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="send" targetRef="fail"/>
+    <serviceTask id="fail" name="Fail" operaton:class="io.github.kthoms.operaton.connector.azureservicebus.FailingDelegate"/>
+    <sequenceFlow id="f3" sourceRef="fail" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

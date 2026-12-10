@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_odata-test" targetNamespace="http://operaton.org/extensions/odata/test">
+  <bpmn:process id="odata-query" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-query"/>
+    <bpmn:serviceTask id="query" name="Find customers">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">query</operaton:inputParameter>
+            <operaton:inputParameter name="entitySet">Customers</operaton:inputParameter>
+            <operaton:inputParameter name="filter">Name eq @name and Since ge @since and Active eq @active</operaton:inputParameter>
+            <operaton:inputParameter name="filterParameters">
+              <operaton:map>
+                <operaton:entry key="name">${customerName}</operaton:entry>
+                <operaton:entry key="since">${since}</operaton:entry>
+                <operaton:entry key="active">${true}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="select">
+              <operaton:list>
+                <operaton:value>Id</operaton:value>
+                <operaton:value>Name</operaton:value>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="found">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="firstName">${count &gt; 0 ? entities[0].Name : null}</operaton:outputParameter>
+            <operaton:outputParameter name="pageCount">${pages}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>odata</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-query"/>
+    <bpmn:sequenceFlow id="q1" sourceRef="start-query" targetRef="query"/>
+    <bpmn:sequenceFlow id="q2" sourceRef="query" targetRef="end-query"/>
+  </bpmn:process>
+
+  <bpmn:process id="odata-create-update-delete" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-cud"/>
+    <bpmn:serviceTask id="create" name="Create order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">create</operaton:inputParameter>
+            <operaton:inputParameter name="entitySet">SalesOrders</operaton:inputParameter>
+            <operaton:inputParameter name="entity">
+              <operaton:map>
+                <operaton:entry key="Customer@odata.bind">Customers('${customerId}')</operaton:entry>
+                <operaton:entry key="Quantity">${quantity}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="orderKey">${entityKey}</operaton:outputParameter>
+            <operaton:outputParameter name="orderEtag">${etag}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>odata</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="update" name="Update order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">update</operaton:inputParameter>
+            <operaton:inputParameter name="entitySet">SalesOrders</operaton:inputParameter>
+            <operaton:inputParameter name="key">${orderKey}</operaton:inputParameter>
+            <operaton:inputParameter name="keyType">int</operaton:inputParameter>
+            <operaton:inputParameter name="ifMatch">${orderEtag}</operaton:inputParameter>
+            <operaton:inputParameter name="entity">
+              <operaton:map>
+                <operaton:entry key="Status">Released</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="updateStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>odata</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="remove" name="Delete order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">delete</operaton:inputParameter>
+            <operaton:inputParameter name="entitySet">SalesOrders</operaton:inputParameter>
+            <operaton:inputParameter name="key">${orderKey}</operaton:inputParameter>
+            <operaton:inputParameter name="keyType">int</operaton:inputParameter>
+            <operaton:outputParameter name="deleteStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>odata</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-cud"/>
+    <bpmn:sequenceFlow id="c1" sourceRef="start-cud" targetRef="create"/>
+    <bpmn:sequenceFlow id="c2" sourceRef="create" targetRef="update"/>
+    <bpmn:sequenceFlow id="c3" sourceRef="update" targetRef="remove"/>
+    <bpmn:sequenceFlow id="c4" sourceRef="remove" targetRef="end-cud"/>
+  </bpmn:process>
+
+  <bpmn:process id="odata-action" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-action"/>
+    <bpmn:serviceTask id="release" name="Release order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">action</operaton:inputParameter>
+            <operaton:inputParameter name="action">Sales.Release</operaton:inputParameter>
+            <operaton:inputParameter name="entitySet">SalesOrders</operaton:inputParameter>
+            <operaton:inputParameter name="key">${orderId}</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">CONFLICT,NOT_FOUND</operaton:inputParameter>
+            <operaton:inputParameter name="parameters">
+              <operaton:map>
+                <operaton:entry key="Reason">credit ok</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="releaseState">${value}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>odata</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="blocked" attachedToRef="release">
+      <bpmn:errorEventDefinition operaton:errorCodeVariable="errorCode" operaton:errorMessageVariable="errorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="end-released"/>
+    <bpmn:endEvent id="end-blocked"/>
+    <bpmn:sequenceFlow id="a1" sourceRef="start-action" targetRef="release"/>
+    <bpmn:sequenceFlow id="a2" sourceRef="release" targetRef="end-released"/>
+    <bpmn:sequenceFlow id="a3" sourceRef="blocked" targetRef="end-blocked"/>
+  </bpmn:process>
+
+  <bpmn:process id="odata-read" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-read"/>
+    <bpmn:serviceTask id="read" name="Read order">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">read</operaton:inputParameter>
+            <operaton:inputParameter name="entitySet">SalesOrders</operaton:inputParameter>
+            <operaton:inputParameter name="key">${orderId}</operaton:inputParameter>
+            <operaton:outputParameter name="orderStatus">${entity.Status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>odata</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-read"/>
+    <bpmn:sequenceFlow id="r1" sourceRef="start-read" targetRef="read"/>
+    <bpmn:sequenceFlow id="r2" sourceRef="read" targetRef="end-read"/>
+  </bpmn:process>
+
+  <bpmn:process id="odata-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-delegate"/>
+    <bpmn:serviceTask id="delegate-query" name="Find customers" operaton:class="io.github.kthoms.operaton.connector.odata.delegate.ODataDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">query</operaton:inputParameter>
+          <operaton:inputParameter name="entitySet">Customers</operaton:inputParameter>
+          <operaton:inputParameter name="count">true</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">customers</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-delegate"/>
+    <bpmn:sequenceFlow id="d1" sourceRef="start-delegate" targetRef="delegate-query"/>
+    <bpmn:sequenceFlow id="d2" sourceRef="delegate-query" targetRef="end-delegate"/>
+  </bpmn:process>
+</bpmn:definitions>

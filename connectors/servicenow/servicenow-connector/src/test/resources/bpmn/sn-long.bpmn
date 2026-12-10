@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sn-long" targetNamespace="http://operaton.org/extensions/servicenow/test">
+  <bpmn:process id="sn-long-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-delegate"/>
+    <bpmn:serviceTask id="query-delegate" name="Query incidents" operaton:class="io.github.kthoms.operaton.connector.servicenow.delegate.ServiceNowDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">query</operaton:inputParameter>
+          <operaton:inputParameter name="table">incident</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">leads</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait-delegate"/>
+    <bpmn:endEvent id="end-delegate"/>
+    <bpmn:sequenceFlow id="d1" sourceRef="start-delegate" targetRef="query-delegate"/>
+    <bpmn:sequenceFlow id="d2" sourceRef="query-delegate" targetRef="wait-delegate"/>
+    <bpmn:sequenceFlow id="d3" sourceRef="wait-delegate" targetRef="end-delegate"/>
+  </bpmn:process>
+  <bpmn:process id="sn-long-delegate-wide" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-wide"/>
+    <bpmn:serviceTask id="query-wide" name="Query incidents" operaton:class="io.github.kthoms.operaton.connector.servicenow.delegate.ServiceNowDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="instance">wide</operaton:inputParameter>
+          <operaton:inputParameter name="operation">query</operaton:inputParameter>
+          <operaton:inputParameter name="table">incident</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">leads</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait-wide"/>
+    <bpmn:endEvent id="end-wide"/>
+    <bpmn:sequenceFlow id="w1" sourceRef="start-wide" targetRef="query-wide"/>
+    <bpmn:sequenceFlow id="w2" sourceRef="query-wide" targetRef="wait-wide"/>
+    <bpmn:sequenceFlow id="w3" sourceRef="wait-wide" targetRef="end-wide"/>
+  </bpmn:process>
+  <bpmn:process id="sn-long-spin" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-spin"/>
+    <bpmn:serviceTask id="query-spin" name="Query incidents">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">query</operaton:inputParameter>
+            <operaton:inputParameter name="table">incident</operaton:inputParameter>
+            <operaton:outputParameter name="leadsJson">${S(recordsJson)}</operaton:outputParameter>
+            <operaton:outputParameter name="leadCount">${recordCount}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>servicenow</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait-spin"/>
+    <bpmn:endEvent id="end-spin"/>
+    <bpmn:sequenceFlow id="s1" sourceRef="start-spin" targetRef="query-spin"/>
+    <bpmn:sequenceFlow id="s2" sourceRef="query-spin" targetRef="wait-spin"/>
+    <bpmn:sequenceFlow id="s3" sourceRef="wait-spin" targetRef="end-spin"/>
+  </bpmn:process>
+  <bpmn:process id="sn-long-plain" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-plain"/>
+    <bpmn:serviceTask id="query-plain" name="Query incidents">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">query</operaton:inputParameter>
+            <operaton:inputParameter name="table">incident</operaton:inputParameter>
+            <operaton:outputParameter name="leadsJson">${recordsJson}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>servicenow</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait-plain"/>
+    <bpmn:endEvent id="end-plain"/>
+    <bpmn:sequenceFlow id="p1" sourceRef="start-plain" targetRef="query-plain"/>
+    <bpmn:sequenceFlow id="p2" sourceRef="query-plain" targetRef="wait-plain"/>
+    <bpmn:sequenceFlow id="p3" sourceRef="wait-plain" targetRef="end-plain"/>
+  </bpmn:process>
+</bpmn:definitions>

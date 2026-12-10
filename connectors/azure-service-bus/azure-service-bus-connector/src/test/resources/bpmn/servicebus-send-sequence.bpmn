@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="servicebus-send-sequence" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <!-- five after-commit sends in one transaction, one per loop -->
+    <serviceTask id="send" name="Send message">
+      <extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">azure</operaton:inputParameter>
+            <operaton:inputParameter name="queue">${queue}</operaton:inputParameter>
+            <operaton:inputParameter name="message">m-${loopCounter}</operaton:inputParameter>
+            <operaton:inputParameter name="sessionId">${execution.getVariable('sessionId')}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>servicebus-send</operaton:connectorId>
+        </operaton:connector>
+      </extensionElements>
+      <multiInstanceLoopCharacteristics isSequential="true">
+        <loopCardinality>${count}</loopCardinality>
+      </multiInstanceLoopCharacteristics>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="send" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

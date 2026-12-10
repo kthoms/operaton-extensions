@@ -35,6 +35,8 @@
     <module>history-archive-s3</module>
     <module>bpmn-lint</module>
     <module>business-calendar</module>
+    <module>process-migration</module>
+    <module>audit-export</module>
     <!-- extensions:end -->
   </modules>
 </project>
