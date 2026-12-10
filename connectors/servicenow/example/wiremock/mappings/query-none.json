@@ -1,0 +1,9 @@
+{
+  "priority": 10,
+  "request": { "method": "GET", "urlPath": "/api/now/table/incident" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json;charset=UTF-8", "X-Total-Count": "0" },
+    "jsonBody": { "result": [] }
+  }
+}
