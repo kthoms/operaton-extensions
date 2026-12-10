@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+  <!-- an engine of its own (the extension reuses a registered engine of the name "default", so the test class asks for a random engine name): a command
+       interceptor that wraps every exception, and Java serialization for the missing-class test -->
+  <bean id="processEngineConfiguration" class="org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration">
+    <property name="jdbcUrl" value="jdbc:h2:mem:operaton-hardening;DB_CLOSE_DELAY=1000" />
+    <property name="databaseSchemaUpdate" value="create-drop" />
+    <property name="jobExecutorActivate" value="false" />
+    <property name="history" value="full" />
+    <property name="javaSerializationFormatEnabled" value="true" />
+    <property name="customPreCommandInterceptorsTxRequiresNew">
+      <list>
+        <bean class="io.github.kthoms.operaton.plugin.processmigration.MigratorHardeningTest$WrappingInterceptor"/>
+      </list>
+    </property>
+  </bean>
+</beans>

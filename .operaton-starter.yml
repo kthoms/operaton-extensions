@@ -66,6 +66,7 @@ extensions:
   - include: plugins/micrometer-metrics/extension.yml
   - include: plugins/mockito-helpers/extension.yml
   - include: plugins/opentelemetry-tracing/extension.yml
+  - include: plugins/process-migration/extension.yml
   - include: plugins/process-test-coverage/extension.yml
   - include: plugins/scenario-testing/extension.yml
   - include: plugins/typed-variables/extension.yml
