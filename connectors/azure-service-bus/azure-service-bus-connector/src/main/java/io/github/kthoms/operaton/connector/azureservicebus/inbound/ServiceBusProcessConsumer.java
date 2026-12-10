@@ -46,14 +46,21 @@ import org.slf4j.LoggerFactory;
  * ran. While a message is handled, the client renews its lock up to {@code maxLockRenewal}.
  *
  * <p><b>Shutdown</b> ({@link #close()}): a retry backoff ends at once and its message is abandoned; the messages in
- * progress finish first (up to the shutdown timeout); a message handed to a handler while stopping is abandoned. The
- * handlers do not return to the client until it has stopped receiving: the client asks for one more message for every
- * handler that returns while it closes and never hands that message to a handler, so it (often the message just
- * abandoned) would only come back when its lock expires.
+ * progress finish first (up to the shutdown timeout). A message handed to a handler while stopping is held unsettled
+ * until the client has closed: its lock is dropped and Service Bus delivers it again when the lock expires. It is never
+ * abandoned, because an idle handler slot would receive it again at once and each pass would count one more delivery
+ * (with {@code concurrency} at or above the entity's {@code MaxDeliveryCount} one stop could dead-letter a healthy
+ * message). So a stop adds at most one delivery to any message: a message received while stopping is not released
+ * before the client stops receiving. The handlers do not return to the client until it has stopped receiving: the
+ * client asks for one more message for every handler that returns while it closes and never hands that message to a
+ * handler. {@link #close()} must not be called on one of the consumer's own handler threads.
  */
 public final class ServiceBusProcessConsumer implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(ServiceBusProcessConsumer.class);
+
+    /** The consumer whose handler runs on the current thread, so that {@link #close()} can refuse to wait for itself. */
+    private static final ThreadLocal<ServiceBusProcessConsumer> HANDLING = new ThreadLocal<>();
 
     /** Default time {@link #close()} waits for the handlers. */
     public static final Duration DEFAULT_SHUTDOWN_TIMEOUT = Duration.ofSeconds(30);
@@ -72,6 +79,9 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
      * that returns while it closes, and the message the broker then hands out (the one just abandoned, often) is never
      * handed to a handler: it stays locked until its lock expires. So the handlers do not return while the client
      * closes ({@link #park()}), {@link #close()} waits for them itself, and the client's wait only has to end at once.
+     * The client logs the expired wait at WARN ({@code MessagePump}: "Drain timeout expired with active handlers still
+     * running."; for sessions {@code SessionsMessagePump$RollingSessionReceiver}: "Session drain timeout expired with
+     * active handlers still running.").
      */
     private static final Duration CLIENT_DRAIN_TIMEOUT = Duration.ofMillis(1);
 
@@ -251,7 +261,13 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
         return current == null ? List.of() : List.of(current);
     }
 
-    /** Stops the processor gracefully, see the class documentation. Idempotent. */
+    /**
+     * Stops the processor gracefully, see the class documentation. Idempotent. An interrupt of the calling thread does
+     * not shorten the waits (they keep their bounds and order); it is restored when this method returns.
+     *
+     * @throws IllegalStateException when called on one of this consumer's handler threads before it was closed: it
+     *     would wait for its own handler until the shutdown timeout. The consumer is left running then.
+     */
     @Override
     public void close() {
         ServiceBusProcessorClient current;
@@ -259,42 +275,74 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
             if (closed) {
                 return;
             }
+            if (HANDLING.get() == this) {
+                throw new IllegalStateException(("Service Bus subscription '%s': close() was called on one of its own"
+                                + " handler threads, where it would wait for itself; close it from another thread")
+                        .formatted(subscription.name()));
+            }
             closed = true;
             stopping = true;
             current = processor;
         }
         stopSignal.countDown();
-        if (current != null) {
-            long deadline = System.nanoTime() + shutdownTimeout.toNanos();
-            try {
-                // the handlers settle their messages (a backoff ends at once) and park; a stuck engine call is waited
-                // for up to the deadline
-                awaitSettled(deadline);
-                // ends the receiving while the handlers are parked, so the client asks for no further message; its own
-                // wait for the handlers ends at once (CLIENT_DRAIN_TIMEOUT). Bounded: a stuck client must not hang
-                runBounded(
-                        "stop",
-                        current::stop,
+        // an interrupt must not skip the waits: parked handlers released while the client still receives, or a close
+        // that returns before its handlers finished, would break the order described above. It is kept for the caller.
+        Interrupts interrupts = new Interrupts(Thread.interrupted());
+        try {
+            if (current != null) {
+                long deadline = System.nanoTime() + shutdownTimeout.toNanos();
+                try {
+                    // the handlers settle or hold their messages (a backoff ends at once) and park; a stuck engine call
+                    // is waited for up to the deadline
+                    awaitSettled(deadline, interrupts);
+                    // ends the receiving while the handlers are parked, so the client asks for no further message; its
+                    // own wait for the handlers ends at once (CLIENT_DRAIN_TIMEOUT). Bounded: a stuck client must not
+                    // hang
+                    runBounded(
+                            "stop",
+                            current::stop,
+                            Math.max(
+                                    deadline,
+                                    System.nanoTime() + Duration.ofSeconds(5).toNanos()),
+                            interrupts);
+                } finally {
+                    receivingEnded.countDown();
+                }
+                awaitHandlers(
                         Math.max(
                                 deadline,
-                                System.nanoTime() + Duration.ofSeconds(5).toNanos()));
-            } finally {
-                receivingEnded.countDown();
+                                System.nanoTime() + Duration.ofSeconds(1).toNanos()),
+                        interrupts);
+                runBounded(
+                        "close",
+                        current::close,
+                        Math.max(
+                                deadline,
+                                System.nanoTime() + Duration.ofSeconds(5).toNanos()),
+                        interrupts);
             }
-            awaitHandlers(
-                    Math.max(deadline, System.nanoTime() + Duration.ofSeconds(1).toNanos()));
-            runBounded(
-                    "close",
-                    current::close,
-                    Math.max(deadline, System.nanoTime() + Duration.ofSeconds(5).toNanos()));
+            if (started) {
+                LOG.info("Service Bus subscription '{}' stopped", subscription.name());
+            }
+        } finally {
+            if (interrupts.seen) {
+                Thread.currentThread().interrupt();
+            }
         }
-        if (started) {
-            LOG.info("Service Bus subscription '{}' stopped", subscription.name());
+    }
+
+    /** Whether the closing thread was interrupted; the waits of {@link #close()} go on regardless. */
+    private static final class Interrupts {
+        boolean seen;
+
+        Interrupts(boolean seen) {
+            this.seen = seen;
         }
     }
 
     /** Runs the action on its own thread and waits for it until the deadline (System.nanoTime based). */
-    private void runBounded(String what, Runnable action, long deadlineNanos) {
+    private void runBounded(String what, Runnable action, long deadlineNanos, Interrupts interrupts) {
+        long startNanos = System.nanoTime();
         Thread thread = new Thread(
                 () -> {
                     try {
@@ -310,23 +358,25 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
                 "operaton-servicebus-" + what + "-" + subscription.name());
         thread.setDaemon(true);
         thread.start();
-        try {
-            thread.join(Math.max(1, (deadlineNanos - System.nanoTime()) / 1_000_000));
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return;
+        long left;
+        while (thread.isAlive() && (left = deadlineNanos - System.nanoTime()) > 0) {
+            try {
+                thread.join(Math.max(1, left / 1_000_000));
+            } catch (InterruptedException e) {
+                interrupts.seen = true;
+            }
         }
         if (thread.isAlive()) {
             LOG.warn(
-                    "Service Bus subscription '{}': the processor did not {} within {}; it goes on in the background",
+                    "Service Bus subscription '{}': the processor did not {} within {} ms; it goes on in the background",
                     subscription.name(),
                     what,
-                    shutdownTimeout);
+                    Duration.ofNanos(deadlineNanos - startNanos).toMillis());
         }
     }
 
-    /** Waits until every handler in progress has settled its message and parked, or the deadline passed. */
-    private void awaitSettled(long deadline) {
+    /** Waits until every handler in progress has settled or held its message and parked, or the deadline passed. */
+    private void awaitSettled(long deadline, Interrupts interrupts) {
         synchronized (inFlightLock) {
             while (inFlight > parked) {
                 long left = deadline - System.nanoTime();
@@ -337,21 +387,17 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
                 try {
                     inFlightLock.wait(Math.max(1, left / 1_000_000));
                 } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    LOG.warn(
-                            "Service Bus subscription '{}': interrupted while waiting for the handlers; stopping now",
-                            subscription.name());
-                    return;
+                    interrupts.seen = true;
                 }
             }
         }
     }
 
     /**
-     * Called on the handler thread after its message was settled while stopping: holds the client's thread until the
-     * client no longer receives. A handler that returned earlier would let the closing client take one more message
-     * (often the one just abandoned) that it never hands to a handler, so it would only come back when its lock
-     * expires.
+     * Called on the handler thread after its message was settled (or held, when it arrived while stopping) while
+     * stopping: holds the client's thread until the client no longer receives. A handler that returned earlier would
+     * let the closing client take one more message (often the one just abandoned) that it never hands to a handler, so
+     * it would only come back when its lock expires.
      */
     private void park() {
         synchronized (inFlightLock) {
@@ -379,14 +425,15 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
         }
     }
 
-    private void awaitHandlers(long deadline) {
+    private void awaitHandlers(long deadline, Interrupts interrupts) {
         synchronized (inFlightLock) {
             while (inFlight > 0) {
                 long left = deadline - System.nanoTime();
                 if (left <= 0) {
                     LOG.warn(
-                            "Service Bus subscription '{}': {} handler(s) did not finish within {}; their messages"
-                                    + " are delivered again",
+                            "Service Bus subscription '{}': {} handler(s) did not finish within the shutdown timeout"
+                                    + " ({}) and the processor's stop; their messages are delivered again when their"
+                                    + " locks expire",
                             subscription.name(),
                             inFlight,
                             shutdownTimeout);
@@ -395,8 +442,7 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
                 try {
                     inFlightLock.wait(Math.max(1, left / 1_000_000));
                 } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    return;
+                    interrupts.seen = true;
                 }
             }
         }
@@ -407,12 +453,19 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
         synchronized (inFlightLock) {
             inFlight++;
         }
+        ServiceBusProcessConsumer outer = HANDLING.get();
+        HANDLING.set(this);
         try {
             handle(context);
             if (stopping) {
                 park();
             }
         } finally {
+            if (outer == null) {
+                HANDLING.remove();
+            } else {
+                HANDLING.set(outer);
+            }
             clearInterrupt("returning to the client");
             synchronized (inFlightLock) {
                 inFlight--;
@@ -430,18 +483,27 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
      */
     private void clearInterrupt(String where) {
         if (Thread.interrupted()) {
-            LOG.info(
-                    "Service Bus subscription '{}': the handler thread was interrupted; the interrupt ended its wait"
-                            + " and is cleared before {}",
-                    subscription.name(),
-                    where);
+            // the client's stop interrupts every parked handler: expected then, so only DEBUG
+            String text = "Service Bus subscription '{}': the handler thread was interrupted; the interrupt ended its"
+                    + " wait and is cleared before {}";
+            if (stopping) {
+                LOG.debug(text, subscription.name(), where);
+            } else {
+                LOG.info(text, subscription.name(), where);
+            }
         }
     }
 
     private void handle(ServiceBusReceivedMessageContext context) {
         ServiceBusReceivedMessage message = context.getMessage();
         if (stopping) {
-            settle(message, "abandoned (stopping)", context::abandon);
+            // held, never abandoned: an idle handler slot would receive an abandoned message again at once, and each
+            // pass counts a delivery. Its lock is dropped when the client closes (see the class documentation)
+            LOG.debug(
+                    "Service Bus subscription '{}': message {} arrived while stopping; it is not handled and comes back"
+                            + " when its lock expires",
+                    subscription.name(),
+                    message.getMessageId());
             return;
         }
         InboundMessage inbound = null;
@@ -510,10 +572,14 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
                 LOG.debug("Service Bus subscription '{}': retry backoff ended by stop", subscription.name());
             }
         } catch (InterruptedException e) {
-            LOG.info(
+            String text =
                     "Service Bus subscription '{}': retry backoff ended by an interrupt of the handler thread; the"
-                            + " message is abandoned now",
-                    subscription.name());
+                            + " message is abandoned now";
+            if (stopping) {
+                LOG.debug(text, subscription.name());
+            } else {
+                LOG.info(text, subscription.name());
+            }
         }
     }
 

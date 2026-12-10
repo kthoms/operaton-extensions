@@ -4,11 +4,13 @@
  */
 package io.github.kthoms.operaton.connector.azureservicebus;
 
+import com.azure.core.amqp.AmqpRetryOptions;
 import com.azure.messaging.servicebus.ServiceBusClientBuilder;
 import com.azure.messaging.servicebus.ServiceBusMessage;
 import com.azure.messaging.servicebus.ServiceBusReceivedMessage;
 import com.azure.messaging.servicebus.ServiceBusReceiverClient;
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
+import com.azure.messaging.servicebus.ServiceBusSessionReceiverClient;
 import com.azure.messaging.servicebus.models.ServiceBusReceiveMode;
 import com.azure.messaging.servicebus.models.SubQueue;
 import java.time.Duration;
@@ -28,7 +30,8 @@ import org.testcontainers.utility.DockerImageName;
  * use and removed by Ryuk when the JVM ends), with helpers to send and receive independent of the code under test.
  *
  * <p>The emulator has no management API: every queue, topic and subscription a test uses is declared here and exists
- * from the start. Each test uses its own entities so that tests do not see each other's messages.
+ * from the start. Each test uses its own entities so that tests do not see each other's messages, except where a test
+ * leaves its entity empty (asserted) and a later one reuses it: the emulator accepts at most 50 queues and topics.
  */
 public final class EmulatorSupport {
 
@@ -73,14 +76,17 @@ public final class EmulatorSupport {
             "send-late-batch",
             "in-sneaky",
             "in-interrupt",
-            "in-stop-parallel");
+            "in-stop-parallel",
+            "in-stop-concurrency",
+            "in-stop-interrupted",
+            "in-stop-stuck");
 
     /** Queues that require sessions. */
     public static final List<String> SESSION_QUEUES =
-            List.of("send-session", "in-session", "send-session-order", "in-session-order");
+            List.of("send-session", "in-session", "send-session-order", "in-session-order", "in-session-stop");
 
     /** Topics; each has the subscription {@code <topic>-sub}. */
-    public static final List<String> TOPICS = List.of("send-topic", "in-topic", "in-topic-correlate");
+    public static final List<String> TOPICS = List.of("send-topic", "in-topic");
 
     // The SQL Server JDBC driver logs every attempt of the Testcontainers start-up check at WARNING while the database
     // starts; a strong reference keeps the level set.
@@ -248,6 +254,34 @@ public final class EmulatorSupport {
                         .buildClient(),
                 count,
                 timeout);
+    }
+
+    /**
+     * Accepts the next session of a session queue that is not locked by another receiver, waiting up to the timeout,
+     * and receives (and completes) up to {@code count} of its messages within the same timeout.
+     *
+     * @return the messages that arrived, empty when no session became available
+     */
+    public static List<ServiceBusReceivedMessage> receiveFromSessionQueue(String queue, int count, Duration timeout) {
+        long deadline = System.nanoTime() + timeout.toNanos();
+        try (ServiceBusSessionReceiverClient sessions = builder()
+                .retryOptions(new AmqpRetryOptions().setMaxRetries(0).setTryTimeout(timeout))
+                .sessionReceiver()
+                .queueName(queue)
+                .receiveMode(ServiceBusReceiveMode.PEEK_LOCK)
+                .disableAutoComplete()
+                .buildClient()) {
+            ServiceBusReceiverClient receiver;
+            try {
+                receiver = sessions.acceptNextSession();
+            } catch (com.azure.messaging.servicebus.ServiceBusException e) {
+                if (e.getReason() == com.azure.messaging.servicebus.ServiceBusFailureReason.SERVICE_TIMEOUT) {
+                    return List.of();
+                }
+                throw e;
+            }
+            return drain(receiver, count, Duration.ofNanos(Math.max(1, deadline - System.nanoTime())));
+        }
     }
 
     private static List<ServiceBusReceivedMessage> drain(
