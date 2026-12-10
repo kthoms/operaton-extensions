@@ -50,6 +50,7 @@
     <module>salesforce</module>
     <module>sms</module>
     <module>ssh</module>
+    <module>azure-service-bus</module>
     <!-- extensions:end -->
   </modules>
 </project>

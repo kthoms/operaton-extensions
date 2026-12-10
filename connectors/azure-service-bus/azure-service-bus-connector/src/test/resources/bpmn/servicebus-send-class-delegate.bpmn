@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="servicebus-send-class-delegate" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <serviceTask id="send" name="Send message" operaton:class="io.github.kthoms.operaton.connector.azureservicebus.delegate.ServiceBusSendDelegate">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="connection">azure</operaton:inputParameter>
+          <operaton:inputParameter name="queue">${execution.getVariable('queue')}</operaton:inputParameter>
+          <operaton:inputParameter name="message">${payload}</operaton:inputParameter>
+          <operaton:inputParameter name="deliveryMode">${execution.getVariable('deliveryMode')}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="send" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

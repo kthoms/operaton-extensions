@@ -1,0 +1,9 @@
+## 2026-12-10 — feature/connector-azure-service-bus — Azure Service Bus connector
+- Mode: isolated (forced: 7 extensions reviewed in parallel; the peer-messaging probe has not been run) — Verdict: APPROVE-CONVERGENCE — Reviewers completed: 5/5 (+ second pass by connector-engineer, then a second fix round)
+- CRITICAL: 0 | WARNING: 14 | SUGGESTION: 24 | NOTE: 29 — Fixed: 21 | Deferred: 0 | Dismissed: 1
+- Per reviewer: fidelity: PASS (settlement after the engine call; #125, #126, #127 tested); connector-engineer+license-reviewer: 4 RC (fixed); security-reviewer+release-engineer: 1 RC + 4 SUGGEST (fixed); test-engineer+docs-writer: 2 RC (fixed by its tests); zero-context: 6 RC (fixed); pass 2: 1 RC (timeout vs order, docs made exact by decision) + 7 SUGGEST (6 fixed, 1 defensive change whose test does not discriminate)
+- Per source (actionable/total): fidelity 0/0; second-opinion-intent NOT_RUN (not configured); external tools NOT_RUN (none configured); second-opinion-gate NOT_RUN (not configured)
+- Fixed: session order broken by concurrency > 1; no backoff before redelivery (MaxDeliveryCount burned in seconds); after-commit sends of one command unordered; in-flight sends lost on shutdown; an Error in the engine call killed the consumer (found by the fix pass); EULA acceptance not disclosed; emulator flag (TLS off) accepted in any connection string; unbounded business key and correlation values; separately pinned Azure SDK versions; sneakily thrown checked exceptions not abandoned.
+- Dismissed: floating emulator database image tags (a pinned tag on both architectures could not be verified here).
+- Sibling noted: connectors/aws-sqs-sns README states idempotency the way this README did before the fix (wording only).
+- Top patterns: ordering guarantees stated wider than the code keeps, shutdown losing in-flight work.

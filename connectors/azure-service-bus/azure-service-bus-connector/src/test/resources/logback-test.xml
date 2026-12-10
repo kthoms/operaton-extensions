@@ -1,0 +1,10 @@
+<configuration>
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder><pattern>%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern></encoder>
+  </appender>
+  <logger name="org.operaton" level="WARN"/>
+  <logger name="io.github.kthoms.operaton" level="WARN"/>
+  <!-- the Azure SDK logs its normal link life cycle at WARN -->
+  <logger name="com.azure" level="ERROR"/>
+  <root level="INFO"><appender-ref ref="STDOUT"/></root>
+</configuration>
