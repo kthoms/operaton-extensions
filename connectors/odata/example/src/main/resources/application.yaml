@@ -1,0 +1,26 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      odata:
+        default-service: erp
+        services:
+          erp:
+            # WireMock from compose.yaml plays the ERP's OData v4 service and its OAuth token endpoint; use
+            # your service root, token endpoint and client in a real setup (secrets from the environment)
+            service-root: ${ERP_SERVICE_ROOT:http://localhost:8089/odata/v4/sales}
+            authentication: oauth2-client-credentials
+            token-url: ${ERP_TOKEN_URL:http://localhost:8089/oauth/token}
+            client-id: ${ERP_CLIENT_ID:demo-client}
+            client-secret: ${ERP_CLIENT_SECRET:demo-secret}
+            scope: ${ERP_SCOPE:sales}

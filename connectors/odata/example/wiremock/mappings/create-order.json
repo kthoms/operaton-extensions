@@ -1,0 +1,9 @@
+{
+  "priority": 10,
+  "request": { "method": "POST", "url": "/odata/v4/sales/SalesOrders" },
+  "response": {
+    "status": 201,
+    "headers": { "Content-Type": "application/json;odata.metadata=minimal", "ETag": "W/\"order-5001-v1\"" },
+    "jsonBody": { "@odata.context": "$metadata#SalesOrders/$entity", "@odata.id": "SalesOrders(5001)", "Id": 5001, "Status": "New" }
+  }
+}

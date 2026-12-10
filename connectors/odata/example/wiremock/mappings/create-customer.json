@@ -1,0 +1,7 @@
+{
+  "request": { "method": "POST", "url": "/odata/v4/sales/Customers" },
+  "response": {
+    "status": 204,
+    "headers": { "OData-EntityId": "http://localhost:8089/odata/v4/sales/Customers('C-9')" }
+  }
+}
