@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
+
+  <!-- The LocalStack endpoint and credentials come from TestConnections, which reads the system properties set in AbstractLambdaEngineTest -->
+  <bean id="processEngineConfiguration" class="org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration">
+    <property name="jdbcUrl" value="jdbc:h2:mem:operaton;DB_CLOSE_DELAY=1000" />
+    <property name="databaseSchemaUpdate" value="true" />
+    <property name="jobExecutorActivate" value="false" />
+    <property name="history" value="full" />
+    <property name="processEnginePlugins">
+      <list>
+        <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
+        <bean class="io.github.kthoms.operaton.connector.awslambda.AwsLambdaConnectorPlugin">
+          <property name="defaultConnection" value="main"/>
+          <property name="connections">
+            <map>
+              <entry key="main">
+                <bean class="io.github.kthoms.operaton.connector.awslambda.TestConnections" factory-method="main"/>
+              </entry>
+              <entry key="small">
+                <bean class="io.github.kthoms.operaton.connector.awslambda.TestConnections" factory-method="small"/>
+              </entry>
+              <entry key="stub">
+                <bean class="io.github.kthoms.operaton.connector.awslambda.TestConnections" factory-method="stub"/>
+              </entry>
+            </map>
+          </property>
+        </bean>
+      </list>
+    </property>
+  </bean>
+</beans>
