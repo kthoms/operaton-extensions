@@ -98,6 +98,33 @@ public final class LongText {
         return value;
     }
 
+    /**
+     * Refuses, before the call, an operation that may change another system when the engine has no JSON
+     * serializer: its answer may need one to be stored, and a failure after the call would make every job
+     * retry repeat the change.
+     *
+     * @param operation what is refused, for the message
+     */
+    public static void requireStorable(ProcessEngineConfigurationImpl configuration, String operation) {
+        ObjectValue probe = Variables.objectValue("probe")
+                .serializationDataFormat(Variables.SerializationDataFormats.JSON)
+                .create();
+        String refusal = "Refused " + operation + " before the model or any tool was called: the length of the"
+                + " answer is unknown before the call, and a failure to store it afterwards would make every retry"
+                + " run the tools again, so this operation needs the Spin JSON serializer in the engine. Add"
+                + " operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson.";
+        if (configuration == null) {
+            throw new AiLlmException(refusal + " (no process engine configuration is active)");
+        }
+        try {
+            if (configuration.getVariableSerializers().findSerializerForValue(probe) == null) {
+                throw new AiLlmException(refusal);
+            }
+        } catch (ProcessEngineException e) {
+            throw new AiLlmException(refusal, e);
+        }
+    }
+
     private static void requireSerializer(
             ObjectValue value, ProcessEngineConfigurationImpl configuration, String what) {
         if (configuration == null) {

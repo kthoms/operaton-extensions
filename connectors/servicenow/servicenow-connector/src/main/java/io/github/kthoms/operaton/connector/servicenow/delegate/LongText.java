@@ -78,6 +78,33 @@ final class LongText {
         return value;
     }
 
+    /**
+     * Refuses, before the call, an operation that changes the remote system when the engine has no JSON
+     * serializer: the result may need one to be stored, and a failure after the change would make every
+     * job retry repeat it.
+     *
+     * @param reason why the result may not fit a string variable, for the message
+     */
+    static void requireStorable(ProcessEngineConfigurationImpl configuration, String operation, String reason) {
+        ObjectValue probe = Variables.objectValue("probe")
+                .serializationDataFormat(Variables.SerializationDataFormats.JSON)
+                .create();
+        String refusal = "Refused the ServiceNow operation '" + operation + "' before the call: " + reason
+                + ", and a failure to store the result after ServiceNow changed something would make every retry"
+                + " repeat the change, so this operation needs the Spin JSON serializer in the engine. Add"
+                + " operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson.";
+        if (configuration == null) {
+            throw new ServiceNowException(refusal + " (no process engine configuration is active)");
+        }
+        try {
+            if (configuration.getVariableSerializers().findSerializerForValue(probe) == null) {
+                throw new ServiceNowException(refusal);
+            }
+        } catch (ProcessEngineException e) {
+            throw new ServiceNowException(refusal, e);
+        }
+    }
+
     private static void requireSerializer(
             ObjectValue value, ProcessEngineConfigurationImpl configuration, String what) {
         if (configuration == null) {
