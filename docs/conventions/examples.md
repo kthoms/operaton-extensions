@@ -3,7 +3,8 @@
 Every extension has `example/`: a runnable, near-real-world Spring Boot application that uses the
 extension the way a user would. It follows the style of the
 [Operaton examples](https://github.com/operaton/operaton-examples) (self-contained Spring Boot
-application, `compose.yaml`, Testcontainers integration tests, Maven Wrapper). It is never released
+application, `compose.yaml`, Testcontainers integration tests), run with the repository's Maven
+Wrapper (`../../../mvnw` from `example/`; the example has no wrapper of its own). It is never released
 ([module-structure.md](module-structure.md#what-is-released)).
 
 ## Scope
@@ -19,7 +20,6 @@ application, `compose.yaml`, Testcontainers integration tests, Maven Wrapper). I
 ```
 example/
   pom.xml
-  mvnw, mvnw.cmd, .mvn/wrapper/       Maven Wrapper (committed)
   compose.yaml                        external systems the scenario needs
   README.md
   src/main/java/...                   <Name>Application and the scenario's code
@@ -41,7 +41,7 @@ The Java package is `io.github.kthoms.operaton.<kind>.<name without dashes>.exam
 - **`compose.yaml`**: exactly the services the scenario needs (PostgreSQL plus the extension's
   external systems), each with a `healthcheck`, dependents using `depends_on: condition:
   service_healthy`, fixed documented ports, throwaway credentials stated in the README.
-  `docker compose up -d` then `./mvnw spring-boot:run` works without further configuration.
+  `docker compose up -d` then `../../../mvnw spring-boot:run` works without further configuration.
   Examples assume they run one at a time.
 - **Integration tests** (`*IT`, Failsafe) run the process **end to end**: deploy, start, drive
   through wait states, assert the end event, variable values and the effect on the external system.
@@ -55,10 +55,10 @@ The Java package is `io.github.kthoms.operaton.<kind>.<name without dashes>.exam
 ## README
 
 Sections, in this order: title with one-sentence scenario; what it shows; process model (PNG
-rendered from the BPMN, no Mermaid); prerequisites (JDK 21, Docker); run it (`chmod +x mvnw`,
-`docker compose up -d --wait`, `./mvnw spring-boot:run`, Cockpit URL and credentials); walkthrough
+rendered from the BPMN, no Mermaid); prerequisites (JDK 21, Docker); run it (`chmod +x ../../../mvnw`,
+`docker compose up -d --wait`, `../../../mvnw spring-boot:run`, Cockpit URL and credentials); walkthrough
 (happy and error path); how it works (links from model elements to code); run the tests
-(`./mvnw verify`).
+(`../../../mvnw verify`).
 
 ### Process model PNG
 
