@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**20 plugins · 34 connectors · 5 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**21 plugins · 36 connectors · 5 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -72,11 +72,13 @@ yet shows its status, "Incubating".
 | [MongoDB connector](connectors/mongodb/README.md) | Run find, insert, update, delete, aggregate and count operations against MongoDB from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [MQTT connector](connectors/mqtt/README.md) | Publishes MQTT messages (3.1.1 and 5, QoS 0, 1 and 2) from processes after the engine transaction committed, and starts processes or correlates messages from subscribed topics, acknowledging a message only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [NATS connector](connectors/nats/README.md) | Publishes to NATS subjects and JetStream streams after the engine transaction committed (JetStream publish with acknowledgement), requests and awaits replies, and starts processes or correlates messages from JetStream durable consumers, acknowledging only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [OData connector](connectors/odata/README.md) | Reads, creates, updates and deletes entities and calls actions and functions of OData v4 services (SAP S/4HANA, Dynamics 365, SharePoint lists) from BPMN service tasks, with filter values bound as literals and server-driven paging. | 2.0, 2.1, 2.2 | Incubating |
 | [OpenSearch connector](connectors/opensearch/README.md) | Index, get, update, delete, search and bulk-index documents in OpenSearch from BPMN service tasks, with query results mapped to process variables. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [PDF connector](connectors/pdf/README.md) | Generate PDF documents from templates and process variables, extract text from PDFs and merge PDFs in service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Redis connector](connectors/redis/README.md) | Use Redis from Operaton processes: key/value, hash, list, pub/sub, stream and distributed lock operations in service tasks, and start processes or correlate messages from Redis Streams. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [S3 Connector](connectors/s3/README.md) | Store, fetch, list, copy, delete and presign objects on S3-compatible storage from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Salesforce connector](connectors/salesforce/README.md) | Creates, updates, upserts, reads, queries and deletes Salesforce records from BPMN service tasks, authenticating with OAuth 2.0 client credentials or the JWT bearer flow. | 2.0, 2.1, 2.2 | Incubating |
+| [ServiceNow connector](connectors/servicenow/README.md) | Creates, reads, updates, deletes and queries ServiceNow records (incidents, requests, change requests) through the Table API from BPMN processes, with basic authentication or OAuth 2.0. | 2.0, 2.1, 2.2 | Incubating |
 | [SFTP Connector](connectors/sftp/README.md) | Transfer, list, move and delete files on SFTP servers from BPMN processes and start processes from files that arrive on a server. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [SMS connector](connectors/sms/README.md) | Sends SMS from BPMN through Twilio, Vonage or a generic HTTP gateway after the engine transaction commits and correlates delivery-status callbacks back into the process. | 2.0, 2.1, 2.2 | Incubating |
 | [SSH Connector](connectors/ssh/README.md) | Run commands on remote hosts over SSH from BPMN processes, with verified host keys, timeouts, and the exit code, stdout and stderr as process variables. | 2.0, 2.1, 2.2 | Incubating |
@@ -106,6 +108,7 @@ yet shows its status, "Incubating".
 | [Micrometer Metrics Plugin](plugins/micrometer-metrics/README.md) | Exposes Operaton engine metrics, job backlog, incidents and process instance counters through Micrometer. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Mockito Helpers](plugins/mockito-helpers/README.md) | Registers Mockito mocks of delegates, listeners, call activities and fluent query results in the Operaton test expression resolver, so BPMN process tests run without the real services. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [OpenTelemetry Tracing](plugins/opentelemetry-tracing/README.md) | Creates OpenTelemetry spans for process instances, activities, jobs and external tasks and propagates the trace context through the process instance. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Process Migration Plugin](plugins/process-migration/README.md) | Plans, validates and runs process instance migrations between process definition versions, with variable conversion and a dry-run report. | 2.0, 2.1, 2.2 | Incubating |
 | [Process Test Coverage](plugins/process-test-coverage/README.md) | Measures which BPMN flow nodes and sequence flows your process tests execute, asserts a minimum coverage and writes an HTML and JSON report. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Scenario Testing](plugins/scenario-testing/README.md) | Runs a process from start to end against scenarios that define how each wait state behaves, then asserts the path taken, including deferred actions and time jumps. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Typed Variables](plugins/typed-variables/README.md) | Declares process variable names and types once and gives delegates, listeners, external task workers and tests type-safe access to them. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |

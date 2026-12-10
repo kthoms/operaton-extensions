@@ -1,0 +1,20 @@
+id: process-migration
+kind: plugin
+title: "Process Migration Plugin"
+shortDescription: "Plans, validates and runs process instance migrations between process definition versions, with variable conversion and a dry-run report."
+icon: "🧩"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+requires: "Operaton 2.0, 2.1, 2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.process-migration", artifactId: process-migration-plugin }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/plugins/process-migration/README.md"

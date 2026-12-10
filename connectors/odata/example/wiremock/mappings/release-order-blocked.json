@@ -1,0 +1,8 @@
+{
+  "request": { "method": "POST", "url": "/odata/v4/sales/SalesOrders(5002)/Sales.Release" },
+  "response": {
+    "status": 409,
+    "headers": { "Content-Type": "application/json;odata.metadata=minimal" },
+    "jsonBody": { "error": { "code": "Sales.CreditBlocked", "message": "The customer is blocked for new orders." } }
+  }
+}
