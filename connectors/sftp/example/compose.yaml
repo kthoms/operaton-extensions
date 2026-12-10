@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: operaton
       POSTGRES_PASSWORD: operaton
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U operaton"]
       interval: 5s
@@ -18,7 +18,7 @@ services:
     image: atmoz/sftp:alpine
     command: partner:partner:::inbox,archive,rejected,reports
     ports:
-      - "2222:22"
+      - "127.0.0.1:2222:22"
     volumes:
       - ./sftp/ssh_host_ed25519_key:/etc/ssh/ssh_host_ed25519_key:ro
     healthcheck:

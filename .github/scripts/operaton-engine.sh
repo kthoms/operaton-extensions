@@ -16,7 +16,7 @@ case "${1:-}:$#" in
     VERSION="$2"
     [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "'$VERSION' is not an Operaton version"
     docker rm -f "$CONTAINER" >/dev/null 2>&1 || true
-    docker run -d --name "$CONTAINER" -p 8080:8080 "operaton/operaton:$VERSION" >/dev/null
+    docker run -d --name "$CONTAINER" -p 127.0.0.1:8080:8080 "operaton/operaton:$VERSION" >/dev/null
     URL="http://localhost:8080/engine-rest"
     for _ in $(seq 1 60); do
       if curl -fsS "$URL/engine" >/dev/null 2>&1; then

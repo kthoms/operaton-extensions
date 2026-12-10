@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: operaton
       POSTGRES_PASSWORD: operaton
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U operaton"]
       interval: 5s
@@ -21,7 +21,7 @@ services:
       LDAP_SKIP_DEFAULT_TREE: "yes"
       LDAP_PORT_NUMBER: "1389"
     ports:
-      - "1389:1389"
+      - "127.0.0.1:1389:1389"
     volumes:
       - ./ldif:/ldifs:ro
     healthcheck:
