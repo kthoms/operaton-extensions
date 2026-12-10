@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**20 plugins · 36 connectors · 5 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**20 plugins · 37 connectors · 5 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -81,6 +81,7 @@ yet shows its status, "Incubating".
 | [ServiceNow connector](connectors/servicenow/README.md) | Creates, reads, updates, deletes and queries ServiceNow records (incidents, requests, change requests) through the Table API from BPMN processes, with basic authentication or OAuth 2.0. | 2.0, 2.1, 2.2 | Incubating |
 | [SFTP Connector](connectors/sftp/README.md) | Transfer, list, move and delete files on SFTP servers from BPMN processes and start processes from files that arrive on a server. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [SMS connector](connectors/sms/README.md) | Sends SMS from BPMN through Twilio, Vonage or a generic HTTP gateway after the engine transaction commits and correlates delivery-status callbacks back into the process. | 2.0, 2.1, 2.2 | Incubating |
+| [Spreadsheet connector](connectors/spreadsheet/README.md) | Read CSV and XLSX files into lists of maps and write them back in service tasks, with typed columns, header mapping and limits against hostile files. | 2.0, 2.1, 2.2 | Incubating |
 | [SSH Connector](connectors/ssh/README.md) | Run commands on remote hosts over SSH from BPMN processes, with verified host keys, timeouts, and the exit code, stdout and stderr as process variables. | 2.0, 2.1, 2.2 | Incubating |
 | [Twilio connector](connectors/twilio/README.md) | Sends SMS, MMS and WhatsApp messages, runs Verify one-time-code checks and fetches message status through the Twilio REST API from BPMN service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Vector Store connector](connectors/vector-store/README.md) | Ingests documents into a vector store and retrieves the most similar chunks from BPMN service tasks - chunking, embedding, similarity search with metadata filter and delete by document - on pgvector or in memory, built on LangChain4j. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
