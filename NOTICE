@@ -32,7 +32,7 @@ see docs/conventions/licensing-and-attribution.md.
 - cibseven/cibseven connect/ai-agent
   https://github.com/cibseven/cibseven/tree/main/connect/ai-agent
   Apache-2.0, Copyright CIB software GmbH and/or licensed to CIB software GmbH; upstream root NOTICE at v3.0.0 (carried, Apache-2.0 section 4(d)): "Camunda" / "Copyright 2013-2025 Camunda Services GmbH"; the upstream LICENSE has no copyright line
-  Used in: connectors/ai-llm (AgentLoop, LongText), connectors/google-workspace (LongText), connectors/msgraph (LongText), connectors/salesforce (LongText)
+  Used in: connectors/ai-llm (AgentLoop, LongText), connectors/google-workspace (LongText), connectors/msgraph (LongText), connectors/salesforce (LongText), connectors/odata (LongText)
 
 - camunda-community-hub/camunda-external-task-client-python3
   https://github.com/camunda-community-hub/camunda-external-task-client-python3
