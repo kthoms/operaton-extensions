@@ -24,7 +24,7 @@ The connector is registered through the Operaton Connect SPI (`META-INF/services
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.odata</groupId>
   <artifactId>odata-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -40,7 +40,7 @@ Configure at least one service (see Configuration); the application refuses to s
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.odata</groupId>
   <artifactId>odata-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -58,7 +58,7 @@ configuration.getProcessEnginePlugins().add(odata);
 // ... after the engine is closed: odata.close();
 ```
 
-**Shared engine / distribution**: put `odata-connector-VERSION.jar` into the engine's `lib/`. The plugin's `services` are objects, which the engine's `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `ODataPlugin` that builds its services in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
+**Shared engine / distribution**: put `odata-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `services` are objects, which the engine's `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `ODataPlugin` that builds its services in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
 
 **Service side**: create a technical user or an application registration for the process engine with exactly the permissions the process needs (read or write on the entity sets, execute on the actions). Put the password, token or client secret in the environment, never in the model or the repository.
 
