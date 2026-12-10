@@ -1,0 +1,9 @@
+## 2026-12-10 — feature/connector-odata — OData v4 connector
+- Mode: isolated (forced: 7 extensions reviewed in parallel; the peer-messaging probe has not been run) — Verdict: APPROVE-CONVERGENCE — Reviewers completed: 5/5 (+ second pass by zero-context, then a second fix round)
+- CRITICAL: 0 | WARNING: 12 | SUGGESTION: 24 | NOTE: 37 — Fixed: 16 | Deferred: 0 | Dismissed: 3
+- Per reviewer: fidelity: PASS, 1 LOW (example mappings not loaded by the IT); connector-engineer+license-reviewer: 2 RC (fixed); security-reviewer+release-engineer: 0 RC, 2 SUGGEST (fixed); test-engineer+docs-writer: 0 RC, 13 tests added; zero-context: 6 RC (4 fixed, 2 dismissed); pass 2: 2 RC + 3 SUGGEST (fixed)
+- Per source (actionable/total): fidelity 1/1; second-opinion-intent NOT_RUN (not configured); external tools NOT_RUN (none configured); second-opinion-gate NOT_RUN (not configured)
+- Fixed: update/delete retried after 5xx (with If-Match a repeat answers 412; delete without If-Match reports alreadyDeleted); quote-unaware entity key parsing; unpaired surrogates in JSON; method-override headers configurable; vendor claims without a real system (README "Tested against"); example tasks without async continuation; delegate failing after its side effect when the result cannot be stored (checked before the call); HttpClient never closed; token answers without expires_in; truncated false positive.
+- Dismissed: example IT not loading the compose mapping files (none of 11 sibling examples does); catalog "Incubating" without version (generator output); PNG absent from the review diff (binaries excluded).
+- Out-of-scope sibling found: the Salesforce delegate (and copies of its LongText pattern) stores the result after the remote call — fixed in its own PR.
+- Top patterns: non-idempotent retries, query-language injection through bound values, side effects before a fallible local step.

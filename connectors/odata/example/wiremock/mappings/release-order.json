@@ -1,0 +1,8 @@
+{
+  "request": { "method": "POST", "url": "/odata/v4/sales/SalesOrders(5001)/Sales.Release" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json;odata.metadata=minimal" },
+    "jsonBody": { "@odata.context": "$metadata#Edm.String", "value": "RELEASED" }
+  }
+}

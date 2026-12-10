@@ -1,0 +1,13 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "url": "/odata/v4/sales/SalesOrders",
+    "bodyPatterns": [{ "matchesJsonPath": "$[?(@.CustomerId == 'C-2')]" }]
+  },
+  "response": {
+    "status": 201,
+    "headers": { "Content-Type": "application/json;odata.metadata=minimal", "ETag": "W/\"order-5002-v1\"" },
+    "jsonBody": { "@odata.context": "$metadata#SalesOrders/$entity", "@odata.id": "SalesOrders(5002)", "Id": 5002, "Status": "New" }
+  }
+}

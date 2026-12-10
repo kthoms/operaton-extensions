@@ -37,6 +37,7 @@ extensions:
   - include: connectors/mqtt/extension.yml
   - include: connectors/msgraph/extension.yml
   - include: connectors/nats/extension.yml
+  - include: connectors/odata/extension.yml
   - include: connectors/opensearch/extension.yml
   - include: connectors/pdf/extension.yml
   - include: connectors/pulsar/extension.yml
@@ -66,6 +67,7 @@ extensions:
   - include: plugins/micrometer-metrics/extension.yml
   - include: plugins/mockito-helpers/extension.yml
   - include: plugins/opentelemetry-tracing/extension.yml
+  - include: plugins/process-migration/extension.yml
   - include: plugins/process-test-coverage/extension.yml
   - include: plugins/scenario-testing/extension.yml
   - include: plugins/typed-variables/extension.yml

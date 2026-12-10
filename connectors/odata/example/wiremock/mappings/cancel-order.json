@@ -1,0 +1,4 @@
+{
+  "request": { "method": "DELETE", "urlPathPattern": "/odata/v4/sales/SalesOrders\\(500[0-9]\\)" },
+  "response": { "status": 204 }
+}
