@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_incident_to_servicenow" targetNamespace="http://operaton.org/extensions/connector/servicenow/example">
+  <bpmn:process id="incident-to-servicenow" name="Incident to ServiceNow" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Incident reported">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="findIncident" name="Find open incident">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">query</operaton:inputParameter>
+            <operaton:inputParameter name="table">incident</operaton:inputParameter>
+            <operaton:inputParameter name="query">active=true</operaton:inputParameter>
+            <operaton:inputParameter name="filter">
+              <operaton:map>
+                <operaton:entry key="correlation_id">${incidentId}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="fields">sys_id,number</operaton:inputParameter>
+            <operaton:inputParameter name="maxRecords">1</operaton:inputParameter>
+            <operaton:outputParameter name="existingCount">${recordCount}</operaton:outputParameter>
+            <operaton:outputParameter name="existingSysId">${recordCount &gt; 0 ? records[0].sys_id : null}</operaton:outputParameter>
+            <operaton:outputParameter name="existingNumber">${recordCount &gt; 0 ? records[0].number : null}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>servicenow</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="incidentExists" name="Incident exists?" default="f3">
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="createIncident" name="Create incident">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">create</operaton:inputParameter>
+            <operaton:inputParameter name="table">incident</operaton:inputParameter>
+            <operaton:inputParameter name="record">
+              <operaton:map>
+                <operaton:entry key="short_description">[${severity}] ${title}</operaton:entry>
+                <operaton:entry key="description">${description}</operaton:entry>
+                <operaton:entry key="urgency">${urgency}</operaton:entry>
+                <operaton:entry key="correlation_id">${incidentId}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">BAD_REQUEST,FORBIDDEN</operaton:inputParameter>
+            <operaton:outputParameter name="incidentSysId">${sysId}</operaton:outputParameter>
+            <operaton:outputParameter name="incidentNumber">${number}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>servicenow</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="incidentRejected" name="ServiceNow rejected the incident" attachedToRef="createIncident">
+      <bpmn:outgoing>e1</bpmn:outgoing>
+      <bpmn:errorEventDefinition operaton:errorCodeVariable="createErrorCode" operaton:errorMessageVariable="createErrorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="assignOnCall" name="Assign to on-call engineer" operaton:delegateExpression="${servicenowDelegate}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">update</operaton:inputParameter>
+          <operaton:inputParameter name="table">incident</operaton:inputParameter>
+          <operaton:inputParameter name="sysId">${incidentSysId}</operaton:inputParameter>
+          <operaton:inputParameter name="record">
+            <operaton:map>
+              <operaton:entry key="assigned_to">${onCallUser}</operaton:entry>
+            </operaton:map>
+          </operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">assign</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="resolve" name="Resolve incident" operaton:candidateGroups="engineers">
+      <bpmn:documentation>Resolve incident ${incidentId}: ${title}. ServiceNow: ${incidentNumber}.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="resolution" label="Resolution" type="string"/>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f6</bpmn:incoming>
+      <bpmn:outgoing>f7</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="closeIncident" name="Close incident">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">update</operaton:inputParameter>
+            <operaton:inputParameter name="table">incident</operaton:inputParameter>
+            <operaton:inputParameter name="sysId">${incidentSysId}</operaton:inputParameter>
+            <operaton:inputParameter name="record">
+              <operaton:map>
+                <operaton:entry key="state">6</operaton:entry>
+                <operaton:entry key="close_code">Solved (Permanently)</operaton:entry>
+                <operaton:entry key="close_notes">${resolution}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="incidentState">${record.state}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>servicenow</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f7</bpmn:incoming>
+      <bpmn:outgoing>f8</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="incidentClosed" name="Incident closed">
+      <bpmn:incoming>f8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="noteOnExisting" name="Add work note to existing incident">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">update</operaton:inputParameter>
+            <operaton:inputParameter name="table">incident</operaton:inputParameter>
+            <operaton:inputParameter name="sysId">${existingSysId}</operaton:inputParameter>
+            <operaton:inputParameter name="record">
+              <operaton:map>
+                <operaton:entry key="work_notes">Reported again: ${title}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="noteStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>servicenow</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:outgoing>f9</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="linkedToExisting" name="Linked to existing incident">
+      <bpmn:incoming>f9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="incidentNotCreated" name="Incident not created">
+      <bpmn:incoming>e1</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="findIncident"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="findIncident" targetRef="incidentExists"/>
+    <bpmn:sequenceFlow id="f3" name="no" sourceRef="incidentExists" targetRef="createIncident"/>
+    <bpmn:sequenceFlow id="f4" name="yes" sourceRef="incidentExists" targetRef="noteOnExisting">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${existingCount &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f5" sourceRef="createIncident" targetRef="assignOnCall"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="assignOnCall" targetRef="resolve"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="resolve" targetRef="closeIncident"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="closeIncident" targetRef="incidentClosed"/>
+    <bpmn:sequenceFlow id="f9" sourceRef="noteOnExisting" targetRef="linkedToExisting"/>
+    <bpmn:sequenceFlow id="e1" sourceRef="incidentRejected" targetRef="incidentNotCreated"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="incident-to-servicenow">
+      <bpmndi:BPMNShape id="S_start" bpmnElement="start"><dc:Bounds x="152" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="128" y="185" width="84" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_findIncident" bpmnElement="findIncident"><dc:Bounds x="240" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_incidentExists" bpmnElement="incidentExists" isMarkerVisible="true"><dc:Bounds x="395" y="135" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="387" y="111" width="66" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_createIncident" bpmnElement="createIncident"><dc:Bounds x="500" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_incidentRejected" bpmnElement="incidentRejected"><dc:Bounds x="532" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="448" y="206" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_assignOnCall" bpmnElement="assignOnCall"><dc:Bounds x="650" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_resolve" bpmnElement="resolve"><dc:Bounds x="800" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_closeIncident" bpmnElement="closeIncident"><dc:Bounds x="950" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_incidentClosed" bpmnElement="incidentClosed"><dc:Bounds x="1102" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1081" y="185" width="78" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_noteOnExisting" bpmnElement="noteOnExisting"><dc:Bounds x="370" y="260" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_linkedToExisting" bpmnElement="linkedToExisting"><dc:Bounds x="522" y="282" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="500" y="325" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_incidentNotCreated" bpmnElement="incidentNotCreated"><dc:Bounds x="632" y="282" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="610" y="325" width="80" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_f1" bpmnElement="f1"><di:waypoint x="188" y="160"/><di:waypoint x="240" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f2" bpmnElement="f2"><di:waypoint x="340" y="160"/><di:waypoint x="395" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f3" bpmnElement="f3"><di:waypoint x="445" y="160"/><di:waypoint x="500" y="160"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="465" y="142" width="14" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f4" bpmnElement="f4"><di:waypoint x="420" y="185"/><di:waypoint x="420" y="260"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="426" y="215" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f5" bpmnElement="f5"><di:waypoint x="600" y="160"/><di:waypoint x="650" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f6" bpmnElement="f6"><di:waypoint x="750" y="160"/><di:waypoint x="800" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f7" bpmnElement="f7"><di:waypoint x="900" y="160"/><di:waypoint x="950" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f8" bpmnElement="f8"><di:waypoint x="1050" y="160"/><di:waypoint x="1102" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f9" bpmnElement="f9"><di:waypoint x="470" y="300"/><di:waypoint x="522" y="300"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_e1" bpmnElement="e1"><di:waypoint x="550" y="218"/><di:waypoint x="550" y="240"/><di:waypoint x="650" y="240"/><di:waypoint x="650" y="282"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

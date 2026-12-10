@@ -43,6 +43,7 @@ extensions:
   - include: connectors/redis/extension.yml
   - include: connectors/s3/extension.yml
   - include: connectors/salesforce/extension.yml
+  - include: connectors/servicenow/extension.yml
   - include: connectors/sftp/extension.yml
   - include: connectors/sms/extension.yml
   - include: connectors/ssh/extension.yml
