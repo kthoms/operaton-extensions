@@ -95,7 +95,7 @@ yet shows its status, "Incubating".
 <!-- catalog:plugins:begin -->
 | Extension | What it does | Operaton | Status |
 |---|---|---|---|
-| [Audit Export Plugin](plugins/audit-export/README.md) | Exports the user operation log, authorization changes included, to a SIEM as syslog RFC 5424, CEF or JSON over HTTP; at least once with a dedupe key, acknowledged end to end only over HTTP. | 2.0, 2.1, 2.2 | Incubating |
+| [Audit Export Plugin](plugins/audit-export/README.md) | Exports the user operation log, authorization changes included, to a SIEM as syslog RFC 5424, CEF or JSON over HTTP; at least once with a dedupe key, acknowledged end to end only over HTTP. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [BPMN Lint Plugin](plugins/bpmn-lint/README.md) | Validates BPMN models at deployment time against configurable lint rules and rejects or warns with a precise report, also usable standalone. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Business Calendar Plugin](plugins/business-calendar/README.md) | Makes ISO 8601 durations of Operaton timers and task due dates count working time, with holidays, split shifts and time zones. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Correlation Inbox](plugins/correlation-inbox/README.md) | Persistent correlation inbox for Operaton: messages that arrive before the process waits for them are stored in the engine database and delivered by the job executor with retry, backoff, expiry and idempotency. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
