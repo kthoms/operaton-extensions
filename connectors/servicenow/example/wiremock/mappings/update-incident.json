@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "PATCH",
+    "urlPathPattern": "/api/now/table/incident/[0-9a-f]{32}",
+    "queryParameters": { "sysparm_exclude_reference_link": { "equalTo": "true" } }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json;charset=UTF-8" },
+    "jsonBody": {
+      "result": {
+        "sys_id": "46d44a23a9fe19810012d100cca80666",
+        "number": "INC0010043",
+        "state": "6",
+        "close_code": "Solved (Permanently)",
+        "sys_updated_on": "2026-12-10 09:30:00"
+      }
+    }
+  }
+}
