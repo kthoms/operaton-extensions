@@ -51,6 +51,8 @@
     <module>sms</module>
     <module>ssh</module>
     <module>servicenow</module>
+    <module>odata</module>
+    <module>spreadsheet</module>
     <module>aws-lambda</module>
     <!-- extensions:end -->
   </modules>

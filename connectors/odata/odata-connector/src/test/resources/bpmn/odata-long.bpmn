@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_odata-long" targetNamespace="http://operaton.org/extensions/odata/test">
+  <bpmn:process id="odata-long-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-dl"/>
+    <bpmn:serviceTask id="query-dl" name="Find customers" operaton:class="io.github.kthoms.operaton.connector.odata.delegate.ODataDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">query</operaton:inputParameter>
+          <operaton:inputParameter name="entitySet">Customers</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">customers</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait-dl"/>
+    <bpmn:endEvent id="end-dl"/>
+    <bpmn:sequenceFlow id="dl1" sourceRef="start-dl" targetRef="query-dl"/>
+    <bpmn:sequenceFlow id="dl2" sourceRef="query-dl" targetRef="wait-dl"/>
+    <bpmn:sequenceFlow id="dl3" sourceRef="wait-dl" targetRef="end-dl"/>
+  </bpmn:process>
+  <bpmn:process id="odata-long-delegate-wide" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-dw"/>
+    <bpmn:serviceTask id="query-dw" name="Find customers" operaton:class="io.github.kthoms.operaton.connector.odata.delegate.ODataDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="service">wide</operaton:inputParameter>
+          <operaton:inputParameter name="operation">query</operaton:inputParameter>
+          <operaton:inputParameter name="entitySet">Customers</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">customers</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait-dw"/>
+    <bpmn:endEvent id="end-dw"/>
+    <bpmn:sequenceFlow id="dw1" sourceRef="start-dw" targetRef="query-dw"/>
+    <bpmn:sequenceFlow id="dw2" sourceRef="query-dw" targetRef="wait-dw"/>
+    <bpmn:sequenceFlow id="dw3" sourceRef="wait-dw" targetRef="end-dw"/>
+  </bpmn:process>
+  <bpmn:process id="odata-long-spin" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-sp"/>
+    <bpmn:serviceTask id="query-sp" name="Find customers">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">query</operaton:inputParameter>
+            <operaton:inputParameter name="entitySet">Customers</operaton:inputParameter>
+            <operaton:outputParameter name="customersJson">${S(entitiesJson)}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>odata</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait-sp"/>
+    <bpmn:endEvent id="end-sp"/>
+    <bpmn:sequenceFlow id="sp1" sourceRef="start-sp" targetRef="query-sp"/>
+    <bpmn:sequenceFlow id="sp2" sourceRef="query-sp" targetRef="wait-sp"/>
+    <bpmn:sequenceFlow id="sp3" sourceRef="wait-sp" targetRef="end-sp"/>
+  </bpmn:process>
+  <bpmn:process id="odata-long-plain" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-pl"/>
+    <bpmn:serviceTask id="query-pl" name="Find customers">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">query</operaton:inputParameter>
+            <operaton:inputParameter name="entitySet">Customers</operaton:inputParameter>
+            <operaton:outputParameter name="customersJson">${entitiesJson}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>odata</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait-pl"/>
+    <bpmn:endEvent id="end-pl"/>
+    <bpmn:sequenceFlow id="pl1" sourceRef="start-pl" targetRef="query-pl"/>
+    <bpmn:sequenceFlow id="pl2" sourceRef="query-pl" targetRef="wait-pl"/>
+    <bpmn:sequenceFlow id="pl3" sourceRef="wait-pl" targetRef="end-pl"/>
+  </bpmn:process>
+</bpmn:definitions>

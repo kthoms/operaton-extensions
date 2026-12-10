@@ -1,0 +1,21 @@
+Operaton Process migration plugin
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+Third-party code
+================
+
+- camunda-community-hub/camunda-7-migration
+  https://github.com/camunda-community-hub/camunda-7-migration
+  Apache-2.0 (no copyright line in the upstream LICENSE at ff21fbc4591b60189ebd7649f940bef5f1f3414c, no copyright
+  headers in the upstream sources, no upstream NOTICE)
+  Ported (adapted to org.operaton and reworked) into process-migration-plugin, package
+  io.github.kthoms.operaton.plugin.processmigration:
+  Migrator, ProcessDefinitionFinder, plan/MigrationPlan, plan/ProcessDefinitionSpec, plan/DeploymentSpec,
+  plan/step/Step, plan/step/StepExecutionContext, plan/step/model/ModelStep, plan/step/model/MigrationPlanFactory,
+  plan/step/variable/Conversion, plan/step/variable/VariableStep, plan/step/variable/VariableDeleteStep,
+  plan/step/variable/strategy/{ReadStrategy, WriteStrategy, DeleteStrategy, AbstractReadWriteStrategy,
+  ReadProcessVariable, ReadTaskVariable, ReadConstantValue, WriteProcessVariable, WriteTaskVariable}.
+  Not ported: the upstream tests and the examples module; the dry-run report (MigrationReport, InstanceReport),
+  the exceptions and the plan validation are written for this repository.
