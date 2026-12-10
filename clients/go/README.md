@@ -167,7 +167,7 @@ Run everything inside `clients/go`. CI uses `actions/setup-go` natively and the 
 ```bash
 go vet ./... && test -z "$(gofmt -l .)"      # lint
 go test -race ./...                          # unit tests (httptest fake engine, no Docker)
-docker run -d --rm -p 8080:8080 operaton/operaton:2.2.2
+docker run -d --rm -p 127.0.0.1:8080:8080 operaton/operaton:2.2.2
 OPERATON_URL=http://localhost:8080/engine-rest go test -tags=integration ./...   # needs a running engine
 ```
 

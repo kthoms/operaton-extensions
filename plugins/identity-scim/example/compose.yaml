@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: operaton
       POSTGRES_PASSWORD: operaton
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U operaton"]
       interval: 5s
@@ -15,7 +15,7 @@ services:
   scim:
     image: wiremock/wiremock:3.13.1   # stands in for Entra ID, Okta or Keycloak: users alice, bob, carol, demo
     ports:
-      - "8089:8080"
+      - "127.0.0.1:8089:8080"
     volumes:
       - ./compose/wiremock:/home/wiremock:ro
     healthcheck:
