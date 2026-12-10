@@ -1,0 +1,8 @@
+sku,name,price,in_stock,launched,updated
+A-1,"Widget, large",9.99,true,2026-01-15,2026-01-15T08:30:00
+A-2,"Gadget ""Pro""",19.50,false,2026-02-01,2026-02-01T17:45:10
+
+A-3,Gizmo,,true,,
+,,,,,
+A-4,"Multi
+line",1200,false,2025-12-31,2025-12-31T23:59:59

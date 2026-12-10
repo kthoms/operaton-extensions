@@ -18,6 +18,7 @@ extensions:
   - include: connectors/a2a/extension.yml
   - include: connectors/ai-llm/extension.yml
   - include: connectors/amqp/extension.yml
+  - include: connectors/aws-lambda/extension.yml
   - include: connectors/aws-sqs-sns/extension.yml
   - include: connectors/azure-blob/extension.yml
   - include: connectors/camel/extension.yml
@@ -47,6 +48,7 @@ extensions:
   - include: connectors/servicenow/extension.yml
   - include: connectors/sftp/extension.yml
   - include: connectors/sms/extension.yml
+  - include: connectors/spreadsheet/extension.yml
   - include: connectors/ssh/extension.yml
   - include: connectors/twilio/extension.yml
   - include: connectors/vector-store/extension.yml
