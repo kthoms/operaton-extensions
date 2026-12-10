@@ -1,0 +1,9 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: camunda-community-hub/camunda-7-migration
+path: camunda-bpm-migration
+license: Apache-2.0
+track: commits
+ported: ff21fbc4591b60189ebd7649f940bef5f1f3414c
+reviewed: ff21fbc4591b60189ebd7649f940bef5f1f3414c
+archived: false

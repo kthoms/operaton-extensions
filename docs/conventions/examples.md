@@ -40,7 +40,9 @@ The Java package is `io.github.kthoms.operaton.<kind>.<name without dashes>.exam
   complete, never a stub.
 - **`compose.yaml`**: exactly the services the scenario needs (PostgreSQL plus the extension's
   external systems), each with a `healthcheck`, dependents using `depends_on: condition:
-  service_healthy`, fixed documented ports, throwaway credentials stated in the README.
+  service_healthy`, fixed documented ports published on the loopback interface only (`"127.0.0.1:5432:5432"`: the
+  credentials are throwaway and public; the same holds for every `docker run -p` in docs and scripts), throwaway
+  credentials stated in the README.
   `docker compose up -d` then `../../../mvnw spring-boot:run` works without further configuration.
   Examples assume they run one at a time.
 - **Integration tests** (`*IT`, Failsafe) run the process **end to end**: deploy, start, drive

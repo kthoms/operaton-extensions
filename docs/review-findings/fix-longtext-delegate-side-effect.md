@@ -1,0 +1,7 @@
+## 2026-12-10 — fix/longtext-delegate-side-effect — check storability before the remote write
+- Mode: isolated (forced: run beside seven extension reviews; the peer-messaging probe has not been run) — Verdict: APPROVE-CONVERGENCE for the fixed sites; class NOT closed (3 sites wait for a user decision) — Reviewers completed: 4/4
+- CRITICAL: 0 | WARNING: 8 | SUGGESTION: 12 | NOTE: 6 — Fixed: 8 | Deferred: 0 (3 sites held for a decision, listed in the PR) | Dismissed: 0
+- Per reviewer: fidelity: NOT CLOSED (salesforce, google-workspace, msgraph reachable with a small string-variable-limit or long caller-supplied names); connector-engineer+docs-writer: 2 RC (fixed: trimmed operation bypassed the guard; misleading message); test-engineer+security-reviewer: 2 RC (fixed: class-level table test over every operation; meaningless instance-count assertion removed); zero-context: 3 RC (fixed or answered)
+- Per source (actionable/total): fidelity 5/5; second-opinion-intent NOT_RUN (not configured); external tools NOT_RUN (none configured); second-opinion-gate NOT_RUN (not configured)
+- Class: 5 LongText copies, 5 caller sites; fixed here: servicenow (create, update, delete under a small limit), ai-llm (agent with tools and resultVariable); held: salesforce, google-workspace, msgraph. 1st fix of this shape (below the guard threshold of 7; no mechanical guard).
+- Top patterns: a fallible local step after a non-idempotent remote call.

@@ -1,0 +1,4 @@
+{
+  "request": { "method": "POST", "urlPath": "/siem/events" },
+  "response": { "status": 200 }
+}

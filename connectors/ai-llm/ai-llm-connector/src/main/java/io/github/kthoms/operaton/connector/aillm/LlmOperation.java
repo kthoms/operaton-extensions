@@ -143,6 +143,11 @@ public enum LlmOperation {
                                 : LongText.jsonValue(result.value(), service.stringVariableLimit(), configuration);
             }
             case AGENT -> {
+                if (resultVariable != null && !names(inputs, TOOLS).isEmpty()) {
+                    // a tool may change something in another system: find out that the engine cannot store a
+                    // long answer now, not after the tools ran, because the job retry would call them again
+                    LongText.requireStorable(configuration, "the agent with tools and a resultVariable");
+                }
                 LlmAgentResult result = service.agent(
                         request,
                         names(inputs, TOOLS),

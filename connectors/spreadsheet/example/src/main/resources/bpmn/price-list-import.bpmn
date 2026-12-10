@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_price_list_import" targetNamespace="http://operaton.org/extensions/spreadsheet-example">
+  <bpmn:process id="price-list-import" name="Price list import" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="priceListReceived" name="Price list received">
+      <bpmn:outgoing>flowToRead</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="flowToRead" sourceRef="priceListReceived" targetRef="readPriceList"/>
+    <bpmn:serviceTask id="readPriceList" name="Read price list">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">READ</operaton:inputParameter>
+            <operaton:inputParameter name="documentVariable">priceList</operaton:inputParameter>
+            <operaton:inputParameter name="sheet">Prices</operaton:inputParameter>
+            <operaton:inputParameter name="headerMapping">
+              <operaton:map>
+                <operaton:entry key="Item no.">sku</operaton:entry>
+                <operaton:entry key="Description">description</operaton:entry>
+                <operaton:entry key="Unit price">price</operaton:entry>
+                <operaton:entry key="Valid from">validFrom</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="columnTypes">
+              <operaton:map>
+                <operaton:entry key="Unit price">DECIMAL</operaton:entry>
+                <operaton:entry key="Valid from">DATE</operaton:entry>
+                <operaton:entry key="Item no.">STRING</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="prices">${rows}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>spreadsheet</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToRead</bpmn:incoming>
+      <bpmn:outgoing>flowToValidate</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToValidate" sourceRef="readPriceList" targetRef="validatePrices"/>
+    <bpmn:serviceTask id="validatePrices" name="Validate prices" operaton:delegateExpression="${priceListValidator}">
+      <bpmn:incoming>flowToValidate</bpmn:incoming>
+      <bpmn:outgoing>flowToWriteCsv</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToWriteCsv" sourceRef="validatePrices" targetRef="writeAcceptedPrices"/>
+    <bpmn:serviceTask id="writeAcceptedPrices" name="Write accepted prices" operaton:delegateExpression="${spreadsheet}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">WRITE</operaton:inputParameter>
+          <operaton:inputParameter name="rows">${accepted}</operaton:inputParameter>
+          <operaton:inputParameter name="columns">sku, price, validFrom</operaton:inputParameter>
+          <operaton:inputParameter name="fileName">accepted-prices.csv</operaton:inputParameter>
+          <operaton:inputParameter name="delimiter">;</operaton:inputParameter>
+          <operaton:inputParameter name="resultVariable">acceptedPrices</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToWriteCsv</bpmn:incoming>
+      <bpmn:outgoing>flowToGateway</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToGateway" sourceRef="writeAcceptedPrices" targetRef="anyRejected"/>
+    <bpmn:exclusiveGateway id="anyRejected" name="Rows rejected?" default="flowNoneRejected">
+      <bpmn:incoming>flowToGateway</bpmn:incoming>
+      <bpmn:outgoing>flowSomeRejected</bpmn:outgoing>
+      <bpmn:outgoing>flowNoneRejected</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="flowSomeRejected" name="yes" sourceRef="anyRejected" targetRef="writeRejectionReport">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${rejectedCount &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flowNoneRejected" name="no" sourceRef="anyRejected" targetRef="importFinished"/>
+    <bpmn:serviceTask id="writeRejectionReport" name="Write rejection report">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">WRITE</operaton:inputParameter>
+            <operaton:inputParameter name="rows">${rejected}</operaton:inputParameter>
+            <operaton:inputParameter name="fileName">rejected-prices.xlsx</operaton:inputParameter>
+            <operaton:inputParameter name="sheet">Rejected</operaton:inputParameter>
+            <operaton:inputParameter name="headerMapping">
+              <operaton:map>
+                <operaton:entry key="sku">Item no.</operaton:entry>
+                <operaton:entry key="description">Description</operaton:entry>
+                <operaton:entry key="price">Unit price</operaton:entry>
+                <operaton:entry key="validFrom">Valid from</operaton:entry>
+                <operaton:entry key="reason">Reason</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="resultVariable">rejectionReport</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>spreadsheet</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowSomeRejected</bpmn:incoming>
+      <bpmn:outgoing>flowToReview</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToReview" sourceRef="writeRejectionReport" targetRef="reviewRejectedRows"/>
+    <bpmn:userTask id="reviewRejectedRows" name="Review rejected rows" operaton:candidateGroups="purchasing">
+      <bpmn:incoming>flowToReview</bpmn:incoming>
+      <bpmn:outgoing>flowToEnd</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="flowToEnd" sourceRef="reviewRejectedRows" targetRef="importFinished"/>
+    <bpmn:endEvent id="importFinished" name="Import finished">
+      <bpmn:incoming>flowNoneRejected</bpmn:incoming>
+      <bpmn:incoming>flowToEnd</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_price_list_import">
+    <bpmndi:BPMNPlane id="Plane_price_list_import" bpmnElement="price-list-import">
+      <bpmndi:BPMNShape id="Shape_priceListReceived" bpmnElement="priceListReceived">
+        <dc:Bounds x="152" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="136" y="185" width="68" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_readPriceList" bpmnElement="readPriceList">
+        <dc:Bounds x="240" y="120" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_validatePrices" bpmnElement="validatePrices">
+        <dc:Bounds x="390" y="120" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_writeAcceptedPrices" bpmnElement="writeAcceptedPrices">
+        <dc:Bounds x="540" y="120" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_anyRejected" bpmnElement="anyRejected" isMarkerVisible="true">
+        <dc:Bounds x="695" y="135" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="681" y="105" width="78" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_writeRejectionReport" bpmnElement="writeRejectionReport">
+        <dc:Bounds x="800" y="120" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_reviewRejectedRows" bpmnElement="reviewRejectedRows">
+        <dc:Bounds x="950" y="120" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_importFinished" bpmnElement="importFinished">
+        <dc:Bounds x="1102" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1146" y="152" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_flowToRead" bpmnElement="flowToRead">
+        <di:waypoint x="188" y="160"/><di:waypoint x="240" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToValidate" bpmnElement="flowToValidate">
+        <di:waypoint x="340" y="160"/><di:waypoint x="390" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToWriteCsv" bpmnElement="flowToWriteCsv">
+        <di:waypoint x="490" y="160"/><di:waypoint x="540" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToGateway" bpmnElement="flowToGateway">
+        <di:waypoint x="640" y="160"/><di:waypoint x="695" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowSomeRejected" bpmnElement="flowSomeRejected">
+        <di:waypoint x="745" y="160"/><di:waypoint x="800" y="160"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="764" y="142" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowNoneRejected" bpmnElement="flowNoneRejected">
+        <di:waypoint x="720" y="185"/><di:waypoint x="720" y="270"/><di:waypoint x="1120" y="270"/><di:waypoint x="1120" y="178"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="727" y="213" width="14" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToReview" bpmnElement="flowToReview">
+        <di:waypoint x="900" y="160"/><di:waypoint x="950" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToEnd" bpmnElement="flowToEnd">
+        <di:waypoint x="1050" y="160"/><di:waypoint x="1102" y="160"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
