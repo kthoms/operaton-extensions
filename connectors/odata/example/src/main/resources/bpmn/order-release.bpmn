@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  id="Definitions_order_release" targetNamespace="http://operaton.org/extensions/connector/odata/example">
+  <bpmn:process id="order-release" name="Order release" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="orderReceived" name="Order received">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="findCustomer" name="Find customer">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">query</operaton:inputParameter>
+            <operaton:inputParameter name="entitySet">Customers</operaton:inputParameter>
+            <operaton:inputParameter name="filter">Name eq @name</operaton:inputParameter>
+            <operaton:inputParameter name="filterParameters">
+              <operaton:map>
+                <operaton:entry key="name">${customerName}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="select">
+              <operaton:list>
+                <operaton:value>Id</operaton:value>
+                <operaton:value>Name</operaton:value>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="maxResults">2</operaton:inputParameter>
+            <operaton:outputParameter name="customerCount">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="customerId">${count > 0 ? entities[0].Id : null}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>odata</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="customerKnown" name="Customer known?" default="f3">
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="createCustomer" name="Create customer" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R2/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">create</operaton:inputParameter>
+            <operaton:inputParameter name="entitySet">Customers</operaton:inputParameter>
+            <operaton:inputParameter name="entity">
+              <operaton:map>
+                <operaton:entry key="Name">${customerName}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="customerId">${entityKey}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>odata</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="createOrder" name="Create sales order" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R2/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">create</operaton:inputParameter>
+            <operaton:inputParameter name="entitySet">SalesOrders</operaton:inputParameter>
+            <operaton:inputParameter name="entity">
+              <operaton:map>
+                <operaton:entry key="CustomerId">${customerId}</operaton:entry>
+                <operaton:entry key="Product">${product}</operaton:entry>
+                <operaton:entry key="Quantity">${quantity}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="orderKey">${entityKey}</operaton:outputParameter>
+            <operaton:outputParameter name="orderEtag">${etag}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>odata</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="releaseOrder" name="Release order" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R2/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">action</operaton:inputParameter>
+            <operaton:inputParameter name="action">Sales.Release</operaton:inputParameter>
+            <operaton:inputParameter name="entitySet">SalesOrders</operaton:inputParameter>
+            <operaton:inputParameter name="key">${orderKey}</operaton:inputParameter>
+            <operaton:inputParameter name="keyType">int</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">CONFLICT</operaton:inputParameter>
+            <operaton:outputParameter name="orderState">${value}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>odata</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f6</bpmn:incoming>
+      <bpmn:outgoing>f7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="releaseBlocked" name="Release refused" attachedToRef="releaseOrder">
+      <bpmn:outgoing>f8</bpmn:outgoing>
+      <bpmn:errorEventDefinition operaton:errorCodeVariable="releaseErrorCode" operaton:errorMessageVariable="releaseErrorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="orderReleased" name="Order released">
+      <bpmn:incoming>f7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="cancelOrder" name="Cancel order" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R2/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">delete</operaton:inputParameter>
+            <operaton:inputParameter name="entitySet">SalesOrders</operaton:inputParameter>
+            <operaton:inputParameter name="key">${orderKey}</operaton:inputParameter>
+            <operaton:inputParameter name="keyType">int</operaton:inputParameter>
+            <operaton:inputParameter name="ifMatch">${orderEtag}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>odata</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f8</bpmn:incoming>
+      <bpmn:outgoing>f9</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="orderCancelled" name="Order cancelled">
+      <bpmn:incoming>f9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="orderReceived" targetRef="findCustomer"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="findCustomer" targetRef="customerKnown"/>
+    <bpmn:sequenceFlow id="f3" name="no" sourceRef="customerKnown" targetRef="createCustomer"/>
+    <bpmn:sequenceFlow id="f4" name="yes" sourceRef="customerKnown" targetRef="createOrder">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${customerCount > 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f5" sourceRef="createCustomer" targetRef="createOrder"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="createOrder" targetRef="releaseOrder"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="releaseOrder" targetRef="orderReleased"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="releaseBlocked" targetRef="cancelOrder"/>
+    <bpmn:sequenceFlow id="f9" sourceRef="cancelOrder" targetRef="orderCancelled"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="order-release">
+      <bpmndi:BPMNShape id="S_orderReceived" bpmnElement="orderReceived"><dc:Bounds x="152" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="185" width="80" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_findCustomer" bpmnElement="findCustomer"><dc:Bounds x="240" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_customerKnown" bpmnElement="customerKnown" isMarkerVisible="true"><dc:Bounds x="395" y="135" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="380" y="105" width="80" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_createCustomer" bpmnElement="createCustomer"><dc:Bounds x="370" y="260" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_createOrder" bpmnElement="createOrder"><dc:Bounds x="520" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_releaseOrder" bpmnElement="releaseOrder"><dc:Bounds x="670" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_releaseBlocked" bpmnElement="releaseBlocked"><dc:Bounds x="702" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="745" y="226" width="80" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_orderReleased" bpmnElement="orderReleased"><dc:Bounds x="832" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="810" y="185" width="80" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_cancelOrder" bpmnElement="cancelOrder"><dc:Bounds x="670" y="260" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="S_orderCancelled" bpmnElement="orderCancelled"><dc:Bounds x="832" y="282" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="810" y="325" width="80" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="E_f1" bpmnElement="f1"><di:waypoint x="188" y="160"/><di:waypoint x="240" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f2" bpmnElement="f2"><di:waypoint x="340" y="160"/><di:waypoint x="395" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f3" bpmnElement="f3"><di:waypoint x="420" y="185"/><di:waypoint x="420" y="260"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="428" y="215" width="14" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f4" bpmnElement="f4"><di:waypoint x="445" y="160"/><di:waypoint x="520" y="160"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="472" y="142" width="20" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f5" bpmnElement="f5"><di:waypoint x="470" y="300"/><di:waypoint x="570" y="300"/><di:waypoint x="570" y="200"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f6" bpmnElement="f6"><di:waypoint x="620" y="160"/><di:waypoint x="670" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f7" bpmnElement="f7"><di:waypoint x="770" y="160"/><di:waypoint x="832" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f8" bpmnElement="f8"><di:waypoint x="720" y="218"/><di:waypoint x="720" y="260"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="E_f9" bpmnElement="f9"><di:waypoint x="770" y="300"/><di:waypoint x="832" y="300"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

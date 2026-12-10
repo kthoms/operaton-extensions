@@ -51,6 +51,7 @@
     <module>sms</module>
     <module>ssh</module>
     <module>servicenow</module>
+    <module>odata</module>
     <!-- extensions:end -->
   </modules>
 </project>

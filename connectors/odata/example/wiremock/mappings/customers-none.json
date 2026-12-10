@@ -1,0 +1,9 @@
+{
+  "priority": 10,
+  "request": { "method": "GET", "urlPath": "/odata/v4/sales/Customers" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json;odata.metadata=minimal" },
+    "jsonBody": { "@odata.context": "$metadata#Customers", "value": [] }
+  }
+}
