@@ -17,7 +17,7 @@
  * Ported from https://github.com/cibseven/cibseven/blob/main/connect/ai-agent/src/main/java/org/cibseven/connect/ai/agent/impl/AgentResponseImpl.java (Apache-2.0)
  * Changes: Operaton packages, the check for a JSON serializer, the variable name in the message,
  * API reduced to variableValue; remedy text changed; a configurable limit (string-variable-limit,
- * default 2000).
+ * default 2000), requireStorable (a write is refused before the call).
  * Copied from connectors/ai-llm (internal/LongText.java), the extensions being
  * self-contained.
  */
@@ -101,6 +101,41 @@ public final class LongText {
                     cause);
         }
         return converted;
+    }
+
+    /**
+     * Refuses a call, before it is made, whose result may not fit a string variable when the engine cannot store
+     * a JSON object value: a write that Microsoft Graph applied cannot be undone, so a failure to store its result
+     * would make every retry of the job repeat the write.
+     *
+     * @param action the action id, for example {@code msgraph-mail-send}
+     * @param reason what makes the result too long, naming the length and the string-variable-limit
+     * @param resultLength the longest text the result may hold; the remedy of raising the limit is named only when
+     *     it is at most {@value #MAX_STRING_VARIABLE_LIMIT}
+     * @throws GraphException when the engine has no JSON serializer (or no configuration is active)
+     */
+    public static void requireStorable(
+            ProcessEngineConfigurationImpl configuration, String action, String reason, int resultLength) {
+        ObjectValue probe = objectValue("probe");
+        String refusal = "Refused the Microsoft Graph action '" + action + "' before the call: " + reason
+                + ", and a failure to store the result after Microsoft Graph changed something would make every retry"
+                + " repeat the change, so this action needs the Spin JSON serializer in the engine. Add"
+                + " operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson"
+                + (resultLength <= MAX_STRING_VARIABLE_LIMIT
+                        ? ", or raise the string-variable-limit to at least " + resultLength + " (at most "
+                                + MAX_STRING_VARIABLE_LIMIT + ")"
+                        : "")
+                + ".";
+        if (configuration == null) {
+            throw new GraphException(refusal + " (no process engine configuration is active)");
+        }
+        try {
+            if (configuration.getVariableSerializers().findSerializerForValue(probe) == null) {
+                throw new GraphException(refusal);
+            }
+        } catch (ProcessEngineException e) {
+            throw new GraphException(refusal, e);
+        }
     }
 
     private static ObjectValue objectValue(String text) {
