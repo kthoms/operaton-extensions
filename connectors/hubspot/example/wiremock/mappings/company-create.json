@@ -1,0 +1,14 @@
+{
+  "request": { "method": "POST", "url": "/crm/v3/objects/companies" },
+  "response": {
+    "status": 201,
+    "headers": { "Content-Type": "application/json;charset=utf-8" },
+    "jsonBody": {
+      "id": "202",
+      "properties": { "domain": "analytical-engines.example", "name": "Analytical Engines Ltd", "hs_object_id": "202" },
+      "createdAt": "2026-01-15T10:00:01.000Z",
+      "updatedAt": "2026-01-15T10:00:01.000Z",
+      "archived": false
+    }
+  }
+}

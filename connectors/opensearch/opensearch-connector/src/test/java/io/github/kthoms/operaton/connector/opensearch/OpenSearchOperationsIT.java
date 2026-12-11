@@ -812,6 +812,52 @@ class OpenSearchOperationsIT {
     }
 
     @Test
+    void anIdOfExactly512BytesRoundTripsAndALongerOneIsRefusedBeforeAnyRequest() {
+        String longest = "x".repeat(512);
+        Map<String, Object> written =
+                run(OpenSearchOperation.INDEX, "index", index, "id", longest, "document", Map.of("v", 1));
+        assertThat(written).containsEntry("id", longest);
+        assertThat(source(index, longest).path("v").asInt()).isEqualTo(1);
+        // 170 euro signs are 510 bytes: accepted, and the percent-encoded path still round-trips
+        String multiByte = "\u20ac".repeat(170);
+        assertThat(run(OpenSearchOperation.INDEX, "index", index, "id", multiByte, "document", Map.of("v", 1)))
+                .containsEntry("id", multiByte);
+        assertThat(run(OpenSearchOperation.GET, "index", index, "id", multiByte))
+                .containsEntry("found", true)
+                .containsEntry("id", multiByte);
+        // 511 bytes of two-byte characters plus one ASCII byte: 255 x U+00E9 = 510, +1 = 511
+        String mixed = "\u00e9".repeat(255) + "a";
+        assertThat(run(OpenSearchOperation.INDEX, "index", index, "id", mixed, "document", Map.of("v", 1)))
+                .containsEntry("id", mixed);
+
+        // 171 euro signs are 513 bytes in UTF-8 although only 171 characters
+        for (String tooLong : List.of("x".repeat(513), "\u20ac".repeat(171))) {
+            assertThatThrownBy(() ->
+                            run(OpenSearchOperation.INDEX, "index", index, "id", tooLong, "document", Map.of("v", 2)))
+                    .hasMessageContaining("An id must not be longer than 512 bytes (UTF-8), but has 513 bytes");
+            // a get that would echo the id as its output 'id' is refused as well, also with allowMissing
+            assertThatThrownBy(() -> run(OpenSearchOperation.GET, "index", index, "id", tooLong, "allowMissing", true))
+                    .hasMessageContaining("longer than 512 bytes");
+            assertThatThrownBy(() -> run(OpenSearchOperation.DELETE, "index", index, "id", tooLong))
+                    .hasMessageContaining("longer than 512 bytes");
+            assertThatThrownBy(() ->
+                            run(OpenSearchOperation.UPDATE, "index", index, "id", tooLong, "document", Map.of("v", 3)))
+                    .hasMessageContaining("longer than 512 bytes");
+            assertThatThrownBy(() -> run(
+                            OpenSearchOperation.BULK,
+                            "index",
+                            index,
+                            "idField",
+                            "k",
+                            "documents",
+                            List.of(Map.of("k", "fine"), Map.of("k", tooLong))))
+                    .hasMessageContaining("'documents'[1]: An id must not be longer than 512 bytes");
+        }
+        // nothing of the refused calls was written: the bulk was validated before its first batch
+        assertThat(count(index)).isEqualTo(3);
+    }
+
+    @Test
     void anIdMayContainCommasAndRoundTrips() {
         run(OpenSearchOperation.INDEX, "index", index, "id", "a,b", "document", Map.of("v", 1));
 

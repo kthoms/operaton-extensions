@@ -93,9 +93,12 @@ public final class AzureConnection implements AutoCloseable {
         return name;
     }
 
-    /** The connection's configuration (read only by convention; never modify it). */
+    /**
+     * A copy of the validated configuration: changing it does not change this connection, so a caller can never
+     * bypass validation through it.
+     */
     public AzureConnectionConfig config() {
-        return config;
+        return config.copy();
     }
 
     private static ServiceBusClientBuilder builderOf(String name, AzureConnectionConfig config) {

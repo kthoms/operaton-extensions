@@ -43,6 +43,7 @@ public final class AwsConnectionRegistry implements AutoCloseable {
             throw new AwsSqsSnsException("No AWS connection configured: define at least one connection under"
                     + " operaton.extensions.connector.aws-sqs-sns.connections");
         }
+        Map<String, AwsConnectionConfig> snapshots = new LinkedHashMap<>();
         configs.forEach((name, config) -> {
             if (name == null || name.isBlank()) {
                 throw new AwsSqsSnsException("An AWS connection needs a non-blank name");
@@ -50,13 +51,16 @@ public final class AwsConnectionRegistry implements AutoCloseable {
             if (config == null) {
                 throw new AwsSqsSnsException("AWS connection '" + name + "' has no configuration");
             }
-            config.validate(name);
+            // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+            AwsConnectionConfig snapshot = config.copy();
+            snapshot.validate(name);
+            snapshots.put(name, snapshot);
         });
         if (defaultConnection != null && !defaultConnection.isBlank() && !configs.containsKey(defaultConnection)) {
             throw new AwsSqsSnsException("The default AWS connection '" + defaultConnection
                     + "' is not configured; configured: " + configs.keySet());
         }
-        this.configs = new LinkedHashMap<>(configs);
+        this.configs = snapshots;
         this.defaultConnection = defaultConnection == null || defaultConnection.isBlank() ? null : defaultConnection;
         this.sender = new MessageSender(Objects.requireNonNull(failureHandler, "failureHandler"));
     }

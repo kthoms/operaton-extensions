@@ -390,4 +390,38 @@ public class GraphAccountConfig {
                 + (notBlank(clientSecret) ? "secret" : notBlank(certificateKeystore) ? "certificate" : "none")
                 + (delegated() ? "+refresh-token" : "") + "]";
     }
+
+    /**
+     * A copy of every setting. The registry validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    GraphAccountConfig copy() {
+        GraphAccountConfig copy = new GraphAccountConfig();
+        copy.tenantId = tenantId;
+        copy.clientId = clientId;
+        copy.clientSecret = clientSecret;
+        copy.certificateKeystore = certificateKeystore;
+        copy.certificateKeystorePassword = certificateKeystorePassword;
+        copy.certificateKeystoreType = certificateKeystoreType;
+        copy.certificateAlias = certificateAlias;
+        copy.refreshToken = refreshToken;
+        copy.trustStore = trustStore;
+        copy.trustStorePassword = trustStorePassword;
+        copy.trustStoreType = trustStoreType;
+        copy.authority = authority;
+        copy.baseUrl = baseUrl;
+        copy.scope = scope;
+        copy.defaultUser = defaultUser;
+        copy.defaultDriveId = defaultDriveId;
+        copy.defaultSiteId = defaultSiteId;
+        copy.connectTimeout = connectTimeout;
+        copy.requestTimeout = requestTimeout;
+        copy.maxRetries = maxRetries;
+        copy.retryDelay = retryDelay;
+        copy.maxRetryWait = maxRetryWait;
+        copy.maxDownloadBytes = maxDownloadBytes;
+        copy.maxUploadBytes = maxUploadBytes;
+        copy.maxAttachmentBytes = maxAttachmentBytes;
+        return copy;
+    }
 }

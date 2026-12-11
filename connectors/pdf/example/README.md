@@ -41,6 +41,8 @@ curl -u demo:demo -H 'Content-Type: application/json' \
   -d '{"variables":{"orderId":{"value":"SO-1001"},"customer":{"value":"ACME Corp"},"product":{"value":"Industrial widget"},"quantity":{"value":12},"unitPrice":{"value":19.5}}}'
 ```
 
+The REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) is unauthenticated in this demo: use it for local runs only.
+
 The instance waits at `reviewBundle`. Its variable `bundle` is a two-page PDF (invoice and terms); `archiveText` holds the text of both pages. Download the PDF from `GET /engine-rest/process-instance/{id}/variables/bundle/data`. Completing the task ends the process.
 
 Error path: start the same process without `customer`. The expression of `generateInvoice` cannot resolve it, the start fails with the message naming `customer` and no instance is created. A template that used a value the data does not provide would fail the same way, with the PDF connector's message (`Rendering the template failed: ...`).

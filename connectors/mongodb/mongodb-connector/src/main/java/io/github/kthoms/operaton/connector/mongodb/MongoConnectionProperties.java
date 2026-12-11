@@ -220,6 +220,34 @@ public class MongoConnectionProperties {
         this.beanName = beanName;
     }
 
+    /**
+     * A copy of every setting. The registry validates and uses a copy, so a later change of the bound bean (a
+     * property refresh, a setter call) can never bypass validation.
+     */
+    MongoConnectionProperties copy() {
+        MongoConnectionProperties copy = new MongoConnectionProperties();
+        copy.uri = uri;
+        copy.username = username;
+        copy.password = password;
+        copy.authSource = authSource;
+        copy.database = database;
+        copy.tls = tls;
+        copy.tlsCaFile = tlsCaFile;
+        copy.tlsAllowInvalidHostnames = tlsAllowInvalidHostnames;
+        copy.maxPoolSize = maxPoolSize;
+        copy.minPoolSize = minPoolSize;
+        copy.connectTimeout = connectTimeout;
+        copy.socketTimeout = socketTimeout;
+        copy.serverSelectionTimeout = serverSelectionTimeout;
+        copy.applicationName = applicationName;
+        copy.defaultMaxDocuments = defaultMaxDocuments;
+        copy.defaultTimeout = defaultTimeout;
+        copy.allowServerSideJavaScript = allowServerSideJavaScript;
+        copy.allowWriteStages = allowWriteStages;
+        copy.beanName = beanName;
+        return copy;
+    }
+
     @Override
     public String toString() {
         return "MongoConnectionProperties[database=" + database + ", tls=" + tls + ", beanName=" + beanName

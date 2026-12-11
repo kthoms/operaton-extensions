@@ -53,7 +53,8 @@ public final class LdapConnectionRegistry implements AutoCloseable {
         try {
             for (Map.Entry<String, LdapConnectionProperties> e : properties.entrySet()) {
                 String name = e.getKey();
-                LdapConnectionProperties settings = e.getValue();
+                // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+                LdapConnectionProperties settings = e.getValue().copy();
                 settings.validate(name);
                 LDAPConnectionPool pool = createPool(name, settings);
                 created.add(pool);
@@ -131,9 +132,9 @@ public final class LdapConnectionRegistry implements AutoCloseable {
         return entries.keySet();
     }
 
-    /** The settings of a connection. */
+    /** The settings of a connection. A copy: changing it does not change the registry. */
     public LdapConnectionProperties settings(String name) {
-        return entry(name).settings();
+        return entry(name).settings().copy();
     }
 
     /** The pool of a connection. */

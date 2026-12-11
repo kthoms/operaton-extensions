@@ -64,6 +64,8 @@ curl -s -X POST http://localhost:8080/engine-rest/process-definition/key/support
         "description": {"value": "The goods in my parcel arrived broken, I want a refund."}}}'
 ```
 
+The REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) is unauthenticated in this demo: use it for local runs only.
+
 To use another endpoint, override the model through the environment, for example OpenAI:
 `EMBEDDING_BASE_URL=https://api.openai.com/v1 EMBEDDING_MODEL=text-embedding-3-small EMBEDDING_DIMENSIONS=1536 EMBEDDING_API_KEY=sk-... ./mvnw -pl example spring-boot:run`.
 The store's `dimension` must equal the model's vector size, and a pgvector table holds the vectors

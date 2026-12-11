@@ -39,6 +39,7 @@ public final class JiraInstanceRegistry implements AutoCloseable {
             throw new JiraException(
                     "No Jira instance configured: define at least one under operaton.extensions.connector.jira.instances");
         }
+        Map<String, JiraInstanceConfig> snapshot = new LinkedHashMap<>();
         configs.forEach((name, config) -> {
             if (name == null || name.isBlank()) {
                 throw new JiraException("A Jira instance needs a non-blank name");
@@ -46,14 +47,15 @@ public final class JiraInstanceRegistry implements AutoCloseable {
             if (config == null) {
                 throw new JiraException("Jira instance '" + name + "' has no configuration");
             }
-            config.validate(name);
+            // validate and keep one snapshot: a later change of the caller's bean must not bypass validation
+            JiraInstanceConfig copy = config.copy();
+            copy.validate(name);
+            snapshot.put(name, copy);
         });
-        if (defaultInstance != null && !defaultInstance.isBlank() && !configs.containsKey(defaultInstance)) {
+        if (defaultInstance != null && !defaultInstance.isBlank() && !snapshot.containsKey(defaultInstance)) {
             throw new JiraException("The default Jira instance '" + defaultInstance
-                    + "' is not configured; configured: " + configs.keySet());
+                    + "' is not configured; configured: " + snapshot.keySet());
         }
-        Map<String, JiraInstanceConfig> snapshot = new LinkedHashMap<>();
-        configs.forEach((name, config) -> snapshot.put(name, config.copy()));
         this.configs = snapshot;
         this.defaultInstance = defaultInstance == null || defaultInstance.isBlank() ? null : defaultInstance;
     }

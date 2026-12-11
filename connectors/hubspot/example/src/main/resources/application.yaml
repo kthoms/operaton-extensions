@@ -1,0 +1,23 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      hubspot:
+        accounts:
+          crm:
+            # The defaults talk to the fake HubSpot (WireMock) of compose.yaml with a throwaway token.
+            # For a real portal: https://api.hubapi.com (the default) and the access token of a private
+            # app with the scopes crm.objects.contacts.read/write, crm.objects.companies.read/write and
+            # crm.objects.deals.read/write.
+            base-url: ${HUBSPOT_BASE_URL:http://localhost:8089}
+            access-token: ${HUBSPOT_ACCESS_TOKEN:demo-private-app-token}

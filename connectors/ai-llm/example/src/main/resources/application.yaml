@@ -34,3 +34,6 @@ logging:
   level:
     # token usage of every model call
     io.github.kthoms.operaton.connector.aillm: debug
+# The demo REST API (/engine-rest) is unauthenticated: listen on loopback only.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
