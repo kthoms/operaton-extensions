@@ -41,6 +41,8 @@ curl -u demo:demo -H 'Content-Type: application/json' \
   -d '{"variables":{"priceList":{"type":"File","value":"<base64 of the xlsx>","valueInfo":{"filename":"prices.xlsx","mimeType":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}}}}'
 ```
 
+The REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) is unauthenticated in this demo: use it for local runs only.
+
 Without rejected rows the process ends at once, and `acceptedPrices` holds the CSV file. With rejected rows (no item number, no price, a price of zero or less, no valid-from date) the instance waits at `reviewRejectedRows` for the group `purchasing`, with the rejected rows and a `Reason` column in the file `rejectionReport`. Download either file from `GET /engine-rest/process-instance/{id}/variables/{name}/data`.
 
 Error path: put text such as `on request` into a `Unit price` cell. The `readPriceList` task fails with `Row 3, column C ('Unit price'): the value is not a number (column type DECIMAL)`; the start is rolled back and no instance exists. The cell value is not part of the message, because messages are stored with the incident.

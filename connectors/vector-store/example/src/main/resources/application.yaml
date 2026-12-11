@@ -50,3 +50,6 @@ example:
 logging:
   level:
     io.github.kthoms.operaton.connector.vectorstore: debug
+# The demo REST API (/engine-rest) is unauthenticated: listen on loopback only.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
