@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**21 plugins · 40 connectors · 5 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**21 plugins · 41 connectors · 5 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -75,6 +75,7 @@ yet shows its status, "Incubating".
 | [MongoDB connector](connectors/mongodb/README.md) | Run find, insert, update, delete, aggregate and count operations against MongoDB from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [MQTT connector](connectors/mqtt/README.md) | Publishes MQTT messages (3.1.1 and 5, QoS 0, 1 and 2) from processes after the engine transaction committed, and starts processes or correlates messages from subscribed topics, acknowledging a message only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [NATS connector](connectors/nats/README.md) | Publishes to NATS subjects and JetStream streams after the engine transaction committed (JetStream publish with acknowledgement), requests and awaits replies, and starts processes or correlates messages from JetStream durable consumers, acknowledging only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Notion connector](connectors/notion/README.md) | Creates and updates Notion pages, queries databases and appends blocks from BPMN processes through the Notion API, with an integration token, rate-limit handling and a pinned API version. | 2.0, 2.1, 2.2 | Incubating |
 | [OData connector](connectors/odata/README.md) | Reads, creates, updates and deletes entities and calls actions and functions of OData v4 services (SAP S/4HANA, Dynamics 365, SharePoint lists) from BPMN service tasks, with filter values bound as literals and server-driven paging. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [OpenSearch connector](connectors/opensearch/README.md) | Index, get, update, delete, search and bulk-index documents in OpenSearch from BPMN service tasks, with query results mapped to process variables. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [PDF connector](connectors/pdf/README.md) | Generate PDF documents from templates and process variables, extract text from PDFs and merge PDFs in service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |

@@ -1,0 +1,12 @@
+{
+  "request": { "method": "PATCH", "urlPathPattern": "/v1/blocks/[0-9a-f-]+/children" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json; charset=utf-8" },
+    "jsonBody": {
+      "object": "list",
+      "results": [ { "object": "block", "id": "b55c9c91-384d-452b-81db-d1ef79372b75", "type": "paragraph", "archived": false, "paragraph": { "rich_text": [], "color": "default" } } ],
+      "next_cursor": null, "has_more": false, "type": "block", "block": {}
+    }
+  }
+}

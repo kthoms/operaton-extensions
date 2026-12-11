@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_notion-test" targetNamespace="http://operaton.org/extensions/notion/test">
+  <bpmn:process id="notion-create" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-create"/>
+    <bpmn:serviceTask id="create-task" name="Create task page">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">createPage</operaton:inputParameter>
+            <operaton:inputParameter name="databaseId">d9824bdc-8445-4327-be8b-5b47500af6ce</operaton:inputParameter>
+            <operaton:inputParameter name="properties"><operaton:map><operaton:entry key="Name">${title}</operaton:entry><operaton:entry key="Estimate">${estimate}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="propertyTypes"><operaton:map><operaton:entry key="Name">title</operaton:entry><operaton:entry key="Estimate">number</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="text">${description}</operaton:inputParameter>
+            <operaton:outputParameter name="newPageId">${pageId}</operaton:outputParameter>
+            <operaton:outputParameter name="newPageUrl">${url}</operaton:outputParameter>
+            <operaton:outputParameter name="wasCreated">${created}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>notion</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-create"/>
+    <bpmn:sequenceFlow id="c1" sourceRef="start-create" targetRef="create-task"/>
+    <bpmn:sequenceFlow id="c2" sourceRef="create-task" targetRef="end-create"/>
+  </bpmn:process>
+  <bpmn:process id="notion-query" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-query"/>
+    <bpmn:serviceTask id="query-tasks" name="Query open tasks">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">queryDatabase</operaton:inputParameter>
+            <operaton:inputParameter name="databaseId">d9824bdc-8445-4327-be8b-5b47500af6ce</operaton:inputParameter>
+            <operaton:inputParameter name="filter">{"property":"Status","status":{"equals":"${status}"}}</operaton:inputParameter>
+            <operaton:inputParameter name="sorts">[{"property":"Estimate","direction":"ascending"}]</operaton:inputParameter>
+            <operaton:inputParameter name="fields">Name,Status,Estimate</operaton:inputParameter>
+            <operaton:inputParameter name="maxRecords">5</operaton:inputParameter>
+            <operaton:outputParameter name="openCount">${resultCount}</operaton:outputParameter>
+            <operaton:outputParameter name="openRows">${rowsJson}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>notion</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-query"/>
+    <bpmn:sequenceFlow id="q1" sourceRef="start-query" targetRef="query-tasks"/>
+    <bpmn:sequenceFlow id="q2" sourceRef="query-tasks" targetRef="end-query"/>
+  </bpmn:process>
+  <bpmn:process id="notion-error" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-error"/>
+    <bpmn:serviceTask id="update-task" name="Update task page">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">updatePage</operaton:inputParameter>
+            <operaton:inputParameter name="pageId">${pageId}</operaton:inputParameter>
+            <operaton:inputParameter name="properties"><operaton:map><operaton:entry key="Status">Done</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="propertyTypes"><operaton:map><operaton:entry key="Status">status</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">${codes}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>notion</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-error"/>
+    <bpmn:sequenceFlow id="e1" sourceRef="start-error" targetRef="update-task"/>
+    <bpmn:sequenceFlow id="e2" sourceRef="update-task" targetRef="end-error"/>
+    <bpmn:boundaryEvent id="notFound" attachedToRef="update-task">
+      <bpmn:errorEventDefinition errorRef="Error_nf"/>
+    </bpmn:boundaryEvent>
+    <bpmn:boundaryEvent id="invalid" attachedToRef="update-task">
+      <bpmn:errorEventDefinition errorRef="Error_invalid"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="endNotFound"/>
+    <bpmn:endEvent id="endInvalid"/>
+    <bpmn:sequenceFlow id="e3" sourceRef="notFound" targetRef="endNotFound"/>
+    <bpmn:sequenceFlow id="e4" sourceRef="invalid" targetRef="endInvalid"/>
+  </bpmn:process>
+  <bpmn:process id="notion-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-delegate"/>
+    <bpmn:serviceTask id="read-task" name="Read task page" operaton:class="io.github.kthoms.operaton.connector.notion.delegate.NotionDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">getPage</operaton:inputParameter>
+          <operaton:inputParameter name="pageId">${pageId}</operaton:inputParameter>
+          <operaton:inputParameter name="fields">Name,Estimate</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">pg</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-delegate"/>
+    <bpmn:sequenceFlow id="d1" sourceRef="start-delegate" targetRef="read-task"/>
+    <bpmn:sequenceFlow id="d2" sourceRef="read-task" targetRef="end-delegate"/>
+  </bpmn:process>
+  <bpmn:process id="notion-append" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-append"/>
+    <bpmn:serviceTask id="append-note" name="Append note">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">appendBlocks</operaton:inputParameter>
+            <operaton:inputParameter name="blockId">${pageId}</operaton:inputParameter>
+            <operaton:inputParameter name="text">${note}</operaton:inputParameter>
+            <operaton:outputParameter name="appended">${blockCount}</operaton:outputParameter>
+            <operaton:outputParameter name="lastId">${lastBlockId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>notion</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-append"/>
+    <bpmn:sequenceFlow id="a1" sourceRef="start-append" targetRef="append-note"/>
+    <bpmn:sequenceFlow id="a2" sourceRef="append-note" targetRef="end-append"/>
+  </bpmn:process>
+  <bpmn:error id="Error_nf" name="not found" errorCode="OBJECT_NOT_FOUND"/>
+  <bpmn:error id="Error_invalid" name="invalid" errorCode="VALIDATION_ERROR"/>
+</bpmn:definitions>

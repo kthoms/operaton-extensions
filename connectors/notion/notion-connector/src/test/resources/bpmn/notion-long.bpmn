@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_notion-long" targetNamespace="http://operaton.org/extensions/notion/test">
+  <bpmn:process id="notion-long" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="query" name="Query tasks" operaton:class="io.github.kthoms.operaton.connector.notion.delegate.NotionDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">queryDatabase</operaton:inputParameter>
+          <operaton:inputParameter name="workspace">${ws}</operaton:inputParameter>
+          <operaton:inputParameter name="databaseId">d9824bdc-8445-4327-be8b-5b47500af6ce</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">q</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="query"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="query" targetRef="wait"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
