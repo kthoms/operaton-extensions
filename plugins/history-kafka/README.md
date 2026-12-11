@@ -142,15 +142,16 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ## Example
 
 [`example/`](example/): a Spring Boot loan-application process whose history is streamed to Kafka
-and aggregated by a small consumer into an analytics view. Run it with `docker compose up -d --wait`,
-`./mvnw spring-boot:run` (from `plugins/history-kafka/example`, wrapper at the repository root), and
+and aggregated by a small consumer into an analytics view. Run it from the extension's root (it has its own Maven Wrapper) with `cd plugins/history-kafka`, `docker compose -f example/compose.yaml up -d --wait`,
+`./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, and
 `./mvnw verify` for the Testcontainers IT.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/history-kafka -amd verify            # needs Docker (Colima: export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
-./mvnw -B -pl plugins/history-kafka/history-kafka-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/history-kafka   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify            # needs Docker (Colima: export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
+./mvnw -B -pl history-kafka-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 Design notes and best-guess decisions:

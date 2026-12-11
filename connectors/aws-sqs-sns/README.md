@@ -190,8 +190,9 @@ The starter is built against the Spring Boot version of the parent POM.
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/aws-sqs-sns -amd verify                                   # needs Docker
-./mvnw -B -pl connectors/aws-sqs-sns/aws-sqs-sns-connector -am verify -Doperaton.version=2.1.6
+cd connectors/aws-sqs-sns   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                   # needs Docker
+./mvnw -B -pl aws-sqs-sns-connector -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests use LocalStack (`localstack/localstack:3.8`, the tag of the S3 connector) through Testcontainers and an embedded engine on H2.

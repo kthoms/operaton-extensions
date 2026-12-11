@@ -26,9 +26,10 @@ JDK 21, Docker (Compose).
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL :5432 (operaton / operaton)
-../../../mvnw spring-boot:run
+cd plugins/scenario-testing                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL :5432 (operaton / operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -49,7 +50,8 @@ Error and edge paths: a laptop order of 9 units is rejected for stock without an
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # the scenarios, PostgreSQL via Testcontainers, Docker required
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # the scenarios, PostgreSQL via Testcontainers, Docker required
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.

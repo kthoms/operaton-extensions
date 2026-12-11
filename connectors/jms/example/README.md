@@ -22,16 +22,17 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), Artemis 61616 and console 8161 (operaton/operaton)
-../../../mvnw spring-boot:run
+cd connectors/jms                                     # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), Artemis 61616 and console 8161 (operaton/operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo); order clerks: alice / alice and bob / bob
 ```
 
 Send an order with the Artemis console (http://localhost:8161, queue `legacy.orders`, "Send message") or the command line:
 
 ```bash
-docker compose exec artemis /var/lib/artemis-instance/bin/artemis producer --user operaton --password operaton \
+docker compose -f example/compose.yaml exec artemis /var/lib/artemis-instance/bin/artemis producer --user operaton --password operaton \
   --destination queue://legacy.orders --message-count 1 \
   --message '{"orderNumber":"A-1001","customer":"acme","total":250}'
 ```
@@ -53,5 +54,5 @@ Orders up to a total of 1000 are approved by the credit service (`CreditCheckRes
 ## Test it
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL, Artemis) integration test, Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; Testcontainers (PostgreSQL, Artemis) integration test, Docker required
 ```

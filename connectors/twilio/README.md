@@ -221,8 +221,9 @@ Operaton 2.2's `Context.getProcessEngineConfiguration()` throws `IllegalStateExc
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/twilio -amd verify
-./mvnw -B -pl connectors/twilio/twilio-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
+cd connectors/twilio   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl twilio-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
 ```
 
 Tests use WireMock; no real Twilio call is made and no real credential appears anywhere (all SIDs and secrets in tests and the example are fake). The call-bounding tests use a local server that never answers and one that stalls the body.

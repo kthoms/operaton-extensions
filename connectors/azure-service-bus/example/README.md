@@ -19,17 +19,19 @@ The `orders` subscription (queue `order-placed`) starts `order-process` for each
 
 JDK 21, Docker (Compose, and Testcontainers for the tests).
 
-**Licence terms.** `docker compose up` and the tests start Microsoft's Service Bus emulator and SQL Server (Azure SQL Edge on Apple Silicon), whose images are licensed under Microsoft's terms, not under this repository's licence. `compose.yaml` sets `ACCEPT_EULA: "Y"` and the tests call `acceptLicense()`, so they accept these terms on your behalf: by running them you accept the [Service Bus emulator licence](https://github.com/Azure/azure-service-bus-emulator-installer/blob/main/EMULATOR_EULA.txt), the [SQL Server licence terms](https://go.microsoft.com/fwlink/?linkid=857698) and, with Azure SQL Edge, the [Azure SQL Edge licence terms](https://go.microsoft.com/fwlink/?linkid=2139274). Do not run them if you do not accept these terms.
+**Licence terms.** `docker compose -f example/compose.yaml up` and the tests start Microsoft's Service Bus emulator and SQL Server (Azure SQL Edge on Apple Silicon), whose images are licensed under Microsoft's terms, not under this repository's licence. `compose.yaml` sets `ACCEPT_EULA: "Y"` and the tests call `acceptLicense()`, so they accept these terms on your behalf: by running them you accept the [Service Bus emulator licence](https://github.com/Azure/azure-service-bus-emulator-installer/blob/main/EMULATOR_EULA.txt), the [SQL Server licence terms](https://go.microsoft.com/fwlink/?linkid=857698) and, with Azure SQL Edge, the [Azure SQL Edge licence terms](https://go.microsoft.com/fwlink/?linkid=2139274). Do not run them if you do not accept these terms.
 
 ## Run it
 
 ```bash
-docker compose up -d --wait   # PostgreSQL and the Service Bus emulator (localhost:5672) with its queues and topic
-../../../mvnw spring-boot:run
+cd connectors/azure-service-bus                       # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL and the Service Bus emulator (localhost:5672) with its queues and topic
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
-The emulator stores its state in SQL Server, which runs on amd64 only. On Apple Silicon start the services with `SQL_IMAGE=mcr.microsoft.com/azure-sql-edge:latest docker compose up -d --wait`. The queues `order-placed` and `shipments` (`MaxDeliveryCount` 3) and the topic `order-events` with the subscriptions `notifications` and `audit` are declared in `servicebus/Config.json`, which the emulator reads at start; the emulator has no management API. The database credentials are `operaton` / `operaton` and the SQL Server password and the emulator's connection string key are fixed development values (throwaway); the ports are published on `127.0.0.1` only, so that nobody else on the network can send to the emulator with that public key.
+The emulator stores its state in SQL Server, which runs on amd64 only. On Apple Silicon start the services with `SQL_IMAGE=mcr.microsoft.com/azure-sql-edge:latest docker compose -f example/compose.yaml up -d --wait`. The queues `order-placed` and `shipments` (`MaxDeliveryCount` 3) and the topic `order-events` with the subscriptions `notifications` and `audit` are declared in `servicebus/Config.json`, which the emulator reads at start; the emulator has no management API. The database credentials are `operaton` / `operaton` and the SQL Server password and the emulator's connection string key are fixed development values (throwaway); the ports are published on `127.0.0.1` only, so that nobody else on the network can send to the emulator with that public key.
 
 ## Walkthrough
 
@@ -49,5 +51,5 @@ Error paths: send `this is not json` to `order-placed`. The message is poison, s
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers integration tests (PostgreSQL, SQL Server, Service Bus emulator), Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; Testcontainers integration tests (PostgreSQL, SQL Server, Service Bus emulator), Docker required
 ```

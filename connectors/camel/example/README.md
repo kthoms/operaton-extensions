@@ -22,26 +22,28 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton)
-../../../mvnw spring-boot:run
+cd connectors/camel                                   # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo); approver: alice / alice, support agent: bob / bob
 ```
 
-Drop an order into the inbox folder (`target/orders/inbox`, created on the first start; the routes pick files up every 500 ms):
+Drop an order into the inbox folder (`example/target/orders/inbox`, created on the first start; the routes pick files up every 500 ms):
 
 ```bash
-mkdir -p target/orders/inbox
-echo '{"orderId":"o-1","customer":"acme","total":250,"address":"1 Main Street, Springfield"}' > target/orders/inbox/o-1.json
-cat target/orders/outbox/o-1.label            # the shipping label, a moment later
+mkdir -p example/target/orders/inbox
+echo '{"orderId":"o-1","customer":"acme","total":250,"address":"1 Main Street, Springfield"}' > example/target/orders/inbox/o-1.json
+cat example/target/orders/outbox/o-1.label            # the shipping label, a moment later
 ```
 
 ## Walkthrough
 
-- **Happy path.** The order `o-1` above (total up to 1000) starts the process, the credit check passes, the order is shipped: the label `target/orders/outbox/o-1.label` exists and the instance has ended at "Order shipped". The processed file moves to `target/orders/inbox/.done`.
+- **Happy path.** The order `o-1` above (total up to 1000) starts the process, the credit check passes, the order is shipped: the label `example/target/orders/outbox/o-1.label` exists and the instance has ended at "Order shipped". The processed file moves to `example/target/orders/inbox/.done`.
 - **Approval.** An order with `"total":4500` stops at "Approve order": log in to Tasklist as `alice`, claim the task and complete it with the variable `approved` set to `true` (shipped) or `false` ("Order rejected", no label).
 - **Business error.** An order of the customer `blocked-corp` is refused by the credit check: the route answers with the header `CamelOperatonBpmErrorCode=CUSTOMER_BLOCKED`, the boundary event catches it and the instance ends at "Credit refused".
 - **Invalid address.** An order with an empty `"address"` makes the shipping route throw a `BpmnError`: the instance moves to "Correct address" for `bob`; complete the task with the variable `address` set and the order is shipped.
-- **Broken file.** A file that is not JSON (or lacks a field) is moved to `target/orders/inbox/.failed`; Camel logs the error and no instance is started.
+- **Broken file.** A file that is not JSON (or lacks a field) is moved to `example/target/orders/inbox/.failed`; Camel logs the error and no instance is started.
 
 ## How it works
 
@@ -58,7 +60,7 @@ cat target/orders/outbox/o-1.label            # the shipping label, a moment lat
 ## Test it
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL) integration test, Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; Testcontainers (PostgreSQL) integration test, Docker required
 ```
 
 `OrderProcessIT` runs all paths above end to end: the folder files are real, the process runs on PostgreSQL.

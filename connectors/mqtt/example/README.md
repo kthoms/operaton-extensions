@@ -22,9 +22,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), Mosquitto 1883 (anonymous, example only)
-../../../mvnw spring-boot:run
+cd connectors/mqtt                                    # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), Mosquitto 1883 (anonymous, example only)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -33,26 +34,26 @@ docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), Mo
 Watch the alarms in one terminal (any MQTT client works; this one runs in the broker container):
 
 ```bash
-docker compose exec mosquitto mosquitto_sub -t 'coldchain/alerts' -t 'deadletter/#' -v
+docker compose -f example/compose.yaml exec mosquitto mosquitto_sub -t 'coldchain/alerts' -t 'deadletter/#' -v
 ```
 
 Happy path, a reading within limits ends at once, a reading above the limit raises an alarm and waits:
 
 ```bash
-docker compose exec mosquitto mosquitto_pub -q 1 -t coldchain/freezer-1/reading -m '{"readingId":"r-1","celsius":-18.2}'
-docker compose exec mosquitto mosquitto_pub -q 1 -t coldchain/dock-2/reading -m '{"readingId":"r-2","celsius":9.7}'
+docker compose -f example/compose.yaml exec mosquitto mosquitto_pub -q 1 -t coldchain/freezer-1/reading -m '{"readingId":"r-1","celsius":-18.2}'
+docker compose -f example/compose.yaml exec mosquitto mosquitto_pub -q 1 -t coldchain/dock-2/reading -m '{"readingId":"r-2","celsius":9.7}'
 ```
 
 The second reading shows up as the message on `coldchain/alerts` and as a running instance `r-2` in Cockpit (waiting at "Alarm acknowledged"). Acknowledge it:
 
 ```bash
-docker compose exec mosquitto mosquitto_pub -q 1 -t coldchain/ack -m '{"readingId":"r-2"}'
+docker compose -f example/compose.yaml exec mosquitto mosquitto_pub -q 1 -t coldchain/ack -m '{"readingId":"r-2"}'
 ```
 
 Error path, a message that is not a reading is poison: it is parked on the dead-letter topic with the reason as a user property, and the subscription goes on:
 
 ```bash
-docker compose exec mosquitto mosquitto_pub -q 1 -t coldchain/dock-3/reading -m 'temperature is high'
+docker compose -f example/compose.yaml exec mosquitto mosquitto_pub -q 1 -t coldchain/dock-3/reading -m 'temperature is high'
 ```
 
 ## How it works
@@ -67,5 +68,5 @@ docker compose exec mosquitto mosquitto_pub -q 1 -t coldchain/dock-3/reading -m 
 ## Test it
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL, Mosquitto) integration test, Docker required
+./mvnw verify                 # from the extension's root: extension tests and the example's Testcontainers (PostgreSQL, Mosquitto) integration test, Docker required
 ```

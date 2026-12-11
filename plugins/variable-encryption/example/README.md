@@ -28,9 +28,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-docker compose up -d --wait   # PostgreSQL on 5432 (throwaway credentials operaton/operaton)
-chmod +x ../../../mvnw        # if needed
-../../../mvnw spring-boot:run
+cd plugins/variable-encryption                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432 (throwaway credentials operaton/operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; clerk: alice / alice)
 ```
 
@@ -50,7 +51,7 @@ curl -s localhost:8080/api/applications/<id>          # decrypted, as the engine
 curl -s localhost:8080/api/applications/<id>/stored   # the same variables as stored: ciphertext
 ```
 
-In `psql` (`docker compose exec postgres psql -U operaton`): `select "NAME_", "TEXT_", "LONG_" from act_ru_variable;` shows
+In `psql` (`docker compose -f example/compose.yaml exec postgres psql -U operaton`): `select "NAME_", "TEXT_", "LONG_" from act_ru_variable;` shows
 the marker `$operaton-ve$1$demo-2026-01` for the encrypted variables and plain text for `product`.
 
 * A valid IBAN (`DE89370400440532013000`): a task "Review application" for the group `clerks`; open it in Tasklist
@@ -70,7 +71,8 @@ the marker `$operaton-ve$1$demo-2026-01` for the encrypted variables and plain t
 ## Run the tests
 
 ```bash
-../../../mvnw verify   # Testcontainers integration test on PostgreSQL, Docker required
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify   # Testcontainers integration test on PostgreSQL, Docker required
 ```
 
 `AccountApplicationIT` runs the process and asserts through JDBC that no plaintext of the IBAN, name, address, tax

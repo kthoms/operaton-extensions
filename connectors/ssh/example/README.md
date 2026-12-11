@@ -22,9 +22,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL on 5432, target host web-01: SSH on 2222 (deployer / deployer)
-../../../mvnw spring-boot:run
+cd connectors/ssh                                     # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, target host web-01: SSH on 2222 (deployer / deployer)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit and Tasklist: http://localhost:8080 (demo / demo; alice / alice)
 ```
 
@@ -32,7 +33,7 @@ The credentials are throwaway values for this example only.
 
 ## Walkthrough
 
-1. Happy path: in Tasklist start "Release deployment" with release `2.4.1`. The job executor runs the disk check right after the start; log in as `alice`, claim "Approve deployment", tick the checkbox and complete it. The job executor runs "Deploy release"; the process ends in "Release deployed". On the host: `docker compose exec web-01 cat /config/current/VERSION` prints `2.4.1`.
+1. Happy path: in Tasklist start "Release deployment" with release `2.4.1`. The job executor runs the disk check right after the start; log in as `alice`, claim "Approve deployment", tick the checkbox and complete it. The job executor runs "Deploy release"; the process ends in "Release deployed". On the host: `docker compose -f example/compose.yaml exec web-01 cat /config/current/VERSION` prints `2.4.1`.
 2. Error path: start it with release `2.5.0; touch /config/pwned` and approve. `deploy-release` receives the whole text as one argument, refuses it with exit code 65, and the process waits in "Investigate failed deployment" with `deployStderr` and `deploymentError`; `/config/pwned` does not exist.
 3. Rejection: complete "Approve deployment" without the checkbox; the process ends in "Deployment rejected" and nothing runs on the host.
 
@@ -46,5 +47,5 @@ The credentials are throwaway values for this example only.
 ## Run the tests
 
 ```bash
-../../../mvnw verify   # ReleaseDeploymentIT: PostgreSQL and an OpenSSH host via Testcontainers, Docker required
+./mvnw verify          # from the extension's root: extension tests and ReleaseDeploymentIT: PostgreSQL and an OpenSSH host via Testcontainers, Docker required
 ```

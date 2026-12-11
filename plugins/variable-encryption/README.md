@@ -242,14 +242,15 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 date and profile (a JSON object) are encrypted by name, the passport number by tag. The Testcontainers IT
 runs the process on PostgreSQL and reads the raw rows through JDBC: ciphertext in `ACT_RU_VARIABLE`,
 `ACT_HI_VARINST`, `ACT_HI_DETAIL` and `ACT_GE_BYTEARRAY`, plain values through the engine API, a tampered
-ciphertext detected. Run it with `docker compose up -d --wait`, `../../../mvnw spring-boot:run` (from
-`plugins/variable-encryption/example`) and `./mvnw verify` for the IT.
+ciphertext detected. Run it from the extension's root (it has its own Maven Wrapper) with `cd plugins/variable-encryption`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`
+and `./mvnw verify` for the IT.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/variable-encryption -amd verify            # the example IT needs Docker (Colima: export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
-./mvnw -B -pl plugins/variable-encryption/variable-encryption-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/variable-encryption   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify            # the example IT needs Docker (Colima: export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
+./mvnw -B -pl variable-encryption-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 Tests: unit tests of the envelope (every flipped byte is detected, random IVs, rotation, wrong key, name binding), the

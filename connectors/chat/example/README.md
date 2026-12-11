@@ -23,10 +23,11 @@ JDK 21, Docker (Mattermost is an amd64 image: emulated on Apple silicon, give it
 ## Run it
 
 ```bash
-chmod +x mvnw
-docker compose up -d --wait         # PostgreSQL 5432, Mattermost 8065, fake Slack (WireMock) 8089
-eval "$(mattermost/setup.sh)"       # admin / Admin-pass-1234!, team demo, channel approvals, access token
-../../../mvnw spring-boot:run
+cd connectors/chat                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432, Mattermost 8065, fake Slack (WireMock) 8089
+eval "$(example/mattermost/setup.sh)"                 # admin / Admin-pass-1234!, team demo, channel approvals, access token
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; bob/bob approves, alice/alice requests)
 ```
 
@@ -51,7 +52,7 @@ Start an approval from code, for example a controller or a test: `ApprovalServic
 ## Run the tests
 
 ```bash
-../../../mvnw verify
+./mvnw verify   # from the extension's root: its tests and the example's integration tests
 # ApprovalEscalationIT: PostgreSQL via Testcontainers, WireMock as Slack, Teams and Mattermost
 # MattermostServerIT:   PostgreSQL and a real Mattermost server via Testcontainers
 ```

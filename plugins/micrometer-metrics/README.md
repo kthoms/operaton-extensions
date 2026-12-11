@@ -141,15 +141,16 @@ registry auto-configurations of Spring Boot 3 and 4.
 ## Example
 
 [`example/`](example/): an order fulfillment process on Spring Boot with PostgreSQL, whose metrics are scraped by
-Prometheus and shown on a provisioned Grafana dashboard. `docker compose up -d --wait`, `../../../mvnw spring-boot:run`,
-Prometheus at http://localhost:9090, Grafana at http://localhost:3000 (admin/admin); `../../../mvnw verify` runs the IT that
+Prometheus and shown on a provisioned Grafana dashboard. From the extension's root: `cd plugins/micrometer-metrics`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`,
+Prometheus at http://localhost:9090, Grafana at http://localhost:3000 (admin/admin); `./mvnw verify` runs the IT that
 checks the metrics on `/actuator/prometheus` after running orders.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/micrometer-metrics -amd verify     # Docker needed for the example IT
-./mvnw -B -pl plugins/micrometer-metrics/micrometer-metrics-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/micrometer-metrics   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify     # Docker needed for the example IT
+./mvnw -B -pl micrometer-metrics-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 Design notes and decisions (best guesses, made without asking):

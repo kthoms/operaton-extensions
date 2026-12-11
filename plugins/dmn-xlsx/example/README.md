@@ -21,8 +21,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-docker compose up -d --wait        # PostgreSQL :5432 (operaton/operaton)
-../../../mvnw spring-boot:run
+cd plugins/dmn-xlsx                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait        # PostgreSQL :5432 (operaton/operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -43,5 +45,6 @@ Error path: start it with `tier=bronze`: no rule matches, `discount` is null and
 ## Run the tests
 
 ```bash
-../../../mvnw verify               # Testcontainers (PostgreSQL); on Colima export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify               # Testcontainers (PostgreSQL); on Colima export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```

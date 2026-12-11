@@ -181,7 +181,7 @@ The starter is built against the Spring Boot version of the parent POM.
 
 ### Libraries and licenses
 
-The connector's runtime dependencies come from `google-cloud-pubsub` (versions pinned by the Google Cloud `libraries-bom`) and are licensed Apache-2.0, except: `re2j` (Go License, BSD-3-style), `threetenbp` and `threeten-extra` (BSD-3-Clause). `javax.annotation:javax.annotation-api` (CDDL + GPLv2 with classpath exception) is excluded: none of the Pub/Sub libraries uses its classes at runtime. No GPL, LGPL or AGPL library is on the runtime classpath (check with `./mvnw -pl connectors/gcp-pubsub/gcp-pubsub-connector dependency:tree`).
+The connector's runtime dependencies come from `google-cloud-pubsub` (versions pinned by the Google Cloud `libraries-bom`) and are licensed Apache-2.0, except: `re2j` (Go License, BSD-3-style), `threetenbp` and `threeten-extra` (BSD-3-Clause). `javax.annotation:javax.annotation-api` (CDDL + GPLv2 with classpath exception) is excluded: none of the Pub/Sub libraries uses its classes at runtime. No GPL, LGPL or AGPL library is on the runtime classpath (check with `./mvnw -pl gcp-pubsub-connector dependency:tree` in `connectors/gcp-pubsub`).
 
 ## Example
 
@@ -190,8 +190,9 @@ The connector's runtime dependencies come from `google-cloud-pubsub` (versions p
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/gcp-pubsub -amd verify                                   # needs Docker
-./mvnw -B -pl connectors/gcp-pubsub/gcp-pubsub-connector -am verify -Doperaton.version=2.1.6
+cd connectors/gcp-pubsub   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                   # needs Docker
+./mvnw -B -pl gcp-pubsub-connector -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests use the Pub/Sub emulator (`gcr.io/google.com/cloudsdktool/google-cloud-cli:emulators`) through the Testcontainers `gcloud` module and an embedded engine on H2; the TLS test runs a gRPC server of the Publisher service with a self-signed certificate (created with `keytool`) that requires a client certificate.

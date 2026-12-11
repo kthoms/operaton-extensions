@@ -21,16 +21,17 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), RabbitMQ 5672, management UI 15672 (operaton/operaton)
-../../../mvnw spring-boot:run
+cd connectors/amqp                                    # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), RabbitMQ 5672, management UI 15672 (operaton/operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo); approver: alice / alice
 ```
 
 Request a payment with the management UI (http://localhost:15672, exchange `payments`, routing key `payment.requested`) or the command line:
 
 ```bash
-docker compose exec rabbitmq rabbitmqadmin -u operaton -p operaton publish exchange=payments routing_key=payment.requested \
+docker compose -f example/compose.yaml exec rabbitmq rabbitmqadmin -u operaton -p operaton publish exchange=payments routing_key=payment.requested \
   payload='{"paymentId":"p-1","amount":250,"customer":"alice"}'
 ```
 
@@ -49,5 +50,5 @@ Approve the task in Tasklist (log in as `alice`, set the variable `approved` to 
 ## Test it
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL, RabbitMQ) integration test, Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; Testcontainers (PostgreSQL, RabbitMQ) integration test, Docker required
 ```

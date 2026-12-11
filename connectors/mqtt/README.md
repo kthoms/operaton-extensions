@@ -203,8 +203,9 @@ The tests run against Eclipse Mosquitto 2.1.4 over MQTT 5 and MQTT 3.1.1 (and ov
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/mqtt -amd verify                                   # needs Docker
-./mvnw -B -pl connectors/mqtt/mqtt-connector -am verify -Doperaton.version=2.1.6
+cd connectors/mqtt   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                   # needs Docker
+./mvnw -B -pl mqtt-connector -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests use a real broker (`eclipse-mosquitto:2.1.4-alpine`) through Testcontainers and an embedded engine on H2.

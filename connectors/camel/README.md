@@ -191,8 +191,9 @@ Built and tested against Apache Camel 4.19 (the first Camel line on Spring Boot 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/camel -amd verify                                   # needs Docker for the example's IT
-./mvnw -B -pl connectors/camel -amd verify -Doperaton.version=2.1.6
+cd connectors/camel   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                   # needs Docker for the example's IT
+./mvnw -B verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests of the connector run Camel routes on an embedded Operaton engine (H2), the example's IT runs on PostgreSQL via Testcontainers.

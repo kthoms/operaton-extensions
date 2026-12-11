@@ -323,18 +323,19 @@ limit, stores the order idempotently and recomputes the customer's statistics, w
 database.
 
 ```bash
-cd example
-chmod +x ../../../mvnw
-docker compose up -d --wait
-../../../mvnw spring-boot:run    # Cockpit http://localhost:8080 (demo / demo)
-../../../mvnw verify             # Testcontainers end-to-end tests
+cd connectors/mongodb                                 # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run                    # Cockpit http://localhost:8080 (demo / demo)
+./mvnw verify                                         # extension tests and Testcontainers end-to-end tests of the example
 ```
 
 ## Development
 
 ```bash
-../../../mvnw -B -pl connectors/mongodb -amd verify                                 # needs Docker for the MongoDB tests
-../../../mvnw -B -pl connectors/mongodb/mongodb-connector -am verify -Doperaton.version=2.1.6
+cd connectors/mongodb   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                 # needs Docker for the MongoDB tests
+./mvnw -B -pl mongodb-connector -am verify -Doperaton.version=2.1.6
 ```
 
 Tests: converter and registry unit tests, every operation against real MongoDB 8 and 7 (Testcontainers), TLS against a

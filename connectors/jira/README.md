@@ -178,13 +178,14 @@ The tests run against an embedded engine (H2) of each version, with WireMock sta
 
 ## Example
 
-[`example/`](example/): an incident process that looks for an open ticket of the incident, comments on it when there is one, and otherwise creates a ticket, assigns it to the engineer on call, waits for the resolution and closes the ticket with it. `docker compose up -d --wait` (PostgreSQL and a fake Jira), `../../../mvnw spring-boot:run`, `../../../mvnw verify`.
+[`example/`](example/): an incident process that looks for an open ticket of the incident, comments on it when there is one, and otherwise creates a ticket, assigns it to the engineer on call, waits for the resolution and closes the ticket with it. From `connectors/jira`: `docker compose -f example/compose.yaml up -d --wait` (PostgreSQL and a fake Jira), `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify`.
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/jira -amd verify                              # everything, default Operaton version
-./mvnw -B -pl connectors/jira/jira-connector -am verify -Doperaton.version=2.1.6   # one Operaton version
+cd connectors/jira   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                              # everything, default Operaton version
+./mvnw -B -pl jira-connector -am verify -Doperaton.version=2.1.6   # one Operaton version
 ```
 
 Tests use WireMock in the JVM (no real Jira calls, no real tokens): `JiraActionTest` checks the exact requests of every operation for Cloud and Data Center, `JiraFailureTest` the error model, `JiraEngineTest` the connectors and delegates in an embedded engine, `JiraOperationsCoverageTest` that every operation is registered, has a delegate and is documented.

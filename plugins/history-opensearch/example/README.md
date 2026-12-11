@@ -26,12 +26,14 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-docker compose up -d --wait   # PostgreSQL on 5432, OpenSearch on 9200 (throwaway setup: no security, user operaton/operaton for PostgreSQL)
-../../../mvnw spring-boot:run # run `chmod +x ../../../mvnw` first if needed
+cd plugins/history-opensearch                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, OpenSearch on 9200 (throwaway setup: no security, user operaton/operaton for PostgreSQL)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
-Optional dashboards: `docker compose --profile dashboards up -d --wait`, open http://localhost:5601, create the index
+Optional dashboards: `docker compose -f example/compose.yaml --profile dashboards up -d --wait`, open http://localhost:5601, create the index
 patterns `operaton-process-instances-*`, `operaton-tasks-*`, ... (time field `startTime`) and explore (Discover).
 
 ## Walkthrough
@@ -65,5 +67,6 @@ curl -s 'localhost:9200/operaton-*/_search?q=processDefinitionKey:order-fulfilme
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL + OpenSearch), Docker required
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # Testcontainers (PostgreSQL + OpenSearch), Docker required
 ```

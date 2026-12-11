@@ -199,15 +199,15 @@ OpenSearch: 2.19.1 in the tests and the example.
 ## Example
 
 [`example/`](example/): a Spring Boot order-fulfilment process whose history is searchable in OpenSearch (orders
-by customer, open tasks, orders per state with the average duration). Run it with `docker compose up -d --wait`
-(add `--profile dashboards` for OpenSearch Dashboards), `./mvnw spring-boot:run` (from
-`plugins/history-opensearch/example`, wrapper at the repository root), and `./mvnw verify` for the Testcontainers IT.
+by customer, open tasks, orders per state with the average duration). Run it from the extension's root (it has its own Maven Wrapper) with `cd plugins/history-opensearch`, `docker compose -f example/compose.yaml up -d --wait`
+(add `--profile dashboards` for OpenSearch Dashboards), `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, and `./mvnw verify` for the Testcontainers IT.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/history-opensearch -amd verify            # needs Docker (Colima: export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
-./mvnw -B -pl plugins/history-opensearch/history-opensearch-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/history-opensearch   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify            # needs Docker (Colima: export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
+./mvnw -B -pl history-opensearch-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 Tests: engine tests (H2) against a real OpenSearch 2.19 in Testcontainers (documents after commit, nothing on

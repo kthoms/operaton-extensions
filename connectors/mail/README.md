@@ -250,10 +250,11 @@ starts the `support-ticket` process, an agent answers in Tasklist, and the reply
 customer (caught by Mailpit). Run it:
 
 ```bash
-cd connectors/mail/example
-docker compose up -d --wait
-../../../mvnw spring-boot:run        # Cockpit/Tasklist http://localhost:8080 (demo/demo, agents alice/alice, bob/bob)
-../../../mvnw verify                 # end-to-end IT with Testcontainers
+cd connectors/mail                                    # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run                    # Cockpit/Tasklist http://localhost:8080 (demo/demo, agents alice/alice, bob/bob)
+./mvnw verify                                         # the extension's tests and the end-to-end IT with Testcontainers
 ```
 
 Details: [example/README.md](example/README.md).
@@ -261,8 +262,9 @@ Details: [example/README.md](example/README.md).
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/mail -amd verify                                              # whole extension incl. example (Docker)
-./mvnw -B -pl connectors/mail/mail-connector -am verify -Doperaton.version=2.1.6   # one Operaton version
+cd connectors/mail   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                              # whole extension incl. example (Docker)
+./mvnw -B -pl mail-connector -am verify -Doperaton.version=2.1.6   # one Operaton version
 ```
 
 Tests: GreenMail (in-JVM SMTP/IMAP) for the connectors, the poller and the starter; `ProcessEngineExtension` with H2 and

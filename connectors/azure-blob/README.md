@@ -158,13 +158,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): a document review process. An uploaded document is stored in Azure Blob Storage, a reviewer user task gets a SAS download link, approved documents are moved to an `archive/` prefix with new metadata and rejected ones are deleted. `compose.yaml` starts PostgreSQL and Azurite; `./mvnw verify` runs the process end to end with Testcontainers.
+[`example/`](example/): a document review process. An uploaded document is stored in Azure Blob Storage, a reviewer user task gets a SAS download link, approved documents are moved to an `archive/` prefix with new metadata and rejected ones are deleted. `example/compose.yaml` starts PostgreSQL and Azurite (from `connectors/azure-blob`: `docker compose -f example/compose.yaml up -d --wait`, then `./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`); `./mvnw verify` runs the process end to end with Testcontainers.
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/azure-blob -amd verify                                          # whole extension incl. the example (Docker needed)
-./mvnw -B -pl connectors/azure-blob/azure-blob-connector,connectors/azure-blob/azure-blob-connector-spring-boot-starter -am verify -Doperaton.version=2.1.6   # another Operaton version (connector and starter)
+cd connectors/azure-blob   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                          # whole extension incl. the example (Docker needed)
+./mvnw -B -pl azure-blob-connector,connectors/azure-blob/azure-blob-connector-spring-boot-starter -am verify -Doperaton.version=2.1.6   # another Operaton version (connector and starter)
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests: unit tests, engine tests with `ProcessEngineExtension` (H2) and the store tests run against a real blob service implementation (Azurite 3.38, blob service only, via Testcontainers).

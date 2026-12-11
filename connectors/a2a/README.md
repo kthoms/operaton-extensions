@@ -252,7 +252,8 @@ same application exposes a market-research process and a human expense approval 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/a2a -amd verify
+cd connectors/a2a   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
 ```
 
 Design notes and guesses:

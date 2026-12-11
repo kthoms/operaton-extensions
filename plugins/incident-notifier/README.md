@@ -145,13 +145,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): a payment process whose "Charge payment" service task fails for large amounts; the resulting incident is mailed to a Mailpit inbox and posted to a webhook. `docker compose up -d --wait`, `./mvnw spring-boot:run`, `./mvnw verify` (see its README).
+[`example/`](example/): a payment process whose "Charge payment" service task fails for large amounts; the resulting incident is mailed to a Mailpit inbox and posted to a webhook. From the extension's root: `cd plugins/incident-notifier`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify` (see its README).
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/incident-notifier -amd verify
-./mvnw -B -pl plugins/incident-notifier/incident-notifier-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/incident-notifier   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl incident-notifier-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 Tests: unit tests (renderer, JSON, dispatcher, configuration validation), embedded-engine tests with `ProcessEngineExtension` and H2 (failed job and external task incidents, rollback, failing channel), GreenMail for SMTP, a JDK `HttpServer` for the webhooks; the example runs the full scenario with PostgreSQL and Mailpit via Testcontainers.

@@ -151,13 +151,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): a loan desk. A clerk starts loan applications and reports documents, an underwriter claims the review task and approves, all through GraphQL over HTTP with HTTP Basic and the engine's authorization. `docker compose up -d --wait`, `../../../mvnw spring-boot:run`, `../../../mvnw verify` (see its README).
+[`example/`](example/): a loan desk. A clerk starts loan applications and reports documents, an underwriter claims the review task and approves, all through GraphQL over HTTP with HTTP Basic and the engine's authorization. From the extension's root: `cd plugins/graphql-api`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify` (see its README).
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/graphql-api -amd verify
-./mvnw -B -pl plugins/graphql-api/graphql-api-plugin,plugins/graphql-api/graphql-api-plugin-spring-boot-starter -am verify -Doperaton.version=2.0.0
+cd plugins/graphql-api   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl graphql-api-plugin,plugins/graphql-api/graphql-api-plugin-spring-boot-starter -am verify -Doperaton.version=2.0.0
 ```
 
 Modules: `graphql-api-plugin` (graphql-java 26.1, no Spring; the plugin, schema, data fetchers), `graphql-api-plugin-spring-boot-starter` (auto-configuration, authentication, error mapping), `example/`.

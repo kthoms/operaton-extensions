@@ -93,6 +93,8 @@ if [[ "$KIND" != client ]]; then
     # insert before the end marker, keeping the list sorted is left to the reviewer
     MODULE="$NAME" perl -0pi -e 's|(\n\s*<!-- extensions:end -->)|\n    <module>$ENV{MODULE}</module>$1|' "$AGG"
   fi
+  # the extension's own Maven Wrapper (a copy of the root one), copied after the placeholder substitution
+  "$ROOT/tools/sync-maven-wrapper.sh" "$KINDS/$NAME" > /dev/null
 fi
 
 echo "Created $KINDS/$NAME"

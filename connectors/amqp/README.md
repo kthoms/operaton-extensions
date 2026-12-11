@@ -188,8 +188,9 @@ The starter is built against the Spring Boot version of the parent POM.
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/amqp -amd verify                                   # needs Docker
-./mvnw -B -pl connectors/amqp/amqp-connector -am verify -Doperaton.version=2.1.6
+cd connectors/amqp   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                   # needs Docker
+./mvnw -B -pl amqp-connector -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests use a real broker (`rabbitmq:4-management`) through Testcontainers and an embedded engine on H2.

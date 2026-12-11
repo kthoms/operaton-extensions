@@ -188,14 +188,15 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 [`example/`](example/): an expense approval process whose approvers and finance clerks come from a
 SCIM server (a WireMock container with mappings). A user task is assigned to the SCIM group
 `approvers`, the SCIM group `operaton-admin` administers the engine, and Cockpit/Tasklist login checks
-passwords at a stand-in token endpoint. Run it with `docker compose up -d --wait`, `./mvnw spring-boot:run`;
+passwords at a stand-in token endpoint. Run it from the extension's root with `cd plugins/identity-scim`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`;
 `./mvnw verify` runs it end to end with Testcontainers.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/identity-scim -amd verify          # whole extension incl. the example (Docker needed)
-./mvnw -B -pl plugins/identity-scim/identity-scim-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/identity-scim   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify          # whole extension incl. the example (Docker needed)
+./mvnw -B -pl identity-scim-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.

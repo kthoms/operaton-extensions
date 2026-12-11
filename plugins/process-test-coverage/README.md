@@ -120,14 +120,15 @@ Plugin property (when registering `ProcessTestCoveragePlugin` yourself): `exclud
 
 [`example/`](example/): an invoice approval process whose tests together must execute every element;
 dropping a test fails the build and the report shows the missing path. Run it with
-`../../../mvnw verify` in `example/`, then open
+`./mvnw verify` in the extension's root (`plugins/process-test-coverage`), then open
 `example/target/process-test-coverage/.../index.html`.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/process-test-coverage -amd verify
-./mvnw -B -pl plugins/process-test-coverage/process-test-coverage-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/process-test-coverage   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl process-test-coverage-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 Design:

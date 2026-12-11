@@ -23,9 +23,10 @@ JDK 21, Docker (Compose).
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait        # PostgreSQL :5432, Prometheus :9090, Grafana :3000
-../../../mvnw spring-boot:run
+cd plugins/micrometer-metrics                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait        # PostgreSQL :5432, Prometheus :9090, Grafana :3000
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 # Metrics:            http://localhost:8080/actuator/prometheus
 # Prometheus:         http://localhost:9090      Grafana: http://localhost:3000 (admin / admin), dashboard "Operaton"
@@ -52,7 +53,8 @@ drops and `operaton_incidents_resolved_total` / `operaton_incidents_deleted_tota
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL), Docker required
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # Testcontainers (PostgreSQL), Docker required
 ```
 
 `OrderMetricsIT` runs happy and error orders end to end and asserts the metric values on `/actuator/prometheus`.

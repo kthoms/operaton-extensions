@@ -278,14 +278,15 @@ S3: LocalStack 3.8 in the tests and the example (AWS SDK for Java v2).
 
 [`example/`](example/): an insurer's claim settlement whose history is archived to S3 by the scheduled sweep, removed
 from the engine database by the history cleanup, and still served to the service desk from the archive. From
-`plugins/history-archive-s3/example` (the Maven wrapper is at the repository root): `docker compose up -d --wait`, then
-`../../../mvnw spring-boot:run`; `../../../mvnw verify` runs the Testcontainers IT.
+the extension's root (it has its own Maven Wrapper): `cd plugins/history-archive-s3`, `docker compose -f example/compose.yaml up -d --wait`, then
+`./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`; `./mvnw verify` runs the Testcontainers IT.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/history-archive-s3 -amd verify    # needs Docker (Colima: export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
-./mvnw -B -pl plugins/history-archive-s3/history-archive-s3-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/history-archive-s3   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify    # needs Docker (Colima: export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
+./mvnw -B -pl history-archive-s3-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 Tests: configuration and request validation (unit, including every property set the way `bpm-platform.xml` does);

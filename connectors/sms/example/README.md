@@ -22,8 +22,10 @@ JDK 21 and Docker.
 ## Run it
 
 ```bash
-docker compose up -d --wait   # PostgreSQL on 5432, WireMock playing Twilio on 8090
-../../../mvnw spring-boot:run
+cd connectors/sms                                     # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, WireMock playing Twilio on 8090
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; front desk: alice / alice, bob / bob)
 ```
 
@@ -44,7 +46,7 @@ Error paths: a status `undelivered` (or `failed`) creates the task `Call patient
 ## Run the tests
 
 ```bash
-../../../mvnw verify   # Testcontainers PostgreSQL; Docker required
+./mvnw verify          # from the extension's root: extension tests and the example's Testcontainers PostgreSQL tests; Docker required
 ```
 
 [`AppointmentReminderIT`](src/test/java/io/github/kthoms/operaton/connector/sms/example/AppointmentReminderIT.java) runs the delivered, the undelivered (with a forged callback refused first) and the rejected path end to end, playing Twilio's signed callbacks against the running application.

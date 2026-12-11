@@ -22,9 +22,10 @@ JDK 21, Docker (Compose).
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait        # PostgreSQL :5432 (operaton / operaton)
-../../../mvnw spring-boot:run
+cd plugins/custom-batch                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait        # PostgreSQL :5432 (operaton / operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit: http://localhost:8080 (demo / demo), menu Batches
 ```
 
@@ -46,7 +47,8 @@ Error path: create a batch with an invoice id that does not exist (the integrati
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL), Docker required
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # Testcontainers (PostgreSQL), Docker required
 ```
 
 `InvoiceRecalculationIT` runs the process and the batch end to end on the job executor and checks every total; plus the error path and the item handler.
