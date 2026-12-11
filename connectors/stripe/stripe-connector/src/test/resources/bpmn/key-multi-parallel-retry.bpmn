@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_key-multi-parallel-retry" targetNamespace="http://operaton.org/extensions/stripe/test">
+  <!-- The same Stripe task as a parallel multi-instance activity over three items, one e-mail per item; no explicit idempotency key; the activity's asyncBefore puts one job before the whole multi-instance activity -->
+  <bpmn:process id="key-multi-parallel-retry" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="createCustomer" name="Create customer" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="email">${item}@b.c</operaton:inputParameter>
+            <operaton:outputParameter name="customerId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>stripe-customer-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:multiInstanceLoopCharacteristics operaton:collection="items" operaton:elementVariable="item" isSequential="false"/>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="createCustomer"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="createCustomer" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

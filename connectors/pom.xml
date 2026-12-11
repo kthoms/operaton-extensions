@@ -56,6 +56,9 @@
     <module>aws-lambda</module>
     <module>azure-service-bus</module>
     <module>elasticsearch</module>
+    <module>stripe</module>
+    <module>notion</module>
+    <module>hubspot</module>
     <!-- extensions:end -->
   </modules>
 </project>

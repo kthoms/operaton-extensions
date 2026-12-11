@@ -98,8 +98,9 @@ public final class GraphClient {
         return account;
     }
 
+    /** A copy of the validated configuration: changing it does not change this client. */
     public GraphAccountConfig config() {
-        return config;
+        return config.copy();
     }
 
     /** GET {@code path} with optional query parameters. */

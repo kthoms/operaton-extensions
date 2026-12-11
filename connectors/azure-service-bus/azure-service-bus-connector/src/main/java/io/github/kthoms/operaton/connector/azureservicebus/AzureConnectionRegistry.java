@@ -46,6 +46,7 @@ public final class AzureConnectionRegistry implements AutoCloseable {
                     "No Azure Service Bus connection configured: define at least one connection under"
                             + " operaton.extensions.connector.azure-service-bus.connections");
         }
+        Map<String, AzureConnectionConfig> snapshots = new LinkedHashMap<>();
         configs.forEach((name, config) -> {
             if (name == null || name.isBlank()) {
                 throw new AzureServiceBusException("A Azure Service Bus connection needs a non-blank name");
@@ -53,13 +54,16 @@ public final class AzureConnectionRegistry implements AutoCloseable {
             if (config == null) {
                 throw new AzureServiceBusException("Azure Service Bus connection '" + name + "' has no configuration");
             }
-            config.validate(name);
+            // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+            AzureConnectionConfig snapshot = config.copy();
+            snapshot.validate(name);
+            snapshots.put(name, snapshot);
         });
         if (defaultConnection != null && !defaultConnection.isBlank() && !configs.containsKey(defaultConnection)) {
             throw new AzureServiceBusException("The default Azure Service Bus connection '" + defaultConnection
                     + "' is not configured; configured: " + configs.keySet());
         }
-        this.configs = new LinkedHashMap<>(configs);
+        this.configs = snapshots;
         this.defaultConnection = defaultConnection == null || defaultConnection.isBlank() ? null : defaultConnection;
         this.sender = new MessageSender(Objects.requireNonNull(failureHandler, "failureHandler"));
     }

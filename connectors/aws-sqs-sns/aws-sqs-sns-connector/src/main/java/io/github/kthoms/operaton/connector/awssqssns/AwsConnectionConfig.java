@@ -150,4 +150,22 @@ public class AwsConnectionConfig {
         return "AwsConnectionConfig[endpoint=" + endpoint + ", region=" + region + ", profile=" + profile
                 + ", credentials=" + (accessKey != null ? "static" : "provider-chain") + "]";
     }
+
+    /**
+     * A copy of every setting. The registry validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    AwsConnectionConfig copy() {
+        AwsConnectionConfig copy = new AwsConnectionConfig();
+        copy.endpoint = endpoint;
+        copy.region = region;
+        copy.accessKey = accessKey;
+        copy.secretKey = secretKey;
+        copy.sessionToken = sessionToken;
+        copy.profile = profile;
+        copy.connectTimeout = connectTimeout;
+        copy.socketTimeout = socketTimeout;
+        copy.maxConnections = maxConnections;
+        return copy;
+    }
 }

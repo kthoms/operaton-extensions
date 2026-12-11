@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_payment-intent-incident" targetNamespace="http://operaton.org/extensions/stripe/test">
+  <!-- No bpmnErrorOn: every Stripe failure fails the job, and the job's retry must repeat the call with the same key -->
+  <bpmn:process id="payment-intent-incident" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="createPayment" name="Create payment intent" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="amount">${amount}</operaton:inputParameter>
+            <operaton:inputParameter name="currency">${currency}</operaton:inputParameter>
+            <operaton:outputParameter name="paymentIntentId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>stripe-payment-intent-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="createPayment"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="createPayment" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

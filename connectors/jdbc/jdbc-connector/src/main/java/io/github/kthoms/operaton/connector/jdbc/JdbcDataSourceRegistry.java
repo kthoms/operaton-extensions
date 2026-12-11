@@ -68,7 +68,8 @@ public final class JdbcDataSourceRegistry implements AutoCloseable {
         try {
             for (Map.Entry<String, JdbcDataSourceProperties> e : properties.entrySet()) {
                 String name = e.getKey();
-                JdbcDataSourceProperties settings = e.getValue();
+                // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+                JdbcDataSourceProperties settings = e.getValue().copy();
                 settings.validate(name);
                 DataSource supplied = instances.get(name);
                 if (supplied != null) {
@@ -162,9 +163,9 @@ public final class JdbcDataSourceRegistry implements AutoCloseable {
         return entries.keySet();
     }
 
-    /** The settings of a data source (statement defaults, participation flag). */
+    /** The settings of a data source (statement defaults, participation flag). A copy: changing it does not change the registry. */
     public JdbcDataSourceProperties settings(String name) {
-        return entry(name).settings();
+        return entry(name).settings().copy();
     }
 
     private Entry entry(String name) {

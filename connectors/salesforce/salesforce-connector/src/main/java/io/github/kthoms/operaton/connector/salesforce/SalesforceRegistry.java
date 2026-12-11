@@ -50,8 +50,10 @@ public final class SalesforceRegistry implements AutoCloseable {
             if (config == null) {
                 throw new SalesforceException("Salesforce org '" + name + "' has no configuration");
             }
-            config.validate(name);
-            clients.put(name, new SalesforceClient(name, config, sleeper, clock));
+            // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+            SalesforceOrgConfig snapshot = config.copy();
+            snapshot.validate(name);
+            clients.put(name, new SalesforceClient(name, snapshot, sleeper, clock));
         });
         if (defaultOrg != null && !defaultOrg.isBlank() && !clients.containsKey(defaultOrg)) {
             throw new SalesforceException("The default Salesforce org '" + defaultOrg

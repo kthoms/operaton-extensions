@@ -18,3 +18,6 @@ operaton:
           terms: classpath:templates/terms.html
         page-size: A4
         margin: 20
+# The demo REST API (/engine-rest) is unauthenticated: listen on loopback only.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

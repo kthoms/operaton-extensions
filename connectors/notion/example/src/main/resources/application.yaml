@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      notion:
+        default-workspace: support
+        workspaces:
+          support:
+            # WireMock from compose.yaml plays the Notion API. In a real setup remove base-url and put the
+            # secret of your integration (https://www.notion.so/profile/integrations) into NOTION_TOKEN.
+            base-url: ${NOTION_BASE_URL:http://localhost:8089}
+            token: ${NOTION_TOKEN:secret_demo_token}

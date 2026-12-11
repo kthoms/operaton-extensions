@@ -102,6 +102,33 @@ class McpProcessServerTest {
     }
 
     @Test
+    void changingTheCallersConfigAfterConstructionDoesNotChangeWhatTheServerUses() {
+        ProcessEngine engine = engine("mcp-snapshot", "full");
+        try {
+            McpServerConfig config = config(List.of("good"), false);
+            McpServerConfig.Client assistant = new McpServerConfig.Client();
+            assistant.setToken("assistant-token");
+            assistant.setTools(List.of("place_order"));
+            config.getClients().put("assistant", assistant);
+            McpProcessServer server = new McpProcessServer(engine, config);
+
+            config.setBearerTokens(List.of("evil"));
+            config.getClients().get("assistant").setTools(List.of());
+            config.getClients().get("assistant").setToken("evil-client");
+            config.setAllowAnonymous(true);
+
+            assertThat(server.authenticate("Bearer evil")).isNull();
+            assertThat(server.authenticate("Bearer evil-client")).isNull();
+            assertThat(server.authenticate("Bearer good")).startsWith("client-");
+            assertThat(server.authenticate("Bearer assistant-token")).isEqualTo("assistant");
+            assertThat(server.mayCall("assistant", McpProcessServer.STATUS_TOOL))
+                    .isFalse();
+        } finally {
+            engine.close();
+        }
+    }
+
+    @Test
     void anonymousServersKnowOnlyOneClient() {
         ProcessEngine engine = engine("mcp-anon", "full");
         try {

@@ -138,4 +138,53 @@ class OpenSearchInputValidationTest {
                     .hasMessageContaining("cannot connect");
         }
     }
+
+    /**
+     * The 512-byte id bound counts UTF-8 bytes and applies to every operation that takes an id; an id of exactly 512
+     * bytes passes the bound and reaches the (closed) connection.
+     */
+    @Test
+    void anIdLongerThan512BytesIsRejectedInEveryOperationAndExactly512IsNot() {
+        // 171 euro signs are 513 bytes in UTF-8 although only 171 characters; 256 x U+00E9 are exactly 512 bytes
+        for (String tooLong : List.of("x".repeat(513), "\u20ac".repeat(171))) {
+            for (OpenSearchOperation op : List.of(
+                    OpenSearchOperation.INDEX,
+                    OpenSearchOperation.GET,
+                    OpenSearchOperation.UPDATE,
+                    OpenSearchOperation.DELETE)) {
+                assertThatThrownBy(() -> operations.execute(op, idInputs(op, tooLong)))
+                        .as(op + " with " + tooLong.length() + " characters")
+                        .isInstanceOf(OpenSearchConnectorException.class)
+                        .hasMessageContaining("An id must not be longer than 512 bytes (UTF-8), but has 513 bytes");
+            }
+            assertThatThrownBy(() -> operations.execute(
+                            OpenSearchOperation.BULK,
+                            in("idField", "k", "documents", List.of(Map.of("k", "fine"), Map.of("k", tooLong)))))
+                    .isInstanceOf(OpenSearchConnectorException.class)
+                    .hasMessageContaining("'documents'[1]: An id must not be longer than 512 bytes");
+        }
+        for (String exactly512 : List.of("x".repeat(512), "\u00e9".repeat(256))) {
+            for (OpenSearchOperation op : List.of(
+                    OpenSearchOperation.INDEX,
+                    OpenSearchOperation.GET,
+                    OpenSearchOperation.UPDATE,
+                    OpenSearchOperation.DELETE)) {
+                assertThatThrownBy(() -> operations.execute(op, idInputs(op, exactly512)))
+                        .as(op + " with " + exactly512.length() + " characters")
+                        .hasMessageContaining("cannot connect");
+            }
+            assertThatThrownBy(() -> operations.execute(
+                            OpenSearchOperation.BULK,
+                            in("idField", "k", "documents", List.of(Map.of("k", exactly512)))))
+                    .hasMessageContaining("cannot connect");
+        }
+    }
+
+    private Map<String, Object> idInputs(OpenSearchOperation op, String id) {
+        Map<String, Object> inputs = in("id", id);
+        if (op == OpenSearchOperation.INDEX || op == OpenSearchOperation.UPDATE) {
+            inputs.put("document", Map.of("a", 1));
+        }
+        return inputs;
+    }
 }

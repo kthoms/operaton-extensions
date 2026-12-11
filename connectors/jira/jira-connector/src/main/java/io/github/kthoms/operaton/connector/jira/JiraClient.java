@@ -43,7 +43,9 @@ public final class JiraClient {
         this(name, config, Sleeper.real());
     }
 
-    JiraClient(String name, JiraInstanceConfig config, Sleeper sleeper) {
+    JiraClient(String name, JiraInstanceConfig callerConfig, Sleeper sleeper) {
+        // validate and use a snapshot: a later change of the caller's bean must not bypass validation
+        JiraInstanceConfig config = callerConfig.copy();
         config.validate(name);
         this.name = name;
         this.deployment = config.deploymentType();

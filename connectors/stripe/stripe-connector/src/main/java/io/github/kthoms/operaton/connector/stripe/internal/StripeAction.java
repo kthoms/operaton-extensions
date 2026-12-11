@@ -1,0 +1,398 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.stripe.internal;
+
+import io.github.kthoms.operaton.connector.stripe.StripeAccountRegistry;
+import io.github.kthoms.operaton.connector.stripe.StripeApiException;
+import io.github.kthoms.operaton.connector.stripe.StripeClient;
+import io.github.kthoms.operaton.connector.stripe.StripeException;
+import io.github.kthoms.operaton.connector.stripe.StripeReply;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.AbstractMap;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
+import org.operaton.bpm.engine.delegate.BpmnError;
+
+/**
+ * One operation on the Stripe API: its connector id, HTTP method, path, parameters and the mapping of the answer
+ * to result parameters. Connectors and delegates only differ in where they take the parameters from and where
+ * they put the results. Not API.
+ */
+public enum StripeAction {
+    CUSTOMER_CREATE(
+            "stripe-customer-create",
+            "POST",
+            "/v1/customers",
+            null,
+            null,
+            f("email", Type.STRING, false),
+            f("name", Type.STRING, false),
+            f("phone", Type.STRING, false),
+            f("description", Type.STRING, false),
+            f("paymentMethod", Type.STRING, false),
+            f("address", Type.OBJECT, false),
+            f("metadata", Type.OBJECT, false)),
+    CUSTOMER_RETRIEVE("stripe-customer-retrieve", "GET", "/v1/customers/", "customerId", null),
+    PAYMENT_INTENT_CREATE(
+            "stripe-payment-intent-create",
+            "POST",
+            "/v1/payment_intents",
+            null,
+            null,
+            f("amount", Type.LONG, true),
+            f("currency", Type.CURRENCY, true),
+            f("customer", Type.STRING, false),
+            f("description", Type.STRING, false),
+            f("paymentMethod", Type.STRING, false),
+            f("confirm", Type.BOOLEAN, false),
+            f("captureMethod", Type.STRING, false),
+            f("receiptEmail", Type.STRING, false),
+            f("automaticPaymentMethods", Type.AUTOMATIC_PAYMENT_METHODS, false),
+            f("returnUrl", Type.STRING, false),
+            f("offSession", Type.BOOLEAN, false),
+            f("metadata", Type.OBJECT, false)),
+    PAYMENT_INTENT_RETRIEVE("stripe-payment-intent-retrieve", "GET", "/v1/payment_intents/", "paymentIntentId", null),
+    REFUND_CREATE(
+            "stripe-refund-create",
+            "POST",
+            "/v1/refunds",
+            null,
+            params -> {
+                if (params.has("paymentIntent") == params.has("charge")) {
+                    throw new StripeException(
+                            "stripe-refund-create: exactly one of the parameters 'paymentIntent' and 'charge' is required");
+                }
+            },
+            f("paymentIntent", Type.STRING, false),
+            f("charge", Type.STRING, false),
+            f("amount", Type.LONG, false),
+            f("reason", Type.STRING, false),
+            f("metadata", Type.OBJECT, false)),
+    CHARGE_RETRIEVE("stripe-charge-retrieve", "GET", "/v1/charges/", "chargeId", null),
+    INVOICE_RETRIEVE("stripe-invoice-retrieve", "GET", "/v1/invoices/", "invoiceId", null),
+    CHECKOUT_SESSION_CREATE(
+            "stripe-checkout-session-create",
+            "POST",
+            "/v1/checkout/sessions",
+            null,
+            null,
+            f("mode", Type.STRING, true),
+            f("successUrl", Type.STRING, false),
+            f("cancelUrl", Type.STRING, false),
+            f("customer", Type.STRING, false),
+            f("customerEmail", Type.STRING, false),
+            f("clientReferenceId", Type.STRING, false),
+            f("lineItems", Type.OBJECT, false),
+            f("metadata", Type.OBJECT, false));
+
+    /** Parameters every action takes. */
+    public static final Set<String> COMMON = Set.of("account", "bpmnErrorOn", "idempotencyKey", "expand", "parameters");
+
+    private static final Pattern RESOURCE_ID = Pattern.compile("[A-Za-z0-9_\\-]{1,255}");
+    private static final String CLIENT_SECRET = "client_secret";
+    private static final Pattern IDEMPOTENCY_KEY = Pattern.compile("[\\x21-\\x7E]{1,255}");
+
+    private enum Type {
+        STRING,
+        LONG,
+        BOOLEAN,
+        /** A map, a list or JSON text of one, sent in bracket notation. */
+        OBJECT,
+        /** A currency code, sent in lower case as Stripe documents it. */
+        CURRENCY,
+        /** A boolean sent as {@code automatic_payment_methods[enabled]}. */
+        AUTOMATIC_PAYMENT_METHODS
+    }
+
+    private record Field(String name, Type type, boolean required) {}
+
+    private static Field f(String name, Type type, boolean required) {
+        return new Field(name, type, required);
+    }
+
+    private final String id;
+    private final String method;
+    private final String path;
+    private final String idParameter;
+    private final Consumer<StripeParams> validation;
+    private final List<Field> fields;
+
+    StripeAction(
+            String id,
+            String method,
+            String path,
+            String idParameter,
+            Consumer<StripeParams> validation,
+            Field... fields) {
+        this.id = id;
+        this.method = method;
+        this.path = path;
+        this.idParameter = idParameter;
+        this.validation = validation;
+        this.fields = List.of(fields);
+    }
+
+    /** The connector id used in {@code operaton:connectorId}. */
+    public String id() {
+        return id;
+    }
+
+    /** The names of all parameters of this action, common ones included. */
+    public Set<String> parameterNames() {
+        Set<String> names = new TreeSet<>(COMMON);
+        fields.forEach(field -> names.add(field.name()));
+        if (idParameter != null) {
+            names.add(idParameter);
+        }
+        return names;
+    }
+
+    /**
+     * Runs the action.
+     *
+     * @param raw the parameters
+     * @param strict whether a parameter that is not known fails the call (connectors); delegates read the
+     *     execution's local variables, which can hold others
+     * @param context where the call is made, to derive the idempotency key of a write
+     * @return the result parameters: every top-level scalar of Stripe's answer under its camel-case name, plus
+     *     {@code requestId}, {@code idempotencyKey} (writes), {@code idempotentReplayed}, {@code httpStatus} and
+     *     {@code responseJson}
+     * @throws BpmnError when Stripe rejects the call with a failure that {@code bpmnErrorOn} selects
+     * @throws StripeException for every other failure
+     */
+    public Map<String, Object> execute(
+            StripeAccountRegistry registry,
+            Map<String, Object> raw,
+            boolean strict,
+            Set<String> extraNames,
+            CallContext context) {
+        StripeParams params = new StripeParams(id, raw);
+        if (strict) {
+            Set<String> known = new HashSet<>(parameterNames());
+            known.addAll(extraNames);
+            for (String name : raw.keySet()) {
+                if (!known.contains(name)) {
+                    throw new StripeException(
+                            id + ": unknown parameter '" + name + "'; known parameters: " + new TreeSet<>(known));
+                }
+            }
+        }
+        Set<String> bpmnErrorOn = bpmnErrorOn(params);
+        StripeClient client = registry.account(params.string("account"));
+
+        String requestPath = path;
+        if (idParameter != null) {
+            String resourceId = params.requiredString(idParameter);
+            if (!RESOURCE_ID.matcher(resourceId).matches()) {
+                throw new StripeException(id + ": parameter '" + idParameter
+                        + "' is not a Stripe object id (letters, digits, '_' and '-' only)");
+            }
+            requestPath = path + URLEncoder.encode(resourceId, StandardCharsets.UTF_8);
+        }
+        List<Map.Entry<String, String>> form = form(params);
+        if (!method.equals("POST") && params.string("idempotencyKey") != null) {
+            throw new StripeException(id + ": parameter 'idempotencyKey' is only for writes; a read sends no key");
+        }
+        String idempotencyKey = method.equals("POST") ? idempotencyKey(params, context) : null;
+
+        StripeReply reply;
+        try {
+            reply = client.call(id, method, requestPath, form, idempotencyKey);
+        } catch (StripeApiException e) {
+            if (e.errorKind() != null && bpmnErrorOn.contains(e.errorKind())) {
+                throw new BpmnError(e.bpmnErrorCode(), e.getMessage(), e);
+            }
+            throw e;
+        }
+        return result(reply, idempotencyKey);
+    }
+
+    private List<Map.Entry<String, String>> form(StripeParams params) {
+        List<Map.Entry<String, String>> form = new ArrayList<>();
+        if (validation != null) {
+            validation.accept(params);
+        }
+        for (Field field : fields) {
+            String key = FormEncoder.snake(field.name());
+            switch (field.type()) {
+                case STRING -> {
+                    String value = field.required() ? params.requiredString(field.name()) : params.string(field.name());
+                    add(form, key, value);
+                }
+                case CURRENCY -> {
+                    String value = field.required() ? params.requiredString(field.name()) : params.string(field.name());
+                    add(form, key, value == null ? null : value.strip().toLowerCase(Locale.ROOT));
+                }
+                case LONG -> {
+                    Long value = params.longValue(field.name());
+                    if (value == null && field.required()) {
+                        throw new StripeException(id + ": parameter '" + field.name() + "' is required");
+                    }
+                    add(form, key, value == null ? null : value.toString());
+                }
+                case BOOLEAN -> {
+                    Boolean value = params.bool(field.name());
+                    add(form, key, value == null ? null : value.toString());
+                }
+                case AUTOMATIC_PAYMENT_METHODS -> {
+                    Boolean value = params.bool(field.name());
+                    add(form, key + "[enabled]", value == null ? null : value.toString());
+                }
+                case OBJECT -> {
+                    Object value = params.structure(field.name());
+                    if (value != null) {
+                        FormEncoder.flatten(id, key, value, form);
+                    }
+                }
+            }
+        }
+        List<String> expand = params.stringList("expand");
+        for (int i = 0; i < expand.size(); i++) {
+            form.add(new AbstractMap.SimpleImmutableEntry<>("expand[" + i + "]", expand.get(i)));
+        }
+        Object extra = params.structure("parameters");
+        if (extra != null) {
+            if (!(extra instanceof Map)) {
+                throw new StripeException(id + ": parameter 'parameters' must be a map or a JSON object");
+            }
+            Set<String> given = new HashSet<>();
+            form.forEach(entry -> given.add(entry.getKey()));
+            List<Map.Entry<String, String>> more = new ArrayList<>();
+            ((Map<?, ?>) extra).forEach((name, value) -> {
+                if (!(name instanceof String text) || text.isBlank() || text.contains("[") || text.contains("]")) {
+                    throw new StripeException(
+                            id + ": a key of 'parameters' is not a plain, non-blank text without brackets");
+                }
+                FormEncoder.flatten(id, text, value, more);
+            });
+            for (Map.Entry<String, String> entry : more) {
+                for (String named : given) {
+                    if (overlaps(entry.getKey(), named)) {
+                        throw new StripeException(id + ": 'parameters' sets '" + entry.getKey() + "', which overlaps '"
+                                + named + "' set by a named parameter; set it in one place");
+                    }
+                }
+            }
+            form.addAll(more);
+        }
+        return form;
+    }
+
+    /**
+     * Whether two form keys address the same field or one lies inside the other ({@code metadata} and {@code
+     * metadata[order]}, {@code expand[0]} and {@code expand[0]}), so that sending both would merge or clash.
+     */
+    private static boolean overlaps(String a, String b) {
+        return a.equals(b) || a.startsWith(b + "[") || b.startsWith(a + "[") || root(a).equals(root(b));
+    }
+
+    /** The top-level field of a form key: {@code metadata} for {@code metadata[order]}. */
+    private static String root(String key) {
+        int bracket = key.indexOf('[');
+        return bracket < 0 ? key : key.substring(0, bracket);
+    }
+
+    private static void add(List<Map.Entry<String, String>> form, String key, String value) {
+        if (value != null) {
+            form.add(new AbstractMap.SimpleImmutableEntry<>(key, value));
+        }
+    }
+
+    private String idempotencyKey(StripeParams params, CallContext context) {
+        String explicit = params.string("idempotencyKey");
+        if (explicit != null) {
+            if (!IDEMPOTENCY_KEY.matcher(explicit).matches()) {
+                throw new StripeException(
+                        id + ": parameter 'idempotencyKey' must be 1 to 255 printable ASCII characters without spaces");
+            }
+            return explicit;
+        }
+        String missing = context.missingKeyReason();
+        if (missing != null) {
+            throw new StripeException(id + ": " + missing + ", or set the parameter 'idempotencyKey'");
+        }
+        return context.idempotencyKey();
+    }
+
+    private Set<String> bpmnErrorOn(StripeParams params) {
+        Set<String> kinds = new LinkedHashSet<>();
+        for (String kind : params.stringList("bpmnErrorOn")) {
+            String normalized = kind.toUpperCase(Locale.ROOT);
+            if (!StripeApiException.ERROR_KINDS.contains(normalized)) {
+                throw new StripeException(id + ": parameter 'bpmnErrorOn' has an unknown value; allowed: "
+                        + new TreeSet<>(StripeApiException.ERROR_KINDS));
+            }
+            kinds.add(normalized);
+        }
+        return kinds;
+    }
+
+    private static Map<String, Object> result(StripeReply reply, String idempotencyKey) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        reply.body().forEach((name, value) -> {
+            if (value instanceof CharSequence || value instanceof Number || value instanceof Boolean) {
+                result.put(FormEncoder.camel(name), value instanceof CharSequence chars ? chars.toString() : value);
+            }
+        });
+        result.put("httpStatus", reply.status());
+        result.put("requestId", reply.requestId());
+        if (idempotencyKey != null) {
+            result.put("idempotencyKey", idempotencyKey);
+        }
+        result.put("idempotentReplayed", reply.idempotentReplayed());
+        result.put(
+                "responseJson",
+                containsClientSecret(reply.body()) ? Json.write(withoutClientSecret(reply.body())) : reply.json());
+        return result;
+    }
+
+    /**
+     * Whether a {@code client_secret} (a payment intent's or a checkout session's credential for the customer's
+     * browser) occurs anywhere in the answer, top level or in an expanded object.
+     */
+    private static boolean containsClientSecret(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            if (map.containsKey(CLIENT_SECRET)) {
+                return true;
+            }
+            return map.values().stream().anyMatch(StripeAction::containsClientSecret);
+        }
+        if (value instanceof List<?> list) {
+            return list.stream().anyMatch(StripeAction::containsClientSecret);
+        }
+        return false;
+    }
+
+    /**
+     * A copy of the answer without any {@code client_secret}, for {@code responseJson}: the whole answer is often
+     * stored as a variable, where Cockpit and the history show it. The secret is only available as the result
+     * {@code clientSecret}, which has to be mapped (or, for a delegate, asked for) on purpose.
+     */
+    private static Object withoutClientSecret(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            Map<Object, Object> copy = new LinkedHashMap<>();
+            map.forEach((name, item) -> {
+                if (!CLIENT_SECRET.equals(name)) {
+                    copy.put(name, withoutClientSecret(item));
+                }
+            });
+            return copy;
+        }
+        if (value instanceof List<?> list) {
+            return list.stream().map(StripeAction::withoutClientSecret).toList();
+        }
+        return value;
+    }
+}

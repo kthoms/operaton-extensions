@@ -7,6 +7,8 @@ package io.github.kthoms.operaton.connector.opensearch;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -105,5 +107,66 @@ class OpenSearchClientRegistryTest {
         assertThat(connection.defaultSize()).isEqualTo(25);
         assertThat(connection.maxSize()).isEqualTo(10_000);
         assertThat(connection.toString()).doesNotContain("localhost");
+    }
+
+    @Test
+    void aNullEntryIsRefused() {
+        Map<String, OpenSearchConnectionProperties> withNull = new LinkedHashMap<>();
+        withNull.put("broken", null);
+
+        assertThatThrownBy(() -> new OpenSearchClientRegistry(withNull))
+                .isInstanceOf(OpenSearchConnectorException.class)
+                .hasMessageContaining("Connection 'broken' has no settings");
+    }
+
+    @Test
+    void copyCarriesEveryInstanceField() throws IllegalAccessException {
+        OpenSearchConnectionProperties original = new OpenSearchConnectionProperties();
+        OpenSearchConnectionProperties defaults = new OpenSearchConnectionProperties();
+        int fields = 0;
+        for (Field field : OpenSearchConnectionProperties.class.getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers())) {
+                continue;
+            }
+            field.setAccessible(true);
+            Object changed = nonDefault(field.getType());
+            assertThat(changed).as(field.getName()).isNotEqualTo(field.get(defaults));
+            field.set(original, changed);
+            fields++;
+        }
+
+        OpenSearchConnectionProperties copy = original.copy();
+
+        // a new field must be added to copy(): this count fails first and points here
+        assertThat(fields).isEqualTo(16);
+        assertThat(copy).isNotSameAs(original);
+        for (Field field : OpenSearchConnectionProperties.class.getDeclaredFields()) {
+            if (!Modifier.isStatic(field.getModifiers())) {
+                field.setAccessible(true);
+                assertThat(field.get(copy)).as(field.getName()).isEqualTo(field.get(original));
+            }
+        }
+        assertThat(copy.getUris()).isNotSameAs(original.getUris());
+        original.getUris().add("http://elsewhere:9200");
+        assertThat(copy.getUris()).containsExactly("http://changed:9200");
+    }
+
+    private static Object nonDefault(Class<?> type) {
+        if (type == String.class) {
+            return "changed";
+        }
+        if (type == int.class) {
+            return 7;
+        }
+        if (type == boolean.class) {
+            return true;
+        }
+        if (type == Duration.class) {
+            return Duration.ofSeconds(42);
+        }
+        if (type == List.class) {
+            return new java.util.ArrayList<>(List.of("http://changed:9200"));
+        }
+        throw new IllegalStateException("no test value for a field of type " + type + ": extend nonDefault and copy()");
     }
 }

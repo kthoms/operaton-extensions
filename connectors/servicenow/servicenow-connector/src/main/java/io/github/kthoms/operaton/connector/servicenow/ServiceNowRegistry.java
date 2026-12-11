@@ -50,8 +50,10 @@ public final class ServiceNowRegistry implements AutoCloseable {
             if (config == null) {
                 throw new ServiceNowException("ServiceNow instance '" + name + "' has no configuration");
             }
-            config.validate(name);
-            clients.put(name, new ServiceNowClient(name, config, sleeper, clock));
+            // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+            ServiceNowInstanceConfig snapshot = config.copy();
+            snapshot.validate(name);
+            clients.put(name, new ServiceNowClient(name, snapshot, sleeper, clock));
         });
         if (defaultInstance != null && !defaultInstance.isBlank() && !clients.containsKey(defaultInstance)) {
             throw new ServiceNowException("The default ServiceNow instance '" + defaultInstance

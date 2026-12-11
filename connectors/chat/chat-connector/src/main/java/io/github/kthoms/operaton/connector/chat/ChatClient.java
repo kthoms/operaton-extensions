@@ -55,8 +55,10 @@ public final class ChatClient {
         this(name, config, DEFAULT_STRING_VARIABLE_LIMIT, sleeper);
     }
 
-    ChatClient(String name, ChatChannelConfig config, int stringVariableLimit, Sleeper sleeper) {
+    ChatClient(String name, ChatChannelConfig callerConfig, int stringVariableLimit, Sleeper sleeper) {
         this.stringVariableLimit = checkStringVariableLimit(stringVariableLimit);
+        // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+        ChatChannelConfig config = callerConfig.copy();
         config.validate(name);
         this.name = name;
         this.config = config;

@@ -166,6 +166,27 @@ public class GcpConnectionConfig {
         this.keyStoreType = keyStoreType;
     }
 
+    /**
+     * A copy of every setting. {@link GcpConnectionRegistry} validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    GcpConnectionConfig copy() {
+        GcpConnectionConfig copy = new GcpConnectionConfig();
+        copy.projectId = projectId;
+        copy.emulatorHost = emulatorHost;
+        copy.credentialsFile = credentialsFile;
+        copy.endpoint = endpoint;
+        copy.publishTimeout = publishTimeout;
+        copy.maxQueuedMessagesPerKey = maxQueuedMessagesPerKey;
+        copy.trustStore = trustStore;
+        copy.trustStorePassword = trustStorePassword;
+        copy.trustStoreType = trustStoreType;
+        copy.keyStore = keyStore;
+        copy.keyStorePassword = keyStorePassword;
+        copy.keyStoreType = keyStoreType;
+        return copy;
+    }
+
     /** Checks the configuration; throws {@link GcpPubSubException} naming the connection and the problem. */
     void validate(String connectionName) {
         String where = "Google Cloud connection '" + connectionName + "': ";
