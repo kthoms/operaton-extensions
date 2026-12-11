@@ -244,8 +244,9 @@ Salesforce: REST API version 46.0 or later (default `62.0`).
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/salesforce -amd verify
-./mvnw -B -pl connectors/salesforce -amd verify -Doperaton.version=2.0.0   # another pinned minor, see compatibility/
+cd connectors/salesforce   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B verify -Doperaton.version=2.0.0   # another pinned minor, see compatibility/
 ```
 
 Tests: unit tests of the SOQL binding (a table of hostile values that must stay inside their literal, read back with the documented escape sequences), the JSON reader (numbers without loss, escapes, depth limit, malformed input), the call parameters, the JWT assertion (verified with the public key) and its audience, the startup validation including the time budget, and every operation, the token cache and 401 renewal (also under concurrent calls), the retry policy (`Retry-After` in both forms, 429, the backoff clamp, the token endpoint with a fresh assertion per attempt, `max-call-duration` over query pages), the stalled-body deadline, the 32 MiB answer cap and the error mapping against WireMock (and a raw socket server where WireMock cannot misbehave enough) with answers in the shapes of the Salesforce documentation; engine tests with an embedded engine (H2, Spin JSON) that run the connector and the delegate from BPMN, an engine test without Spin JSON (a write whose result may not fit the limit is refused before any request), including BPMN errors from `bpmnErrorCodes` and query results over the string-variable-limit (2000 by default, a raised limit of 4000) stored and read back; the starter's auto-configuration test; and the example's end-to-end IT with PostgreSQL via Testcontainers. There is no Salesforce emulator, so no test talks to a real org.

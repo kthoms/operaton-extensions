@@ -15,18 +15,19 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), Pulsar 6650 (HTTP admin on 8081)
-../../../mvnw spring-boot:run
+cd connectors/pulsar                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), Pulsar 6650 (HTTP admin on 8081)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
 Place an order and watch the result:
 
 ```bash
-docker compose exec pulsar bin/pulsar-client produce order-placed -k o-1 \
+docker compose -f example/compose.yaml exec pulsar bin/pulsar-client produce order-placed -k o-1 \
   -m '{"orderId":"o-1","amount":250,"customer":"alice"}'
-docker compose exec pulsar bin/pulsar-client consume order-confirmed -s watch -n 1 -p Earliest
+docker compose -f example/compose.yaml exec pulsar bin/pulsar-client consume order-confirmed -s watch -n 1 -p Earliest
 ```
 
 An amount above 1000 is rejected and ends in `order-rejected`; a message that is not JSON ends in `order-placed-dlt`. The survey message goes to `order-survey` and is invisible to shared subscriptions for a week (`surveyDelayMs` in `application.yaml`).
@@ -43,5 +44,5 @@ An amount above 1000 is rejected and ends in `order-rejected`; a message that is
 ## Test it
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL, Pulsar) integration test, Docker required
+./mvnw verify                 # from the extension's root: extension tests and the example's Testcontainers (PostgreSQL, Pulsar) integration test, Docker required
 ```

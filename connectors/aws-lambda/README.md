@@ -192,8 +192,9 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/aws-lambda -amd verify                                              # whole extension incl. the example (Docker needed)
-./mvnw -B -pl connectors/aws-lambda/aws-lambda-connector -am verify -Doperaton.version=2.1.6 # another Operaton version
+cd connectors/aws-lambda   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                              # whole extension incl. the example (Docker needed)
+./mvnw -B -pl aws-lambda-connector -am verify -Doperaton.version=2.1.6 # another Operaton version
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests: unit tests (configuration table, payload limits at the exact boundary against an unreachable endpoint, payload conversion), protocol tests against a local server that speaks the Lambda Invoke wire format (throttling and retries, `Handled` errors, timeouts, multibyte text, credentials absent from logs and exceptions, with the connector's loggers captured at TRACE; payload writer limits: reference cycles, exponential repetition of shared objects, value and size caps; the SDK client's `apiCallTimeout` equal to the worst case), a credential chain test against a local STS stub, engine tests with `ProcessEngineExtension` (H2) from BPMN against a real Lambda implementation (LocalStack 3.8 via Testcontainers, Python 3.12 functions, including one that raises and one that returns an error document, both answered as `Unhandled`; LocalStack starts the function runtimes as containers through the Docker socket).

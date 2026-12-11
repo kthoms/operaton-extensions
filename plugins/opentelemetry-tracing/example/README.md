@@ -21,8 +21,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-docker compose up -d --wait   # PostgreSQL and Jaeger
-../../../mvnw spring-boot:run
+cd plugins/opentelemetry-tracing                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL and Jaeger
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)   Jaeger: http://localhost:16686
 ```
 
@@ -47,5 +49,6 @@ Throwaway credentials: PostgreSQL `operaton`/`operaton`.
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers: PostgreSQL and Jaeger, Docker required
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # Testcontainers: PostgreSQL and Jaeger, Docker required
 ```

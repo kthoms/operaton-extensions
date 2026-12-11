@@ -206,17 +206,19 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 with PostgreSQL holding both the engine database and a second `business` database.
 
 ```bash
-cd example
-docker compose up -d --wait
-../../../mvnw spring-boot:run    # Cockpit http://localhost:8080 (demo / demo)
-../../../mvnw verify             # Testcontainers end-to-end tests
+cd connectors/jdbc                                    # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run                    # Cockpit http://localhost:8080 (demo / demo)
+./mvnw verify                                         # the extension's tests and the example's Testcontainers end-to-end tests
 ```
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/jdbc -amd verify                                   # needs Docker for the PostgreSQL tests
-./mvnw -B -pl connectors/jdbc/jdbc-connector -am verify -Doperaton.version=2.1.6
+cd connectors/jdbc   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                   # needs Docker for the PostgreSQL tests
+./mvnw -B -pl jdbc-connector -am verify -Doperaton.version=2.1.6
 ```
 
 Tests: parser and binding tests, H2 tests (types, limits, injection attempts), engine tests with

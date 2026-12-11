@@ -223,8 +223,9 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/msgraph -amd verify                                      # whole extension incl. the example (Docker needed)
-./mvnw -B -pl connectors/msgraph/msgraph-connector -am verify -Doperaton.version=2.1.6   # another Operaton version
+cd connectors/msgraph   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                      # whole extension incl. the example (Docker needed)
+./mvnw -B -pl msgraph-connector -am verify -Doperaton.version=2.1.6   # another Operaton version
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests: unit tests, engine tests with `ProcessEngineExtension` (H2), a class-level engine test that every delegate text result over the string-variable limit (default 2000, raised 4000) is stored as a JSON object value (`LongTextEngineTest`, with and without Spin JSON) and the whole client against WireMock servers that stand in for the token endpoint and Graph (a TLS server for the trust store). Request and response payloads in the tests are the examples of the Graph REST reference and the Entra ID protocol pages, cited in the test comments. There is no test against the real service: that needs a tenant and real credentials.

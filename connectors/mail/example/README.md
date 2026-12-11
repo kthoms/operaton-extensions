@@ -20,9 +20,10 @@ reply by mail.
 Prerequisites: JDK 21, Docker.
 
 ```bash
-docker compose up -d --wait   # PostgreSQL, GreenMail (support mailbox), Mailpit (outgoing mail)
-chmod +x ../../../mvnw
-../../../mvnw spring-boot:run
+cd connectors/mail                                    # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL, GreenMail (support mailbox), Mailpit (outgoing mail)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080  (demo / demo; agents alice/alice and bob/bob)
 ```
 
@@ -49,5 +50,5 @@ Throwaway credentials: PostgreSQL `operaton`/`operaton`; support mailbox IMAP us
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # SupportTicketIT: PostgreSQL, GreenMail and Mailpit in Testcontainers, Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; SupportTicketIT: PostgreSQL, GreenMail and Mailpit in Testcontainers, Docker required
 ```

@@ -24,9 +24,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL with the databases operaton and business (initdb/01-business.sql)
-../../../mvnw spring-boot:run
+cd connectors/jdbc                                    # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL with the databases operaton and business (initdb/01-business.sql)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -50,5 +51,5 @@ Start a process in Cockpit or with `curl` (REST is not enabled; use Cockpit's st
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers integration tests, Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; Testcontainers integration tests, Docker required
 ```

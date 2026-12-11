@@ -22,9 +22,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL on 5432, SFTP on 2222 (partner / partner)
-../../../mvnw spring-boot:run
+cd connectors/sftp                                    # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, SFTP on 2222 (partner / partner)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit: http://localhost:8080 (demo / demo)
 ```
 
@@ -43,5 +44,5 @@ docker compose up -d --wait   # PostgreSQL on 5432, SFTP on 2222 (partner / part
 ## Run the tests
 
 ```bash
-../../../mvnw verify   # OrderImportIT: PostgreSQL and an SFTP server via Testcontainers, Docker required
+./mvnw verify          # from the extension's root: extension tests and OrderImportIT: PostgreSQL and an SFTP server via Testcontainers, Docker required
 ```

@@ -20,9 +20,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL :5432 (operaton / operaton)
-../../../mvnw spring-boot:run
+cd plugins/business-calendar                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL :5432 (operaton / operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -46,5 +47,6 @@ The integration test fixes the clock to Friday 2026-03-06 16:00 (Berlin) with `C
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL); on Colima export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # Testcontainers (PostgreSQL); on Colima export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```

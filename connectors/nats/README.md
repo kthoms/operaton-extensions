@@ -222,15 +222,16 @@ The table is generated from `extension.yml`; each minor is built and tested agai
 
 ## Example
 
-[`example/`](example/): order intake from the JetStream stream `ORDERS`; the process asks a credit service over request/reply and publishes the status to the stream `ORDER_STATUS` after the commit. Run it with `docker compose up -d --wait` and `../../../mvnw spring-boot:run`; test it with `../../../mvnw verify` (Docker required). See [example/README.md](example/README.md).
+[`example/`](example/): order intake from the JetStream stream `ORDERS`; the process asks a credit service over request/reply and publishes the status to the stream `ORDER_STATUS` after the commit. Run it from `connectors/nats` with `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`; test it with `./mvnw verify` (Docker required). See [example/README.md](example/README.md).
 
 ## Development
 
 Build and test (Docker is needed for Testcontainers; on Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`):
 
 ```bash
-./mvnw -B -pl connectors/nats -amd verify
-./mvnw -B -pl connectors/nats/nats-connector -am verify -Doperaton.version=2.1.6   # one Operaton version
+cd connectors/nats   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl nats-connector -am verify -Doperaton.version=2.1.6   # one Operaton version
 ```
 
 Modules: `nats-connector` (the plugin, connectors, delegates, publisher, consumer), `nats-connector-spring-boot-starter` (auto-configuration, no logic), `example`. Tests run an embedded engine (H2) against a real `nats:2.12.15-alpine` started with `-js` (plus servers with user/password and with TLS, mutual TLS), never against mocks of the client.

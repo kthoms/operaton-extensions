@@ -192,8 +192,9 @@ The starter is built against the Spring Boot version of the parent POM. The conn
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/spreadsheet -amd verify                                      # needs Docker for the example
-./mvnw -B -pl connectors/spreadsheet/spreadsheet-connector -am verify -Doperaton.version=2.1.6
+cd connectors/spreadsheet   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                      # needs Docker for the example
+./mvnw -B -pl spreadsheet-connector -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The artifact's tests need no container: they read the committed CSV fixtures in `src/test/resources/fixtures` and XLSX files built with Apache POI (including a zip bomb and XML entity expansion files), and run the connector and the delegate on an embedded engine (H2). The example's integration test runs the process against PostgreSQL (Testcontainers).

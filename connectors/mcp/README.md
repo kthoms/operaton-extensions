@@ -300,7 +300,8 @@ finance MCP server for the budget with the `mcp` connector, rejects what does no
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/mcp -amd verify
+cd connectors/mcp   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
 ```
 
 Design notes and guesses:

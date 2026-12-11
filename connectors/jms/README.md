@@ -203,8 +203,9 @@ The tests run against ActiveMQ Artemis 2.44 with its Jakarta client; the connect
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/jms -amd verify                                   # needs Docker
-./mvnw -B -pl connectors/jms/jms-connector -am verify -Doperaton.version=2.1.6
+cd connectors/jms   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                   # needs Docker
+./mvnw -B -pl jms-connector -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests use a real broker (`apache/activemq-artemis`) through Testcontainers and an embedded engine on H2.

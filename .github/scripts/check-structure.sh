@@ -15,7 +15,8 @@
 #   - example/README.md
 #   - NOTICE when a source file says "Ported from" or "Derived from"
 # Java extensions (plugins, connectors; build: maven):
-#   - pom.xml (groupId io.github.kthoms.operaton.<kind>.<name>, artifactId <name>-<kind>-parent), example/pom.xml
+#   - pom.xml (groupId io.github.kthoms.operaton.<kind>.<name>, artifactId <name>-<kind>-parent), example/pom.xml,
+#     mvnw, mvnw.cmd and .mvn/wrapper/ identical to the root Maven Wrapper
 #   - <name>-<kind>/pom.xml with src/test/java and the package folder
 #     src/main/java/io/github/kthoms/operaton/<kind>/<name-without-dashes>/
 # Clients (clients/<language>; build: npm | python | go | cargo | dotnet):
@@ -139,6 +140,15 @@ PY
     if [ "$gid" = "io.github.kthoms.operaton.$KIND.$NAME" ]; then ok "pom.xml groupId $gid"; else err "pom.xml: groupId is '${gid:-(inherited)}', expected 'io.github.kthoms.operaton.$KIND.$NAME'"; fi
   fi
   [ ! -d "$EXT/example" ] || [ -f "$EXT/example/pom.xml" ] || err "example/pom.xml is missing"
+  # the extension's own Maven Wrapper, an identical copy of the root one (docs/conventions/module-structure.md)
+  for wrapper in mvnw mvnw.cmd .mvn/wrapper/maven-wrapper.properties; do
+    if [ ! -f "$EXT/$wrapper" ]; then
+      err "$wrapper is missing (the Maven Wrapper of the extension; run tools/sync-maven-wrapper.sh $EXT)"
+    elif ! cmp -s "$wrapper" "$EXT/$wrapper"; then
+      err "$wrapper differs from the repository's $wrapper (run tools/sync-maven-wrapper.sh $EXT)"
+    fi
+  done
+  [ ! -f "$EXT/mvnw" ] || [ -x "$EXT/mvnw" ] || err "mvnw is not executable (run tools/sync-maven-wrapper.sh $EXT)"
   if [ ! -f "$EXT/$artifact/pom.xml" ]; then
     err "the artifact module $artifact/ (with pom.xml) is missing"
     return

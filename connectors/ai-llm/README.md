@@ -318,16 +318,18 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 [`example/`](example/): incoming support e-mails are classified (category, urgency, sentiment) by
 `llm-extract` and routed by an exclusive gateway to the team lead, billing or first-level support.
-`docker compose up -d --wait` starts PostgreSQL and Ollama (pull the small model once:
-`docker compose exec ollama ollama pull qwen2.5:1.5b`), `../../../mvnw spring-boot:run` starts the
-application, `../../../mvnw verify` runs the end-to-end tests offline against a local fake of the
+From `connectors/ai-llm`, `docker compose -f example/compose.yaml up -d --wait` starts PostgreSQL and Ollama (pull the small model once:
+`docker compose -f example/compose.yaml exec ollama ollama pull qwen2.5:1.5b`), `./mvnw install -Dmaven.test.skip` followed by
+`./mvnw -pl example spring-boot:run` starts the
+application, `./mvnw verify` runs the end-to-end tests offline against a local fake of the
 chat completions API. Details: [example/README.md](example/README.md).
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/ai-llm -amd verify                       # everything, incl. the example (Docker)
-./mvnw -B -pl connectors/ai-llm/ai-llm-connector -am verify -Doperaton.version=2.1.6
+cd connectors/ai-llm   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                       # everything, incl. the example (Docker)
+./mvnw -B -pl ai-llm-connector -am verify -Doperaton.version=2.1.6
 ```
 
 Tests never call a real model: `LlmStubServer` (a JDK `HttpServer`) serves canned OpenAI chat

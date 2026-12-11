@@ -198,8 +198,9 @@ The starter is built against the Spring Boot version of the parent POM. The test
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/redis -amd verify                                   # needs Docker
-./mvnw -B -pl connectors/redis/redis-connector -am verify -Doperaton.version=2.1.6
+cd connectors/redis   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                   # needs Docker
+./mvnw -B -pl redis-connector -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests use real Redis servers (`redis:7`) through Testcontainers, among them one with a password, one with an ACL user and one with TLS (the self-signed test certificate is in `src/test/resources/tls`), and an embedded engine on H2.

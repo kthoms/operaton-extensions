@@ -40,9 +40,11 @@ TAG="$EXT/v$VERSION"
 DATE="$(date -u +%Y-%m-%d)"
 
 mkdir -p "$(dirname "$NOTES")"
-# Records: hash US subject US body RS. origin.yml (the upstream record of a port) is not a change of the
-# extension's behaviour: a commit that touches only it is left out.
-git log --no-merges --format='%H%x1f%s%x1f%b%x1e' "$RANGE" -- "$EXT" ":(exclude)$EXT/origin.yml" |
+# Records: hash US subject US body RS. origin.yml (the upstream record of a port) and the extension's Maven
+# Wrapper (a copy of the root wrapper) are not a change of the extension's behaviour: a commit that touches
+# only them is left out.
+git log --no-merges --format='%H%x1f%s%x1f%b%x1e' "$RANGE" -- "$EXT" ":(exclude)$EXT/origin.yml" \
+  ":(exclude)$EXT/mvnw" ":(exclude)$EXT/mvnw.cmd" ":(exclude)$EXT/.mvn" |
   python3 -c '
 import re, sys
 from pathlib import Path

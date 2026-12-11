@@ -127,8 +127,9 @@ isolation with the helpers and end to end against PostgreSQL.
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/mockito-helpers -amd verify
-./mvnw -B -pl plugins/mockito-helpers/mockito-helpers-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/mockito-helpers   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl mockito-helpers-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 Design:

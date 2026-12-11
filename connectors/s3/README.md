@@ -141,8 +141,9 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/s3 -amd verify                                  # whole extension incl. the example (Docker needed)
-./mvnw -B -pl connectors/s3/s3-connector -am verify -Doperaton.version=2.1.6   # another Operaton version
+cd connectors/s3   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                  # whole extension incl. the example (Docker needed)
+./mvnw -B -pl s3-connector -am verify -Doperaton.version=2.1.6   # another Operaton version
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests: unit tests, engine tests with `ProcessEngineExtension` (H2) and the store tests run against a real S3 implementation (LocalStack 3.8 via Testcontainers).

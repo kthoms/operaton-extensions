@@ -152,13 +152,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): a release deployment with approval. The process checks the free disk space on the target host over SSH, asks the operations group to approve, runs the deployment script with the release as a quoted argument, and routes a refused release to an investigation task with the script's exit code and stderr. `docker compose up -d --wait`, `../../../mvnw spring-boot:run`, `../../../mvnw verify` (Docker needed).
+[`example/`](example/): a release deployment with approval. The process checks the free disk space on the target host over SSH, asks the operations group to approve, runs the deployment script with the release as a quoted argument, and routes a refused release to an investigation task with the script's exit code and stderr. From `connectors/ssh`: `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify` (Docker needed).
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/ssh -amd verify
-./mvnw -B -pl connectors/ssh/ssh-connector -am verify -Doperaton.version=<x.y.z>   # one Operaton version
+cd connectors/ssh   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl ssh-connector -am verify -Doperaton.version=<x.y.z>   # one Operaton version
 ```
 
 Docker is required for the tests: a real OpenSSH server (`lscr.io/linuxserver/openssh-server`, with a login shell) via Testcontainers on a random port, no mocks. On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The tests give the server one generated ECDSA host key (cross-checked against the server's `ssh-keygen -lf`), create client keys with the server's own `ssh-keygen` (ed25519 plain and passphrase-protected, RSA and ECDSA in the OpenSSH format, RSA and ECDSA in PKCS#8) and a hashed known_hosts entry with `ssh-keygen -H`. The connection retries are counted against a local socket, the isolation from `~/.ssh` is tested in a separate JVM with a prepared `user.home`, and the refused legacy algorithms against an in-process MINA server.

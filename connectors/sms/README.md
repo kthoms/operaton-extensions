@@ -289,8 +289,9 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/sms -amd verify
-./mvnw -B -pl connectors/sms/sms-connector -am verify -Doperaton.version=2.0.0   # another Operaton minor
+cd connectors/sms   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl sms-connector -am verify -Doperaton.version=2.0.0   # another Operaton minor
 ```
 
 The engine tests run an embedded engine (H2) with WireMock standing in for Twilio, Vonage and a gateway, and run the send jobs themselves; the example's integration test runs on PostgreSQL (Testcontainers, Docker required) with the job executor.

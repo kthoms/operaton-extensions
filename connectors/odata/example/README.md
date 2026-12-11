@@ -24,9 +24,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait         # PostgreSQL 5432, fake ERP (WireMock) with an OData v4 service and a token endpoint on 8089
-../../../mvnw spring-boot:run
+cd connectors/odata                                 # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait # PostgreSQL 5432, fake ERP (WireMock) with an OData v4 service and a token endpoint on 8089
+./mvnw install -Dmaven.test.skip                    # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -51,6 +52,6 @@ Receive an order from code, for example a controller or a test: `OrderService.re
 ## Run the tests
 
 ```bash
-../../../mvnw verify
+./mvnw verify   # from the extension's root: extension tests and the example's integration tests
 # OrderReleaseIT: PostgreSQL via Testcontainers, WireMock as the ERP
 ```

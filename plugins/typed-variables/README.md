@@ -250,8 +250,9 @@ used by two delegates, an execution listener, the service that starts the proces
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/typed-variables -amd verify                                    # both modules and the example (Docker for the IT)
-./mvnw -B -pl plugins/typed-variables/typed-variables-plugin -am verify -Doperaton.version=2.1.6   # another Operaton version
+cd plugins/typed-variables   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                    # both modules and the example (Docker for the IT)
+./mvnw -B -pl typed-variables-plugin -am verify -Doperaton.version=2.1.6   # another Operaton version
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.

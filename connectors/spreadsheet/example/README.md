@@ -24,9 +24,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton)
-../../../mvnw spring-boot:run
+cd connectors/spreadsheet                             # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -56,5 +57,5 @@ Error path: put text such as `on request` into a `Unit price` cell. The `readPri
 ## Test it
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL) integration test, Docker required
+./mvnw verify                 # from the extension's root: extension tests and the example's Testcontainers (PostgreSQL) integration test, Docker required
 ```

@@ -158,8 +158,9 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/bpmn-lint -amd verify
-./mvnw -B -pl plugins/bpmn-lint/bpmn-lint-plugin -am verify -Doperaton.version=2.0.0   # another Operaton version
+cd plugins/bpmn-lint   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl bpmn-lint-plugin -am verify -Doperaton.version=2.0.0   # another Operaton version
 ```
 
 Design notes and decisions (best guesses):

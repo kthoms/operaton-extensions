@@ -229,7 +229,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/google-workspace -amd verify
+cd connectors/google-workspace   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
 ```
 
 Tests: unit tests of the key, the HTTP layer (token cache, retries, error mapping) and every operation against WireMock, with payloads from the official API references (the documentation URLs are in the test comments); engine tests with an embedded engine (H2) that run the connector and the delegate from BPMN, among them a class-level test that every text result over the string-variable limit (default 2000, raised 4000) is stored as a JSON object value (`LongTextEngineTest`); a TLS test with a private CA; a class-level test that feeds a marker through every message-building site (messages must carry no process data); the starter's auto-configuration test; and the example's end-to-end IT with PostgreSQL via Testcontainers.

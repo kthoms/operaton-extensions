@@ -22,19 +22,20 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), LocalStack 4566 (test/test)
-../../../mvnw spring-boot:run
+cd connectors/aws-sqs-sns                             # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), LocalStack 4566 (test/test)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
 Place an order and watch the result (the AWS CLI inside LocalStack is `awslocal`):
 
 ```bash
-docker compose exec localstack awslocal sqs send-message \
+docker compose -f example/compose.yaml exec localstack awslocal sqs send-message \
   --queue-url http://localhost:4566/000000000000/order-placed \
   --message-body '{"orderId":"o-1","amount":250,"customer":"alice"}'
-docker compose exec localstack awslocal sqs receive-message \
+docker compose -f example/compose.yaml exec localstack awslocal sqs receive-message \
   --queue-url http://localhost:4566/000000000000/order-notifications --message-attribute-names All
 ```
 
@@ -52,5 +53,5 @@ An amount above 1000 is rejected and the event says `rejected`; a body that is n
 ## Test it
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL, LocalStack) integration test, Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; Testcontainers (PostgreSQL, LocalStack) integration test, Docker required
 ```

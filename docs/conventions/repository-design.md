@@ -143,7 +143,8 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
 
 ## Build
 
-- Maven, through the wrapper (`./mvnw`). Java 17 bytecode (`maven.compiler.release=17`), built
+- Maven, through the wrapper (`./mvnw`: the repository's at its root, and an identical copy at the
+  root of every Java extension, see [module-structure.md](module-structure.md#maven-wrapper)). Java 17 bytecode (`maven.compiler.release=17`), built
   and tested on JDK 21 in CI.
 - `operaton.version` (parent POM) is the Operaton version an extension builds against by
   default: the latest patch of the newest supported minor. Every extension imports

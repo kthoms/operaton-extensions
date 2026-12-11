@@ -377,14 +377,16 @@ Java 17.
 [`example/`](example/): a support desk imports its help articles into pgvector and every ticket
 looks up the closest articles before an agent answers; with Ollama for the embeddings, an
 end-to-end integration test against pgvector (Testcontainers), and the error path of an embedding
-outage. Run it with `docker compose up -d --wait` and `../../../mvnw spring-boot:run`, test it with
-`../../../mvnw verify` (see its README).
+outage. Run it from `connectors/vector-store` with `docker compose -f example/compose.yaml up -d --wait`,
+`./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`, test it with
+`./mvnw verify` (see its README).
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/vector-store -amd verify          # all modules; Docker is required
-./mvnw -B -pl connectors/vector-store/vector-store-connector -am verify -Doperaton.version=2.0.0
+cd connectors/vector-store   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify          # all modules; Docker is required
+./mvnw -B -pl vector-store-connector -am verify -Doperaton.version=2.0.0
 ```
 
 The second form builds one module against another Operaton version (the pins are in

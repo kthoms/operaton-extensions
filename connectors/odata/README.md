@@ -247,8 +247,9 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/odata -amd verify
-./mvnw -B -pl connectors/odata/odata-connector -am verify -Doperaton.version=2.1.6   # another Operaton minor, pins in compatibility/
+cd connectors/odata   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl odata-connector -am verify -Doperaton.version=2.1.6   # another Operaton minor, pins in compatibility/
 ```
 
 Tests: unit tests of the literal binding, key predicates and configuration; the operations, authentication, CSRF, paging and retries against WireMock, which answers in the shapes of the OData v4 JSON format; engine tests on an embedded engine (H2, Connect and Spin plugins) that run BPMN with the connector and the delegate; a conformance test in which the URI parser of Apache Olingo reads the requests the connector sends; the example's integration test (PostgreSQL via Testcontainers).

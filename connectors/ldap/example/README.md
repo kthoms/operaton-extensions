@@ -39,9 +39,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL (engine) and OpenLDAP (seeded from ldif/)
-../../../mvnw spring-boot:run
+cd connectors/ldap                                    # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL (engine) and OpenLDAP (seeded from ldif/)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -67,7 +68,7 @@ whole process here is synchronous). OpenLDAP stores `userPassword` as given unle
 configured; a production directory hashes it.
 
 - `uid=bwilson`: ends in "Account ready". Check the result with
-  `docker compose exec openldap ldapsearch -x -H ldap://localhost:1389 -D cn=admin,dc=example,dc=org -w admin-secret -b dc=example,dc=org '(uid=bwilson)'`;
+  `docker compose -f example/compose.yaml exec openldap ldapsearch -x -H ldap://localhost:1389 -D cn=admin,dc=example,dc=org -w admin-secret -b dc=example,dc=org '(uid=bwilson)'`;
   `cn=staff,ou=groups,dc=example,dc=org` has the new `member`.
 - `uid=alice`: ends in "Rejected: username taken"; the directory is unchanged.
 - `employee-offboarding` with `uid=bwilson`: ends in "Account removed", the entry and its `member` value are gone;
@@ -86,5 +87,5 @@ configured; a production directory hashes it.
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers integration tests (PostgreSQL, OpenLDAP), Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; Testcontainers integration tests (PostgreSQL, OpenLDAP), Docker required
 ```

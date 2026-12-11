@@ -197,13 +197,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): a shop's order process. An `order-placed` queue message starts the process, a payment step approves or rejects the order, an `order-confirmed` or `order-rejected` event is sent to the `order-events` topic after the commit, and a `shipments` queue message is correlated with the waiting confirmed order. Run it with `docker compose up -d --wait` and `./mvnw spring-boot:run`; see its README.
+[`example/`](example/): a shop's order process. An `order-placed` queue message starts the process, a payment step approves or rejects the order, an `order-confirmed` or `order-rejected` event is sent to the `order-events` topic after the commit, and a `shipments` queue message is correlated with the waiting confirmed order. Run it from `connectors/azure-service-bus` with `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`; see its README.
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/azure-service-bus -amd verify                     # needs Docker
-./mvnw -B -pl connectors/azure-service-bus/azure-service-bus-connector -am verify -Doperaton.version=2.0.0   # another minor: pins in compatibility/
+cd connectors/azure-service-bus   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                     # needs Docker
+./mvnw -B -pl azure-service-bus-connector -am verify -Doperaton.version=2.0.0   # another minor: pins in compatibility/
 ```
 
 The tests run against the real Azure Service Bus emulator (`mcr.microsoft.com/azure-messaging/servicebus-emulator`) through Testcontainers, with an embedded Operaton engine.

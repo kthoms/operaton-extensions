@@ -1,3 +1,5 @@
 # HumanMaxxing: hook scripts and installed config stay LF on every checkout; a CRLF hook script cannot run
 *.sh text eol=lf
 .claude/** text eol=lf
+# the Maven Wrapper script (at the root and in every Java extension) stays LF on every checkout; a CRLF mvnw cannot run
+**/mvnw text eol=lf
