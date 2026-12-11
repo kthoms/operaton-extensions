@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_order-approval" targetNamespace="http://operaton.org/extensions/telegram/example">
+  <bpmn:message id="Message_decision" name="approval-decision"/>
+  <bpmn:process id="order-approval" name="Order approval" isExecutable="true" operaton:historyTimeToLive="P7D">
+    <bpmn:startEvent id="start" name="Order received">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="ask" name="Ask approver in Telegram">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="method">sendMessage</operaton:inputParameter>
+            <operaton:inputParameter name="text">Order &lt;b&gt;${orderId}&lt;/b&gt; (${amount} EUR) needs approval.</operaton:inputParameter>
+            <operaton:inputParameter name="inlineKeyboard">
+              <operaton:list>
+                <operaton:map>
+                  <operaton:entry key="text">Approve</operaton:entry>
+                  <operaton:entry key="callbackData">approve:${orderId}</operaton:entry>
+                </operaton:map>
+                <operaton:map>
+                  <operaton:entry key="text">Reject</operaton:entry>
+                  <operaton:entry key="callbackData">reject:${orderId}</operaton:entry>
+                </operaton:map>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="questionMessageId">${messageId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>telegram</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="decision" name="Button pressed">
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_decision"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="gateway" name="Approved?" default="f5">
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="markApproved" name="Mark message approved">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="method">editMessageText</operaton:inputParameter>
+            <operaton:inputParameter name="messageId">${questionMessageId}</operaton:inputParameter>
+            <operaton:inputParameter name="text">Order &lt;b&gt;${orderId}&lt;/b&gt; approved by @${approver}.</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>telegram</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="markRejected" name="Mark message rejected">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="method">editMessageText</operaton:inputParameter>
+            <operaton:inputParameter name="messageId">${questionMessageId}</operaton:inputParameter>
+            <operaton:inputParameter name="text">Order &lt;b&gt;${orderId}&lt;/b&gt; rejected by @${approver}.</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>telegram</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f7</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="approved" name="Order approved">
+      <bpmn:incoming>f6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="rejected" name="Order rejected">
+      <bpmn:incoming>f7</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="ask"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="ask" targetRef="decision"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="decision" targetRef="gateway"/>
+    <bpmn:sequenceFlow id="f4" name="approve" sourceRef="gateway" targetRef="markApproved">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${decision == 'approve'}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f5" name="reject" sourceRef="gateway" targetRef="markRejected"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="markApproved" targetRef="approved"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="markRejected" targetRef="rejected"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="order-approval">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start"><dc:Bounds x="152" y="142" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="131" y="185" width="78" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ask_di" bpmnElement="ask"><dc:Bounds x="240" y="120" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="decision_di" bpmnElement="decision"><dc:Bounds x="392" y="142" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="371" y="185" width="78" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="gateway_di" bpmnElement="gateway" isMarkerVisible="true"><dc:Bounds x="475" y="135" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="475" y="111" width="50" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="markApproved_di" bpmnElement="markApproved"><dc:Bounds x="590" y="50" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="markRejected_di" bpmnElement="markRejected"><dc:Bounds x="590" y="190" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approved_di" bpmnElement="approved"><dc:Bounds x="752" y="72" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="731" y="115" width="78" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected_di" bpmnElement="rejected"><dc:Bounds x="752" y="212" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="731" y="255" width="78" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="188" y="160"/><di:waypoint x="240" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="340" y="160"/><di:waypoint x="392" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="428" y="160"/><di:waypoint x="475" y="160"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="500" y="135"/><di:waypoint x="500" y="90"/><di:waypoint x="590" y="90"/><bpmndi:BPMNLabel><dc:Bounds x="515" y="72" width="40" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="500" y="185"/><di:waypoint x="500" y="230"/><di:waypoint x="590" y="230"/><bpmndi:BPMNLabel><dc:Bounds x="515" y="213" width="40" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="690" y="90"/><di:waypoint x="752" y="90"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="690" y="230"/><di:waypoint x="752" y="230"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

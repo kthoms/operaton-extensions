@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_telegram-forbidden" targetNamespace="http://operaton.org/extensions/telegram/test">
+  <!-- The user blocked the bot: a boundary error event routes to a fallback instead of an incident -->
+  <bpmn:process id="telegram-forbidden" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="notify" name="notify">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="method">sendMessage</operaton:inputParameter>
+            <operaton:inputParameter name="chatId">42</operaton:inputParameter>
+            <operaton:inputParameter name="text">Hello</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">FORBIDDEN</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>telegram</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="blocked" attachedToRef="notify">
+      <bpmn:extensionElements>
+        <operaton:errorEventDefinition errorRef="blockedError" operaton:errorCodeVariable="errorCode" operaton:errorMessageVariable="errorMessage"/>
+      </bpmn:extensionElements>
+      <bpmn:errorEventDefinition id="blockedDefinition" errorRef="blockedError" operaton:errorCodeVariable="errorCode" operaton:errorMessageVariable="errorMessage"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="delivered"/>
+    <bpmn:endEvent id="fallback"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="notify"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="notify" targetRef="delivered"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="blocked" targetRef="fallback"/>
+  </bpmn:process>
+  <bpmn:error id="blockedError" name="blocked" errorCode="TELEGRAM_FORBIDDEN"/>
+</bpmn:definitions>

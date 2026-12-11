@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/telegram/test">
+  <bpmn:process id="flaky-start" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="flaky" name="Flaky" operaton:class="io.github.kthoms.operaton.connector.telegram.FlakyDelegate"/>
+    <bpmn:userTask id="work" name="Work"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="flaky"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="flaky" targetRef="work"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="work" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
