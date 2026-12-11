@@ -26,7 +26,7 @@
 
   <properties>
     <!-- the version Spring Boot ${spring-boot.version} manages -->
-    <mongodb-driver.version>5.15.0</mongodb-driver.version>
+    <mongodb-driver.version>5.16.0</mongodb-driver.version>
   </properties>
 
   <build>
