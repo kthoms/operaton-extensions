@@ -16,7 +16,7 @@ Maven (embedded engine or Spring Boot). The connector needs the Operaton Connect
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.notion</groupId>
   <artifactId>notion-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -37,7 +37,7 @@ configuration.getProcessEnginePlugins().add(plugin);
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.notion</groupId>
   <artifactId>notion-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -52,7 +52,7 @@ operaton:
             token: ${NOTION_TOKEN}
 ```
 
-**Shared engine / distribution**: put `notion-connector-VERSION.jar` into the engine's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe the `workspaces` map, so register a small subclass of `NotionPlugin` whose constructor calls `setWorkspaces(...)` as in the code above (reading the token from the environment).
+**Shared engine / distribution**: put `notion-connector-0.1.0.jar` into the engine's `lib/` folder and register the plugin in `bpm-platform.xml`. Plugin `<properties>` there are plain values and cannot describe the `workspaces` map, so register a small subclass of `NotionPlugin` whose constructor calls `setWorkspaces(...)` as in the code above (reading the token from the environment).
 
 ### Setting up Notion
 

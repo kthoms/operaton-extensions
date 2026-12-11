@@ -12,7 +12,7 @@
   <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
   <groupId>io.github.kthoms.operaton.connector.telegram</groupId>
   <artifactId>telegram-connector-parent</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.2.0-SNAPSHOT</version>
   <packaging>pom</packaging>
 
   <name>Operaton Telegram connector</name>
