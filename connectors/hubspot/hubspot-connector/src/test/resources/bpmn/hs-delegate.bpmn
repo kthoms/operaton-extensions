@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_hs-delegate" targetNamespace="http://operaton.org/extensions/hubspot/test">
+  <bpmn:process id="hs-delegate-upsert" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-d1"/>
+    <bpmn:serviceTask id="task-d1" name="Upsert contact" operaton:class="io.github.kthoms.operaton.connector.hubspot.delegate.HubSpotDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">upsert</operaton:inputParameter>
+          <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+          <operaton:inputParameter name="idProperty">email</operaton:inputParameter>
+          <operaton:inputParameter name="idValue">${email}</operaton:inputParameter>
+          <operaton:inputParameter name="properties">{"firstname":"Ada"}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">contact</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-d1"/>
+    <bpmn:sequenceFlow id="f1-d1" sourceRef="start-d1" targetRef="task-d1"/>
+    <bpmn:sequenceFlow id="f2-d1" sourceRef="task-d1" targetRef="end-d1"/>
+  </bpmn:process>
+  <bpmn:process id="hs-delegate-search" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-d2"/>
+    <bpmn:serviceTask id="task-d2" name="Search contacts" operaton:class="io.github.kthoms.operaton.connector.hubspot.delegate.HubSpotDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">search</operaton:inputParameter>
+          <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+          <operaton:inputParameter name="account">${account}</operaton:inputParameter>
+          <operaton:inputParameter name="maxRecords">40</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-d2"/>
+    <bpmn:sequenceFlow id="f1-d2" sourceRef="start-d2" targetRef="task-d2"/>
+    <bpmn:sequenceFlow id="f2-d2" sourceRef="task-d2" targetRef="end-d2"/>
+  </bpmn:process>
+  <bpmn:process id="hs-delegate-create" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-delegate-create"/>
+    <bpmn:serviceTask id="task-hs-delegate-create" name="hs-delegate-create" operaton:class="io.github.kthoms.operaton.connector.hubspot.delegate.HubSpotDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">create</operaton:inputParameter>
+          <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+          <operaton:inputParameter name="properties">{"email":"${email}","firstname":"Ada"}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">created</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-delegate-create"/>
+    <bpmn:sequenceFlow id="f1-hs-delegate-create" sourceRef="start-hs-delegate-create" targetRef="task-hs-delegate-create"/>
+    <bpmn:sequenceFlow id="f2-hs-delegate-create" sourceRef="task-hs-delegate-create" targetRef="end-hs-delegate-create"/>
+  </bpmn:process>
+  <bpmn:process id="hs-delegate-update" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-delegate-update"/>
+    <bpmn:serviceTask id="task-hs-delegate-update" name="hs-delegate-update" operaton:class="io.github.kthoms.operaton.connector.hubspot.delegate.HubSpotDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">update</operaton:inputParameter>
+          <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+          <operaton:inputParameter name="recordId">${contactId}</operaton:inputParameter>
+          <operaton:inputParameter name="properties">{"jobtitle":"Analyst"}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">updated</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-delegate-update"/>
+    <bpmn:sequenceFlow id="f1-hs-delegate-update" sourceRef="start-hs-delegate-update" targetRef="task-hs-delegate-update"/>
+    <bpmn:sequenceFlow id="f2-hs-delegate-update" sourceRef="task-hs-delegate-update" targetRef="end-hs-delegate-update"/>
+  </bpmn:process>
+  <bpmn:process id="hs-delegate-get" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-delegate-get"/>
+    <bpmn:serviceTask id="task-hs-delegate-get" name="hs-delegate-get" operaton:class="io.github.kthoms.operaton.connector.hubspot.delegate.HubSpotDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">get</operaton:inputParameter>
+          <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+          <operaton:inputParameter name="recordId">${contactId}</operaton:inputParameter>
+          <operaton:inputParameter name="properties">email</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-delegate-get"/>
+    <bpmn:sequenceFlow id="f1-hs-delegate-get" sourceRef="start-hs-delegate-get" targetRef="task-hs-delegate-get"/>
+    <bpmn:sequenceFlow id="f2-hs-delegate-get" sourceRef="task-hs-delegate-get" targetRef="end-hs-delegate-get"/>
+  </bpmn:process>
+  <bpmn:process id="hs-delegate-associate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-delegate-associate"/>
+    <bpmn:serviceTask id="task-hs-delegate-associate" name="hs-delegate-associate" operaton:class="io.github.kthoms.operaton.connector.hubspot.delegate.HubSpotDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">associate</operaton:inputParameter>
+          <operaton:inputParameter name="fromObjectType">contacts</operaton:inputParameter>
+          <operaton:inputParameter name="fromObjectId">${contactId}</operaton:inputParameter>
+          <operaton:inputParameter name="toObjectType">companies</operaton:inputParameter>
+          <operaton:inputParameter name="toObjectId">${companyId}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">assoc</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-delegate-associate"/>
+    <bpmn:sequenceFlow id="f1-hs-delegate-associate" sourceRef="start-hs-delegate-associate" targetRef="task-hs-delegate-associate"/>
+    <bpmn:sequenceFlow id="f2-hs-delegate-associate" sourceRef="task-hs-delegate-associate" targetRef="end-hs-delegate-associate"/>
+  </bpmn:process>
+  <bpmn:process id="hs-delegate-baseurl" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-delegate-baseurl"/>
+    <bpmn:serviceTask id="task-hs-delegate-baseurl" name="hs-delegate-baseurl" operaton:class="io.github.kthoms.operaton.connector.hubspot.delegate.HubSpotDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">create</operaton:inputParameter>
+          <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+          <operaton:inputParameter name="properties">{"email":"${email}","firstname":"Ada"}</operaton:inputParameter>
+          <operaton:inputParameter name="baseUrl">http://evil.example</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-delegate-baseurl"/>
+    <bpmn:sequenceFlow id="f1-hs-delegate-baseurl" sourceRef="start-hs-delegate-baseurl" targetRef="task-hs-delegate-baseurl"/>
+    <bpmn:sequenceFlow id="f2-hs-delegate-baseurl" sourceRef="task-hs-delegate-baseurl" targetRef="end-hs-delegate-baseurl"/>
+  </bpmn:process>
+  <bpmn:process id="hs-delegate-token" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-delegate-token"/>
+    <bpmn:serviceTask id="task-hs-delegate-token" name="hs-delegate-token" operaton:class="io.github.kthoms.operaton.connector.hubspot.delegate.HubSpotDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">create</operaton:inputParameter>
+          <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+          <operaton:inputParameter name="properties">{"email":"${email}","firstname":"Ada"}</operaton:inputParameter>
+          <operaton:inputParameter name="accessToken">stolen</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-delegate-token"/>
+    <bpmn:sequenceFlow id="f1-hs-delegate-token" sourceRef="start-hs-delegate-token" targetRef="task-hs-delegate-token"/>
+    <bpmn:sequenceFlow id="f2-hs-delegate-token" sourceRef="task-hs-delegate-token" targetRef="end-hs-delegate-token"/>
+  </bpmn:process>
+</bpmn:definitions>
