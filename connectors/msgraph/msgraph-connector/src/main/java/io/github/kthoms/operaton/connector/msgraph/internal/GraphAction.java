@@ -96,14 +96,7 @@ public enum GraphAction {
             GraphAccountConfig config = client.config();
             GraphContent content =
                     GraphContent.of(id, "parameter 'content'", p.raw("content"), config.getMaxUploadBytes());
-            String path = p.requiredString("path");
-            if (path.endsWith("/")) {
-                if (content.fileName() == null) {
-                    throw new GraphException(id + ": 'path' ends with '/' (a folder) but the content has no file name;"
-                            + " name the file in 'path' or upload a file variable");
-                }
-                path = path + content.fileName();
-            }
+            String path = uploadPath(p.requiredString("path"), content.fileName());
             String contentType = p.string("contentType") != null
                     ? p.string("contentType")
                     : content.contentType() != null ? content.contentType() : "application/octet-stream";
@@ -324,6 +317,104 @@ public enum GraphAction {
 
     GraphAction(String id) {
         this.id = id;
+    }
+
+    /**
+     * Longest text of a server-generated value in the result of a write that is assumed when the result is
+     * checked before the call: the To Do task id (a base64 Graph object id, well over 100 characters), the
+     * Teams message {@code webUrl} (a Teams deep link with the percent-encoded thread id, group id, tenant id and
+     * time stamps, several hundred characters), the Planner {@code @odata.etag}, drive item ids, eTags and
+     * driveIds, and the {@code request-id} GUID. Microsoft documents none of these lengths (the pages cited per
+     * action show shortened examples), so the value is a deliberately generous 1024: a multiple of the longest
+     * value seen. It is below the default string-variable-limit (2000), so a write whose caller values are short
+     * needs no Spin JSON at the default; it is above a limit below 1024, where a write is refused without
+     * Spin because its result may not fit.
+     */
+    public static final int SERVER_TEXT_FLOOR = 1024;
+
+    /** False for the two actions that only read from Graph (drive download and list), true for every write. */
+    public boolean writes() {
+        return this != DRIVE_DOWNLOAD && this != DRIVE_LIST;
+    }
+
+    /**
+     * The length of the longest text the result of this action may hold, for a write; 0 for a read. A
+     * delegate compares it with the string-variable-limit <em>before</em> the call: a write whose result may not
+     * be storable without a JSON serializer must not run, because the failure to store the result comes after
+     * Microsoft Graph applied the write and the job retry would repeat it.
+     *
+     * <p>It is the larger of {@link #SERVER_TEXT_FLOOR} (the server-generated values) and the longest text of the
+     * caller that the result echoes: mail-send {@code user}; drive-upload {@code name} and {@code webUrl}, which
+     * hold the path (the web URL percent-encoded, counted as such, the file name of the content added when the
+     * path is a folder) on top of the server-generated prefix; planner-create-task {@code title}, {@code planId}
+     * and {@code bucketId}; todo-create-task {@code title}; teams-post-message echoes nothing of the caller.
+     *
+     * @throws GraphException when the parameters are invalid in a way that the call would reject anyway
+     */
+    public int writeResultLength(GraphAccountConfig config, Map<String, Object> parameters) {
+        if (!writes()) {
+            return 0;
+        }
+        GraphParams p = new GraphParams(id, parameters);
+        int echoed = switch (this) {
+            case MAIL_SEND -> length(user(config, p));
+            case DRIVE_UPLOAD ->
+                (int) Math.min(Integer.MAX_VALUE, (long) SERVER_TEXT_FLOOR + encodedLength(uploadedPath(p)));
+            case PLANNER_CREATE_TASK ->
+                Math.max(length(p.string("title")), Math.max(length(p.string("planId")), length(p.string("bucketId"))));
+            case TODO_CREATE_TASK -> length(p.string("title"));
+            case TEAMS_POST_MESSAGE -> 0;
+            case DRIVE_DOWNLOAD, DRIVE_LIST -> throw new IllegalStateException("a read: " + id);
+        };
+        return Math.max(SERVER_TEXT_FLOOR, echoed);
+    }
+
+    /** The upload path as {@code run} computes it, the file name taken without reading the content. */
+    private String uploadedPath(GraphParams p) {
+        String path = p.requiredString("path");
+        return uploadPath(
+                path, path.endsWith("/") ? GraphContent.fileName(id, "parameter 'content'", p.raw("content")) : null);
+    }
+
+    /** The path of an upload: a path ending in '/' is a folder and gets the file name of the content. */
+    String uploadPath(String path, String fileName) {
+        if (!path.endsWith("/")) {
+            return path;
+        }
+        if (fileName == null) {
+            throw new GraphException(id + ": 'path' ends with '/' (a folder) but the content has no file name;"
+                    + " name the file in 'path' or upload a file variable");
+        }
+        return path + fileName;
+    }
+
+    private static int length(String text) {
+        return text == null ? 0 : text.length();
+    }
+
+    /**
+     * The length of {@code text} percent-encoded as UTF-8, every character but an RFC 3986 unreserved one as %XX,
+     * capped at {@link Integer#MAX_VALUE}.
+     */
+    public static int encodedLength(String text) {
+        long length = 0;
+        for (int i = 0; i < text.length(); ) {
+            int codePoint = text.codePointAt(i);
+            i += Character.charCount(codePoint);
+            boolean unreserved = codePoint < 128
+                    && (Character.isLetterOrDigit(codePoint)
+                            || codePoint == '-'
+                            || codePoint == '.'
+                            || codePoint == '_'
+                            || codePoint == '~');
+            length += unreserved
+                    ? 1
+                    : 3L
+                            * new String(Character.toChars(codePoint))
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8)
+                                    .length;
+        }
+        return (int) Math.min(Integer.MAX_VALUE, length);
     }
 
     /** The connector id, for example {@code msgraph-mail-send}. */

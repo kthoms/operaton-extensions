@@ -17,7 +17,7 @@
  * Ported from https://github.com/cibseven/cibseven/blob/main/connect/ai-agent/src/main/java/org/cibseven/connect/ai/agent/impl/AgentResponseImpl.java (Apache-2.0)
  * Copied from connectors/ai-llm (internal/LongText.java) of this repository, which ported it.
  * Changes: Operaton packages, the check for a JSON serializer, the Salesforce exception and
- * messages, value() for every scalar result value; jsonValue() left out (the delegate stores no
+ * messages, value() for every scalar result value, requireStorable() for the check before a write; jsonValue() left out (the delegate stores no
  * maps or lists).
  */
 package io.github.kthoms.operaton.connector.salesforce.delegate;
@@ -76,6 +76,41 @@ final class LongText {
                 configuration,
                 "a text of " + text.length() + " characters (more than " + limit + ", the string-variable-limit)");
         return value;
+    }
+
+    /**
+     * Refuses, before the call, an operation that changes Salesforce when the engine has no JSON
+     * serializer: the result may need one to be stored, and a failure after the change would make every
+     * job retry repeat it.
+     *
+     * @param operation the canonical operation id
+     * @param reason why the result may not fit a string variable, for the message
+     * @param resultLength the length of the longest result text; the limit can be raised to it when it is
+     *     at most 4000
+     */
+    static void requireStorable(
+            ProcessEngineConfigurationImpl configuration, String operation, String reason, int resultLength) {
+        ObjectValue probe = Variables.objectValue("probe")
+                .serializationDataFormat(Variables.SerializationDataFormats.JSON)
+                .create();
+        String refusal = "Refused the Salesforce operation '" + operation + "' before the call: " + reason
+                + ", and a failure to store the result after Salesforce changed something would make every retry"
+                + " repeat the change, so this operation needs the Spin JSON serializer in the engine. Add"
+                + " operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson"
+                + (resultLength <= 4000
+                        ? ", or raise the string-variable-limit to at least " + resultLength + " (at most 4000)"
+                        : "")
+                + ".";
+        if (configuration == null) {
+            throw new SalesforceException(refusal + " (no process engine configuration is active)");
+        }
+        try {
+            if (configuration.getVariableSerializers().findSerializerForValue(probe) == null) {
+                throw new SalesforceException(refusal);
+            }
+        } catch (ProcessEngineException e) {
+            throw new SalesforceException(refusal, e);
+        }
     }
 
     private static void requireSerializer(
