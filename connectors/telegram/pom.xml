@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.extensions</groupId>
+    <artifactId>operaton-extensions-parent</artifactId>
+    <version>1-SNAPSHOT</version>
+    <relativePath>../../parent/pom.xml</relativePath>
+  </parent>
+
+  <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
+  <groupId>io.github.kthoms.operaton.connector.telegram</groupId>
+  <artifactId>telegram-connector-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>Operaton Telegram connector</name>
+  <description>Sends Telegram messages, files and inline keyboards from BPMN and starts processes or correlates messages from bot updates (long polling or webhook).</description>
+
+  <modules>
+    <module>telegram-connector</module>
+    <module>telegram-connector-spring-boot-starter</module>
+    <module>example</module>
+  </modules>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-deploy-plugin</artifactId>
+        <inherited>false</inherited>
+        <configuration>
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

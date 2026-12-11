@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/telegram/test">
+  <bpmn:message id="decisionMessage" name="approval-decision"/>
+  <!-- Asks in a chat with two buttons, then waits for the press -->
+  <bpmn:process id="order-approval" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="ask" name="Ask for approval">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="method">sendMessage</operaton:inputParameter>
+            <operaton:inputParameter name="chatId">42</operaton:inputParameter>
+            <operaton:inputParameter name="text">Approve order ${orderId}?</operaton:inputParameter>
+            <operaton:inputParameter name="inlineKeyboard">
+              <operaton:list>
+                <operaton:map>
+                  <operaton:entry key="text">Approve</operaton:entry>
+                  <operaton:entry key="callbackData">approve:${orderId}</operaton:entry>
+                </operaton:map>
+                <operaton:map>
+                  <operaton:entry key="text">Reject</operaton:entry>
+                  <operaton:entry key="callbackData">reject:${orderId}</operaton:entry>
+                </operaton:map>
+              </operaton:list>
+            </operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>telegram</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="decision" name="Decision pressed">
+      <bpmn:messageEventDefinition messageRef="decisionMessage"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="ask"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="ask" targetRef="decision"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="decision" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

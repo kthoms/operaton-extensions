@@ -1,0 +1,8 @@
+{
+  "request": { "method": "POST", "url": "/crm/v3/objects/companies/search" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json;charset=utf-8" },
+    "jsonBody": { "total": 0, "results": [] }
+  }
+}

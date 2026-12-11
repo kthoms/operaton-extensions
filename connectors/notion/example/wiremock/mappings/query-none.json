@@ -1,0 +1,9 @@
+{
+  "priority": 5,
+  "request": { "method": "POST", "urlPath": "/v1/databases/d9824bdc-8445-4327-be8b-5b47500af6ce/query" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json; charset=utf-8" },
+    "jsonBody": { "object": "list", "results": [], "next_cursor": null, "has_more": false, "type": "page_or_database", "page_or_database": {} }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "request": { "method": "POST", "urlPath": "/v1/pages" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json; charset=utf-8" },
+    "jsonBody": {"object":"page","id":"59833787-2cf9-4fdf-8782-e53db20768a5","created_time":"2026-12-10T08:15:00.000Z","last_edited_time":"2026-12-10T08:15:00.000Z","archived":false,"url":"https://www.notion.so/598337872cf94fdf8782e53db20768a5","parent":{"type":"database_id","database_id":"d9824bdc-8445-4327-be8b-5b47500af6ce"},"properties":{"Name":{"id":"title","type":"title","title":[{"type":"text","text":{"content":"Checkout is down","link":null},"plain_text":"Checkout is down","href":null}]}}}
+  }
+}

@@ -1,0 +1,97 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.telegram;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import org.operaton.bpm.engine.delegate.BpmnError;
+
+/**
+ * Runs an outbound call: parameters in, result parameters out. Shared by the connector and the delegate, so both behave
+ * the same.
+ */
+public final class TelegramActions {
+
+    private TelegramActions() {}
+
+    /**
+     * Validates the parameters, calls the Bot API and maps the answer.
+     *
+     * <p>The result has {@code ok} (always {@code true}; failures throw) and, when the answer is a message,
+     * {@code messageId}, {@code chatId}, {@code date} (epoch seconds) and, for documents and photos, {@code fileId}.
+     *
+     * @param registry the configured bots
+     * @param parameters the call's parameters, see the README
+     * @param strict whether an unknown parameter is an error (connector) or ignored (delegate)
+     * @param extra parameter names the caller handles itself
+     * @throws BpmnError when Telegram answers with a failure that {@code bpmnErrorOn} selects
+     * @throws TelegramApiException for every other error answer
+     * @throws TelegramException for invalid parameters or a failure to reach Telegram
+     */
+    public static Map<String, Object> execute(
+            TelegramBotRegistry registry, Map<String, Object> parameters, boolean strict, Set<String> extra) {
+        TelegramCall call = TelegramParams.parse(parameters, strict, extra, registry);
+        TelegramClient client = registry.bot(call.bot());
+        Object result;
+        try {
+            result = client.execute(call);
+        } catch (TelegramApiException e) {
+            TelegramErrorKind kind = TelegramErrorKind.of(e.errorCode());
+            if (kind != null && call.bpmnErrorOn().contains(kind)) {
+                throw new BpmnError(kind.bpmnErrorCode(), e.getMessage(), e);
+            }
+            throw e;
+        }
+        return results(call.operation(), result);
+    }
+
+    static Map<String, Object> results(TelegramOperation operation, Object result) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        if (result instanceof Boolean) {
+            return out;
+        }
+        if (!(result instanceof Map<?, ?> message)) {
+            throw new TelegramException("Telegram answered " + operation.method()
+                    + " with an unexpected result of type " + result.getClass().getSimpleName());
+        }
+        Object messageId = message.get("message_id");
+        if (!(messageId instanceof Number id)) {
+            throw new TelegramException("Telegram answered " + operation.method() + " without a message_id");
+        }
+        out.put("messageId", id.longValue());
+        if (message.get("chat") instanceof Map<?, ?> chat && chat.get("id") instanceof Number chatId) {
+            out.put("chatId", chatId.longValue());
+        }
+        if (message.get("date") instanceof Number date) {
+            out.put("date", date.longValue());
+        }
+        String fileId = fileId(operation, message);
+        if (fileId != null) {
+            out.put("fileId", fileId);
+        }
+        return out;
+    }
+
+    private static String fileId(TelegramOperation operation, Map<?, ?> message) {
+        if (operation == TelegramOperation.SEND_DOCUMENT
+                && message.get("document") instanceof Map<?, ?> document
+                && document.get("file_id") instanceof String id) {
+            return id;
+        }
+        if (operation == TelegramOperation.SEND_PHOTO
+                && message.get("photo") instanceof List<?> sizes
+                && !sizes.isEmpty()) {
+            // the sizes are ordered from small to large; the last one is the original
+            Object largest = sizes.get(sizes.size() - 1);
+            if (largest instanceof Map<?, ?> photo && photo.get("file_id") instanceof String id) {
+                return id;
+            }
+        }
+        return null;
+    }
+}

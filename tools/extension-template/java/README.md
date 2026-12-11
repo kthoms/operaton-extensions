@@ -47,7 +47,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ## Development
 
 ```bash
-./mvnw -B -pl __KINDS__/__NAME__ -amd verify
+cd __KINDS__/__NAME__   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
 ```
 
 TODO: design notes, sources and attribution (if any code is ported), known limitations.

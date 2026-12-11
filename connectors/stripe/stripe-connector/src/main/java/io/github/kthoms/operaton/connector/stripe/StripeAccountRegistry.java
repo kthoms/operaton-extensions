@@ -1,0 +1,165 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.stripe;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.context.Context;
+
+/**
+ * The named Stripe accounts of one process engine. Validated when constructed (a configuration error stops
+ * the engine at startup); no network access happens before the first call.
+ *
+ * <p>Thread-safe: the configuration is copied and validated once and the clients are immutable.
+ */
+public final class StripeAccountRegistry {
+
+    /** Default longest text a delegate stores as a string variable: 2000, the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = 2000;
+
+    /** Largest allowed string variable limit: the width of the text column on every other supported database. */
+    public static final int MAX_STRING_VARIABLE_LIMIT = 4000;
+
+    private final Map<String, StripeClient> clients = new LinkedHashMap<>();
+    private final String defaultAccount;
+    private final int stringVariableLimit;
+
+    /**
+     * @param configs the accounts by name; at least one
+     * @param defaultAccount the account used when a call names none; may be {@code null} when there is exactly
+     *     one account
+     */
+    public StripeAccountRegistry(Map<String, StripeAccountConfig> configs, String defaultAccount) {
+        this(configs, defaultAccount, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param stringVariableLimit longest text a delegate stores as a string variable, 1 to 4000
+     * @throws StripeException for an invalid configuration or a limit outside 1 to 4000
+     */
+    public StripeAccountRegistry(
+            Map<String, StripeAccountConfig> configs, String defaultAccount, int stringVariableLimit) {
+        this(configs, defaultAccount, stringVariableLimit, Sleeper.real());
+    }
+
+    StripeAccountRegistry(
+            Map<String, StripeAccountConfig> configs, String defaultAccount, int stringVariableLimit, Sleeper sleeper) {
+        if (stringVariableLimit < 1 || stringVariableLimit > MAX_STRING_VARIABLE_LIMIT) {
+            throw new StripeException("string-variable-limit must be between 1 and " + MAX_STRING_VARIABLE_LIMIT
+                    + ", was " + stringVariableLimit + ": the engine stores a string variable in "
+                    + "ACT_RU_VARIABLE.TEXT_, 2000 characters on Oracle and 4000 on the other databases; no supported "
+                    + "database stores more");
+        }
+        this.stringVariableLimit = stringVariableLimit;
+        if (configs == null || configs.isEmpty()) {
+            throw new StripeException("No Stripe account configured: define at least one account under "
+                    + "operaton.extensions.connector.stripe.accounts");
+        }
+        configs.forEach((name, config) -> {
+            if (name == null || name.isBlank()) {
+                throw new StripeException("A Stripe account needs a non-blank name");
+            }
+            if (config == null) {
+                throw new StripeException("Stripe account '" + name + "' has no configuration");
+            }
+            // validate and use one private snapshot: the caller's bean stays mutable
+            StripeAccountConfig snapshot = config.copy();
+            snapshot.validate(name);
+            clients.put(name, new StripeClient(name, snapshot, sleeper));
+        });
+        if (defaultAccount != null && !defaultAccount.isBlank() && !clients.containsKey(defaultAccount)) {
+            throw new StripeException("The default Stripe account '" + defaultAccount
+                    + "' is not configured; configured: " + clients.keySet());
+        }
+        this.defaultAccount = defaultAccount == null || defaultAccount.isBlank() ? null : defaultAccount;
+    }
+
+    /** Longest text a delegate stores as a string variable. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    /** The accounts whose {@link StripeAccountConfig#worstCaseCall()} is longer than {@code lockTimeMillis}. */
+    List<String> accountsExceeding(long lockTimeMillis) {
+        List<String> names = new ArrayList<>();
+        clients.forEach((name, client) -> {
+            if (client.config().worstCaseCall().toMillis() > lockTimeMillis) {
+                names.add(name);
+            }
+        });
+        return names;
+    }
+
+    /**
+     * The registry of the engine that executes the current command.
+     *
+     * @throws StripeException when called outside a command or when {@link StripeConnectorPlugin} is not
+     *     registered with the engine
+     */
+    public static StripeAccountRegistry current() {
+        ProcessEngineConfigurationImpl configuration;
+        try {
+            configuration = Context.getProcessEngineConfiguration();
+        } catch (IllegalStateException e) {
+            throw new StripeException("No Stripe registry: the connector must run inside a process engine command", e);
+        }
+        if (configuration == null) {
+            throw new StripeException("No Stripe registry: the connector must run inside a process engine command");
+        }
+        StripeConnectorPlugin found = find(configuration.getProcessEnginePlugins());
+        if (found != null) {
+            return found.getRegistry();
+        }
+        throw new StripeException("StripeConnectorPlugin is not registered with process engine '"
+                + configuration.getProcessEngineName() + "': add it to the engine's processEnginePlugins");
+    }
+
+    /** Finds the plugin, also inside the composite plugin that Spring Boot wraps plugins in. */
+    private static StripeConnectorPlugin find(List<ProcessEnginePlugin> plugins) {
+        for (ProcessEnginePlugin plugin : plugins) {
+            if (plugin instanceof StripeConnectorPlugin stripePlugin) {
+                return stripePlugin;
+            }
+            if (plugin instanceof CompositeProcessEnginePlugin composite) {
+                StripeConnectorPlugin nested = find(composite.getPlugins());
+                if (nested != null) {
+                    return nested;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The client of the account with the given name, or of the default account when {@code name} is {@code null}
+     * or blank.
+     *
+     * @throws StripeException for an unknown name, or when no default can be determined
+     */
+    public StripeClient account(String name) {
+        String resolved = name;
+        if (resolved == null || resolved.isBlank()) {
+            resolved = defaultAccount;
+            if (resolved == null && clients.size() == 1) {
+                resolved = clients.keySet().iterator().next();
+            }
+            if (resolved == null) {
+                throw new StripeException("No 'account' given and no default account configured; configured accounts: "
+                        + clients.keySet());
+            }
+        }
+        StripeClient client = clients.get(resolved);
+        if (client == null) {
+            throw new StripeException(
+                    "Unknown Stripe account in parameter 'account'; configured accounts: " + clients.keySet());
+        }
+        return client;
+    }
+}

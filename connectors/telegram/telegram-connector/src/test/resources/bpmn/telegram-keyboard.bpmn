@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_telegram-keyboard" targetNamespace="http://operaton.org/extensions/telegram/test">
+  <!-- Keyboard, text and chat written as literals and expressions in the model -->
+  <bpmn:process id="telegram-keyboard" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="ask" name="ask">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="method">sendMessage</operaton:inputParameter>
+            <operaton:inputParameter name="chatId">-1001234</operaton:inputParameter>
+            <operaton:inputParameter name="text">Approve order ${orderId}?</operaton:inputParameter>
+            <operaton:inputParameter name="parseMode">HTML</operaton:inputParameter>
+            <operaton:inputParameter name="inlineKeyboard">
+              <operaton:list>
+                <operaton:list>
+                  <operaton:map>
+                    <operaton:entry key="text">Approve</operaton:entry>
+                    <operaton:entry key="callbackData">approve:${orderId}</operaton:entry>
+                  </operaton:map>
+                  <operaton:map>
+                    <operaton:entry key="text">Reject</operaton:entry>
+                    <operaton:entry key="callbackData">reject:${orderId}</operaton:entry>
+                  </operaton:map>
+                </operaton:list>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="askedMessageId">${messageId}</operaton:outputParameter>
+            <operaton:outputParameter name="askedChatId">${chatId}</operaton:outputParameter>
+            <operaton:outputParameter name="askedDate">${date}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>telegram</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="ask"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="ask" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

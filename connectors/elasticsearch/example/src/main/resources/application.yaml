@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      elasticsearch:
+        connections:
+          # the ticket store; the engine's own database is configured above
+          default:
+            uris: http://localhost:9200
+            default-index: tickets
+            refresh: wait_for   # a ticket is searchable when its task has completed
+            default-size: 5

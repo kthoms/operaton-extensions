@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_starter" targetNamespace="http://operaton.org/extensions/elasticsearch-starter-test">
+  <bpmn:process id="starter-lookup" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="store"/>
+    <bpmn:serviceTask id="store" name="Store greeting">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>elasticsearch-index</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">business</operaton:inputParameter>
+            <operaton:inputParameter name="id">${id}</operaton:inputParameter>
+            <operaton:inputParameter name="document">{"text": {"$param": "text"}}</operaton:inputParameter>
+            <operaton:inputParameter name="text">${text}</operaton:inputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f2" sourceRef="store" targetRef="lookup"/>
+    <bpmn:serviceTask id="lookup" name="Look up greeting">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:connectorId>elasticsearch-get</operaton:connectorId>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="connection">business</operaton:inputParameter>
+            <operaton:inputParameter name="id">${id}</operaton:inputParameter>
+            <operaton:outputParameter name="greeting">${result.text}</operaton:outputParameter>
+          </operaton:inputOutput>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f3" sourceRef="lookup" targetRef="wait"/>
+    <bpmn:userTask id="wait"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="wait" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>
