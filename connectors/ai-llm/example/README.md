@@ -57,6 +57,8 @@ curl -s -X POST http://localhost:8080/engine-rest/process-definition/key/support
         "body":    {"value": "You charged me twice for order 1042! I want my money back today."}}}'
 ```
 
+The REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) is unauthenticated in this demo: use it for local runs only.
+
 To use another model, override the properties, for example OpenAI:
 `LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4o-mini LLM_API_KEY=sk-... ./mvnw -pl example spring-boot:run`.
 A larger local model (`qwen2.5:7b`, `llama3.1:8b`) classifies more reliably than the 1.5B one.

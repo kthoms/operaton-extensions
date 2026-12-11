@@ -46,6 +46,8 @@ curl -s -u demo:demo -H 'content-type: application/json' localhost:8080/engine-r
  '{"variables":{"claimant":{"value":"Erika Mustermann","type":"String"},"amount":{"value":2500000,"type":"Long"}}}'
 ```
 
+The REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) is unauthenticated in this demo: use it for local runs only.
+
 * `amount` above 1 000 000 (10 000.00): the claim waits at "Review claim" (candidate group `claims`); log in to
   Tasklist as `alice` / `alice` (seeded by [`SeedUsers`](src/main/java/io/github/kthoms/operaton/plugin/historyarchives3/example/SeedUsers.java)
   as a member of `claims`; demo credentials only), claim and complete the task, and the claim is settled.
