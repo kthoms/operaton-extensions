@@ -7,6 +7,8 @@ package io.github.kthoms.operaton.connector.notion;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -100,5 +102,54 @@ class ConfigTest {
     @Test
     void theTokenIsNotPartOfToStringOrAnyMessage() {
         assertThat(valid().toString()).doesNotContain("secret_abc").contains("token hidden");
+    }
+
+    /**
+     * The registry validates and runs with {@link NotionWorkspaceConfig#copy()}: a field the copy misses
+     * would silently run with its default instead of the configured value, so every instance field is
+     * set to a non-default value and must arrive in the copy.
+     */
+    @Test
+    void copyCarriesEveryInstanceField() throws IllegalAccessException {
+        NotionWorkspaceConfig original = new NotionWorkspaceConfig();
+        NotionWorkspaceConfig defaults = new NotionWorkspaceConfig();
+        int fields = 0;
+        for (Field field : NotionWorkspaceConfig.class.getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers())) {
+                continue;
+            }
+            field.setAccessible(true);
+            Object changed = nonDefault(field.getType());
+            assertThat(changed).as(field.getName()).isNotEqualTo(field.get(defaults));
+            field.set(original, changed);
+            fields++;
+        }
+
+        NotionWorkspaceConfig copy = original.copy();
+
+        assertThat(fields).isEqualTo(14);
+        assertThat(copy).isNotSameAs(original);
+        for (Field field : NotionWorkspaceConfig.class.getDeclaredFields()) {
+            if (!Modifier.isStatic(field.getModifiers())) {
+                field.setAccessible(true);
+                assertThat(field.get(copy)).as(field.getName()).isEqualTo(field.get(original));
+            }
+        }
+    }
+
+    private static Object nonDefault(Class<?> type) {
+        if (type == String.class) {
+            return "https://example.test/changed";
+        }
+        if (type == Duration.class) {
+            return Duration.ofMillis(4321);
+        }
+        if (type == int.class) {
+            return 7;
+        }
+        if (type == boolean.class) {
+            return true;
+        }
+        throw new IllegalStateException("not implemented: a non-default value for a field of type " + type);
     }
 }

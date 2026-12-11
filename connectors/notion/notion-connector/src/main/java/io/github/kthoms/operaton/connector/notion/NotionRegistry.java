@@ -49,8 +49,10 @@ public final class NotionRegistry implements AutoCloseable {
             if (config == null) {
                 throw new NotionException("Notion workspace '" + name + "' has no configuration");
             }
-            config.validate(name);
-            clients.put(name, new NotionClient(name, config, sleeper, clock));
+            // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+            NotionWorkspaceConfig snapshot = config.copy();
+            snapshot.validate(name);
+            clients.put(name, new NotionClient(name, snapshot, sleeper, clock));
         });
         if (defaultWorkspace != null && !defaultWorkspace.isBlank() && !clients.containsKey(defaultWorkspace)) {
             throw new NotionException("The default Notion workspace '" + defaultWorkspace

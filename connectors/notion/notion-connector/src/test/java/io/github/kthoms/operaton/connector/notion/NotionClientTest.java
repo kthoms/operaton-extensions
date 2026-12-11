@@ -82,6 +82,20 @@ class NotionClientTest {
     }
 
     @Test
+    void changingTheCallersConfigAfterConstructionDoesNotRedirectTheTokenOrBypassValidation() {
+        WIREMOCK.stubFor(get(urlPathEqualTo(PAGES + "/" + PAGE)).willReturn(json(200, page(PAGE, "A", "Open", 1))));
+
+        // a property refresh or setter call on the validated bean: an unchecked URL and another token
+        config.setBaseUrl("http://attacker.example.test");
+        config.setToken("secret_other");
+
+        client.execute(params("operation", "getPage", "pageId", PAGE), true);
+
+        WIREMOCK.verify(getRequestedFor(urlPathEqualTo(PAGES + "/" + PAGE))
+                .withHeader("Authorization", equalTo("Bearer " + Fixture.TOKEN)));
+    }
+
+    @Test
     void theNotionVersionIsConfigurable() {
         config.setNotionVersion("2025-09-03");
         client = Fixture.client(config, sleeper);

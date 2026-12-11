@@ -176,6 +176,30 @@ public class NotionWorkspaceConfig {
         this.stringVariableLimit = stringVariableLimit;
     }
 
+    /**
+     * A copy of every setting. {@link NotionRegistry} validates and keeps a copy, so a later change of
+     * the bound bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     * All fields are immutable values, so a field-wise copy is a deep copy.
+     */
+    NotionWorkspaceConfig copy() {
+        NotionWorkspaceConfig copy = new NotionWorkspaceConfig();
+        copy.token = token;
+        copy.baseUrl = baseUrl;
+        copy.notionVersion = notionVersion;
+        copy.connectTimeout = connectTimeout;
+        copy.requestTimeout = requestTimeout;
+        copy.maxRetries = maxRetries;
+        copy.retryDelay = retryDelay;
+        copy.maxRetryWait = maxRetryWait;
+        copy.maxCallDuration = maxCallDuration;
+        copy.jobLockTime = jobLockTime;
+        copy.retryUnsafeOperations = retryUnsafeOperations;
+        copy.pageSize = pageSize;
+        copy.maxQueryRecords = maxQueryRecords;
+        copy.stringVariableLimit = stringVariableLimit;
+        return copy;
+    }
+
     /** The time one request can take at worst: every attempt times out and every retry waits the longest. */
     Duration worstCaseRequestDuration() {
         Duration waits = maxRetryWait.multipliedBy(maxRetries);
