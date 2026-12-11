@@ -1,0 +1,8 @@
+{
+  "request": { "method": "PUT", "urlPathPattern": "/crm/v4/objects/(contacts|deals)/[0-9]+/associations/default/(companies|contacts)/[0-9]+" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json;charset=utf-8" },
+    "jsonBody": { "fromObjectTypeId": "0-1", "fromObjectId": 101, "toObjectTypeId": "0-2", "toObjectId": 202, "labels": [] }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "request": { "method": "POST", "url": "/crm/v3/objects/deals" },
+  "response": {
+    "status": 201,
+    "headers": { "Content-Type": "application/json;charset=utf-8" },
+    "jsonBody": {
+      "id": "303",
+      "properties": { "dealname": "Analytical Engines Ltd - Team", "hs_object_id": "303" },
+      "createdAt": "2026-01-15T10:00:02.000Z",
+      "updatedAt": "2026-01-15T10:00:02.000Z",
+      "archived": false
+    }
+  }
+}
