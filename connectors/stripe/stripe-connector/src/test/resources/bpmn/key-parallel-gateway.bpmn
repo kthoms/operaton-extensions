@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_key-parallel-gateway" targetNamespace="http://operaton.org/extensions/stripe/test">
+  <!-- The same Stripe connector in two branches of a parallel gateway; no explicit idempotency key -->
+  <bpmn:process id="key-parallel-gateway" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:parallelGateway id="fork"/>
+    <bpmn:serviceTask id="createA" name="Create customer" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="email">a@b.c</operaton:inputParameter>
+            <operaton:outputParameter name="customerId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>stripe-customer-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="createB" name="Create customer" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="email">a@b.c</operaton:inputParameter>
+            <operaton:outputParameter name="customerId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>stripe-customer-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="endA"/>
+    <bpmn:endEvent id="endB"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="fork"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="fork" targetRef="createA"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="fork" targetRef="createB"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="createA" targetRef="endA"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="createB" targetRef="endB"/>
+  </bpmn:process>
+</bpmn:definitions>

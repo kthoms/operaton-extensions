@@ -53,6 +53,7 @@ extensions:
   - include: connectors/sms/extension.yml
   - include: connectors/spreadsheet/extension.yml
   - include: connectors/ssh/extension.yml
+  - include: connectors/stripe/extension.yml
   - include: connectors/twilio/extension.yml
   - include: connectors/vector-store/extension.yml
   - include: connectors/webhook/extension.yml
