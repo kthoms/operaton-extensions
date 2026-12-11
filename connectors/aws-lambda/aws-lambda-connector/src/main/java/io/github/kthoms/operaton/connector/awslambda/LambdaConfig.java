@@ -232,4 +232,25 @@ public class LambdaConfig {
         return "LambdaConfig[endpoint=" + endpoint + ", region=" + region + ", profile=" + profile + ", credentials="
                 + (accessKey != null ? "static" : "provider-chain") + ", allowedFunctions=" + allowedFunctions + "]";
     }
+
+    /**
+     * A copy of every setting. The registry validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    LambdaConfig copy() {
+        LambdaConfig copy = new LambdaConfig();
+        copy.endpoint = endpoint;
+        copy.region = region;
+        copy.accessKey = accessKey;
+        copy.secretKey = secretKey;
+        copy.sessionToken = sessionToken;
+        copy.profile = profile;
+        copy.maxSyncPayloadBytes = maxSyncPayloadBytes;
+        copy.maxAsyncPayloadBytes = maxAsyncPayloadBytes;
+        copy.connectTimeout = connectTimeout;
+        copy.socketTimeout = socketTimeout;
+        copy.maxAttempts = maxAttempts;
+        copy.allowedFunctions = new ArrayList<>(allowedFunctions);
+        return copy;
+    }
 }

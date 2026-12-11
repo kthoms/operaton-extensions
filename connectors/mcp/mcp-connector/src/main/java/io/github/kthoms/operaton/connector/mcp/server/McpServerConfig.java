@@ -74,6 +74,14 @@ public class McpServerConfig {
         public void setRequired(boolean required) {
             this.required = required;
         }
+
+        Input copy() {
+            Input copy = new Input();
+            copy.type = type;
+            copy.description = description;
+            copy.required = required;
+            return copy;
+        }
     }
 
     /** One named client: its bearer token and, optionally, the tools it may call. */
@@ -101,6 +109,13 @@ public class McpServerConfig {
          */
         public void setTools(List<String> tools) {
             this.tools = tools == null ? new ArrayList<>() : new ArrayList<>(tools);
+        }
+
+        Client copy() {
+            Client copy = new Client();
+            copy.token = token;
+            copy.tools = new ArrayList<>(tools);
+            return copy;
         }
     }
 
@@ -162,6 +177,17 @@ public class McpServerConfig {
          */
         public void setOutputVariables(List<String> outputVariables) {
             this.outputVariables = outputVariables == null ? new ArrayList<>() : new ArrayList<>(outputVariables);
+        }
+
+        Tool copy() {
+            Tool copy = new Tool();
+            copy.processDefinitionKey = processDefinitionKey;
+            copy.title = title;
+            copy.description = description;
+            copy.inputs = new LinkedHashMap<>();
+            inputs.forEach((inputName, input) -> copy.inputs.put(inputName, input == null ? null : input.copy()));
+            copy.outputVariables = new ArrayList<>(outputVariables);
+            return copy;
         }
     }
 
@@ -306,6 +332,30 @@ public class McpServerConfig {
     /** Pause between two checks while a tool call waits. Default 100 milliseconds. */
     public void setPollInterval(Duration pollInterval) {
         this.pollInterval = pollInterval;
+    }
+
+    /**
+     * A deep copy of every setting. {@link McpProcessServer} validates and keeps a copy, so a later change of the
+     * bound bean (a property refresh, a setter call) can never bypass {@link #validate()}. A {@code null} tool,
+     * input or client stays {@code null}, so that {@link #validate()} reports it.
+     */
+    McpServerConfig copy() {
+        McpServerConfig copy = new McpServerConfig();
+        copy.name = name;
+        copy.version = version;
+        copy.instructions = instructions;
+        copy.tools = new LinkedHashMap<>();
+        tools.forEach((toolName, tool) -> copy.tools.put(toolName, tool == null ? null : tool.copy()));
+        copy.statusTool = statusTool;
+        copy.bearerTokens = new ArrayList<>(bearerTokens);
+        copy.clients = new LinkedHashMap<>();
+        clients.forEach((clientName, client) -> copy.clients.put(clientName, client == null ? null : client.copy()));
+        copy.allowedOrigins = new ArrayList<>(allowedOrigins);
+        copy.allowedHosts = new ArrayList<>(allowedHosts);
+        copy.allowAnonymous = allowAnonymous;
+        copy.blockingTimeout = blockingTimeout;
+        copy.pollInterval = pollInterval;
+        return copy;
     }
 
     /** @throws McpException if the configuration is incomplete or inconsistent */

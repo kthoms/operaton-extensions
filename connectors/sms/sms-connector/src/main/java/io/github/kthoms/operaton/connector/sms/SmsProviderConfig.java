@@ -395,4 +395,34 @@ public class SmsProviderConfig {
     public void setRequestTimeout(Duration requestTimeout) {
         this.requestTimeout = requestTimeout;
     }
+
+    /**
+     * A copy of every setting. The registry validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}. Public because {@code
+     * SmsProviders} in the provider package copies as well.
+     */
+    public SmsProviderConfig copy() {
+        SmsProviderConfig copy = new SmsProviderConfig();
+        copy.provider = provider;
+        copy.baseUrl = baseUrl;
+        copy.url = url;
+        copy.from = from;
+        copy.accountSid = accountSid;
+        copy.authToken = authToken;
+        copy.apiKey = apiKey;
+        copy.apiSecret = apiSecret;
+        copy.messagingServiceSid = messagingServiceSid;
+        copy.signatureSecret = signatureSecret;
+        copy.signatureMethod = signatureMethod;
+        copy.maxSignatureAge = maxSignatureAge;
+        copy.allowUnsignedCallbacks = allowUnsignedCallbacks;
+        copy.authorization = authorization;
+        copy.messageIdField = messageIdField;
+        copy.callbackSecret = callbackSecret;
+        copy.callbackUrl = callbackUrl;
+        copy.statusMessageName = statusMessageName;
+        copy.connectTimeout = connectTimeout;
+        copy.requestTimeout = requestTimeout;
+        return copy;
+    }
 }

@@ -138,12 +138,13 @@ public final class A2aServer {
 
     /**
      * @param engine the engine that runs the skills' processes
-     * @param config the validated configuration is copied by reference; do not change it afterwards
+     * @param config validated and snapshotted; later changes to this object have no effect
      * @param clock time source for the task timestamps
      * @throws A2aException if the configuration is invalid or the engine's history level is too low
      */
     public A2aServer(ProcessEngine engine, A2aServerConfig config, Clock clock) {
-        config.validate();
+        A2aServerConfig snapshot = config.copy();
+        snapshot.validate();
         if (!(engine.getProcessEngineConfiguration() instanceof ProcessEngineConfigurationImpl impl)) {
             throw new A2aException("The A2A server needs an engine with a ProcessEngineConfigurationImpl");
         }
@@ -154,13 +155,14 @@ public final class A2aServer {
         }
         this.runtime = engine.getRuntimeService();
         this.history = engine.getHistoryService();
-        this.config = config;
+        this.config = snapshot;
         this.clock = clock;
-        for (String token : config.getBearerTokens()) {
+        for (String token : snapshot.getBearerTokens()) {
             byte[] digest = sha256(token);
             credentials.add(new Credential(digest, "client-" + hex(digest, 6)));
         }
-        config.getClients().forEach((name, client) -> credentials.add(new Credential(sha256(client.getToken()), name)));
+        snapshot.getClients()
+                .forEach((name, client) -> credentials.add(new Credential(sha256(client.getToken()), name)));
         requireDistinctClientIds(credentials.stream().map(Credential::client).toList());
         for (int i = 0; i < STRIPES; i++) {
             startLocks[i] = new Object();

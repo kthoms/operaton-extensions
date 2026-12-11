@@ -93,8 +93,10 @@ public final class GraphAccountRegistry {
             if (config == null) {
                 throw new GraphException("Microsoft Graph account '" + name + "' has no configuration");
             }
-            config.validate(name);
-            clients.put(name, new GraphClient(name, config, sleeper, clock, store));
+            // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+            GraphAccountConfig snapshot = config.copy();
+            snapshot.validate(name);
+            clients.put(name, new GraphClient(name, snapshot, sleeper, clock, store));
         });
         if (defaultAccount != null && !defaultAccount.isBlank() && !clients.containsKey(defaultAccount)) {
             throw new GraphException("The default Microsoft Graph account '" + defaultAccount

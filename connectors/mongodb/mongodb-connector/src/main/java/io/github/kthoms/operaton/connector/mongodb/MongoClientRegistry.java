@@ -77,7 +77,13 @@ public final class MongoClientRegistry implements AutoCloseable {
         names.addAll(clients.keySet());
         try {
             for (String name : names) {
-                MongoConnectionProperties p = properties.getOrDefault(name, new MongoConnectionProperties());
+                MongoConnectionProperties configured = properties.get(name);
+                if (properties.containsKey(name) && configured == null) {
+                    throw new MongoConnectorException("Connection '" + name + "' has no configuration");
+                }
+                // snapshot first: validate and build from the copy, so a later change of the caller's bean has no
+                // effect
+                MongoConnectionProperties p = configured == null ? new MongoConnectionProperties() : configured.copy();
                 MongoClient given = clients.get(name);
                 boolean hasUri = p.getUri() != null && !p.getUri().isBlank();
                 if (given != null && hasUri) {

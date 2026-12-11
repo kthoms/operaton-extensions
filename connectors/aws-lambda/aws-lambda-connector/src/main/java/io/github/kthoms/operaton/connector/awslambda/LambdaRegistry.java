@@ -52,6 +52,7 @@ public final class LambdaRegistry implements AutoCloseable {
             throw new LambdaConnectorException("No Lambda connection configured: define at least one under"
                     + " operaton.extensions.connector.aws-lambda.connections");
         }
+        Map<String, LambdaConfig> snapshots = new LinkedHashMap<>();
         configs.forEach((name, config) -> {
             if (name == null || name.isBlank()) {
                 throw new LambdaConnectorException("A Lambda connection needs a non-blank name");
@@ -59,7 +60,10 @@ public final class LambdaRegistry implements AutoCloseable {
             if (config == null) {
                 throw new LambdaConnectorException("Lambda connection '" + name + "' has no configuration");
             }
-            config.validate(name);
+            // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+            LambdaConfig snapshot = config.copy();
+            snapshot.validate(name);
+            snapshots.put(name, snapshot);
         });
         if (defaultConnection != null && !defaultConnection.isBlank() && !configs.containsKey(defaultConnection)) {
             throw new LambdaConnectorException("The default Lambda connection '" + defaultConnection
@@ -69,7 +73,7 @@ public final class LambdaRegistry implements AutoCloseable {
             throw new LambdaConnectorException("string-variable-limit must be between 1 and "
                     + MAX_STRING_VARIABLE_LIMIT + ", was " + stringVariableLimit);
         }
-        this.configs = new LinkedHashMap<>(configs);
+        this.configs = snapshots;
         this.defaultConnection = defaultConnection == null || defaultConnection.isBlank() ? null : defaultConnection;
         this.stringVariableLimit = stringVariableLimit;
     }

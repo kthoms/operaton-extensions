@@ -280,6 +280,39 @@ public class GoogleAccountConfig {
         this.keyStoreType = blankToNull(keyStoreType);
     }
 
+    /**
+     * A copy of every setting. {@link GoogleWorkspaceRegistry} validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    GoogleAccountConfig copy() {
+        GoogleAccountConfig copy = new GoogleAccountConfig();
+        copy.serviceAccountKeyPath = serviceAccountKeyPath;
+        copy.serviceAccountKeyJson = serviceAccountKeyJson;
+        copy.subject = subject;
+        copy.sheetsBaseUrl = sheetsBaseUrl;
+        copy.driveBaseUrl = driveBaseUrl;
+        copy.gmailBaseUrl = gmailBaseUrl;
+        copy.tokenUri = tokenUri;
+        copy.connectTimeout = connectTimeout;
+        copy.requestTimeout = requestTimeout;
+        copy.maxRetries = maxRetries;
+        copy.retryDelay = retryDelay;
+        copy.maxRetryWait = maxRetryWait;
+        copy.retryUnsafeOperations = retryUnsafeOperations;
+        copy.allowPublicEditShare = allowPublicEditShare;
+        copy.maxUploadSize = maxUploadSize;
+        copy.maxDownloadSize = maxDownloadSize;
+        copy.trustStore = trustStore;
+        copy.trustStorePassword = trustStorePassword;
+        copy.trustStoreType = trustStoreType;
+        copy.caCertificate = caCertificate;
+        copy.keyStore = keyStore;
+        copy.keyStorePassword = keyStorePassword;
+        copy.keyStoreType = keyStoreType;
+        copy.scopes = new ArrayList<>(scopes);
+        return copy;
+    }
+
     /** Checks the configuration; throws {@link GoogleWorkspaceException} naming the account and the problem. */
     void validate(String name) {
         String where = "Google account '" + name + "': ";

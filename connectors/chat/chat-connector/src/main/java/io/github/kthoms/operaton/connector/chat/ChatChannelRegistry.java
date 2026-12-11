@@ -53,6 +53,7 @@ public final class ChatChannelRegistry implements AutoCloseable {
             throw new ChatException(
                     "No chat channel configured: define at least one under operaton.extensions.connector.chat.channels");
         }
+        Map<String, ChatChannelConfig> snapshots = new LinkedHashMap<>();
         configs.forEach((name, config) -> {
             if (name == null || name.isBlank()) {
                 throw new ChatException("A chat channel needs a non-blank name");
@@ -60,13 +61,16 @@ public final class ChatChannelRegistry implements AutoCloseable {
             if (config == null) {
                 throw new ChatException("Chat channel '" + name + "' has no configuration");
             }
-            config.validate(name);
+            // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+            ChatChannelConfig snapshot = config.copy();
+            snapshot.validate(name);
+            snapshots.put(name, snapshot);
         });
         if (defaultChannel != null && !defaultChannel.isBlank() && !configs.containsKey(defaultChannel)) {
             throw new ChatException("The default chat channel '" + defaultChannel + "' is not configured; configured: "
                     + configs.keySet());
         }
-        this.configs = new LinkedHashMap<>(configs);
+        this.configs = snapshots;
         this.defaultChannel = defaultChannel == null || defaultChannel.isBlank() ? null : defaultChannel;
     }
 

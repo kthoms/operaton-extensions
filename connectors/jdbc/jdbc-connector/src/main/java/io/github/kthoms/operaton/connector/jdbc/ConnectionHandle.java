@@ -43,8 +43,9 @@ public final class ConnectionHandle implements AutoCloseable {
         return engineOwned;
     }
 
+    /** A copy of the data source's settings: changing it does not change the registry. */
     public JdbcDataSourceProperties settings() {
-        return settings;
+        return settings.copy();
     }
 
     @Override

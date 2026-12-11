@@ -70,11 +70,12 @@ public final class McpProcessServer {
 
     /**
      * @param engine the engine that runs the tools' processes
-     * @param config the configuration; validated here, do not change it afterwards
+     * @param config the configuration; validated and snapshotted here, later changes to this object have no effect
      * @throws McpException if the configuration is invalid or the engine's history level is too low
      */
     public McpProcessServer(ProcessEngine engine, McpServerConfig config) {
-        config.validate();
+        McpServerConfig snapshot = config.copy();
+        snapshot.validate();
         if (!(engine.getProcessEngineConfiguration() instanceof ProcessEngineConfigurationImpl impl)) {
             throw new McpException("The MCP server needs an engine with a ProcessEngineConfigurationImpl");
         }
@@ -85,12 +86,12 @@ public final class McpProcessServer {
         }
         this.runtime = engine.getRuntimeService();
         this.history = engine.getHistoryService();
-        this.config = config;
-        for (String token : config.getBearerTokens()) {
+        this.config = snapshot;
+        for (String token : snapshot.getBearerTokens()) {
             byte[] digest = sha256(token);
             credentials.add(new Credential(digest, "client-" + hex(digest, 6), null));
         }
-        config.getClients()
+        snapshot.getClients()
                 .forEach((name, client) -> credentials.add(new Credential(
                         sha256(client.getToken()),
                         name,

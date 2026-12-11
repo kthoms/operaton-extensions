@@ -105,7 +105,8 @@ public final class OpenSearchOperations {
         if (document == null) {
             throw new OpenSearchConnectorException("Input 'document' is required");
         }
-        String id = text(in.get(ID));
+        String rawId = text(in.get(ID));
+        String id = rawId == null ? null : checkedId(rawId);
         boolean createOnly = bool(CREATE_ONLY, in.get(CREATE_ONLY), false);
         if (createOnly && id == null) {
             throw new OpenSearchConnectorException("'createOnly' needs an 'id' (without one, every document is new)");
@@ -129,7 +130,7 @@ public final class OpenSearchOperations {
 
     private Map<String, Object> get(OpenSearchConnection c, Map<String, Object> in) {
         String index = index(c, in, true);
-        String id = required(in, ID);
+        String id = checkedId(required(in, ID));
         boolean allowMissing = bool(ALLOW_MISSING, in.get(ALLOW_MISSING), false);
         boolean json = resultAsJson(in);
         Query q = new Query()
@@ -162,7 +163,7 @@ public final class OpenSearchOperations {
 
     private Map<String, Object> update(OpenSearchConnection c, Map<String, Object> in, Map<String, Object> ph) {
         String index = index(c, in, true);
-        String id = required(in, ID);
+        String id = checkedId(required(in, ID));
         ObjectNode document = JsonValues.toObject(DOCUMENT, in.get(DOCUMENT), ph);
         ObjectNode script = JsonValues.toObject(SCRIPT, in.get(SCRIPT), ph);
         ObjectNode upsert = JsonValues.toObject(UPSERT, in.get(UPSERT), ph);
@@ -210,7 +211,8 @@ public final class OpenSearchOperations {
     // ------------------------------------------------------------------ delete
 
     private Map<String, Object> delete(OpenSearchConnection c, Map<String, Object> in, Map<String, Object> ph) {
-        String id = text(in.get(ID));
+        String rawId = text(in.get(ID));
+        String id = rawId == null ? null : checkedId(rawId);
         ObjectNode query = JsonValues.toObject(QUERY, in.get(QUERY), ph);
         if ((id == null) == (query == null)) {
             throw new OpenSearchConnectorException(
@@ -482,7 +484,11 @@ public final class OpenSearchOperations {
                     throw new OpenSearchConnectorException(
                             "'documents'[" + i + "] has no scalar field '" + idField + "' to use as its id");
                 }
-                ids.add(id.asText());
+                try {
+                    ids.add(checkedId(id.asText()));
+                } catch (OpenSearchConnectorException e) {
+                    throw new OpenSearchConnectorException("'documents'[" + i + "]: " + e.getMessage(), e);
+                }
             }
         }
 
@@ -683,7 +689,23 @@ public final class OpenSearchOperations {
         }
     }
 
-    /** Path segment encoding; a comma stays one so that {@code a,b} still names two indices. */
+    /** The longest document id OpenSearch accepts, in UTF-8 bytes (the {@code _id} field limit). */
+    static final int MAX_ID_BYTES = 512;
+
+    /**
+     * An id longer than {@value #MAX_ID_BYTES} bytes can never exist, so it is refused before any request: otherwise a
+     * get with {@code allowMissing} or a delete would echo it back as an output text longer than the engine may be
+     * able to store in a String variable.
+     */
+    private static String checkedId(String id) {
+        int bytes = id.getBytes(StandardCharsets.UTF_8).length;
+        if (bytes > MAX_ID_BYTES) {
+            throw new OpenSearchConnectorException(
+                    "An id must not be longer than " + MAX_ID_BYTES + " bytes (UTF-8), but has " + bytes + " bytes");
+        }
+        return id;
+    }
+
     /** Path segment encoding of a document id: a comma is part of the id, only the whole segment {@code .}/{@code ..} is refused. */
     static String encodeId(String id) {
         if (id.equals(".") || id.equals("..")) {
@@ -693,6 +715,7 @@ public final class OpenSearchOperations {
         return URLEncoder.encode(id, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
+    /** Path segment encoding; a comma stays one so that {@code a,b} still names two indices. */
     static String encode(String segment) {
         checkSegment(segment);
         return URLEncoder.encode(segment, StandardCharsets.UTF_8)
