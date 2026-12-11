@@ -1,0 +1,17 @@
+## 2026-12-11 — feature/connector-notion — new Notion connector (createPage with dedupeBy, updatePage, getPage, queryDatabase, appendBlocks)
+- Mode: isolated in practice (peer mode chosen, but reviewers had no SendMessage tool; no cross-talk) — Verdict: APPROVE-CONVERGENCE — Reviewers completed: 4/4 (connector+license, security+release, test+docs, zero-context) + 1 focused second pass (connector-engineer)
+- Fidelity (synthetic source: orchestrator brief): Fully addressed, 0 CRITICAL, 1 WARNING (per-minor verification not run by the reader; the lead ran 2.0.0, 2.1.6 and 2.2.2).
+- CRITICAL: 0 | WARNING: 8 | SUGGESTION: 11 | NOTE: many — Fixed: 8 WARNING + 2 SUGGESTION | Deferred: 0 in this extension (sibling-class items listed below)
+- Fixed, verified against developers.notion.com (request-limits, status-codes, versioning, upgrade-guide-2025-09-03):
+  - 529 `service_overload` was retried only for idempotent operations; Notion says to retry 429 and 529 for every method. Now retried like 429.
+  - A 429 with `additional_data.rate_limit_reason = public_api_request_blocked` was retried; Notion says retrying won't help. Now fails at once.
+  - A write answered 503 with `additional_data.retry_guidance` (the change may be saved) was repeated under `retry-unsafe-operations`. Now never repeated; the message names `committed_resource_id`.
+  - `max-retry-wait` default 5s made nearly every real 429 fail without the in-call retry (Notion's per-integration Retry-After is up to 60s). Default now 60s (worst case 180s < max-call-duration 240s).
+  - README pin text: the pinned `2022-06-28` fails for databases with more than one data source; newer versions 2025-09-03, 2026-03-11, 2026-12-01 exist. Now stated, with links.
+  - ServiceNow leftovers: NotionPlugin Javadoc setters, `workspace-url` in the network failure message, NotionConnector Javadoc.
+  - `PropertyValues.date` threw on `java.sql.Date` (Json.append handled it). Fixed, `java.sql.Time` refused loudly.
+  - README: `bpm-platform.xml` plugin properties cannot bind the `workspaces` map; install text corrected (subclass for shared engines, Spring XML map for plain engines).
+- Verified correct (builder's memory claims): 100 block children per request, 2000 characters per rich text content, 500 KB payload, Retry-After in integer seconds. Added: 1000 block elements per request left to Notion.
+- Per source (actionable/total): fidelity 0/1, second-opinion-intent NOT_RUN (not configured), external tools NOT_RUN (none configured), connector-engineer 4/10, license-reviewer 0/1, security-reviewer 0/12, release-engineer 0/1, test-engineer 0/7 (+11 tests written), docs-writer 0/2, zero-context 5/19, second-opinion-gate NOT_RUN (not configured)
+- Top patterns: vendor retry semantics taken from memory instead of the current request-limits page; template leftovers from the sibling connector.
+- Sibling class, not in this PR (same text or shape in other connectors, for the orchestrator): README claims that `bpm-platform.xml` can carry the instances/workspaces map (servicenow and the other registry-style connectors); the delegate's non-strict parameter reading lets a misspelled parameter pass silently (servicenow, salesforce, odata, google-workspace share it); `close()` of the registries does not release the JDK HttpClient (not closeable on release 17).
