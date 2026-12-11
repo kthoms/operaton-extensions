@@ -209,4 +209,26 @@ public class S3StoreConfig {
         return "S3StoreConfig[endpoint=" + endpoint + ", region=" + region + ", bucket=" + bucket + ", profile="
                 + profile + ", credentials=" + (accessKey != null ? "static" : "provider-chain") + "]";
     }
+
+    /**
+     * A copy of every setting. The registry validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    S3StoreConfig copy() {
+        S3StoreConfig copy = new S3StoreConfig();
+        copy.endpoint = endpoint;
+        copy.publicEndpoint = publicEndpoint;
+        copy.region = region;
+        copy.bucket = bucket;
+        copy.pathStyleAccess = pathStyleAccess;
+        copy.accessKey = accessKey;
+        copy.secretKey = secretKey;
+        copy.sessionToken = sessionToken;
+        copy.profile = profile;
+        copy.maxDownloadBytes = maxDownloadBytes;
+        copy.presignExpiry = presignExpiry;
+        copy.connectTimeout = connectTimeout;
+        copy.socketTimeout = socketTimeout;
+        return copy;
+    }
 }

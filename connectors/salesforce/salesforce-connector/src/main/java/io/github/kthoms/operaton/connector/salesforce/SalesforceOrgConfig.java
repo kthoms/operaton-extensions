@@ -349,6 +349,36 @@ public class SalesforceOrgConfig {
         return token.multipliedBy(2).plus(request);
     }
 
+    /**
+     * A copy of every setting. {@link SalesforceRegistry} validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    SalesforceOrgConfig copy() {
+        SalesforceOrgConfig copy = new SalesforceOrgConfig();
+        copy.authFlow = authFlow;
+        copy.loginUrl = loginUrl;
+        copy.clientId = clientId;
+        copy.clientSecret = clientSecret;
+        copy.username = username;
+        copy.privateKeyPath = privateKeyPath;
+        copy.privateKey = privateKey;
+        copy.audience = audience;
+        copy.instanceUrl = instanceUrl;
+        copy.apiVersion = apiVersion;
+        copy.tokenMaxAge = tokenMaxAge;
+        copy.connectTimeout = connectTimeout;
+        copy.requestTimeout = requestTimeout;
+        copy.maxRetries = maxRetries;
+        copy.retryDelay = retryDelay;
+        copy.maxRetryWait = maxRetryWait;
+        copy.maxCallDuration = maxCallDuration;
+        copy.jobLockTime = jobLockTime;
+        copy.retryUnsafeOperations = retryUnsafeOperations;
+        copy.maxQueryRecords = maxQueryRecords;
+        copy.stringVariableLimit = stringVariableLimit;
+        return copy;
+    }
+
     /** Checks the configuration; throws {@link SalesforceException} naming the org and the problem. */
     void validate(String name) {
         String where = "Salesforce org '" + name + "': ";

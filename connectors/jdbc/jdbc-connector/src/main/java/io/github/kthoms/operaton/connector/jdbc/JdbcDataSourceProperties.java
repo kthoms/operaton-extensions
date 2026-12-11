@@ -110,7 +110,8 @@ public class JdbcDataSourceProperties {
     }
 
     public void setDriverProperties(Map<String, String> driverProperties) {
-        this.driverProperties = driverProperties == null ? new LinkedHashMap<>() : driverProperties;
+        this.driverProperties =
+                driverProperties == null ? new LinkedHashMap<>() : new LinkedHashMap<>(driverProperties);
     }
 
     public int getMaximumPoolSize() {
@@ -252,5 +253,33 @@ public class JdbcDataSourceProperties {
         // never prints the password
         return "JdbcDataSourceProperties[url=" + url + ", username=" + username + ", jndiName=" + jndiName
                 + ", beanName=" + beanName + ", maximumPoolSize=" + maximumPoolSize + "]";
+    }
+
+    /**
+     * A copy of every setting. The registry validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    JdbcDataSourceProperties copy() {
+        JdbcDataSourceProperties copy = new JdbcDataSourceProperties();
+        copy.url = url;
+        copy.username = username;
+        copy.password = password;
+        copy.driverClassName = driverClassName;
+        copy.jndiName = jndiName;
+        copy.beanName = beanName;
+        copy.driverProperties = new LinkedHashMap<>(driverProperties);
+        copy.maximumPoolSize = maximumPoolSize;
+        copy.minimumIdle = minimumIdle;
+        copy.connectionTimeout = connectionTimeout;
+        copy.idleTimeout = idleTimeout;
+        copy.maxLifetime = maxLifetime;
+        copy.validationTimeout = validationTimeout;
+        copy.initializationFailTimeoutMillis = initializationFailTimeoutMillis;
+        copy.readOnly = readOnly;
+        copy.schema = schema;
+        copy.defaultQueryTimeout = defaultQueryTimeout;
+        copy.defaultMaxRows = defaultMaxRows;
+        copy.participateInEngineTransaction = participateInEngineTransaction;
+        return copy;
     }
 }

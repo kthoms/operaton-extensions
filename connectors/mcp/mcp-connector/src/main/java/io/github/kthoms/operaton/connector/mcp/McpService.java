@@ -79,8 +79,9 @@ public final class McpService {
             if (connection == null) {
                 throw new McpException("MCP connection '" + name + "' has no settings");
             }
-            connection.validate(name);
-            this.connections.put(name, new McpConnection(connection));
+            McpConnection snapshot = new McpConnection(connection);
+            snapshot.validate(name);
+            this.connections.put(name, snapshot);
         });
         if (allowedUrls == null) {
             throw new McpException("allowed-urls must not be null");

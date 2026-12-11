@@ -109,6 +109,23 @@ class A2aServerEngineTest {
     }
 
     @Test
+    void changingTheCallersConfigAfterConstructionDoesNotChangeWhatTheServerUses() {
+        A2aServerConfig original = config(false);
+        A2aServer snapshotted = new A2aServer(engine, original);
+        original.setName("changed");
+        original.setBearerTokens(List.of("evil-token"));
+        original.getSkills().get("echo").setDescription("changed");
+        original.getSkills().remove("approval");
+
+        JsonNode card = Json.parse(snapshotted.agentCard("http://host/a2a").body(), "card");
+
+        assertThat(card.get("name").asText()).isEqualTo("Operaton agent");
+        assertThat(card.get("skills")).hasSize(5);
+        assertThat(card.at("/skills/0/id").asText()).isEqualTo("approval");
+        assertThat(snapshotted.handle("{}", bearer("evil-token")).status()).isEqualTo(401);
+    }
+
+    @Test
     void agentCardFollowsTheSpecShape() {
         JsonNode card = Json.parse(server.agentCard("http://host/a2a").body(), "card");
         assertThat(card.at("/supportedInterfaces/0/url").asText()).isEqualTo("http://host/a2a");

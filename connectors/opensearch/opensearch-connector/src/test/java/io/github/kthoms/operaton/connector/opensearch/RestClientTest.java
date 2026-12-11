@@ -79,6 +79,38 @@ class RestClientTest {
     }
 
     @Test
+    void changingTheCallersPropertiesAfterConstructionChangesNothing() throws IOException {
+        String dead;
+        try (ServerSocket socket = new ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1"))) {
+            dead = "http://127.0.0.1:" + socket.getLocalPort();
+        }
+        OpenSearchConnectionProperties p = props(start(200, "{}"));
+        p.setUsername("alice");
+        p.setPassword("secret");
+        p.setDefaultIndex("orders");
+        OpenSearchConnection c = new OpenSearchClientRegistry(java.util.Map.of("c", p)).connection("c");
+
+        // what a later setter, or a refresh of bound Spring properties, would do to the caller's object
+        p.setUris(List.of(dead));
+        p.getUris().add(dead);
+        p.setUsername("mallory");
+        p.setPassword("other");
+        p.setDefaultIndex("elsewhere");
+        p.setMaxSize(1);
+        p.setDefaultSize(1);
+        p.setRefresh("true");
+
+        assertThat(c.rest().execute("GET", "/x", null, null, Set.of()).status()).isEqualTo(200);
+
+        assertThat(hits.get()).isEqualTo(1);
+        assertThat(authorizations).containsExactly("Basic YWxpY2U6c2VjcmV0");
+        assertThat(c.defaultIndex()).isEqualTo("orders");
+        assertThat(c.maxSize()).isEqualTo(10_000);
+        assertThat(c.defaultSize()).isEqualTo(10);
+        assertThat(c.refresh()).isEqualTo("false");
+    }
+
+    @Test
     void anErrorAnswerFailsWithTypeAndReasonAndStatus() throws IOException {
         String uri = start(
                 400, "{\"error\": {\"type\": \"parsing_exception\", \"reason\": \"bad query\"}, \"status\": 400}");

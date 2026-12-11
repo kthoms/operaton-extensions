@@ -222,4 +222,22 @@ public class AzureConnectionConfig {
                 + ", credentials=" + (connectionString != null ? "connection-string" : "entra-id")
                 + ", transport=" + transport + (emulator ? ", emulator" : "") + "]";
     }
+
+    /**
+     * A copy of every setting. The registry validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    AzureConnectionConfig copy() {
+        AzureConnectionConfig copy = new AzureConnectionConfig();
+        copy.connectionString = connectionString;
+        copy.fullyQualifiedNamespace = fullyQualifiedNamespace;
+        copy.transport = transport;
+        copy.sendTimeout = sendTimeout;
+        copy.maxRetries = maxRetries;
+        copy.retryDelay = retryDelay;
+        copy.maxBodyBytes = maxBodyBytes;
+        copy.startupTimeout = startupTimeout;
+        copy.emulator = emulator;
+        return copy;
+    }
 }

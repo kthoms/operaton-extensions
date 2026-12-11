@@ -309,4 +309,28 @@ public class ChatChannelConfig {
                 + defaultChannel + ", webhookUrl=" + (webhookUrl != null ? "***" : "none") + ", token="
                 + (token != null ? "***" : "none") + "]";
     }
+
+    /**
+     * A copy of every setting. The registry validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    ChatChannelConfig copy() {
+        ChatChannelConfig copy = new ChatChannelConfig();
+        copy.provider = provider;
+        copy.webhookUrl = webhookUrl;
+        copy.token = token;
+        copy.baseUrl = baseUrl;
+        copy.defaultChannel = defaultChannel;
+        copy.team = team;
+        copy.username = username;
+        copy.iconEmoji = iconEmoji;
+        copy.iconUrl = iconUrl;
+        copy.headers = new LinkedHashMap<>(headers);
+        copy.connectTimeout = connectTimeout;
+        copy.requestTimeout = requestTimeout;
+        copy.maxRetries = maxRetries;
+        copy.maxRetryWait = maxRetryWait;
+        copy.retryDelay = retryDelay;
+        return copy;
+    }
 }

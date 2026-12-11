@@ -43,6 +43,7 @@ public final class GcpConnectionRegistry implements AutoCloseable {
             throw new GcpPubSubException("No Google Cloud connection configured: define at least one connection under"
                     + " operaton.extensions.connector.gcp-pubsub.connections");
         }
+        Map<String, GcpConnectionConfig> snapshot = new LinkedHashMap<>();
         configs.forEach((name, config) -> {
             if (name == null || name.isBlank()) {
                 throw new GcpPubSubException("A Google Cloud connection needs a non-blank name");
@@ -50,13 +51,16 @@ public final class GcpConnectionRegistry implements AutoCloseable {
             if (config == null) {
                 throw new GcpPubSubException("Google Cloud connection '" + name + "' has no configuration");
             }
-            config.validate(name);
+            // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+            GcpConnectionConfig copy = config.copy();
+            copy.validate(name);
+            snapshot.put(name, copy);
         });
-        if (defaultConnection != null && !defaultConnection.isBlank() && !configs.containsKey(defaultConnection)) {
+        if (defaultConnection != null && !defaultConnection.isBlank() && !snapshot.containsKey(defaultConnection)) {
             throw new GcpPubSubException("The default Google Cloud connection '" + defaultConnection
-                    + "' is not configured; configured: " + configs.keySet());
+                    + "' is not configured; configured: " + snapshot.keySet());
         }
-        this.configs = new LinkedHashMap<>(configs);
+        this.configs = snapshot;
         this.defaultConnection = defaultConnection == null || defaultConnection.isBlank() ? null : defaultConnection;
         this.sender = new MessageSender(Objects.requireNonNull(failureHandler, "failureHandler"));
     }

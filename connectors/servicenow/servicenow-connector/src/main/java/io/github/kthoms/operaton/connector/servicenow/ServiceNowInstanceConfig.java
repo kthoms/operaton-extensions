@@ -326,6 +326,34 @@ public class ServiceNowInstanceConfig {
         return token.multipliedBy(2).plus(request);
     }
 
+    /**
+     * A copy of every setting. {@link ServiceNowRegistry} validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    ServiceNowInstanceConfig copy() {
+        ServiceNowInstanceConfig copy = new ServiceNowInstanceConfig();
+        copy.auth = auth;
+        copy.instanceUrl = instanceUrl;
+        copy.username = username;
+        copy.password = password;
+        copy.clientId = clientId;
+        copy.clientSecret = clientSecret;
+        copy.tokenMaxAge = tokenMaxAge;
+        copy.connectTimeout = connectTimeout;
+        copy.requestTimeout = requestTimeout;
+        copy.maxRetries = maxRetries;
+        copy.retryDelay = retryDelay;
+        copy.maxRetryWait = maxRetryWait;
+        copy.maxCallDuration = maxCallDuration;
+        copy.jobLockTime = jobLockTime;
+        copy.retryUnsafeOperations = retryUnsafeOperations;
+        copy.pageSize = pageSize;
+        copy.maxQueryRecords = maxQueryRecords;
+        copy.stringVariableLimit = stringVariableLimit;
+        copy.allowedTables = new ArrayList<>(allowedTables);
+        return copy;
+    }
+
     /** Checks the configuration; throws {@link ServiceNowException} naming the instance and the problem. */
     void validate(String name) {
         String where = "ServiceNow instance '" + name + "': ";
