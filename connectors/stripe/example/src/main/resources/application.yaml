@@ -19,3 +19,6 @@ operaton:
             # without these two the example talks to the stripe-mock service of compose.yaml
             api-key: ${STRIPE_API_KEY:sk_test_exampleonly123}
             base-url: ${STRIPE_BASE_URL:http://localhost:12111}
+# The demo REST API (/engine-rest) is unauthenticated: listen on loopback only.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
