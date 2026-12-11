@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      stripe:
+        default-account: shop
+        accounts:
+          shop:
+            # without these two the example talks to the stripe-mock service of compose.yaml
+            api-key: ${STRIPE_API_KEY:sk_test_exampleonly123}
+            base-url: ${STRIPE_BASE_URL:http://localhost:12111}
