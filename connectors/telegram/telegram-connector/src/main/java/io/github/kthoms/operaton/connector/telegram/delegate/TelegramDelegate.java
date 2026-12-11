@@ -1,0 +1,95 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.telegram.delegate;
+
+import io.github.kthoms.operaton.connector.telegram.TelegramActions;
+import io.github.kthoms.operaton.connector.telegram.TelegramBotRegistry;
+import io.github.kthoms.operaton.connector.telegram.TelegramException;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import org.operaton.bpm.engine.delegate.DelegateExecution;
+import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.variable.VariableMap;
+import org.operaton.bpm.engine.variable.value.FileValue;
+import org.operaton.bpm.engine.variable.value.TypedValue;
+
+/**
+ * The {@link JavaDelegate} alternative to the {@code telegram} connector. It takes the same parameters, read from the
+ * service task's <em>input parameters</em> ({@code operaton:inputOutput}), and writes the results as process variables
+ * named {@code <resultPrefix><Name>} (default prefix {@code telegram}): {@code telegramOk}, {@code telegramMessageId},
+ * {@code telegramChatId}, {@code telegramDate}, {@code telegramFileId}.
+ *
+ * <p>A file to send is a process variable named by the delegate-only parameter {@code documentVariable} or {@code
+ * photoVariable}: a file variable keeps its file name and content type, a byte array needs {@code fileName}. Stateless and
+ * therefore safe as a singleton bean or when instantiated per class name. The no-argument constructor finds the bots
+ * through the engine that runs the task.
+ */
+public class TelegramDelegate implements JavaDelegate {
+
+    /** The delegate-only parameter naming the prefix of the result variables. */
+    public static final String RESULT_PREFIX = "resultPrefix";
+
+    /** The delegate-only parameter naming the process variable (a file or bytes) to send as {@code document}. */
+    public static final String DOCUMENT_VARIABLE = "documentVariable";
+
+    /** The delegate-only parameter naming the process variable (a file or bytes) to send as {@code photo}. */
+    public static final String PHOTO_VARIABLE = "photoVariable";
+
+    private final TelegramBotRegistry registry;
+
+    /** Finds the bots through the engine that runs the task. */
+    public TelegramDelegate() {
+        this(null);
+    }
+
+    /** Uses the given registry, for example the Spring bean. */
+    public TelegramDelegate(TelegramBotRegistry registry) {
+        this.registry = registry;
+    }
+
+    @Override
+    public void execute(DelegateExecution execution) {
+        Map<String, Object> parameters = new HashMap<>();
+        VariableMap local = execution.getVariablesLocalTyped();
+        for (String name : local.keySet()) {
+            TypedValue typed = local.getValueTyped(name);
+            parameters.put(name, typed instanceof FileValue ? typed : typed.getValue());
+        }
+        fromVariable(execution, parameters, DOCUMENT_VARIABLE, "document");
+        fromVariable(execution, parameters, PHOTO_VARIABLE, "photo");
+        TelegramBotRegistry bots = registry != null ? registry : TelegramBotRegistry.current();
+        Map<String, Object> result = TelegramActions.execute(
+                bots, parameters, false, Set.of(RESULT_PREFIX, DOCUMENT_VARIABLE, PHOTO_VARIABLE));
+
+        Object configured = parameters.get(RESULT_PREFIX);
+        String prefix = configured == null || configured.toString().isBlank()
+                ? "telegram"
+                : configured.toString().trim();
+        for (Map.Entry<String, Object> entry : result.entrySet()) {
+            execution.setVariable(
+                    prefix
+                            + entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
+                            + entry.getKey().substring(1),
+                    entry.getValue());
+        }
+    }
+
+    /** Takes the file or bytes from the process variable that {@code parameter} names and passes it as {@code target}. */
+    private static void fromVariable(
+            DelegateExecution execution, Map<String, Object> parameters, String parameter, String target) {
+        Object named = parameters.get(parameter);
+        if (named == null || named.toString().isBlank()) {
+            return;
+        }
+        String name = named.toString().trim();
+        TypedValue typed = execution.getVariableTyped(name, false);
+        if (typed == null || typed.getValue() == null) {
+            throw new TelegramException("The process variable '" + name + "' named by " + parameter + " is not set");
+        }
+        parameters.put(target, typed instanceof FileValue ? typed : typed.getValue());
+    }
+}

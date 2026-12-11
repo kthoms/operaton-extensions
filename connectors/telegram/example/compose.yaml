@@ -1,0 +1,27 @@
+# Local services for running the example: docker compose -f example/compose.yaml up -d --wait
+# PostgreSQL on 5432 and WireMock as a fake Telegram Bot API on http://localhost:8089
+# (the requests the process made: http://localhost:8089/__admin/requests). The fake never delivers an update, so
+# to press buttons use a real bot: set TELEGRAM_BASE_URL=https://api.telegram.org and TELEGRAM_BOT_TOKEN.
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: operaton
+      POSTGRES_USER: operaton
+      POSTGRES_PASSWORD: operaton
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U operaton"]
+      interval: 5s
+      retries: 10
+  telegram:
+    image: wiremock/wiremock:3.13.2
+    ports:
+      - "127.0.0.1:8089:8080"
+    volumes:
+      - ./wiremock/mappings:/home/wiremock/mappings:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8080/__admin/health || exit 1"]
+      interval: 5s
+      retries: 10
