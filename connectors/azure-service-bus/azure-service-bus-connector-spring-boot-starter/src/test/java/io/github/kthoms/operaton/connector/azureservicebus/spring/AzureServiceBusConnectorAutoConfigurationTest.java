@@ -1,0 +1,180 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.azureservicebus.spring;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.kthoms.operaton.connector.azureservicebus.AzureConnectionRegistry;
+import io.github.kthoms.operaton.connector.azureservicebus.AzureServiceBusConnectorPlugin;
+import io.github.kthoms.operaton.connector.azureservicebus.delegate.ServiceBusSendDelegate;
+import io.github.kthoms.operaton.connector.azureservicebus.inbound.InboundAction;
+import io.github.kthoms.operaton.connector.azureservicebus.inbound.InboundSubscription;
+import io.github.kthoms.operaton.connector.azureservicebus.inbound.PoisonHandling;
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+/** Auto-configuration and property binding; no Service Bus is needed (no subscription is started). */
+class AzureServiceBusConnectorAutoConfigurationTest {
+
+    private static final String SECRET = "SharedAccessKey=top-secret-key";
+    private static final String CONNECTION_STRING =
+            "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;" + SECRET
+                    + ";UseDevelopmentEmulator=true;";
+
+    @Configuration(proxyBeanMethods = false)
+    static class EngineConfig {
+        @Bean(destroyMethod = "close")
+        ProcessEngine processEngine() {
+            return new StandaloneInMemProcessEngineConfiguration()
+                    .setJdbcUrl("jdbc:h2:mem:starter-test;DB_CLOSE_DELAY=1000")
+                    .setJobExecutorActivate(false)
+                    .setDatabaseSchemaUpdate("true")
+                    .buildProcessEngine();
+        }
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @org.springframework.boot.context.properties.EnableConfigurationProperties(AzureServiceBusConnectorProperties.class)
+    static class PropertiesOnly {}
+
+    private static final String P = "operaton.extensions.connector.azure-service-bus.";
+
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(AzureServiceBusConnectorAutoConfiguration.class))
+            .withUserConfiguration(EngineConfig.class);
+
+    @Test
+    void beansAreCreatedForAConnection() {
+        runner.withPropertyValues(
+                        P + "connections.main.connection-string=" + CONNECTION_STRING,
+                        P + "connections.main.emulator=true")
+                .run(context -> {
+                    assertThat(context).hasSingleBean(AzureConnectionRegistry.class);
+                    assertThat(context).hasSingleBean(AzureServiceBusConnectorPlugin.class);
+                    assertThat(context.getBean("serviceBusSend")).isInstanceOf(ServiceBusSendDelegate.class);
+                    assertThat(context.getBean(AzureConnectionRegistry.class)
+                                    .connection(null)
+                                    .name())
+                            .isEqualTo("main");
+                    assertThat(context.getBean(AzureServiceBusConnectorPlugin.class)
+                                    .getConsumers())
+                            .isEmpty();
+                });
+    }
+
+    @Test
+    void noConnectionStopsTheApplicationAtStartup() {
+        runner.run(
+                context -> assertThat(context.getStartupFailure())
+                        .hasRootCauseMessage(
+                                "No Azure Service Bus connection configured: define at least one connection under operaton.extensions.connector.azure-service-bus.connections"));
+    }
+
+    @Test
+    void canBeDisabled() {
+        runner.withPropertyValues(P + "enabled=false")
+                .run(context -> assertThat(context).doesNotHaveBean(AzureServiceBusConnectorPlugin.class));
+    }
+
+    @Test
+    void invalidConnectionStopsTheApplicationAtStartup() {
+        runner.withPropertyValues(
+                        P + "connections.main.connection-string=" + CONNECTION_STRING,
+                        P + "connections.main.emulator=true",
+                        P + "connections.main.send-timeout=0s")
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasRootCauseMessage(
+                                "Azure Service Bus connection 'main': send-timeout must be at least PT1S, was PT0S"));
+    }
+
+    @Test
+    void subscriptionsAreBoundAndValidated() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(PropertiesOnly.class)
+                .withPropertyValues(
+                        P + "connections.main.connection-string=" + CONNECTION_STRING,
+                        P + "connections.main.emulator=true",
+                        P + "subscriptions[0].name=orders",
+                        P + "subscriptions[0].queue=order-placed",
+                        P + "subscriptions[0].action=start-process",
+                        P + "subscriptions[0].process-definition-key=order-process",
+                        P + "subscriptions[0].business-key=$.orderId",
+                        P + "subscriptions[0].variables.amount=$.amount",
+                        P + "subscriptions[0].concurrency=4",
+                        P + "subscriptions[0].max-lock-renewal=2m",
+                        P + "subscriptions[0].retry-backoff=20s",
+                        P + "subscriptions[0].max-variable-length=3000",
+                        P + "subscriptions[1].name=payments",
+                        P + "subscriptions[1].topic=payments",
+                        P + "subscriptions[1].subscription=engine",
+                        P + "subscriptions[1].action=correlate-message",
+                        P + "subscriptions[1].message-name=payment-received",
+                        P + "subscriptions[1].business-key=$.orderId",
+                        P + "subscriptions[1].on-poison=drop",
+                        P + "consumer.shutdown-timeout=3s")
+                .run(context -> {
+                    AzureServiceBusConnectorProperties properties =
+                            context.getBean(AzureServiceBusConnectorProperties.class);
+                    InboundSubscription s = properties.getSubscriptions().get(0).toSubscription();
+                    assertThat(s.action()).isEqualTo(InboundAction.START_PROCESS);
+                    assertThat(s.onPoison()).isEqualTo(PoisonHandling.DEAD_LETTER);
+                    assertThat(s.concurrency()).isEqualTo(4);
+                    assertThat(s.maxLockRenewal()).isEqualTo(Duration.ofMinutes(2));
+                    assertThat(s.retryBackoff()).isEqualTo(Duration.ofSeconds(20));
+                    assertThat(s.maxVariableLength()).isEqualTo(3000);
+                    assertThat(s.variables()).containsOnlyKeys("amount");
+                    InboundSubscription p = properties.getSubscriptions().get(1).toSubscription();
+                    assertThat(p.entity()).isEqualTo("payments/engine");
+                    assertThat(p.onPoison()).isEqualTo(PoisonHandling.DROP);
+                    assertThat(p.retryBackoff()).isEqualTo(Duration.ofSeconds(5));
+                    assertThat(properties.getConsumer().getShutdownTimeout()).isEqualTo(Duration.ofSeconds(3));
+                });
+    }
+
+    @Test
+    void invalidSubscriptionStopsTheApplicationAtStartup() {
+        runner.withPropertyValues(
+                        P + "connections.main.connection-string=" + CONNECTION_STRING,
+                        P + "connections.main.emulator=true",
+                        P + "subscriptions[0].name=orders",
+                        P + "subscriptions[0].queue=q",
+                        P + "subscriptions[0].action=start-process")
+                .run(
+                        context -> assertThat(context.getStartupFailure())
+                                .hasRootCauseMessage(
+                                        "Service Bus subscription 'orders': action START_PROCESS requires processDefinitionKey"));
+    }
+
+    @Test
+    void connectionPropertiesBindAndTheSecretIsNeverPrinted() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(PropertiesOnly.class)
+                .withPropertyValues(
+                        P + "connections.main.fully-qualified-namespace=ns.servicebus.windows.net",
+                        P + "connections.main.transport=amqp-web-sockets",
+                        P + "connections.main.max-retries=5",
+                        P + "connections.main.retry-delay=2s",
+                        P + "connections.main.max-body-bytes=1000000",
+                        P + "connections.other.connection-string=" + CONNECTION_STRING,
+                        P + "connections.other.emulator=true")
+                .run(context -> {
+                    var connections = context.getBean(AzureServiceBusConnectorProperties.class)
+                            .getConnections();
+                    var main = connections.get("main");
+                    assertThat(main.getFullyQualifiedNamespace()).isEqualTo("ns.servicebus.windows.net");
+                    assertThat(main.getTransport().name()).isEqualTo("AMQP_WEB_SOCKETS");
+                    assertThat(main.getMaxRetries()).isEqualTo(5);
+                    assertThat(main.getRetryDelay()).isEqualTo(Duration.ofSeconds(2));
+                    assertThat(main.getMaxBodyBytes()).isEqualTo(1_000_000);
+                    assertThat(connections.get("other").toString()).doesNotContain("top-secret-key");
+                });
+    }
+}

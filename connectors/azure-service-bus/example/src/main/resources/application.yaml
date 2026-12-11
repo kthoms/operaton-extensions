@@ -1,0 +1,47 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      azure-service-bus:
+        default-connection: servicebus
+        connections:
+          servicebus:
+            # the emulator from compose.yaml (its fixed development key); for Azure remove connection-string and set
+            # fully-qualified-namespace: <namespace>.servicebus.windows.net (Microsoft Entra ID, DefaultAzureCredential)
+            connection-string: "Endpoint=sb://localhost;SharedAccessKeyName=RootManageSharedAccessKey;SharedAccessKey=SAS_KEY_VALUE;UseDevelopmentEmulator=true;"
+            # UseDevelopmentEmulator=true switches TLS off: it is accepted only with emulator: true (remove both for Azure)
+            emulator: true
+        subscriptions:
+          # an order-placed message starts the order process
+          - name: orders
+            queue: order-placed
+            action: start-process
+            process-definition-key: order-process
+            business-key: "$.orderId"
+            variables:
+              orderId: "$.orderId"
+              amount: "$.amount"
+              customer: "$.customer"
+            # an undecodable or unmappable message goes to the dead-letter queue of order-placed (the default); a message
+            # that fails in the engine is delivered again until the queue's MaxDeliveryCount dead-letters it
+          # a shipment message is correlated with the order that waits for it; it never starts an order
+          - name: shipments
+            queue: shipments
+            action: correlate-message
+            message-name: shipment-confirmed
+            business-key: "$.orderId"
+            variables:
+              trackingNumber: "$.trackingNumber"
+            # a shipment that arrives before its order waits fails in the engine: it is held 5 s, then delivered again,
+            # so with the queue's MaxDeliveryCount of 3 it is retried for about 10 s before it is dead-lettered
+            retry-backoff: 5s

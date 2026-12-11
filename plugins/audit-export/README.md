@@ -131,7 +131,7 @@ operation log; every property change, also one made under the exporter's user id
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.audit-export</groupId>
   <artifactId>audit-export-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -141,7 +141,7 @@ operation log; every property change, also one made under the exporter's user id
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.audit-export</groupId>
   <artifactId>audit-export-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -162,7 +162,7 @@ or in `operaton.cfg.xml`:
 </list></property>
 ```
 
-**Shared engine / distribution**: put `audit-export-plugin-VERSION.jar` into the container's `lib/` and add the plugin
+**Shared engine / distribution**: put `audit-export-plugin-0.1.0.jar` into the container's `lib/` and add the plugin
 class and its properties to the `process-engine` element of `bpm-platform.xml`. The plugin has no dependencies besides
 the engine and SLF4J.
 

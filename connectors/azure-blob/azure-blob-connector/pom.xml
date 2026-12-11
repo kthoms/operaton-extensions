@@ -16,25 +16,12 @@
   <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/azure-blob</url>
 
   <properties>
-    <jackson.test.version>2.23.0</jackson.test.version>
     <azure-sdk.version>1.3.10</azure-sdk.version>
     <azure-http-jdk.version>1.4.0</azure-http-jdk.version>
   </properties>
 
   <dependencyManagement>
     <dependencies>
-      <!-- Jackson 2.21 for everything this module builds and tests with, compile and runtime included (the
-           import is not test scoped). The Azure SDK brings an older jackson-databind than the engine's FEEL
-           implementation accepts (it ships a shaded jackson-module-scala that checks the databind version at
-           startup, and the accepted line differs per Operaton minor); 2.21 is accepted by every supported minor.
-           The released jar does not pin it: a host application resolves its own Jackson. -->
-      <dependency>
-        <groupId>com.fasterxml.jackson</groupId>
-        <artifactId>jackson-bom</artifactId>
-        <version>${jackson.test.version}</version>
-        <type>pom</type>
-        <scope>import</scope>
-      </dependency>
       <dependency>
         <groupId>com.azure</groupId>
         <artifactId>azure-sdk-bom</artifactId>
@@ -55,6 +42,21 @@
           <groupId>com.azure</groupId>
           <artifactId>azure-core-http-netty</artifactId>
         </exclusion>
+        <!-- Jackson comes with the engine (its FEEL module needs a matching version, which differs per Operaton
+             minor): the one of the Azure SDK must not override it. azure-core 1.61.0 is built with
+             Jackson 2.18; the engines' 2.21 (Operaton 2.0, 2.1) and 2.22 (2.2) are tested in the matrix. -->
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-core</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-databind</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-annotations</artifactId>
+        </exclusion>
       </exclusions>
     </dependency>
     <dependency>
@@ -64,6 +66,21 @@
         <exclusion>
           <groupId>com.azure</groupId>
           <artifactId>azure-core-http-netty</artifactId>
+        </exclusion>
+        <!-- Jackson comes with the engine (its FEEL module needs a matching version, which differs per Operaton
+             minor): the one of the Azure SDK must not override it. azure-core 1.61.0 is built with
+             Jackson 2.18; the engines' 2.21 (Operaton 2.0, 2.1) and 2.22 (2.2) are tested in the matrix. -->
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-core</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-databind</artifactId>
+        </exclusion>
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-annotations</artifactId>
         </exclusion>
       </exclusions>
     </dependency>
@@ -110,11 +127,27 @@
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-junit-jupiter</artifactId>
       <scope>test</scope>
+      <exclusions>
+        <!-- Testcontainers (docker-java) pulls an old jackson-annotations; the one of the engine's databind must win,
+             and that differs between Operaton minors -->
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-annotations</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers-azure</artifactId>
       <scope>test</scope>
+      <exclusions>
+        <!-- Testcontainers (docker-java) pulls an old jackson-annotations; the one of the engine's databind must win,
+             and that differs between Operaton minors -->
+        <exclusion>
+          <groupId>com.fasterxml.jackson.core</groupId>
+          <artifactId>jackson-annotations</artifactId>
+        </exclusion>
+      </exclusions>
     </dependency>
     <dependency>
       <groupId>org.awaitility</groupId>

@@ -30,7 +30,9 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
  * variables; lists are available as their {@code ...Json} text. A text over the registry's
  * string-variable-limit (default 2000 characters, the text column on Oracle; typically {@code
  * itemsJson}) is stored as an object value in the JSON
- * data format, which needs Spin JSON in the engine; without it the task fails with an explanation.
+ * data format, which needs Spin JSON in the engine; without it the task fails with an explanation. A write
+ * whose result may exceed the limit (see {@link GraphAction#writeResultLength}) is refused before the call
+ * without Spin, because a failure after Graph applied the write would make the job retry repeat it.
  *
  * <p>Three parameters exist only for delegates, because a delegate can use typed variables directly:
  * {@code contentVariable} (upload: the variable to upload, a file variable keeps its file name and
@@ -70,8 +72,22 @@ public abstract class AbstractGraphDelegate implements JavaDelegate {
             parameters.put("attachments", attachments);
         }
         GraphAccountRegistry accounts = registry != null ? registry : GraphAccountRegistry.current();
+        int limit = accounts.stringVariableLimit();
+        int writeResultLength = action.writeResultLength(
+                accounts.account(text(parameters.get("account"))).config(), parameters);
+        if (writeResultLength > limit) {
+            // a write whose result may not fit a string variable: find out that the engine cannot store it now,
+            // not after Microsoft Graph applied the write, because the job retry would repeat it
+            LongText.requireStorable(
+                    (ProcessEngineConfigurationImpl)
+                            execution.getProcessEngine().getProcessEngineConfiguration(),
+                    action.id(),
+                    "the result may hold a text of " + writeResultLength
+                            + " characters and the string-variable-limit is only " + limit,
+                    writeResultLength);
+        }
         Map<String, Object> result = action.execute(accounts, parameters);
-        writeResults(execution, parameters, result, accounts.stringVariableLimit());
+        writeResults(execution, parameters, result, limit);
     }
 
     /**

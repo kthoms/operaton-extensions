@@ -22,7 +22,7 @@ Plain engine or any other embedding (also Spring Boot, nothing to configure):
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.process-migration</groupId>
   <artifactId>process-migration-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
