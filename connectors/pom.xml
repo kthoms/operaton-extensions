@@ -55,6 +55,7 @@
     <module>spreadsheet</module>
     <module>aws-lambda</module>
     <module>azure-service-bus</module>
+    <module>elasticsearch</module>
     <!-- extensions:end -->
   </modules>
 </project>
