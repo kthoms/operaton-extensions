@@ -27,9 +27,10 @@ JDK 21, Docker (Compose).
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait        # PostgreSQL :5432 (operaton / operaton)
-../../../mvnw spring-boot:run
+cd plugins/process-migration                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait        # PostgreSQL :5432 (operaton / operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit: http://localhost:8080 (demo / demo)
 ```
 
@@ -39,7 +40,7 @@ On startup `ReleaseNight` deploys version 1, starts the orders of alice, bob and
 
 Happy path: the log shows the dry run (`WOULD_MIGRATE` per order, with lines such as `variable 'amount' (string) -> 'totalAmount' (double)`) and then the migration (`MIGRATED`). In Cockpit the three orders now run on version 2, still waiting in Approve order; completing the task moves them to Prepare shipment, a task that does not exist in version 1.
 
-Error path: start with `--example.bad-order=true` (`../../../mvnw spring-boot:run -Dspring-boot.run.arguments=--example.bad-order=true`), on a fresh database. `ReleaseNight` logs the dry run, which reports the order of erin as `FAILED` (`NumberFormatException`) and the three others as `WOULD_MIGRATE`; because the dry run has a failure, `ReleaseNight` does not call `migrate` and the application stops with an `IllegalStateException` that carries the report. All orders stay in version 1 with their original variables. The continuation is in `ExampleApplicationIT` (`anOrderThatCannotBeConvertedIsReportedAndStopsTheMigrationUntilItIsFixed`, which starts with `example.auto-run=false`): `migrate` called directly throws a `MigrationFailedException` for the order of erin, which is unchanged; after the variable `amount` is set to `12`, the same `migrate` moves every order.
+Error path: start with `--example.bad-order=true` (`./mvnw -pl example spring-boot:run -Dspring-boot.run.arguments=--example.bad-order=true` from the extension's root), on a fresh database. `ReleaseNight` logs the dry run, which reports the order of erin as `FAILED` (`NumberFormatException`) and the three others as `WOULD_MIGRATE`; because the dry run has a failure, `ReleaseNight` does not call `migrate` and the application stops with an `IllegalStateException` that carries the report. All orders stay in version 1 with their original variables. The continuation is in `ExampleApplicationIT` (`anOrderThatCannotBeConvertedIsReportedAndStopsTheMigrationUntilItIsFixed`, which starts with `example.auto-run=false`): `migrate` called directly throws a `MigrationFailedException` for the order of erin, which is unchanged; after the variable `amount` is set to `12`, the same `migrate` moves every order.
 
 ## How it works
 
@@ -51,5 +52,6 @@ Error path: start with `--example.bad-order=true` (`../../../mvnw spring-boot:ru
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers integration tests (PostgreSQL), Docker required
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # Testcontainers integration tests (PostgreSQL), Docker required
 ```

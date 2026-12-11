@@ -124,17 +124,19 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 [`example/`](example/): an order fulfilment process (validation, approval, asynchronous payment, external task shipping) in a Spring Boot application, traced to Jaeger over OTLP.
 
 ```bash
-cd example
-docker compose up -d --wait
-../../../mvnw spring-boot:run     # Jaeger UI: http://localhost:16686
-../../../mvnw verify              # Testcontainers: PostgreSQL and Jaeger, asserts the span hierarchy
+cd plugins/opentelemetry-tracing                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait
+./mvnw install -Dmaven.test.skip                                  # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run                                # Jaeger UI: http://localhost:16686
+./mvnw verify                                                     # the extension's tests and the example's IT: Testcontainers with PostgreSQL and Jaeger, asserts the span hierarchy
 ```
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/opentelemetry-tracing -amd verify
-./mvnw -B -pl plugins/opentelemetry-tracing/opentelemetry-tracing-plugin -am verify -Doperaton.version=2.0.0
+cd plugins/opentelemetry-tracing   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl opentelemetry-tracing-plugin -am verify -Doperaton.version=2.0.0
 ```
 
 Tests use `opentelemetry-sdk-testing`'s `InMemorySpanExporter` with an embedded engine (H2); the example IT uses Testcontainers (PostgreSQL, Jaeger). On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.

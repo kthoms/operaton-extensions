@@ -32,9 +32,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL (engine) and MongoDB (business, seeded by initdb/01-business.js)
-../../../mvnw spring-boot:run
+cd connectors/mongodb                                 # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL (engine) and MongoDB (business, seeded by initdb/01-business.js)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; seed users alice / alice and bob / bob)
 ```
 
@@ -79,5 +80,5 @@ time; the later write wins and the statistics converge once both orders are stor
 ## Run the tests
 
 ```bash
-../../../mvnw verify                 # Testcontainers integration tests, Docker required
+./mvnw verify                        # from the extension's root: extension tests and the example's Testcontainers integration tests, Docker required
 ```

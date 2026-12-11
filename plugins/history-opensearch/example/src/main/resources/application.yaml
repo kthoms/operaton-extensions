@@ -23,3 +23,6 @@ operaton:
         flush-interval: 500ms
         failure-policy: fail
         include-variable-values: true   # demo data only; off by default because variables may hold personal data
+# The demo REST API (/engine-rest) is unauthenticated: listen on loopback only.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

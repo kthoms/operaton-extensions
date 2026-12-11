@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sf-no-spin" targetNamespace="http://operaton.org/extensions/salesforce/test">
+  <bpmn:process id="sf-no-spin" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="run" name="Run operation" operaton:class="io.github.kthoms.operaton.connector.salesforce.delegate.SalesforceDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">${op}</operaton:inputParameter>
+          <operaton:inputParameter name="org">${org}</operaton:inputParameter>
+          <operaton:inputParameter name="sObject">Lead</operaton:inputParameter>
+          <operaton:inputParameter name="recordId">${recordId}</operaton:inputParameter>
+          <operaton:inputParameter name="externalIdField">${externalIdField}</operaton:inputParameter>
+          <operaton:inputParameter name="externalId">${externalId}</operaton:inputParameter>
+          <operaton:inputParameter name="record">${record}</operaton:inputParameter>
+          <operaton:inputParameter name="soql">${soql}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">sf</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="run"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="run" targetRef="wait"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

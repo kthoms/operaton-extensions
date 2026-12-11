@@ -138,10 +138,11 @@ public final class LlmService {
             if (name == null || name.isBlank()) {
                 throw new AiLlmException("A model is configured without a name");
             }
-            LlmModelConfig config = entry.getValue();
-            if (config == null) {
+            if (entry.getValue() == null) {
                 throw new AiLlmException("Model '" + name + "' has no configuration");
             }
+            // snapshot first: validate and build from the copy, so a later change of the caller's bean has no effect
+            LlmModelConfig config = new LlmModelConfig(entry.getValue());
             config.validate(name);
             built.put(name, new ConfiguredModel(name, config, factory.apply(config)));
         }

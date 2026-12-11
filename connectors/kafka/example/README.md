@@ -21,19 +21,20 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), Kafka 9092
-../../../mvnw spring-boot:run
+cd connectors/kafka                                   # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), Kafka 9092
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
 Place an order and watch the result:
 
 ```bash
-docker compose exec kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic order-placed \
+docker compose -f example/compose.yaml exec kafka /opt/kafka/bin/kafka-console-producer.sh --bootstrap-server localhost:9092 --topic order-placed \
   --property parse.key=true --property key.separator=:
 # then type:  o-1:{"orderId":"o-1","amount":250,"customer":"alice"}
-docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic order-confirmed --from-beginning --property print.key=true --property print.headers=true
+docker compose -f example/compose.yaml exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic order-confirmed --from-beginning --property print.key=true --property print.headers=true
 ```
 
 An amount above 1000 is rejected and ends in `order-rejected`; a value that is not JSON ends in `order-placed.dlt`.
@@ -49,5 +50,5 @@ An amount above 1000 is rejected and ends in `order-rejected`; a value that is n
 ## Test it
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL, Kafka) integration test, Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; Testcontainers (PostgreSQL, Kafka) integration test, Docker required
 ```

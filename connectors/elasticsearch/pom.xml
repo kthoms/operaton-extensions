@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.extensions</groupId>
+    <artifactId>operaton-extensions-parent</artifactId>
+    <version>1-SNAPSHOT</version>
+    <relativePath>../../parent/pom.xml</relativePath>
+  </parent>
+
+  <!-- Extension aggregator: holds the extension's version; never deployed. Metadata: extension.yml -->
+  <groupId>io.github.kthoms.operaton.connector.elasticsearch</groupId>
+  <artifactId>elasticsearch-connector-parent</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+
+  <name>Operaton Elasticsearch connector</name>
+  <description>Index, get, update, delete, search and bulk-index documents in Elasticsearch from BPMN service tasks, with query results mapped to process variables.</description>
+
+  <modules>
+    <module>elasticsearch-connector</module>
+    <module>elasticsearch-connector-spring-boot-starter</module>
+    <module>example</module>
+  </modules>
+
+  <properties>
+    <!-- The official Elasticsearch Java client (Apache-2.0). The 8.19 line sends "compatible-with=8"; the build
+         verifies it against Elasticsearch 8.19 and 9.1 servers. rest-client 8.19.18 is the version elasticsearch-java
+         8.19.26 depends on. Pinned here because Spring Boot's BOM manages another line. -->
+    <elasticsearch-java.version>8.19.26</elasticsearch-java.version>
+    <elasticsearch-rest-client.version>8.19.18</elasticsearch-rest-client.version>
+    <!-- Elasticsearch server of the 9.x line the connector's integration tests run against a second time
+         (the 8.19 server is ElasticsearchSupport.DEFAULT_IMAGE) -->
+    <elasticsearch9.image>docker.elastic.co/elasticsearch/elasticsearch:9.1.5</elasticsearch9.image>
+  </properties>
+
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-deploy-plugin</artifactId>
+        <inherited>false</inherited>
+        <configuration>
+          <skip>true</skip>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

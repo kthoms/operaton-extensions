@@ -178,8 +178,9 @@ The starter is built against the Spring Boot version of the parent POM. The conn
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/pdf -amd verify                                      # needs Docker for the example
-./mvnw -B -pl connectors/pdf/pdf-connector -am verify -Doperaton.version=2.1.6
+cd connectors/pdf   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                      # needs Docker for the example
+./mvnw -B -pl pdf-connector -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The artifact's tests need no container: they generate real PDFs and read them back with PDFBox, and run the connector and the delegate on an embedded engine (H2). The example's integration test runs the process against PostgreSQL (Testcontainers).

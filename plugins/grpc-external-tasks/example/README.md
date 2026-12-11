@@ -21,17 +21,18 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait              # PostgreSQL :5432 (operaton/operaton)
-../../../mvnw spring-boot:run            # engine with the gRPC server on localhost:9090
+cd plugins/grpc-external-tasks                        # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL :5432 (operaton/operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run                    # engine with the gRPC server on localhost:9090
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
-In a second shell, the worker (the token is the one of `application.yaml`, a throwaway):
+In a second shell, also in the extension's root, the worker (the token is the one of `application.yaml`, a throwaway):
 
 ```bash
 GRPC_TOKEN=warehouse-worker-token-do-not-use-in-production \
-  ../../../mvnw -q compile exec:java -Dexec.mainClass=io.github.kthoms.operaton.plugin.grpcexternaltasks.example.worker.OrderWorker
+  ./mvnw -pl example -q compile exec:java -Dexec.mainClass=io.github.kthoms.operaton.plugin.grpcexternaltasks.example.worker.OrderWorker
 ```
 
 ## Walkthrough
@@ -57,5 +58,6 @@ Start orders in Cockpit (Processes, Order fulfilment, start with variables `cust
 ## Run the tests
 
 ```bash
-../../../mvnw verify                     # Testcontainers (PostgreSQL); on Colima export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify                     # Testcontainers (PostgreSQL); on Colima export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```

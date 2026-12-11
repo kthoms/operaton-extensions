@@ -22,9 +22,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), NATS 4222 with JetStream and monitoring 8222
-../../../mvnw spring-boot:run
+cd connectors/nats                                    # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), NATS 4222 with JetStream and monitoring 8222
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo); order clerks: alice / alice and bob / bob
 ```
 
@@ -56,5 +57,5 @@ Error paths: a total above 1000 is declined: the task `Review declined order` ap
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL, NATS) integration test, Docker required
+./mvnw verify                 # from the extension's root: extension tests and the example's Testcontainers (PostgreSQL, NATS) integration test, Docker required
 ```

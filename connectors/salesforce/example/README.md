@@ -25,9 +25,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait         # PostgreSQL 5432, fake Salesforce (WireMock) 8089
-../../../mvnw spring-boot:run
+cd connectors/salesforce                            # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait # PostgreSQL 5432, fake Salesforce (WireMock) 8089
+./mvnw install -Dmaven.test.skip                    # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; sales users alice/alice and bob/bob)
 ```
 
@@ -55,6 +56,6 @@ Start a qualification from code, for example a web form controller or a test: `L
 ## Run the tests
 
 ```bash
-../../../mvnw verify
+./mvnw verify   # from the extension's root: extension tests and the example's integration tests
 # LeadQualificationIT: PostgreSQL via Testcontainers, WireMock as Salesforce
 ```

@@ -131,7 +131,7 @@ operation log; every property change, also one made under the exporter's user id
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.audit-export</groupId>
   <artifactId>audit-export-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -141,7 +141,7 @@ operation log; every property change, also one made under the exporter's user id
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.audit-export</groupId>
   <artifactId>audit-export-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -162,7 +162,7 @@ or in `operaton.cfg.xml`:
 </list></property>
 ```
 
-**Shared engine / distribution**: put `audit-export-plugin-VERSION.jar` into the container's `lib/` and add the plugin
+**Shared engine / distribution**: put `audit-export-plugin-0.1.0.jar` into the container's `lib/` and add the plugin
 class and its properties to the `process-engine` element of `bpm-platform.xml`. The plugin has no dependencies besides
 the engine and SLF4J.
 
@@ -295,14 +295,16 @@ every minor above.
 
 [`example/`](example/): an expense claim process whose operation log (the manager's approval, an authorization change)
 is exported to an HTTP collector, and which keeps its events through a collector outage. Run it with
-`docker compose up -d --wait`, `../../../mvnw spring-boot:run` (from `plugins/audit-export/example`) and
-`../../../mvnw verify` for the Testcontainers IT.
+`docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip` and
+`./mvnw -pl example spring-boot:run` (from `plugins/audit-export`) and
+`./mvnw verify` for the Testcontainers IT.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/audit-export -amd verify
-./mvnw -B -pl plugins/audit-export/audit-export-plugin -am verify -Doperaton.version=2.0.0   # one minor, see compatibility/
+cd plugins/audit-export   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl audit-export-plugin -am verify -Doperaton.version=2.0.0   # one minor, see compatibility/
 ```
 
 The tests use real embedded engines (H2) and in-test receivers (an HTTP server, TCP and UDP syslog sockets); the

@@ -319,8 +319,9 @@ to the staff group and verify the first login, against an OpenLDAP server.
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/ldap -amd verify
-./mvnw -B -pl connectors/ldap/ldap-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
+cd connectors/ldap   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl ldap-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
 ```
 
 Docker is needed for the integration tests (`OpenLdapIT`, the example's `ExampleApplicationIT`).

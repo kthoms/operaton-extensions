@@ -41,6 +41,12 @@ public class A2aServerConfig {
         public void setToken(String token) {
             this.token = token;
         }
+
+        Client copy() {
+            Client copy = new Client();
+            copy.token = token;
+            return copy;
+        }
     }
 
     /** One skill of the agent: a process definition and how its instance maps to an A2A task. */
@@ -122,6 +128,18 @@ public class A2aServerConfig {
          */
         public void setInputMessageName(String inputMessageName) {
             this.inputMessageName = inputMessageName;
+        }
+
+        Skill copy() {
+            Skill copy = new Skill();
+            copy.processDefinitionKey = processDefinitionKey;
+            copy.name = name;
+            copy.description = description;
+            copy.tags = new ArrayList<>(tags);
+            copy.examples = new ArrayList<>(examples);
+            copy.outputVariables = new ArrayList<>(outputVariables);
+            copy.inputMessageName = inputMessageName;
+            return copy;
         }
     }
 
@@ -262,6 +280,31 @@ public class A2aServerConfig {
 
     public void setPollInterval(Duration pollInterval) {
         this.pollInterval = pollInterval;
+    }
+
+    /**
+     * A deep copy of every setting. {@link A2aServer} validates and keeps a copy, so a later change of the bound bean
+     * (a property refresh, a setter call) can never bypass {@link #validate()}. A {@code null} skill or client stays
+     * {@code null}, so that {@link #validate()} reports it.
+     */
+    A2aServerConfig copy() {
+        A2aServerConfig copy = new A2aServerConfig();
+        copy.name = name;
+        copy.description = description;
+        copy.version = version;
+        copy.publicUrl = publicUrl;
+        copy.providerOrganization = providerOrganization;
+        copy.providerUrl = providerUrl;
+        copy.documentationUrl = documentationUrl;
+        copy.skills = new LinkedHashMap<>();
+        skills.forEach((id, skill) -> copy.skills.put(id, skill == null ? null : skill.copy()));
+        copy.bearerTokens = new ArrayList<>(bearerTokens);
+        copy.clients = new LinkedHashMap<>();
+        clients.forEach((id, client) -> copy.clients.put(id, client == null ? null : client.copy()));
+        copy.allowAnonymous = allowAnonymous;
+        copy.blockingTimeout = blockingTimeout;
+        copy.pollInterval = pollInterval;
+        return copy;
     }
 
     private static void requireNoSurroundingWhitespace(String token, String what) {

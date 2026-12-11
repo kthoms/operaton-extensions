@@ -24,17 +24,19 @@ Invoice received, Check invoice, gateway "Approval needed?" (no: straight to Boo
 ## Run it
 
 ```bash
-docker compose up -d --wait   # PostgreSQL
-../../../mvnw spring-boot:run
+cd plugins/process-test-coverage                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo); start "invoice-approval" with variable amount
 ```
 
 ## Test it
 
 ```bash
-chmod +x ../../../mvnw
-../../../mvnw verify          # coverage tests (embedded H2) and an application IT (PostgreSQL via Testcontainers, Docker required)
-open target/process-test-coverage/*InvoiceApprovalCoverageIT/index.html
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # coverage tests (embedded H2) and an application IT (PostgreSQL via Testcontainers, Docker required)
+open example/target/process-test-coverage/*InvoiceApprovalCoverageIT/index.html
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The report loads bpmn-js

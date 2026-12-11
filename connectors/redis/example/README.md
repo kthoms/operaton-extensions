@@ -25,19 +25,20 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), Redis 6379
-../../../mvnw spring-boot:run
+cd connectors/redis                                   # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton), Redis 6379
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
 Place an order and watch the result:
 
 ```bash
-docker compose exec redis redis-cli XADD orders '*' orderId o-1 customer alice amount 250
-docker compose exec redis redis-cli XRANGE order-events - +
-docker compose exec redis redis-cli GET customer:alice      # the cached tier
-docker compose exec redis redis-cli TTL ratelimit:alice     # the rate-limit window
+docker compose -f example/compose.yaml exec redis redis-cli XADD orders '*' orderId o-1 customer alice amount 250
+docker compose -f example/compose.yaml exec redis redis-cli XRANGE order-events - +
+docker compose -f example/compose.yaml exec redis redis-cli GET customer:alice      # the cached tier
+docker compose -f example/compose.yaml exec redis redis-cli TTL ratelimit:alice     # the rate-limit window
 ```
 
 The fourth order of one customer within a minute ends in `throttled`; an entry without `orderId` ends in `orders.dlq` (`XRANGE orders.dlq - +`).
@@ -55,5 +56,5 @@ The fourth order of one customer within a minute ends in `throttled`; an entry w
 ## Test it
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL, Redis) integration test, Docker required
+./mvnw verify                 # from the extension's root: extension tests and the example's Testcontainers (PostgreSQL, Redis) integration test, Docker required
 ```

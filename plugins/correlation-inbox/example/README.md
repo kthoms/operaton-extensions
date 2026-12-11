@@ -22,9 +22,10 @@ JDK 21, Docker (Compose).
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait        # PostgreSQL :5432 (operaton / operaton)
-../../../mvnw spring-boot:run
+cd plugins/correlation-inbox                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait        # PostgreSQL :5432 (operaton / operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; alice / alice and bob / bob are seeded)
 ```
 
@@ -39,7 +40,7 @@ curl -X POST localhost:8080/payments -H 'Content-Type: application/json' \
 # {"entryId":"...","state":"PENDING","duplicate":false}
 ```
 
-The payment is stored but the order does not wait for it yet (alice has not confirmed): watch the entry's `attempts` grow in the `OPR_CORRELATION_INBOX` table (`docker compose exec postgres psql -U operaton -c 'select state_, attempts_, next_attempt_at_ from opr_correlation_inbox'`). Log in to Tasklist as alice and complete "Confirm order": within a few seconds the payment is delivered (`DELIVERED`) and "Ship order" appears for bob with the variables `paymentId` and `amount`. Calling the webhook again with `pay-1` answers `"duplicate":true` and changes nothing.
+The payment is stored but the order does not wait for it yet (alice has not confirmed): watch the entry's `attempts` grow in the `OPR_CORRELATION_INBOX` table (`docker compose -f example/compose.yaml exec postgres psql -U operaton -c 'select state_, attempts_, next_attempt_at_ from opr_correlation_inbox'`). Log in to Tasklist as alice and complete "Confirm order": within a few seconds the payment is delivered (`DELIVERED`) and "Ship order" appears for bob with the variables `paymentId` and `amount`. Calling the webhook again with `pay-1` answers `"duplicate":true` and changes nothing.
 
 Error path: place `order-2` twice and confirm both, then send its payment: the entry becomes `DEAD` with the reason `AMBIGUOUS` and neither order moves. Cancel one of the two instances in Cockpit and retry the entry with the operator endpoint (`curl -X POST localhost:8080/payments/inbox/<entryId>/retry`, the `entryId` is in the webhook's answer; it calls `CorrelationInbox.retry`): it is delivered to the remaining order. A payment for an order that never exists ends as `DEAD` / `EXPIRED` after its time to live (two days in the webhook).
 
@@ -54,7 +55,8 @@ Error path: place `order-2` twice and confirm both, then send its payment: the e
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL), Docker required
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # Testcontainers (PostgreSQL), Docker required
 ```
 
 `OrderFulfilmentIT` calls the webhook over HTTP against PostgreSQL with the real job executor: the early payment, a repeated webhook, the ambiguous payment with the operator's retry endpoint, and the expiring payment.

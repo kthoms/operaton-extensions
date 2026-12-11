@@ -16,8 +16,9 @@
  *
  * Ported from https://github.com/cibseven/cibseven/blob/main/connect/ai-agent/src/main/java/org/cibseven/connect/ai/agent/impl/AgentResponseImpl.java (Apache-2.0)
  * Changes: Operaton packages, the check for a JSON serializer, the variable name in the message,
- * API reduced to variableValue; remedy text changed; a configurable limit (string-variable-limit,
- * default 2000).
+ * API reduced to variableValue and requireStorable; remedy text changed; a configurable limit
+ * (string-variable-limit, default 2000); requireStorable adapted from connectors/servicenow
+ * (delegate/LongText.java).
  * Copied from connectors/ai-llm (internal/LongText.java), the extensions being
  * self-contained.
  */
@@ -102,6 +103,42 @@ public final class LongText {
                     cause);
         }
         return converted;
+    }
+
+    /**
+     * Refuses, before the call, an operation that changes Google data when the engine has no JSON
+     * serializer: the result may need one to be stored, and a failure after the change would make every
+     * job retry repeat it.
+     *
+     * @param operation the operation id, for the message
+     * @param reason why the result may not fit a string variable, for the message
+     * @param resultLength the longest result text in characters, or {@link Integer#MAX_VALUE} when unknown;
+     *     up to {@value #MAX_STRING_VARIABLE_LIMIT} the message also offers raising the limit as a remedy
+     * @throws GoogleWorkspaceException when no engine configuration is active or the engine has no JSON
+     *     serializer
+     */
+    public static void requireStorable(
+            ProcessEngineConfigurationImpl configuration, String operation, String reason, int resultLength) {
+        ObjectValue probe = objectValue("probe");
+        String refusal = "Refused the Google Workspace operation '" + operation + "' before the call: " + reason
+                + ", and a failure to store the result after Google changed something would make every retry"
+                + " repeat the change, so this operation needs the Spin JSON serializer in the engine. Add"
+                + " operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson"
+                + (resultLength <= MAX_STRING_VARIABLE_LIMIT
+                        ? ", or raise the string-variable-limit to at least " + resultLength + " (at most "
+                                + MAX_STRING_VARIABLE_LIMIT + ")"
+                        : "")
+                + ".";
+        if (configuration == null) {
+            throw new GoogleWorkspaceException(refusal + " (no process engine configuration is active)");
+        }
+        try {
+            if (configuration.getVariableSerializers().findSerializerForValue(probe) == null) {
+                throw new GoogleWorkspaceException(refusal);
+            }
+        } catch (ProcessEngineException e) {
+            throw new GoogleWorkspaceException(refusal, e);
+        }
     }
 
     private static ObjectValue objectValue(String text) {

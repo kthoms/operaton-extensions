@@ -22,7 +22,7 @@ Plain engine or any other embedding (also Spring Boot, nothing to configure):
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.process-migration</groupId>
   <artifactId>process-migration-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -117,13 +117,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): an order process whose version 2 renames and retypes the order amount; a release-night service deploys both versions, dry-runs the migration and moves the running orders. Run it with `docker compose up -d --wait` and `../../../mvnw spring-boot:run` in `example/`; `../../../mvnw verify` runs the Testcontainers tests.
+[`example/`](example/): an order process whose version 2 renames and retypes the order amount; a release-night service deploys both versions, dry-runs the migration and moves the running orders. Run it from the extension's root with `cd plugins/process-migration`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`; `./mvnw verify` runs the Testcontainers tests.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/process-migration -amd verify
-./mvnw -B -pl plugins/process-migration/process-migration-plugin -am verify -Doperaton.version=2.0.0   # another minor
+cd plugins/process-migration   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl process-migration-plugin -am verify -Doperaton.version=2.0.0   # another minor
 ```
 
 The tests run a real embedded engine (H2) with two deployed versions of a process and assert the migrated instances, their wait states and variables, the dry run and the rollbacks. The example's integration tests use PostgreSQL via Testcontainers.

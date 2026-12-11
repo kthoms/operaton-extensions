@@ -25,8 +25,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-docker compose up -d --wait   # PostgreSQL on 5432, Kafka on 9092 (throwaway credentials operaton/operaton)
-../../../mvnw spring-boot:run # run `chmod +x ../../../mvnw` first if needed
+cd plugins/history-kafka                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, Kafka on 9092 (throwaway credentials operaton/operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -40,7 +42,7 @@ Start `loan-application` (Tasklist or REST) with variables `amount` (Long) and `
 * no `creditScore`: the start fails and is rolled back.
 
 Watch `GET http://localhost:8080/api/loan-analytics` (the view) and the topic:
-`docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic loan-history --from-beginning`.
+`docker compose -f example/compose.yaml exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic loan-history --from-beginning`.
 
 ## How it works
 
@@ -52,5 +54,6 @@ Watch `GET http://localhost:8080/api/loan-analytics` (the view) and the topic:
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL + Kafka), Docker required
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # Testcontainers (PostgreSQL + Kafka), Docker required
 ```

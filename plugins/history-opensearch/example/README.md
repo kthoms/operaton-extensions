@@ -26,12 +26,14 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-docker compose up -d --wait   # PostgreSQL on 5432, OpenSearch on 9200 (throwaway setup: no security, user operaton/operaton for PostgreSQL)
-../../../mvnw spring-boot:run # run `chmod +x ../../../mvnw` first if needed
+cd plugins/history-opensearch                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, OpenSearch on 9200 (throwaway setup: no security, user operaton/operaton for PostgreSQL)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
-Optional dashboards: `docker compose --profile dashboards up -d --wait`, open http://localhost:5601, create the index
+Optional dashboards: `docker compose -f example/compose.yaml --profile dashboards up -d --wait`, open http://localhost:5601, create the index
 patterns `operaton-process-instances-*`, `operaton-tasks-*`, ... (time field `startTime`) and explore (Discover).
 
 ## Walkthrough
@@ -42,6 +44,8 @@ Start `order-fulfilment` (Tasklist or REST) with the variables `customer` (Strin
 curl -s -u demo:demo -H 'content-type: application/json' localhost:8080/engine-rest/process-definition/key/order-fulfilment/start -d \
  '{"variables":{"customer":{"value":"acme","type":"String"},"sku":{"value":"BOOK-42","type":"String"},"amount":{"value":120,"type":"Long"}}}'
 ```
+
+The REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) is unauthenticated in this demo: use it for local runs only.
 
 * `sku` `BOOK-42`: waits at "Pack order" (group `warehouse`); complete it in Tasklist and the order ships.
 * `sku` `OUT-7`: waits at "Arrange backorder" (group `purchasing`).
@@ -65,5 +69,6 @@ curl -s 'localhost:9200/operaton-*/_search?q=processDefinitionKey:order-fulfilme
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL + OpenSearch), Docker required
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # Testcontainers (PostgreSQL + OpenSearch), Docker required
 ```

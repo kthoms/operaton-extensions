@@ -21,7 +21,14 @@ import org.operaton.bpm.engine.impl.context.Context;
 public final class SmsProviderRegistry {
 
     /** A configured provider. */
-    public record Entry(String name, SmsProviderConfig config, SmsProvider provider) {}
+    public record Entry(String name, SmsProviderConfig config, SmsProvider provider) {
+
+        /** A copy of the validated configuration: changing it changes neither this entry nor its provider. */
+        @Override
+        public SmsProviderConfig config() {
+            return config.copy();
+        }
+    }
 
     private final Map<String, Entry> entries;
     private final String defaultConfig;
@@ -83,7 +90,9 @@ public final class SmsProviderRegistry {
             if (config == null) {
                 throw new SmsException("SMS provider configuration '" + name + "' is empty");
             }
-            created.put(name, new Entry(name, config, SmsProviders.create(name, config, clock)));
+            // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+            SmsProviderConfig snapshot = config.copy();
+            created.put(name, new Entry(name, snapshot, SmsProviders.create(name, snapshot, clock)));
         });
         if (defaultConfig != null && !created.containsKey(defaultConfig)) {
             throw new SmsException("The default SMS provider configuration '" + defaultConfig

@@ -25,10 +25,10 @@ JDK 21, Docker (Compose).
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-../../../mvnw -f .. -DskipTests install   # once: the example uses the extension's artifacts from the local repository
-docker compose up -d --wait               # PostgreSQL :5432 (operaton / operaton)
-../../../mvnw spring-boot:run
+cd plugins/typed-variables                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL :5432 (operaton / operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -67,7 +67,8 @@ Watch the instance in Cockpit (History) and its variables, including the `order`
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL), Docker required
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # Testcontainers (PostgreSQL), Docker required
 ```
 
 `OrderProcessingIT` runs the small, large (approved and declined), invalid, HTTP-submitted and no-order cases end to end, asserts the

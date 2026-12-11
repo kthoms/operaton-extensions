@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_order_payment" targetNamespace="http://operaton.org/extensions/connector/stripe/example">
+  <bpmn:error id="Error_invalid_request" name="Stripe rejected the request" errorCode="STRIPE_INVALID_REQUEST"/>
+  <bpmn:message id="Message_payment_succeeded" name="payment-succeeded"/>
+  <bpmn:process id="order-payment" name="Order payment" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Order placed">
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="orderId" label="Order id" type="string" defaultValue="4711"/>
+          <operaton:formField id="email" label="Customer e-mail" type="string" defaultValue="jane@example.com"/>
+          <operaton:formField id="name" label="Customer name" type="string" defaultValue="Jane Doe"/>
+          <operaton:formField id="amount" label="Amount in cents" type="long" defaultValue="4999"/>
+          <operaton:formField id="currency" label="Currency" type="string" defaultValue="eur"/>
+          <operaton:formField id="captureMethod" label="Capture method (automatic or manual, optional)" type="string"/>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="createCustomer" name="Create customer" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT5S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="email">${email}</operaton:inputParameter>
+            <operaton:inputParameter name="name">${name}</operaton:inputParameter>
+            <operaton:inputParameter name="metadata">
+              <operaton:map>
+                <operaton:entry key="order">${orderId}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="customerId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>stripe-customer-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="createPayment" name="Create payment intent" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT5S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="amount">${amount}</operaton:inputParameter>
+            <operaton:inputParameter name="currency">${currency}</operaton:inputParameter>
+            <operaton:inputParameter name="customer">${customerId}</operaton:inputParameter>
+            <operaton:inputParameter name="description">Order ${orderId}</operaton:inputParameter>
+            <operaton:inputParameter name="captureMethod">${execution.getVariable('captureMethod')}</operaton:inputParameter>
+            <operaton:inputParameter name="automaticPaymentMethods">true</operaton:inputParameter>
+            <operaton:inputParameter name="metadata">
+              <operaton:map>
+                <operaton:entry key="order">${orderId}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">INVALID_REQUEST</operaton:inputParameter>
+            <operaton:outputParameter name="paymentIntentId">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="paymentStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>stripe-payment-intent-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="requestRejected" name="Stripe rejected request" attachedToRef="createPayment">
+      <bpmn:outgoing>fRejected</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_rejected" errorRef="Error_invalid_request" operaton:errorMessageVariable="paymentError"/>
+    </bpmn:boundaryEvent>
+    <bpmn:intermediateCatchEvent id="waitForPayment" name="Payment confirmed">
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+      <bpmn:messageEventDefinition id="MessageEventDefinition_paid" messageRef="Message_payment_succeeded"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:userTask id="reviewOrder" name="Check order" operaton:assignee="demo">
+      <bpmn:documentation>Order ${orderId} of ${email} is paid (payment ${paymentIntentId}). Tick the box to refund it.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="refundRequested" label="Refund the payment?" type="boolean" defaultValue="false"/>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="refundDecision" name="Refund requested?" default="fNoRefund">
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>fRefund</bpmn:outgoing>
+      <bpmn:outgoing>fNoRefund</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="refundPayment" name="Refund payment" operaton:asyncBefore="true" operaton:delegateExpression="${refundCreateDelegate}">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R3/PT5S</operaton:failedJobRetryTimeCycle>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="paymentIntent">${paymentIntentId}</operaton:inputParameter>
+          <operaton:inputParameter name="reason">requested_by_customer</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">refund</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>fRefund</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="orderRefunded" name="Order refunded">
+      <bpmn:incoming>f6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="orderPaid" name="Order paid">
+      <bpmn:incoming>fNoRefund</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="orderRejected" name="Order rejected">
+      <bpmn:incoming>fRejected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="createCustomer"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="createCustomer" targetRef="createPayment"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="createPayment" targetRef="waitForPayment"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="waitForPayment" targetRef="reviewOrder"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="reviewOrder" targetRef="refundDecision"/>
+    <bpmn:sequenceFlow id="fRefund" name="yes" sourceRef="refundDecision" targetRef="refundPayment">
+      <bpmn:conditionExpression>${refundRequested}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fNoRefund" name="no" sourceRef="refundDecision" targetRef="orderPaid"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="refundPayment" targetRef="orderRefunded"/>
+    <bpmn:sequenceFlow id="fRejected" sourceRef="requestRejected" targetRef="orderRejected"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-payment">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start"><dc:Bounds x="152" y="242" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="139" y="285" width="63" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="createCustomer_di" bpmnElement="createCustomer"><dc:Bounds x="240" y="220" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="createPayment_di" bpmnElement="createPayment"><dc:Bounds x="400" y="220" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="requestRejected_di" bpmnElement="requestRejected"><dc:Bounds x="432" y="282" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="474" y="318" width="70" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="waitForPayment_di" bpmnElement="waitForPayment"><dc:Bounds x="572" y="242" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="548" y="285" width="84" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reviewOrder_di" bpmnElement="reviewOrder"><dc:Bounds x="670" y="220" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="refundDecision_di" bpmnElement="refundDecision" isMarkerVisible="true"><dc:Bounds x="825" y="235" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="803" y="205" width="94" height="27"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="refundPayment_di" bpmnElement="refundPayment"><dc:Bounds x="930" y="220" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderRefunded_di" bpmnElement="orderRefunded"><dc:Bounds x="1092" y="242" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1072" y="285" width="76" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderPaid_di" bpmnElement="orderPaid"><dc:Bounds x="832" y="362" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="822" y="405" width="56" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderRejected_di" bpmnElement="orderRejected"><dc:Bounds x="432" y="382" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="414" y="425" width="72" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="188" y="260"/><di:waypoint x="240" y="260"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="340" y="260"/><di:waypoint x="400" y="260"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="500" y="260"/><di:waypoint x="572" y="260"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="608" y="260"/><di:waypoint x="670" y="260"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="770" y="260"/><di:waypoint x="825" y="260"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fRefund_di" bpmnElement="fRefund"><di:waypoint x="875" y="260"/><di:waypoint x="930" y="260"/><bpmndi:BPMNLabel><dc:Bounds x="894" y="242" width="18" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fNoRefund_di" bpmnElement="fNoRefund"><di:waypoint x="850" y="285"/><di:waypoint x="850" y="362"/><bpmndi:BPMNLabel><dc:Bounds x="858" y="320" width="14" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="1030" y="260"/><di:waypoint x="1092" y="260"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fRejected_di" bpmnElement="fRejected"><di:waypoint x="450" y="318"/><di:waypoint x="450" y="382"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

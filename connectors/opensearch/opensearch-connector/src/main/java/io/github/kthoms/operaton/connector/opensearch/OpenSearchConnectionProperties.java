@@ -170,4 +170,30 @@ public class OpenSearchConnectionProperties {
     public void setKeyStoreType(String keyStoreType) {
         this.keyStoreType = keyStoreType;
     }
+
+    /**
+     * A snapshot of every setting, with its own list, taken by the {@link OpenSearchClientRegistry} before it validates
+     * a connection: a later setter on the caller's object, or a refresh of bound Spring properties, cannot change
+     * endpoints, credentials or TLS settings of a connection after it was validated.
+     */
+    OpenSearchConnectionProperties copy() {
+        OpenSearchConnectionProperties copy = new OpenSearchConnectionProperties();
+        copy.uris = uris == null ? null : new ArrayList<>(uris);
+        copy.username = username;
+        copy.password = password;
+        copy.defaultIndex = defaultIndex;
+        copy.refresh = refresh;
+        copy.defaultSize = defaultSize;
+        copy.maxSize = maxSize;
+        copy.connectTimeout = connectTimeout;
+        copy.requestTimeout = requestTimeout;
+        copy.insecureSkipVerify = insecureSkipVerify;
+        copy.trustStore = trustStore;
+        copy.trustStorePassword = trustStorePassword;
+        copy.trustStoreType = trustStoreType;
+        copy.keyStore = keyStore;
+        copy.keyStorePassword = keyStorePassword;
+        copy.keyStoreType = keyStoreType;
+        return copy;
+    }
 }

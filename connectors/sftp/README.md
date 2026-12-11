@@ -196,13 +196,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): a nightly order file import. A CSV dropped in `/inbox` of an SFTP server starts a process that imports the rows into PostgreSQL; the poller archives the file to `/archive` and the process uploads a result report to `/reports`. `docker compose up -d --wait`, `../../../mvnw spring-boot:run`, `../../../mvnw verify` (Docker needed).
+[`example/`](example/): a nightly order file import. A CSV dropped in `/inbox` of an SFTP server starts a process that imports the rows into PostgreSQL; the poller archives the file to `/archive` and the process uploads a result report to `/reports`. From `connectors/sftp`: `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify` (Docker needed).
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/sftp -amd verify
-./mvnw -B -pl connectors/sftp/sftp-connector -am verify -Doperaton.version=<x.y.z>   # one Operaton version
+cd connectors/sftp   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl sftp-connector -am verify -Doperaton.version=<x.y.z>   # one Operaton version
 ```
 
 Docker is required for the tests: a real OpenSSH server (`atmoz/sftp:alpine`) via Testcontainers, no mocks. On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The tests generate ed25519 keys (plain and passphrase-protected) with the server's own `ssh-keygen` and read its real host key and fingerprint. `SftpUserSshConfigTest` points MINA's home folder at a temporary `~/.ssh/config` and runs in its own surefire execution, because MINA reads that path once per JVM.

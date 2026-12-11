@@ -448,6 +448,8 @@ class BuildSelectionTest(unittest.TestCase):
             ("a client's docs", {"clients/python/docs/guide.md": append("x\n")}, []),
             ("origin.yml (upstream record, metadata only)",
              {"connectors/s3/origin.yml": append("reviewed: " + "a" * 40 + "\n")}, []),
+            ("the extension's Maven Wrapper (a build input)",
+             {"connectors/s3/mvnw": append("# x\n")}, ["connectors/s3"]),
             ("origin.yml next to a source change",
              {"connectors/s3/origin.yml": append("x: y\n"), "connectors/s3/s3-connector/pom.xml": append("\n")},
              ["connectors/s3"]),
@@ -488,6 +490,34 @@ class BuildSelectionTest(unittest.TestCase):
             self.assertEqual(self.needs_release(), "true")
         finally:
             self.git("tag", "-d", tag)
+
+    def test_the_maven_wrapper_alone_is_not_a_release_change(self):
+        # the extension's wrapper is a copy of the root one: updating it releases nothing
+        tag = "connectors/s3/v0.2.0"
+        self.git("tag", tag, self.base)
+        try:
+            self.assertEqual(self.needs_release(), "false")
+            for wrapper in ("mvnw", "mvnw.cmd", ".mvn/wrapper/maven-wrapper.properties"):
+                with self.subTest(wrapper):
+                    self.change({f"connectors/s3/{wrapper}": lambda t: t + "# wrapper update\n"})
+                    self.assertEqual(self.needs_release(), "false")
+            self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})
+            self.assertEqual(self.needs_release(), "true")
+        finally:
+            self.git("tag", "-d", tag)
+
+    def test_changelog_leaves_out_maven_wrapper_only_commits(self):
+        self.change({"connectors/s3/mvnw": lambda t: t + "# wrapper update\n",
+                     "connectors/s3/.mvn/wrapper/maven-wrapper.properties": lambda t: t + "# x\n"})
+        self.git("commit", "-q", "--amend", "-m", "build: update the Maven Wrapper")
+        self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})
+        self.git("commit", "-q", "--amend", "-m", "fix: a source change")
+        notes = self.dir / "notes.md"
+        subprocess.run(["bash", ".github/scripts/changelog.sh", "connectors/s3", self.base, "0.2.0", str(notes)],
+                       cwd=self.dir, check=True, capture_output=True, text=True)
+        text = notes.read_text(encoding="utf-8")
+        self.assertIn("a source change", text)
+        self.assertNotIn("update the Maven Wrapper", text)
 
     def test_changelog_leaves_out_origin_yml_only_commits(self):
         self.change({"connectors/s3/origin.yml": lambda t: "reviewed: " + "a" * 40 + "\n"})

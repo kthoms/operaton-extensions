@@ -27,7 +27,7 @@ One sentence: what it does (same as the POM description).
 | Usage | How to enable it and use it from a process model; minimal BPMN/Java snippets. |
 | Configuration | Every property: name, type, default, meaning, in a table. Plugin properties and, if there is a starter, `operaton.extensions.<kind>.<name>.*`. |
 | Compatibility | The table of verified Operaton minors, see below. |
-| Example | What `example/` demonstrates and how to run it (`docker compose up -d`, `./mvnw spring-boot:run`, `./mvnw verify`). |
+| Example | What `example/` demonstrates and how to run it, from the extension's root with its own `./mvnw` ([examples.md](examples.md#run-commands)). |
 | Development | How to build and test this extension, how to run against another Operaton version, design notes, and the sources of ported code (see [licensing-and-attribution.md](licensing-and-attribution.md)). |
 
 ### Installation

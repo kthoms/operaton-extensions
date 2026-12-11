@@ -102,8 +102,9 @@ public final class A2aService {
             if (connection == null) {
                 throw new A2aException("A2A connection '" + name + "' has no settings");
             }
-            connection.validate(name);
-            this.connections.put(name, new A2aConnection(connection));
+            A2aConnection snapshot = new A2aConnection(connection);
+            snapshot.validate(name);
+            this.connections.put(name, snapshot);
         });
         if (allowedUrls == null) {
             throw new A2aException("allowed-urls must not be null");

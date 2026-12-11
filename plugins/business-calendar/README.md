@@ -192,13 +192,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): a support desk whose tickets are due in 8 working hours and escalate after 2 working days, configured through the Spring Boot starter and run against PostgreSQL. `docker compose up -d --wait`, `./mvnw spring-boot:run`, `./mvnw verify`.
+[`example/`](example/): a support desk whose tickets are due in 8 working hours and escalate after 2 working days, configured through the Spring Boot starter and run against PostgreSQL. From the extension's root: `cd plugins/business-calendar`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify`.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/business-calendar -amd verify
-./mvnw -B -pl plugins/business-calendar/business-calendar-plugin -am verify -Doperaton.version=2.1.6   # another minor
+cd plugins/business-calendar   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl business-calendar-plugin -am verify -Doperaton.version=2.1.6   # another minor
 ```
 
 Unit tests (`WorkingCalendarTest`, `DaylightSavingTest`, `HolidaysTest`, `IcsHolidaysTest`, `CalendarSettingsTest`) are table tests of the arithmetic; the engine tests (`BusinessCalendarEngineTest`, `EngineWithoutDefaultCalendarTest`) run a real embedded engine on H2 with `ClockUtil` fixed to a Friday afternoon and move the clock to the computed instant to let the timer fire.

@@ -17,3 +17,6 @@ operaton:
         max-document-size: 5MB
         max-rows: 5000
         max-uncompressed-size: 25MB
+# The demo REST API (/engine-rest) is unauthenticated: listen on loopback only.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}

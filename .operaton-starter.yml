@@ -25,9 +25,11 @@ extensions:
   - include: connectors/camel/extension.yml
   - include: connectors/chat/extension.yml
   - include: connectors/cloudevents/extension.yml
+  - include: connectors/elasticsearch/extension.yml
   - include: connectors/gcp-pubsub/extension.yml
   - include: connectors/github/extension.yml
   - include: connectors/google-workspace/extension.yml
+  - include: connectors/hubspot/extension.yml
   - include: connectors/jdbc/extension.yml
   - include: connectors/jira/extension.yml
   - include: connectors/jms/extension.yml
@@ -39,6 +41,7 @@ extensions:
   - include: connectors/mqtt/extension.yml
   - include: connectors/msgraph/extension.yml
   - include: connectors/nats/extension.yml
+  - include: connectors/notion/extension.yml
   - include: connectors/odata/extension.yml
   - include: connectors/opensearch/extension.yml
   - include: connectors/pdf/extension.yml
@@ -51,6 +54,8 @@ extensions:
   - include: connectors/sms/extension.yml
   - include: connectors/spreadsheet/extension.yml
   - include: connectors/ssh/extension.yml
+  - include: connectors/stripe/extension.yml
+  - include: connectors/telegram/extension.yml
   - include: connectors/twilio/extension.yml
   - include: connectors/vector-store/extension.yml
   - include: connectors/webhook/extension.yml

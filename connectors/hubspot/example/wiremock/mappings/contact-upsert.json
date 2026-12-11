@@ -1,0 +1,22 @@
+{
+  "request": { "method": "POST", "url": "/crm/v3/objects/contacts/batch/upsert" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json;charset=utf-8" },
+    "jsonBody": {
+      "status": "COMPLETE",
+      "results": [
+        {
+          "id": "101",
+          "properties": { "email": "ada@analytical-engines.example", "hs_object_id": "101" },
+          "createdAt": "2026-01-15T10:00:00.000Z",
+          "updatedAt": "2026-01-15T10:00:00.000Z",
+          "archived": false,
+          "new": true
+        }
+      ],
+      "startedAt": "2026-01-15T10:00:00.000Z",
+      "completedAt": "2026-01-15T10:00:00.100Z"
+    }
+  }
+}

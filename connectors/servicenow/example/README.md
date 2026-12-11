@@ -23,9 +23,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x mvnw
-docker compose up -d --wait         # PostgreSQL 5432, fake ServiceNow (WireMock) 8089
-../../../mvnw spring-boot:run
+cd connectors/servicenow                            # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait # PostgreSQL 5432, fake ServiceNow (WireMock) 8089
+./mvnw install -Dmaven.test.skip                    # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; bob/bob resolves, alice/alice reports)
 ```
 
@@ -50,6 +51,6 @@ Report an incident from code, for example a controller or a test: `IncidentServi
 ## Run the tests
 
 ```bash
-../../../mvnw verify
+./mvnw verify   # from the extension's root: extension tests and the example's integration tests
 # IncidentToServiceNowIT: PostgreSQL via Testcontainers, WireMock as ServiceNow
 ```

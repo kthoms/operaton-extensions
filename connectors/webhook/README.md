@@ -207,8 +207,9 @@ The starter and the example are built against Spring Boot 4.1 (Operaton 2.2).
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/webhook -amd verify
-./mvnw -B -pl connectors/webhook/webhook-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
+cd connectors/webhook   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl webhook-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
 ```
 
 Design decisions and best guesses:

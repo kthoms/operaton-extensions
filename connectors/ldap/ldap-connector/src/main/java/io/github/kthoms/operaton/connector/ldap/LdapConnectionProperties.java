@@ -246,4 +246,28 @@ public class LdapConnectionProperties {
             throw new LdapConnectorException("Connection '" + name + "' has a trust-store but no trust-store-password");
         }
     }
+
+    /**
+     * A copy of every setting. The registry validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    LdapConnectionProperties copy() {
+        LdapConnectionProperties copy = new LdapConnectionProperties();
+        copy.url = url;
+        copy.bindDn = bindDn;
+        copy.bindPassword = bindPassword;
+        copy.baseDn = baseDn;
+        copy.startTls = startTls;
+        copy.trustStore = trustStore;
+        copy.trustStorePassword = trustStorePassword;
+        copy.trustStoreType = trustStoreType;
+        copy.verifyHostname = verifyHostname;
+        copy.connectTimeout = connectTimeout;
+        copy.responseTimeout = responseTimeout;
+        copy.maxConnections = maxConnections;
+        copy.verifyOnStartup = verifyOnStartup;
+        copy.defaultSizeLimit = defaultSizeLimit;
+        copy.defaultTimeLimit = defaultTimeLimit;
+        return copy;
+    }
 }

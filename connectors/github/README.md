@@ -166,13 +166,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): a release gate. A release is requested for a commit; the process checks its statuses and check runs, opens a blocker issue when a check has failed, otherwise lets a release manager approve, creates the release, dispatches the deploy workflow and comments on the tracking issue. Checks that are still running are asked about again after a pause (a bounded number of times), and a commit without any CI result, or whose checks never finish, goes to a release manager as a task. A tag that already exists is routed to a human through a BPMN error. Run it with `docker compose up -d --wait` and `../../../mvnw spring-boot:run` (a WireMock stub stands in for GitHub), or `../../../mvnw verify` for the integration tests.
+[`example/`](example/): a release gate. A release is requested for a commit; the process checks its statuses and check runs, opens a blocker issue when a check has failed, otherwise lets a release manager approve, creates the release, dispatches the deploy workflow and comments on the tracking issue. Checks that are still running are asked about again after a pause (a bounded number of times), and a commit without any CI result, or whose checks never finish, goes to a release manager as a task. A tag that already exists is routed to a human through a BPMN error. Run it from `connectors/github` with `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run` (a WireMock stub stands in for GitHub), or `./mvnw verify` for the integration tests.
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/github -amd verify
-./mvnw -B -pl connectors/github/github-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
+cd connectors/github   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl github-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
 ```
 
 The unit and engine tests use WireMock as the GitHub API (no real GitHub calls) and an embedded engine with H2; the example's integration test needs Docker for PostgreSQL. Tokens and private keys in tests are generated throw-away values.

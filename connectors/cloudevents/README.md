@@ -256,8 +256,9 @@ The starter is built against the Spring Boot version of the parent POM. The Clou
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/cloudevents -amd verify                                                  # example IT needs Docker
-./mvnw -B -pl connectors/cloudevents/cloudevents-connector -am verify -Doperaton.version=2.1.6   # another Operaton version
+cd connectors/cloudevents   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                                  # example IT needs Docker
+./mvnw -B -pl cloudevents-connector -am verify -Doperaton.version=2.1.6   # another Operaton version
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The engine tests use an embedded engine on H2 and WireMock as the receiving HTTP endpoint (a CloudEvents receiver is an arbitrary REST endpoint); the round-trip test sends events from a process to the plugin's own JDK server over real HTTP; the example IT runs against PostgreSQL in Testcontainers. Tests build hand-written binary and structured requests next to SDK-written ones, so the wire format is not asserted only against the SDK that wrote it.

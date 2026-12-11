@@ -105,7 +105,8 @@ released_version_at() {
 }
 
 # true when anything in <ext> differs between <tag> and <ref>, ignoring CHANGELOG.md, origin.yml
-# (the record of the upstream a port follows), the extension's own version in its build files
+# (the record of the upstream a port follows), the extension's Maven Wrapper (mvnw, mvnw.cmd, .mvn/: a
+# copy of the root wrapper that builds nothing into the released artifacts), the extension's own version in its build files
 # (the release commit and the -SNAPSHOT bumps) and the released version recorded in its install
 # metadata (extension.yml coordinates and the Markdown documentation, which develop and the
 # release branch advance after a later patch release).
@@ -118,6 +119,7 @@ differs_from_tag() {
     [ -n "$f" ] || continue
     [ "$f" = "$ext/CHANGELOG.md" ] && continue
     [ "$f" = "$ext/origin.yml" ] && continue
+    case "$f" in "$ext/mvnw" | "$ext/mvnw.cmd" | "$ext/.mvn/"*) continue ;; esac
     if [[ "$f" =~ $VERSION_FILES_RE ]]; then
       if git cat-file -e "$tag:$f" 2>/dev/null && git cat-file -e "$ref:$f" 2>/dev/null &&
         [ "$(git show "$tag:$f" | ext_py normalize "$tag_version")" = "$(git show "$ref:$f" | ext_py normalize "$ref_version")" ]; then

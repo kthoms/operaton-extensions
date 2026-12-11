@@ -35,9 +35,10 @@ JDK 21, Docker (Compose, and Testcontainers for the tests).
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL
-../../../mvnw spring-boot:run
+cd plugins/mockito-helpers                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; or alice / alice, bob / bob)
 # Start "loan-approval" with variables applicantId (alice, bob, carol; anyone else has no record) and amount (number)
 ```
@@ -68,7 +69,8 @@ manual credit check in Tasklist.
 ## Run the tests
 
 ```bash
-../../../mvnw verify   # both ITs; both start PostgreSQL with Testcontainers, so they need Docker
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify   # both ITs; both start PostgreSQL with Testcontainers, so they need Docker
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.

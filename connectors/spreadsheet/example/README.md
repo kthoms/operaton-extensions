@@ -24,9 +24,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton)
-../../../mvnw spring-boot:run
+cd connectors/spreadsheet                             # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -39,6 +40,8 @@ curl -u demo:demo -H 'Content-Type: application/json' \
   http://localhost:8080/engine-rest/process-definition/key/price-list-import/start \
   -d '{"variables":{"priceList":{"type":"File","value":"<base64 of the xlsx>","valueInfo":{"filename":"prices.xlsx","mimeType":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}}}}'
 ```
+
+The REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) is unauthenticated in this demo: use it for local runs only.
 
 Without rejected rows the process ends at once, and `acceptedPrices` holds the CSV file. With rejected rows (no item number, no price, a price of zero or less, no valid-from date) the instance waits at `reviewRejectedRows` for the group `purchasing`, with the rejected rows and a `Reason` column in the file `rejectionReport`. Download either file from `GET /engine-rest/process-instance/{id}/variables/{name}/data`.
 
@@ -56,5 +59,5 @@ Error path: put text such as `on request` into a `Unit price` cell. The `readPri
 ## Test it
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL) integration test, Docker required
+./mvnw verify                 # from the extension's root: extension tests and the example's Testcontainers (PostgreSQL) integration test, Docker required
 ```

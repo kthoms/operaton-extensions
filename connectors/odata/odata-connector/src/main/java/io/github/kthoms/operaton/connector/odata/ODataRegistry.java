@@ -49,8 +49,10 @@ public final class ODataRegistry implements AutoCloseable {
             if (config == null) {
                 throw new ODataException("OData service '" + name + "' has no configuration");
             }
-            config.validate(name);
-            clients.put(name, new ODataClient(name, config.copy(), sleeper, clock));
+            // validate and keep one snapshot: a later change of the caller's bean must not bypass validation
+            ODataServiceConfig snapshot = config.copy();
+            snapshot.validate(name);
+            clients.put(name, new ODataClient(name, snapshot, sleeper, clock));
         });
         if (defaultService != null && !defaultService.isBlank() && !clients.containsKey(defaultService)) {
             throw new ODataException("The default OData service '" + defaultService

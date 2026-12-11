@@ -39,9 +39,10 @@ JDK 21, Docker (Docker Compose). About 300 MB of disk for the embedding model.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL with pgvector on 5432, Ollama on 11434 (pulls nomic-embed-text)
-../../../mvnw spring-boot:run
+cd connectors/vector-store                            # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL with pgvector on 5432, Ollama on 11434 (pulls nomic-embed-text)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 ```
 
 The first `up` downloads the embedding model (about 275 MB); `--wait` returns when it is ready.
@@ -63,8 +64,10 @@ curl -s -X POST http://localhost:8080/engine-rest/process-definition/key/support
         "description": {"value": "The goods in my parcel arrived broken, I want a refund."}}}'
 ```
 
+The REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) is unauthenticated in this demo: use it for local runs only.
+
 To use another endpoint, override the model through the environment, for example OpenAI:
-`EMBEDDING_BASE_URL=https://api.openai.com/v1 EMBEDDING_MODEL=text-embedding-3-small EMBEDDING_DIMENSIONS=1536 EMBEDDING_API_KEY=sk-... ../../../mvnw spring-boot:run`.
+`EMBEDDING_BASE_URL=https://api.openai.com/v1 EMBEDDING_MODEL=text-embedding-3-small EMBEDDING_DIMENSIONS=1536 EMBEDDING_API_KEY=sk-... ./mvnw -pl example spring-boot:run`.
 The store's `dimension` must equal the model's vector size, and a pgvector table holds the vectors
 of one model only: when you change the model, also change the store's `table` (or drop the old one).
 
@@ -75,7 +78,7 @@ of one model only: when you change the model, also change the store's `table` (o
   title and category) and the ticket waits as "Reply with suggested articles" in alice's group.
 - **No related article**: a ticket about something the articles do not cover ends up as "Answer
   ticket without suggestions" in bob's group; `relatedCount` is `0`.
-- **Error path**: stop Ollama (`docker compose stop ollama`) and start a ticket. The job is retried
+- **Error path**: stop Ollama (`docker compose -f example/compose.yaml stop ollama`) and start a ticket. The job is retried
   after a second, then Cockpit shows an incident on "Find related articles". Start Ollama again and
   retry the job in Cockpit: the ticket continues.
 
@@ -94,7 +97,7 @@ of one model only: when you change the model, also change the store's `table` (o
 ## Run the tests
 
 ```bash
-../../../mvnw verify
+./mvnw verify   # from the extension's root: extension tests and the example's integration tests
 ```
 
 [`SupportTicketIT`](src/test/java/io/github/kthoms/operaton/connector/vectorstore/example/SupportTicketIT.java)

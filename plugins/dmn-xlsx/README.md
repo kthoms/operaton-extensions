@@ -169,8 +169,9 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/dmn-xlsx -amd verify
-./mvnw -B -pl plugins/dmn-xlsx/dmn-xlsx-plugin -am verify -Doperaton.version=2.0.0   # another Operaton version
+cd plugins/dmn-xlsx   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl dmn-xlsx-plugin -am verify -Doperaton.version=2.0.0   # another Operaton version
 ```
 
 Design notes and decisions (best guesses):

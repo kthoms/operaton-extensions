@@ -3,7 +3,10 @@
 Every extension has `example/`: a runnable, near-real-world Spring Boot application that uses the
 extension the way a user would. It follows the style of the
 [Operaton examples](https://github.com/operaton/operaton-examples) (self-contained Spring Boot
-application, `compose.yaml`, Testcontainers integration tests, Maven Wrapper). It is never released
+application, `compose.yaml`, Testcontainers integration tests). It is built and run from the
+extension's root with the extension's own Maven Wrapper (`./mvnw`, see
+[module-structure.md](module-structure.md#maven-wrapper)); the example has no wrapper of its own and
+no command uses a relative path to another folder's wrapper. It is never released
 ([module-structure.md](module-structure.md#what-is-released)).
 
 ## Scope
@@ -19,7 +22,6 @@ application, `compose.yaml`, Testcontainers integration tests, Maven Wrapper). I
 ```
 example/
   pom.xml
-  mvnw, mvnw.cmd, .mvn/wrapper/       Maven Wrapper (committed)
   compose.yaml                        external systems the scenario needs
   README.md
   src/main/java/...                   <Name>Application and the scenario's code
@@ -43,7 +45,7 @@ The Java package is `io.github.kthoms.operaton.<kind>.<name without dashes>.exam
   service_healthy`, fixed documented ports published on the loopback interface only (`"127.0.0.1:5432:5432"`: the
   credentials are throwaway and public; the same holds for every `docker run -p` in docs and scripts), throwaway
   credentials stated in the README.
-  `docker compose up -d` then `./mvnw spring-boot:run` works without further configuration.
+  The [run commands](#run-commands) work without further configuration.
   Examples assume they run one at a time.
 - **Integration tests** (`*IT`, Failsafe) run the process **end to end**: deploy, start, drive
   through wait states, assert the end event, variable values and the effect on the external system.
@@ -57,10 +59,32 @@ The Java package is `io.github.kthoms.operaton.<kind>.<name without dashes>.exam
 ## README
 
 Sections, in this order: title with one-sentence scenario; what it shows; process model (PNG
-rendered from the BPMN, no Mermaid); prerequisites (JDK 21, Docker); run it (`chmod +x mvnw`,
-`docker compose up -d --wait`, `./mvnw spring-boot:run`, Cockpit URL and credentials); walkthrough
-(happy and error path); how it works (links from model elements to code); run the tests
-(`./mvnw verify`).
+rendered from the BPMN, no Mermaid); prerequisites (JDK 21, Docker); run it (the
+[run commands](#run-commands), Cockpit URL and credentials); walkthrough (happy and error path); how
+it works (links from model elements to code); run the tests (`./mvnw verify`).
+
+### Run commands
+
+Every command runs in the extension's root (`<kinds>/<name>/`), which the README says once
+(`cd connectors/kafka`); `docker compose` names the example's file with `-f example/compose.yaml`,
+also for `exec` and `down`:
+
+```bash
+cd connectors/kafka                                  # the extension's root, with its own ./mvnw
+docker compose -f example/compose.yaml up -d --wait
+./mvnw install -Dmaven.test.skip                     # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
+./mvnw verify                                        # the extension's tests and the example's end-to-end tests (Docker)
+```
+
+`install` comes first because the example depends on the extension's snapshot artifacts: it puts
+them into the local Maven repository (`~/.m2`), and `-pl example` takes them from there, so repeat it
+after changing the extension. It skips the tests with `-Dmaven.test.skip`, since `-DskipTests` does
+not stop Failsafe from running the example's integration tests.
+
+The extension README's `## Development` section runs from the extension's root as well
+(`./mvnw -B verify`, `./mvnw -B -pl <name>-<kind> -am verify -Doperaton.version=<x.y.z>`); commands
+that span several extensions run from the repository's root with its wrapper.
 
 ### Process model PNG
 

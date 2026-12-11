@@ -184,8 +184,9 @@ The starter is built against the Spring Boot version of the parent POM.
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/pulsar -amd verify                                  # needs Docker
-./mvnw -B -pl connectors/pulsar/pulsar-connector -am verify -Doperaton.version=2.1.6
+cd connectors/pulsar   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                  # needs Docker
+./mvnw -B -pl pulsar-connector -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests use a real broker (`apachepulsar/pulsar` standalone, one container per test class) through Testcontainers and an embedded engine on H2.

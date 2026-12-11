@@ -173,13 +173,14 @@ The artifact is built against grpc-java 1.84.1 (the version Spring Boot 4.2 mana
 
 ## Example
 
-[`example/`](example/): an order process in which a Java gRPC worker reserves stock, charges the payment and ships the order, with a declined payment and an out-of-stock path, against PostgreSQL with the engine's authorization on. Run it with `docker compose up -d --wait` and `./mvnw spring-boot:run`, test it with `./mvnw verify`.
+[`example/`](example/): an order process in which a Java gRPC worker reserves stock, charges the payment and ships the order, with a declined payment and an out-of-stock path, against PostgreSQL with the engine's authorization on. Run it from the extension's root with `cd plugins/grpc-external-tasks`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`, test it with `./mvnw verify`.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/grpc-external-tasks -amd verify
-./mvnw -B -pl plugins/grpc-external-tasks/grpc-external-tasks-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/grpc-external-tasks   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl grpc-external-tasks-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 The `.proto` code is generated at build time (protobuf-maven-plugin, protoc and `protoc-gen-grpc-java` from Maven Central). Tests use an embedded engine on H2 with authorization enabled and Spin; the service is called in process and through the real Netty server on a random port (plaintext, TLS with a CA or a trust store, mutual TLS; the throwaway certificates in `src/test/resources/tls` come from `generate.sh`). The example's integration test uses PostgreSQL through Testcontainers (on Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`).

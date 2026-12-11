@@ -1,0 +1,6 @@
+io.github.kthoms.operaton.connector.elasticsearch.connect.ElasticsearchConnectorProviders$Index
+io.github.kthoms.operaton.connector.elasticsearch.connect.ElasticsearchConnectorProviders$Get
+io.github.kthoms.operaton.connector.elasticsearch.connect.ElasticsearchConnectorProviders$Update
+io.github.kthoms.operaton.connector.elasticsearch.connect.ElasticsearchConnectorProviders$Delete
+io.github.kthoms.operaton.connector.elasticsearch.connect.ElasticsearchConnectorProviders$Search
+io.github.kthoms.operaton.connector.elasticsearch.connect.ElasticsearchConnectorProviders$Bulk

@@ -232,6 +232,9 @@ A call that runs into `request-timeout` fails on the client side only: OpenSearc
 `_delete_by_query` or a bulk, and the retry of the job then runs it again next to it. Raise `request-timeout` for slow
 bulk loads and delete by query, and keep those calls repeatable.
 
+An id longer than 512 bytes (UTF-8), the most OpenSearch accepts, is rejected before any request, in every operation
+that takes one (and for an `idField` of a bulk), so that a text output never carries more than that.
+
 An id or an index name of `.` or `..` is rejected: a proxy in front of the cluster would resolve it and change the path
 of the request.
 
@@ -287,18 +290,19 @@ counts a mention on it or stores a new ticket, and counts the open tickets by pr
 PostgreSQL holding the engine database and OpenSearch the tickets.
 
 ```bash
-cd example
-chmod +x ../../../mvnw
-docker compose up -d --wait
-../../../mvnw spring-boot:run    # Cockpit http://localhost:8080 (demo / demo)
-../../../mvnw verify             # Testcontainers end-to-end tests
+cd connectors/opensearch                              # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run                    # Cockpit http://localhost:8080 (demo / demo)
+./mvnw verify                                         # extension tests and Testcontainers end-to-end tests of the example
 ```
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/opensearch -amd verify                                          # needs Docker
-./mvnw -B -pl connectors/opensearch/opensearch-connector -am verify -Doperaton.version=2.1.6
+cd connectors/opensearch   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                          # needs Docker
+./mvnw -B -pl opensearch-connector -am verify -Doperaton.version=2.1.6
 ```
 
 Tests: placeholder and input unit tests, the REST client against a stub HTTP server (authentication, error mapping,

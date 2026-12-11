@@ -139,13 +139,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 [`example/`](example/): scenario tests of an order fulfilment process (stock reservation, review of
 high-value orders, payment as external task, shipment confirmation raced against a three-day timeout,
 a notification call activity) on the Spring Boot engine and PostgreSQL. Run them with
-`../../../mvnw verify` in `example/` (Docker required).
+`./mvnw verify` in the extension's root, `plugins/scenario-testing` (Docker required).
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/scenario-testing -amd verify
-./mvnw -B -pl plugins/scenario-testing/scenario-testing-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/scenario-testing   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl scenario-testing-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 The tests run real scenarios on an embedded engine (H2) for every wait state type, timers with

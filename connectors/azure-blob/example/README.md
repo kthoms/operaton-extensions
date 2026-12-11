@@ -22,9 +22,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x mvnw
-docker compose up -d --wait   # PostgreSQL on 5432, Azurite blob service on 10000 (development account devstoreaccount1)
-../../../mvnw spring-boot:run
+cd connectors/azure-blob                              # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, Azurite blob service on 10000 (development account devstoreaccount1)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; bob/bob reviews, alice/alice submits)
 ```
 
@@ -55,5 +56,5 @@ Whoever holds the URL can read the blob until it expires. The process stores the
 ## Run the tests
 
 ```bash
-../../../mvnw verify   # DocumentReviewIT: PostgreSQL and Azurite via Testcontainers, Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; DocumentReviewIT: PostgreSQL and Azurite via Testcontainers, Docker required
 ```

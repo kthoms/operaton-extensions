@@ -24,9 +24,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton)
-../../../mvnw spring-boot:run
+cd connectors/pdf                                     # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -39,6 +40,8 @@ curl -u demo:demo -H 'Content-Type: application/json' \
   http://localhost:8080/engine-rest/process-definition/key/invoice-bundle/start \
   -d '{"variables":{"orderId":{"value":"SO-1001"},"customer":{"value":"ACME Corp"},"product":{"value":"Industrial widget"},"quantity":{"value":12},"unitPrice":{"value":19.5}}}'
 ```
+
+The REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) is unauthenticated in this demo: use it for local runs only.
 
 The instance waits at `reviewBundle`. Its variable `bundle` is a two-page PDF (invoice and terms); `archiveText` holds the text of both pages. Download the PDF from `GET /engine-rest/process-instance/{id}/variables/bundle/data`. Completing the task ends the process.
 
@@ -57,5 +60,5 @@ Error path: start the same process without `customer`. The expression of `genera
 ## Test it
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL) integration test, Docker required
+./mvnw verify                 # from the extension's root: extension tests and the example's Testcontainers (PostgreSQL) integration test, Docker required
 ```

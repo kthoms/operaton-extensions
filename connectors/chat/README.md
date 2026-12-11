@@ -164,13 +164,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): an approval that becomes overdue is announced in Slack and Mattermost; when it is handled, the reply goes into the same threads. `docker compose up -d --wait` starts PostgreSQL, Mattermost and a WireMock standing in for Slack; `./mvnw verify` runs the process against WireMock-backed Slack, Teams and Mattermost, and against a real Mattermost server.
+[`example/`](example/): an approval that becomes overdue is announced in Slack and Mattermost; when it is handled, the reply goes into the same threads. From `connectors/chat`, `docker compose -f example/compose.yaml up -d --wait` starts PostgreSQL, Mattermost and a WireMock standing in for Slack; `./mvnw verify` runs the process against WireMock-backed Slack, Teams and Mattermost, and against a real Mattermost server.
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/chat -amd verify     # whole extension including the example (Docker needed)
-./mvnw -B -pl connectors/chat/chat-connector -am verify -Doperaton.version=2.1.6
+cd connectors/chat   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify     # whole extension including the example (Docker needed)
+./mvnw -B -pl chat-connector -am verify -Doperaton.version=2.1.6
 ```
 
 Design notes and best-guess decisions:
