@@ -50,11 +50,28 @@ class SftpActionClassificationTest {
     }
 
     @Test
-    void theResultBoundCountsTheEchoedPathsAndAFileName() {
+    void theResultBoundCountsOnlyWhatTheCallEchoes() {
+        String p100 = "p".repeat(100);
         assertThat(SftpAction.MOVE.longestWriteResult(Map.of("source", "a".repeat(10), "target", "b".repeat(30))))
-                .isEqualTo(30 + 255);
-        assertThat(SftpAction.MKDIR.longestWriteResult(
-                        Map.of("path", "p".repeat(100), "permissions", "7".repeat(9000))))
-                .isEqualTo(100 + 255);
+                .isEqualTo(30);
+        assertThat(SftpAction.MOVE.longestWriteResult(Map.of("source", "a".repeat(50), "target", "b".repeat(30))))
+                .isEqualTo(50);
+        assertThat(SftpAction.MKDIR.longestWriteResult(Map.of("path", p100, "permissions", "7".repeat(9000))))
+                .isEqualTo(100);
+        assertThat(SftpAction.DELETE.longestWriteResult(Map.of("path", p100))).isEqualTo(100);
+        assertThat(SftpAction.GET.longestWriteResult(Map.of("path", p100))).isEqualTo(130);
+        assertThat(SftpAction.PUT.longestWriteResult(Map.of("path", p100, "content", "text")))
+                .isEqualTo(100);
+        assertThat(SftpAction.PUT.longestWriteResult(Map.of("path", p100 + "/")))
+                .isEqualTo(101);
+        assertThat(SftpAction.PUT.longestWriteResult(Map.of(
+                        "path",
+                        p100 + "/",
+                        "content",
+                        org.operaton.bpm.engine.variable.Variables.fileValue("report.csv")
+                                .file(new byte[] {1})
+                                .create())))
+                .isEqualTo(101 + "report.csv".length());
+        assertThat(SftpAction.LIST.longestWriteResult(Map.of("path", p100))).isZero();
     }
 }
