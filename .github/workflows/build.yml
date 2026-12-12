@@ -2,7 +2,7 @@
 # shared build input changed; none for a change of documentation or metadata only, which the
 # structure check of every extension covers) and verifies each against the Operaton minors it
 # declares: the newest one (and those a change adds or re-pins) on pull requests into develop;
-# every one on pull requests into main and release branches, on every push and on manual runs.
+# every one on pull requests into main and release, on every push and on manual runs.
 # See docs/conventions/repository-design.md#ci-buildyml and .github/workflows/README.md.
 name: Build
 
@@ -22,8 +22,8 @@ on:
 permissions: {}
 
 # A newer commit of a pull request cancels its older run. Pushes are never cancelled or queued away:
-# each push builds the changes since the commit before it, and a push to develop or a release
-# branch is the only run that builds every declared Operaton minor of them.
+# each push builds the changes since the commit before it, and a push to develop or release is the
+# only run that builds every declared Operaton minor of them.
 concurrency:
   group: "${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}"
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -83,7 +83,7 @@ jobs:
           esac
           # Pull requests into develop: the newest declared minor (plus the minors a pull request adds or
           # whose pin it moves); the push to develop then builds every minor. Everything else (pull
-          # requests into main and release branches, the gates before a release; every push; manual
+          # requests into main and release, the gates before a release; every push; manual
           # runs): every declared minor.
           SCOPE=""
           case "$EVENT_NAME:$PR_BASE_REF" in
