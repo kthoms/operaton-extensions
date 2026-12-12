@@ -19,6 +19,8 @@ import org.operaton.bpm.engine.OptimisticLockingException;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.history.HistoricVariableInstance;
+import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
+import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.runtime.VariableInstance;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -112,6 +114,26 @@ public final class SmsCallbackHandler {
         for (int i = 0; i < LOCK_STRIPES; i++) {
             locks[i] = new Object();
         }
+        // fail when the handler is built, not on the first callback: a status that cannot be correlated is lost
+        executionsOnly(runtimeService.createMessageCorrelation(SmsReference.DEFAULT_STATUS_MESSAGE));
+    }
+
+    /**
+     * Restricts the correlation to waiting executions. A process instance id does not do that: without this switch the
+     * engine starts a process through a message start event of the same name when the instance no longer waits (an
+     * ended instance, a replayed callback), and answers as if the status had been correlated. The public builder
+     * interface has no such switch; the implementation class has it on every supported minor (2.0, 2.1, 2.2, covered
+     * by the tests of each).
+     *
+     * @throws IllegalStateException when the engine's builder is not the expected class
+     */
+    private static void executionsOnly(MessageCorrelationBuilder builder) {
+        if (!(builder instanceof MessageCorrelationBuilderImpl impl)) {
+            throw new IllegalStateException(
+                    "the engine's message correlation builder is a %s: only %s can be restricted to waiting executions, which SMS status callbacks need"
+                            .formatted(builder.getClass().getName(), MessageCorrelationBuilderImpl.class.getName()));
+        }
+        impl.executionsOnly();
     }
 
     /** Handles one callback; never throws for a bad request, answers it instead. */
@@ -178,12 +200,12 @@ public final class SmsCallbackHandler {
         variables.put(reference.awaitedVariable(), null);
         for (int attempt = 1; ; attempt++) {
             try {
-                runtimeService
+                MessageCorrelationBuilder builder = runtimeService
                         .createMessageCorrelation(reference.statusMessageName())
                         .processInstanceId(reference.processInstanceId())
-                        .processInstanceVariableEquals(reference.awaitedVariable(), key)
-                        .setVariables(variables)
-                        .correlateWithResult();
+                        .processInstanceVariableEquals(reference.awaitedVariable(), key);
+                executionsOnly(builder);
+                builder.setVariables(variables).correlateWithResult();
                 break;
             } catch (MismatchingMessageCorrelationException e) {
                 return notCorrelated(report, reference, key, "no execution waits for it");

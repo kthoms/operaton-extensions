@@ -15,24 +15,16 @@ import io.github.kthoms.operaton.connector.sms.callback.CallbackRequest;
 import io.github.kthoms.operaton.connector.sms.callback.SmsCallbackHandler;
 import io.github.kthoms.operaton.connector.sms.internal.Json;
 import io.github.kthoms.operaton.connector.sms.provider.TestSignatures;
-import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.operaton.bpm.engine.OptimisticLockingException;
-import org.operaton.bpm.engine.ProcessEngine;
-import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.impl.persistence.entity.JobEntity;
 import org.operaton.bpm.engine.migration.MigrationPlan;
 import org.operaton.bpm.engine.repository.ProcessDefinition;
 import org.operaton.bpm.engine.runtime.Incident;
 import org.operaton.bpm.engine.runtime.Job;
-import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 
 /**
@@ -217,7 +209,8 @@ class SmsSendJobLifecycleTest extends AbstractSmsEngineTest {
     void correlationThatMeetsAConcurrentUpdateIsTriedAgain() {
         deploy("sms-roundtrip");
         ProcessInstance once = start("sms-roundtrip", "cfg", "gateway", "to", TO, "text", "Hi");
-        SmsCallbackHandler twoConflicts = new SmsCallbackHandler(conflicting(2), registry());
+        ConflictInjector.conflicts(2);
+        SmsCallbackHandler twoConflicts = handler();
 
         assertThat(twoConflicts
                         .handle(gatewayCallback((String) historic(once, "smsReference"), "delivered"))
@@ -226,59 +219,13 @@ class SmsSendJobLifecycleTest extends AbstractSmsEngineTest {
         assertThat(ended(once)).isTrue();
 
         ProcessInstance always = start("sms-roundtrip", "cfg", "gateway", "to", TO, "text", "Hi");
-        SmsCallbackHandler threeConflicts = new SmsCallbackHandler(conflicting(3), registry());
+        ConflictInjector.conflicts(3);
+        SmsCallbackHandler threeConflicts = handler();
         SmsCallbackHandler.Response refused =
                 threeConflicts.handle(gatewayCallback((String) historic(always, "smsReference"), "delivered"));
         assertThat(refused.status()).isEqualTo(409);
         assertThat(ended(always)).isFalse();
-    }
-
-    /** The engine, whose correlations fail with a concurrent update {@code conflicts} times before they run. */
-    private static ProcessEngine conflicting(int conflicts) {
-        ProcessEngine real = engine.getProcessEngine();
-        RuntimeService realRuntime = real.getRuntimeService();
-        AtomicInteger remaining = new AtomicInteger(conflicts);
-        RuntimeService runtime = proxy(RuntimeService.class, realRuntime, (method, args) -> {
-            Object result = invoke(method, realRuntime, args);
-            if (result instanceof MessageCorrelationBuilder builder) {
-                return conflictingBuilder(builder, remaining);
-            }
-            return result;
-        });
-        return proxy(
-                ProcessEngine.class,
-                real,
-                (method, args) -> method.getName().equals("getRuntimeService") ? runtime : invoke(method, real, args));
-    }
-
-    private static MessageCorrelationBuilder conflictingBuilder(
-            MessageCorrelationBuilder builder, AtomicInteger remaining) {
-        return proxy(MessageCorrelationBuilder.class, builder, (method, args) -> {
-            if (method.getName().equals("correlateWithResult") && remaining.getAndDecrement() > 0) {
-                throw new OptimisticLockingException("simulated concurrent update");
-            }
-            Object result = invoke(method, builder, args);
-            return result == builder ? conflictingBuilder(builder, remaining) : result;
-        });
-    }
-
-    private interface Call {
-        Object apply(Method method, Object[] args) throws Throwable;
-    }
-
-    private static <T> T proxy(Class<T> type, T target, Call call) {
-        return type.cast(Proxy.newProxyInstance(
-                SmsSendJobLifecycleTest.class.getClassLoader(),
-                new Class<?>[] {type},
-                (proxy, method, args) -> call.apply(method, args)));
-    }
-
-    private static Object invoke(Method method, Object target, Object[] args) throws Throwable {
-        try {
-            return method.invoke(target, args);
-        } catch (InvocationTargetException e) {
-            throw e.getCause();
-        }
+        ConflictInjector.conflicts(0);
     }
 
     private static CallbackRequest gatewayCallback(String reference, String status) {

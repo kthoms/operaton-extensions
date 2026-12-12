@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_sms-status-start" targetNamespace="http://operaton.org/extensions/sms/test">
+  <!-- Uses the delivery status message as a START event: no callback may ever start it -->
+  <bpmn:message id="statusStartMessage" name="SmsDeliveryStatus"/>
+  <bpmn:process id="sms-status-start" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="statusStart">
+      <bpmn:messageEventDefinition messageRef="statusStartMessage"/>
+    </bpmn:startEvent>
+    <bpmn:userTask id="work" name="never reached by a callback"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="statusStart" targetRef="work"/>
+  </bpmn:process>
+</bpmn:definitions>
