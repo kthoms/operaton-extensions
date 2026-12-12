@@ -53,6 +53,33 @@ class JiraConnectorAutoConfigurationTest {
     }
 
     @Test
+    void mapsTheStringVariableLimitWithDefault2000() {
+        String[] instance = {
+            P + "instances.acme.deployment=cloud",
+            P + "instances.acme.base-url=https://acme.atlassian.net",
+            P + "instances.acme.email=bot@acme.example",
+            P + "instances.acme.api-token=cloud-token"
+        };
+        runner.withPropertyValues(instance)
+                .run(context -> assertThat(
+                                context.getBean(JiraInstanceRegistry.class).stringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(instance)
+                .withPropertyValues(P + "string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(JiraInstanceRegistry.class).stringVariableLimit())
+                        .isEqualTo(4000));
+        for (String value : new String[] {"0", "4001"}) {
+            runner.withPropertyValues(instance)
+                    .withPropertyValues(P + "string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
+
+    @Test
     void refusesToStartWithoutInstances() {
         runner.run(context ->
                 assertThat(context).hasFailed().getFailure().hasStackTraceContaining("No Jira instance configured"));

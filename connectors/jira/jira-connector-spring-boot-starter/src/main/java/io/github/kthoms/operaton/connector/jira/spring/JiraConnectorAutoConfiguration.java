@@ -38,7 +38,8 @@ public class JiraConnectorAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
     public JiraInstanceRegistry jiraInstanceRegistry(JiraConnectorProperties properties) {
-        return new JiraInstanceRegistry(properties.getInstances(), properties.getDefaultInstance());
+        return new JiraInstanceRegistry(
+                properties.getInstances(), properties.getDefaultInstance(), properties.getStringVariableLimit());
     }
 
     @Bean

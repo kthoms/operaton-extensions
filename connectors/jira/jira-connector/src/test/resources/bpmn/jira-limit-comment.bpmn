@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_jira-limit-comment" targetNamespace="http://operaton.org/extensions/jira/test">
+  <!-- the user task makes the engine flush the variables to the database before the test reads them -->
+  <bpmn:process id="jira-limit-comment" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="comment" name="add-comment" operaton:class="io.github.kthoms.operaton.connector.jira.delegate.AddCommentDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="instance">dc</operaton:inputParameter>
+          <operaton:inputParameter name="issueKey">OPS-7</operaton:inputParameter>
+          <operaton:inputParameter name="comment">Looked at it</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait" name="Wait"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="comment"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="comment" targetRef="wait"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
