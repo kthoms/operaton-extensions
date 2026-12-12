@@ -75,7 +75,8 @@ public class WebhookConnectorAutoConfiguration {
                 routes,
                 store,
                 properties.getIdempotency().getProcessingTimeout(),
-                Clock.systemUTC());
+                Clock.systemUTC(),
+                properties.getStringVariableLimit());
     }
 
     @Bean

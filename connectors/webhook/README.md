@@ -82,6 +82,10 @@ The dispatch order (the mail connector's routes use the same order, but they do 
 
 Without any `variables` mapping, the variable `payload` receives the body text.
 
+#### Long values and the string variable limit
+
+The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 characters on Oracle (`NVARCHAR2(2000)`), 4000 on the other databases (`activiti.<db>.create.engine.sql` in `operaton-engine`). A longer string fails the transaction at the database, and the whole delivery with it (500, and the sender retries a delivery that can never succeed). The body can be 1 MiB by default, so `payload` (the body) and any JSON path or header value can exceed that. The handler therefore stores every mapped text value longer than `string-variable-limit` (default 2000, 1 to 4000, anything else stops the start) as an object value in the JSON data format, which reads back as the same `String` in expressions and delegates. A delivery is never refused for the length of a value. That needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`); without it the delivery is answered `500 internal_error` with an `errorId` (the explanation is in the log under it), before the idempotency key is claimed and before anything is started, so the sender's retry is processed after you add Spin. On a database other than Oracle you may raise the limit up to 4000. Numbers, booleans and the business key are not affected (the business key has its own column). A **correlation key** longer than the limit cannot match a variable (a variable that long is stored as a JSON object value, not a string), so such a correlating delivery finds no waiting instance (404). This connector has no BPMN connector id, so there is no output mapping to unwrap a converted value.
+
 ### Source expressions
 
 | Expression | Value |
@@ -154,6 +158,7 @@ Prefix `operaton.extensions.connector.webhook.` (Spring Boot starter).
 |---|---|---|
 | `enabled` | `false` | expose the endpoints (they are public, so opt-in) |
 | `base-path` | `/operaton-webhooks` | URL prefix, starts with `/`, no trailing `/` |
+| `string-variable-limit` | `2000` | longest text stored as a string variable; longer values become JSON object values (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases, where you may raise it; anything else stops the start |
 | `idempotency.store` | `memory` | `memory` or `jdbc` |
 | `idempotency.processing-timeout` | `5m` | how long a claimed, unfinished delivery blocks duplicates |
 | `idempotency.table-name` | `OPERATON_WEBHOOK_IDEMPOTENCY` | JDBC table |
@@ -186,7 +191,7 @@ Prefix `operaton.extensions.connector.webhook.` (Spring Boot starter).
 
 The route id is the last URL segment: letters, digits, `-` and `_`, up to 64 characters. Invalid configuration stops the startup with the route and the reason.
 
-Plain engine plugin (`WebhookConnectorPlugin` setters): `routes`, `idempotencyStore`, `processingTimeoutMillis`, `serverEnabled` (default `false`), `serverHost` (`127.0.0.1`), `serverPort` (`8088`), `serverBasePath`, `serverThreads` (`8`). The JDK server speaks plain HTTP only and binds to loopback by default: put a reverse proxy in front for TLS.
+Plain engine plugin (`WebhookConnectorPlugin` setters): `routes`, `idempotencyStore`, `processingTimeoutMillis`, `stringVariableLimit` (default `2000`, see above), `serverEnabled` (default `false`), `serverHost` (`127.0.0.1`), `serverPort` (`8088`), `serverBasePath`, `serverThreads` (`8`). The JDK server speaks plain HTTP only and binds to loopback by default: put a reverse proxy in front for TLS.
 
 ## Compatibility
 
@@ -222,6 +227,6 @@ Design decisions and best guesses:
 - The in-memory store is capped (100000 keys) and fails loudly with 503 rather than dropping protection.
 - Engine error messages are not returned to the sender; the `errorId` links the response to the log entry.
 - Known-vector tests: the GitHub documentation example, RFC 2202/4231 vectors, and Stripe/Shopify-style vectors computed with `openssl`.
-- No code is ported; n8n's Webhook node was only an inspiration for the scope.
+- **Long values:** the mapped variables pass through `internal/LongText.java` (copied from the AI LLM connector of this repository, which ported it from CIB seven, Apache-2.0, see `NOTICE`); it is the only ported code. n8n's Webhook node was only an inspiration for the scope.
 
 Limitations: no TLS or rate limiting (use a reverse proxy); no WebFlux endpoint (servlet only); the JDK server has no header size limits beyond the JDK's own `sun.net.httpserver.*` properties.

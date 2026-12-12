@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.webhook.auth.RequestVerifier;
 import io.github.kthoms.operaton.connector.webhook.idempotency.IdempotencyClaim;
 import io.github.kthoms.operaton.connector.webhook.idempotency.IdempotencyStore;
 import io.github.kthoms.operaton.connector.webhook.idempotency.IdempotencyStoreException;
+import io.github.kthoms.operaton.connector.webhook.internal.LongText;
 import java.io.IOException;
 import java.io.InputStream;
 import java.sql.SQLNonTransientConnectionException;
@@ -17,6 +18,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -30,6 +32,9 @@ import org.operaton.bpm.engine.RepositoryService;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.exception.NotFoundException;
 import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
+import org.operaton.bpm.engine.impl.ServiceImpl;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.repository.ProcessDefinitionQuery;
 import org.operaton.bpm.engine.runtime.ExecutionQuery;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
@@ -63,6 +68,9 @@ public final class WebhookHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(WebhookHandler.class);
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private static final String RETRY_AFTER_SECONDS = "5";
 
     private final RuntimeService runtimeService;
@@ -71,6 +79,7 @@ public final class WebhookHandler {
     private final IdempotencyStore store;
     private final Duration processingTimeout;
     private final Clock clock;
+    private final int stringVariableLimit;
 
     /** Creates a handler with the system clock and {@link #DEFAULT_PROCESSING_TIMEOUT}. */
     public WebhookHandler(
@@ -82,13 +91,10 @@ public final class WebhookHandler {
     }
 
     /**
-     * @param runtimeService the engine's runtime service
-     * @param repositoryService the engine's repository service (classifies failed deliveries by what is deployed)
-     * @param routes the routes; ids must be unique
-     * @param store the idempotency store; may be {@code null} when no route has an idempotency key
-     * @param processingTimeout how long a claimed, unfinished delivery blocks its duplicates
-     * @param clock the time source (replay protection, receipt time)
-     * @throws IllegalArgumentException for duplicate route ids, or a route with an idempotency key and no store
+     * A handler with the default {@code string-variable-limit} of {@value #DEFAULT_STRING_VARIABLE_LIMIT}
+     * characters.
+     *
+     * @see #WebhookHandler(RuntimeService, RepositoryService, Collection, IdempotencyStore, Duration, Clock, int)
      */
     public WebhookHandler(
             RuntimeService runtimeService,
@@ -97,6 +103,31 @@ public final class WebhookHandler {
             IdempotencyStore store,
             Duration processingTimeout,
             Clock clock) {
+        this(runtimeService, repositoryService, routes, store, processingTimeout, clock, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param runtimeService the engine's runtime service
+     * @param repositoryService the engine's repository service (classifies failed deliveries by what is deployed)
+     * @param routes the routes; ids must be unique
+     * @param store the idempotency store; may be {@code null} when no route has an idempotency key
+     * @param processingTimeout how long a claimed, unfinished delivery blocks its duplicates
+     * @param clock the time source (replay protection, receipt time)
+     * @param stringVariableLimit the longest text stored as a string variable, 1 to 4000: 2000 is the width of the
+     *     engine's text column on Oracle, 4000 on the other databases; a longer value is stored as a JSON object
+     *     value (needs Spin JSON in the engine) and never refuses the delivery
+     * @throws IllegalArgumentException for duplicate route ids, a route with an idempotency key and no store, or a
+     *     limit outside 1 to 4000
+     */
+    public WebhookHandler(
+            RuntimeService runtimeService,
+            RepositoryService repositoryService,
+            Collection<WebhookRoute> routes,
+            IdempotencyStore store,
+            Duration processingTimeout,
+            Clock clock,
+            int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         this.runtimeService = Objects.requireNonNull(runtimeService, "runtimeService");
         this.repositoryService = Objects.requireNonNull(repositoryService, "repositoryService");
         Map<String, WebhookRoute> byId = new LinkedHashMap<>();
@@ -120,6 +151,11 @@ public final class WebhookHandler {
         }
         this.processingTimeout = processingTimeout;
         this.clock = Objects.requireNonNull(clock, "clock");
+    }
+
+    /** The longest text this handler stores as a string variable; a longer value becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /** The ids of the routes. */
@@ -214,7 +250,7 @@ public final class WebhookHandler {
             verifier.verify(request, received);
         }
         ParsedRequest parsed = ParsedRequest.parse(request, route.bodyFormat(), route.needsJson(), received);
-        MappedRequest mapped = route.map(parsed);
+        MappedRequest mapped = storable(route.map(parsed));
 
         IdempotencyClaim claim = null;
         if (mapped.idempotencyKey() != null) {
@@ -250,6 +286,41 @@ public final class WebhookHandler {
         }
         LOG.debug("Webhook route '{}': {} (instance {})", route.id(), response.code(), response.processInstanceId());
         return response;
+    }
+
+    /**
+     * The mapped request with every text variable that is longer than the string-variable-limit turned into a JSON
+     * object value: the engine stores a string variable in at most 2000 (Oracle) or 4000 characters, and a longer value
+     * would fail the whole delivery at the database. A delivery is never refused for the length of a value; an engine
+     * without a JSON serializer fails it with an explanation (500, logged with an errorId) before anything is claimed
+     * or started.
+     */
+    private MappedRequest storable(MappedRequest mapped) {
+        Map<String, Object> variables = new HashMap<>();
+        mapped.variables().forEach((name, value) -> variables.put(name, storable(value)));
+        return new MappedRequest(mapped.businessKey(), mapped.correlationKeys(), variables, mapped.idempotencyKey());
+    }
+
+    private Object storable(Object value) {
+        if (value instanceof String text && text.length() > stringVariableLimit) {
+            return LongText.value(value, stringVariableLimit, engineConfiguration());
+        }
+        return value;
+    }
+
+    /**
+     * The configuration of the engine behind the runtime service. A delivery is handled on a transport thread, outside
+     * any engine command, so the configuration is read by a command, and only for a value over the limit; it is needed
+     * to tell whether the engine can store a JSON object value.
+     */
+    private ProcessEngineConfigurationImpl engineConfiguration() {
+        if (!(runtimeService instanceof ServiceImpl service)) {
+            throw new IllegalStateException(
+                    "The runtime service is a " + runtimeService.getClass().getName()
+                            + ", not an engine service: cannot find the engine's configuration to store a long value as a JSON"
+                            + " object value");
+        }
+        return service.getCommandExecutor().execute(commandContext -> Context.getProcessEngineConfiguration());
     }
 
     private IdempotencyClaim claim(WebhookRoute route, String key) {
