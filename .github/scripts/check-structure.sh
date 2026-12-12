@@ -7,13 +7,15 @@
 # Verifies that an extension follows the homogeneous layout of
 # docs/conventions/repository-design.md and exits non-zero, listing every deviation, if not.
 #
-# --since <ref> (build.yml passes it on the branch `release` only, with the base of the change): a
+# --since <ref> (build.yml passes it on the branch `release` only, with the base of the change from
+# lib.sh structure_since: a pull request's tip of `release`, a push's commit before it): a
 # deviation the extension already had at <ref>, found by these same rules on its tree at <ref>, is
 # reported as a warning; only the deviations the change introduces fail. Extension folders on
 # `release` stay at their released states, which predate the rules added since (e.g. the
 # per-extension Maven Wrapper), while the shared tree with this script is that of the latest minor
-# release. Without --since, when <ref> is not a commit, or when the extension does not exist at
-# <ref>, every deviation fails (develop, main, manual runs).
+# release. Without --since, with an empty <ref>, when <ref> is not a commit, or when the extension
+# does not exist at <ref>, every deviation fails (develop, main, manual runs). A run on the tree at
+# <ref> that does not end with its own verdict (a crash) fails loudly.
 #
 # Every extension:
 #   - extension.yml: valid manifest (kind matches the folder, name equals the folder, build,
@@ -55,23 +57,31 @@ baseline() {
     return 0
   fi
   [ -n "$(git ls-tree --name-only "$SINCE" -- "$EXT/")" ] || return 0 # new since $SINCE: no baseline
-  local tmp paths status
+  local tmp path out status count paths=()
   tmp="$(mktemp -d)" || die "cannot create a temporary directory"
   # the extension and the shared files these rules read (the root wrapper, compatibility/)
-  paths="$(git ls-tree --name-only "$SINCE" -- "$EXT" compatibility mvnw mvnw.cmd .mvn)"
-  # shellcheck disable=SC2086 # one path per line, no spaces in these names
-  if ! git archive --format=tar "$SINCE" -- $paths | tar -x -C "$tmp"; then
+  while IFS= read -r path; do
+    [ -z "$path" ] || paths+=("$path")
+  done <<EOF
+$(git -c core.quotePath=false ls-tree --name-only "$SINCE" -- "$EXT" compatibility mvnw mvnw.cmd .mvn)
+EOF
+  if ! git archive --format=tar "$SINCE" -- "${paths[@]}" | tar -x -C "$tmp"; then
     rm -rf "$tmp"
     die "$EXT: cannot extract its tree at $SINCE"
   fi
   git -C "$tmp" init -q || { rm -rf "$tmp"; die "cannot initialise $tmp"; }
-  BASELINE="$(cd "$tmp" && env -u GITHUB_ACTIONS bash "$SELF" "$EXT" 2>/dev/null)" && status=0 || status=$?
+  # the same rules on that tree; its output counts only when it ends with its own verdict matching
+  # its error lines, so a crash (die, a failing helper) fails loudly instead of a partial baseline
+  out="$(cd "$tmp" && env -u GITHUB_ACTIONS bash "$SELF" "$EXT" 2>&1)" && status=0 || status=$?
   rm -rf "$tmp"
+  BASELINE="$(printf '%s\n' "$out" | sed -n 's/^  ✗ //p')"
+  count="$(printf '%s\n' "$BASELINE" | sed '/^$/d' | wc -l | tr -d ' ')"
   case "$status" in
-    0) BASELINE="" ;;
-    1) BASELINE="$(printf '%s\n' "$BASELINE" | sed -n 's/^  ✗ //p')" ;;
-    *) die "$EXT: the structure check of its tree at $SINCE failed with status $status" ;;
+    0) [ "$count" -eq 0 ] && printf '%s\n' "$out" | tail -1 | grep -qxF "$EXT: structure OK" && return 0 ;;
+    1) [ "$count" -gt 0 ] && printf '%s\n' "$out" | tail -1 |
+      grep -qxF "$EXT: $count structure error(s). See docs/conventions/repository-design.md" && return 0 ;;
   esac
+  die "$EXT: the structure check of its tree at $SINCE did not complete (status $status): $out"
 }
 
 ERRORS=0
@@ -99,7 +109,12 @@ NAME="${EXT#*/}"
 KIND="$(kind_of_path "$EXT")"
 
 # ---------------------------------------------------------------- manifest
-MANIFEST_ERRORS="$(ext_py manifest-check "$EXT")"
+# status 1 comes with one line per error; anything else (a crash: a traceback, no line) fails loudly
+MANIFEST_ERRORS="$(ext_py manifest-check "$EXT")" && MANIFEST_STATUS=0 || MANIFEST_STATUS=$?
+case "$MANIFEST_STATUS:$MANIFEST_ERRORS" in
+  0: | 1:?*) ;;
+  *) die "$EXT: ext.py manifest-check failed (status $MANIFEST_STATUS) without reporting a manifest error" ;;
+esac
 if [ -n "$MANIFEST_ERRORS" ]; then
   while IFS= read -r line; do err "$line"; done <<EOF
 $MANIFEST_ERRORS

@@ -649,6 +649,88 @@ class BuildSelectionTest(unittest.TestCase):
         self.assertEqual(out.returncode, 1)
         self.assertIn("✗ mvnw is missing", out.stdout)
 
+    def test_structure_since_empty_base_fails_every_deviation(self):
+        self.set_wrapper("connectors/s3", False)
+        out = self.structure("--since", "")
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("✗ mvnw is missing", out.stdout)
+        self.assertNotIn("! mvnw", out.stdout)
+
+    def crashing_python(self, where):
+        """An env whose python3 crashes on `ext.py manifest-check` ('always', or 'elsewhere': only
+        outside the clone, i.e. in the baseline tree of --since) and runs the real one otherwise."""
+        bin_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, bin_dir)
+        fake = bin_dir / "python3"
+        fake.write_text(f"""#!/bin/sh
+case "$*" in
+  *manifest-check*)
+    if [ "{where}" = always ] || [ "$(pwd -P)" != "{self.dir.resolve()}" ]; then
+      echo "Traceback (most recent call last): simulated crash" >&2
+      exit 1
+    fi ;;
+esac
+exec "{sys.executable}" "$@"
+""")
+        fake.chmod(0o755)
+        env = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"}
+        env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+        return env
+
+    def test_structure_manifest_check_crash_fails_loudly(self):
+        self.set_wrapper("connectors/s3", True)
+        out = subprocess.run(["bash", ".github/scripts/check-structure.sh", "connectors/s3"], cwd=self.dir,
+                             capture_output=True, text=True, env=self.crashing_python("always"))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("manifest-check failed (status 1) without reporting a manifest error", out.stderr)
+        self.assertNotIn("structure OK", out.stdout)
+
+    def test_structure_since_baseline_crash_fails_loudly(self):
+        # the baseline run crashes: never a partial (here: empty) baseline that lets errors pass or
+        # turns them into warnings
+        released = self.set_wrapper("connectors/s3", False)
+        self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})
+        out = subprocess.run(["bash", ".github/scripts/check-structure.sh", "--since", released, "connectors/s3"],
+                             cwd=self.dir, capture_output=True, text=True, env=self.crashing_python("elsewhere"))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn(f"the structure check of its tree at {released} did not complete", out.stderr)
+        self.assertIn("simulated crash", out.stderr)
+        self.assertNotIn("structure OK", out.stdout)
+
+    def since(self, event, base_ref="", ref_name="", before=""):
+        return subprocess.run(["bash", "-c", '. .github/scripts/lib.sh; structure_since "$@"', "_",
+                               event, base_ref, ref_name, before], cwd=self.dir, capture_output=True, text=True)
+
+    def test_structure_since_only_on_release(self):
+        # build.yml's choice of the --since base for check-structure.sh
+        tip = self.git("rev-parse", "HEAD").strip()
+        self.git("checkout", "-q", "-b", "pr")
+        self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})
+        self.git("checkout", "-q", "--detach", tip)
+        self.git("merge", "-q", "--no-ff", "--no-edit", "pr")  # the checked-out pull request merge commit
+        try:
+            for args, expected in (
+                    (("pull_request", "release", "249/merge"), tip),  # the tip it merges into
+                    (("pull_request", "develop", "249/merge"), ""),
+                    (("pull_request", "main", "249/merge"), ""),
+                    (("push", "", "release", "a" * 40), "a" * 40),
+                    (("push", "", "develop", "a" * 40), ""),
+                    (("push", "", "main", "a" * 40), ""),
+                    (("workflow_dispatch", "", "release"), ""),
+                    (("schedule", "", "release"), "")):
+                with self.subTest(args):
+                    out = self.since(*args)
+                    self.assertEqual(out.returncode, 0, out.stderr)
+                    self.assertEqual(out.stdout.strip(), expected)
+            # not a merge commit: no base to compare with, fails loudly
+            self.git("checkout", "-q", "--detach", "pr")
+            out = self.since("pull_request", "release", "249/merge")
+            self.assertNotEqual(out.returncode, 0)
+            self.assertIn("is not the merge commit", out.stderr)
+        finally:
+            self.git("checkout", "-q", "--detach", self.base)
+            self.git("branch", "-q", "-D", "pr")
+
     def test_structure_usage(self):
         for args in (("--since",), ("--since", "HEAD", "connectors/s3", "x")):
             with self.subTest(args):
