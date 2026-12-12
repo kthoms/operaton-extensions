@@ -111,6 +111,8 @@ public final class AmqpProcessConsumer implements AutoCloseable {
             throw new IllegalStateException(
                     "AMQP subscription '%s' is already started or closed".formatted(subscription.name()));
         }
+        // a correlating subscription needs a non-public engine method: an engine without it fails here, not per message
+        handler.verifyEngine();
         try {
             for (int i = 0; i < subscription.concurrency(); i++) {
                 Worker worker = new Worker(i);
