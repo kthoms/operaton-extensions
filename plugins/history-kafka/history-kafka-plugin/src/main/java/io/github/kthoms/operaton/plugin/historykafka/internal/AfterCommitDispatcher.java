@@ -152,6 +152,14 @@ public final class AfterCommitDispatcher implements AutoCloseable {
         try {
             if (!executor.awaitTermination(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS)) {
                 abandon(executor.shutdownNow(), "did not finish within " + shutdownTimeout);
+                // the interrupted running sends report their own failure (count and log) on their sender thread after
+                // the interrupt: return only once they did, or the caller reads counters that miss them
+                if (!executor.awaitTermination(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                    LOG.error(
+                            "history-kafka after-commit sender thread(s) did not stop within {} after the interrupt;"
+                                    + " their outcome is not reported yet",
+                            shutdownTimeout);
+                }
             }
         } catch (InterruptedException e) {
             abandon(executor.shutdownNow(), "was interrupted while closing");
