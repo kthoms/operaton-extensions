@@ -22,6 +22,7 @@ import io.github.kthoms.operaton.connector.jms.connector.JmsSendDelegate;
 import io.github.kthoms.operaton.connector.jms.consumer.JmsProcessConsumer;
 import io.github.kthoms.operaton.connector.jms.consumer.JmsSubscription;
 import io.github.kthoms.operaton.connector.jms.internal.ConnectorWiring;
+import io.github.kthoms.operaton.connector.jms.internal.LongText;
 import io.github.kthoms.operaton.connector.jms.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.jms.publisher.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.jms.publisher.DeliveryFailureMode;
@@ -68,6 +69,9 @@ public class JmsConnectorPlugin extends AbstractProcessEnginePlugin implements A
     /** Name of the request/reply delegate bean for {@code operaton:delegateExpression}. */
     public static final String REQUEST_DELEGATE_BEAN = "jmsRequest";
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private static final Logger LOG = LoggerFactory.getLogger(JmsConnectorPlugin.class);
 
     private Map<String, BrokerConfig> brokerConfigs = Map.of();
@@ -81,6 +85,7 @@ public class JmsConnectorPlugin extends AbstractProcessEnginePlugin implements A
     private int afterCommitThreads = AfterCommitDispatcher.DEFAULT_THREADS;
     private int afterCommitQueueCapacity = AfterCommitDispatcher.DEFAULT_QUEUE_CAPACITY;
     private Duration afterCommitShutdownTimeout = AfterCommitDispatcher.DEFAULT_SHUTDOWN_TIMEOUT;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
 
     // Locking: the brokers and the delegates are read on every send (job threads, inbound handler threads), so reading
     // them takes no lock once they exist. brokersLock only serialises their creation and release. lifecycleLock only
@@ -134,6 +139,23 @@ public class JmsConnectorPlugin extends AbstractProcessEnginePlugin implements A
      */
     public void setAfterCommitShutdownTimeoutMillis(long afterCommitShutdownTimeoutMillis) {
         this.afterCommitShutdownTimeout = Duration.ofMillis(afterCommitShutdownTimeoutMillis);
+    }
+
+    /**
+     * The longest text stored as a string variable, 1 to 4000; longer text (a reply body of the request delegate, a
+     * message body or JSON field an inbound subscription maps to a variable) is stored as a JSON object value that
+     * reads back as the same {@code String}, which needs Spin JSON in the engine. Default 2000, the width of the
+     * engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000. Set it before
+     * the delegates are used.
+     *
+     * @throws IllegalArgumentException for a value outside 1 to 4000, so the engine does not start
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
     }
 
     public void setSubscriptions(List<JmsSubscription> subscriptions) {
@@ -220,7 +242,7 @@ public class JmsConnectorPlugin extends AbstractProcessEnginePlugin implements A
         }
         synchronized (brokersLock) {
             if (requestDelegate == null) {
-                requestDelegate = new JmsRequestDelegate(brokersLocked());
+                requestDelegate = new JmsRequestDelegate(brokersLocked(), stringVariableLimit);
             }
             return requestDelegate;
         }
@@ -293,13 +315,24 @@ public class JmsConnectorPlugin extends AbstractProcessEnginePlugin implements A
             myGeneration = generation;
         }
         try {
+            if (!(processEngine.getProcessEngineConfiguration()
+                    instanceof ProcessEngineConfigurationImpl configuration)) {
+                throw new IllegalStateException("The JMS consumers need a ProcessEngineConfigurationImpl to store long"
+                        + " texts, the engine has a "
+                        + processEngine
+                                .getProcessEngineConfiguration()
+                                .getClass()
+                                .getName());
+            }
             JmsBrokers jmsBrokers = getBrokers();
             for (JmsSubscription subscription : subscriptions) {
                 JmsProcessConsumer consumer = JmsProcessConsumer.create(
                         subscription,
                         jmsBrokers.get(subscription.broker()),
                         processEngine.getRuntimeService(),
-                        Duration.ofMillis(shutdownTimeoutMillis));
+                        Duration.ofMillis(shutdownTimeoutMillis),
+                        stringVariableLimit,
+                        configuration);
                 synchronized (lifecycleLock) {
                     if (closing || generation != myGeneration) {
                         throw new IllegalStateException(
