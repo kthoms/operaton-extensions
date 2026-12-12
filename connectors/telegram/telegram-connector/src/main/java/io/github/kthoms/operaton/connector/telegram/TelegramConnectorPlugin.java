@@ -211,8 +211,14 @@ public class TelegramConnectorPlugin extends AbstractProcessEnginePlugin impleme
                         botRegistry.stringVariableLimit());
                 if (config.getInboundMode() == InboundMode.POLLING) {
                     UpdatePoller poller = new UpdatePoller(bot, client, dispatcher);
-                    register(myGeneration, () -> pollers.put(bot, poller));
-                    poller.start();
+                    // start inside the registration: a stopInbound() between the two would find a poller without a
+                    // thread, stop nothing, and the thread started afterwards would run for ever. Starting only creates
+                    // the thread, so the poller's monitor is taken briefly under the lock; stopping takes the locks
+                    // one after the other, never nested, so the order cannot deadlock
+                    register(myGeneration, () -> {
+                        pollers.put(bot, poller);
+                        poller.start();
+                    });
                 } else {
                     TelegramWebhookHandler handler =
                             new TelegramWebhookHandler(bot, config.getWebhookSecretToken(), dispatcher);
