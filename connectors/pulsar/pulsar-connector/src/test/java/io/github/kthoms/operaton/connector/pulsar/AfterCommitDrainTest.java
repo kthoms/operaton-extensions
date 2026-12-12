@@ -47,6 +47,7 @@ class AfterCommitDrainTest {
     void closeWaitsForTheQueuedMessagesAndThenTheClosedPluginRefusesUse() {
         String topic = PulsarBroker.topic("drain");
 
+        var sender = PLUGIN.getSender();
         // one command, 40 messages: the commit only queues them
         engine.getProcessEngineConfiguration().getCommandExecutorTxRequired().execute(commandContext -> {
             for (int i = 0; i < 40; i++) {
@@ -64,6 +65,17 @@ class AfterCommitDrainTest {
         await().atMost(Duration.ofSeconds(30))
                 .until(() -> BROKER.read(topic, Duration.ofSeconds(1)).size() == 40);
         assertThat(FAILED).isEmpty();
+        // a handle handed out before close() refuses later messages in the command, before it commits
+        assertThatThrownBy(() -> engine.getProcessEngineConfiguration()
+                        .getCommandExecutorTxRequired()
+                        .execute(commandContext -> {
+                            sender.sendAfterCommit(OutboundMessage.builder(topic)
+                                    .value("late".getBytes(StandardCharsets.UTF_8))
+                                    .build());
+                            return null;
+                        }))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("closed");
         assertThatThrownBy(PLUGIN::getSender)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("closed");

@@ -236,6 +236,10 @@ public final class PulsarMessageSender implements AutoCloseable {
         if (commandContext == null) {
             throw noCommand(message, null);
         }
+        if (dispatcher.isClosed()) {
+            throw new IllegalStateException(
+                    "Cannot send to topic '%s' after commit: the Pulsar sender is closed".formatted(message.topic()));
+        }
         // The engine fires COMMITTED before it closes the command's database connection: a blocking send in here would
         // hold that connection (and the job thread) for as long as the broker takes. Only hand the send over, and for
         // all messages of the command from one listener.
@@ -286,6 +290,11 @@ public final class PulsarMessageSender implements AutoCloseable {
                 sendNow(message);
             } catch (PulsarDeliveryException e) {
                 report(e);
+            } catch (RuntimeException e) {
+                report(new PulsarDeliveryException(
+                        "Sending a message to topic '%s' failed unexpectedly: %s"
+                                .formatted(message.topic(), e.getMessage()),
+                        e));
             }
         }
 
@@ -302,10 +311,13 @@ public final class PulsarMessageSender implements AutoCloseable {
         private void report(PulsarDeliveryException failure) {
             try {
                 failureHandler.onFailure(message, failure);
-            } catch (RuntimeException handlerFailure) {
+            } catch (RuntimeException | Error handlerFailure) {
                 // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
                 handlerFailure.addSuppressed(failure);
                 LOG.error("The Pulsar failure handler failed for the {}", description(), handlerFailure);
+                if (handlerFailure instanceof VirtualMachineError fatal) {
+                    throw fatal;
+                }
             }
         }
     }
@@ -398,8 +410,15 @@ public final class PulsarMessageSender implements AutoCloseable {
      */
     @Override
     public void close() {
-        // first: the queued sends still need the producers and the client
-        dispatcher.close();
+        try {
+            // first: the queued sends still need the producers and the client
+            dispatcher.close();
+        } finally {
+            closeProducersAndClient();
+        }
+    }
+
+    private void closeProducersAndClient() {
         closed = true;
         producers.values().forEach(producer -> {
             try {

@@ -66,10 +66,12 @@ class AfterCommitNonBlockingTest {
                         .count())
                 .isEqualTo(3);
 
-        PLUGIN.close();
+        // close() returns within its bounds although the running send is stuck: it interrupts it
+        assertTimeoutPreemptively(Duration.ofSeconds(15), PLUGIN::close);
         STUCK.close();
 
         assertThat(FAILED)
+                .anySatisfy(f -> assertThat(f).contains("stuck-one"))
                 .anySatisfy(f -> assertThat(f).contains("stuck-two", "engine shut down"))
                 .anySatisfy(f -> assertThat(f).contains("stuck-three", "engine shut down"));
         assertThat(FAILED).noneSatisfy(f -> assertThat(f).contains("secret"));
