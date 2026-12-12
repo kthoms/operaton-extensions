@@ -31,6 +31,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -106,6 +107,9 @@ public final class PubSubProcessConsumer implements AutoCloseable {
      * @param subscription the subscription
      * @param connection the Google Cloud connection the subscription pulls through
      * @param runtimeService the engine's runtime service
+     * @param stringVariableLimit the longest mapped text stored as a string variable, 1 to 4000; a longer one is stored
+     *     as a JSON object value (needs Spin JSON in the engine)
+     * @param engineConfiguration the configuration of that engine, which says whether it can store a JSON object value
      * @param shutdownTimeout how long {@link #close()} waits for the handlers
      * @return the consumer
      */
@@ -113,13 +117,18 @@ public final class PubSubProcessConsumer implements AutoCloseable {
             InboundSubscription subscription,
             GcpConnection connection,
             RuntimeService runtimeService,
+            int stringVariableLimit,
+            ProcessEngineConfigurationImpl engineConfiguration,
             Duration shutdownTimeout) {
         Objects.requireNonNull(subscription, "subscription");
         Objects.requireNonNull(connection, "connection");
         Objects.requireNonNull(runtimeService, "runtimeService");
         Objects.requireNonNull(shutdownTimeout, "shutdownTimeout");
         return new PubSubProcessConsumer(
-                subscription, connection, new MessageHandler(subscription, runtimeService), shutdownTimeout);
+                subscription,
+                connection,
+                new MessageHandler(subscription, runtimeService, stringVariableLimit, engineConfiguration),
+                shutdownTimeout);
     }
 
     public InboundSubscription subscription() {

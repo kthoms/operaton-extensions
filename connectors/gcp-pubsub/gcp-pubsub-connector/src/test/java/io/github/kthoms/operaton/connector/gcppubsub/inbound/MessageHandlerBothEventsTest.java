@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.operaton.bpm.engine.MismatchingMessageCorrelationException;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.test.Deployment;
@@ -54,7 +55,9 @@ class MessageHandlerBothEventsTest {
         RuntimeService runtime = engine.getRuntimeService();
         ProcessInstance waiting = runtime.startProcessInstanceByKey("both-waiting", "k1");
 
-        new MessageHandler(CORRELATE, runtime).handle(message("{\"key\":\"k1\"}"));
+        new MessageHandler(CORRELATE, runtime, 2000, (ProcessEngineConfigurationImpl)
+                        engine.getProcessEngine().getProcessEngineConfiguration())
+                .handle(message("{\"key\":\"k1\"}"));
 
         assertThat(runtime.createProcessInstanceQuery()
                         .processInstanceId(waiting.getId())
@@ -66,7 +69,8 @@ class MessageHandlerBothEventsTest {
     @Test
     void aMessageWithoutAWaitingInstanceFailsAndDoesNotStartAProcessThroughTheStartEvent() {
         RuntimeService runtime = engine.getRuntimeService();
-        MessageHandler handler = new MessageHandler(CORRELATE, runtime);
+        MessageHandler handler = new MessageHandler(CORRELATE, runtime, 2000, (ProcessEngineConfigurationImpl)
+                engine.getProcessEngine().getProcessEngineConfiguration());
 
         assertThatThrownBy(() -> handler.handle(message("{\"key\":\"unknown\"}")))
                 .isInstanceOf(MismatchingMessageCorrelationException.class);
@@ -92,7 +96,9 @@ class MessageHandlerBothEventsTest {
                     throw new UnsupportedOperationException("not part of this test: " + method.getName());
                 });
 
-        assertThatThrownBy(() -> new MessageHandler(CORRELATE, foreignRuntime).verifyEngine())
+        assertThatThrownBy(() -> new MessageHandler(CORRELATE, foreignRuntime, 2000, (ProcessEngineConfigurationImpl)
+                                engine.getProcessEngine().getProcessEngineConfiguration())
+                        .verifyEngine())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("can be restricted to waiting executions");
     }

@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.gcppubsub.delegate;
 
 import io.github.kthoms.operaton.connector.gcppubsub.GcpConnectionRegistry;
+import io.github.kthoms.operaton.connector.gcppubsub.internal.LongText;
 import io.github.kthoms.operaton.connector.gcppubsub.outbound.PubSubPublishAction;
 import io.github.kthoms.operaton.connector.gcppubsub.outbound.SendOutcome;
 import java.util.ArrayList;
@@ -13,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * Publishes a message to a Pub/Sub topic ({@code pubsub-publish}); use as {@code
@@ -39,6 +42,14 @@ public class PubSubPublishDelegate implements JavaDelegate {
 
     private static final String RESULT_PREFIX = "resultPrefix";
     private static final String DEFAULT_PREFIX = "pubsub";
+
+    /**
+     * The longest result text of a publish: the message id the server assigns
+     * (https://cloud.google.com/pubsub/docs/reference/rest/v1/PublishResponse). The documentation states no maximum, so
+     * 64 characters is an assumption, not a documented bound. Only {@code IMMEDIATE} publishes return it.
+     */
+    private static final int LONGEST_RESULT = 64;
+
     private static final List<String> PARAMETERS = parameters();
 
     private final GcpConnectionRegistry registry;
@@ -66,12 +77,25 @@ public class PubSubPublishDelegate implements JavaDelegate {
                 parameters.put(name, execution.getVariableLocal(name));
             }
         }
-        SendOutcome outcome = PubSubPublishAction.execute(
-                registry != null ? registry : GcpConnectionRegistry.current(), parameters, execution, false);
+        GcpConnectionRegistry connections = registry != null ? registry : GcpConnectionRegistry.current();
+        int limit = connections.stringVariableLimit();
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        if (limit < LONGEST_RESULT && "IMMEDIATE".equalsIgnoreCase(String.valueOf(parameters.get("deliveryMode")))) {
+            // a message that was published cannot be recalled: a failure to store its id would make every retry publish
+            // it again
+            LongText.requireStorable(
+                    configuration,
+                    DEFAULT_PREFIX,
+                    "the result holds a message id of up to " + LONGEST_RESULT
+                            + " characters and the string-variable-limit is only " + limit,
+                    LONGEST_RESULT);
+        }
+        SendOutcome outcome = PubSubPublishAction.execute(connections, parameters, execution, false);
         if (outcome.result() != null) {
             Object custom = execution.getVariableLocal(RESULT_PREFIX);
             String prefix = custom == null || custom.toString().isBlank() ? DEFAULT_PREFIX : custom.toString();
-            execution.setVariable(prefix + "MessageId", outcome.result().messageId());
+            execution.setVariable(
+                    prefix + "MessageId", LongText.value(outcome.result().messageId(), limit, configuration));
         }
     }
 }
