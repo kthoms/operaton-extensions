@@ -37,7 +37,10 @@ import org.slf4j.LoggerFactory;
  *
  * <p>The notification data is collected inside the engine command and handed over after the
  * transaction committed, so an incident whose transaction rolls back is never announced. Collecting
- * must never affect the transaction: a failure is logged with context and counted.
+ * must never affect the transaction: a failure is logged with context and counted. The hand-over only
+ * queues the incident for the notifier's own threads (the engine fires {@code COMMITTED} before it
+ * releases the database connection, so no network call may run there) and cannot throw, so it never
+ * makes the engine skip the remaining {@code COMMITTED} listeners.
  *
  * <p>Thread-safe: holds no mutable state.
  */
@@ -100,7 +103,7 @@ final class IncidentNotifyingHandler implements IncidentHandler {
             // without it (Operaton 2.2 throws, 2.0 and 2.1 would fail on the null) is logged and counted below
             Context.getCommandContext()
                     .getTransactionContext()
-                    .addTransactionListener(TransactionState.COMMITTED, ctx -> sink.accept(info));
+                    .addTransactionListener(TransactionState.COMMITTED, ctx -> handOver(info));
         } catch (RuntimeException e) {
             statistics.collectionFailed();
             // deliberately not rethrown: a notification problem must not roll back the engine command
@@ -109,6 +112,27 @@ final class IncidentNotifyingHandler implements IncidentHandler {
                     incident.getId(),
                     incident.getIncidentType(),
                     incident.getProcessInstanceId(),
+                    e);
+        }
+    }
+
+    /**
+     * Runs in the {@code COMMITTED} listener, before the engine releases the command's database connection, so the sink
+     * only queues the incident for the notifier's own threads and never does I/O. A failure to queue is logged with
+     * context and counted as dropped; it is deliberately not rethrown: an exception from a {@code COMMITTED} listener
+     * does not undo the commit, it only makes the engine skip the remaining {@code COMMITTED} listeners of the
+     * command (other plugins' after-commit work) and reach the caller of a command that already succeeded.
+     */
+    private void handOver(IncidentInfo info) {
+        try {
+            sink.accept(info);
+        } catch (RuntimeException e) {
+            statistics.dropped(1);
+            LOG.error(
+                    "Incident {} (type {}, process instance {}) could not be handed to the notifier; no notification will be sent",
+                    info.id(),
+                    info.type(),
+                    info.processInstanceId(),
                     e);
         }
     }

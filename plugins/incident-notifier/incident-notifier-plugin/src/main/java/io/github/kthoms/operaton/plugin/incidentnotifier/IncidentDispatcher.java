@@ -44,13 +44,14 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Thread-safe. {@link #submit(IncidentInfo)} never blocks on I/O and never throws: when an
  * incident cannot be accepted it is counted as dropped. Delivery failures are logged with context and
- * counted per channel, they never reach the caller.
+ * counted per channel, they never reach the caller. {@link #close()} delivers what is buffered for ten
+ * seconds and reports (ERROR with the incident ids, counted as dropped) every digest it had to abandon.
  */
 final class IncidentDispatcher implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(IncidentDispatcher.class);
     private static final int SENDER_QUEUE_CAPACITY = 1000;
-    private static final long SHUTDOWN_WAIT_SECONDS = 10;
+    private static final long SHUTDOWN_WAIT_MILLIS = 10_000;
 
     private static final class WindowState {
         final Deque<IncidentInfo> buffer = new ArrayDeque<>();
@@ -64,6 +65,7 @@ final class IncidentDispatcher implements AutoCloseable {
     private final long throttleNanos;
     private final int maxBuffered;
     private final NotificationStatistics statistics;
+    private final long shutdownWaitMillis;
     private final ScheduledThreadPoolExecutor scheduler;
     private final ThreadPoolExecutor senders;
     private final Map<String, WindowState> windows = new ConcurrentHashMap<>();
@@ -75,6 +77,17 @@ final class IncidentDispatcher implements AutoCloseable {
             int maxBuffered,
             int senderThreads,
             NotificationStatistics statistics) {
+        this(channels, throttleMillis, maxBuffered, senderThreads, statistics, SHUTDOWN_WAIT_MILLIS);
+    }
+
+    IncidentDispatcher(
+            List<NotificationChannel> channels,
+            long throttleMillis,
+            int maxBuffered,
+            int senderThreads,
+            NotificationStatistics statistics,
+            long shutdownWaitMillis) {
+        this.shutdownWaitMillis = shutdownWaitMillis;
         this.channels = List.copyOf(channels);
         this.throttleNanos = TimeUnit.MILLISECONDS.toNanos(throttleMillis);
         this.maxBuffered = maxBuffered;
@@ -174,13 +187,27 @@ final class IncidentDispatcher implements AutoCloseable {
 
     private void dispatch(IncidentDigest digest) {
         try {
-            senders.execute(() -> deliver(digest));
+            senders.execute(new Delivery(digest));
         } catch (RejectedExecutionException e) {
             statistics.dropped(digest.total());
             LOG.warn(
                     "Dropped {} incident(s) of process definition {}: the sender queue is full or the notifier is closed",
                     digest.total(),
                     digest.processDefinitionKey());
+        }
+    }
+
+    /** One queued delivery, a named task so that shutdown can report the digests it abandons. */
+    private final class Delivery implements Runnable {
+        private final IncidentDigest digest;
+
+        Delivery(IncidentDigest digest) {
+            this.digest = digest;
+        }
+
+        @Override
+        public void run() {
+            deliver(digest);
         }
     }
 
@@ -223,13 +250,31 @@ final class IncidentDispatcher implements AutoCloseable {
         });
         senders.shutdown();
         try {
-            if (!senders.awaitTermination(SHUTDOWN_WAIT_SECONDS, TimeUnit.SECONDS)) {
-                int pending = senders.shutdownNow().size();
-                LOG.warn("Incident notifier stopped with {} undelivered digest(s)", pending);
+            if (!senders.awaitTermination(shutdownWaitMillis, TimeUnit.MILLISECONDS)) {
+                abandon(senders.shutdownNow(), "did not finish within " + shutdownWaitMillis + " ms");
             }
         } catch (InterruptedException e) {
-            senders.shutdownNow();
+            abandon(senders.shutdownNow(), "was interrupted while closing");
             Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Reports every digest that shutdown could not deliver: ERROR with the incident ids, and counted as dropped. */
+    private void abandon(List<Runnable> abandoned, String why) {
+        LOG.error(
+                "Incident notifier {}: {} queued digest(s) were NOT delivered, running deliveries were interrupted",
+                why,
+                abandoned.size());
+        for (Runnable runnable : abandoned) {
+            if (runnable instanceof Delivery delivery) {
+                IncidentDigest digest = delivery.digest;
+                statistics.dropped(digest.total());
+                LOG.error(
+                        "{} incident(s) of process definition {} were NOT notified: the notifier shut down first (incidents: {})",
+                        digest.total(),
+                        digest.processDefinitionKey(),
+                        digest.incidents().stream().map(IncidentInfo::id).collect(Collectors.joining(",")));
+            }
         }
     }
 }
