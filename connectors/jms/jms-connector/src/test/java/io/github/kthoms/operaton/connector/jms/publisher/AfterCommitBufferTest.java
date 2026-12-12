@@ -49,8 +49,13 @@ class AfterCommitBufferTest {
 
     private static JmsConnectorPlugin plugin() {
         JmsConnectorPlugin plugin = EngineSupport.plugin();
-        plugin.setDeliveryFailureHandler(
-                (message, failure) -> FAILED.add(message.destination() + " | " + failure.getMessage()));
+        plugin.setDeliveryFailureHandler((message, failure) -> {
+            FAILED.add(message.destination() + " | " + failure.getMessage());
+            if (message.destination().startsWith("settle-1")) {
+                // an Error from the handler must not skip the report of the messages after it
+                throw new AssertionError("an Error from the handler");
+            }
+        });
         return plugin;
     }
 
@@ -112,6 +117,53 @@ class AfterCommitBufferTest {
                 assertThat(event.getFormattedMessage()).contains("NOT sent").contains(queue);
             });
             assertThat(ArtemisBroker.read(queue, Duration.ofSeconds(2))).isEmpty();
+            assertThat(AfterCommitBuffer.pending()).isZero();
+        } finally {
+            logger.detachAppender(appender);
+            FAILED.clear();
+        }
+    }
+
+    @Test
+    void aFailureHandlerErrorDoesNotSkipTheLaterUndeliveredMessagesOfAnAbandonedCommit() {
+        var executor = engine.getProcessEngineConfiguration().getCommandExecutorTxRequired();
+        var publisher = PLUGIN.getBrokers().get("main").publisher();
+        Logger logger = (Logger) LoggerFactory.getLogger(AfterCommitBuffer.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            Throwable thrown = catchThrowable(() -> executor.execute(commandContext -> {
+                commandContext
+                        .getTransactionContext()
+                        .addTransactionListener(org.operaton.bpm.engine.impl.cfg.TransactionState.COMMITTED, ctx -> {
+                            throw new IllegalStateException("an earlier COMMITTED listener fails");
+                        });
+                for (String name : List.of("settle-1", "settle-2", "settle-3")) {
+                    publisher.sendAfterCommit(
+                            OutboundMessage.builder(name).text("x").build());
+                }
+                return null;
+            }));
+
+            assertThat(thrown).hasStackTraceContaining("an earlier COMMITTED listener fails");
+            assertThat(FAILED).hasSize(3);
+            assertThat(FAILED.get(0)).startsWith("settle-1");
+            assertThat(FAILED.get(1)).startsWith("settle-2");
+            assertThat(FAILED.get(2)).startsWith("settle-3");
+            assertThat(appender.list)
+                    .filteredOn(e -> e.getLevel() == Level.ERROR
+                            && e.getFormattedMessage().contains("NOT sent"))
+                    .singleElement()
+                    .satisfies(e -> assertThat(e.getFormattedMessage())
+                            .contains("3 message(s)")
+                            .contains("settle-1")
+                            .contains("settle-2")
+                            .contains("settle-3"));
+            assertThat(appender.list)
+                    .filteredOn(e -> e.getLevel() == Level.ERROR
+                            && e.getFormattedMessage().contains("failure handler failed"))
+                    .hasSize(1);
             assertThat(AfterCommitBuffer.pending()).isZero();
         } finally {
             logger.detachAppender(appender);
