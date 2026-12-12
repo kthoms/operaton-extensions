@@ -197,4 +197,41 @@ class StringVariableLimitEngineTest {
             return rs.getInt(1);
         }
     }
+
+    @Test
+    void aQueryIsNeverRefusedAndAnUpdateWithoutAGeneratedKeyVariableRunsWithoutSpinAtALowLimit() {
+        TestDatabase database = database();
+        JdbcConnectorPlugin plugin = plugin(database, 100);
+        ProcessEngine engine = build("jdbc-limit-read-nospin", plugin, false);
+        try {
+            // below the floor of the generated key and without Spin: the query runs, a short text is stored
+            ProcessInstance instance =
+                    engine.getRuntimeService().startProcessInstanceByKey("limit-query", Map.of("length", 100));
+            TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "text");
+            assertThat(stored).isInstanceOf(StringValue.class);
+            // only storing a result above the limit fails, loudly and without being refused
+            assertThatThrownBy(() ->
+                            engine.getRuntimeService().startProcessInstanceByKey("limit-query", Map.of("length", 101)))
+                    .hasStackTraceContaining("Cannot store a text of 101 characters")
+                    .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
+        } finally {
+            engine.close();
+            plugin.close();
+        }
+    }
+
+    @Test
+    void theRefusalNamesTheRemedy() throws SQLException {
+        TestDatabase database = database();
+        JdbcConnectorPlugin plugin = plugin(database, 100);
+        ProcessEngine engine = build("jdbc-limit-remedy", plugin, false);
+        try {
+            assertThatThrownBy(() -> engine.getRuntimeService()
+                            .startProcessInstanceByKey("limit-update", Map.of("newId", "N-remedy")))
+                    .hasStackTraceContaining("raise the string-variable-limit to at least 255 (at most 4000)");
+        } finally {
+            engine.close();
+            plugin.close();
+        }
+    }
 }

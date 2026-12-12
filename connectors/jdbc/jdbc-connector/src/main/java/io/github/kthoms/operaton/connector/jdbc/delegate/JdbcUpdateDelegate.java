@@ -74,7 +74,8 @@ public class JdbcUpdateDelegate extends AbstractJdbcDelegate {
                     configuration,
                     "jdbc-update",
                     "the generated key may be a text of up to " + LONGEST_GENERATED_KEY
-                            + " characters and the string-variable-limit is only " + limit);
+                            + " characters and the string-variable-limit is only " + limit,
+                    LONGEST_GENERATED_KEY);
         }
         JdbcOperations.UpdateResult result = operations.update(update);
         if (updateCountVariable != null) {
