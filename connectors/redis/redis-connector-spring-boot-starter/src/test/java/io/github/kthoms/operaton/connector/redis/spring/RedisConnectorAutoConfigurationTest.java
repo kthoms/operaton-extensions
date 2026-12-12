@@ -148,4 +148,26 @@ class RedisConnectorAutoConfigurationTest {
                     .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining(bad[1]));
         }
     }
+
+    @Test
+    void stringVariableLimitIsBoundWithDefault2000AndOutOfRangeValuesStopTheApplication() {
+        String[] connection = {"operaton.extensions.connector.redis.connections.main.host=localhost"};
+        runner.withPropertyValues(connection)
+                .run(context -> assertThat(
+                                context.getBean(RedisConnectorPlugin.class).getStringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(connection)
+                .withPropertyValues("operaton.extensions.connector.redis.string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(RedisConnectorPlugin.class).getStringVariableLimit())
+                        .isEqualTo(4000));
+        for (String value : new String[] {"0", "-1", "4001"}) {
+            runner.withPropertyValues(connection)
+                    .withPropertyValues("operaton.extensions.connector.redis.string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
 }
