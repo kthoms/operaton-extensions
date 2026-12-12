@@ -9,6 +9,7 @@ import io.github.kthoms.operaton.connector.awssqssns.AwsSqsSnsConnectorPlugin;
 import io.github.kthoms.operaton.connector.awssqssns.delegate.SnsPublishDelegate;
 import io.github.kthoms.operaton.connector.awssqssns.delegate.SqsSendDelegate;
 import io.github.kthoms.operaton.connector.awssqssns.inbound.InboundSubscription;
+import io.github.kthoms.operaton.connector.awssqssns.outbound.AfterCommitDispatcher;
 import java.time.Duration;
 import java.util.List;
 import org.operaton.bpm.engine.ProcessEngine;
@@ -34,10 +35,14 @@ public class AwsSqsSnsConnectorAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
     AwsConnectionRegistry awsConnectionRegistry(AwsSqsSnsConnectorProperties properties) {
+        AwsSqsSnsConnectorProperties.AfterCommit afterCommit =
+                properties.getDelivery().getAfterCommit();
         return new AwsConnectionRegistry(
                 properties.getConnections(),
                 properties.getDefaultConnection(),
-                properties.getDelivery().getFailureMode().handler());
+                properties.getDelivery().getFailureMode().handler(),
+                new AfterCommitDispatcher(
+                        afterCommit.getThreads(), afterCommit.getQueueCapacity(), afterCommit.getShutdownTimeout()));
     }
 
     /** The registry is owned (and closed) by its own bean; the plugin only closes what it started. */
