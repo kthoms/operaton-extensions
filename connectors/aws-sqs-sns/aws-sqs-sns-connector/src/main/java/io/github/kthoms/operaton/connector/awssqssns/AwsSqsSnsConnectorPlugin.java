@@ -70,7 +70,6 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
     private long shutdownTimeoutMillis = SqsProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
     private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
-    private boolean stringVariableLimitSet;
     private boolean registerDelegateBeans = true;
 
     // Locking: the registry is read on every publish (job threads, inbound handler threads), so reading it takes no
@@ -176,17 +175,25 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
      * as a JSON object value instead (it reads back as the same {@code String}; needs Spin JSON in the engine). Default
      * 2000, the width of the engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold
      * 4000. Applies to the registry the plugin builds itself; a registry passed to the constructor carries its own limit,
-     * and a different value here stops the engine at startup.
+     * and setting a limit on a plugin that has one is refused.
      *
-     * @throws AwsSqsSnsException for a value outside 1 to 4000
+     * @throws AwsSqsSnsException for a value outside 1 to 4000, or when the registry exists already (the plugin was given one, or
+     *     the engine started): it carries the limit
      */
     public void setStringVariableLimit(int stringVariableLimit) {
-        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
-        this.stringVariableLimitSet = true;
+        int checked = LongText.checkLimit(stringVariableLimit);
+        if (registry != null) {
+            throw new AwsSqsSnsException(
+                    "The string-variable-limit must be set before the plugin creates its registry (before the engine starts); the registry in use has the limit "
+                            + registry.stringVariableLimit());
+        }
+        this.stringVariableLimit = checked;
     }
 
+    /** The limit in force: the one of the registry when it exists, else the configured one. */
     public int getStringVariableLimit() {
-        return stringVariableLimit;
+        AwsConnectionRegistry current = registry;
+        return current != null ? current.stringVariableLimit() : stringVariableLimit;
     }
 
     /**
@@ -234,12 +241,7 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
 
     @Override
     public void preInit(ProcessEngineConfigurationImpl configuration) {
-        AwsConnectionRegistry current = getRegistry();
-        if (stringVariableLimitSet && stringVariableLimit != current.stringVariableLimit()) {
-            throw new AwsSqsSnsException("The plugin's string-variable-limit " + stringVariableLimit
-                    + " differs from the limit " + current.stringVariableLimit()
-                    + " of the registry it was given: set the limit on the registry");
-        }
+        getRegistry();
         if (registerDelegateBeans) {
             Map<Object, Object> existing = configuration.getBeans();
             if (existing != null && existing.getClass().getSimpleName().equals("SpringBeanFactoryProxyMap")) {
@@ -306,6 +308,7 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
             }
             AwsConnectionRegistry connectionRegistry = getRegistry();
             int connectionLimit = connectionRegistry.stringVariableLimit();
+            warnWithoutJsonSerializer(engineConfiguration, connectionLimit);
             for (InboundSubscription subscription : subscriptions) {
                 SqsProcessConsumer consumer = SqsProcessConsumer.create(
                         subscription,
@@ -335,6 +338,23 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
             synchronized (lifecycleLock) {
                 starting = false;
             }
+        }
+    }
+
+    /**
+     * Logs once, when the consumers start, that texts over the {@code string-variable-limit} cannot be stored by an
+     * engine without a JSON serializer (Spin JSON), so the operator knows before the first long message arrives.
+     */
+    private void warnWithoutJsonSerializer(ProcessEngineConfigurationImpl configuration, int limit) {
+        if (!subscriptions.isEmpty() && !LongText.hasJsonSerializer(configuration)) {
+            LOG.warn(
+                    "The AWS SQS/SNS plugin has {} subscription(s) but the engine has no JSON serializer (Spin JSON):"
+                            + " a message whose mapped text is longer than the string-variable-limit ({}) cannot be stored"
+                            + " and is poison, sent to the dead-letter queue (on-poison dead-letter) or deleted (on-poison delete). Add operaton-engine-plugin-spin and"
+                            + " operaton-spin-dataformat-json-jackson, or, on a database other than Oracle, set"
+                            + " string-variable-limit to 4000",
+                    subscriptions.size(),
+                    limit);
         }
     }
 

@@ -8,6 +8,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.github.kthoms.operaton.connector.awssqssns.AwsConnection;
 import io.github.kthoms.operaton.connector.awssqssns.AwsSqsSnsException;
+import io.github.kthoms.operaton.connector.awssqssns.internal.LongText;
 import io.github.kthoms.operaton.connector.awssqssns.internal.Values;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.MessageAttribute;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.OutboundMessage;
@@ -103,6 +104,25 @@ public final class SqsProcessConsumer implements AutoCloseable {
         this.connection = connection;
         this.handler = handler;
         this.shutdownTimeout = shutdownTimeout;
+    }
+
+    /**
+     * Creates the consumer with the default {@code string-variable-limit} (2000) and no engine configuration: a mapped
+     * text over the limit is poison, because without the configuration the consumer cannot tell that the engine can
+     * store a JSON object value. Use the overload with the limit and the configuration for that.
+     */
+    public static SqsProcessConsumer create(
+            InboundSubscription subscription,
+            AwsConnection connection,
+            RuntimeService runtimeService,
+            Duration shutdownTimeout) {
+        return create(
+                subscription,
+                connection,
+                runtimeService,
+                LongText.DEFAULT_STRING_VARIABLE_LIMIT,
+                null,
+                shutdownTimeout);
     }
 
     /**

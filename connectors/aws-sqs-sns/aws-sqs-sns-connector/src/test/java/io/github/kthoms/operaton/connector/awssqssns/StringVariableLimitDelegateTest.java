@@ -76,7 +76,9 @@ class StringVariableLimitDelegateTest {
             assertThatThrownBy(() -> engine.getRuntimeService()
                             .startProcessInstanceByKey(
                                     "sqs-limit-send",
-                                    Variables.putValue("queue", url).putValue("payload", "hi")))
+                                    Variables.putValue("queue", url)
+                                            .putValue("payload", "hi")
+                                            .putValue("mode", "IMMEDIATE")))
                     .hasStackTraceContaining("Refused the AWS SQS/SNS operation 'sqs' before the call")
                     .hasStackTraceContaining("the string-variable-limit is only 10")
                     .hasStackTraceContaining("raise the string-variable-limit to at least 64 (at most 4000)");
@@ -97,10 +99,16 @@ class StringVariableLimitDelegateTest {
         try {
             ProcessInstance instance = engine.getRuntimeService()
                     .startProcessInstanceByKey(
-                            "sqs-limit-send", Variables.putValue("queue", url).putValue("payload", "hi"));
+                            "sqs-limit-send",
+                            Variables.putValue("queue", url)
+                                    .putValue("payload", "hi")
+                                    .putValue("mode", "IMMEDIATE"));
 
             TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "sqsMessageId");
             assertThat(stored).isInstanceOf(ObjectValue.class);
+            assertThat(((String) stored.getValue()).length())
+                    .as("a UUID, below the bound of 64")
+                    .isEqualTo(36);
             assertThat(LocalStackSupport.drain(url, 1).get(0).messageId()).isEqualTo(stored.getValue());
         } finally {
             plugin.close();
@@ -116,7 +124,10 @@ class StringVariableLimitDelegateTest {
         try {
             ProcessInstance instance = engine.getRuntimeService()
                     .startProcessInstanceByKey(
-                            "sqs-limit-send", Variables.putValue("queue", url).putValue("payload", "hi"));
+                            "sqs-limit-send",
+                            Variables.putValue("queue", url)
+                                    .putValue("payload", "hi")
+                                    .putValue("mode", "IMMEDIATE"));
 
             TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "sqsMessageId");
             assertThat(stored).isInstanceOf(StringValue.class);
@@ -141,21 +152,76 @@ class StringVariableLimitDelegateTest {
     }
 
     @Test
-    void aPluginLimitThatDiffersFromTheLimitOfTheRegistryItWasGivenStopsTheEngine() {
+    void theLimitCannotBeSetOnAPluginThatHasARegistry() {
         AwsConnectionRegistry registry = new AwsConnectionRegistry(
                 Map.of("aws", LocalStackSupport.connectionConfig()),
                 null,
                 DeliveryFailureHandler.logging(),
                 new AfterCommitDispatcher(),
                 3000);
-        AwsSqsSnsConnectorPlugin plugin = new AwsSqsSnsConnectorPlugin(registry);
-        plugin.setStringVariableLimit(2500);
         try {
-            assertThatThrownBy(() -> build("sqs-limit-mismatch", plugin, true))
+            AwsSqsSnsConnectorPlugin given = new AwsSqsSnsConnectorPlugin(registry);
+            assertThat(given.getStringVariableLimit())
+                    .as("the limit of the registry")
+                    .isEqualTo(3000);
+            assertThatThrownBy(() -> given.setStringVariableLimit(2500))
                     .isInstanceOf(AwsSqsSnsException.class)
-                    .hasMessageContaining("string-variable-limit 2500 differs from the limit 3000 of the registry");
+                    .hasMessageContaining("must be set before the plugin creates its registry")
+                    .hasMessageContaining("limit 3000");
         } finally {
             registry.close();
+        }
+        AwsSqsSnsConnectorPlugin started = EngineSupport.plugin();
+        started.getRegistry();
+        try {
+            assertThatThrownBy(() -> started.setStringVariableLimit(2500))
+                    .isInstanceOf(AwsSqsSnsException.class)
+                    .hasMessageContaining("must be set before the plugin creates its registry");
+            assertThat(started.getStringVariableLimit()).isEqualTo(2000);
+        } finally {
+            started.close();
+        }
+    }
+
+    @Test
+    void theDeliveryModeIsParsedLikeTheActionDoesSoAPaddedImmediateIsRefusedToo() {
+        String url = LocalStackSupport.createQueue("limit-padded");
+        AwsSqsSnsConnectorPlugin plugin = plugin(10);
+        ProcessEngine engine = build("sqs-limit-padded", plugin, false);
+        try {
+            assertThatThrownBy(() -> engine.getRuntimeService()
+                            .startProcessInstanceByKey(
+                                    "sqs-limit-send",
+                                    Variables.putValue("queue", url)
+                                            .putValue("payload", "hi")
+                                            .putValue("mode", " immediate ")))
+                    .hasStackTraceContaining("Refused the AWS SQS/SNS operation 'sqs' before the call");
+            assertThat(LocalStackSupport.peek(url, java.time.Duration.ofSeconds(2)))
+                    .as("nothing was sent")
+                    .isEmpty();
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void anAfterCommitSendIsNotRefusedBecauseItReturnsNoId() {
+        String url = LocalStackSupport.createQueue("limit-aftercommit");
+        AwsSqsSnsConnectorPlugin plugin = plugin(10);
+        ProcessEngine engine = build("sqs-limit-aftercommit", plugin, false);
+        try {
+            engine.getRuntimeService()
+                    .startProcessInstanceByKey(
+                            "sqs-limit-send",
+                            Variables.putValue("queue", url)
+                                    .putValue("payload", "hi")
+                                    .putValue("mode", "AFTER_COMMIT"));
+
+            assertThat(LocalStackSupport.drain(url, 1)).hasSize(1);
+        } finally {
+            plugin.close();
+            engine.close();
         }
     }
 }

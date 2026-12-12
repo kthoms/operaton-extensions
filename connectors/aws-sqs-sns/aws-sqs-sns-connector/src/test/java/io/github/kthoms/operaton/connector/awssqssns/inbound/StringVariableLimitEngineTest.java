@@ -190,7 +190,8 @@ class StringVariableLimitEngineTest {
                     (ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration());
 
             assertThatThrownBy(() -> handler.handle(message("y".repeat(2001))))
-                    .isInstanceOf(AwsSqsSnsException.class)
+                    .isInstanceOf(MappingException.class)
+                    .hasMessageContaining("variable 'body' cannot be stored")
                     .hasMessageContaining("Cannot store a text of 2001 characters")
                     .hasMessageContaining("operaton-spin-dataformat-json-jackson");
             assertThat(engine.getRuntimeService()
@@ -212,5 +213,138 @@ class StringVariableLimitEngineTest {
             plugin.close();
             engine.close();
         }
+    }
+
+    @Test
+    void aHandlerOfTheOldSignatureHasNoEngineConfigurationSoALongTextIsPoisonEvenWithSpin() {
+        AwsSqsSnsConnectorPlugin plugin = EngineSupport.plugin();
+        ProcessEngine engine = build("sqs-limit-oldsignature", plugin, true);
+        try {
+            MessageHandler handler = new MessageHandler(
+                    InboundSubscription.builder("limit")
+                            .queue("q")
+                            .startProcess("wait-task")
+                            .variable("body", "body")
+                            .build(),
+                    engine.getRuntimeService());
+
+            assertThatThrownBy(() -> handler.handle(message("y".repeat(2001))))
+                    .isInstanceOf(MappingException.class)
+                    .hasMessageContaining("variable 'body' cannot be stored")
+                    .hasMessageContaining("a text of 2001 characters")
+                    .hasMessageContaining("no process engine configuration is active");
+            assertThat(engine.getRuntimeService()
+                            .createProcessInstanceQuery()
+                            .processDefinitionKey("wait-task")
+                            .count())
+                    .as("no process was started with a half-mapped message")
+                    .isZero();
+
+            // at the default limit a text up to it needs no serializer
+            handler.handle(message("z".repeat(2000)));
+            ProcessInstance instance = engine.getRuntimeService()
+                    .createProcessInstanceQuery()
+                    .processDefinitionKey("wait-task")
+                    .singleResult();
+            TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "body");
+            assertThat(stored).isInstanceOf(StringValue.class);
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void withoutAJsonSerializerALongMessageIsPoisonAtOnceWithTheReasonAndAShortOneRuns() {
+        String url = LocalStackSupport.createQueue("limit-poison");
+        String dlq = LocalStackSupport.createQueue("limit-poison-dlq");
+        AwsSqsSnsConnectorPlugin plugin = EngineSupport.plugin();
+        plugin.setSubscriptions(List.of(InboundSubscription.builder("limit")
+                .queue(url)
+                .startProcess("wait-task")
+                .variable("body", "body")
+                .waitTime(Duration.ofSeconds(1))
+                .retryBackoff(Duration.ofSeconds(1))
+                .deadLetterQueue(LocalStackSupport.queueName(dlq))
+                .build()));
+        plugin.setAutoStartConsumers(true);
+        ProcessEngine engine = build("sqs-limit-poison", plugin, false);
+        try {
+            LocalStackSupport.sqs().sendMessage(b -> b.queueUrl(url).messageBody("b".repeat(2001)));
+            LocalStackSupport.sqs().sendMessage(b -> b.queueUrl(url).messageBody("b".repeat(2000)));
+
+            var dead = LocalStackSupport.drain(dlq, 1);
+            assertThat(dead).hasSize(1);
+            assertThat(dead.get(0)
+                            .messageAttributes()
+                            .get(SqsProcessConsumer.DLQ_REASON)
+                            .stringValue())
+                    .contains("variable 'body' cannot be stored")
+                    .contains("a text of 2001 characters")
+                    .contains("operaton-spin-dataformat-json-jackson");
+            await().atMost(Duration.ofSeconds(60))
+                    .untilAsserted(() -> assertThat(engine.getRuntimeService()
+                                    .createProcessInstanceQuery()
+                                    .processDefinitionKey("wait-task")
+                                    .count())
+                            .isEqualTo(1));
+            ProcessInstance instance = engine.getRuntimeService()
+                    .createProcessInstanceQuery()
+                    .processDefinitionKey("wait-task")
+                    .singleResult();
+            TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "body");
+            assertThat(stored).isInstanceOf(StringValue.class);
+            assertThat(stored.getValue()).isEqualTo("b".repeat(2000));
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    private List<String> startWarnings(boolean spin) {
+        String url = LocalStackSupport.createQueue("limit-warn");
+        AwsSqsSnsConnectorPlugin plugin = EngineSupport.plugin();
+        plugin.setSubscriptions(List.of(InboundSubscription.builder("limit")
+                .queue(url)
+                .startProcess("wait-task")
+                .variable("body", "body")
+                .waitTime(Duration.ofSeconds(1))
+                .build()));
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(AwsSqsSnsConnectorPlugin.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        plugin.setAutoStartConsumers(true);
+        ProcessEngine engine = build("sqs-limit-warn-" + spin, plugin, spin);
+        try {
+            return appender.list.stream()
+                    .filter(event -> event.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                    .toList();
+        } finally {
+            logger.detachAppender(appender);
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void anEngineWithoutAJsonSerializerWarnsOnceAtStartWhenSubscriptionsExist() {
+        assertThat(startWarnings(false))
+                .filteredOn(message -> message.contains("no JSON serializer"))
+                .hasSize(1)
+                .allSatisfy(message -> assertThat(message)
+                        .contains("1 subscription(s)")
+                        .contains("string-variable-limit (2000)")
+                        .contains(
+                                "poison, sent to the dead-letter queue (on-poison dead-letter) or deleted (on-poison delete)")
+                        .contains("set string-variable-limit to 4000"));
+    }
+
+    @Test
+    void anEngineWithAJsonSerializerDoesNotWarn() {
+        assertThat(startWarnings(true)).noneMatch(message -> message.contains("no JSON serializer"));
     }
 }
