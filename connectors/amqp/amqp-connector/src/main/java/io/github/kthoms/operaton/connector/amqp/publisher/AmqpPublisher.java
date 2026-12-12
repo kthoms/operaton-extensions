@@ -163,7 +163,7 @@ public final class AmqpPublisher implements AutoCloseable {
         private void report(AmqpDeliveryException failure) {
             try {
                 failureHandler.onFailure(message, failure);
-            } catch (RuntimeException handlerFailure) {
+            } catch (RuntimeException | Error handlerFailure) {
                 // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
                 handlerFailure.addSuppressed(failure);
                 LOG.error(
@@ -171,6 +171,10 @@ public final class AmqpPublisher implements AutoCloseable {
                         message.exchange(),
                         message.routingKey(),
                         handlerFailure);
+                if (handlerFailure instanceof VirtualMachineError vme) {
+                    // reported above; never swallowed: close() rethrows it once every abandoned message was reported
+                    throw vme;
+                }
             }
         }
     }
@@ -324,14 +328,17 @@ public final class AmqpPublisher implements AutoCloseable {
      */
     @Override
     public void close() {
-        if (ownsDispatcher) {
-            dispatcher.close();
-        }
-        closed = true;
-        PublishChannel channel;
-        while ((channel = idle.pollFirst()) != null) {
-            idleCount.decrementAndGet();
-            channel.discard();
+        try {
+            if (ownsDispatcher) {
+                dispatcher.close();
+            }
+        } finally {
+            closed = true;
+            PublishChannel channel;
+            while ((channel = idle.pollFirst()) != null) {
+                idleCount.decrementAndGet();
+                channel.discard();
+            }
         }
     }
 
