@@ -202,9 +202,16 @@ public final class RedisConnection implements AutoCloseable {
      */
     @Override
     public void close() {
-        if (ownsDispatcher) {
-            dispatcher.close();
+        try {
+            if (ownsDispatcher) {
+                dispatcher.close();
+            }
+        } finally {
+            closeConnectionAndClient();
         }
+    }
+
+    private void closeConnectionAndClient() {
         StatefulRedisConnection<String, String> toClose;
         RedisClient clientToClose;
         synchronized (this) {
