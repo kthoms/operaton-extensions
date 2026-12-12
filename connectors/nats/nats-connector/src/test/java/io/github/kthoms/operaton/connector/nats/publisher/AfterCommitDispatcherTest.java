@@ -276,6 +276,65 @@ class AfterCommitDispatcherTest {
     }
 
     @Test
+    void theFatalErrorOfTheFirstAbandonSurvivesAnInterruptOfTheSecondWait() throws Exception {
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch never = new CountDownLatch(1);
+        List<String> reported = new CopyOnWriteArrayList<>();
+        java.util.concurrent.atomic.AtomicReference<Throwable> thrown =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        java.util.concurrent.atomic.AtomicReference<Thread> closer =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        AfterCommitDispatcher dispatcher = new AfterCommitDispatcher(1, 10, Duration.ofMillis(200));
+        submit(dispatcher, () -> {
+            running.countDown();
+            await(never);
+        });
+        running.await();
+        for (String id : List.of("one", "two", "three")) {
+            dispatcher.submit(new AfterCommitDispatcher.Task() {
+                @Override
+                public void run() {
+                    throw new AssertionError("must not run");
+                }
+
+                @Override
+                public String description() {
+                    return id;
+                }
+
+                @Override
+                public void onAbandoned(RuntimeException reason) {
+                    reported.add(id);
+                    if (id.equals("one")) {
+                        throw new InternalError("fatal of the first abandon");
+                    }
+                    if (id.equals("three")) {
+                        // runs on the closing thread: its next wait (the second one) is interrupted at once
+                        closer.get().interrupt();
+                    }
+                }
+            });
+        }
+        Thread thread = new Thread(
+                () -> {
+                    try {
+                        dispatcher.close();
+                    } catch (Throwable t) {
+                        thrown.set(t);
+                    }
+                },
+                "test-closer");
+        closer.set(thread);
+        // the first wait times out after 200 ms because the running send never ends
+        thread.start();
+        thread.join(30_000);
+
+        assertThat(thrown.get()).isInstanceOf(InternalError.class).hasMessage("fatal of the first abandon");
+        assertThat(reported).containsExactly("one", "two", "three");
+        assertThat(dispatcher.isClosed()).isTrue();
+    }
+
+    @Test
     void theSettingsAreValidated() {
         assertThatThrownBy(() -> new AfterCommitDispatcher(0, 1, Duration.ofSeconds(1)))
                 .isInstanceOf(IllegalArgumentException.class)
