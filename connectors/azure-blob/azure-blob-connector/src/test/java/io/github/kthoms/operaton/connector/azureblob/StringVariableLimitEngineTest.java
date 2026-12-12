@@ -203,4 +203,47 @@ class StringVariableLimitEngineTest {
             plugin.close();
         }
     }
+
+    @Test
+    void aWriteRunsWithoutSpinAtTheDefaultLimitBecauseTheResultIsShort() {
+        String container = AzuriteSupport.newContainer();
+        String key = "doc-" + UUID.randomUUID();
+        putObjectTo(container, key);
+        AzureBlobConnectorPlugin plugin = plugin(container, null);
+        ProcessEngine engine = build("azure-blob-limit-default-nospin", plugin, false);
+        try {
+            ProcessInstance instance = engine.getRuntimeService()
+                    .startProcessInstanceByKey("azure-blob-limit-delete", Map.of("objectKey", key));
+
+            TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "azureBlobKey");
+            assertThat(stored).isInstanceOf(StringValue.class);
+            assertThat(stored.getValue()).isEqualTo(key);
+        } finally {
+            engine.close();
+            plugin.close();
+        }
+    }
+
+    @Test
+    void aReadIsNeverRefusedEvenBelowTheFloorOfAWrite() {
+        String container = AzuriteSupport.newContainer();
+        keysForJsonLength(1100).forEach(key -> putObjectTo(container, key));
+        AzureBlobConnectorPlugin plugin = plugin(container, 1000);
+        ProcessEngine engine = build("azure-blob-limit-read-nospin", plugin, false);
+        try {
+            // a write is refused at this limit (see above); the read runs and only storing its long result fails
+            assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("azure-blob-limit-list"))
+                    .hasStackTraceContaining("Cannot store a text of 1100 characters")
+                    .satisfies(e -> assertThat(stackText(e)).doesNotContain("Refused the Azure Blob operation"));
+        } finally {
+            engine.close();
+            plugin.close();
+        }
+    }
+
+    private static String stackText(Throwable e) {
+        java.io.StringWriter text = new java.io.StringWriter();
+        e.printStackTrace(new java.io.PrintWriter(text));
+        return text.toString();
+    }
 }
