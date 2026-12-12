@@ -55,7 +55,9 @@ public final class PulsarMessageSender implements AutoCloseable {
     private final Duration defaultTimeout;
     private final DeliveryFailureHandler failureHandler;
     private final ConcurrentMap<String, Producer<byte[]>> producers = new ConcurrentHashMap<>();
-    private final Object creation = new Object();
+    // One lock per topic: creating a producer is a network call, and it must not hold up sends to other topics.
+    private final ConcurrentMap<String, Object> creationLocks = new ConcurrentHashMap<>();
+    private volatile boolean closed;
 
     /**
      * Creates the sender with its own client.
@@ -227,7 +229,10 @@ public final class PulsarMessageSender implements AutoCloseable {
         if (existing != null) {
             return existing;
         }
-        synchronized (creation) {
+        if (closed) {
+            throw new PulsarClientException.AlreadyClosedException("The Pulsar sender is closed");
+        }
+        synchronized (creationLocks.computeIfAbsent(topic, t -> new Object())) {
             existing = producers.get(topic);
             if (existing == null) {
                 existing = client.newProducer(Schema.BYTES)
@@ -235,6 +240,12 @@ public final class PulsarMessageSender implements AutoCloseable {
                         .topic(topic)
                         .create();
                 producers.put(topic, existing);
+                if (closed) {
+                    // close() ran while this producer was being created and may have missed it
+                    producers.remove(topic, existing);
+                    existing.close();
+                    throw new PulsarClientException.AlreadyClosedException("The Pulsar sender is closed");
+                }
             }
             return existing;
         }
@@ -243,16 +254,15 @@ public final class PulsarMessageSender implements AutoCloseable {
     /** Closes the producers and, if the sender created it, the client. */
     @Override
     public void close() {
-        synchronized (creation) {
-            producers.values().forEach(producer -> {
-                try {
-                    producer.close();
-                } catch (PulsarClientException e) {
-                    LOG.warn("Closing a Pulsar producer failed", e);
-                }
-            });
-            producers.clear();
-        }
+        closed = true;
+        producers.values().forEach(producer -> {
+            try {
+                producer.close();
+            } catch (PulsarClientException e) {
+                LOG.warn("Closing a Pulsar producer failed", e);
+            }
+        });
+        producers.clear();
         if (ownsClient) {
             closeQuietly(client);
         }

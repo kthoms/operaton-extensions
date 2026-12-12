@@ -111,6 +111,8 @@ A subscription consumes topics and per message either starts a process (`start-p
 
 A trailing `?` makes a source optional; a missing required value makes the message poison. Business key, correlation keys (message correlation: the target must have equal variables) and variables are mapped this way. Without `variables`, the whole payload is set as `payload`.
 
+**`correlate-message` reaches waiting instances only.** The correlation never starts a process: when no instance waits for the message name (and the business key and correlation keys) the engine call fails and the message is handled like any engine failure (negatively acknowledged and redelivered after `retry-backoff`), even if a message start event with the same name is deployed. The engine's own correlation would otherwise fall back to that start event and start a new instance. This uses the engine's `MessageCorrelationBuilderImpl#executionsOnly()` (not public API; present in Operaton 2.0, 2.1 and 2.2, each covered by the build). A consumer whose engine cannot provide it refuses to start (`IllegalStateException`) instead of failing every message. A test deploys a message start event and a catch event with the same message name and asserts that a message without a waiting instance starts nothing and that a message with one continues it.
+
 Subscription types (`subscription-type`): `shared` (default; spread over the consumers, no ordering), `key-shared` (same key to the same consumer), `failover` (one active consumer per partition, the others stand by), `exclusive` (one consumer; `concurrency` must be 1). A new subscription starts at the `earliest` message (`initial-position`, or `latest`).
 
 Failure handling:
@@ -164,6 +166,8 @@ Spring Boot properties `operaton.extensions.connector.pulsar.*` (the plugin's se
 | `subscriptions[n].properties.<name>` | | Pulsar consumer configuration by field name (for example `receiverQueueSize`); the extension sets the topics, subscription name, type, initial position, redelivery delay and consumer name itself |
 
 Plain engine plugin properties: `serviceUrl`, `authToken`, `clientProperties`, `producerProperties`, `sendTimeoutMillis`, `deliveryFailureMode`, `deliveryFailureHandler`, `subscriptions` (list of `InboundSubscription`), `shutdownTimeoutMillis`, `autoStartConsumers`, `registerDelegateBean`.
+
+**Locking.** The plugin never holds a lock while consumers start or stop. `getSender()` is lock-free once the sender exists, so sends from a job thread or from an inbound handler keep working while consumers connect (which can take a while against an unreachable server) and while `close()` waits for the messages in progress. `startConsumers` called twice (or while a start is still running) fails with `IllegalStateException`; a `stopConsumers()` or `close()` during a start ends it early and the remaining consumers are not started, but the stop still waits until the subscribe of the consumer being started finishes or times out (the client's `operationTimeoutMs`, 30 s by default): start and stop of one consumer share a monitor. After `close()` the plugin refuses further use (`getSender()` throws "closed").
 
 ## Compatibility
 
