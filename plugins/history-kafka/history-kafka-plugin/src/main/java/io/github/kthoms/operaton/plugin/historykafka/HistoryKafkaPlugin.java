@@ -62,6 +62,7 @@ public class HistoryKafkaPlugin extends AbstractProcessEnginePlugin implements A
     private long sendTimeoutMillis = defaults.sendTimeout().toMillis();
     private boolean keepDatabaseHandler = true;
     private boolean includeVariableValues = defaults.includeVariableValues();
+    private int afterCommitQueueCapacity = defaults.afterCommitQueueCapacity();
     private Producer<String, String> suppliedProducer;
 
     private volatile KafkaHistoryEventHandler handler;
@@ -169,6 +170,16 @@ public class HistoryKafkaPlugin extends AbstractProcessEnginePlugin implements A
     }
 
     /**
+     * How many committed transactions may wait for the plugin's sender thread (default 1000). The engine thread never
+     * waits for Kafka: it queues the events of its transaction and returns. When the queue is full (a broker outage
+     * that outlasts the capacity), the events of the next transaction are rejected and reported with the
+     * {@link FailurePolicy}.
+     */
+    public void setAfterCommitQueueCapacity(int afterCommitQueueCapacity) {
+        this.afterCommitQueueCapacity = afterCommitQueueCapacity;
+    }
+
+    /**
      * Use this producer instead of creating one. The caller owns it: the plugin never closes it.
      * Serializers must be {@code String}.
      */
@@ -205,7 +216,8 @@ public class HistoryKafkaPlugin extends AbstractProcessEnginePlugin implements A
                 failurePolicy,
                 sendMode,
                 Duration.ofMillis(sendTimeoutMillis),
-                includeVariableValues);
+                includeVariableValues,
+                afterCommitQueueCapacity);
     }
 
     @Override
@@ -279,15 +291,21 @@ public class HistoryKafkaPlugin extends AbstractProcessEnginePlugin implements A
     }
 
     /**
-     * Flushes and closes the producer the plugin created. Idempotent; called automatically when
-     * the engine closes. A producer supplied with {@link #setProducer(Producer)} is left open.
+     * Lets the sender thread finish the queued events (at most {@code sendTimeoutMillis}; events still unsent after
+     * that are logged at ERROR and counted as failed), then flushes and closes the producer the plugin created.
+     * Idempotent; called automatically when the engine closes. A producer supplied with
+     * {@link #setProducer(Producer)} is left open.
      */
     @Override
     public void close() {
-        Producer<String, String> producer = ownedProducer;
-        if (producer != null && closed.compareAndSet(false, true)) {
-            LOG.info("history-kafka: closing the Kafka producer");
-            producer.close(Duration.ofMillis(sendTimeoutMillis));
+        KafkaHistoryEventHandler current = handler;
+        if (current != null && closed.compareAndSet(false, true)) {
+            LOG.info("history-kafka: sending the queued history events and closing");
+            current.close();
+            Producer<String, String> producer = ownedProducer;
+            if (producer != null) {
+                producer.close(Duration.ofMillis(sendTimeoutMillis));
+            }
         }
     }
 

@@ -45,6 +45,7 @@ class BpmPlatformPropertiesTest {
         properties.put("failurePolicyName", "log-and-count");
         properties.put("sendModeName", "SYNC");
         properties.put("sendTimeoutMillis", "1500");
+        properties.put("afterCommitQueueCapacity", "250");
         properties.put("keepDatabaseHandler", "false");
         properties.put("includeVariableValues", "true");
         HistoryKafkaPlugin plugin = new HistoryKafkaPlugin();
@@ -62,6 +63,7 @@ class BpmPlatformPropertiesTest {
         assertThat(options.failurePolicy()).isEqualTo(FailurePolicy.LOG_AND_COUNT);
         assertThat(options.sendMode()).isEqualTo(SendMode.SYNC);
         assertThat(options.sendTimeout()).hasMillis(1500);
+        assertThat(options.afterCommitQueueCapacity()).isEqualTo(250);
         assertThat(options.includeVariableValues()).isTrue();
     }
 

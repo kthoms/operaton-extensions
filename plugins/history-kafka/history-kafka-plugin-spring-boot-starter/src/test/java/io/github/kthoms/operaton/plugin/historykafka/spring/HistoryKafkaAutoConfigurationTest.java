@@ -23,7 +23,8 @@ class HistoryKafkaAutoConfigurationTest {
                         "operaton.extensions.plugin.history-kafka.event-types=process-instance,activity-instance",
                         "operaton.extensions.plugin.history-kafka.topic-mapping.process-instance=pi-topic",
                         "operaton.extensions.plugin.history-kafka.format=cloudevents",
-                        "operaton.extensions.plugin.history-kafka.send-timeout=3s")
+                        "operaton.extensions.plugin.history-kafka.send-timeout=3s",
+                        "operaton.extensions.plugin.history-kafka.after-commit-queue-capacity=77")
                 .run(context -> {
                     assertThat(context).hasSingleBean(HistoryKafkaPlugin.class);
                     var options = context.getBean(HistoryKafkaPlugin.class).validate();
@@ -32,6 +33,7 @@ class HistoryKafkaAutoConfigurationTest {
                     assertThat(options.topicFor("activity-instance", "end"))
                             .isEqualTo("operaton.history.activity-instance");
                     assertThat(options.sendTimeout().toSeconds()).isEqualTo(3);
+                    assertThat(options.afterCommitQueueCapacity()).isEqualTo(77);
                     assertThat(options.format().name()).isEqualTo("CLOUDEVENTS");
                 });
     }

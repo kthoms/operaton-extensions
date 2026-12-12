@@ -38,6 +38,7 @@ public class HistoryKafkaAutoConfiguration {
         plugin.setFailurePolicy(properties.getFailurePolicy());
         plugin.setSendMode(properties.getSendMode());
         plugin.setSendTimeoutMillis(properties.getSendTimeout().toMillis());
+        plugin.setAfterCommitQueueCapacity(properties.getAfterCommitQueueCapacity());
         plugin.setKeepDatabaseHandler(properties.isKeepDatabaseHandler());
         plugin.setIncludeVariableValues(properties.isIncludeVariableValues());
         plugin.validate();
