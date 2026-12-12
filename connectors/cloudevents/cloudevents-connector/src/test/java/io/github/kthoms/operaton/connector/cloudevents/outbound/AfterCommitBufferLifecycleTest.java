@@ -29,6 +29,9 @@ import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
 @Deployment(resources = "bpmn/emit.bpmn")
 class AfterCommitBufferLifecycleTest {
 
+    private static final java.util.concurrent.atomic.AtomicInteger REJECTED_FILL =
+            new java.util.concurrent.atomic.AtomicInteger();
+
     private static final List<String> HANDLED = new CopyOnWriteArrayList<>();
 
     /** Accepts connections and never answers: a send to it occupies its sender thread until the request times out. */
@@ -48,12 +51,16 @@ class AfterCommitBufferLifecycleTest {
         plugin.setTargets(List.of(CloudEventTarget.builder("stuck")
                 .url("http://localhost:" + STUCK.getLocalPort() + "/events")
                 .defaultSource("/operaton/orders")
-                .requestTimeout(Duration.ofSeconds(2))
+                .requestTimeout(Duration.ofSeconds(50))
                 .maxAttempts(1)
                 .build()));
         plugin.setAfterCommitThreads(1);
         plugin.setAfterCommitQueueCapacity(1);
         plugin.setDeliveryFailureHandler((description, failure) -> {
+            if (!description.contains("multi-")) {
+                REJECTED_FILL.incrementAndGet();
+                return;
+            }
             HANDLED.add(description);
             if (description.contains("multi-1")) {
                 throw new AssertionError("an Error from the handler");
@@ -87,9 +94,9 @@ class AfterCommitBufferLifecycleTest {
         RuntimeService runtime = engine.getProcessEngine().getRuntimeService();
         boolean saturated = false;
         for (int i = 0; i < 5 && !saturated; i++) {
-            HANDLED.clear();
+            long before = REJECTED_FILL.get();
             runtime.startProcessInstanceByKey("emit-delegate", Map.of("type", "com.acme.fill", "id", "fill-" + i));
-            saturated = !HANDLED.isEmpty();
+            saturated = REJECTED_FILL.get() > before;
         }
         assertThat(saturated)
                 .as("the sender thread and the queue place are taken")
