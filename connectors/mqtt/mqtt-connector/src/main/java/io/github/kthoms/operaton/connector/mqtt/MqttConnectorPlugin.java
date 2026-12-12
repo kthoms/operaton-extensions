@@ -23,6 +23,7 @@ import io.github.kthoms.operaton.connector.mqtt.consumer.MqttProcessConsumer;
 import io.github.kthoms.operaton.connector.mqtt.consumer.MqttSubscription;
 import io.github.kthoms.operaton.connector.mqtt.internal.ConnectorWiring;
 import io.github.kthoms.operaton.connector.mqtt.internal.LongText;
+import io.github.kthoms.operaton.connector.mqtt.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.mqtt.publisher.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.mqtt.publisher.DeliveryFailureMode;
 import java.time.Duration;
@@ -77,6 +78,9 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
     private long shutdownTimeoutMillis = MqttProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBean = true;
+    private int afterCommitThreads = AfterCommitDispatcher.DEFAULT_THREADS;
+    private int afterCommitQueueCapacity = AfterCommitDispatcher.DEFAULT_QUEUE_CAPACITY;
+    private Duration afterCommitShutdownTimeout = AfterCommitDispatcher.DEFAULT_SHUTDOWN_TIMEOUT;
     private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
 
     // Locking: the brokers and the delegate are read on every publish (job threads, inbound handler threads), so
@@ -122,6 +126,36 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
         synchronized (brokersLock) {
             requireNotInitialised("deliveryFailureHandler");
             this.deliveryFailureHandler = deliveryFailureHandler;
+        }
+    }
+
+    /**
+     * Threads that send {@code AFTER_COMMIT} messages (1-256, default 1, which keeps the commit order); the committing
+     * engine thread only hands over.
+     */
+    public void setAfterCommitThreads(int afterCommitThreads) {
+        synchronized (brokersLock) {
+            requireNotInitialised("afterCommitThreads");
+            this.afterCommitThreads = afterCommitThreads;
+        }
+    }
+
+    /** How many {@code AFTER_COMMIT} messages may wait for a sender thread (1-1,000,000, default 1000). */
+    public void setAfterCommitQueueCapacity(int afterCommitQueueCapacity) {
+        synchronized (brokersLock) {
+            requireNotInitialised("afterCommitQueueCapacity");
+            this.afterCommitQueueCapacity = afterCommitQueueCapacity;
+        }
+    }
+
+    /**
+     * How long {@link #close()} waits for queued and running {@code AFTER_COMMIT} sends, milliseconds (default 10000,
+     * at most 5 minutes); messages still unsent after that are reported to the failure handler.
+     */
+    public void setAfterCommitShutdownTimeoutMillis(long afterCommitShutdownTimeoutMillis) {
+        synchronized (brokersLock) {
+            requireNotInitialised("afterCommitShutdownTimeoutMillis");
+            this.afterCommitShutdownTimeout = Duration.ofMillis(afterCommitShutdownTimeoutMillis);
         }
     }
 
@@ -196,7 +230,12 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
         if (brokers == null) {
             DeliveryFailureHandler handler =
                     deliveryFailureHandler != null ? deliveryFailureHandler : deliveryFailureMode.handler();
-            brokers = new MqttBrokers(brokerConfigs, defaultBroker, handler);
+            brokers = new MqttBrokers(
+                    brokerConfigs,
+                    defaultBroker,
+                    handler,
+                    new AfterCommitDispatcher(
+                            afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout));
         }
         return brokers;
     }
@@ -358,7 +397,8 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
     }
 
     /**
-     * Stops the consumers and closes the connections. Afterwards the {@code mqtt-publish} connector fails with "No MQTT
+     * Stops the consumers, drains the after-commit sender threads (bounded by the after-commit shutdown timeout; a
+     * message still unsent after that is reported to the failure handler) and closes the connections. Afterwards the {@code mqtt-publish} connector fails with "No MQTT
      * broker configured" and a delegate that was handed out fails with a "closed" error: nothing reconnects silently.
      * The plugin can be configured and initialised again after {@code close()}.
      */

@@ -15,6 +15,7 @@
  */
 package io.github.kthoms.operaton.connector.mqtt.broker;
 
+import io.github.kthoms.operaton.connector.mqtt.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.mqtt.publisher.DeliveryFailureHandler;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -31,14 +32,48 @@ public final class MqttBrokers implements AutoCloseable {
 
     private final Map<String, MqttBroker> brokers;
     private final String defaultName;
+    private final AfterCommitDispatcher dispatcher;
 
     /**
+     * Brokers with a default {@link AfterCommitDispatcher}.
+     *
      * @param configs the broker settings by logical name
      * @param defaultName the broker used when none is named; may be {@code null} when there is exactly one broker
      * @param failureHandler handles failed publishes after commit
      * @throws IllegalArgumentException when there is no broker, the default is unknown or ambiguous
      */
     public MqttBrokers(Map<String, BrokerConfig> configs, String defaultName, DeliveryFailureHandler failureHandler) {
+        this(configs, defaultName, failureHandler, new AfterCommitDispatcher());
+    }
+
+    /**
+     * @param configs the broker settings by logical name
+     * @param defaultName the broker used when none is named; may be {@code null} when there is exactly one broker
+     * @param failureHandler handles failed publishes after commit
+     * @param dispatcher the sender threads of after-commit publishes, shared by all brokers; owned by this object from
+     *     now on and closed with it (also when the arguments are rejected)
+     * @throws IllegalArgumentException when there is no broker, the default is unknown or ambiguous
+     */
+    public MqttBrokers(
+            Map<String, BrokerConfig> configs,
+            String defaultName,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher) {
+        this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
+        try {
+            this.brokers = build(configs, defaultName, failureHandler, dispatcher);
+        } catch (RuntimeException e) {
+            dispatcher.close();
+            throw e;
+        }
+        this.defaultName = defaultName(this.brokers, defaultName);
+    }
+
+    private static Map<String, MqttBroker> build(
+            Map<String, BrokerConfig> configs,
+            String defaultName,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher) {
         Objects.requireNonNull(configs, "configs");
         if (configs.isEmpty()) {
             throw new IllegalArgumentException("MQTT connector: at least one broker must be configured");
@@ -49,20 +84,20 @@ public final class MqttBrokers implements AutoCloseable {
                 throw new IllegalArgumentException(
                         "MQTT connector: broker key '%s' differs from its name '%s'".formatted(name, config.name()));
             }
-            created.put(name, new MqttBroker(config, failureHandler));
+            created.put(name, new MqttBroker(config, failureHandler, dispatcher));
         });
-        if (defaultName != null && !defaultName.isBlank()) {
-            if (!created.containsKey(defaultName)) {
-                throw new IllegalArgumentException("MQTT connector: default broker '%s' is not configured; brokers: %s"
-                        .formatted(defaultName, created.keySet()));
-            }
-            this.defaultName = defaultName;
-        } else if (created.size() == 1) {
-            this.defaultName = created.keySet().iterator().next();
-        } else {
-            this.defaultName = null;
+        if (defaultName != null && !defaultName.isBlank() && !created.containsKey(defaultName)) {
+            throw new IllegalArgumentException("MQTT connector: default broker '%s' is not configured; brokers: %s"
+                    .formatted(defaultName, created.keySet()));
         }
-        this.brokers = Map.copyOf(created);
+        return Map.copyOf(created);
+    }
+
+    private static String defaultName(Map<String, MqttBroker> brokers, String defaultName) {
+        if (defaultName != null && !defaultName.isBlank()) {
+            return defaultName;
+        }
+        return brokers.size() == 1 ? brokers.keySet().iterator().next() : null;
     }
 
     /**
@@ -95,9 +130,18 @@ public final class MqttBrokers implements AutoCloseable {
         return brokers.values();
     }
 
-    /** Closes every broker's publisher connection. */
+    /** The sender threads of after-commit publishes, shared by all brokers. */
+    public AfterCommitDispatcher dispatcher() {
+        return dispatcher;
+    }
+
+    /**
+     * Stops the after-commit sender threads first (waiting for pending sends, bounded; abandoned messages are
+     * reported), then closes every broker's publisher connection. Idempotent.
+     */
     @Override
     public void close() {
+        dispatcher.close();
         brokers.values().forEach(MqttBroker::close);
     }
 }

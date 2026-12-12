@@ -24,6 +24,7 @@ import io.github.kthoms.operaton.connector.mqtt.consumer.MqttSubscription;
 import io.github.kthoms.operaton.connector.mqtt.consumer.PoisonHandling;
 import io.github.kthoms.operaton.connector.mqtt.consumer.RetainedHandling;
 import io.github.kthoms.operaton.connector.mqtt.consumer.ValueFormat;
+import io.github.kthoms.operaton.connector.mqtt.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.mqtt.publisher.DeliveryFailureMode;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -314,8 +315,44 @@ public class MqttConnectorProperties {
 
     /** Outbound side. */
     public static class Publisher {
-        /** What to do when an after-commit publish fails: LOG or THROW. */
+        /**
+         * LOG or THROW. For an after-commit message that cannot be queued (queue full or sender closed) THROW also
+         * throws to the caller of the committed command; a publish that fails on a sender thread is logged in both.
+         */
         private DeliveryFailureMode failureMode = DeliveryFailureMode.LOG;
+
+        /** Threads that send AFTER_COMMIT messages (1-256); the committing engine thread only hands over. */
+        private int threads = AfterCommitDispatcher.DEFAULT_THREADS;
+
+        /** How many AFTER_COMMIT messages may wait for a sender thread (1-1000000). */
+        private int queueCapacity = AfterCommitDispatcher.DEFAULT_QUEUE_CAPACITY;
+
+        /** How long closing waits for queued and running AFTER_COMMIT sends (at most 5 minutes). */
+        private Duration shutdownTimeout = AfterCommitDispatcher.DEFAULT_SHUTDOWN_TIMEOUT;
+
+        public int getThreads() {
+            return threads;
+        }
+
+        public void setThreads(int threads) {
+            this.threads = threads;
+        }
+
+        public int getQueueCapacity() {
+            return queueCapacity;
+        }
+
+        public void setQueueCapacity(int queueCapacity) {
+            this.queueCapacity = queueCapacity;
+        }
+
+        public Duration getShutdownTimeout() {
+            return shutdownTimeout;
+        }
+
+        public void setShutdownTimeout(Duration shutdownTimeout) {
+            this.shutdownTimeout = shutdownTimeout;
+        }
 
         public DeliveryFailureMode getFailureMode() {
             return failureMode;

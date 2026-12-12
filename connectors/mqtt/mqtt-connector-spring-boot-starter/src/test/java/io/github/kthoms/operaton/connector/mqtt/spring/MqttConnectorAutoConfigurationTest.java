@@ -16,6 +16,7 @@
 package io.github.kthoms.operaton.connector.mqtt.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kthoms.operaton.connector.mqtt.MqttConnectorPlugin;
 import io.github.kthoms.operaton.connector.mqtt.MqttVersion;
@@ -27,6 +28,7 @@ import io.github.kthoms.operaton.connector.mqtt.consumer.InboundAction;
 import io.github.kthoms.operaton.connector.mqtt.consumer.MqttSubscription;
 import io.github.kthoms.operaton.connector.mqtt.consumer.PoisonHandling;
 import io.github.kthoms.operaton.connector.mqtt.consumer.RetainedHandling;
+import io.github.kthoms.operaton.connector.mqtt.publisher.AfterCommitDispatcher;
 import java.time.Duration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -103,6 +105,71 @@ class MqttConnectorAutoConfigurationTest {
                             .hasFailed()
                             .getFailure()
                             .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
+
+    private static final String PUBLISHER = P + "publisher.";
+    private static final String ONE_BROKER = P + "brokers.main.host=broker.example.com";
+
+    private static AfterCommitDispatcher.Task blocking(java.util.concurrent.CountDownLatch release) {
+        return new AfterCommitDispatcher.Task() {
+            @Override
+            public void run() {
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+
+            @Override
+            public String description() {
+                return "blocking test task";
+            }
+
+            @Override
+            public void onAbandoned(RuntimeException reason) {}
+        };
+    }
+
+    @Test
+    void theSenderThreadsAreConfiguredBoundedAndClosedWithTheContext() {
+        java.util.concurrent.atomic.AtomicReference<AfterCommitDispatcher> closed =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        runner.withPropertyValues(
+                        ONE_BROKER,
+                        PUBLISHER + "threads=2",
+                        PUBLISHER + "queue-capacity=7",
+                        PUBLISHER + "shutdown-timeout=2s")
+                .run(context -> {
+                    AfterCommitDispatcher dispatcher =
+                            context.getBean(MqttBrokers.class).dispatcher();
+                    closed.set(dispatcher);
+                    // 2 threads and 7 places: the tenth task is rejected
+                    java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+                    for (int i = 0; i < 9; i++) {
+                        dispatcher.submit(blocking(release));
+                    }
+                    assertThatThrownBy(() -> dispatcher.submit(blocking(release)))
+                            .isInstanceOf(java.util.concurrent.RejectedExecutionException.class);
+                    release.countDown();
+                });
+        // the context is closed: the sender threads no longer accept messages
+        assertThatThrownBy(() -> closed.get().submit(blocking(new java.util.concurrent.CountDownLatch(0))))
+                .isInstanceOf(java.util.concurrent.RejectedExecutionException.class);
+    }
+
+    @Test
+    void invalidSenderSettingsPreventStartup() {
+        for (String invalid : new String[] {
+            "threads=0", "threads=257", "queue-capacity=0", "shutdown-timeout=0s", "shutdown-timeout=10m"
+        }) {
+            runner.withPropertyValues(ONE_BROKER, PUBLISHER + invalid)
+                    .run(context -> assertThat(context)
+                            .as(invalid)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("after-commit"));
         }
     }
 

@@ -18,7 +18,7 @@ package io.github.kthoms.operaton.connector.mqtt.publisher;
 import io.github.kthoms.operaton.connector.mqtt.broker.MqttBroker;
 import io.github.kthoms.operaton.connector.mqtt.broker.MqttSession;
 import java.util.Objects;
-import org.operaton.bpm.engine.impl.cfg.TransactionState;
+import java.util.concurrent.RejectedExecutionException;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 import org.slf4j.Logger;
@@ -31,8 +31,11 @@ import org.slf4j.LoggerFactory;
  *
  * <p><b>Delivery semantics.</b> {@link #publishAfterCommit(OutboundMessage)} registers the publish as a transaction
  * listener on {@code COMMITTED}: nothing is published when the transaction rolls back, and a message is only
- * published for a state that is durable in the engine database. The publish is synchronous: for QoS 1 and 2 the call
- * returns when the broker has acknowledged the message (PUBACK, PUBCOMP) and fails when the connection fails, the
+ * published for a state that is durable in the engine database. The listener only queues the publish on the
+ * {@link AfterCommitDispatcher}'s bounded sender threads and returns: the engine fires {@code COMMITTED} before it
+ * closes the command's database connection, so a blocking publish in the listener would hold the job thread and a
+ * pooled connection for as long as the broker needs (or its outage lasts). On a sender thread the publish is
+ * synchronous: for QoS 1 and 2 the call returns when the broker has acknowledged the message (PUBACK, PUBCOMP) and fails when the connection fails, the
  * broker refuses the message or does not answer within {@code publishTimeout}. QoS 0 is only written to the socket:
  * the broker does not confirm it and a failure after that is not seen. The commit and the publish are not atomic: if
  * the JVM dies between them, or the broker is unavailable, the message is lost (reported to the
@@ -46,16 +49,23 @@ public final class MqttPublisher {
     private final MqttBroker broker;
     private final MqttSession session;
     private final DeliveryFailureHandler failureHandler;
+    private final AfterCommitDispatcher dispatcher;
 
     /**
      * @param broker the broker to publish to
      * @param session the publishing connection
-     * @param failureHandler called when an after-commit publish fails
+     * @param failureHandler called when an after-commit publish fails or cannot be queued
+     * @param dispatcher the sender threads of after-commit publishes; not owned, the caller closes it
      */
-    public MqttPublisher(MqttBroker broker, MqttSession session, DeliveryFailureHandler failureHandler) {
+    public MqttPublisher(
+            MqttBroker broker,
+            MqttSession session,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher) {
         this.broker = Objects.requireNonNull(broker, "broker");
         this.session = Objects.requireNonNull(session, "session");
         this.failureHandler = Objects.requireNonNull(failureHandler, "failureHandler");
+        this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
     }
 
     /**
@@ -76,21 +86,85 @@ public final class MqttPublisher {
         if (commandContext == null) {
             throw noCommand(message, null);
         }
-        commandContext.getTransactionContext().addTransactionListener(TransactionState.COMMITTED, ctx -> {
+        // The engine fires COMMITTED before it closes the command's database connection: a blocking publish in here
+        // would hold that connection (and the job thread) for as long as the broker takes. Only hand the publish over,
+        // and for all messages of the command from one listener.
+        AfterCommitBuffer.add(commandContext, this, message);
+    }
+
+    /** Hands one message to the sender threads; called by the command's single COMMITTED listener. */
+    void queue(OutboundMessage message) {
+        try {
+            dispatcher.submit(new AfterCommitSend(message));
+        } catch (RejectedExecutionException e) {
+            failureHandler.onRejected(
+                    message,
+                    new MqttDeliveryException(
+                            "Publishing to topic '%s' on broker %s was not queued: the after-commit queue is full or closed"
+                                    .formatted(message.topic(), broker.config().describe()),
+                            e));
+        }
+    }
+
+    /** Reports a message that will never be queued because another commit listener failed first. */
+    void reportUndelivered(OutboundMessage message, String why, Throwable cause) {
+        try {
+            failureHandler.onFailure(
+                    message,
+                    new MqttDeliveryException(
+                            "Publishing to topic '%s' on broker %s was not queued: %s"
+                                    .formatted(message.topic(), broker.config().describe(), why),
+                            cause));
+        } catch (RuntimeException handlerFailure) {
+            LOG.error(
+                    "The MQTT failure handler failed for the undelivered message to topic '{}'",
+                    message.topic(),
+                    handlerFailure);
+        }
+    }
+
+    /** One queued after-commit publish; reports itself to the failure handler when it cannot be sent. */
+    private final class AfterCommitSend implements AfterCommitDispatcher.Task {
+        private final OutboundMessage message;
+
+        AfterCommitSend(OutboundMessage message) {
+            this.message = message;
+        }
+
+        @Override
+        public void run() {
             try {
                 publishNow(message);
             } catch (MqttDeliveryException e) {
-                failureHandler.onFailure(message, e);
+                report(e);
             } catch (RuntimeException e) {
                 // whatever the send throws reaches the failure handler: the handler is the single exit
-                failureHandler.onFailure(
-                        message,
-                        new MqttDeliveryException(
-                                "Publishing to topic '%s' failed unexpectedly: %s"
-                                        .formatted(message.topic(), e.toString()),
-                                e));
+                report(new MqttDeliveryException(
+                        "Publishing to topic '%s' failed unexpectedly: %s".formatted(message.topic(), e.toString()),
+                        e));
             }
-        });
+        }
+
+        @Override
+        public String description() {
+            return "message for topic '%s' on broker %s"
+                    .formatted(message.topic(), broker.config().describe());
+        }
+
+        @Override
+        public void onAbandoned(RuntimeException reason) {
+            report(new MqttDeliveryException(reason.getMessage(), reason));
+        }
+
+        private void report(MqttDeliveryException failure) {
+            try {
+                failureHandler.onFailure(message, failure);
+            } catch (RuntimeException handlerFailure) {
+                // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
+                handlerFailure.addSuppressed(failure);
+                LOG.error("The MQTT failure handler failed for the {}", description(), handlerFailure);
+            }
+        }
     }
 
     private static IllegalStateException noCommand(OutboundMessage message, Throwable cause) {
