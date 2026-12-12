@@ -118,7 +118,12 @@ class AfterCommitOutageTest {
         RuntimeService runtime = engine.getRuntimeService();
 
         // one thread, a queue of one: the first message is being sent, the second waits, the third does not fit
+        // the sender thread may still be finishing the message of the other test, so full-1 may sit in the queue for
+        // a moment: wait until the sender took it (it opens a connection to the stalled endpoint) before the next one,
+        // or the queue of one rejects full-2 and the failure is thrown where the test expects none
+        int connectionsBefore = HANGING.accepted();
         start(runtime, "full-1");
+        await().atMost(Duration.ofSeconds(10)).until(() -> HANGING.accepted() > connectionsBefore);
         start(runtime, "full-2");
         assertThatThrownBy(() -> start(runtime, "full-3"))
                 .isInstanceOf(AwsDeliveryException.class)
