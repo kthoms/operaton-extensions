@@ -30,6 +30,9 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
+import org.operaton.bpm.engine.impl.ServiceImpl;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -207,12 +210,28 @@ public final class MailInboundPoller implements AutoCloseable {
         }
         Mail mail = Mail.from(message, (Path) null, true);
         String businessKey = route.businessKey(subject);
-        Map<String, Object> variables = MailVariables.from(mail, settings.variablePrefix());
+        Map<String, Object> variables = MailVariables.from(
+                mail, settings.variablePrefix(), mailService.stringVariableLimit(), this::engineConfiguration);
         dispatch(route, businessKey, variables);
         complete(folder, message);
         processed.incrementAndGet();
         LOG.debug("Mail inbound: route '{}' handled mail {}", route.name(), describe(message));
         return true;
+    }
+
+    /**
+     * The configuration of the engine behind the runtime service. The poller runs on its own thread, outside any
+     * engine command, so the configuration is read by a command, and only for a text over the string-variable-limit;
+     * it is needed to tell whether the engine can store a JSON object value.
+     */
+    private ProcessEngineConfigurationImpl engineConfiguration() {
+        if (!(runtimeService instanceof ServiceImpl service)) {
+            throw new MailConnectorException(
+                    "The runtime service is a " + runtimeService.getClass().getName()
+                            + ", not an engine service: cannot find the engine's configuration to store a long mail text as a "
+                            + "JSON object value");
+        }
+        return service.getCommandExecutor().execute(commandContext -> Context.getProcessEngineConfiguration());
     }
 
     private void dispatch(MailRoute route, String businessKey, Map<String, Object> variables) {

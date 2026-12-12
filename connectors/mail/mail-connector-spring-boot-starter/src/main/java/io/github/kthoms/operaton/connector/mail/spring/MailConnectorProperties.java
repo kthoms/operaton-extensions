@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.mail.spring;
 
 import io.github.kthoms.operaton.connector.mail.config.Security;
 import io.github.kthoms.operaton.connector.mail.inbound.InboundSettings;
+import io.github.kthoms.operaton.connector.mail.service.MailService;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -41,6 +42,12 @@ public class MailConnectorProperties {
     /** The only directory {@code mail-send} may attach files from with {@code fileNames}; unset refuses that parameter. */
     private String attachmentBaseDirectory;
 
+    /**
+     * The longest text the inbound poller stores as a string variable, 1 to 4000; longer text becomes a JSON object
+     * value (needs Spin JSON). 2000 is the width of the text column on Oracle, 4000 on the other databases.
+     */
+    private int stringVariableLimit = MailService.DEFAULT_STRING_VARIABLE_LIMIT;
+
     /** Further Jakarta Mail properties, for example {@code mail.smtp.connectiontimeout}. */
     private Map<String, String> properties = new LinkedHashMap<>();
 
@@ -54,6 +61,14 @@ public class MailConnectorProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public String getConfig() {
