@@ -50,6 +50,7 @@ public class KafkaConnectorAutoConfiguration {
                 .map(KafkaConnectorProperties.Subscription::toSubscription)
                 .toList();
         plugin.setSubscriptions(subscriptions);
+        plugin.setStringVariableLimit(properties.getStringVariableLimit());
         // Spring resolves ${kafkaProduce} from the context, and the lifecycle below starts the consumers
         plugin.setRegisterDelegateBean(false);
         plugin.setAutoStartConsumers(false);

@@ -57,6 +57,8 @@ class EngineCheckTest {
                         correlate,
                         Map.of("bootstrap.servers", "localhost:1"),
                         runtimeWithForeignBuilder(),
+                        2000,
+                        null,
                         sender,
                         Duration.ofSeconds(1))) {
             assertThatThrownBy(consumer::start)
@@ -75,7 +77,7 @@ class EngineCheckTest {
                 .build();
         RuntimeService foreign = runtimeWithForeignBuilder();
         try (KafkaProcessConsumer consumer = KafkaProcessConsumer.create(
-                start, Map.of("bootstrap.servers", "localhost:1"), foreign, null, Duration.ofSeconds(1))) {
+                start, Map.of("bootstrap.servers", "localhost:1"), foreign, 2000, null, null, Duration.ofSeconds(1))) {
             // creating and starting must not touch the correlation builder (the stand-in fails any other call)
             consumer.start();
             assertThat(consumer.isRunning()).isTrue();
