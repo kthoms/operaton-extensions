@@ -119,6 +119,49 @@ class AfterCommitBatchLifecycleTest {
     }
 
     @Test
+    void aFailureHandlerErrorDoesNotSkipTheLaterUndeliveredEntriesOfAnAbandonedCommit() {
+        var executor = engine.getProcessEngineConfiguration().getCommandExecutorTxRequired();
+        List<String> reported = new CopyOnWriteArrayList<>();
+
+        try (LogCapture log = new LogCapture()) {
+            assertThatThrownBy(() -> executor.execute(commandContext -> {
+                        commandContext
+                                .getTransactionContext()
+                                .addTransactionListener(
+                                        org.operaton.bpm.engine.impl.cfg.TransactionState.COMMITTED, ctx -> {
+                                            throw new IllegalStateException("an earlier listener fails");
+                                        });
+                        for (String name : List.of("settle-1", "settle-2", "settle-3")) {
+                            AfterCommitBatch.add(commandContext, name, () -> {}, reason -> {
+                                reported.add(name);
+                                if (name.equals("settle-1")) {
+                                    // an Error from the handler must not skip the report of the later entries
+                                    throw new AssertionError("an Error from the handler");
+                                }
+                            });
+                        }
+                        return null;
+                    }))
+                    .hasMessageContaining("an earlier listener fails");
+
+            assertThat(log.events())
+                    .filteredOn(e -> e.getLevel() == ch.qos.logback.classic.Level.ERROR
+                            && e.getFormattedMessage().contains("was NOT delivered"))
+                    .extracting(e -> e.getFormattedMessage())
+                    .satisfiesExactly(
+                            m -> assertThat(m).contains("settle-1"),
+                            m -> assertThat(m).contains("settle-2"),
+                            m -> assertThat(m).contains("settle-3"));
+            assertThat(log.events())
+                    .filteredOn(e -> e.getLevel() == ch.qos.logback.classic.Level.ERROR
+                            && e.getFormattedMessage().contains("failure handler failed"))
+                    .hasSize(1);
+        }
+        assertThat(reported).containsExactly("settle-1", "settle-2", "settle-3");
+        assertThat(AfterCommitBatch.pending()).isZero();
+    }
+
+    @Test
     void everyEntryIsDeliveredWhateverAnEarlierOneThrew() {
         List<String> attempted = new CopyOnWriteArrayList<>();
         List<AfterCommitBatch.Entry> entries = List.of(
