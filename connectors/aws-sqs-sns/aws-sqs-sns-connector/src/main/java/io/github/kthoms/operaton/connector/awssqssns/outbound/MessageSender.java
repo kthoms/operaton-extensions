@@ -84,18 +84,22 @@ public final class MessageSender implements AutoCloseable {
         // The engine fires COMMITTED before it closes the command's database connection: a send in here would hold
         // that connection (and the job thread) for as long as AWS does not answer. Only hand the send over to the
         // bounded sender threads and return.
-        AfterCommitBatch.add(commandContext, () -> {
-            try {
-                dispatcher.submit(new AfterCommitSend(connection, message));
-            } catch (RejectedExecutionException e) {
-                failureHandler.onRejected(
-                        message,
-                        new AwsDeliveryException(
-                                "A message for %s '%s' was not queued for sending: the after-commit queue is full or closed"
-                                        .formatted(message.service(), message.destination()),
-                                e));
-            }
-        });
+        AfterCommitBatch.add(
+                commandContext,
+                new AfterCommitSend(connection, message).description(),
+                () -> {
+                    try {
+                        dispatcher.submit(new AfterCommitSend(connection, message));
+                    } catch (RejectedExecutionException e) {
+                        failureHandler.onRejected(
+                                message,
+                                new AwsDeliveryException(
+                                        "A message for %s '%s' was not queued for sending: the after-commit queue is full or closed"
+                                                .formatted(message.service(), message.destination()),
+                                        e));
+                    }
+                },
+                reason -> failureHandler.onRejected(message, new AwsDeliveryException(reason.getMessage(), reason)));
     }
 
     /** One queued after-commit send; carries what is needed to report it when it cannot be sent. */
