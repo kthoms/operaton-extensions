@@ -52,6 +52,7 @@ public class RedisConnectorAutoConfiguration {
                 .map(RedisConnectorProperties.Subscription::toSubscription)
                 .toList();
         plugin.setSubscriptions(subscriptions);
+        plugin.setStringVariableLimit(properties.getStringVariableLimit());
         // Spring resolves ${redis} from the context, and the lifecycle below starts the consumers
         plugin.setRegisterDelegateBean(false);
         plugin.setAutoStartConsumers(false);

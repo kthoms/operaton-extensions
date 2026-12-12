@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <!-- no input parameters: the delegate reads the process variables (operation, key, value, ...) and writes redisValue
+       and the other results as process variables; the user task makes the engine flush them before the test reads them -->
+  <process id="redis-limit-op" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="op"/>
+    <serviceTask id="op" name="Redis" operaton:delegateExpression="${redis}"/>
+    <sequenceFlow id="f2" sourceRef="op" targetRef="wait"/>
+    <userTask id="wait" name="Wait"/>
+    <sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

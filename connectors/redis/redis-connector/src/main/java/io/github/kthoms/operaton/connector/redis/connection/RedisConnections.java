@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.redis.connection;
 
 import io.github.kthoms.operaton.connector.redis.delivery.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.redis.delivery.DeliveryFailureHandler;
+import io.github.kthoms.operaton.connector.redis.internal.LongText;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +23,10 @@ public final class RedisConnections implements AutoCloseable {
     private final Map<String, RedisConnection> connections;
     private final String defaultName;
     private final AfterCommitDispatcher dispatcher;
+    private final int stringVariableLimit;
+
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
 
     /**
      * @param configs the connection settings by logical name
@@ -48,8 +53,31 @@ public final class RedisConnections implements AutoCloseable {
             String defaultName,
             DeliveryFailureHandler failureHandler,
             AfterCommitDispatcher dispatcher) {
+        this(configs, defaultName, failureHandler, dispatcher, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param configs the connection settings by logical name
+     * @param defaultName the connection used when none is named; may be {@code null} when there is exactly one
+     * @param failureHandler handles failed after-commit publishes and stream appends
+     * @param dispatcher the sender threads of after-commit commands, shared by all connections; owned by this object
+     *     from now on (drained by {@link #close()} before the connections close, also closed when the configuration is
+     *     invalid)
+     * @param stringVariableLimit the longest text the delegate stores as a string variable, 1 to 4000: 2000 is the
+     *     width of the engine's text column on Oracle, 4000 on the other databases; longer text is stored as a JSON
+     *     object value (needs Spin JSON in the engine)
+     * @throws IllegalArgumentException when there is no connection, the default is unknown or ambiguous, or the limit is
+     *     outside 1 to 4000
+     */
+    public RedisConnections(
+            Map<String, RedisConnectionConfig> configs,
+            String defaultName,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher,
+            int stringVariableLimit) {
         Objects.requireNonNull(dispatcher, "dispatcher");
         try {
+            this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
             Objects.requireNonNull(configs, "configs");
             if (configs.isEmpty()) {
                 throw new IllegalArgumentException("Redis connector: at least one connection must be configured");
@@ -103,6 +131,11 @@ public final class RedisConnections implements AutoCloseable {
                     "Redis connector: unknown connection '%s'; configured: %s".formatted(name, names()));
         }
         return connection;
+    }
+
+    /** The longest text the delegate stores as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     public List<String> names() {

@@ -21,6 +21,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.test.Deployment;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
@@ -50,7 +51,12 @@ class InboundTest {
 
     private RedisStreamConsumer start(StreamSubscription subscription) {
         consumer = RedisStreamConsumer.create(
-                subscription, PLUGIN.getConnections().get(null), engine.getRuntimeService(), Duration.ofSeconds(10));
+                subscription,
+                PLUGIN.getConnections().get(null),
+                engine.getRuntimeService(),
+                2000,
+                (ProcessEngineConfigurationImpl) engine.getProcessEngine().getProcessEngineConfiguration(),
+                Duration.ofSeconds(10));
         consumer.start();
         return consumer;
     }
@@ -298,7 +304,12 @@ class InboundTest {
                 .startProcess("wait-task")
                 .build();
         consumer = RedisStreamConsumer.create(
-                sub, PLUGIN.getConnections().get(null), engine.getRuntimeService(), Duration.ofSeconds(5));
+                sub,
+                PLUGIN.getConnections().get(null),
+                engine.getRuntimeService(),
+                2000,
+                (ProcessEngineConfigurationImpl) engine.getProcessEngine().getProcessEngineConfiguration(),
+                Duration.ofSeconds(5));
 
         org.assertj.core.api.Assertions.assertThatThrownBy(consumer::start)
                 .isInstanceOf(IllegalStateException.class)
@@ -349,7 +360,12 @@ class InboundTest {
                 .pollTimeout(Duration.ofSeconds(30))
                 .build();
         consumer = RedisStreamConsumer.create(
-                sub, PLUGIN.getConnections().get(null), engine.getRuntimeService(), Duration.ofSeconds(5));
+                sub,
+                PLUGIN.getConnections().get(null),
+                engine.getRuntimeService(),
+                2000,
+                (ProcessEngineConfigurationImpl) engine.getProcessEngine().getProcessEngineConfiguration(),
+                Duration.ofSeconds(5));
 
         org.assertj.core.api.Assertions.assertThatThrownBy(consumer::start)
                 .isInstanceOf(IllegalStateException.class)
@@ -396,9 +412,19 @@ class InboundTest {
             RedisServer.redis().xadd(stream, Map.of("orderId", "batch-" + i));
         }
         RedisStreamConsumer first = RedisStreamConsumer.create(
-                sub, PLUGIN.getConnections().get(null), engine.getRuntimeService(), Duration.ofSeconds(10));
+                sub,
+                PLUGIN.getConnections().get(null),
+                engine.getRuntimeService(),
+                2000,
+                (ProcessEngineConfigurationImpl) engine.getProcessEngine().getProcessEngineConfiguration(),
+                Duration.ofSeconds(10));
         RedisStreamConsumer second = RedisStreamConsumer.create(
-                sub, PLUGIN.getConnections().get(null), engine.getRuntimeService(), Duration.ofSeconds(10));
+                sub,
+                PLUGIN.getConnections().get(null),
+                engine.getRuntimeService(),
+                2000,
+                (ProcessEngineConfigurationImpl) engine.getProcessEngine().getProcessEngineConfiguration(),
+                Duration.ofSeconds(10));
         try {
             first.start();
             second.start();

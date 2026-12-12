@@ -14,6 +14,7 @@ import io.github.kthoms.operaton.connector.redis.delivery.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.redis.delivery.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.redis.delivery.DeliveryFailureMode;
 import io.github.kthoms.operaton.connector.redis.internal.ConnectorWiring;
+import io.github.kthoms.operaton.connector.redis.internal.LongText;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -53,6 +54,9 @@ public class RedisConnectorPlugin extends AbstractProcessEnginePlugin implements
     /** Name of the delegate bean for {@code operaton:delegateExpression}. */
     public static final String DELEGATE_BEAN = "redis";
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private static final Logger LOG = LoggerFactory.getLogger(RedisConnectorPlugin.class);
 
     private Map<String, RedisConnectionConfig> connectionConfigs = Map.of();
@@ -65,6 +69,7 @@ public class RedisConnectorPlugin extends AbstractProcessEnginePlugin implements
     private List<StreamSubscription> subscriptions = List.of();
     private long shutdownTimeoutMillis = RedisStreamConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
     private boolean registerDelegateBean = true;
 
     // Locking: the connections are read on every command (job threads, inbound handler threads), so reading them takes
@@ -158,6 +163,27 @@ public class RedisConnectorPlugin extends AbstractProcessEnginePlugin implements
     }
 
     /**
+     * The longest text an inbound entry or a delegate stores as a string variable, 1 to 4000; a longer text is stored as a
+     * JSON object value instead (it reads back as the same {@code String}; needs Spin JSON in the engine). Default 2000, the
+     * width of the engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000.
+     *
+     * @throws IllegalArgumentException for a value outside 1 to 4000
+     * @throws IllegalStateException when the connections exist already, which carry the limit
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        int checked = LongText.checkLimit(stringVariableLimit);
+        if (connections != null) {
+            throw new IllegalStateException(
+                    "The string-variable-limit must be set before the plugin creates its connections (before the engine starts)");
+        }
+        this.stringVariableLimit = checked;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    /**
      * Whether {@code preInit} exposes the delegate as the expression bean {@value #DELEGATE_BEAN} through
      * {@code ProcessEngineConfigurationImpl#getBeans()} (default). Set to {@code false} where expressions resolve
      * beans from a container (Spring): setting a beans map there would hide the container's beans.
@@ -192,7 +218,8 @@ public class RedisConnectorPlugin extends AbstractProcessEnginePlugin implements
                         defaultConnection,
                         handler,
                         new AfterCommitDispatcher(
-                                afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout));
+                                afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout),
+                        stringVariableLimit);
             }
             return connections;
         }
@@ -278,11 +305,23 @@ public class RedisConnectorPlugin extends AbstractProcessEnginePlugin implements
             myGeneration = generation;
         }
         try {
+            if (!(processEngine.getProcessEngineConfiguration()
+                    instanceof ProcessEngineConfigurationImpl engineConfiguration)) {
+                throw new IllegalStateException(
+                        "The engine's configuration is a "
+                                + processEngine
+                                        .getProcessEngineConfiguration()
+                                        .getClass()
+                                        .getName()
+                                + ", not a ProcessEngineConfigurationImpl: the consumers cannot tell whether it stores JSON object values");
+            }
             for (StreamSubscription subscription : subscriptions) {
                 RedisStreamConsumer consumer = RedisStreamConsumer.create(
                         subscription,
                         getConnections().get(subscription.connection()),
                         processEngine.getRuntimeService(),
+                        stringVariableLimit,
+                        engineConfiguration,
                         Duration.ofMillis(shutdownTimeoutMillis));
                 synchronized (lifecycleLock) {
                     if (closing || generation != myGeneration) {

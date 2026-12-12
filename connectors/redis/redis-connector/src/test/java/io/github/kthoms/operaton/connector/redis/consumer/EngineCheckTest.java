@@ -53,7 +53,7 @@ class EngineCheckTest {
                 RedisConnectionConfig.builder("main").host("localhost").port(1).build();
         try (RedisConnection connection = new RedisConnection(config, DeliveryFailureHandler.logging());
                 RedisStreamConsumer consumer = RedisStreamConsumer.create(
-                        correlate, connection, runtimeWithForeignBuilder(), Duration.ofSeconds(1))) {
+                        correlate, connection, runtimeWithForeignBuilder(), 2000, null, Duration.ofSeconds(1))) {
             assertThatThrownBy(consumer::start)
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("can be restricted to waiting executions");
