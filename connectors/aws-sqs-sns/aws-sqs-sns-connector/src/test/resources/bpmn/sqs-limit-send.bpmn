@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <!-- the user task makes the engine flush the message id to the database before the test reads it -->
+  <process id="sqs-limit-send" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="send"/>
+    <serviceTask id="send" name="Send" operaton:delegateExpression="${sqsSend}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="connection">aws</operaton:inputParameter>
+          <operaton:inputParameter name="queue">${queue}</operaton:inputParameter>
+          <operaton:inputParameter name="body">${payload}</operaton:inputParameter>
+          <operaton:inputParameter name="deliveryMode">IMMEDIATE</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="send" targetRef="wait"/>
+    <userTask id="wait" name="Wait"/>
+    <sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

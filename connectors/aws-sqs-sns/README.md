@@ -139,6 +139,10 @@ Failure handling:
 - **Shutdown** stops the threads after the message in progress. A thread inside a long poll returns when the poll ends (at most `wait-time`, so lower it for faster shutdown); messages it receives after the stop are released at once.
 - A failed receive call (network, credentials) is logged at ERROR and retried after `error-backoff`; a queue that does not exist stops the start.
 
+### Long texts and the string variable limit
+
+The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 characters on Oracle (`NVARCHAR2(2000)`), 4000 on the other databases (`activiti.<db>.create.engine.sql` in `operaton-engine`). A longer string fails the engine call when the transaction ends, so a long message would fail the process start or the correlation, and the message would be retried without end. Every text that a subscription maps to a variable (the whole `body`, a scalar or an object of a JSON path, a header) and that is longer than `string-variable-limit` (default 2000, 1 to 4000, anything else stops the start; on a database other than Oracle you may raise it to 4000) is stored as an object value in the JSON data format, which reads back as the same `String` in expressions and delegates (`${payload}`, `execution.getVariable("payload")`). The message is never refused for its length. That needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`; the Spring Boot starter of Operaton registers the plugin when both are on the class path); without it a message with a long text fails with an explanation (`Cannot store a text of N characters ...`) and is handled like any other failed engine call: it is not acknowledged and the subscription's retry and dead-letter settings apply, so add Spin before long texts can arrive. A text up to the limit stays a plain string variable. A converted text reads back as a `String` for the process either way. Correlation keys are compared, not stored: a key longer than the limit still matches only an equal variable. **Outbound:** `IMMEDIATE` sends return a message id (a UUID, and for FIFO queues a sequence number of up to 39 digits, so far below the limit): the delegates (`sqsSend`, `snsPublish`) pass it through the same conversion, and a send with a limit below 64 on an engine without a JSON serializer is refused before the call (a sent message cannot be recalled, and a failure to store its id would make every job retry send it again; the bound of 64 is an assumption, the AWS API reference states no maximum). The connectors write the id as it is. **Connectors** cannot convert: an output mapping such as `${messageId}` unwraps the value to a plain `String`; the ids are short, and a text that would be JSON can be mapped through Spin, `${S(x)}`, a JSON variable without a length limit.
+
 ## Configuration
 
 Spring Boot properties `operaton.extensions.connector.aws-sqs-sns.*` (the plugin's setters have the same names in camel case, see `AwsSqsSnsConnectorPlugin`):
@@ -147,6 +151,7 @@ Spring Boot properties `operaton.extensions.connector.aws-sqs-sns.*` (the plugin
 |---|---|---|
 | `enabled` | `true` | switches the starter off |
 | `default-connection` | | connection used when a call names none; optional with exactly one connection |
+| `string-variable-limit` | `2000` | Longest text a message or a delegate result stores as a string variable; longer text becomes a JSON object value (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases, where you may raise it; anything else stops the start. Plugin setter `setStringVariableLimit`; with an `AwsConnectionRegistry` passed to the plugin, the fifth constructor argument. See [Long texts](#long-texts-and-the-string-variable-limit). |
 | `connections.<name>.endpoint` | AWS | endpoint override for SQS and SNS (LocalStack, ElasticMQ, VPC endpoint) |
 | `connections.<name>.region` | `us-east-1` with an endpoint, else the AWS region chain | |
 | `connections.<name>.access-key`, `secret-key`, `session-token` | | static credentials (set together); never accepted per call, never logged |
@@ -211,7 +216,8 @@ On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Test
 
 Design decisions and best guesses:
 
-- Fresh implementation; no code was ported. The Connect SPI registration, the after-commit sender and the source expressions follow the Kafka connector of this repository (copied, not shared, as extensions are self-contained); the named connections follow the S3 connector. AWS SDK for Java v2 with the Apache HTTP client, as in the S3 connector.
+- Fresh implementation; the only ported code is the long-text conversion (see below). The Connect SPI registration, the after-commit sender and the source expressions follow the Kafka connector of this repository (copied, not shared, as extensions are self-contained); the named connections follow the S3 connector. AWS SDK for Java v2 with the Apache HTTP client, as in the S3 connector.
+- **Long results:** `internal/LongText.java` (copied from the AI LLM connector of this repository, which ported it from CIB seven's `AgentResponseImpl`, Apache-2.0, see `NOTICE`) is the only ported code: the one place every text that becomes a String variable passes through.
 - The connectors are stateless singletons and find the connections through the plugin of the engine that runs the task (like the S3 connector), not through a JVM-wide registry.
 - Queue names are resolved while the task runs (and cached), so an unknown queue fails and rolls back the task instead of losing the message after the commit.
 - The attempt counter is SQS's `ApproximateReceiveCount`, so no state is kept in the poller. It counts every receive, also those of consumers that crashed.

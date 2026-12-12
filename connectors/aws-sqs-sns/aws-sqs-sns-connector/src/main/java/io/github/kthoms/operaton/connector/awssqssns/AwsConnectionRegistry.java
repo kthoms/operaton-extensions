@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.awssqssns;
 
+import io.github.kthoms.operaton.connector.awssqssns.internal.LongText;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.MessageSender;
@@ -25,9 +26,13 @@ import org.operaton.bpm.engine.impl.context.Context;
  */
 public final class AwsConnectionRegistry implements AutoCloseable {
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private final Map<String, AwsConnectionConfig> configs;
     private final String defaultConnection;
     private final MessageSender sender;
+    private final int stringVariableLimit;
     private final Map<String, AwsConnection> connections = new ConcurrentHashMap<>();
     private volatile boolean closed;
 
@@ -57,8 +62,30 @@ public final class AwsConnectionRegistry implements AutoCloseable {
             String defaultConnection,
             DeliveryFailureHandler failureHandler,
             AfterCommitDispatcher dispatcher) {
+        this(configs, defaultConnection, failureHandler, dispatcher, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param configs the connections by name; at least one
+     * @param defaultConnection the connection used when a call names none; may be {@code null} when there is exactly
+     *     one connection
+     * @param failureHandler what happens when an after-commit send fails
+     * @param dispatcher the sender threads of after-commit sends; owned by this registry from now on (closed by {@link
+     *     #close()}, also when the configuration is invalid)
+     * @param stringVariableLimit the longest text a delegate or an inbound subscription stores as a string variable, 1 to
+     *     4000: 2000 is the width of the engine's text column on Oracle, 4000 on the other databases; longer text is
+     *     stored as a JSON object value (needs Spin JSON in the engine)
+     * @throws AwsSqsSnsException for an invalid configuration or a limit outside 1 to 4000
+     */
+    public AwsConnectionRegistry(
+            Map<String, AwsConnectionConfig> configs,
+            String defaultConnection,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher,
+            int stringVariableLimit) {
         Objects.requireNonNull(dispatcher, "dispatcher");
         try {
+            this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
             this.configs = validated(configs, defaultConnection);
         } catch (RuntimeException e) {
             // the dispatcher is owned by the registry that is not going to exist
@@ -93,6 +120,11 @@ public final class AwsConnectionRegistry implements AutoCloseable {
                     + "' is not configured; configured: " + configs.keySet());
         }
         return snapshots;
+    }
+
+    /** The longest text a delegate or an inbound subscription stores as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /**

@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.awssqssns.delegate.SnsPublishDelegate
 import io.github.kthoms.operaton.connector.awssqssns.delegate.SqsSendDelegate;
 import io.github.kthoms.operaton.connector.awssqssns.inbound.InboundSubscription;
 import io.github.kthoms.operaton.connector.awssqssns.inbound.SqsProcessConsumer;
+import io.github.kthoms.operaton.connector.awssqssns.internal.LongText;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.DeliveryFailureMode;
@@ -53,6 +54,9 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
     /** Name of the SNS delegate bean for {@code operaton:delegateExpression}. */
     public static final String SNS_PUBLISH_BEAN = "snsPublish";
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = AwsConnectionRegistry.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private static final Logger LOG = LoggerFactory.getLogger(AwsSqsSnsConnectorPlugin.class);
 
     private Map<String, AwsConnectionConfig> connections = new LinkedHashMap<>();
@@ -65,6 +69,8 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
     private List<InboundSubscription> subscriptions = List.of();
     private long shutdownTimeoutMillis = SqsProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
+    private boolean stringVariableLimitSet;
     private boolean registerDelegateBeans = true;
 
     // Locking: the registry is read on every publish (job threads, inbound handler threads), so reading it takes no
@@ -166,6 +172,24 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
     }
 
     /**
+     * The longest text a delegate or an inbound message stores as a string variable, 1 to 4000; a longer text is stored
+     * as a JSON object value instead (it reads back as the same {@code String}; needs Spin JSON in the engine). Default
+     * 2000, the width of the engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold
+     * 4000. Applies to the registry the plugin builds itself; a registry passed to the constructor carries its own limit,
+     * and a different value here stops the engine at startup.
+     *
+     * @throws AwsSqsSnsException for a value outside 1 to 4000
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
+        this.stringVariableLimitSet = true;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    /**
      * Whether {@code preInit} exposes the delegates as the expression beans {@value #SQS_SEND_BEAN} and {@value
      * #SNS_PUBLISH_BEAN} through {@code ProcessEngineConfigurationImpl#getBeans()} (default). Set to {@code false}
      * where expressions resolve beans from a container (Spring): setting a beans map there would hide the container's
@@ -201,7 +225,8 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
                         defaultConnection,
                         handler,
                         new AfterCommitDispatcher(
-                                afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout));
+                                afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout),
+                        stringVariableLimit);
             }
             return registry;
         }
@@ -209,7 +234,12 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
 
     @Override
     public void preInit(ProcessEngineConfigurationImpl configuration) {
-        getRegistry();
+        AwsConnectionRegistry current = getRegistry();
+        if (stringVariableLimitSet && stringVariableLimit != current.stringVariableLimit()) {
+            throw new AwsSqsSnsException("The plugin's string-variable-limit " + stringVariableLimit
+                    + " differs from the limit " + current.stringVariableLimit()
+                    + " of the registry it was given: set the limit on the registry");
+        }
         if (registerDelegateBeans) {
             Map<Object, Object> existing = configuration.getBeans();
             if (existing != null && existing.getClass().getSimpleName().equals("SpringBeanFactoryProxyMap")) {
@@ -264,12 +294,25 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
             myGeneration = generation;
         }
         try {
+            if (!(processEngine.getProcessEngineConfiguration()
+                    instanceof ProcessEngineConfigurationImpl engineConfiguration)) {
+                throw new IllegalStateException(
+                        "The engine's configuration is a "
+                                + processEngine
+                                        .getProcessEngineConfiguration()
+                                        .getClass()
+                                        .getName()
+                                + ", not a ProcessEngineConfigurationImpl: the consumers cannot tell whether it stores JSON object values");
+            }
             AwsConnectionRegistry connectionRegistry = getRegistry();
+            int connectionLimit = connectionRegistry.stringVariableLimit();
             for (InboundSubscription subscription : subscriptions) {
                 SqsProcessConsumer consumer = SqsProcessConsumer.create(
                         subscription,
                         connectionRegistry.connection(subscription.connection()),
                         processEngine.getRuntimeService(),
+                        connectionLimit,
+                        engineConfiguration,
                         Duration.ofMillis(shutdownTimeoutMillis));
                 synchronized (lifecycleLock) {
                     if (closing || generation != myGeneration) {

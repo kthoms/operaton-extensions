@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.awssqssns.spring;
 
 import io.github.kthoms.operaton.connector.awssqssns.AwsConnectionConfig;
+import io.github.kthoms.operaton.connector.awssqssns.AwsConnectionRegistry;
 import io.github.kthoms.operaton.connector.awssqssns.inbound.BodyFormat;
 import io.github.kthoms.operaton.connector.awssqssns.inbound.InboundAction;
 import io.github.kthoms.operaton.connector.awssqssns.inbound.InboundSubscription;
@@ -22,6 +23,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /** Properties {@code operaton.extensions.connector.aws-sqs-sns.*}; they only map onto the plugin's configuration. */
 @ConfigurationProperties("operaton.extensions.connector.aws-sqs-sns")
 public class AwsSqsSnsConnectorProperties {
+
+    /**
+     * The longest text an inbound message or a delegate stores as a string variable, 1 to 4000; longer text becomes a JSON object value
+     * (needs Spin JSON). 2000 is the width of the text column on Oracle, 4000 on the other databases.
+     */
+    private int stringVariableLimit = AwsConnectionRegistry.DEFAULT_STRING_VARIABLE_LIMIT;
 
     /** Whether the integration is configured at all. */
     private boolean enabled = true;
@@ -44,6 +51,14 @@ public class AwsSqsSnsConnectorProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public String getDefaultConnection() {
