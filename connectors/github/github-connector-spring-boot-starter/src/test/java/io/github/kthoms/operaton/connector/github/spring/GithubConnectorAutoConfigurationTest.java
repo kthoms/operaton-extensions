@@ -63,6 +63,26 @@ class GithubConnectorAutoConfigurationTest {
     }
 
     @Test
+    void mapsTheStringVariableLimitWithDefault2000() {
+        String token = P + "accounts.acme.token=ghp_test-token-not-real";
+        runner.withPropertyValues(token)
+                .run(context -> assertThat(
+                                context.getBean(GithubAccountRegistry.class).stringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(token, P + "string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(GithubAccountRegistry.class).stringVariableLimit())
+                        .isEqualTo(4000));
+        for (String value : new String[] {"0", "4001"}) {
+            runner.withPropertyValues(token, P + "string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
+
+    @Test
     void canBeDisabled() {
         runner.withPropertyValues(P + "enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(GithubConnectorPlugin.class));
