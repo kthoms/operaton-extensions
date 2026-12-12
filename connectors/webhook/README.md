@@ -191,7 +191,7 @@ Prefix `operaton.extensions.connector.webhook.` (Spring Boot starter).
 
 The route id is the last URL segment: letters, digits, `-` and `_`, up to 64 characters. Invalid configuration stops the startup with the route and the reason.
 
-Plain engine plugin (`WebhookConnectorPlugin` setters): `routes`, `idempotencyStore`, `processingTimeoutMillis`, `stringVariableLimit` (default `2000`, see above), `serverEnabled` (default `false`), `serverHost` (`127.0.0.1`), `serverPort` (`8088`), `serverBasePath`, `serverThreads` (`8`). The JDK server speaks plain HTTP only and binds to loopback by default: put a reverse proxy in front for TLS.
+Plain engine plugin (`WebhookConnectorPlugin` setters): `routes`, `idempotencyStore`, `processingTimeoutMillis`, `stringVariableLimit` (default `2000`, see above), `serverEnabled` (default `false`), `serverHost` (`127.0.0.1`), `serverPort` (`8088`), `serverBasePath`, `serverThreads` (`8`), `serverRequestTimeoutMillis` (`10000`). The JDK server disconnects a client that takes longer than the request timeout to send the request body, so a stalled client cannot hold a worker thread; the time it spends on the request line and headers is not bounded by the connector (bound it in the reverse proxy, for example nginx `client_header_timeout`, or with the JDK system property `sun.net.httpserver.maxReqTime`). The JDK server speaks plain HTTP only and binds to loopback by default: put a reverse proxy in front for TLS.
 
 ## Compatibility
 

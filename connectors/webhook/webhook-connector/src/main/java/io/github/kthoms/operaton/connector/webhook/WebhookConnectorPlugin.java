@@ -43,6 +43,7 @@ public class WebhookConnectorPlugin extends AbstractProcessEnginePlugin implemen
     private int serverPort = 8088;
     private String serverBasePath = "/operaton-webhooks";
     private int serverThreads = 8;
+    private long serverRequestTimeoutMillis = 10_000;
 
     private WebhookHandler handler;
     private WebhookHttpServer server;
@@ -100,6 +101,14 @@ public class WebhookConnectorPlugin extends AbstractProcessEnginePlugin implemen
         this.serverThreads = serverThreads;
     }
 
+    /**
+     * How long a client may take to send the request body to the server, in milliseconds; a slower client is
+     * disconnected. Default 10000; must be positive.
+     */
+    public void setServerRequestTimeoutMillis(long serverRequestTimeoutMillis) {
+        this.serverRequestTimeoutMillis = serverRequestTimeoutMillis;
+    }
+
     @Override
     public void preInit(ProcessEngineConfigurationImpl configuration) {
         LongText.checkLimit(stringVariableLimit);
@@ -121,12 +130,17 @@ public class WebhookConnectorPlugin extends AbstractProcessEnginePlugin implemen
                 stringVariableLimit);
         LOG.info("Webhook connector ready: routes {}", handler.routeIds());
         if (serverEnabled) {
+            if (serverRequestTimeoutMillis <= 0) {
+                throw new IllegalStateException("serverRequestTimeoutMillis (setServerRequestTimeoutMillis) must be "
+                        + "positive, was " + serverRequestTimeoutMillis);
+            }
             try {
                 server = WebhookHttpServer.builder(handler)
                         .host(serverHost)
                         .port(serverPort)
                         .basePath(serverBasePath)
                         .threads(serverThreads)
+                        .requestTimeout(Duration.ofMillis(serverRequestTimeoutMillis))
                         .build();
             } catch (IOException e) {
                 throw new IllegalStateException(
