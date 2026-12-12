@@ -6,11 +6,14 @@ package io.github.kthoms.operaton.connector.jira.delegate;
 
 import io.github.kthoms.operaton.connector.jira.JiraInstanceRegistry;
 import io.github.kthoms.operaton.connector.jira.internal.JiraAction;
+import io.github.kthoms.operaton.connector.jira.internal.LongText;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * Base of the Jira delegates, the {@link JavaDelegate} alternative to the connectors. They take
@@ -18,7 +21,12 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
  * parameters</em> ({@code operaton:inputOutput}), and write the response parameters as process
  * variables named {@code <resultPrefix><Name>} (default prefix {@code jira}, so {@code
  * jiraIssueKey}, {@code jiraStatus}, ...). Only text, number and boolean results become variables;
- * lists are available as their {@code ...Json} text.
+ * lists are available as their {@code ...Json} text. A text longer than the registry's {@code
+ * string-variable-limit} (default 2000: a string variable is stored in at most 2000 characters on Oracle
+ * and 4000 on the other databases) is stored as a JSON object value that reads back as the same {@code
+ * String}; that needs Spin JSON in the engine. An operation that changes Jira is refused before the call
+ * when its result might exceed the limit and the engine has no JSON serializer, because a failure to
+ * store the result after Jira applied the change would make every job retry repeat it.
  *
  * <p>Stateless and therefore safe as a singleton bean or when instantiated per class name. The
  * no-argument constructor finds the instances through the engine that runs the task. A failure
@@ -40,8 +48,20 @@ public abstract class AbstractJiraDelegate implements JavaDelegate {
     @Override
     public void execute(DelegateExecution execution) {
         Map<String, Object> parameters = new HashMap<>(execution.getVariablesLocal());
-        Map<String, Object> result =
-                action.execute(registry != null ? registry : JiraInstanceRegistry.current(), parameters, false);
+        JiraInstanceRegistry instances = registry != null ? registry : JiraInstanceRegistry.current();
+        int limit = instances.stringVariableLimit();
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        if (action.changesJira()) {
+            int longest = longestWriteResult(instances, parameters);
+            if (longest > limit) {
+                LongText.requireStorable(
+                        configuration,
+                        action.id(),
+                        "the result may hold a text of up to " + longest
+                                + " characters and the string-variable-limit is only " + limit);
+            }
+        }
+        Map<String, Object> result = action.execute(instances, parameters, false);
 
         Object configured = parameters.get(RESULT_PREFIX);
         String prefix = configured == null || configured.toString().isBlank()
@@ -54,8 +74,27 @@ public abstract class AbstractJiraDelegate implements JavaDelegate {
                         prefix
                                 + entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
                                 + entry.getKey().substring(1),
-                        value);
+                        LongText.value(value, limit, configuration));
             }
         }
+    }
+
+    /**
+     * An upper bound of the longest text a change returns: the texts Jira answers (keys, ids, names,
+     * timestamps; 255 characters each), the browse URL of the instance and the longest string parameter
+     * (the assignee is echoed).
+     */
+    private int longestWriteResult(JiraInstanceRegistry instances, Map<String, Object> parameters) {
+        Object name = parameters.get("instance");
+        int url = instances
+                .instance(name == null ? null : name.toString())
+                .browseUrl("X")
+                .length();
+        int longestParameter = parameters.values().stream()
+                .filter(value -> value instanceof CharSequence)
+                .mapToInt(value -> ((CharSequence) value).length())
+                .max()
+                .orElse(0);
+        return 255 + url + longestParameter;
     }
 }

@@ -335,6 +335,11 @@ public enum JiraAction {
         return id;
     }
 
+    /** Whether the operation changes something in Jira (everything except reading an issue and searching). */
+    public boolean changesJira() {
+        return this != GET_ISSUE && this != SEARCH_ISSUES;
+    }
+
     /** The parameter names this operation accepts (its own and the common ones). */
     public Set<String> parameters() {
         return parameters;
