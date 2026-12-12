@@ -53,7 +53,7 @@ class PublishTest {
                         .putValue("payload", Map.of("orderId", "order-4711"))
                         .putValue("traceparent", TRACEPARENT));
 
-        List<Received> messages = RabbitBroker.read(topology[1], Duration.ofSeconds(1));
+        List<Received> messages = RabbitBroker.await(topology[1], 1, Duration.ofSeconds(30));
         assertThat(messages).hasSize(1);
         Received message = messages.get(0);
         assertThat(message.body()).isEqualTo("{\"orderId\":\"order-4711\"}");
@@ -81,7 +81,8 @@ class PublishTest {
                                 .putValue("payload", "text")
                                 .putValue("traceparent", "not-a-traceparent"));
 
-        Received message = RabbitBroker.read(topology[1], Duration.ofSeconds(1)).get(0);
+        Received message =
+                RabbitBroker.await(topology[1], 1, Duration.ofSeconds(30)).get(0);
         assertThat(message.header(PublishAction.TRACEPARENT)).isNull();
         assertThat(message.properties().getContentType()).isEqualTo("text/plain");
     }
@@ -116,7 +117,8 @@ class PublishTest {
                                 .putValue("routingKey", "d")
                                 .putValue("payload", "hello"));
 
-        Received message = RabbitBroker.read(topology[1], Duration.ofSeconds(1)).get(0);
+        Received message =
+                RabbitBroker.await(topology[1], 1, Duration.ofSeconds(30)).get(0);
         assertThat(message.body()).isEqualTo("hello");
         assertThat(message.properties().getContentType()).isEqualTo("text/x-test");
         assertThat(message.properties().getDeliveryMode()).isEqualTo(1);

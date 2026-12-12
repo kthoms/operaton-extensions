@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.amqp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.amqp.broker.BrokerConfig;
 import io.github.kthoms.operaton.connector.amqp.publisher.AmqpDeliveryException;
@@ -61,7 +62,9 @@ class AfterCommitFailureTest {
                                 .putValue("routingKey", "lost")
                                 .putValue("payload", "x"));
 
-        assertThat(FAILED_ROUTING_KEYS).containsExactly("lost");
+        // the publish runs on the sender threads: the command returned before it failed
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(FAILED_ROUTING_KEYS).containsExactly("lost"));
         assertThat(engine.getHistoryService()
                         .createHistoricProcessInstanceQuery()
                         .finished()
@@ -81,9 +84,14 @@ class AfterCommitFailureTest {
     }
 
     @Test
-    void throwModeThrowsFromTheCommit() {
+    void throwModeThrowsOnlyForAMessageThatCannotBeQueued() {
         OutboundMessage message = OutboundMessage.builder().build();
-        assertThatThrownBy(() -> DeliveryFailureMode.THROW.handler().onFailure(message, new AmqpDeliveryException("x")))
-                .isInstanceOf(AmqpDeliveryException.class);
+        AmqpDeliveryException failure = new AmqpDeliveryException("x");
+
+        assertThatThrownBy(() -> DeliveryFailureMode.THROW.handler().onRejected(message, failure))
+                .isSameAs(failure);
+        // a failed publish on a sender thread is only logged: nobody is waiting for it
+        DeliveryFailureMode.THROW.handler().onFailure(message, failure);
+        DeliveryFailureMode.LOG.handler().onRejected(message, failure);
     }
 }

@@ -9,6 +9,7 @@ import io.github.kthoms.operaton.connector.amqp.consumer.AmqpSubscription;
 import io.github.kthoms.operaton.connector.amqp.consumer.InboundAction;
 import io.github.kthoms.operaton.connector.amqp.consumer.PoisonHandling;
 import io.github.kthoms.operaton.connector.amqp.consumer.ValueFormat;
+import io.github.kthoms.operaton.connector.amqp.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.amqp.publisher.DeliveryFailureMode;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -291,6 +292,8 @@ public class AmqpConnectorProperties {
     public static class Publisher {
         /** What to do when an after-commit publish fails: LOG or THROW. */
         private DeliveryFailureMode failureMode = DeliveryFailureMode.LOG;
+        /** The sender threads of after-commit publishes. */
+        private final AfterCommit afterCommit = new AfterCommit();
 
         public DeliveryFailureMode getFailureMode() {
             return failureMode;
@@ -298,6 +301,47 @@ public class AmqpConnectorProperties {
 
         public void setFailureMode(DeliveryFailureMode failureMode) {
             this.failureMode = failureMode;
+        }
+
+        public AfterCommit getAfterCommit() {
+            return afterCommit;
+        }
+    }
+
+    /**
+     * The bounded sender threads of after-commit publishes: the engine thread that commits only hands a send over, so
+     * a broker that is down never holds an engine thread or database connection.
+     */
+    public static class AfterCommit {
+        /** Number of sender threads, 1 to 256. With more than one, the order of the sends is not defined. */
+        private int threads = AfterCommitDispatcher.DEFAULT_THREADS;
+        /** How many sends may wait for a free thread, 1 to 1,000,000; a full queue is reported to the failure handler. */
+        private int queueCapacity = AfterCommitDispatcher.DEFAULT_QUEUE_CAPACITY;
+        /** How long stopping waits for queued and running sends, at most five minutes; the rest is reported. */
+        private Duration shutdownTimeout = AfterCommitDispatcher.DEFAULT_SHUTDOWN_TIMEOUT;
+
+        public int getThreads() {
+            return threads;
+        }
+
+        public void setThreads(int threads) {
+            this.threads = threads;
+        }
+
+        public int getQueueCapacity() {
+            return queueCapacity;
+        }
+
+        public void setQueueCapacity(int queueCapacity) {
+            this.queueCapacity = queueCapacity;
+        }
+
+        public Duration getShutdownTimeout() {
+            return shutdownTimeout;
+        }
+
+        public void setShutdownTimeout(Duration shutdownTimeout) {
+            this.shutdownTimeout = shutdownTimeout;
         }
     }
 

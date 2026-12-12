@@ -14,9 +14,9 @@ Not for: exactly-once end to end (delivery is at-least-once, see below; use a tr
 
 | Side | Guarantee |
 |---|---|
-| Outbound, `AFTER_COMMIT` (default) | The message is published by a transaction listener on `COMMITTED`: nothing is published when the transaction rolls back. The publish waits for the broker's **publisher confirm** (`confirm-timeout`) and uses `mandatory`: a message that no queue accepts is returned by the broker and fails the publish. The commit and the publish are not atomic: if the JVM dies in between, or the broker is unreachable, nacks or does not confirm in time, the message is lost (after a confirm timeout it may still arrive). The failure is logged at ERROR and passed to the `DeliveryFailureHandler`; with `failure-mode: THROW` it is also thrown to the caller of the engine command, although the process state is already committed. |
+| Outbound, `AFTER_COMMIT` (default) | Queued by a transaction listener on `COMMITTED` and published by the connector's own sender threads: nothing is published when the transaction rolls back, and the committing thread (a job executor thread, a REST request) returns at once. It never waits for the broker and never holds the engine's database connection while the broker is down (the engine fires `COMMITTED` before it closes the connection, so a publish inside the listener would, up to the connection timeout and `confirm-timeout`). The publish waits for the broker's **publisher confirm** (`confirm-timeout`) and uses `mandatory`: a message that no queue accepts is returned by the broker and fails the publish. The commit and the publish are not atomic: if the JVM dies in between, or the broker is unreachable, nacks or does not confirm in time, the message is lost (after a confirm timeout it may still arrive). The sender queue is bounded (`publisher.after-commit.threads`, `publisher.after-commit.queue-capacity`): a message that does not fit is reported at once. A failure is logged at ERROR and passed to the `DeliveryFailureHandler`. With `publisher.failure-mode: THROW`, a message that cannot be queued (queue full or sender closed) is also thrown to the caller of the engine command, although the process state is already committed; the other deliveries of the transaction are made first and the first failure is thrown afterwards (further ones attached as suppressed exceptions). A publish that fails on a sender thread is only logged in both modes, because the command has completed by then. All deliveries of a transaction share one `COMMITTED` listener and are made in order, and the default is **one sender thread**, so they reach the broker in commit order, as they did when they ran inside the listener. With `publisher.after-commit.threads` above 1 the sends run in parallel and their order, within a transaction too, is not defined (a queue keeps the order of what reaches it). On shutdown the sender threads finish queued publishes for `publisher.after-commit.shutdown-timeout` (10 s); messages still unsent after that are logged at ERROR with their exchange and routing key (never the payload) and each is passed to the failure handler (`onFailure`, "not sent: the engine shut down"), so a handler that writes an outbox can replay them. **On a plain engine, call `plugin.close()` after closing the engine**: the sender threads are daemons, so a JVM that exits without it loses the queued messages without any log line. With Spring the starter closes the plugin after the engine. |
 | Outbound, `IMMEDIATE` | Published and confirmed synchronously inside the transaction; a failure fails the transaction; a rollback does not recall the message. |
-| Inbound | At-least-once, manual acknowledgement. `basic.ack` is sent only after the engine call succeeded (or the message was dead-lettered). A crash or lost connection between the engine call and the ack redelivers the message: make starts idempotent (business key) and correlation tolerant. |
+| Inbound | At-least-once, manual acknowledgement. A `correlate-message` subscription reaches **waiting process instances only**: when none waits for the message, it fails (retry, then poison) and is never turned into a new process instance by a message start event that uses the same message name. `basic.ack` is sent only after the engine call succeeded (or the message was dead-lettered). A crash or lost connection between the engine call and the ack redelivers the message: make starts idempotent (business key) and correlation tolerant. |
 
 ## Installation
 
@@ -54,6 +54,15 @@ Spring Boot:
 and configure at least one broker under `operaton.extensions.connector.amqp.brokers.<name>`. The starter brings `operaton-engine-plugin-connect`, so `amqp-publish` works in BPMN without further setup.
 
 Shared engine: put `amqp-connector` and its dependencies (`amqp-client`, `jackson-databind`) into the shared `lib/` and add `io.github.kthoms.operaton.connector.amqp.AmqpConnectorPlugin` as a process engine plugin in `bpm-platform.xml`. The Operaton Connect SPI keeps connectors in a JVM-wide registry: `amqp-publish` uses the brokers of the last plugin started in the JVM.
+
+### Upgrading from 0.1.x
+
+- **After-commit sends are asynchronous.** The `COMMITTED` listener only queues the message; the committing thread returns before it is sent. Code or tests that read the result of an `AFTER_COMMIT` send right after the command must wait for it. Use `deliveryMode: IMMEDIATE` where the send must happen inside the task.
+- **Sender threads.** New settings `publisher.after-commit.threads` (default **1**, so the messages keep commit order as in 0.1.x), `.queue-capacity` (1000) and `.shutdown-timeout` (10 s). More than one thread gives up the send order, also within a transaction.
+- **`THROW` means something else.** It no longer throws a failed send: a send that fails on a sender thread is only logged. It throws to the caller of the committed command what cannot be queued (queue full or closed), after all other deliveries of the transaction were made.
+- **Custom `DeliveryFailureHandler`.** `onFailure` now runs on a sender thread: an exception it throws is logged and no longer fails the command, so a handler that relied on throwing from `onFailure` must throw from the new `onRejected` (default: calls `onFailure`; runs on the committing thread) instead. Keep `onFailure` short; it must not block.
+- **A closed plugin refuses use.** After `close()`, the accessors of the plugin throw instead of creating new clients, and `close()` first sends the queued messages (bounded by the shutdown timeout) and reports the rest to `onFailure`. On a plain engine, call `close()` after closing the engine.
+- **Correlation never starts a process.** A `correlate-message` subscription reaches waiting instances only. In 0.1.x a message start event of the same message name could start a new instance when no instance waited; now the message fails (retry, then poison). To start processes use a `start-process` subscription.
 
 ## Usage
 
@@ -118,7 +127,7 @@ Topology: the queue must exist (checked at start) unless `declare-queue` is set 
 Failure handling:
 
 - A message that is not valid UTF-8 or JSON where a path needs it, or lacks a required value, is **poison**. A JSON parse error names only the exception class and the line and column (for example `JsonParseException at line 1, column 14`), never the text of the payload, which may hold secrets.
-- An **engine failure** (no process waits for the message, the process throws, optimistic locking) leaves the message unacknowledged and is retried in place with exponential back-off (`initial-backoff` x `backoff-multiplier`, up to `max-backoff`), in order, up to `max-attempts` (default 5); then it is poison. A shutdown requeues a message that is waiting for a retry.
+- An **engine failure** (no process waits for the message, the process throws, optimistic locking; a message start event of the same name is deliberately not used) leaves the message unacknowledged and is retried in place with exponential back-off (`initial-backoff` x `backoff-multiplier`, up to `max-backoff`), in order, up to `max-attempts` (default 5); then it is poison. A shutdown requeues a message that is waiting for a retry.
 - **Poison** with `on-poison: dead-letter` (default): a copy with `x-dlt-reason`, `x-dlt-subscription`, `x-dlt-original-queue`, `x-dlt-original-exchange` and `x-dlt-original-routing-key` headers is published (confirmed) to `dead-letter-exchange` (default: the default exchange) with `dead-letter-routing-key` (default `<queue>.dlq`, declared with the queue when `declare-queue` is set), then the original is acknowledged. If that publish fails the original is requeued. With `on-poison: reject` the message is rejected without requeue, and the broker dead-letters it when the queue has an `x-dead-letter-exchange` (queue argument or policy) and drops it otherwise.
 - **Shutdown** cancels the consumers, finishes the messages in progress and acknowledges them, requeues prefetched ones, closes the channels.
 - **Connection loss**: the client recovers the connection, the declarations and the consumers automatically (`recovery-interval`); unacknowledged messages are redelivered.
@@ -144,7 +153,10 @@ Spring Boot properties `operaton.extensions.connector.amqp.*`:
 | `brokers.<name>.recovery-interval` | `5s` | pause between recovery attempts |
 | `brokers.<name>.confirm-timeout` | `10s` | wait for a publisher confirm |
 | `default-broker` | the only broker | broker used when none is named |
-| `publisher.failure-mode` | `LOG` | `LOG` or `THROW` for a failed after-commit publish |
+| `publisher.failure-mode` | `LOG` | `LOG` or `THROW`: for an after-commit message that cannot be queued (queue full) `THROW` also throws to the caller of the committed command; a failed publish is logged in both |
+| `publisher.after-commit.threads` | `1` | sender threads of after-commit messages, 1 to 256; the default keeps commit order, above 1 the send order is not defined |
+| `publisher.after-commit.queue-capacity` | `1000` | messages that may wait for a free sender thread, 1 to 1,000,000 |
+| `publisher.after-commit.shutdown-timeout` | `10s` | wait for queued and running publishes on close, at most 5 minutes; the rest is reported to the failure handler |
 | `consumer.shutdown-timeout` | `15s` | wait for the messages in progress on stop |
 | `subscriptions[n].name` | required | unique name |
 | `subscriptions[n].broker` | default broker | |
@@ -167,7 +179,7 @@ Spring Boot properties `operaton.extensions.connector.amqp.*`:
 | `subscriptions[n].max-attempts` | `5` | engine attempts before poison |
 | `subscriptions[n].initial-backoff` / `backoff-multiplier` / `max-backoff` | `1s` / `2.0` / `30s` | |
 
-Plain engine plugin properties: `brokers` (map of `BrokerConfig`), `defaultBroker`, `deliveryFailureMode`, `deliveryFailureHandler`, `subscriptions` (list of `AmqpSubscription`), `shutdownTimeoutMillis`, `autoStartConsumers`, `registerDelegateBean`.
+Plain engine plugin properties: `brokers` (map of `BrokerConfig`), `defaultBroker`, `deliveryFailureMode`, `deliveryFailureHandler`, `afterCommitThreads`, `afterCommitQueueCapacity`, `afterCommitShutdownTimeoutMillis`, `subscriptions` (list of `AmqpSubscription`), `shutdownTimeoutMillis`, `autoStartConsumers`, `registerDelegateBean`.
 
 ## Compatibility
 
