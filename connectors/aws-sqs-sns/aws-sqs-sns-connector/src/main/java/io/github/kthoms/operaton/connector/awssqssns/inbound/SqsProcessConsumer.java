@@ -142,6 +142,8 @@ public final class SqsProcessConsumer implements AutoCloseable {
             throw new IllegalStateException(
                     "SQS subscription '%s' is already started or closed".formatted(subscription.name()));
         }
+        // a correlating subscription needs a non-public engine method: an engine without it fails here, not per message
+        handler.verifyEngine();
         Duration socketTimeout = connection.config().getSocketTimeout();
         if (subscription.waitTime().plusSeconds(5).compareTo(socketTimeout) > 0) {
             throw new IllegalStateException(
