@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicReference;
@@ -39,6 +40,10 @@ final class AfterCommitBuffer {
 
     private static final Map<CommandContext, AfterCommitBuffer> BUFFERS =
             Collections.synchronizedMap(new WeakHashMap<>());
+
+    // command contexts whose COMMITTED listener of ours already ran: an event added to one of them is made at once
+    private static final Set<CommandContext> COMMITTED_CONTEXTS =
+            Collections.newSetFromMap(Collections.synchronizedMap(new WeakHashMap<>()));
 
     private enum State {
         OPEN,
@@ -73,6 +78,17 @@ final class AfterCommitBuffer {
             String description,
             DeliveryFailureHandler failureHandler,
             AfterCommitDispatcher.Task task) {
+        if (COMMITTED_CONTEXTS.contains(commandContext)) {
+            // registered from another COMMITTED listener: the commit is behind us and no listener of ours runs again
+            LOG.warn(
+                    "{} was registered after the transaction committed (from a transaction listener): it is queued"
+                            + " at once, not ordered against the earlier events of this command",
+                    description);
+            Entry late = new Entry(dispatcher, targetName, description, failureHandler, task);
+            Throwable failure = handOver(late);
+            rethrow(failure);
+            return;
+        }
         AfterCommitBuffer buffer;
         boolean first = false;
         synchronized (BUFFERS) {
@@ -115,30 +131,43 @@ final class AfterCommitBuffer {
 
     private void deliverAll(CommandContext commandContext) {
         BUFFERS.remove(commandContext);
+        COMMITTED_CONTEXTS.add(commandContext);
         // settled first: a failure of this listener, and the rollback that follows it, must not report again
         if (state.getAndSet(State.SETTLED) == State.SETTLED) {
             return;
         }
         Throwable first = null;
         for (Entry entry : entries) {
-            try {
-                entry.dispatcher().submit(entry.task());
-            } catch (RejectedExecutionException e) {
-                try {
-                    entry.failureHandler().onRejected(entry.description(), rejection(entry, e));
-                } catch (RuntimeException | Error failure) {
-                    first = keep(first, failure);
-                }
-            } catch (RuntimeException | Error failure) {
-                // not a rejection: still no reason to skip the events after it
-                first = keep(first, failure);
-            }
+            // every event is handed over, whatever the earlier ones threw
+            first = keep(first, handOver(entry));
         }
         entries.clear();
-        if (first instanceof RuntimeException runtime) {
+        rethrow(first);
+    }
+
+    /** Queues one event; a rejection goes to the failure handler. Returns what was thrown, or null. */
+    private static Throwable handOver(Entry entry) {
+        try {
+            entry.dispatcher().submit(entry.task());
+            return null;
+        } catch (RejectedExecutionException e) {
+            try {
+                entry.failureHandler().onRejected(entry.description(), rejection(entry, e));
+                return null;
+            } catch (RuntimeException | Error failure) {
+                return failure;
+            }
+        } catch (RuntimeException | Error failure) {
+            // not a rejection: still no reason to skip the events after it
+            return failure;
+        }
+    }
+
+    private static void rethrow(Throwable failure) {
+        if (failure instanceof RuntimeException runtime) {
             throw runtime;
         }
-        if (first instanceof Error error) {
+        if (failure instanceof Error error) {
             throw error;
         }
     }
@@ -151,6 +180,7 @@ final class AfterCommitBuffer {
         if (!state.compareAndSet(State.COMMITTING, State.SETTLED)) {
             return;
         }
+        VirtualMachineError fatal = null;
         for (Entry entry : entries) {
             LOG.error(
                     "{} was NOT sent: the transaction was committing when another after-commit listener or the"
@@ -167,12 +197,18 @@ final class AfterCommitBuffer {
                                         0,
                                         0,
                                         null));
-            } catch (RuntimeException e) {
-                // the engine is already handling a failure: do not mask it, but do not lose this one either
+            } catch (RuntimeException | Error e) {
+                // the engine is already handling a failure: do not mask it, do not skip the later events
                 LOG.error("The CloudEvents failure handler failed for {}", entry.description(), e);
+                if (e instanceof VirtualMachineError vme && fatal == null) {
+                    fatal = vme;
+                }
             }
         }
         entries.clear();
+        if (fatal != null) {
+            throw fatal;
+        }
     }
 
     private static CloudEventDeliveryException rejection(Entry entry, RejectedExecutionException cause) {
@@ -185,8 +221,16 @@ final class AfterCommitBuffer {
                 cause);
     }
 
+    /** The first failure wins, but a {@link VirtualMachineError} wins over everything; the others are suppressed. */
     private static Throwable keep(Throwable first, Throwable next) {
+        if (next == null) {
+            return first;
+        }
         if (first == null) {
+            return next;
+        }
+        if (next instanceof VirtualMachineError && !(first instanceof VirtualMachineError)) {
+            next.addSuppressed(first);
             return next;
         }
         first.addSuppressed(next);

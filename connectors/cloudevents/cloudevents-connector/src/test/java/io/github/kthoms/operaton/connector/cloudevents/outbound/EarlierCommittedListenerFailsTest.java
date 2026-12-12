@@ -9,6 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kthoms.operaton.connector.cloudevents.CloudEventsConnectorPlugin;
 import io.github.kthoms.operaton.connector.cloudevents.EngineSupport;
+import io.github.kthoms.operaton.connector.cloudevents.LogCapture;
 import java.io.IOException;
 import java.net.ServerSocket;
 import java.time.Duration;
@@ -52,7 +53,13 @@ class EarlierCommittedListenerFailsTest {
                 .build()));
         plugin.setAfterCommitThreads(1);
         plugin.setAfterCommitQueueCapacity(10);
-        plugin.setDeliveryFailureHandler((description, failure) -> REJECTED.add(description));
+        plugin.setDeliveryFailureHandler((description, failure) -> {
+            REJECTED.add(description);
+            if (description.contains("multi-1")) {
+                // an Error from the handler must not skip the report of the events after it
+                throw new AssertionError("an Error from the handler");
+            }
+        });
         return plugin;
     });
 
@@ -66,17 +73,29 @@ class EarlierCommittedListenerFailsTest {
         var executor = engine.getProcessEngineConfiguration().getCommandExecutorTxRequired();
         RuntimeService runtime = engine.getProcessEngine().getRuntimeService();
 
-        assertThatThrownBy(() -> executor.execute(commandContext -> {
-                    commandContext
-                            .getTransactionContext()
-                            .addTransactionListener(
-                                    org.operaton.bpm.engine.impl.cfg.TransactionState.COMMITTED, ctx -> {
-                                        throw new IllegalStateException("an earlier listener fails");
-                                    });
-                    runtime.startProcessInstanceByKey("emit-three");
-                    return null;
-                }))
-                .hasMessageContaining("an earlier listener fails");
+        try (LogCapture log = new LogCapture()) {
+            assertThatThrownBy(() -> executor.execute(commandContext -> {
+                        commandContext
+                                .getTransactionContext()
+                                .addTransactionListener(
+                                        org.operaton.bpm.engine.impl.cfg.TransactionState.COMMITTED, ctx -> {
+                                            throw new IllegalStateException("an earlier listener fails");
+                                        });
+                        runtime.startProcessInstanceByKey("emit-three");
+                        return null;
+                    }))
+                    .hasMessageContaining("an earlier listener fails");
+
+            assertThat(log.events())
+                    .filteredOn(e -> e.getLevel() == ch.qos.logback.classic.Level.ERROR
+                            && e.getFormattedMessage().contains("was NOT sent"))
+                    .extracting(e -> e.getFormattedMessage())
+                    .hasSize(3)
+                    .satisfiesExactly(
+                            m -> assertThat(m).contains("multi-1"),
+                            m -> assertThat(m).contains("multi-2"),
+                            m -> assertThat(m).contains("multi-3"));
+        }
 
         assertThat(REJECTED).hasSize(3).allSatisfy(d -> assertThat(d).contains("multi-"));
         assertThat(AfterCommitBuffer.pending()).isZero();

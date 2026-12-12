@@ -42,7 +42,7 @@ class ThrowOneListenerPerTransactionTest {
         plugin.setTargets(List.of(CloudEventTarget.builder("stuck")
                 .url("http://localhost:" + STUCK.getLocalPort() + "/events")
                 .defaultSource("/operaton/orders")
-                .requestTimeout(Duration.ofSeconds(2))
+                .requestTimeout(Duration.ofSeconds(50))
                 .maxAttempts(1)
                 .build()));
         plugin.setAfterCommitThreads(1);
