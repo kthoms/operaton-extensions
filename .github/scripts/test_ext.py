@@ -388,9 +388,9 @@ class ReleaseInfoTest(unittest.TestCase):
 
 
 class BuildSelectionTest(unittest.TestCase):
-    """changed-extensions.sh and compat-matrix.sh on commits in a throwaway clone of this repository
-    with the work tree's scripts: which changes select a build, and which minors a pull request
-    builds."""
+    """changed-extensions.sh, compat-matrix.sh and check-structure.sh on commits in a throwaway clone
+    of this repository with the work tree's scripts: which changes select a build, which minors a
+    pull request builds, and which structure deviations fail on `release` (--since)."""
 
     @classmethod
     def setUpClass(cls):
@@ -566,6 +566,96 @@ class BuildSelectionTest(unittest.TestCase):
         pinned = self.git("rev-parse", "HEAD").strip()
         self.change({"compatibility/operaton-2.1/pom.xml": lambda t: t + "\n<!-- pin moved -->\n"})
         self.assertEqual(self.compat("--newest-only", "--since", pinned), ["2.1", "2.2"])
+
+    # check-structure.sh --since <base>: on `release`, the extension folders stay at their released
+    # states, older than rules added later; only a deviation the change introduces fails there.
+    WRAPPER = ("mvnw", "mvnw.cmd", ".mvn/wrapper/maven-wrapper.properties")
+
+    def structure(self, *args, ext="connectors/s3"):
+        env = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"}
+        return subprocess.run(["bash", ".github/scripts/check-structure.sh", *args, ext], cwd=self.dir,
+                              capture_output=True, text=True, env=env)
+
+    def set_wrapper(self, ext, present):
+        """Commits <ext> with (a copy of the root) or without its Maven Wrapper; returns the commit."""
+        for f in self.WRAPPER:
+            target = self.dir / ext / f
+            if present:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(self.dir / f, target)
+            elif target.exists():
+                target.unlink()
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", "wrapper" if present else "no wrapper")
+        return self.git("rev-parse", "HEAD").strip()
+
+    def test_structure_without_since_fails_every_deviation(self):
+        clean = self.set_wrapper("connectors/s3", True)
+        self.assertEqual(self.structure().returncode, 0, self.structure().stdout)
+        self.assertEqual(self.structure("--since", clean).returncode, 0)
+        self.set_wrapper("connectors/s3", False)
+        out = self.structure()
+        self.assertEqual(out.returncode, 1)
+        for f in self.WRAPPER:
+            self.assertIn(f"✗ {f} is missing", out.stdout)
+
+    def test_structure_since_tolerates_only_deviations_the_base_had(self):
+        released = self.set_wrapper("connectors/s3", False)  # a released state from before the rule
+        self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})  # a Dependabot-like change
+        out = self.structure("--since", released)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        for f in self.WRAPPER:
+            self.assertIn(f"! {f} is missing", out.stdout)
+        self.assertIn("except 3 deviation(s) it already had", out.stdout)
+        # a deviation the change introduces still fails, next to the tolerated ones
+        self.change({"connectors/s3/README.md": lambda t: t.replace("## Example", "## Examples")})
+        out = self.structure("--since", released)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("✗ README.md: heading '## Example' is missing", out.stdout)
+        self.assertIn("! mvnw is missing", out.stdout)
+        # adding the wrapper on top of a released state without one is fine
+        self.git("reset", "-q", "--hard", released)
+        self.set_wrapper("connectors/s3", True)
+        self.assertEqual(self.structure("--since", released).returncode, 0)
+
+    def test_structure_since_fails_what_the_change_breaks(self):
+        released = self.set_wrapper("connectors/s3", True)  # released with its wrapper
+        self.git("rm", "-q", "connectors/s3/mvnw")
+        self.git("commit", "-q", "-m", "drop mvnw")
+        out = self.structure("--since", released)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("✗ mvnw is missing", out.stdout)
+        # a copy that no longer matches the root wrapper is a new deviation too
+        self.git("reset", "-q", "--hard", released)
+        self.change({"connectors/s3/mvnw.cmd": lambda t: t + "rem x\n"})
+        out = self.structure("--since", released)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("✗ mvnw.cmd differs", out.stdout)
+
+    def test_structure_since_without_a_baseline_fails_every_deviation(self):
+        no_wrapper = self.set_wrapper("connectors/s3", False)
+        # unknown base and all-zero base (a new branch): no baseline
+        for base in ("f" * 40, "0" * 40):
+            with self.subTest(base):
+                out = self.structure("--since", base)
+                self.assertEqual(out.returncode, 1)
+                self.assertIn("✗ mvnw is missing", out.stdout)
+                self.assertIn("is not available", out.stderr)
+        # an extension the change adds has no state at the base
+        shutil.copytree(self.dir / "connectors/s3", self.dir / "connectors/s3copy")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "copy")
+        out = self.structure("--since", no_wrapper, ext="connectors/s3copy")
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("✗ mvnw is missing", out.stdout)
+
+    def test_structure_usage(self):
+        for args in (("--since",), ("--since", "HEAD", "connectors/s3", "x")):
+            with self.subTest(args):
+                out = subprocess.run(["bash", ".github/scripts/check-structure.sh", *args], cwd=self.dir,
+                                     capture_output=True, text=True)
+                self.assertEqual(out.returncode, 1)
+                self.assertIn("usage", out.stderr)
 
 if __name__ == "__main__":
     unittest.main()

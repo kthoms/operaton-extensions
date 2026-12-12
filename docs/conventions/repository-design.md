@@ -193,6 +193,12 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
   unchanged, and the release, manifest and catalog tooling.
 - Every run: the catalog check, the tests of the scripts (`.github/scripts/test_ext.py`) and the
   structure check (`.github/scripts/check-structure.sh`) of **every** extension, a few seconds.
+  On pull requests into and pushes to `release`, the structure check runs with `--since <base>`:
+  a deviation the extension already had at the base of the change is a warning, and only the
+  deviations the change introduces fail, because the extension folders there stay at their
+  released states, which predate rules added later (such as the per-extension
+  [Maven Wrapper](module-structure.md#maven-wrapper)). Everywhere else (and on `release` when the
+  base is unknown, or for an extension the change adds) every deviation fails.
 - One job per (extension, Operaton minor): unit and engine tests of the extension's artifact
   modules. **On pull requests into `develop`: the newest declared minor plus every minor the pull
   request adds to `compatibility` or whose `compatibility/operaton-<minor>/` pin it changes; the

@@ -2,10 +2,18 @@
 # Copyright the Operaton contributors.
 # SPDX-License-Identifier: Apache-2.0
 #
-# Usage: check-structure.sh <extension-path>      e.g. check-structure.sh connectors/kafka
+# Usage: check-structure.sh [--since <ref>] <extension-path>      e.g. check-structure.sh connectors/kafka
 #
 # Verifies that an extension follows the homogeneous layout of
 # docs/conventions/repository-design.md and exits non-zero, listing every deviation, if not.
+#
+# --since <ref> (build.yml passes it on the branch `release` only, with the base of the change): a
+# deviation the extension already had at <ref>, found by these same rules on its tree at <ref>, is
+# reported as a warning; only the deviations the change introduces fail. Extension folders on
+# `release` stay at their released states, which predate the rules added since (e.g. the
+# per-extension Maven Wrapper), while the shared tree with this script is that of the latest minor
+# release. Without --since, when <ref> is not a commit, or when the extension does not exist at
+# <ref>, every deviation fails (develop, main, manual runs).
 #
 # Every extension:
 #   - extension.yml: valid manifest (kind matches the folder, name equals the folder, build,
@@ -25,12 +33,56 @@
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 
-[ $# -eq 1 ] || die "usage: $0 <extension-path>"
+SINCE=""
+if [ "${1:-}" = --since ]; then
+  [ $# -eq 3 ] || die "usage: $0 [--since <ref>] <extension-path>"
+  SINCE="$2"
+  shift 2
+fi
+[ $# -eq 1 ] || die "usage: $0 [--since <ref>] <extension-path>"
 EXT="${1%/}"
+SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd_repo_root
 
+# --since: the deviations of the extension at $SINCE, one per line, computed on the first error
+BASELINE=""
+BASELINE_DONE=0
+baseline() {
+  BASELINE_DONE=1
+  [ -n "$SINCE" ] || return 0
+  if ! git rev-parse --verify --quiet "$SINCE^{commit}" >/dev/null; then
+    warn "$EXT: base '$SINCE' is not available: every structure error counts"
+    return 0
+  fi
+  [ -n "$(git ls-tree --name-only "$SINCE" -- "$EXT/")" ] || return 0 # new since $SINCE: no baseline
+  local tmp paths status
+  tmp="$(mktemp -d)" || die "cannot create a temporary directory"
+  # the extension and the shared files these rules read (the root wrapper, compatibility/)
+  paths="$(git ls-tree --name-only "$SINCE" -- "$EXT" compatibility mvnw mvnw.cmd .mvn)"
+  # shellcheck disable=SC2086 # one path per line, no spaces in these names
+  if ! git archive --format=tar "$SINCE" -- $paths | tar -x -C "$tmp"; then
+    rm -rf "$tmp"
+    die "$EXT: cannot extract its tree at $SINCE"
+  fi
+  git -C "$tmp" init -q || { rm -rf "$tmp"; die "cannot initialise $tmp"; }
+  BASELINE="$(cd "$tmp" && env -u GITHUB_ACTIONS bash "$SELF" "$EXT" 2>/dev/null)" && status=0 || status=$?
+  rm -rf "$tmp"
+  case "$status" in
+    0) BASELINE="" ;;
+    1) BASELINE="$(printf '%s\n' "$BASELINE" | sed -n 's/^  ✗ //p')" ;;
+    *) die "$EXT: the structure check of its tree at $SINCE failed with status $status" ;;
+  esac
+}
+
 ERRORS=0
+KNOWN=0
 err() {
+  [ "$BASELINE_DONE" -eq 1 ] || baseline
+  if [ -n "$BASELINE" ] && printf '%s\n' "$BASELINE" | grep -qxF -- "$*"; then
+    KNOWN=$((KNOWN + 1))
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::warning::$EXT: $* (already at $SINCE)"; else echo "  ! $* (already at $SINCE)"; fi
+    return 0
+  fi
   ERRORS=$((ERRORS + 1))
   if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::error::$EXT: $*"; else echo "  ✗ $*"; fi
 }
@@ -216,4 +268,8 @@ if [ "$ERRORS" -gt 0 ]; then
   echo "$EXT: $ERRORS structure error(s). See docs/conventions/repository-design.md" >&2
   exit 1
 fi
-echo "$EXT: structure OK"
+if [ "$KNOWN" -gt 0 ]; then
+  echo "$EXT: structure OK, except $KNOWN deviation(s) it already had at $SINCE"
+else
+  echo "$EXT: structure OK"
+fi
