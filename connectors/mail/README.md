@@ -239,6 +239,10 @@ never logged (`MailSettings.toString()` masks them). Defaults added when absent:
 
 Invalid configuration (no host, bad pattern, duplicate route, `move` without folder) stops the application at startup.
 
+## Upgrading from 0.1.x
+
+The public method `MailVariables.from(Mail, String)` was removed; it is replaced by `MailVariables.from(Mail, String prefix, int limit, Supplier<ProcessEngineConfigurationImpl> configuration)`, which converts texts over the string-variable-limit (the poller calls it with `mailService.stringVariableLimit()`). Code that only uses the poller, the connectors and the starter needs no change.
+
 ## Compatibility
 
 Verified in CI against these Operaton versions (from `extension.yml`):
