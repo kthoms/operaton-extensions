@@ -124,11 +124,8 @@ class AfterCommitOutageTest {
         // a moment: wait until the sender took it (queue empty again, thread busy for seconds) before the next one,
         // or the queue of one rejects full-2 and the failure is thrown where the test expects none
         start(runtime, "full-1");
-        await().atMost(Duration.ofSeconds(10)).until(() -> PLUGIN.getConnections()
-                        .get("main")
-                        .dispatcher()
-                        .queued()
-                == 0);
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> PLUGIN.getConnections().get("main").dispatcher().queued() == 0);
         start(runtime, "full-2");
         assertThatThrownBy(() -> start(runtime, "full-3"))
                 .isInstanceOf(RedisOperationException.class)
