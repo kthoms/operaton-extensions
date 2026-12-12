@@ -17,6 +17,7 @@ package io.github.kthoms.operaton.connector.nats;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.nats.publisher.NatsDeliveryException;
 import io.github.kthoms.operaton.connector.nats.publisher.OutboundMessage;
@@ -69,7 +70,9 @@ class AfterCommitFailureTest {
                         "publish-connector",
                         Variables.putValue("subject", "lost.event").putValue("payload", "x"));
 
-        assertThat(FAILED_SUBJECTS).containsExactly("lost.event");
+        // the publish runs on a sender thread after the command returned
+        await().atMost(Duration.ofSeconds(15))
+                .untilAsserted(() -> assertThat(FAILED_SUBJECTS).containsExactly("lost.event"));
         assertThat(engine.getHistoryService()
                         .createHistoricProcessInstanceQuery()
                         .finished()

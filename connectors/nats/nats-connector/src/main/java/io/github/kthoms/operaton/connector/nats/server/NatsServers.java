@@ -15,6 +15,7 @@
  */
 package io.github.kthoms.operaton.connector.nats.server;
 
+import io.github.kthoms.operaton.connector.nats.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.nats.publisher.DeliveryFailureHandler;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -31,14 +32,48 @@ public final class NatsServers implements AutoCloseable {
 
     private final Map<String, NatsServer> servers;
     private final String defaultName;
+    private final AfterCommitDispatcher dispatcher;
 
     /**
+     * Servers with a default {@link AfterCommitDispatcher}.
+     *
      * @param configs the server settings by logical name
      * @param defaultName the server used when none is named; may be {@code null} when there is exactly one server
      * @param failureHandler handles failed publishes after commit
      * @throws IllegalArgumentException when there is no server, the default is unknown or ambiguous
      */
     public NatsServers(Map<String, ServerConfig> configs, String defaultName, DeliveryFailureHandler failureHandler) {
+        this(configs, defaultName, failureHandler, new AfterCommitDispatcher());
+    }
+
+    /**
+     * @param configs the server settings by logical name
+     * @param defaultName the server used when none is named; may be {@code null} when there is exactly one server
+     * @param failureHandler handles failed publishes after commit
+     * @param dispatcher the sender threads of after-commit publishes, shared by all servers; owned by this object from
+     *     now on and closed with it (also when the arguments are rejected)
+     * @throws IllegalArgumentException when there is no server, the default is unknown or ambiguous
+     */
+    public NatsServers(
+            Map<String, ServerConfig> configs,
+            String defaultName,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher) {
+        this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
+        try {
+            this.servers = build(configs, defaultName, failureHandler, dispatcher);
+        } catch (RuntimeException e) {
+            dispatcher.close();
+            throw e;
+        }
+        this.defaultName = defaultName(this.servers, defaultName);
+    }
+
+    private static Map<String, NatsServer> build(
+            Map<String, ServerConfig> configs,
+            String defaultName,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher) {
         Objects.requireNonNull(configs, "configs");
         if (configs.isEmpty()) {
             throw new IllegalArgumentException("NATS connector: at least one server must be configured");
@@ -49,20 +84,20 @@ public final class NatsServers implements AutoCloseable {
                 throw new IllegalArgumentException(
                         "NATS connector: server key '%s' differs from its name '%s'".formatted(name, config.name()));
             }
-            created.put(name, new NatsServer(config, failureHandler));
+            created.put(name, new NatsServer(config, failureHandler, dispatcher));
         });
-        if (defaultName != null && !defaultName.isBlank()) {
-            if (!created.containsKey(defaultName)) {
-                throw new IllegalArgumentException("NATS connector: default server '%s' is not configured; servers: %s"
-                        .formatted(defaultName, created.keySet()));
-            }
-            this.defaultName = defaultName;
-        } else if (created.size() == 1) {
-            this.defaultName = created.keySet().iterator().next();
-        } else {
-            this.defaultName = null;
+        if (defaultName != null && !defaultName.isBlank() && !created.containsKey(defaultName)) {
+            throw new IllegalArgumentException("NATS connector: default server '%s' is not configured; servers: %s"
+                    .formatted(defaultName, created.keySet()));
         }
-        this.servers = Map.copyOf(created);
+        return Map.copyOf(created);
+    }
+
+    private static String defaultName(Map<String, NatsServer> servers, String defaultName) {
+        if (defaultName != null && !defaultName.isBlank()) {
+            return defaultName;
+        }
+        return servers.size() == 1 ? servers.keySet().iterator().next() : null;
     }
 
     /**
@@ -96,9 +131,18 @@ public final class NatsServers implements AutoCloseable {
         return servers.values();
     }
 
-    /** Closes every server. */
+    /** The sender threads of after-commit publishes, shared by all servers. */
+    public AfterCommitDispatcher dispatcher() {
+        return dispatcher;
+    }
+
+    /**
+     * Stops the after-commit sender threads first (waiting for pending sends, bounded; abandoned messages are
+     * reported), then closes every server. Idempotent.
+     */
     @Override
     public void close() {
+        dispatcher.close();
         servers.values().forEach(NatsServer::close);
     }
 }

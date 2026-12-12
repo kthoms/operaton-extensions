@@ -15,6 +15,7 @@
  */
 package io.github.kthoms.operaton.connector.nats.server;
 
+import io.github.kthoms.operaton.connector.nats.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.nats.publisher.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.nats.publisher.NatsPublisher;
 import io.nats.client.AuthenticationException;
@@ -40,16 +41,42 @@ public final class NatsServer implements AutoCloseable {
 
     private final ServerConfig config;
     private final NatsPublisher publisher;
+    /** The dispatcher this server created itself and closes; {@code null} when the caller supplied one. */
+    private final AfterCommitDispatcher ownedDispatcher;
+
     private Connection connection;
     private boolean closed;
 
     /**
+     * A server with sender threads of its own for after-commit publishes, closed with the server.
+     *
      * @param config the connection settings
      * @param failureHandler called when a publish after the engine commit fails
      */
     public NatsServer(ServerConfig config, DeliveryFailureHandler failureHandler) {
+        this(config, failureHandler, new AfterCommitDispatcher(), true);
+    }
+
+    /**
+     * A server that publishes after-commit messages on a shared dispatcher.
+     *
+     * @param config the connection settings
+     * @param failureHandler called when a publish after the engine commit fails or cannot be queued
+     * @param dispatcher the sender threads of after-commit publishes; not closed by this server (close it before the
+     *     servers so that queued messages can still be sent)
+     */
+    public NatsServer(ServerConfig config, DeliveryFailureHandler failureHandler, AfterCommitDispatcher dispatcher) {
+        this(config, failureHandler, dispatcher, false);
+    }
+
+    private NatsServer(
+            ServerConfig config,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher,
+            boolean ownsDispatcher) {
         this.config = Objects.requireNonNull(config, "config");
-        this.publisher = new NatsPublisher(this, Objects.requireNonNull(failureHandler, "failureHandler"));
+        this.ownedDispatcher = ownsDispatcher ? dispatcher : null;
+        this.publisher = new NatsPublisher(this, Objects.requireNonNull(failureHandler, "failureHandler"), dispatcher);
     }
 
     public ServerConfig config() {
@@ -104,9 +131,15 @@ public final class NatsServer implements AutoCloseable {
         return e instanceof AuthenticationException;
     }
 
-    /** Closes the connection; later use fails. */
+    /**
+     * Closes the connection; later use fails. A dispatcher this server created is drained first (bounded) so that
+     * queued messages still have a connection.
+     */
     @Override
     public void close() {
+        if (ownedDispatcher != null) {
+            ownedDispatcher.close();
+        }
         Connection toClose;
         synchronized (this) {
             closed = true;
