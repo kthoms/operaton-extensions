@@ -57,6 +57,9 @@
       <bpmn:outgoing>flowToExtract</bpmn:outgoing>
     </bpmn:serviceTask>
     <bpmn:sequenceFlow id="flowToExtract" sourceRef="mergeBundle" targetRef="extractArchiveText"/>
+    <!-- ${text} reaches the process as a plain String variable, which the engine stores in at most 2000 characters
+         (Oracle) or 4000 (other databases): fine for the two short pages of this bundle. A document that can have
+         more text needs the delegate with the typed mapping described in the connector's README (Extract text). -->
     <bpmn:serviceTask id="extractArchiveText" name="Extract archive text">
       <bpmn:extensionElements>
         <operaton:connector>

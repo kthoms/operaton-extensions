@@ -46,8 +46,9 @@ import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
  */
 class StringVariableLimitEngineTest {
 
-    static final ProcessEngine DEFAULT_LIMIT = engine("pdf-limit-default", null);
-    static final ProcessEngine RAISED_LIMIT = engine("pdf-limit-raised", 4000);
+    static final ProcessEngine DEFAULT_LIMIT = engine("pdf-limit-default", null, true);
+    static final ProcessEngine RAISED_LIMIT = engine("pdf-limit-raised", 4000, true);
+    static final ProcessEngine NO_SPIN = engine("pdf-limit-nospin", null, false);
 
     private static PdfConnectorPlugin plugin(Integer limit) {
         PdfConnectorPlugin plugin = new PdfConnectorPlugin();
@@ -57,7 +58,7 @@ class StringVariableLimitEngineTest {
         return plugin;
     }
 
-    private static ProcessEngine build(String name, PdfConnectorPlugin plugin) {
+    private static ProcessEngine build(String name, PdfConnectorPlugin plugin, boolean spin) {
         StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
         configuration.setProcessEngineName(name);
         configuration.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000");
@@ -66,15 +67,17 @@ class StringVariableLimitEngineTest {
         configuration.setHistory("full");
         List<ProcessEnginePlugin> plugins = new ArrayList<>();
         plugins.add(new ConnectProcessEnginePlugin());
-        plugins.add(new SpinProcessEnginePlugin());
+        if (spin) {
+            plugins.add(new SpinProcessEnginePlugin());
+        }
         plugins.add(plugin);
         configuration.setProcessEnginePlugins(plugins);
         configuration.setBeans(new HashMap<>());
         return configuration.buildProcessEngine();
     }
 
-    private static ProcessEngine engine(String name, Integer limit) {
-        ProcessEngine engine = build(name, plugin(limit));
+    private static ProcessEngine engine(String name, Integer limit, boolean spin) {
+        ProcessEngine engine = build(name, plugin(limit), spin);
         engine.getRepositoryService()
                 .createDeployment()
                 .addClasspathResource("bpmn/extract-delegate-plain.bpmn")
@@ -88,6 +91,7 @@ class StringVariableLimitEngineTest {
     static void stop() {
         DEFAULT_LIMIT.close();
         RAISED_LIMIT.close();
+        NO_SPIN.close();
     }
 
     /** A one-page PDF whose extracted text is exactly {@code length} characters. */
@@ -105,6 +109,11 @@ class StringVariableLimitEngineTest {
     }
 
     private static byte[] pdf(int characters) throws IOException {
+        return pdfOfLines("x".repeat(100), characters);
+    }
+
+    /** A one-page PDF with {@code line} written repeatedly until {@code characters} characters are written. */
+    private static byte[] pdfOfLines(String line, int characters) throws IOException {
         try (PDDocument document = new PDDocument();
                 ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PDPage page = new PDPage();
@@ -116,10 +125,10 @@ class StringVariableLimitEngineTest {
                 content.newLineAtOffset(10, 780);
                 int remaining = characters;
                 while (remaining > 0) {
-                    int line = Math.min(100, remaining);
-                    content.showText("x".repeat(line));
+                    int length = Math.min(line.length(), remaining);
+                    content.showText(line.substring(0, length));
                     content.newLine();
-                    remaining -= line;
+                    remaining -= length;
                 }
                 content.endText();
             }
@@ -189,12 +198,61 @@ class StringVariableLimitEngineTest {
                 .hasStackTraceContaining("4000");
     }
 
+    @Test
+    void textWithQuotesBackslashesAndNonAsciiCharactersSurvivesTheConversion() throws IOException {
+        String line =
+                "say \"hi\" \\ caf\u00e9 \u20ac 100% {x} \u00fc ".repeat(4).substring(0, 100);
+        byte[] pdf = pdfOfLines(line, 2500);
+        String expected = PdfTestSupport.text(pdf);
+        assertThat(expected).hasSizeGreaterThan(2000).contains("\"hi\"", "\\", "caf\u00e9", "\u20ac");
+
+        ProcessInstance instance = DEFAULT_LIMIT
+                .getRuntimeService()
+                .startProcessInstanceByKey(
+                        "extract-delegate-plain",
+                        Variables.putValue("operation", "EXTRACT_TEXT").putValue("document", pdf));
+
+        TypedValue stored = DEFAULT_LIMIT.getRuntimeService().getVariableTyped(instance.getId(), "pdfText");
+        assertThat(stored).isInstanceOf(ObjectValue.class);
+        assertThat(stored.getValue()).isEqualTo(expected);
+    }
+
+    @Test
+    void aTextOverTheLimitOnAnEngineWithoutAJsonSerializerFailsWithAnExplanation() throws IOException {
+        byte[] pdf = pdfWithTextOfLength(2001);
+
+        assertThatThrownBy(() -> NO_SPIN.getRuntimeService()
+                        .startProcessInstanceByKey(
+                                "extract-delegate-plain",
+                                Variables.putValue("operation", "EXTRACT_TEXT").putValue("document", pdf)))
+                .hasStackTraceContaining("Cannot store a text of 2001 characters (more than 2000")
+                .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
+    }
+
+    @Test
+    void aTextWithinTheLimitRunsWithoutAJsonSerializer() throws IOException {
+        byte[] pdf = pdfWithTextOfLength(2000);
+
+        ProcessInstance instance = NO_SPIN.getRuntimeService()
+                .startProcessInstanceByKey(
+                        "extract-delegate-plain",
+                        Variables.putValue("operation", "EXTRACT_TEXT").putValue("document", pdf));
+
+        TypedValue stored = NO_SPIN.getRuntimeService().getVariableTyped(instance.getId(), "pdfText");
+        assertThat(stored).isInstanceOf(StringValue.class);
+    }
+
+    @Test
+    void theDefaultLimitConstructorUsesTheDocumentedDefault() {
+        assertThat((Object) new PdfDelegate(PdfService.withDefaults())).isNotNull();
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, -1, 4001})
     void aLimitOutsideOneTo4000StopsTheEngineFromStarting(int limit) {
         PdfConnectorPlugin plugin = plugin(limit);
 
-        assertThatThrownBy(() -> build("pdf-limit-invalid-" + Math.abs(limit), plugin))
+        assertThatThrownBy(() -> build("pdf-limit-invalid-" + Math.abs(limit), plugin, true))
                 .isInstanceOf(PdfOperationException.class)
                 .hasMessageContaining("string-variable-limit must be between 1 and 4000, was " + limit)
                 .hasMessageContaining("2000 characters on Oracle");
@@ -204,7 +262,7 @@ class StringVariableLimitEngineTest {
     @ValueSource(ints = {1, 4000})
     void theBoundsAreAccepted(int limit) {
         PdfConnectorPlugin plugin = plugin(limit);
-        ProcessEngine engine = build("pdf-limit-bound-" + limit, plugin);
+        ProcessEngine engine = build("pdf-limit-bound-" + limit, plugin, true);
         try {
             assertThat(plugin.getStringVariableLimit()).isEqualTo(limit);
         } finally {

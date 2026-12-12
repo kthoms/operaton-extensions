@@ -91,6 +91,8 @@ One connector id `pdf` with an `operation` parameter. The delegate `${pdf}` take
 <operaton:outputParameter name="pages">${pages}</operaton:outputParameter>
 ```
 
+This mapping stores `${text}` as a plain string variable, so it suits texts shorter than the limit of your database (2000 characters on Oracle, 4000 elsewhere); for longer texts see the next paragraphs.
+
 `document` takes a file variable (`${invoice}` resolves to its content), a byte array, or a stream. Lines are separated by `\n`. `startPage` and `endPage` select a range (1-based, validated against the page count), `sortByPosition=true` orders text by its position on the page instead of the content order, `password` opens an encrypted document.
 
 **Long text and the string variable limit.** The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 characters on Oracle (`NVARCHAR2(2000)`), 4000 on the other databases (`activiti.<db>.create.engine.sql` in `operaton-engine`). A longer string fails the transaction when it is flushed, and a job retry would extract again. The delegate therefore stores `pdfText` (and every other string output) as an object value in the JSON data format when it is longer than `string-variable-limit` (default 2000, 1 to 4000, anything else stops the start); it reads back as the same `String`. That needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`); without it the call fails with an explanation instead of the database error. On a database other than Oracle you may raise the limit up to 4000.
