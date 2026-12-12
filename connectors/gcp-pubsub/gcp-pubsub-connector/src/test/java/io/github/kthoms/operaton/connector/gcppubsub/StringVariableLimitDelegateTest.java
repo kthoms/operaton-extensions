@@ -99,6 +99,11 @@ class StringVariableLimitDelegateTest {
     @Test
     void anImmediatePublishStoresTheIdAsAJsonObjectValueWhenTheEngineCan() {
         String topic = EmulatorSupport.createTopic("limit-json");
+        // the emulator numbers messages with a counter that starts at 1 per emulator instance: publish before the
+        // subscription exists (so nobody receives them) until the next id is certain to have two characters
+        for (int i = 0; i < 10; i++) {
+            EmulatorSupport.publish(topic, "warm-up");
+        }
         String subscription = EmulatorSupport.createSubscription(topic, "limit-json-sub", false);
         // the emulator's ids are short ("15"): a limit of 1 makes every id longer than the limit
         GcpPubSubConnectorPlugin plugin = plugin(1);
@@ -114,8 +119,8 @@ class StringVariableLimitDelegateTest {
             TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "pubsubMessageId");
             assertThat(stored).isInstanceOf(ObjectValue.class);
             assertThat(((String) stored.getValue()).length())
-                    .as("below the bound of 64")
-                    .isLessThan(64);
+                    .as("longer than the limit of 1 (else it would be a string) and below the bound of 64")
+                    .isBetween(2, 63);
             assertThat(EmulatorSupport.pull(subscription, 1, Duration.ofSeconds(20))
                             .get(0)
                             .getMessageId())
