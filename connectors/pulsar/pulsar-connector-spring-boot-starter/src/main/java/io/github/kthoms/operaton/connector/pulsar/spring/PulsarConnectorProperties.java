@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.pulsar.spring;
 
+import io.github.kthoms.operaton.connector.pulsar.PulsarConnectorPlugin;
 import io.github.kthoms.operaton.connector.pulsar.consumer.InboundAction;
 import io.github.kthoms.operaton.connector.pulsar.consumer.InboundSubscription;
 import io.github.kthoms.operaton.connector.pulsar.consumer.InitialPosition;
@@ -28,6 +29,13 @@ public class PulsarConnectorProperties {
     /** A JWT for token authentication; optional, never logged. */
     private String authToken;
 
+    /**
+     * The longest text stored as a string variable, 1 to 4000; longer text (a payload or JSON field an inbound
+     * subscription maps to a variable) becomes a JSON object value (needs Spin JSON). 2000 is the width of the
+     * engine's text column on Oracle, 4000 on the other databases. Anything else stops the start.
+     */
+    private int stringVariableLimit = PulsarConnectorPlugin.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private final Client client = new Client();
     private final Producer producer = new Producer();
     private final Consumer consumer = new Consumer();
@@ -49,6 +57,14 @@ public class PulsarConnectorProperties {
 
     public void setAuthToken(String authToken) {
         this.authToken = authToken;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public Client getClient() {
