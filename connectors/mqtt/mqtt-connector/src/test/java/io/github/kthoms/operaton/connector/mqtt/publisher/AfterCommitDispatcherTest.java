@@ -189,6 +189,93 @@ class AfterCommitDispatcherTest {
     }
 
     @Test
+    void anErrorFromTheReportOfAnAbandonedMessageStillReportsTheOthersWaitsAgainAndIsRethrownAfterwards()
+            throws Exception {
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch never = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean interruptedSendReported =
+                new java.util.concurrent.atomic.AtomicBoolean();
+        List<String> reported = new CopyOnWriteArrayList<>();
+        AfterCommitDispatcher dispatcher = new AfterCommitDispatcher(1, 10, Duration.ofMillis(200));
+        submit(dispatcher, () -> {
+            running.countDown();
+            try {
+                never.await();
+            } catch (InterruptedException e) {
+                long until = System.nanoTime() + Duration.ofMillis(100).toNanos();
+                while (System.nanoTime() < until) {
+                    Thread.onSpinWait();
+                }
+                interruptedSendReported.set(true);
+            }
+        });
+        running.await();
+        for (String id : List.of("one", "two", "three")) {
+            dispatcher.submit(new AfterCommitDispatcher.Task() {
+                @Override
+                public void run() {
+                    throw new AssertionError("must not run");
+                }
+
+                @Override
+                public String description() {
+                    return id;
+                }
+
+                @Override
+                public void onAbandoned(RuntimeException reason) {
+                    reported.add(id);
+                    if (id.equals("one")) {
+                        throw new InternalError("a fatal error from the handler");
+                    }
+                    if (id.equals("two")) {
+                        throw new AssertionError("an Error from the handler");
+                    }
+                }
+            });
+        }
+
+        assertThatThrownBy(dispatcher::close)
+                .isInstanceOf(InternalError.class)
+                .hasMessage("a fatal error from the handler");
+
+        assertThat(reported).containsExactly("one", "two", "three");
+        assertThat(interruptedSendReported).as("the second wait happened").isTrue();
+    }
+
+    @Test
+    void anOrdinaryErrorFromTheReportOfAnAbandonedMessageIsLoggedAndCloseCompletes() throws Exception {
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch never = new CountDownLatch(1);
+        AtomicInteger reported = new AtomicInteger();
+        AfterCommitDispatcher dispatcher = new AfterCommitDispatcher(1, 10, Duration.ofMillis(100));
+        submit(dispatcher, () -> {
+            running.countDown();
+            await(never);
+        });
+        running.await();
+        for (int i = 0; i < 2; i++) {
+            dispatcher.submit(new AfterCommitDispatcher.Task() {
+                public void run() {}
+
+                public String description() {
+                    return "e";
+                }
+
+                public void onAbandoned(RuntimeException reason) {
+                    reported.incrementAndGet();
+                    throw new AssertionError("an Error from the handler");
+                }
+            });
+        }
+
+        dispatcher.close();
+
+        assertThat(reported).hasValue(2);
+        assertThat(dispatcher.isClosed()).isTrue();
+    }
+
+    @Test
     void theSettingsAreValidated() {
         assertThatThrownBy(() -> new AfterCommitDispatcher(0, 1, Duration.ofSeconds(1)))
                 .isInstanceOf(IllegalArgumentException.class)
