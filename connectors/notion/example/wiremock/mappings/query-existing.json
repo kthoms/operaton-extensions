@@ -1,0 +1,13 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/v1/databases/d9824bdc-8445-4327-be8b-5b47500af6ce/query",
+    "bodyPatterns": [ { "matchesJsonPath": "$.filter[?(@.rich_text.equals == 'DUP-1')]" } ]
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json; charset=utf-8" },
+    "jsonBody": { "object": "list", "results": [ {"object":"page","id":"0e3a9b1c-1f0f-4c0e-8f33-0c7e0b3b7a11","created_time":"2026-12-10T08:15:00.000Z","last_edited_time":"2026-12-10T08:15:00.000Z","archived":false,"url":"https://www.notion.so/0e3a9b1c1f0f4c0e8f330c7e0b3b7a11","parent":{"type":"database_id","database_id":"d9824bdc-8445-4327-be8b-5b47500af6ce"},"properties":{"Name":{"id":"title","type":"title","title":[{"type":"text","text":{"content":"Checkout is down","link":null},"plain_text":"Checkout is down","href":null}]}}} ], "next_cursor": null, "has_more": false, "type": "page_or_database", "page_or_database": {} }
+  }
+}

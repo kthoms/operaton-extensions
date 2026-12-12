@@ -143,7 +143,8 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
 
 ## Build
 
-- Maven, through the wrapper (`./mvnw`). Java 17 bytecode (`maven.compiler.release=17`), built
+- Maven, through the wrapper (`./mvnw`: the repository's at its root, and an identical copy at the
+  root of every Java extension, see [module-structure.md](module-structure.md#maven-wrapper)). Java 17 bytecode (`maven.compiler.release=17`), built
   and tested on JDK 21 in CI.
 - `operaton.version` (parent POM) is the Operaton version an extension builds against by
   default: the latest patch of the newest supported minor. Every extension imports
@@ -192,6 +193,15 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
   unchanged, and the release, manifest and catalog tooling.
 - Every run: the catalog check, the tests of the scripts (`.github/scripts/test_ext.py`) and the
   structure check (`.github/scripts/check-structure.sh`) of **every** extension, a few seconds.
+  On pull requests into and pushes to `release`, the structure check runs with `--since <base>`
+  (`lib.sh structure_since`: for a pull request the current tip of `release` it merges into, the
+  first parent of the checked-out merge commit, not the possibly older `pull_request.base.sha`; for
+  a push the commit before it): a deviation the extension already had at the base is a warning, and only the
+  deviations the change introduces fail, because the extension folders there stay at their
+  released states, which predate rules added later (such as the per-extension
+  [Maven Wrapper](module-structure.md#maven-wrapper)). Everywhere else (and on `release` when the
+  base is unknown or empty, or for an extension the change adds) every deviation fails. A baseline
+  run that does not complete (a crash of the check or of a helper) fails the check.
 - One job per (extension, Operaton minor): unit and engine tests of the extension's artifact
   modules. **On pull requests into `develop`: the newest declared minor plus every minor the pull
   request adds to `compatibility` or whose `compatibility/operaton-<minor>/` pin it changes; the
@@ -288,6 +298,15 @@ the update is recognised by tags and GitHub releases and idempotent.
      next minor release. Tooling fixes on `develop` reach `release` only with the next minor
      release. An extension deleted on `main` stays on `release` (and a patch candidate) until it
      is removed there by hand.
+   - **`release` is never merged with `main` or `develop`.** A merge would bring unreleased
+     changes of every extension into its patch line. The shared tree on `release` equals that of
+     the latest minor release tag, so its CI runs the tests of that tag against extension folders
+     at their released states: a test in the shared tree (`.github/scripts/test_*.py`,
+     `tools/**/tests`) must hold for any set of extension folders, never assert a count or a file
+     that only `develop` has. When a shared-file fix is needed on `release` before the next minor
+     release (for example a test that fails there and blocks Dependabot pull requests), the
+     maintainer opens the same change as a pull request into `release` once it is on `develop`;
+     the next sync takes the identical file from the tag.
 4. A final job commits, on `develop`, each released extension's next minor `-SNAPSHOT` and its
    released version in the install metadata (`release-metadata.sh --if-newer`).
 

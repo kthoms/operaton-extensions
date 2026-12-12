@@ -1,0 +1,41 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      telegram:
+        default-bot: approvals
+        bots:
+          approvals:
+            # WireMock from compose.yaml plays the Bot API; use https://api.telegram.org and the token from
+            # BotFather in a real setup (TELEGRAM_BASE_URL empty -> the real API needs the variable unset)
+            base-url: ${TELEGRAM_BASE_URL:http://localhost:8089}
+            token: ${TELEGRAM_BOT_TOKEN:123456:demo-token}
+            default-chat-id: ${TELEGRAM_CHAT_ID:42}
+            default-parse-mode: HTML
+            inbound-mode: polling
+            poll-timeout: PT10S
+        routes:
+          - id: approval-decision
+            bot: approvals
+            update-type: callback-query
+            data-pattern: "(?<decision>approve|reject):(?<order>[A-Za-z0-9-]+)"
+            # only these Telegram users may decide (numeric ids; ask @userinfobot for yours)
+            allowed-user-ids: ${TELEGRAM_APPROVER_IDS:7}
+            correlate-message: approval-decision
+            correlation-keys:
+              orderId: group:order
+            variables:
+              decision: group:decision
+              approver: username
+            answer-text: Decision recorded
+            unmatched-answer-text: This request is no longer open

@@ -53,6 +53,22 @@ apply as for Java extensions; the version lives in the language's project file (
 Add a starter only when auto-configuration adds value over registering the plugin by hand. The
 starter depends on the artifact; the artifact never depends on Spring Boot.
 
+## Maven Wrapper
+
+Every Java extension has its own Maven Wrapper at its root: `mvnw`, `mvnw.cmd` and
+`.mvn/wrapper/maven-wrapper.properties`, identical copies of the repository's wrapper. The extension
+and its example are built and run from the extension's folder with `./mvnw` (`cd connectors/kafka`,
+`./mvnw verify`), so no command needs a relative path such as `../../../mvnw`. Commands that span
+the repository keep using the root wrapper from the repository's root
+(`./mvnw -B -pl connectors/kafka -amd verify`).
+
+`tools/new-extension.sh` adds the wrapper to a new extension. After the root wrapper changes,
+`tools/sync-maven-wrapper.sh` copies it into every Java extension;
+`.github/scripts/check-structure.sh` fails for a copy that is missing, differs from the root
+wrapper or is not executable. On `release`, extensions released before this rule have no wrapper;
+the check there fails only for what a change breaks (see
+[CI](repository-design.md#ci-buildyml)), so an extension released with a wrapper keeps it. Clients use their language's own tooling and have no Maven Wrapper.
+
 ## Manifest and metadata
 
 Every extension, of every kind, has an `extension.yml` at its root with `id`, `kind`, `title`,

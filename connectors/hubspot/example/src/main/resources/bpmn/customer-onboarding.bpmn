@@ -1,0 +1,236 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_customer-onboarding" targetNamespace="http://operaton.org/extensions/hubspot/example">
+  <bpmn:process id="customer-onboarding" name="Customer onboarding" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="signUpReceived" name="Sign-up received">
+      <bpmn:outgoing>toUpsertContact</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="upsertContact" operaton:asyncBefore="true" name="Upsert contact in HubSpot">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">upsert</operaton:inputParameter>
+            <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+            <operaton:inputParameter name="idProperty">email</operaton:inputParameter>
+            <operaton:inputParameter name="idValue">${email}</operaton:inputParameter>
+            <operaton:inputParameter name="properties">
+              <operaton:map>
+                <operaton:entry key="firstname">${firstName}</operaton:entry>
+                <operaton:entry key="lastname">${lastName}</operaton:entry>
+                <operaton:entry key="lifecyclestage">lead</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">VALIDATION_ERROR</operaton:inputParameter>
+            <operaton:outputParameter name="contactId">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="contactCreated">${created}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toUpsertContact</bpmn:incoming>
+      <bpmn:outgoing>toFindCompany</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="invalidContact" name="Invalid contact" attachedToRef="upsertContact">
+      <bpmn:outgoing>toRejected</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="invalidContactDefinition" errorRef="Error_validation" />
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="signUpRejected" name="Sign-up rejected">
+      <bpmn:incoming>toRejected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="findCompany" operaton:asyncBefore="true" name="Find company by domain">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">search</operaton:inputParameter>
+            <operaton:inputParameter name="objectType">companies</operaton:inputParameter>
+            <operaton:inputParameter name="filters">
+              <operaton:list>
+                <operaton:map>
+                  <operaton:entry key="property">domain</operaton:entry>
+                  <operaton:entry key="operator">EQ</operaton:entry>
+                  <operaton:entry key="value">${domain}</operaton:entry>
+                </operaton:map>
+              </operaton:list>
+            </operaton:inputParameter>
+            <operaton:inputParameter name="properties">name,domain</operaton:inputParameter>
+            <operaton:inputParameter name="maxRecords">1</operaton:inputParameter>
+            <operaton:outputParameter name="companyCount">${recordCount}</operaton:outputParameter>
+            <operaton:outputParameter name="companyId">${recordCount &gt; 0 ? records[0].id : null}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toFindCompany</bpmn:incoming>
+      <bpmn:outgoing>toCompanyKnown</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="companyKnownGateway" name="Company known?" default="companyUnknown">
+      <bpmn:incoming>toCompanyKnown</bpmn:incoming>
+      <bpmn:outgoing>companyKnown</bpmn:outgoing>
+      <bpmn:outgoing>companyUnknown</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="createCompany" operaton:asyncBefore="true" name="Create company">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">create</operaton:inputParameter>
+            <operaton:inputParameter name="objectType">companies</operaton:inputParameter>
+            <operaton:inputParameter name="properties">
+              <operaton:map>
+                <operaton:entry key="name">${company}</operaton:entry>
+                <operaton:entry key="domain">${domain}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="companyId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>companyUnknown</bpmn:incoming>
+      <bpmn:outgoing>toAssociateContactAfterCreate</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="associateContactCompany" operaton:asyncBefore="true" name="Associate contact with company">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">associate</operaton:inputParameter>
+            <operaton:inputParameter name="fromObjectType">contacts</operaton:inputParameter>
+            <operaton:inputParameter name="fromObjectId">${contactId}</operaton:inputParameter>
+            <operaton:inputParameter name="toObjectType">companies</operaton:inputParameter>
+            <operaton:inputParameter name="toObjectId">${companyId}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>companyKnown</bpmn:incoming>
+      <bpmn:incoming>toAssociateContactAfterCreate</bpmn:incoming>
+      <bpmn:outgoing>toCreateDeal</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="createDeal" operaton:asyncBefore="true" name="Create deal">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">create</operaton:inputParameter>
+            <operaton:inputParameter name="objectType">deals</operaton:inputParameter>
+            <operaton:inputParameter name="properties">
+              <operaton:map>
+                <operaton:entry key="dealname">${company} - ${plan}</operaton:entry>
+                <operaton:entry key="pipeline">default</operaton:entry>
+                <operaton:entry key="dealstage">appointmentscheduled</operaton:entry>
+                <operaton:entry key="amount">${amount}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="dealId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toCreateDeal</bpmn:incoming>
+      <bpmn:outgoing>toAssociateDeal</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="associateDealContact" operaton:asyncBefore="true" name="Associate deal with contact">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">associate</operaton:inputParameter>
+            <operaton:inputParameter name="fromObjectType">deals</operaton:inputParameter>
+            <operaton:inputParameter name="fromObjectId">${dealId}</operaton:inputParameter>
+            <operaton:inputParameter name="toObjectType">contacts</operaton:inputParameter>
+            <operaton:inputParameter name="toObjectId">${contactId}</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toAssociateDeal</bpmn:incoming>
+      <bpmn:outgoing>toOnboarded</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="customerOnboarded" name="Customer onboarded">
+      <bpmn:incoming>toOnboarded</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="toUpsertContact" sourceRef="signUpReceived" targetRef="upsertContact" />
+    <bpmn:sequenceFlow id="toFindCompany" sourceRef="upsertContact" targetRef="findCompany" />
+    <bpmn:sequenceFlow id="toRejected" sourceRef="invalidContact" targetRef="signUpRejected" />
+    <bpmn:sequenceFlow id="toCompanyKnown" sourceRef="findCompany" targetRef="companyKnownGateway" />
+    <bpmn:sequenceFlow id="companyKnown" name="yes" sourceRef="companyKnownGateway" targetRef="associateContactCompany">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${companyCount &gt; 0}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="companyUnknown" name="no" sourceRef="companyKnownGateway" targetRef="createCompany" />
+    <bpmn:sequenceFlow id="toAssociateContactAfterCreate" sourceRef="createCompany" targetRef="associateContactCompany" />
+    <bpmn:sequenceFlow id="toCreateDeal" sourceRef="associateContactCompany" targetRef="createDeal" />
+    <bpmn:sequenceFlow id="toAssociateDeal" sourceRef="createDeal" targetRef="associateDealContact" />
+    <bpmn:sequenceFlow id="toOnboarded" sourceRef="associateDealContact" targetRef="customerOnboarded" />
+  </bpmn:process>
+  <bpmn:error id="Error_validation" name="Validation error" errorCode="VALIDATION_ERROR" />
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="customer-onboarding">
+      <bpmndi:BPMNShape id="signUpReceived_di" bpmnElement="signUpReceived">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="129" y="225" width="82" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="upsertContact_di" bpmnElement="upsertContact">
+        <dc:Bounds x="240" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="findCompany_di" bpmnElement="findCompany">
+        <dc:Bounds x="400" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="companyKnownGateway_di" bpmnElement="companyKnownGateway" isMarkerVisible="true">
+        <dc:Bounds x="565" y="175" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="550" y="145" width="80" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="createCompany_di" bpmnElement="createCompany">
+        <dc:Bounds x="650" y="280" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="associateContactCompany_di" bpmnElement="associateContactCompany">
+        <dc:Bounds x="820" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="createDeal_di" bpmnElement="createDeal">
+        <dc:Bounds x="980" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="associateDealContact_di" bpmnElement="associateDealContact">
+        <dc:Bounds x="1140" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="customerOnboarded_di" bpmnElement="customerOnboarded">
+        <dc:Bounds x="1300" y="182" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1279" y="225" width="78" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="signUpRejected_di" bpmnElement="signUpRejected">
+        <dc:Bounds x="272" y="330" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="249" y="373" width="82" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="invalidContact_di" bpmnElement="invalidContact">
+        <dc:Bounds x="272" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="315" y="256" width="72" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toUpsertContact_di" bpmnElement="toUpsertContact">
+        <di:waypoint x="188" y="200" /><di:waypoint x="240" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toFindCompany_di" bpmnElement="toFindCompany">
+        <di:waypoint x="340" y="200" /><di:waypoint x="400" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toRejected_di" bpmnElement="toRejected">
+        <di:waypoint x="290" y="258" /><di:waypoint x="290" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toCompanyKnown_di" bpmnElement="toCompanyKnown">
+        <di:waypoint x="500" y="200" /><di:waypoint x="565" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="companyKnown_di" bpmnElement="companyKnown">
+        <di:waypoint x="615" y="200" /><di:waypoint x="820" y="200" />
+        <bpmndi:BPMNLabel><dc:Bounds x="700" y="182" width="18" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="companyUnknown_di" bpmnElement="companyUnknown">
+        <di:waypoint x="590" y="225" /><di:waypoint x="590" y="320" /><di:waypoint x="650" y="320" />
+        <bpmndi:BPMNLabel><dc:Bounds x="598" y="260" width="15" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toAssociateContactAfterCreate_di" bpmnElement="toAssociateContactAfterCreate">
+        <di:waypoint x="750" y="320" /><di:waypoint x="870" y="320" /><di:waypoint x="870" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toCreateDeal_di" bpmnElement="toCreateDeal">
+        <di:waypoint x="920" y="200" /><di:waypoint x="980" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toAssociateDeal_di" bpmnElement="toAssociateDeal">
+        <di:waypoint x="1080" y="200" /><di:waypoint x="1140" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toOnboarded_di" bpmnElement="toOnboarded">
+        <di:waypoint x="1240" y="200" /><di:waypoint x="1300" y="200" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

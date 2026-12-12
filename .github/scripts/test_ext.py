@@ -388,9 +388,9 @@ class ReleaseInfoTest(unittest.TestCase):
 
 
 class BuildSelectionTest(unittest.TestCase):
-    """changed-extensions.sh and compat-matrix.sh on commits in a throwaway clone of this repository
-    with the work tree's scripts: which changes select a build, and which minors a pull request
-    builds."""
+    """changed-extensions.sh, compat-matrix.sh and check-structure.sh on commits in a throwaway clone
+    of this repository with the work tree's scripts: which changes select a build, which minors a
+    pull request builds, and which structure deviations fail on `release` (--since)."""
 
     @classmethod
     def setUpClass(cls):
@@ -448,6 +448,8 @@ class BuildSelectionTest(unittest.TestCase):
             ("a client's docs", {"clients/python/docs/guide.md": append("x\n")}, []),
             ("origin.yml (upstream record, metadata only)",
              {"connectors/s3/origin.yml": append("reviewed: " + "a" * 40 + "\n")}, []),
+            ("the extension's Maven Wrapper (a build input)",
+             {"connectors/s3/mvnw": append("# x\n")}, ["connectors/s3"]),
             ("origin.yml next to a source change",
              {"connectors/s3/origin.yml": append("x: y\n"), "connectors/s3/s3-connector/pom.xml": append("\n")},
              ["connectors/s3"]),
@@ -457,10 +459,13 @@ class BuildSelectionTest(unittest.TestCase):
                 self.change(edits)
                 self.assertEqual(self.selected(), expected)
                 self.tearDown()
+        # every extension of the clone, not a count of develop's: this also runs on `release`
+        every = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob("*/*/extension.yml"))
+        self.assertTrue(every)
         for script in ("lib.sh", "compat-matrix.sh", "extension-matrix.sh", "changed-extensions.sh"):
             with self.subTest(script):
                 self.change({f".github/scripts/{script}": append("# x\n")})
-                self.assertGreater(len(self.selected()), 40)
+                self.assertEqual(sorted(self.selected()), every)
                 self.tearDown()
         for script, kinds in (("client-build.sh", {"clients"}), ("operaton-engine.sh", {"clients"}),
                               ("mvn-retry.sh", {"plugins", "connectors"})):
@@ -488,6 +493,34 @@ class BuildSelectionTest(unittest.TestCase):
             self.assertEqual(self.needs_release(), "true")
         finally:
             self.git("tag", "-d", tag)
+
+    def test_the_maven_wrapper_alone_is_not_a_release_change(self):
+        # the extension's wrapper is a copy of the root one: updating it releases nothing
+        tag = "connectors/s3/v0.2.0"
+        self.git("tag", tag, self.base)
+        try:
+            self.assertEqual(self.needs_release(), "false")
+            for wrapper in ("mvnw", "mvnw.cmd", ".mvn/wrapper/maven-wrapper.properties"):
+                with self.subTest(wrapper):
+                    self.change({f"connectors/s3/{wrapper}": lambda t: t + "# wrapper update\n"})
+                    self.assertEqual(self.needs_release(), "false")
+            self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})
+            self.assertEqual(self.needs_release(), "true")
+        finally:
+            self.git("tag", "-d", tag)
+
+    def test_changelog_leaves_out_maven_wrapper_only_commits(self):
+        self.change({"connectors/s3/mvnw": lambda t: t + "# wrapper update\n",
+                     "connectors/s3/.mvn/wrapper/maven-wrapper.properties": lambda t: t + "# x\n"})
+        self.git("commit", "-q", "--amend", "-m", "build: update the Maven Wrapper")
+        self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})
+        self.git("commit", "-q", "--amend", "-m", "fix: a source change")
+        notes = self.dir / "notes.md"
+        subprocess.run(["bash", ".github/scripts/changelog.sh", "connectors/s3", self.base, "0.2.0", str(notes)],
+                       cwd=self.dir, check=True, capture_output=True, text=True)
+        text = notes.read_text(encoding="utf-8")
+        self.assertIn("a source change", text)
+        self.assertNotIn("update the Maven Wrapper", text)
 
     def test_changelog_leaves_out_origin_yml_only_commits(self):
         self.change({"connectors/s3/origin.yml": lambda t: "reviewed: " + "a" * 40 + "\n"})
@@ -533,6 +566,178 @@ class BuildSelectionTest(unittest.TestCase):
         pinned = self.git("rev-parse", "HEAD").strip()
         self.change({"compatibility/operaton-2.1/pom.xml": lambda t: t + "\n<!-- pin moved -->\n"})
         self.assertEqual(self.compat("--newest-only", "--since", pinned), ["2.1", "2.2"])
+
+    # check-structure.sh --since <base>: on `release`, the extension folders stay at their released
+    # states, older than rules added later; only a deviation the change introduces fails there.
+    WRAPPER = ("mvnw", "mvnw.cmd", ".mvn/wrapper/maven-wrapper.properties")
+
+    def structure(self, *args, ext="connectors/s3"):
+        env = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"}
+        return subprocess.run(["bash", ".github/scripts/check-structure.sh", *args, ext], cwd=self.dir,
+                              capture_output=True, text=True, env=env)
+
+    def set_wrapper(self, ext, present):
+        """Commits <ext> with (a copy of the root) or without its Maven Wrapper; returns the commit."""
+        for f in self.WRAPPER:
+            target = self.dir / ext / f
+            if present:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(self.dir / f, target)
+            elif target.exists():
+                target.unlink()
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", "wrapper" if present else "no wrapper")
+        return self.git("rev-parse", "HEAD").strip()
+
+    def test_structure_without_since_fails_every_deviation(self):
+        clean = self.set_wrapper("connectors/s3", True)
+        self.assertEqual(self.structure().returncode, 0, self.structure().stdout)
+        self.assertEqual(self.structure("--since", clean).returncode, 0)
+        self.set_wrapper("connectors/s3", False)
+        out = self.structure()
+        self.assertEqual(out.returncode, 1)
+        for f in self.WRAPPER:
+            self.assertIn(f"✗ {f} is missing", out.stdout)
+
+    def test_structure_since_tolerates_only_deviations_the_base_had(self):
+        released = self.set_wrapper("connectors/s3", False)  # a released state from before the rule
+        self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})  # a Dependabot-like change
+        out = self.structure("--since", released)
+        self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
+        for f in self.WRAPPER:
+            self.assertIn(f"! {f} is missing", out.stdout)
+        self.assertIn("except 3 deviation(s) it already had", out.stdout)
+        # a deviation the change introduces still fails, next to the tolerated ones
+        self.change({"connectors/s3/README.md": lambda t: t.replace("## Example", "## Examples")})
+        out = self.structure("--since", released)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("✗ README.md: heading '## Example' is missing", out.stdout)
+        self.assertIn("! mvnw is missing", out.stdout)
+        # adding the wrapper on top of a released state without one is fine
+        self.git("reset", "-q", "--hard", released)
+        self.set_wrapper("connectors/s3", True)
+        self.assertEqual(self.structure("--since", released).returncode, 0)
+
+    def test_structure_since_fails_what_the_change_breaks(self):
+        released = self.set_wrapper("connectors/s3", True)  # released with its wrapper
+        self.git("rm", "-q", "connectors/s3/mvnw")
+        self.git("commit", "-q", "-m", "drop mvnw")
+        out = self.structure("--since", released)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("✗ mvnw is missing", out.stdout)
+        # a copy that no longer matches the root wrapper is a new deviation too
+        self.git("reset", "-q", "--hard", released)
+        self.change({"connectors/s3/mvnw.cmd": lambda t: t + "rem x\n"})
+        out = self.structure("--since", released)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("✗ mvnw.cmd differs", out.stdout)
+
+    def test_structure_since_without_a_baseline_fails_every_deviation(self):
+        no_wrapper = self.set_wrapper("connectors/s3", False)
+        # unknown base and all-zero base (a new branch): no baseline
+        for base in ("f" * 40, "0" * 40):
+            with self.subTest(base):
+                out = self.structure("--since", base)
+                self.assertEqual(out.returncode, 1)
+                self.assertIn("✗ mvnw is missing", out.stdout)
+                self.assertIn("is not available", out.stderr)
+        # an extension the change adds has no state at the base
+        shutil.copytree(self.dir / "connectors/s3", self.dir / "connectors/s3copy")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "copy")
+        out = self.structure("--since", no_wrapper, ext="connectors/s3copy")
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("✗ mvnw is missing", out.stdout)
+
+    def test_structure_since_empty_base_fails_every_deviation(self):
+        self.set_wrapper("connectors/s3", False)
+        out = self.structure("--since", "")
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("✗ mvnw is missing", out.stdout)
+        self.assertNotIn("! mvnw", out.stdout)
+
+    def crashing_python(self, where):
+        """An env whose python3 crashes on `ext.py manifest-check` ('always', or 'elsewhere': only
+        outside the clone, i.e. in the baseline tree of --since) and runs the real one otherwise."""
+        bin_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, bin_dir)
+        fake = bin_dir / "python3"
+        fake.write_text(f"""#!/bin/sh
+case "$*" in
+  *manifest-check*)
+    if [ "{where}" = always ] || [ "$(pwd -P)" != "{self.dir.resolve()}" ]; then
+      echo "Traceback (most recent call last): simulated crash" >&2
+      exit 1
+    fi ;;
+esac
+exec "{sys.executable}" "$@"
+""")
+        fake.chmod(0o755)
+        env = {k: v for k, v in os.environ.items() if k != "GITHUB_ACTIONS"}
+        env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+        return env
+
+    def test_structure_manifest_check_crash_fails_loudly(self):
+        self.set_wrapper("connectors/s3", True)
+        out = subprocess.run(["bash", ".github/scripts/check-structure.sh", "connectors/s3"], cwd=self.dir,
+                             capture_output=True, text=True, env=self.crashing_python("always"))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("manifest-check failed (status 1) without reporting a manifest error", out.stderr)
+        self.assertNotIn("structure OK", out.stdout)
+
+    def test_structure_since_baseline_crash_fails_loudly(self):
+        # the baseline run crashes: never a partial (here: empty) baseline that lets errors pass or
+        # turns them into warnings
+        released = self.set_wrapper("connectors/s3", False)
+        self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})
+        out = subprocess.run(["bash", ".github/scripts/check-structure.sh", "--since", released, "connectors/s3"],
+                             cwd=self.dir, capture_output=True, text=True, env=self.crashing_python("elsewhere"))
+        self.assertEqual(out.returncode, 1)
+        self.assertIn(f"the structure check of its tree at {released} did not complete", out.stderr)
+        self.assertIn("simulated crash", out.stderr)
+        self.assertNotIn("structure OK", out.stdout)
+
+    def since(self, event, base_ref="", ref_name="", before=""):
+        return subprocess.run(["bash", "-c", '. .github/scripts/lib.sh; structure_since "$@"', "_",
+                               event, base_ref, ref_name, before], cwd=self.dir, capture_output=True, text=True)
+
+    def test_structure_since_only_on_release(self):
+        # build.yml's choice of the --since base for check-structure.sh
+        tip = self.git("rev-parse", "HEAD").strip()
+        self.git("checkout", "-q", "-b", "pr")
+        self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})
+        self.git("checkout", "-q", "--detach", tip)
+        self.git("merge", "-q", "--no-ff", "--no-edit", "pr")  # the checked-out pull request merge commit
+        try:
+            for args, expected in (
+                    (("pull_request", "release", "249/merge"), tip),  # the tip it merges into
+                    (("pull_request", "develop", "249/merge"), ""),
+                    (("pull_request", "main", "249/merge"), ""),
+                    (("push", "", "release", "a" * 40), "a" * 40),
+                    (("push", "", "develop", "a" * 40), ""),
+                    (("push", "", "main", "a" * 40), ""),
+                    (("workflow_dispatch", "", "release"), ""),
+                    (("schedule", "", "release"), "")):
+                with self.subTest(args):
+                    out = self.since(*args)
+                    self.assertEqual(out.returncode, 0, out.stderr)
+                    self.assertEqual(out.stdout.strip(), expected)
+            # not a merge commit: no base to compare with, fails loudly
+            self.git("checkout", "-q", "--detach", "pr")
+            out = self.since("pull_request", "release", "249/merge")
+            self.assertNotEqual(out.returncode, 0)
+            self.assertIn("is not the merge commit", out.stderr)
+        finally:
+            self.git("checkout", "-q", "--detach", self.base)
+            self.git("branch", "-q", "-D", "pr")
+
+    def test_structure_usage(self):
+        for args in (("--since",), ("--since", "HEAD", "connectors/s3", "x")):
+            with self.subTest(args):
+                out = subprocess.run(["bash", ".github/scripts/check-structure.sh", *args], cwd=self.dir,
+                                     capture_output=True, text=True)
+                self.assertEqual(out.returncode, 1)
+                self.assertIn("usage", out.stderr)
 
 if __name__ == "__main__":
     unittest.main()

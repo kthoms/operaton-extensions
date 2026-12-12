@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_hs-connector" targetNamespace="http://operaton.org/extensions/hubspot/test">
+  <bpmn:process id="hs-create" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-create"/>
+    <bpmn:serviceTask id="task-hs-create" name="Create contact">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">create</operaton:inputParameter>
+            <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+            <operaton:inputParameter name="properties"><operaton:map><operaton:entry key="email">${email}</operaton:entry><operaton:entry key="firstname">${firstname}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="contactId">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="contactStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-create"/>
+    <bpmn:sequenceFlow id="f1-hs-create" sourceRef="start-hs-create" targetRef="task-hs-create"/>
+    <bpmn:sequenceFlow id="f2-hs-create" sourceRef="task-hs-create" targetRef="end-hs-create"/>
+  </bpmn:process>
+  <bpmn:process id="hs-upsert" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-upsert"/>
+    <bpmn:serviceTask id="task-hs-upsert" name="Upsert contact">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">upsert</operaton:inputParameter>
+            <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+            <operaton:inputParameter name="idProperty">email</operaton:inputParameter>
+            <operaton:inputParameter name="idValue">${email}</operaton:inputParameter>
+            <operaton:inputParameter name="properties"><operaton:map><operaton:entry key="firstname">${firstname}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="contactId">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="contactCreated">${created}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-upsert"/>
+    <bpmn:sequenceFlow id="f1-hs-upsert" sourceRef="start-hs-upsert" targetRef="task-hs-upsert"/>
+    <bpmn:sequenceFlow id="f2-hs-upsert" sourceRef="task-hs-upsert" targetRef="end-hs-upsert"/>
+  </bpmn:process>
+  <bpmn:process id="hs-get" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-get"/>
+    <bpmn:serviceTask id="task-hs-get" name="Read contact">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">get</operaton:inputParameter>
+            <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+            <operaton:inputParameter name="recordId">${contactId}</operaton:inputParameter>
+            <operaton:inputParameter name="properties">email,firstname</operaton:inputParameter>
+            <operaton:outputParameter name="contactEmail">${properties.email}</operaton:outputParameter>
+            <operaton:outputParameter name="contactJson">${S(propertiesJson)}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-get"/>
+    <bpmn:sequenceFlow id="f1-hs-get" sourceRef="start-hs-get" targetRef="task-hs-get"/>
+    <bpmn:sequenceFlow id="f2-hs-get" sourceRef="task-hs-get" targetRef="end-hs-get"/>
+  </bpmn:process>
+  <bpmn:process id="hs-search" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-search"/>
+    <bpmn:serviceTask id="task-hs-search" name="Find contacts">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">search</operaton:inputParameter>
+            <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+            <operaton:inputParameter name="filters">[{"property":"email","operator":"EQ","value":"${email}"}]</operaton:inputParameter>
+            <operaton:inputParameter name="maxRecords">10</operaton:inputParameter>
+            <operaton:outputParameter name="found">${recordCount}</operaton:outputParameter>
+            <operaton:outputParameter name="foundJson">${S(recordsJson)}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-search"/>
+    <bpmn:sequenceFlow id="f1-hs-search" sourceRef="start-hs-search" targetRef="task-hs-search"/>
+    <bpmn:sequenceFlow id="f2-hs-search" sourceRef="task-hs-search" targetRef="end-hs-search"/>
+  </bpmn:process>
+  <bpmn:process id="hs-associate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-associate"/>
+    <bpmn:serviceTask id="task-hs-associate" name="Associate">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">associate</operaton:inputParameter>
+            <operaton:inputParameter name="fromObjectType">contacts</operaton:inputParameter>
+            <operaton:inputParameter name="fromObjectId">${contactId}</operaton:inputParameter>
+            <operaton:inputParameter name="toObjectType">companies</operaton:inputParameter>
+            <operaton:inputParameter name="toObjectId">${companyId}</operaton:inputParameter>
+            <operaton:outputParameter name="associateStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-associate"/>
+    <bpmn:sequenceFlow id="f1-hs-associate" sourceRef="start-hs-associate" targetRef="task-hs-associate"/>
+    <bpmn:sequenceFlow id="f2-hs-associate" sourceRef="task-hs-associate" targetRef="end-hs-associate"/>
+  </bpmn:process>
+  <bpmn:process id="hs-conflict" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-conflict"/>
+    <bpmn:serviceTask id="task-hs-conflict" name="Create contact (conflict is an outcome)">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">create</operaton:inputParameter>
+            <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+            <operaton:inputParameter name="properties"><operaton:map><operaton:entry key="email">${email}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">CONFLICT</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-conflict"/>
+    <bpmn:sequenceFlow id="f1-hs-conflict" sourceRef="start-hs-conflict" targetRef="task-hs-conflict"/>
+    <bpmn:sequenceFlow id="f2-hs-conflict" sourceRef="task-hs-conflict" targetRef="end-hs-conflict"/>
+    <bpmn:boundaryEvent id="conflict-hs-conflict" attachedToRef="task-hs-conflict">
+      <bpmn:errorEventDefinition errorRef="Error_conflict"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="endConflict-hs-conflict"/>
+    <bpmn:sequenceFlow id="f3-hs-conflict" sourceRef="conflict-hs-conflict" targetRef="endConflict-hs-conflict"/>
+  </bpmn:process>
+  <bpmn:error id="Error_conflict" name="conflict" errorCode="CONFLICT"/>
+  <bpmn:process id="hs-update" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-update"/>
+    <bpmn:serviceTask id="task-hs-update" name="Update contact">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">update</operaton:inputParameter>
+            <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+            <operaton:inputParameter name="recordId">${contactId}</operaton:inputParameter>
+            <operaton:inputParameter name="properties"><operaton:map><operaton:entry key="jobtitle">${jobtitle}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="updatedId">${id}</operaton:outputParameter>
+            <operaton:outputParameter name="updatedStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-update"/>
+    <bpmn:sequenceFlow id="f1-hs-update" sourceRef="start-hs-update" targetRef="task-hs-update"/>
+    <bpmn:sequenceFlow id="f2-hs-update" sourceRef="task-hs-update" targetRef="end-hs-update"/>
+  </bpmn:process>
+  <bpmn:process id="hs-update-missing" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-update-missing"/>
+    <bpmn:serviceTask id="task-hs-update-missing" name="Update contact (not found is an outcome)">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">update</operaton:inputParameter>
+            <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+            <operaton:inputParameter name="recordId">${contactId}</operaton:inputParameter>
+            <operaton:inputParameter name="properties"><operaton:map><operaton:entry key="jobtitle">${jobtitle}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorCodes">OBJECT_NOT_FOUND</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-update-missing"/>
+    <bpmn:sequenceFlow id="f1-hs-update-missing" sourceRef="start-hs-update-missing" targetRef="task-hs-update-missing"/>
+    <bpmn:sequenceFlow id="f2-hs-update-missing" sourceRef="task-hs-update-missing" targetRef="end-hs-update-missing"/>
+    <bpmn:boundaryEvent id="notfound-hs-update-missing" attachedToRef="task-hs-update-missing">
+      <bpmn:errorEventDefinition errorRef="Error_notfound"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="endNotFound-hs-update-missing"/>
+    <bpmn:sequenceFlow id="f3-hs-update-missing" sourceRef="notfound-hs-update-missing" targetRef="endNotFound-hs-update-missing"/>
+  </bpmn:process>
+  <bpmn:process id="hs-get-wide" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-hs-get-wide"/>
+    <bpmn:serviceTask id="task-hs-get-wide" name="Read contact on the second account">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">get</operaton:inputParameter>
+            <operaton:inputParameter name="objectType">contacts</operaton:inputParameter>
+            <operaton:inputParameter name="recordId">${contactId}</operaton:inputParameter>
+            <operaton:inputParameter name="account">wide</operaton:inputParameter>
+            <operaton:outputParameter name="wideId">${id}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>hubspot</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-hs-get-wide"/>
+    <bpmn:sequenceFlow id="f1-hs-get-wide" sourceRef="start-hs-get-wide" targetRef="task-hs-get-wide"/>
+    <bpmn:sequenceFlow id="f2-hs-get-wide" sourceRef="task-hs-get-wide" targetRef="end-hs-get-wide"/>
+  </bpmn:process>
+  <bpmn:error id="Error_notfound" name="notfound" errorCode="OBJECT_NOT_FOUND"/>
+</bpmn:definitions>

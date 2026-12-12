@@ -2,7 +2,7 @@
 # shared build input changed; none for a change of documentation or metadata only, which the
 # structure check of every extension covers) and verifies each against the Operaton minors it
 # declares: the newest one (and those a change adds or re-pins) on pull requests into develop;
-# every one on pull requests into main and release branches, on every push and on manual runs.
+# every one on pull requests into main and release, on every push and on manual runs.
 # See docs/conventions/repository-design.md#ci-buildyml and .github/workflows/README.md.
 name: Build
 
@@ -22,8 +22,8 @@ on:
 permissions: {}
 
 # A newer commit of a pull request cancels its older run. Pushes are never cancelled or queued away:
-# each push builds the changes since the commit before it, and a push to develop or a release
-# branch is the only run that builds every declared Operaton minor of them.
+# each push builds the changes since the commit before it, and a push to develop or release is the
+# only run that builds every declared Operaton minor of them.
 concurrency:
   group: "${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}"
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -54,16 +54,28 @@ jobs:
         run: python3 -m unittest discover -s tools/backport/tests
 
       # every extension, on every run: a few seconds, and the check that covers changes of
-      # documentation and metadata, which select no build
+      # documentation and metadata, which select no build. On `release`, whose extension folders
+      # stay at their released states (older than rules added since), only the deviations a change
+      # introduces fail: check-structure.sh --since <base> (lib.sh structure_since: a pull request's
+      # merge-commit first parent, the current tip of release; a push's commit before it); every
+      # deviation fails everywhere else.
       - name: The structure of every extension
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           . .github/scripts/lib.sh
+          since="$(structure_since "$EVENT_NAME" "$PR_BASE_REF" "$REF_NAME" "$PUSH_BEFORE")" || exit 1
+          SINCE=()
+          [ -z "$since" ] || SINCE=(--since "$since")
           failed=0
           extensions="$(list_extensions HEAD)"
           [ -n "$extensions" ] || { echo "::error::no extension found"; exit 1; }
           while IFS= read -r ext; do
             echo "::group::$ext"
-            .github/scripts/check-structure.sh "$ext" || failed=1
+            .github/scripts/check-structure.sh ${SINCE[@]+"${SINCE[@]}"} "$ext" || failed=1
             echo "::endgroup::"
           done <<< "$extensions"
           exit "$failed"
@@ -83,7 +95,7 @@ jobs:
           esac
           # Pull requests into develop: the newest declared minor (plus the minors a pull request adds or
           # whose pin it moves); the push to develop then builds every minor. Everything else (pull
-          # requests into main and release branches, the gates before a release; every push; manual
+          # requests into main and release, the gates before a release; every push; manual
           # runs): every declared minor.
           SCOPE=""
           case "$EVENT_NAME:$PR_BASE_REF" in
@@ -161,7 +173,7 @@ jobs:
           exit 1
       - name: Set up Node.js 22
         if: matrix.build == 'npm'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           package-manager-cache: false
@@ -248,7 +260,7 @@ jobs:
           exit 1
       - name: Set up Node.js 22
         if: matrix.build == 'npm'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
           package-manager-cache: false
