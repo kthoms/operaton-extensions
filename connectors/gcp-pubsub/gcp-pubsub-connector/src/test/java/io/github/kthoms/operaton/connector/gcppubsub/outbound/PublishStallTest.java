@@ -95,6 +95,14 @@ class PublishStallTest {
                     .isNotBlank();
             assertThat(publishing.used).hasSize(2);
             assertThat(publishing.used.get(1)).isNotSameAs(publishing.used.get(0));
+            // the stuck publisher is actually shut down: the client refuses to publish on it
+            org.awaitility.Awaitility.await()
+                    .atMost(Duration.ofSeconds(20))
+                    .untilAsserted(() -> org.assertj.core.api.Assertions.assertThatThrownBy(() -> publishing
+                                    .used
+                                    .get(0)
+                                    .publish(PubsubMessage.newBuilder().build()))
+                            .isInstanceOf(IllegalStateException.class));
 
             // the library finally completes the stuck message: nothing happens to the new state of the key
             publishing.never.set("late-id");
@@ -105,6 +113,31 @@ class PublishStallTest {
                     .map(m -> m.getData().toStringUtf8())
                     .toList();
             assertThat(delivered).containsExactly("after", "after-late");
+        }
+    }
+
+    @Test
+    void aStalledPublishWithoutAnOrderingKeyIsOnlyFailedAndKeepsItsPublisher() throws Exception {
+        String topic = EmulatorSupport.createTopic("stall-unkeyed");
+        StuckOnce publishing = new StuckOnce();
+        try (GcpConnectionRegistry registry = new GcpConnectionRegistry(
+                Map.of("gcp", EmulatorSupport.connectionConfig()), null, DeliveryFailureHandler.logging())) {
+            GcpConnection connection = registry.connection("gcp");
+            String full = connection.topic(topic).toString();
+            MessageSender sender =
+                    new MessageSender(DeliveryFailureHandler.logging(), publishing, Duration.ofMillis(100));
+
+            Throwable failure =
+                    failureOf(sender.sendAsync(connection, new OutboundMessage(full, "stuck", Map.of(), null)));
+
+            assertThat(failure).isInstanceOf(GcpDeliveryException.class);
+            assertThat(failure.getMessage()).contains("no answer from Pub/Sub within");
+            // nothing waited behind it, so the publisher stays in use
+            assertThat(sender.sendNow(connection, new OutboundMessage(full, "after", Map.of(), null))
+                            .messageId())
+                    .isNotBlank();
+            assertThat(publishing.used).hasSize(2);
+            assertThat(publishing.used.get(1)).isSameAs(publishing.used.get(0));
         }
     }
 
