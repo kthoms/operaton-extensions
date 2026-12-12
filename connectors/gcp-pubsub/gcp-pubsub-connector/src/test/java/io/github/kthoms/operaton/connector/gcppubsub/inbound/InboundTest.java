@@ -25,6 +25,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.runtime.ProcessInstantiationBuilder;
 import org.operaton.bpm.engine.test.Deployment;
@@ -59,7 +60,12 @@ class InboundTest {
 
     private PubSubProcessConsumer start(InboundSubscription subscription, RuntimeService runtime) {
         consumer = PubSubProcessConsumer.create(
-                subscription, PLUGIN.getRegistry().connection("gcp"), runtime, Duration.ofSeconds(10));
+                subscription,
+                PLUGIN.getRegistry().connection("gcp"),
+                runtime,
+                2000,
+                (ProcessEngineConfigurationImpl) engine.getProcessEngine().getProcessEngineConfiguration(),
+                Duration.ofSeconds(10));
         consumer.start();
         return consumer;
     }
@@ -298,6 +304,8 @@ class InboundTest {
                         .build(),
                 PLUGIN.getRegistry().connection("gcp"),
                 engine.getRuntimeService(),
+                2000,
+                (ProcessEngineConfigurationImpl) engine.getProcessEngine().getProcessEngineConfiguration(),
                 Duration.ofSeconds(5));
 
         assertThatThrownBy(looping::start)
@@ -317,6 +325,8 @@ class InboundTest {
                         .build(),
                 PLUGIN.getRegistry().connection("gcp"),
                 engine.getRuntimeService(),
+                2000,
+                (ProcessEngineConfigurationImpl) engine.getProcessEngine().getProcessEngineConfiguration(),
                 Duration.ofSeconds(5));
         assertThatThrownBy(missing::start)
                 .isInstanceOf(GcpPubSubException.class)
@@ -331,6 +341,8 @@ class InboundTest {
                         .build(),
                 PLUGIN.getRegistry().connection("gcp"),
                 engine.getRuntimeService(),
+                2000,
+                (ProcessEngineConfigurationImpl) engine.getProcessEngine().getProcessEngineConfiguration(),
                 Duration.ofSeconds(5));
         assertThatThrownBy(noDeadLetter::start)
                 .isInstanceOf(GcpPubSubException.class)
