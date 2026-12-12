@@ -15,10 +15,12 @@
  */
 package io.github.kthoms.operaton.connector.camel;
 
+import io.github.kthoms.operaton.connector.camel.internal.LongText;
 import java.util.Map;
 import java.util.Objects;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * Service task delegate that sends process variables to a Camel endpoint. The parameters are <em>input
@@ -42,7 +44,8 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
  * collection of names, a trailing {@code ?} allows a missing variable; sent as a map body</td></tr>
  * <tr><td>{@code bodyVariable}</td><td>send only the value of this variable as the body (instead of a map)</td></tr>
  * <tr><td>{@code inOut}</td><td>default {@code true}: wait for the reply; {@code false}: in-only, no reply</td></tr>
- * <tr><td>{@code resultVariable}</td><td>store the reply body in this variable</td></tr>
+ * <tr><td>{@code resultVariable}</td><td>store the reply body in this variable (a text longer than the
+ * string-variable-limit, default 2000, becomes a JSON object value)</td></tr>
  * <tr><td>{@code replyAsVariables}</td><td>default {@code false}: when the reply body is a map, set its entries as
  * process variables</td></tr>
  * <tr><td>{@code correlationKey}</td><td>exchange property {@code CamelOperatonBpmCorrelationKey} for a later reply</td></tr>
@@ -58,9 +61,22 @@ public class CamelSendDelegate implements JavaDelegate {
             "endpoint", "variables", "bodyVariable", "inOut", "resultVariable", "replyAsVariables", "correlationKey");
 
     private final CamelSender sender;
+    private final int stringVariableLimit;
 
+    /** A delegate with the default string-variable-limit of 2000 characters. */
     public CamelSendDelegate(CamelSender sender) {
+        this(sender, LongText.DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param stringVariableLimit the longest text stored as a string variable, 1 to 4000: 2000 is the width of the
+     *     engine's text column on Oracle, 4000 on the other databases; a longer reply is stored as a JSON object value
+     *     (needs Spin JSON in the engine)
+     * @throws IllegalArgumentException for a limit outside 1 to 4000
+     */
+    public CamelSendDelegate(CamelSender sender, int stringVariableLimit) {
         this.sender = Objects.requireNonNull(sender, "sender");
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
     }
 
     @Override
@@ -77,7 +93,7 @@ public class CamelSendDelegate implements JavaDelegate {
 
         String resultVariable = text(execution, "resultVariable");
         if (resultVariable != null) {
-            execution.setVariable(resultVariable, reply);
+            execution.setVariable(resultVariable, storable(reply));
         }
         if (flag(execution, "replyAsVariables", false)) {
             if (!(reply instanceof Map<?, ?> map)) {
@@ -92,9 +108,14 @@ public class CamelSendDelegate implements JavaDelegate {
                                             ? "null"
                                             : entry.getKey().getClass().getName()) + ")");
                 }
-                execution.setVariable(name, entry.getValue());
+                execution.setVariable(name, storable(entry.getValue()));
             }
         }
+    }
+
+    /** A text longer than the string-variable-limit as a JSON object value; the delegate runs inside an engine command. */
+    private Object storable(Object value) {
+        return LongText.value(value, stringVariableLimit, Context.getProcessEngineConfiguration());
     }
 
     private static Object local(DelegateExecution execution, String name) {

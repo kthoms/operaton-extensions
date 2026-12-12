@@ -16,6 +16,7 @@
 package io.github.kthoms.operaton.connector.camel.spring;
 
 import io.github.kthoms.operaton.connector.camel.CamelSender;
+import io.github.kthoms.operaton.connector.camel.OperatonBpmComponent;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Properties {@code operaton.extensions.connector.camel.*}. */
@@ -34,6 +35,20 @@ public class CamelConnectorProperties {
      * {@code direct:} route.
      */
     private java.util.List<String> allowedSchemes = new java.util.ArrayList<>(CamelSender.DEFAULT_ALLOWED_SCHEMES);
+
+    /**
+     * The longest text stored as a string variable, 1 to 4000; a longer text becomes a JSON object value (needs Spin
+     * JSON). 2000 is the width of the text column on Oracle, 4000 on the other databases.
+     */
+    private int stringVariableLimit = OperatonBpmComponent.DEFAULT_STRING_VARIABLE_LIMIT;
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+    }
 
     public java.util.List<String> getAllowedSchemes() {
         return allowedSchemes;
