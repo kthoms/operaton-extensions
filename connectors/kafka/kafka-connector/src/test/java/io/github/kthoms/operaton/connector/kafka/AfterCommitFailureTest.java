@@ -6,10 +6,12 @@ package io.github.kthoms.operaton.connector.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.kafka.producer.DeliveryFailureMode;
 import io.github.kthoms.operaton.connector.kafka.producer.KafkaDeliveryException;
 import io.github.kthoms.operaton.connector.kafka.producer.OutboundMessage;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -52,7 +54,9 @@ class AfterCommitFailureTest {
                 .startProcessInstanceByKey(
                         "produce-connector", Variables.putValue("topic", "lost").putValue("payload", "x"));
 
-        assertThat(FAILED_TOPICS).containsExactly("lost");
+        // the send runs on the sender threads: the command returned before it failed
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(FAILED_TOPICS).containsExactly("lost"));
         assertThat(engine.getHistoryService()
                         .createHistoricProcessInstanceQuery()
                         .finished()
@@ -69,11 +73,14 @@ class AfterCommitFailureTest {
     }
 
     @Test
-    void throwModeThrowsFromTheCommit() {
-        assertThat(DeliveryFailureMode.THROW.handler()).isNotNull();
+    void throwModeThrowsOnlyForARecordThatCannotBeQueued() {
         OutboundMessage message = OutboundMessage.builder("t").build();
-        assertThatThrownBy(() ->
-                        DeliveryFailureMode.THROW.handler().onFailure(message, new KafkaDeliveryException("x", null)))
-                .isInstanceOf(KafkaDeliveryException.class);
+        KafkaDeliveryException failure = new KafkaDeliveryException("x", null);
+
+        assertThatThrownBy(() -> DeliveryFailureMode.THROW.handler().onRejected(message, failure))
+                .isSameAs(failure);
+        // a failed send on a sender thread is only logged: nobody is waiting for it
+        DeliveryFailureMode.THROW.handler().onFailure(message, failure);
+        DeliveryFailureMode.LOG.handler().onRejected(message, failure);
     }
 }
