@@ -89,4 +89,36 @@
     <bpmn:sequenceFlow id="R2" sourceRef="EmitBeforeFailure" targetRef="Boom"/>
     <bpmn:sequenceFlow id="R3" sourceRef="Boom" targetRef="E3"/>
   </bpmn:process>
+  <bpmn:process id="emit-three" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="S5"><bpmn:outgoing>MF1</bpmn:outgoing></bpmn:startEvent>
+    <bpmn:serviceTask id="Multi1" operaton:delegateExpression="${cloudevents}">
+      <bpmn:extensionElements><operaton:inputOutput>
+        <operaton:inputParameter name="type">com.acme.order.shipped</operaton:inputParameter>
+        <operaton:inputParameter name="source">/orders</operaton:inputParameter>
+        <operaton:inputParameter name="id">multi-1</operaton:inputParameter>
+      </operaton:inputOutput></bpmn:extensionElements>
+      <bpmn:incoming>MF1</bpmn:incoming><bpmn:outgoing>MF2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Multi2" operaton:delegateExpression="${cloudevents}">
+      <bpmn:extensionElements><operaton:inputOutput>
+        <operaton:inputParameter name="type">com.acme.order.shipped</operaton:inputParameter>
+        <operaton:inputParameter name="source">/orders</operaton:inputParameter>
+        <operaton:inputParameter name="id">multi-2</operaton:inputParameter>
+      </operaton:inputOutput></bpmn:extensionElements>
+      <bpmn:incoming>MF2</bpmn:incoming><bpmn:outgoing>MF3</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Multi3" operaton:delegateExpression="${cloudevents}">
+      <bpmn:extensionElements><operaton:inputOutput>
+        <operaton:inputParameter name="type">com.acme.order.shipped</operaton:inputParameter>
+        <operaton:inputParameter name="source">/orders</operaton:inputParameter>
+        <operaton:inputParameter name="id">multi-3</operaton:inputParameter>
+      </operaton:inputOutput></bpmn:extensionElements>
+      <bpmn:incoming>MF3</bpmn:incoming><bpmn:outgoing>MF4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="Done5" name="Done"><bpmn:incoming>MF4</bpmn:incoming></bpmn:userTask>
+    <bpmn:sequenceFlow id="MF1" sourceRef="S5" targetRef="Multi1"/>
+    <bpmn:sequenceFlow id="MF2" sourceRef="Multi1" targetRef="Multi2"/>
+    <bpmn:sequenceFlow id="MF3" sourceRef="Multi2" targetRef="Multi3"/>
+    <bpmn:sequenceFlow id="MF4" sourceRef="Multi3" targetRef="Done5"/>
+  </bpmn:process>
 </bpmn:definitions>

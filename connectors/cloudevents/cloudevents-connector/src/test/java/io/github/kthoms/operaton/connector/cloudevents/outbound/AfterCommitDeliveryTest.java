@@ -97,6 +97,8 @@ class AfterCommitDeliveryTest {
         var requests = RECEIVER.findAll(postRequestedFor(urlEqualTo("/events")));
         assertThat(requests).extracting(r -> r.getHeader("ce-id")).containsOnly("late-1");
         assertThat(FAILED).isEmpty();
+        // a normal commit delivered with the buffer registered, and nothing stays buffered
+        assertThat(AfterCommitBuffer.pending()).isZero();
     }
 
     @Test

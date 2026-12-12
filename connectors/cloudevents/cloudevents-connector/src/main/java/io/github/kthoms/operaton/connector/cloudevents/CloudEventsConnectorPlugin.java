@@ -94,6 +94,7 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
     private int serverPort = 8088;
     private String serverPath = "/operaton-cloudevents";
     private int serverThreads = 8;
+    private long serverRequestTimeoutMillis = 10_000;
 
     private CloudEventTargets targets;
     private CloudEventsDelegate delegate;
@@ -243,6 +244,14 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
     }
 
     /**
+     * How long a client may take to send the request body to the server, in milliseconds; a slower client is
+     * disconnected. Default 10000; must be positive.
+     */
+    public void setServerRequestTimeoutMillis(long serverRequestTimeoutMillis) {
+        this.serverRequestTimeoutMillis = serverRequestTimeoutMillis;
+    }
+
+    /**
      * The configured targets; created on first use.
      *
      * @throws IllegalArgumentException when no target is configured or the default target is invalid
@@ -337,12 +346,17 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
         handler = builder.build();
         LOG.info("CloudEvents connector ready: routes {}", new ArrayList<>(handler.routes()));
         if (serverEnabled) {
+            if (serverRequestTimeoutMillis <= 0) {
+                throw new IllegalStateException("serverRequestTimeoutMillis (setServerRequestTimeoutMillis) must be "
+                        + "positive, was " + serverRequestTimeoutMillis);
+            }
             try {
                 server = CloudEventsHttpServer.builder(handler)
                         .host(serverHost)
                         .port(serverPort)
                         .path(serverPath)
                         .threads(serverThreads)
+                        .requestTimeout(Duration.ofMillis(serverRequestTimeoutMillis))
                         .build();
             } catch (IOException e) {
                 throw new IllegalStateException(
