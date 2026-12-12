@@ -175,6 +175,10 @@ Durations accept `500ms`, `30s`, `5m`, `1h`. The connector holds no credentials 
 
 **Logging.** Payloads are never logged. Log lines carry ids, endpoint URIs, counts and exception class names; exception messages reach the engine (task failure and incident messages) and Camel's own error handler log, so keep business data out of exception messages.
 
+## Upgrading from 0.1.x
+
+The public method `ExternalTaskOutcome.apply(ExternalTaskService, Task, Exchange, RetryPolicy, boolean)` (5 arguments) was removed; it is replaced by the 6-argument `apply(..., UnaryOperator<Object> storable)`, where `storable` is `endpoint::storable` of the `OperatonBpmEndpoint` (it converts texts over the string-variable-limit). Code that only uses the `operaton-bpm:` endpoints, `camelSend` and `camel.sendTo` needs no change.
+
 ## Compatibility
 
 Verified in CI against these Operaton versions (from `extension.yml`):
