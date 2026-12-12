@@ -19,6 +19,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.github.kthoms.operaton.connector.jms.ArtemisBroker.Received;
 import io.github.kthoms.operaton.connector.jms.consumer.JmsProcessConsumer;
 import io.github.kthoms.operaton.connector.jms.consumer.JmsSubscription;
@@ -39,6 +42,7 @@ import org.operaton.bpm.engine.variable.value.StringValue;
 import org.operaton.bpm.engine.variable.value.TypedValue;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
 import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
+import org.slf4j.LoggerFactory;
 
 /**
  * The string-variable-limit inside a real engine (H2, Spin JSON) against a real broker: the default 2000 (the width
@@ -322,5 +326,46 @@ class StringVariableLimitEngineTest {
             engine.close();
             plugin.close();
         }
+    }
+
+    private List<String> startWarnings(boolean spin) {
+        String queue = ArtemisBroker.unique("limit-warn");
+        String dlq = queue + "-dlq";
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(JmsConnectorPlugin.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        JmsConnectorPlugin plugin = plugin(null);
+        plugin.setSubscriptions(
+                List.of(subscription(queue, dlq).variable("text", "body").build()));
+        plugin.setAutoStartConsumers(true);
+        ProcessEngine engine = build("jms-limit-warn-" + spin, plugin, spin);
+        try {
+            return appender.list.stream()
+                    .filter(event -> event.getLevel() == Level.WARN)
+                    .map(ILoggingEvent::getFormattedMessage)
+                    .toList();
+        } finally {
+            logger.detachAppender(appender);
+            engine.close();
+            plugin.close();
+        }
+    }
+
+    @Test
+    void anEngineWithoutAJsonSerializerWarnsOnceAtStartWhenSubscriptionsExist() {
+        assertThat(startWarnings(false))
+                .filteredOn(message -> message.contains("no JSON serializer"))
+                .hasSize(1)
+                .allSatisfy(message -> assertThat(message)
+                        .contains("1 subscription(s)")
+                        .contains("string-variable-limit (2000)")
+                        .contains("set string-variable-limit to 4000"));
+    }
+
+    @Test
+    void anEngineWithAJsonSerializerDoesNotWarn() {
+        assertThat(startWarnings(true)).noneMatch(message -> message.contains("no JSON serializer"));
     }
 }
