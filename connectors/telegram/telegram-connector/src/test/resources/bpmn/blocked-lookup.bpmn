@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/telegram/test">
+  <!-- An update handler that is inside an engine call when the plugin is closed, and then needs the bot registry -->
+  <bpmn:process id="blocked-lookup" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="lookup" name="Lookup" operaton:class="io.github.kthoms.operaton.connector.telegram.LookupDelegate"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="lookup"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="lookup" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

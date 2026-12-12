@@ -38,7 +38,13 @@ import org.slf4j.LoggerFactory;
  *
  * <p>The inbound side starts when the engine has been built ({@link #setAutoStartInbound(boolean)} turns that off for
  * hosts that start it later, as the Spring Boot starter does) and stops with {@link #close()}. Thread-safe once the
- * engine is built: lifecycle changes are synchronized.
+ * engine is built.
+ *
+ * <p>Locking: {@link #getRegistry()} is called on every connector call, from job threads and from the threads that
+ * handle an update, so it takes no lock once the registry exists. A small lock only guards the poller and webhook
+ * tables and the lifecycle flags; it is never held while the inbound side starts (network calls: registering a webhook)
+ * or stops (waiting for the thread that handles an update, which may itself call the connector). A closed plugin
+ * refuses {@link #getRegistry()}.
  */
 public class TelegramConnectorPlugin extends AbstractProcessEnginePlugin implements AutoCloseable {
 
@@ -52,11 +58,19 @@ public class TelegramConnectorPlugin extends AbstractProcessEnginePlugin impleme
     private boolean autoStartInbound = true;
     private Duration shutdownTimeout = Duration.ofSeconds(10);
 
-    private TelegramBotRegistry registry;
+    // Locking: see the class documentation. lifecycleLock guards everything below it and is never held across a call
+    // that blocks (a webhook registration, a poller start or stop).
+    private volatile TelegramBotRegistry registry;
+    private volatile boolean registryReleased;
+    private final Object lifecycleLock = new Object();
     private InboundRoutes compiledRoutes;
     private final Map<String, UpdatePoller> pollers = new LinkedHashMap<>();
     private final Map<String, TelegramWebhookHandler> webhooks = new LinkedHashMap<>();
     private boolean inboundStarted;
+    private boolean starting;
+    private boolean closing;
+    /** Counts stops: a start that finds it changed knows it was stopped while it ran. */
+    private long generation;
 
     public TelegramConnectorPlugin() {}
 
@@ -110,24 +124,37 @@ public class TelegramConnectorPlugin extends AbstractProcessEnginePlugin impleme
     }
 
     @Override
-    public synchronized void preInit(ProcessEngineConfigurationImpl configuration) {
-        if (registry == null) {
-            registry = new TelegramBotRegistry(bots, defaultBot, stringVariableLimit);
-        } else if (stringVariableLimitSet && stringVariableLimit != registry.stringVariableLimit()) {
-            throw new IllegalStateException("string-variable-limit " + stringVariableLimit
-                    + " was set on the plugin, but the plugin was given a ready registry with string-variable-limit "
-                    + registry.stringVariableLimit()
-                    + "; set the limit on the registry (the TelegramBotRegistry constructor) instead");
+    public void preInit(ProcessEngineConfigurationImpl configuration) {
+        synchronized (lifecycleLock) {
+            if (registryReleased) {
+                throw new IllegalStateException("The Telegram plugin is closed");
+            }
+            if (registry == null) {
+                registry = new TelegramBotRegistry(bots, defaultBot, stringVariableLimit);
+            } else if (stringVariableLimitSet && stringVariableLimit != registry.stringVariableLimit()) {
+                throw new IllegalStateException("string-variable-limit " + stringVariableLimit
+                        + " was set on the plugin, but the plugin was given a ready registry with string-variable-limit "
+                        + registry.stringVariableLimit()
+                        + "; set the limit on the registry (the TelegramBotRegistry constructor) instead");
+            }
+            compiledRoutes = InboundRoutes.compile(registry, routes);
         }
-        compiledRoutes = InboundRoutes.compile(registry, routes);
     }
 
-    /** The registry, available after the engine configuration was initialised. */
-    public synchronized TelegramBotRegistry getRegistry() {
-        if (registry == null) {
+    /**
+     * The registry, available after the engine configuration was initialised. Lock-free.
+     *
+     * @throws IllegalStateException when the plugin was not initialised by an engine yet, or is {@link #close() closed}
+     */
+    public TelegramBotRegistry getRegistry() {
+        if (registryReleased) {
+            throw new IllegalStateException("The Telegram plugin is closed");
+        }
+        TelegramBotRegistry current = registry;
+        if (current == null) {
             throw new IllegalStateException("The plugin was not initialised by a process engine yet");
         }
-        return registry;
+        return current;
     }
 
     @Override
@@ -139,38 +166,57 @@ public class TelegramConnectorPlugin extends AbstractProcessEnginePlugin impleme
 
     /**
      * Starts polling for the bots in {@code polling} mode and prepares the webhook handlers of the bots in {@code
-     * webhook} mode (registering the webhook with Telegram when the bot has a {@code webhook-url}).
+     * webhook} mode (registering the webhook with Telegram when the bot has a {@code webhook-url}). Blocks while the
+     * webhooks are registered, but never blocks {@link #getRegistry()}, a webhook delivery or a connector call.
      *
-     * @throws TelegramException when called twice, or when a webhook cannot be registered; whatever started is stopped
+     * @throws TelegramException when a webhook cannot be registered; whatever started is stopped
+     * @throws IllegalStateException when already started or starting, when the plugin is closed or was not initialised,
+     *     or when the inbound side was stopped while it started (the bots not started yet are then left out)
      */
-    public synchronized void startInbound(ProcessEngine processEngine) {
-        if (registry == null || compiledRoutes == null) {
-            throw new IllegalStateException("The plugin was not initialised by a process engine yet");
-        }
-        if (inboundStarted) {
-            throw new IllegalStateException("The Telegram inbound side is already started");
+    public void startInbound(ProcessEngine processEngine) {
+        long myGeneration;
+        TelegramBotRegistry botRegistry;
+        InboundRoutes routesToUse;
+        synchronized (lifecycleLock) {
+            if (registry == null || compiledRoutes == null) {
+                throw new IllegalStateException("The plugin was not initialised by a process engine yet");
+            }
+            if (closing) {
+                throw new IllegalStateException("The Telegram plugin is closed");
+            }
+            if (starting) {
+                throw new IllegalStateException("The Telegram inbound side is already starting");
+            }
+            if (inboundStarted) {
+                throw new IllegalStateException("The Telegram inbound side is already started");
+            }
+            inboundStarted = true;
+            starting = true;
+            myGeneration = generation;
+            botRegistry = registry;
+            routesToUse = compiledRoutes;
         }
         try {
-            for (String bot : registry.names()) {
-                TelegramBotConfig config = registry.config(bot);
+            for (String bot : botRegistry.names()) {
+                TelegramBotConfig config = botRegistry.config(bot);
                 if (config.getInboundMode() == InboundMode.NONE) {
                     continue;
                 }
-                TelegramClient client = registry.bot(bot);
-                UpdateDispatcher dispatcher = compiledRoutes.dispatcher(
+                TelegramClient client = botRegistry.bot(bot);
+                UpdateDispatcher dispatcher = routesToUse.dispatcher(
                         bot,
                         client,
                         processEngine.getRuntimeService(),
                         (ProcessEngineConfigurationImpl) processEngine.getProcessEngineConfiguration(),
-                        registry.stringVariableLimit());
+                        botRegistry.stringVariableLimit());
                 if (config.getInboundMode() == InboundMode.POLLING) {
                     UpdatePoller poller = new UpdatePoller(bot, client, dispatcher);
-                    pollers.put(bot, poller);
+                    register(myGeneration, () -> pollers.put(bot, poller));
                     poller.start();
                 } else {
                     TelegramWebhookHandler handler =
                             new TelegramWebhookHandler(bot, config.getWebhookSecretToken(), dispatcher);
-                    webhooks.put(bot, handler);
+                    register(myGeneration, () -> webhooks.put(bot, handler));
                     if (config.getWebhookUrl() != null
                             && !config.getWebhookUrl().isBlank()) {
                         client.setWebhook(
@@ -183,40 +229,82 @@ public class TelegramConnectorPlugin extends AbstractProcessEnginePlugin impleme
                     }
                 }
             }
-            inboundStarted = true;
+            synchronized (lifecycleLock) {
+                if (closing || generation != myGeneration) {
+                    throw new IllegalStateException("The Telegram inbound side was stopped while it started");
+                }
+            }
         } catch (RuntimeException e) {
             stopInbound();
             throw e;
+        } finally {
+            synchronized (lifecycleLock) {
+                starting = false;
+            }
         }
     }
 
-    /** Stops polling and refuses further webhook deliveries; a no-op when nothing runs. */
-    public synchronized void stopInbound() {
-        pollers.forEach((bot, poller) -> {
+    /** Adds to the tables under the lock, unless the inbound side was stopped since this start began. */
+    private void register(long myGeneration, Runnable add) {
+        synchronized (lifecycleLock) {
+            if (closing || generation != myGeneration) {
+                throw new IllegalStateException(
+                        "The Telegram inbound side was stopped while it started; the remaining bots are not started");
+            }
+            add.run();
+        }
+    }
+
+    /**
+     * Stops polling and refuses further webhook deliveries; a no-op when nothing runs. Waits for the update in
+     * progress (at most the shutdown timeout per poller), holding no plugin lock.
+     */
+    public void stopInbound() {
+        Map<String, UpdatePoller> stopping;
+        synchronized (lifecycleLock) {
+            stopping = new LinkedHashMap<>(pollers);
+            pollers.clear();
+            webhooks.clear();
+            inboundStarted = false;
+            generation++;
+        }
+        stopping.forEach((bot, poller) -> {
             if (!poller.stop(shutdownTimeout)) {
                 LOG.error("Telegram bot '{}': the poller did not stop within {}", bot, shutdownTimeout);
             }
         });
-        pollers.clear();
-        webhooks.clear();
-        inboundStarted = false;
     }
 
     /** The poller of a bot in polling mode, for diagnostics and tests. */
-    public synchronized Optional<UpdatePoller> poller(String bot) {
-        return Optional.ofNullable(pollers.get(bot));
+    public Optional<UpdatePoller> poller(String bot) {
+        synchronized (lifecycleLock) {
+            return Optional.ofNullable(pollers.get(bot));
+        }
     }
 
     /** The webhook handler of a bot in webhook mode; empty for another bot or while the inbound side is stopped. */
-    public synchronized Optional<TelegramWebhookHandler> webhookHandler(String bot) {
-        return Optional.ofNullable(webhooks.get(bot));
+    public Optional<TelegramWebhookHandler> webhookHandler(String bot) {
+        synchronized (lifecycleLock) {
+            return Optional.ofNullable(webhooks.get(bot));
+        }
     }
 
+    /** Stops the inbound side and closes the registry; a second call does nothing. */
     @Override
-    public synchronized void close() {
+    public void close() {
+        synchronized (lifecycleLock) {
+            closing = true;
+        }
+        // an update in progress still needs the registry while the poller stops, so it is released afterwards
         stopInbound();
-        if (registry != null) {
-            registry.close();
+        TelegramBotRegistry toClose;
+        synchronized (lifecycleLock) {
+            registryReleased = true;
+            toClose = registry;
+            registry = null;
+        }
+        if (toClose != null) {
+            toClose.close();
         }
     }
 }
