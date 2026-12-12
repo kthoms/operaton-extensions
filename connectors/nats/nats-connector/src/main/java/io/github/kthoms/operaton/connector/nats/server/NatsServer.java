@@ -98,14 +98,42 @@ public final class NatsServer implements AutoCloseable {
      * @throws NatsConnectionException when the server cannot be reached or rejects the credentials
      * @throws IllegalStateException when this server was closed
      */
-    public synchronized Connection connection() {
+    public Connection connection() {
+        synchronized (this) {
+            requireOpen();
+            if (connection != null && connection.getStatus() != Connection.Status.CLOSED) {
+                return connection;
+            }
+        }
+        // connect without the lock: a connect to a half-dead server takes up to the connection timeout, and close()
+        // must not wait for it
+        Connection opened = open();
+        synchronized (this) {
+            if (!closed && (connection == null || connection.getStatus() == Connection.Status.CLOSED)) {
+                connection = opened;
+                return opened;
+            }
+            Connection winner = connection;
+            closeSurplus(opened);
+            requireOpen();
+            return winner;
+        }
+    }
+
+    private void requireOpen() {
         if (closed) {
             throw new IllegalStateException("NATS server " + config.describe() + " is closed");
         }
-        if (connection == null || connection.getStatus() == Connection.Status.CLOSED) {
-            connection = open();
+    }
+
+    /** A concurrent connect opened a second connection, or the server was closed meanwhile: drop this one. */
+    private void closeSurplus(Connection surplus) {
+        try {
+            surplus.close();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            LOG.debug("Interrupted while closing a surplus connection to NATS server {}", config.describe());
         }
-        return connection;
     }
 
     private Connection open() {
@@ -137,9 +165,16 @@ public final class NatsServer implements AutoCloseable {
      */
     @Override
     public void close() {
-        if (ownedDispatcher != null) {
-            ownedDispatcher.close();
+        try {
+            if (ownedDispatcher != null) {
+                ownedDispatcher.close();
+            }
+        } finally {
+            closeConnection();
         }
+    }
+
+    private void closeConnection() {
         Connection toClose;
         synchronized (this) {
             closed = true;

@@ -114,6 +114,11 @@ public final class AfterCommitDispatcher implements AutoCloseable {
         executor.execute(send);
     }
 
+    /** Whether {@link #close()} was called: nothing is accepted any more. */
+    public boolean isClosed() {
+        return executor.isShutdown();
+    }
+
     /** The number of messages waiting for a free thread. */
     public int queued() {
         return executor.getQueue().size();
@@ -125,10 +130,11 @@ public final class AfterCommitDispatcher implements AutoCloseable {
      */
     @Override
     public void close() {
+        VirtualMachineError fatal = null;
         executor.shutdown();
         try {
             if (!executor.awaitTermination(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS)) {
-                abandon(executor.shutdownNow(), "did not finish within " + shutdownTimeout);
+                fatal = abandon(executor.shutdownNow(), "did not finish within " + shutdownTimeout);
                 // the interrupted running sends report their own failure (count and log) on their sender thread after
                 // the interrupt: return only once they did, or the caller reads counters that miss them
                 if (!executor.awaitTermination(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS)) {
@@ -139,16 +145,24 @@ public final class AfterCommitDispatcher implements AutoCloseable {
                 }
             }
         } catch (InterruptedException e) {
-            abandon(executor.shutdownNow(), "was interrupted while closing");
+            fatal = abandon(executor.shutdownNow(), "was interrupted while closing");
             Thread.currentThread().interrupt();
+        }
+        if (fatal != null) {
+            throw fatal;
         }
     }
 
-    private static void abandon(List<Runnable> abandoned, String why) {
+    /**
+     * Reports every abandoned task, whatever its handler throws; returns the first {@link VirtualMachineError} so that
+     * the caller rethrows it after it finished closing.
+     */
+    private static VirtualMachineError abandon(List<Runnable> abandoned, String why) {
         LOG.error(
                 "NATS after-commit sending {}: {} queued message(s) were NOT sent, running sends were interrupted",
                 why,
                 abandoned.size());
+        VirtualMachineError fatal = null;
         for (Runnable runnable : abandoned) {
             Task task = (Task) runnable; // submit() only accepts tasks
             RuntimeException reason = new IllegalStateException(
@@ -156,10 +170,14 @@ public final class AfterCommitDispatcher implements AutoCloseable {
             LOG.error("{} was NOT sent: the engine shut down before it could be delivered", task.description());
             try {
                 task.onAbandoned(reason);
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | Error e) {
                 e.addSuppressed(reason);
                 LOG.error("The NATS failure handler failed for the abandoned {}", task.description(), e);
+                if (e instanceof VirtualMachineError vme && fatal == null) {
+                    fatal = vme;
+                }
             }
         }
+        return fatal;
     }
 }

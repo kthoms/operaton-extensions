@@ -142,7 +142,10 @@ public final class NatsServers implements AutoCloseable {
      */
     @Override
     public void close() {
-        dispatcher.close();
-        servers.values().forEach(NatsServer::close);
+        try {
+            dispatcher.close();
+        } finally {
+            servers.values().forEach(NatsServer::close);
+        }
     }
 }
