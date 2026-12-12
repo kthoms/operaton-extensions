@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.redis.connection;
 
+import io.github.kthoms.operaton.connector.redis.delivery.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.redis.delivery.DeliveryFailureHandler;
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisClient;
@@ -35,13 +36,37 @@ public final class RedisConnection implements AutoCloseable {
 
     private final RedisConnectionConfig config;
     private final DeliveryFailureHandler failureHandler;
+    private final AfterCommitDispatcher dispatcher;
+    private final boolean ownsDispatcher;
     private RedisClient client;
     private StatefulRedisConnection<String, String> shared;
     private boolean closed;
 
+    /** A connection with its own {@link AfterCommitDispatcher} with the defaults, closed by {@link #close()}. */
     public RedisConnection(RedisConnectionConfig config, DeliveryFailureHandler failureHandler) {
+        this(config, failureHandler, new AfterCommitDispatcher(), true);
+    }
+
+    /**
+     * A connection that queues its after-commit commands on a dispatcher shared with other connections.
+     *
+     * @param dispatcher the sender threads of after-commit commands; <em>not</em> owned: the caller closes it, before
+     *     it closes this connection (a queued command needs the open connection)
+     */
+    public RedisConnection(
+            RedisConnectionConfig config, DeliveryFailureHandler failureHandler, AfterCommitDispatcher dispatcher) {
+        this(config, failureHandler, dispatcher, false);
+    }
+
+    private RedisConnection(
+            RedisConnectionConfig config,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher,
+            boolean ownsDispatcher) {
         this.config = Objects.requireNonNull(config, "config");
         this.failureHandler = Objects.requireNonNull(failureHandler, "failureHandler");
+        this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
+        this.ownsDispatcher = ownsDispatcher;
     }
 
     public RedisConnectionConfig config() {
@@ -52,9 +77,14 @@ public final class RedisConnection implements AutoCloseable {
         return config.name();
     }
 
-    /** Handles failed after-commit {@code PUBLISH}/{@code XADD} operations. */
+    /** Handles failed after-commit {@code PUBLISH}/{@code XADD}/{@code UNLOCK} operations. */
     public DeliveryFailureHandler failureHandler() {
         return failureHandler;
+    }
+
+    /** The sender threads of after-commit {@code PUBLISH}/{@code XADD} commands. */
+    public AfterCommitDispatcher dispatcher() {
+        return dispatcher;
     }
 
     /**
@@ -166,9 +196,15 @@ public final class RedisConnection implements AutoCloseable {
         return file;
     }
 
-    /** Closes the shared connection and the client; later use fails. Idempotent. */
+    /**
+     * Closes the shared connection and the client; later use fails. A dispatcher this connection owns is drained first
+     * (at most its shutdown timeout; the rest is reported to the failure handler). Idempotent.
+     */
     @Override
     public void close() {
+        if (ownsDispatcher) {
+            dispatcher.close();
+        }
         StatefulRedisConnection<String, String> toClose;
         RedisClient clientToClose;
         synchronized (this) {

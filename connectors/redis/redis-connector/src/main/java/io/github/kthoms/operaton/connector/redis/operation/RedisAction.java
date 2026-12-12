@@ -6,6 +6,10 @@ package io.github.kthoms.operaton.connector.redis.operation;
 
 import io.github.kthoms.operaton.connector.redis.connection.RedisConnection;
 import io.github.kthoms.operaton.connector.redis.connection.RedisConnections;
+import io.github.kthoms.operaton.connector.redis.connection.RedisOperationException;
+import io.github.kthoms.operaton.connector.redis.delivery.AfterCommitBatch;
+import io.github.kthoms.operaton.connector.redis.delivery.AfterCommitDispatcher;
+import io.github.kthoms.operaton.connector.redis.delivery.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.redis.delivery.DeliveryMode;
 import io.github.kthoms.operaton.connector.redis.internal.Values;
 import io.lettuce.core.ScriptOutputType;
@@ -20,10 +24,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.RejectedExecutionException;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
-import org.operaton.bpm.engine.impl.cfg.TransactionState;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Turns the parameters of a {@code redis} call (connector input parameters, or the input parameters of the service
@@ -57,6 +63,8 @@ import org.operaton.bpm.engine.impl.interceptor.CommandContext;
  * </table>
  */
 public final class RedisAction {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RedisAction.class);
 
     public static final String OPERATION = "operation";
     public static final String CONNECTION = "connection";
@@ -399,8 +407,12 @@ public final class RedisAction {
         if (mode == DeliveryMode.IMMEDIATE) {
             result.put("released", releaseLock(connection, key, token, fail));
         } else {
-            // released only once the state the lock protected is committed; a rollback keeps the lock for the retry
-            afterCommit(
+            // Released only once the state the lock protected is committed; a rollback keeps the lock for the retry.
+            // Unlike
+            // PUBLISH and XADD this runs inline in the COMMITTED listener, not on the sender threads: a release handed
+            // to another thread could run after the next step of the same process instance re-acquired the lock (the
+            // token is the instance id, so LOCK is re-entrant) and would delete that new lease.
+            afterCommitInline(
                     connection,
                     "UNLOCK of '%s' on connection %s"
                             .formatted(key, connection.config().describe()),
@@ -443,8 +455,51 @@ public final class RedisAction {
         }
     }
 
-    /** Runs the command when the current engine transaction committed; a failure goes to the connection's handler. */
+    /**
+     * Queues the command for the sender threads of the connection's {@link AfterCommitDispatcher} when the current
+     * engine transaction committed. The engine fires {@code COMMITTED} before it closes the command's database
+     * connection: a command that waits for Redis in here would hold that connection (and the job thread) for as long
+     * as Redis does not answer. A failed command goes to the failure handler's {@code onFailure} (on a sender thread),
+     * a command that cannot be queued to its {@code onRejected} (on the committing thread). All the deliveries of a
+     * transaction share one {@code COMMITTED} listener ({@link AfterCommitBatch}).
+     */
     private static void afterCommit(RedisConnection connection, String description, Runnable command) {
+        CommandContext commandContext = commandContext(description);
+        DeliveryFailureHandler failureHandler = connection.failureHandler();
+        AfterCommitBatch.add(commandContext, () -> {
+            try {
+                connection.dispatcher().submit(new AfterCommitSend(description, command, failureHandler));
+            } catch (RejectedExecutionException e) {
+                failureHandler.onRejected(
+                        description,
+                        new RedisOperationException(
+                                "%s was not queued for sending: the after-commit queue is full or closed"
+                                        .formatted(description),
+                                e));
+            }
+        });
+    }
+
+    /**
+     * Runs the command in the {@code COMMITTED} listener itself, on the committing thread, which holds the engine's
+     * database connection meanwhile (up to the connection's connect and command timeouts). Only for a command whose
+     * order relative to the next step of the process matters ({@code UNLOCK}). It runs in order with the other
+     * deliveries of the transaction ({@link AfterCommitBatch}), and a failure goes to the failure handler's
+     * {@code onRejected} (the committing thread, where a {@code THROW} handler throws to the caller of the command;
+     * the other deliveries of the transaction are still made first).
+     */
+    private static void afterCommitInline(RedisConnection connection, String description, Runnable command) {
+        CommandContext commandContext = commandContext(description);
+        AfterCommitBatch.add(commandContext, () -> {
+            try {
+                command.run();
+            } catch (RuntimeException e) {
+                connection.failureHandler().onRejected(description, e);
+            }
+        });
+    }
+
+    private static CommandContext commandContext(String description) {
         CommandContext commandContext;
         try {
             commandContext = Context.getCommandContext();
@@ -454,13 +509,36 @@ public final class RedisAction {
         if (commandContext == null) {
             throw noCommand(description, null);
         }
-        commandContext.getTransactionContext().addTransactionListener(TransactionState.COMMITTED, ctx -> {
+        return commandContext;
+    }
+
+    /** One queued after-commit command; carries what is needed to report it when it cannot be sent. */
+    private record AfterCommitSend(String description, Runnable command, DeliveryFailureHandler failureHandler)
+            implements AfterCommitDispatcher.Task {
+
+        @Override
+        public void run() {
             try {
                 command.run();
             } catch (RuntimeException e) {
-                connection.failureHandler().onFailure(description, e);
+                report(e);
             }
-        });
+        }
+
+        @Override
+        public void onAbandoned(RuntimeException reason) {
+            report(reason);
+        }
+
+        private void report(RuntimeException failure) {
+            try {
+                failureHandler.onFailure(description, failure);
+            } catch (RuntimeException handlerFailure) {
+                // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
+                handlerFailure.addSuppressed(failure);
+                LOG.error("The Redis failure handler failed for {}", description, handlerFailure);
+            }
+        }
     }
 
     private static IllegalStateException noCommand(String description, Throwable cause) {

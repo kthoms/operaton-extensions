@@ -41,6 +41,11 @@ public class RedisConnectorAutoConfiguration {
         plugin.setConnections(connections);
         plugin.setDefaultConnection(properties.getDefaultConnection());
         plugin.setDeliveryFailureMode(properties.getPublisher().getFailureMode());
+        plugin.setAfterCommitThreads(properties.getPublisher().getAfterCommit().getThreads());
+        plugin.setAfterCommitQueueCapacity(
+                properties.getPublisher().getAfterCommit().getQueueCapacity());
+        plugin.setAfterCommitShutdownTimeoutMillis(
+                properties.getPublisher().getAfterCommit().getShutdownTimeout().toMillis());
         plugin.setShutdownTimeoutMillis(
                 properties.getConsumer().getShutdownTimeout().toMillis());
         List<StreamSubscription> subscriptions = properties.getSubscriptions().stream()
