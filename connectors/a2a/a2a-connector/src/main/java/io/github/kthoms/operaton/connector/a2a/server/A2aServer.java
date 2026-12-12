@@ -26,7 +26,9 @@ import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.history.HistoricProcessInstance;
 import org.operaton.bpm.engine.history.HistoricVariableInstance;
+import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -156,6 +158,7 @@ public final class A2aServer {
         this.runtime = engine.getRuntimeService();
         this.history = engine.getHistoryService();
         this.config = snapshot;
+        verifyEngine();
         this.clock = clock;
         for (String token : snapshot.getBearerTokens()) {
             byte[] digest = sha256(token);
@@ -167,6 +170,34 @@ public final class A2aServer {
         for (int i = 0; i < STRIPES; i++) {
             startLocks[i] = new Object();
         }
+    }
+
+    /**
+     * Fails loudly, when the server is built, if the engine's correlation builder cannot be restricted to waiting
+     * executions: otherwise every follow-up message to a task would fail with a reason that hides the cause. Builds a
+     * correlation builder without executing it.
+     *
+     * @throws A2aException when a skill takes input and the engine's builder is not the expected class
+     */
+    private void verifyEngine() {
+        config.getSkills().values().stream()
+                .map(A2aServerConfig.Skill::getInputMessageName)
+                .filter(java.util.Objects::nonNull)
+                .findFirst()
+                .ifPresent(name -> executionsOnly(runtime.createMessageCorrelation(name)));
+    }
+
+    /**
+     * Restricts the correlation to waiting executions. The public builder interface has no such switch; the
+     * implementation class has it on every supported minor (2.0, 2.1, 2.2, covered by the tests of each).
+     */
+    private static void executionsOnly(MessageCorrelationBuilder builder) {
+        if (!(builder instanceof MessageCorrelationBuilderImpl impl)) {
+            throw new A2aException(
+                    "the engine's message correlation builder is a %s: only %s can be restricted to waiting executions, which follow-up messages to a task need"
+                            .formatted(builder.getClass().getName(), MessageCorrelationBuilderImpl.class.getName()));
+        }
+        impl.executionsOnly();
     }
 
     // ---------------------------------------------------------------- Agent Card
@@ -443,10 +474,13 @@ public final class A2aServer {
                     null);
         }
         try {
-            runtime.createMessageCorrelation(messageName)
-                    .processInstanceId(taskId)
-                    .setVariables(messageVariables(message, messageId))
-                    .correlate();
+            MessageCorrelationBuilder builder =
+                    runtime.createMessageCorrelation(messageName).processInstanceId(taskId);
+            // A follow-up must only ever reach the waiting task. Without this the engine falls back to a message START
+            // event of the same name when the task stopped waiting meanwhile (even with a process instance id), and
+            // the follow-up would start a new process.
+            executionsOnly(builder);
+            builder.setVariables(messageVariables(message, messageId)).correlate();
         } catch (org.operaton.bpm.engine.MismatchingMessageCorrelationException e) {
             throw new RpcError(
                     UNSUPPORTED_OPERATION,
