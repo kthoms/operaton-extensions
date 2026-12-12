@@ -37,7 +37,7 @@ public class SftpConnectorPlugin extends AbstractProcessEnginePlugin implements 
 
     private Map<String, SftpServerConfig> servers = new LinkedHashMap<>();
     private String defaultServer;
-    private SftpServerRegistry registry;
+    private volatile SftpServerRegistry registry;
     private boolean ownsRegistry;
 
     public SftpConnectorPlugin() {}
@@ -66,17 +66,25 @@ public class SftpConnectorPlugin extends AbstractProcessEnginePlugin implements 
     }
 
     /** The registry, available after the engine configuration was initialised. */
-    public synchronized SftpServerRegistry getRegistry() {
-        if (registry == null) {
+    public SftpServerRegistry getRegistry() {
+        // lock-free: a connector call must never wait for close(), which stops the SSH clients
+        SftpServerRegistry current = registry;
+        if (current == null) {
             throw new IllegalStateException("The plugin was not initialised by a process engine yet");
         }
-        return registry;
+        return current;
     }
 
     @Override
-    public synchronized void close() {
-        if (registry != null && ownsRegistry) {
-            registry.close();
+    public void close() {
+        SftpServerRegistry toClose;
+        synchronized (this) {
+            toClose = ownsRegistry ? registry : null;
+            ownsRegistry = false;
+        }
+        // outside the monitor: stopping the SSH clients can take time, and getRegistry() does not wait for it
+        if (toClose != null) {
+            toClose.close();
         }
     }
 }

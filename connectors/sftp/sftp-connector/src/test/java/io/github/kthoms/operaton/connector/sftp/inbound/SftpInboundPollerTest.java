@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.sftp.inbound;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.sftp.SftpContainerSupport;
@@ -17,6 +18,7 @@ import io.github.kthoms.operaton.connector.sftp.SftpSession.ListOptions;
 import io.github.kthoms.operaton.connector.sftp.inbound.SftpInboundSettings.Completion;
 import io.github.kthoms.operaton.connector.sftp.inbound.SftpInboundSettings.Content;
 import java.io.InputStream;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.EnumSet;
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.test.Deployment;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
@@ -313,17 +316,63 @@ class SftpInboundPollerTest {
     }
 
     @Test
-    void aMessageStartEventStartsTheProcess() {
+    void aCorrelationNeverStartsAProcessThroughAMessageStartEvent() {
         Dirs d = dirs();
         upload(d.in() + "/new.csv", "x");
         SftpInboundPoller poller = poller(settings(d)
                 .processDefinitionKey(null)
                 .messageName("file-arrived")
                 .build());
+        assertThat(poller.pollOnce()).isZero();
+        assertThat(poller.failedCount()).isEqualTo(1);
+        assertThat(instances("order-message-start")).isZero();
+        assertThat(names(d.in())).containsExactly("new.csv");
+    }
+
+    @Test
+    void withAStartAndACatchEventOfTheSameMessageOnlyTheCatchEventIsReached() {
+        Dirs d = dirs();
+        runtime().startProcessInstanceByKey("both-waiting", "b1");
+        upload(d.in() + "/b1", "x");
+        upload(d.in() + "/b2", "x");
+        SftpInboundPoller poller = poller(
+                settings(d).processDefinitionKey(null).messageName("file-both").build());
         assertThat(poller.pollOnce()).isEqualTo(1);
-        assertThat(instances("order-message-start")).isEqualTo(1);
-        assertThat(runtime().createProcessInstanceQuery().singleResult().getBusinessKey())
-                .isEqualTo("new.csv");
+        // b1 continued the waiting instance; b2 had none and failed instead of starting one via the start event
+        assertThat(instances("both-waiting")).isZero();
+        assertThat(instances("both-by-message")).isZero();
+        assertThat(names(d.archive())).containsExactly("b1");
+        assertThat(names(d.in())).containsExactly("b2");
+    }
+
+    @Test
+    void thePollerRefusesToStartOnAnEngineWithAnotherCorrelationBuilder() {
+        // an engine with another builder class cannot be built from the supported versions, so the runtime service
+        // is a stand-in that returns a foreign builder; nothing else of the engine is called
+        MessageCorrelationBuilder foreign = (MessageCorrelationBuilder) Proxy.newProxyInstance(
+                getClass().getClassLoader(),
+                new Class<?>[] {MessageCorrelationBuilder.class},
+                (proxy, method, args) -> {
+                    throw new UnsupportedOperationException("not part of this test: " + method.getName());
+                });
+        RuntimeService foreignRuntime = (RuntimeService) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[] {RuntimeService.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("createMessageCorrelation")) {
+                        return foreign;
+                    }
+                    throw new UnsupportedOperationException("not part of this test: " + method.getName());
+                });
+        SftpInboundPoller poller = new SftpInboundPoller(
+                server,
+                settings(dirs())
+                        .processDefinitionKey(null)
+                        .messageName("file-both")
+                        .build(),
+                foreignRuntime);
+        assertThatThrownBy(poller::start)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("can be restricted to waiting executions");
+        assertThat(poller.isRunning()).isFalse();
     }
 
     @Test

@@ -32,6 +32,8 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Matcher;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
+import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.variable.Variables;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -90,9 +92,11 @@ public final class SftpInboundPoller implements AutoCloseable {
 
     /** Starts polling every {@link SftpInboundSettings#pollInterval()}, the first poll immediately. */
     public synchronized void start() {
-        if (!started.compareAndSet(false, true)) {
+        if (started.get()) {
             return;
         }
+        verifyEngine();
+        started.set(true);
         executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
             Thread thread = new Thread(runnable, "operaton-sftp-inbound-" + settings.name());
             thread.setDaemon(true);
@@ -106,6 +110,19 @@ public final class SftpInboundPoller implements AutoCloseable {
                 server.name(),
                 settings.directory(),
                 settings.pollInterval());
+    }
+
+    /**
+     * Fails loudly, when the poller starts, if the engine's correlation builder cannot be restricted to waiting
+     * executions: otherwise every correlated file would fail with a reason that hides the cause. Builds a correlation
+     * builder without executing it.
+     *
+     * @throws IllegalStateException when the engine's builder is not the expected class
+     */
+    private void verifyEngine() {
+        if (settings.messageName() != null) {
+            executionsOnly(runtimeService.createMessageCorrelation(settings.messageName()));
+        }
     }
 
     public boolean isRunning() {
@@ -357,14 +374,29 @@ public final class SftpInboundPoller implements AutoCloseable {
                     > 0;
         }
         if (correlate) {
-            runtimeService
-                    .createMessageCorrelation(message)
-                    .processInstanceBusinessKey(businessKey)
-                    .setVariables(variables)
-                    .correlateWithResult();
+            MessageCorrelationBuilder builder =
+                    runtimeService.createMessageCorrelation(message).processInstanceBusinessKey(businessKey);
+            // A correlation must only ever reach a waiting instance. Without this the engine falls back to a message
+            // START event of the same name when no execution matches, and a file meant for a waiting instance would
+            // start a process.
+            executionsOnly(builder);
+            builder.setVariables(variables).correlateWithResult();
         } else {
             runtimeService.startProcessInstanceByKey(definition, businessKey, variables);
         }
+    }
+
+    /**
+     * Restricts the correlation to waiting executions. The public builder interface has no such switch; the
+     * implementation class has it on every supported minor (2.0, 2.1, 2.2, covered by the tests of each).
+     */
+    private static void executionsOnly(MessageCorrelationBuilder builder) {
+        if (!(builder instanceof MessageCorrelationBuilderImpl impl)) {
+            throw new IllegalStateException(
+                    "the engine's message correlation builder is a %s: only %s can be restricted to waiting executions, which correlating inbound settings need"
+                            .formatted(builder.getClass().getName(), MessageCorrelationBuilderImpl.class.getName()));
+        }
+        impl.executionsOnly();
     }
 
     private String businessKey(Entry entry) {
