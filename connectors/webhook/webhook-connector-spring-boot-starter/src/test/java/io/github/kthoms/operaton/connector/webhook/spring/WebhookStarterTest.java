@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import io.github.kthoms.operaton.connector.webhook.WebhookHandler;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.HexFormat;
@@ -80,6 +81,25 @@ class WebhookStarterTest {
                 PREFIX + "routes.hook.process-definition-key=starter",
                 PREFIX + "routes.hook.token.value=tok-secret-value",
                 PREFIX + "routes.hook.max-body-size=64B");
+    }
+
+    @Test
+    void bindsTheStringVariableLimitWithDefault2000() {
+        configured()
+                .run(context -> assertThat(context.getBean(WebhookHandler.class).stringVariableLimit())
+                        .isEqualTo(2000));
+        configured()
+                .withPropertyValues(PREFIX + "string-variable-limit=4000")
+                .run(context -> assertThat(context.getBean(WebhookHandler.class).stringVariableLimit())
+                        .isEqualTo(4000));
+        for (String value : new String[] {"0", "-1", "4001"}) {
+            configured()
+                    .withPropertyValues(PREFIX + "string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
     }
 
     @Test
