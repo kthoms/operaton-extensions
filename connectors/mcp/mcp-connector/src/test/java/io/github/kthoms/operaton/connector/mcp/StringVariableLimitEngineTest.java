@@ -179,4 +179,11 @@ class StringVariableLimitEngineTest {
                 .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
         assertThat(SERVER.requests()).as("the server was not called").isEmpty();
     }
+
+    @Test
+    void theRefusalNamesTheRemedy() {
+        assertThatThrownBy(() -> NO_SPIN.getRuntimeService()
+                        .startProcessInstanceByKey("mcp-delegate", Map.of("arguments", Map.of("message", "hi"))))
+                .hasStackTraceContaining("or lower max-result-chars to at most 2000");
+    }
 }
