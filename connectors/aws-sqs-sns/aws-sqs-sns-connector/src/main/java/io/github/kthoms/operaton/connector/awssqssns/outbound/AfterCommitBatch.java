@@ -173,15 +173,23 @@ public final class AfterCommitBatch {
                     "{} after-commit delivery(ies) were NOT made although the transaction may have committed: {}",
                     entries.size(),
                     why);
+            VirtualMachineError fatal = null;
             for (Entry entry : entries) {
                 LOG.error("{} was NOT delivered: {}", entry.description(), why);
                 try {
                     entry.undelivered()
                             .accept(new IllegalStateException(
                                     "%s was not delivered: %s".formatted(entry.description(), why)));
-                } catch (RuntimeException e) {
+                } catch (RuntimeException | Error e) {
+                    // the engine is already handling a failure: do not mask it, do not skip the later entries
                     LOG.error("The failure handler failed for the undelivered {}", entry.description(), e);
+                    if (e instanceof VirtualMachineError vme && fatal == null) {
+                        fatal = vme;
+                    }
                 }
+            }
+            if (fatal != null) {
+                throw fatal;
             }
         }
     }
