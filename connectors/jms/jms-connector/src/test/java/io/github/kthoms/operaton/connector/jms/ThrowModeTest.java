@@ -16,25 +16,29 @@
 package io.github.kthoms.operaton.connector.jms;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kthoms.operaton.connector.jms.broker.BrokerConfig;
 import io.github.kthoms.operaton.connector.jms.publisher.DeliveryFailureMode;
 import io.github.kthoms.operaton.connector.jms.publisher.JmsDeliveryException;
-import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
-import org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.test.Deployment;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
 import org.operaton.bpm.engine.variable.Variables;
 
-/** {@code DeliveryFailureMode.THROW} driven through a real engine commit with an unreachable broker. */
+/**
+ * {@code DeliveryFailureMode.THROW} driven through a real engine commit: a message that cannot be queued for sending
+ * reaches the caller of the engine command, the commit stays. A send that fails on a sender thread is only logged.
+ */
 class ThrowModeTest {
 
-    static final JmsConnectorPlugin PLUGIN = unreachable();
+    static final StuckBroker STUCK = new StuckBroker();
+    static final JmsConnectorPlugin PLUGIN = stuck();
 
     @RegisterExtension
     static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);
@@ -42,36 +46,55 @@ class ThrowModeTest {
     @AfterAll
     static void closePlugin() {
         PLUGIN.close();
+        STUCK.close();
     }
 
-    private static JmsConnectorPlugin unreachable() {
+    private static JmsConnectorPlugin stuck() {
         JmsConnectorPlugin plugin = new JmsConnectorPlugin();
-        plugin.setBrokers(Map.of(
-                "main",
-                BrokerConfig.builder("main", new ActiveMQConnectionFactory("tcp://localhost:1"))
-                        .recoveryInterval(Duration.ofMillis(500))
-                        .build()));
+        plugin.setBrokers(
+                Map.of("main", BrokerConfig.builder("main", STUCK.factory()).build()));
         plugin.setAutoStartConsumers(false);
+        plugin.setAfterCommitThreads(1);
+        plugin.setAfterCommitQueueCapacity(1);
+        plugin.setAfterCommitShutdownTimeoutMillis(300);
         plugin.setDeliveryFailureMode(DeliveryFailureMode.THROW);
         return plugin;
     }
 
     @Test
     @Deployment(resources = "bpmn/send-connector.bpmn")
-    void instanceIsCommittedAndTheDeliveryFailureReachesTheCaller() {
-        assertThatThrownBy(() -> engine.getRuntimeService()
-                        .startProcessInstanceByKey(
-                                "send-connector",
-                                Variables.putValue("destination", "thrown").putValue("payload", "x")))
-                .hasStackTraceContaining(JmsDeliveryException.class.getName())
-                .hasStackTraceContaining("Cannot connect to JMS broker 'main'");
+    void aMessageThatCannotBeQueuedIsThrownToTheCallerAfterTheCommit() {
+        RuntimeService runtime = engine.getRuntimeService();
 
-        // the process state is committed although the caller got the exception
+        // one thread and one queue place: the first message is taken by the sender thread (it connects to the stuck
+        // broker), the second fills the queue, the third is rejected
+        List<RuntimeException> rejected = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            try {
+                runtime.startProcessInstanceByKey(
+                        "send-connector",
+                        Variables.putValue("destination", "thrown-" + i).putValue("payload", "x"));
+            } catch (RuntimeException e) {
+                rejected.add(e);
+            }
+            if (i == 0) {
+                org.awaitility.Awaitility.await()
+                        .atMost(java.time.Duration.ofSeconds(10))
+                        .until(() -> STUCK.connections() > 0);
+            }
+        }
+
+        assertThat(rejected).hasSize(1);
+        assertThat(rejected)
+                .allSatisfy(e -> assertThat(e)
+                        .hasStackTraceContaining(JmsDeliveryException.class.getName())
+                        .hasStackTraceContaining("was not queued"));
+        // the transactions committed all the same
         assertThat(engine.getHistoryService()
                         .createHistoricProcessInstanceQuery()
                         .processDefinitionKey("send-connector")
                         .finished()
                         .count())
-                .isEqualTo(1);
+                .isEqualTo(3);
     }
 }

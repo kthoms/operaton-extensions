@@ -34,7 +34,7 @@ import java.util.Enumeration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
-import org.operaton.bpm.engine.impl.cfg.TransactionState;
+import java.util.concurrent.RejectedExecutionException;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 import org.slf4j.Logger;
@@ -47,12 +47,15 @@ import org.slf4j.LoggerFactory;
  *
  * <p><b>Delivery semantics.</b> {@link #sendAfterCommit(OutboundMessage)} registers the send as a transaction
  * listener on {@code COMMITTED}: nothing is sent when the transaction rolls back, and a message is only sent for a
- * state that is durable in the engine database. The send is synchronous: for a persistent message the call returns
- * when the broker has accepted it (the JMS provider's blocking durable send), and it fails when the connection
- * fails or the broker refuses the message. The commit and the send are not atomic: if the JVM dies between them, or
- * the broker is unavailable, the message is lost (reported to the {@link DeliveryFailureHandler}); after a failure on
- * the connection the message may still have been delivered. Use an outbox table when that is not acceptable.
- * Non-persistent messages are not confirmed by the broker at all.
+ * state that is durable in the engine database. The listener only queues the send on the {@link
+ * AfterCommitDispatcher}'s bounded sender threads and returns: the engine fires {@code COMMITTED} before it closes
+ * the command's database connection, so a blocking send in the listener would hold the job thread and a pooled
+ * connection for as long as the broker needs (or its outage lasts). On a sender thread the send is synchronous: for a
+ * persistent message it returns when the broker has accepted it (the JMS provider's blocking durable send), and it
+ * fails when the connection fails or the broker refuses the message. The commit and the send are not atomic: if the
+ * JVM dies between them, or the broker is unavailable, the message is lost (reported to the {@link
+ * DeliveryFailureHandler}); after a failure on the connection the message may still have been delivered. Use an
+ * outbox table when that is not acceptable. Non-persistent messages are not confirmed by the broker at all.
  *
  * <p>JMS has no "mandatory" flag: a message to a queue that does not exist is routed according to the broker's
  * auto-creation policy, and a message to a topic without subscribers is dropped, as the JMS specification says.
@@ -66,14 +69,17 @@ public final class JmsPublisher {
 
     private final JmsBroker broker;
     private final DeliveryFailureHandler failureHandler;
+    private final AfterCommitDispatcher dispatcher;
 
     /**
      * @param broker the broker to send to
-     * @param failureHandler called when an after-commit send fails
+     * @param failureHandler called when an after-commit send fails or cannot be queued
+     * @param dispatcher the sender threads of after-commit sends; not owned, the caller closes it
      */
-    public JmsPublisher(JmsBroker broker, DeliveryFailureHandler failureHandler) {
+    public JmsPublisher(JmsBroker broker, DeliveryFailureHandler failureHandler, AfterCommitDispatcher dispatcher) {
         this.broker = Objects.requireNonNull(broker, "broker");
         this.failureHandler = Objects.requireNonNull(failureHandler, "failureHandler");
+        this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
     }
 
     /**
@@ -94,13 +100,78 @@ public final class JmsPublisher {
         if (commandContext == null) {
             throw noCommand(message, null);
         }
-        commandContext.getTransactionContext().addTransactionListener(TransactionState.COMMITTED, ctx -> {
+        // The engine fires COMMITTED before it closes the command's database connection: a blocking send in here would
+        // hold that connection (and the job thread) for as long as the broker takes. Only hand the send over, and for
+        // all messages of the command from one listener.
+        AfterCommitBuffer.add(commandContext, this, message);
+    }
+
+    /** Hands one message to the sender threads; called by the command's single COMMITTED listener. */
+    void queue(OutboundMessage message) {
+        try {
+            dispatcher.submit(new AfterCommitSend(message));
+        } catch (RejectedExecutionException e) {
+            failureHandler.onRejected(
+                    message,
+                    new JmsDeliveryException(
+                            "Sending to %s '%s' on broker %s was not queued: the after-commit queue is full or closed"
+                                    .formatted(
+                                            message.destinationType().name().toLowerCase(java.util.Locale.ROOT),
+                                            message.destination(),
+                                            broker.config().describe()),
+                            e));
+        }
+    }
+
+    /** One queued after-commit send; reports itself to the failure handler when it cannot be sent. */
+    private final class AfterCommitSend implements AfterCommitDispatcher.Task {
+        private final OutboundMessage message;
+
+        AfterCommitSend(OutboundMessage message) {
+            this.message = message;
+        }
+
+        @Override
+        public void run() {
             try {
                 sendNow(message);
             } catch (JmsDeliveryException e) {
-                failureHandler.onFailure(message, e);
+                report(e);
+            } catch (RuntimeException e) {
+                report(new JmsDeliveryException(
+                        "Sending to %s '%s' on broker %s failed unexpectedly: %s"
+                                .formatted(
+                                        message.destinationType().name().toLowerCase(java.util.Locale.ROOT),
+                                        message.destination(),
+                                        broker.config().describe(),
+                                        e.getMessage()),
+                        e));
             }
-        });
+        }
+
+        @Override
+        public String description() {
+            return "message for %s '%s' on broker %s"
+                    .formatted(
+                            message.destinationType().name().toLowerCase(java.util.Locale.ROOT),
+                            message.destination(),
+                            broker.config().describe());
+        }
+
+        @Override
+        public void onAbandoned(RuntimeException reason) {
+            report(new JmsDeliveryException(reason.getMessage(), reason));
+        }
+
+        private void report(JmsDeliveryException failure) {
+            try {
+                failureHandler.onFailure(message, failure);
+            } catch (RuntimeException handlerFailure) {
+                // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
+                handlerFailure.addSuppressed(failure);
+                LOG.error("The JMS failure handler failed for the {}", description(), handlerFailure);
+            }
+        }
     }
 
     private static IllegalStateException noCommand(OutboundMessage message, Throwable cause) {
