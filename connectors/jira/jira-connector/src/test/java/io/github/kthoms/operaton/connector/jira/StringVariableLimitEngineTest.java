@@ -5,10 +5,13 @@
 package io.github.kthoms.operaton.connector.jira;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -43,6 +46,7 @@ class StringVariableLimitEngineTest extends WireMockSupport {
     static final ProcessEngine DEFAULT_LIMIT = engine("jira-limit-default", null, true);
     static final ProcessEngine RAISED_LIMIT = engine("jira-limit-raised", 4000, true);
     static final ProcessEngine NO_SPIN = engine("jira-limit-nospin", 100, false);
+    static final ProcessEngine DEFAULT_NO_SPIN = engine("jira-limit-default-nospin", null, false);
 
     private static JiraConnectorPlugin plugin(Integer limit) {
         JiraConnectorPlugin plugin = new JiraConnectorPlugin();
@@ -86,6 +90,7 @@ class StringVariableLimitEngineTest extends WireMockSupport {
         DEFAULT_LIMIT.close();
         RAISED_LIMIT.close();
         NO_SPIN.close();
+        DEFAULT_NO_SPIN.close();
     }
 
     @ParameterizedTest(name = "{0} limit: {1} characters stored as a string: {2}")
@@ -151,7 +156,8 @@ class StringVariableLimitEngineTest extends WireMockSupport {
                 .willReturn(okJson("{\"id\":\"900\",\"created\":\"2026-12-05T08:00:00.000+0000\"}")
                         .withStatus(201)));
 
-        assertThatThrownBy(() -> NO_SPIN.getRuntimeService().startProcessInstanceByKey("jira-limit-comment"))
+        assertThatThrownBy(() -> NO_SPIN.getRuntimeService()
+                        .startProcessInstanceByKey("jira-limit-comment", Map.of("commentText", "hi")))
                 .hasStackTraceContaining("Refused the Jira operation 'jira-add-comment' before the call")
                 .hasStackTraceContaining("the string-variable-limit is only 100")
                 .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
@@ -172,7 +178,8 @@ class StringVariableLimitEngineTest extends WireMockSupport {
                     .addClasspathResource("bpmn/jira-limit-comment.bpmn")
                     .deploy();
 
-            ProcessInstance instance = spin.getRuntimeService().startProcessInstanceByKey("jira-limit-comment");
+            ProcessInstance instance = spin.getRuntimeService()
+                    .startProcessInstanceByKey("jira-limit-comment", Map.of("commentText", "hi"));
 
             TypedValue stored = spin.getRuntimeService().getVariableTyped(instance.getId(), "jiraCommentId");
             assertThat(stored).isInstanceOf(ObjectValue.class);
@@ -180,5 +187,41 @@ class StringVariableLimitEngineTest extends WireMockSupport {
         } finally {
             spin.close();
         }
+    }
+
+    @Test
+    void aCommentOfAnySizeRunsWithoutSpinAtTheDefaultLimitBecauseTheResultIsShort() {
+        WIREMOCK.stubFor(post(urlPathEqualTo("/jira/rest/api/2/issue/OPS-7/comment"))
+                .willReturn(okJson("{\"id\":\"900\",\"created\":\"2026-12-05T08:00:00.000+0000\"}")
+                        .withStatus(201)));
+
+        ProcessInstance instance = DEFAULT_NO_SPIN
+                .getRuntimeService()
+                .startProcessInstanceByKey("jira-limit-comment", Map.of("commentText", "c".repeat(3000)));
+
+        TypedValue stored = DEFAULT_NO_SPIN.getRuntimeService().getVariableTyped(instance.getId(), "jiraCommentId");
+        assertThat(stored).isInstanceOf(StringValue.class);
+        WIREMOCK.verify(1, postRequestedFor(urlPathEqualTo("/jira/rest/api/2/issue/OPS-7/comment")));
+    }
+
+    @Test
+    void aReadIsNeverRefusedAndIssuesOnlyGetRequests() {
+        WIREMOCK.stubFor(get(urlPathEqualTo("/jira/rest/api/2/issue/OPS-7"))
+                .willReturn(okJson("{\"id\":\"10001\",\"key\":\"OPS-7\",\"fields\":{\"summary\":\"s\","
+                        + "\"status\":{\"name\":\"Open\"},\"description\":\"" + "d".repeat(150) + "\"}}")));
+
+        // below the floor of every write and without Spin: the read runs, only its storing fails, loudly
+        assertThatThrownBy(() -> NO_SPIN.getRuntimeService().startProcessInstanceByKey("jira-limit-get"))
+                .hasStackTraceContaining("Cannot store a text of 150 characters")
+                .satisfies(e -> assertThat(stackText(e)).doesNotContain("Refused the Jira operation"));
+        WIREMOCK.verify(1, getRequestedFor(urlPathEqualTo("/jira/rest/api/2/issue/OPS-7")));
+        WIREMOCK.verify(0, postRequestedFor(anyUrl()));
+        WIREMOCK.verify(0, putRequestedFor(anyUrl()));
+    }
+
+    private static String stackText(Throwable e) {
+        java.io.StringWriter text = new java.io.StringWriter();
+        e.printStackTrace(new java.io.PrintWriter(text));
+        return text.toString();
     }
 }

@@ -58,7 +58,8 @@ public abstract class AbstractJiraDelegate implements JavaDelegate {
                         configuration,
                         action.id(),
                         "the result may hold a text of up to " + longest
-                                + " characters and the string-variable-limit is only " + limit);
+                                + " characters and the string-variable-limit is only " + limit,
+                        longest);
             }
         }
         Map<String, Object> result = action.execute(instances, parameters, false);
@@ -81,8 +82,9 @@ public abstract class AbstractJiraDelegate implements JavaDelegate {
 
     /**
      * An upper bound of the longest text a change returns: the texts Jira answers (keys, ids, names,
-     * timestamps; 255 characters each), the browse URL of the instance and the longest string parameter
-     * (the assignee is echoed).
+     * timestamps; 255 characters each), the browse URL of the instance and the parameters that are echoed
+     * as they are: the issue key and the assignee. Free text such as {@code comment}, {@code description} or
+     * {@code summary} is sent to Jira and never comes back, so it does not count.
      */
     private int longestWriteResult(JiraInstanceRegistry instances, Map<String, Object> parameters) {
         Object name = parameters.get("instance");
@@ -90,11 +92,11 @@ public abstract class AbstractJiraDelegate implements JavaDelegate {
                 .instance(name == null ? null : name.toString())
                 .browseUrl("X")
                 .length();
-        int longestParameter = parameters.values().stream()
-                .filter(value -> value instanceof CharSequence)
-                .mapToInt(value -> ((CharSequence) value).length())
-                .max()
-                .orElse(0);
+        int longestParameter = Math.max(length(parameters.get("issueKey")), length(parameters.get("assignee")));
         return 255 + url + longestParameter;
+    }
+
+    private static int length(Object value) {
+        return value instanceof CharSequence text ? text.length() : 0;
     }
 }
