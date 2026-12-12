@@ -141,7 +141,10 @@ public final class MqttBrokers implements AutoCloseable {
      */
     @Override
     public void close() {
-        dispatcher.close();
-        brokers.values().forEach(MqttBroker::close);
+        try {
+            dispatcher.close();
+        } finally {
+            brokers.values().forEach(MqttBroker::close);
+        }
     }
 }

@@ -42,6 +42,7 @@ class OneListenerPerTransactionTest {
 
     static final StuckBroker STUCK = new StuckBroker();
     static final List<String> REJECTED = new CopyOnWriteArrayList<>();
+    static final List<String> FAILED = new CopyOnWriteArrayList<>();
     static final MqttConnectorPlugin PLUGIN = plugin();
 
     @RegisterExtension
@@ -63,6 +64,7 @@ class OneListenerPerTransactionTest {
         plugin.setDeliveryFailureHandler(new DeliveryFailureHandler() {
             @Override
             public void onFailure(OutboundMessage message, MqttDeliveryException failure) {
+                FAILED.add(message.topic());
                 throwing.onFailure(message, failure);
             }
 
@@ -96,6 +98,8 @@ class OneListenerPerTransactionTest {
                 .startProcessInstanceByKey(
                         "send-many", Variables.putValue("prefix", "many").putValue("count", 3)));
 
+        // rejected on the committing thread only: onFailure is for sends that failed on a sender thread
+        assertThat(FAILED).noneMatch(f -> f.startsWith("many"));
         assertThat(REJECTED).containsExactly("many/2", "many/3");
         assertThat(thrown).hasStackTraceContaining("many/2").hasStackTraceContaining("was not queued");
         Throwable cause = thrown;

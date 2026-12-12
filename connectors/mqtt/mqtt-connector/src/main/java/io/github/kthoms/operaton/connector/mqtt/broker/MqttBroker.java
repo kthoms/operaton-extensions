@@ -107,9 +107,12 @@ public final class MqttBroker implements AutoCloseable {
      */
     @Override
     public void close() {
-        if (ownedDispatcher != null) {
-            ownedDispatcher.close();
+        try {
+            if (ownedDispatcher != null) {
+                ownedDispatcher.close();
+            }
+        } finally {
+            publishSession.close();
         }
-        publishSession.close();
     }
 }

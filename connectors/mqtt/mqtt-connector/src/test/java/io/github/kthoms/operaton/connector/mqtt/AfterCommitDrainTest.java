@@ -16,6 +16,7 @@
 package io.github.kthoms.operaton.connector.mqtt;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.mqtt.MosquittoBroker.Collector;
@@ -72,9 +73,11 @@ class AfterCommitDrainTest {
                     .until(() -> collector.messages().size() == 40);
             assertThat(FAILED).isEmpty();
 
-            // the closed sender refuses: the message is reported at once, nothing is sent
-            sendInOneCommand(publisher, prefix + "-late", 1);
-            assertThat(FAILED).singleElement().satisfies(f -> assertThat(f).contains("-late/m0", "was not queued"));
+            // the closed sender refuses in the command, before it commits: nothing is sent
+            assertThatThrownBy(() -> sendInOneCommand(publisher, prefix + "-late", 1))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining("closed");
+            assertThat(FAILED).isEmpty();
         }
     }
 }
