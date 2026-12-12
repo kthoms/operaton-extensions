@@ -51,6 +51,7 @@ public class NatsConnectorAutoConfiguration {
         NatsConnectorPlugin plugin = new NatsConnectorPlugin();
         plugin.setServers(servers(properties, beans.getBeansOfType(Options.class)));
         plugin.setDefaultServer(properties.getDefaultServer());
+        plugin.setStringVariableLimit(properties.getStringVariableLimit());
         plugin.setDeliveryFailureMode(properties.getPublisher().getFailureMode());
         plugin.setShutdownTimeoutMillis(
                 properties.getConsumer().getShutdownTimeout().toMillis());

@@ -20,6 +20,7 @@ import io.github.kthoms.operaton.connector.nats.connector.NatsRequestDelegate;
 import io.github.kthoms.operaton.connector.nats.consumer.NatsProcessConsumer;
 import io.github.kthoms.operaton.connector.nats.consumer.NatsSubscription;
 import io.github.kthoms.operaton.connector.nats.internal.ConnectorWiring;
+import io.github.kthoms.operaton.connector.nats.internal.LongText;
 import io.github.kthoms.operaton.connector.nats.publisher.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.nats.publisher.DeliveryFailureMode;
 import io.github.kthoms.operaton.connector.nats.server.NatsServers;
@@ -68,6 +69,9 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
     /** Name of the request/reply delegate bean for {@code operaton:delegateExpression}. */
     public static final String REQUEST_DELEGATE_BEAN = "natsRequest";
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private static final Logger LOG = LoggerFactory.getLogger(NatsConnectorPlugin.class);
 
     private Map<String, ServerConfig> serverConfigs = Map.of();
@@ -83,6 +87,7 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
     private long shutdownTimeoutMillis = NatsProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBean = true;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
 
     // Locking: the servers and the delegates are read on every publish (job threads, inbound handler threads), so
     // reading them takes no lock once they exist. serversLock only serialises their creation and release.
@@ -152,6 +157,23 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
     /** A custom handler for failed after-commit publishes; takes precedence over the mode. */
     public void setDeliveryFailureHandler(DeliveryFailureHandler deliveryFailureHandler) {
         this.deliveryFailureHandler = deliveryFailureHandler;
+    }
+
+    /**
+     * The longest text stored as a string variable, 1 to 4000; longer text (a reply body of the request delegate, a
+     * message body or JSON field an inbound subscription maps to a variable) is stored as a JSON object value that
+     * reads back as the same {@code String}, which needs Spin JSON in the engine. Default 2000, the width of the
+     * engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000. Set it before
+     * the delegates are used.
+     *
+     * @throws IllegalArgumentException for a value outside 1 to 4000, so the engine does not start
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
     }
 
     public void setSubscriptions(List<NatsSubscription> subscriptions) {
@@ -236,7 +258,7 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
         }
         synchronized (serversLock) {
             if (publishDelegate == null) {
-                publishDelegate = new NatsPublishDelegate(serversLocked());
+                publishDelegate = new NatsPublishDelegate(serversLocked(), stringVariableLimit);
             }
             return publishDelegate;
         }
@@ -250,7 +272,7 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
         }
         synchronized (serversLock) {
             if (requestDelegate == null) {
-                requestDelegate = new NatsRequestDelegate(serversLocked());
+                requestDelegate = new NatsRequestDelegate(serversLocked(), stringVariableLimit);
             }
             return requestDelegate;
         }
@@ -322,13 +344,24 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
             myGeneration = generation;
         }
         try {
+            if (!(processEngine.getProcessEngineConfiguration()
+                    instanceof ProcessEngineConfigurationImpl configuration)) {
+                throw new IllegalStateException("The NATS consumers need a ProcessEngineConfigurationImpl to store long"
+                        + " texts, the engine has a "
+                        + processEngine
+                                .getProcessEngineConfiguration()
+                                .getClass()
+                                .getName());
+            }
             NatsServers natsServers = getServers();
             for (NatsSubscription subscription : subscriptions) {
                 NatsProcessConsumer consumer = NatsProcessConsumer.create(
                         subscription,
                         natsServers.get(subscription.server()),
                         processEngine.getRuntimeService(),
-                        Duration.ofMillis(shutdownTimeoutMillis));
+                        Duration.ofMillis(shutdownTimeoutMillis),
+                        stringVariableLimit,
+                        configuration);
                 synchronized (lifecycleLock) {
                     if (closing || generation != myGeneration) {
                         throw new IllegalStateException(
