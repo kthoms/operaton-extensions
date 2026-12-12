@@ -6,6 +6,8 @@ package io.github.kthoms.operaton.connector.awssqssns.delegate;
 
 import io.github.kthoms.operaton.connector.awssqssns.AwsConnectionRegistry;
 import io.github.kthoms.operaton.connector.awssqssns.internal.LongText;
+import io.github.kthoms.operaton.connector.awssqssns.internal.Params;
+import io.github.kthoms.operaton.connector.awssqssns.outbound.DeliveryMode;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.SendOutcome;
 import java.util.HashMap;
 import java.util.List;
@@ -63,7 +65,10 @@ public abstract class AbstractOutboundDelegate implements JavaDelegate {
         AwsConnectionRegistry connections = registry != null ? registry : AwsConnectionRegistry.current();
         int limit = connections.stringVariableLimit();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
-        if (limit < LONGEST_RESULT && "IMMEDIATE".equalsIgnoreCase(String.valueOf(parameters.get("deliveryMode")))) {
+        if (limit < LONGEST_RESULT
+                && new Params(defaultPrefix, parameters)
+                                .enumValue("deliveryMode", DeliveryMode.class, DeliveryMode.AFTER_COMMIT)
+                        == DeliveryMode.IMMEDIATE) {
             // a message that was sent cannot be recalled: a failure to store its id would make every retry send it
             // again
             LongText.requireStorable(

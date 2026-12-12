@@ -10,7 +10,7 @@
           <operaton:inputParameter name="connection">aws</operaton:inputParameter>
           <operaton:inputParameter name="queue">${queue}</operaton:inputParameter>
           <operaton:inputParameter name="body">${payload}</operaton:inputParameter>
-          <operaton:inputParameter name="deliveryMode">IMMEDIATE</operaton:inputParameter>
+          <operaton:inputParameter name="deliveryMode">${mode}</operaton:inputParameter>
         </operaton:inputOutput>
       </extensionElements>
     </serviceTask>
