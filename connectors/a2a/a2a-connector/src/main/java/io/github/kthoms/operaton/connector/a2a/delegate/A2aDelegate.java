@@ -96,7 +96,7 @@ public class A2aDelegate implements JavaDelegate {
         A2aOperation operation = A2aOperation.from(inputs.get(A2aOperation.OPERATION));
         A2aService service = A2aPlugin.serviceOf(configuration);
         int limit = service.stringVariableLimit();
-        if (operation != A2aOperation.GET_TASK && service.maxResultChars() > limit) {
+        if (operation.changesAgent() && service.maxResultChars() > limit) {
             // send and cancelTask change the agent's task: a failure to store the answer afterwards would make the
             // job retry repeat the call. The answer may hold up to max-result-chars characters.
             LongText.requireStorable(

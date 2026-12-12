@@ -111,6 +111,28 @@ class A2aStarterTest {
     }
 
     @Test
+    void theServerLimitDefaultsToThePluginLimitUnlessItIsSetItself() {
+        serverConfigured()
+                .withPropertyValues(PREFIX + "string-variable-limit=3000")
+                .run(context -> {
+                    context.getBean(A2aServer.class);
+                    assertThat(context.getBean(A2aConnectorProperties.class)
+                                    .getServer()
+                                    .getStringVariableLimit())
+                            .isEqualTo(3000);
+                });
+        serverConfigured()
+                .withPropertyValues(PREFIX + "string-variable-limit=3000", PREFIX + "server.string-variable-limit=1500")
+                .run(context -> {
+                    context.getBean(A2aServer.class);
+                    assertThat(context.getBean(A2aConnectorProperties.class)
+                                    .getServer()
+                                    .getStringVariableLimit())
+                            .isEqualTo(1500);
+                });
+    }
+
+    @Test
     void theAgentCardIsPublicAndNamesTheDerivedEndpoint() {
         serverConfigured()
                 .run(context -> mvc(context)

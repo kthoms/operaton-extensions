@@ -18,6 +18,10 @@
             <operaton:inputParameter name="message">Summarize the market for ${topic}</operaton:inputParameter>
             <operaton:inputParameter name="waitTimeout">PT30S</operaton:inputParameter>
             <operaton:inputParameter name="pollInterval">PT0.2S</operaton:inputParameter>
+            <!-- ${text} becomes a plain String variable (an output mapping cannot convert), so it fails above 2000
+                 characters on Oracle and 4000 elsewhere. This example's research agent answers with a short summary.
+                 For an agent that may write more, use A2aDelegate with resultVariable (Spin JSON in the engine) or
+                 map JSON outputs with ${S(artifacts)}; see "Long texts and the string variable limit" in the README. -->
             <operaton:outputParameter name="research">${text}</operaton:outputParameter>
           </operaton:inputOutput>
         </operaton:connector>
