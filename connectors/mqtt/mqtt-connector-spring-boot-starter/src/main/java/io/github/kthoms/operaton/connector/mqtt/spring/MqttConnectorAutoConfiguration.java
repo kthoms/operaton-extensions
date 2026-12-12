@@ -52,6 +52,7 @@ public class MqttConnectorAutoConfiguration {
         properties.getBrokers().forEach((name, broker) -> brokers.put(name, broker.toConfig(name)));
         plugin.setBrokers(brokers);
         plugin.setDefaultBroker(properties.getDefaultBroker());
+        plugin.setStringVariableLimit(properties.getStringVariableLimit());
         plugin.setDeliveryFailureMode(properties.getPublisher().getFailureMode());
         plugin.setShutdownTimeoutMillis(
                 properties.getConsumer().getShutdownTimeout().toMillis());
