@@ -5,9 +5,13 @@
 package io.github.kthoms.operaton.connector.github;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
+import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.patchRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -45,6 +49,7 @@ class StringVariableLimitEngineTest {
     static final ProcessEngine DEFAULT_LIMIT = engine("github-limit-default", null, true);
     static final ProcessEngine RAISED_LIMIT = engine("github-limit-raised", 4000, true);
     static final ProcessEngine NO_SPIN = engine("github-limit-nospin", 100, false);
+    static final ProcessEngine DEFAULT_NO_SPIN = engine("github-limit-default-nospin", null, false);
 
     private static GithubConnectorPlugin plugin(Integer limit) {
         GithubConnectorPlugin plugin = new GithubConnectorPlugin();
@@ -79,6 +84,7 @@ class StringVariableLimitEngineTest {
                 .createDeployment()
                 .addClasspathResource("bpmn/github-limit-pr-get.bpmn")
                 .addClasspathResource("bpmn/github-limit-comment.bpmn")
+                .addClasspathResource("bpmn/github-limit-release.bpmn")
                 .deploy();
         return engine;
     }
@@ -88,6 +94,7 @@ class StringVariableLimitEngineTest {
         DEFAULT_LIMIT.close();
         RAISED_LIMIT.close();
         NO_SPIN.close();
+        DEFAULT_NO_SPIN.close();
     }
 
     @BeforeEach
@@ -163,7 +170,8 @@ class StringVariableLimitEngineTest {
                         .withStatus(201)
                         .withBody("{\"id\":5,\"html_url\":\"https://github.com/acme/platform/issues/42#c5\"}")));
 
-        assertThatThrownBy(() -> NO_SPIN.getRuntimeService().startProcessInstanceByKey("github-limit-comment"))
+        assertThatThrownBy(() -> NO_SPIN.getRuntimeService()
+                        .startProcessInstanceByKey("github-limit-comment", Map.of("bodyText", "hi")))
                 .hasStackTraceContaining("Refused the GitHub operation 'github-issue-comment' before the call")
                 .hasStackTraceContaining("the string-variable-limit is only 100")
                 .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
@@ -183,7 +191,8 @@ class StringVariableLimitEngineTest {
                     .addClasspathResource("bpmn/github-limit-comment.bpmn")
                     .deploy();
 
-            ProcessInstance instance = spin.getRuntimeService().startProcessInstanceByKey("github-limit-comment");
+            ProcessInstance instance = spin.getRuntimeService()
+                    .startProcessInstanceByKey("github-limit-comment", Map.of("bodyText", "hi"));
 
             TypedValue stored = spin.getRuntimeService().getVariableTyped(instance.getId(), "githubHtmlUrl");
             assertThat(stored).isInstanceOf(ObjectValue.class);
@@ -191,5 +200,65 @@ class StringVariableLimitEngineTest {
         } finally {
             spin.close();
         }
+    }
+
+    @Test
+    void aCommentOfAnySizeRunsWithoutSpinAtTheDefaultLimitBecauseTheResultIsShort() {
+        GithubStub.SERVER.stubFor(post(urlEqualTo(REPO + "/issues/42/comments"))
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withBody("{\"id\":5,\"html_url\":\"https://github.com/acme/platform/issues/42#c5\"}")));
+
+        ProcessInstance instance = DEFAULT_NO_SPIN
+                .getRuntimeService()
+                .startProcessInstanceByKey("github-limit-comment", Map.of("bodyText", "c".repeat(3000)));
+
+        TypedValue stored = DEFAULT_NO_SPIN.getRuntimeService().getVariableTyped(instance.getId(), "githubHtmlUrl");
+        assertThat(stored).isInstanceOf(StringValue.class);
+        GithubStub.SERVER.verify(1, postRequestedFor(urlEqualTo(REPO + "/issues/42/comments")));
+    }
+
+    @Test
+    void aReleaseNameThatIsEchoedCountsTowardsTheBoundAndTheRefusalNamesTheRemedy() {
+        GithubStub.SERVER.stubFor(post(urlEqualTo(REPO + "/releases"))
+                .willReturn(aResponse().withStatus(201).withBody("{}")));
+
+        // 512 for the URL, the tag and the SHA plus the 1600 characters of the name that come back as they are
+        assertThatThrownBy(() -> DEFAULT_NO_SPIN
+                        .getRuntimeService()
+                        .startProcessInstanceByKey("github-limit-release", Map.of("releaseName", "n".repeat(1600))))
+                .hasStackTraceContaining("Refused the GitHub operation 'github-release-create' before the call")
+                .hasStackTraceContaining("raise the string-variable-limit to at least 2112 (at most 4000)");
+        GithubStub.SERVER.verify(0, postRequestedFor(urlEqualTo(REPO + "/releases")));
+    }
+
+    @Test
+    void aReadIsNeverRefusedAndIssuesOnlyGetRequests() {
+        GithubStub.SERVER.stubFor(
+                get(urlEqualTo(REPO + "/pulls/77"))
+                        .willReturn(
+                                aResponse()
+                                        .withStatus(200)
+                                        .withBody(
+                                                "{\"id\":7,\"number\":77,\"state\":\"open\",\"draft\":true,"
+                                                        + "\"html_url\":\"https://github.com/acme/platform/pull/77\",\"merged\":false,"
+                                                        + "\"mergeable\":true,\"mergeable_state\":\"clean\",\"title\":\""
+                                                        + "t".repeat(150)
+                                                        + "\",\"head\":{\"ref\":\"release\",\"sha\":\"abc123\"},\"base\":{\"ref\":\"main\"}}")));
+
+        // below the floor of every write and without Spin: the read runs, only its storing fails, loudly
+        assertThatThrownBy(() -> NO_SPIN.getRuntimeService().startProcessInstanceByKey("github-limit-pr-get"))
+                .hasStackTraceContaining("Cannot store a text of 150 characters")
+                .satisfies(e -> assertThat(stackText(e)).doesNotContain("Refused the GitHub operation"));
+        GithubStub.SERVER.verify(1, getRequestedFor(urlEqualTo(REPO + "/pulls/77")));
+        GithubStub.SERVER.verify(0, postRequestedFor(anyUrl()));
+        GithubStub.SERVER.verify(0, putRequestedFor(anyUrl()));
+        GithubStub.SERVER.verify(0, patchRequestedFor(anyUrl()));
+    }
+
+    private static String stackText(Throwable e) {
+        java.io.StringWriter text = new java.io.StringWriter();
+        e.printStackTrace(new java.io.PrintWriter(text));
+        return text.toString();
     }
 }

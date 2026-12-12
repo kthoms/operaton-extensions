@@ -67,12 +67,16 @@ public abstract class AbstractGithubDelegate implements JavaDelegate {
         GithubAccountRegistry accounts = registry != null ? registry : GithubAccountRegistry.current();
         int limit = accounts.stringVariableLimit();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
-        if (action.createsOnGithub() && LONGEST_CREATE_RESULT > limit) {
-            LongText.requireStorable(
-                    configuration,
-                    action.id(),
-                    "the result holds texts of up to " + LONGEST_CREATE_RESULT
-                            + " characters and the string-variable-limit is only " + limit);
+        if (action.createsOnGithub()) {
+            int longest = LONGEST_CREATE_RESULT + echoedLength(parameters);
+            if (longest > limit) {
+                LongText.requireStorable(
+                        configuration,
+                        action.id(),
+                        "the result holds texts of up to " + longest
+                                + " characters and the string-variable-limit is only " + limit,
+                        longest);
+            }
         }
         Map<String, Object> result = action.executeLenient(accounts, parameters);
         String prefix = configured == null || configured.toString().isBlank()
@@ -85,6 +89,15 @@ public abstract class AbstractGithubDelegate implements JavaDelegate {
                         variableName(prefix, entry.getKey()), LongText.value(value, limit, configuration));
             }
         }
+    }
+
+    /** The length of the parameters a creating operation returns as they are: the release's name and tag name. */
+    private static int echoedLength(Map<String, Object> parameters) {
+        return Math.max(length(parameters.get("name")), length(parameters.get("tagName")));
+    }
+
+    private static int length(Object value) {
+        return value instanceof CharSequence text ? text.length() : 0;
     }
 
     private static String variableName(String prefix, String name) {
