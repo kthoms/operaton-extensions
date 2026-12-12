@@ -16,6 +16,7 @@
 package io.github.kthoms.operaton.connector.mqtt.broker;
 
 import io.github.kthoms.operaton.connector.mqtt.MqttVersion;
+import io.github.kthoms.operaton.connector.mqtt.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.mqtt.publisher.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.mqtt.publisher.MqttPublisher;
 import java.util.Objects;
@@ -31,13 +32,33 @@ public final class MqttBroker implements AutoCloseable {
     private final BrokerConfig config;
     private final MqttPublisher publisher;
     private final MqttSession publishSession;
+    /** The dispatcher this broker created itself and closes; {@code null} when the caller supplied one. */
+    private final AfterCommitDispatcher ownedDispatcher;
 
+    /** A broker with sender threads of its own for after-commit publishes, closed with the broker. */
     MqttBroker(BrokerConfig config, DeliveryFailureHandler failureHandler) {
+        this(config, failureHandler, new AfterCommitDispatcher(), true);
+    }
+
+    /**
+     * A broker that publishes after-commit messages on a shared dispatcher, which this broker does not close (close
+     * it before the brokers so that queued messages can still be sent).
+     */
+    MqttBroker(BrokerConfig config, DeliveryFailureHandler failureHandler, AfterCommitDispatcher dispatcher) {
+        this(config, failureHandler, dispatcher, false);
+    }
+
+    private MqttBroker(
+            BrokerConfig config,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher,
+            boolean ownsDispatcher) {
+        this.ownedDispatcher = ownsDispatcher ? dispatcher : null;
         this.config = Objects.requireNonNull(config, "config");
         String publisherId =
                 config.clientIdPrefix() + "-pub-" + UUID.randomUUID().toString().substring(0, 8);
         this.publishSession = newSession(publisherId, null, 0);
-        this.publisher = new MqttPublisher(this, publishSession, failureHandler);
+        this.publisher = new MqttPublisher(this, publishSession, failureHandler, dispatcher);
     }
 
     public String name() {
@@ -80,9 +101,15 @@ public final class MqttBroker implements AutoCloseable {
                 : new V3Session(config, clientId, onMessage);
     }
 
-    /** Disconnects the publisher. Sessions of subscriptions belong to their consumers. */
+    /**
+     * Disconnects the publisher. A dispatcher this broker created is drained first (bounded) so that queued messages
+     * still have a connection. Sessions of subscriptions belong to their consumers.
+     */
     @Override
     public void close() {
+        if (ownedDispatcher != null) {
+            ownedDispatcher.close();
+        }
         publishSession.close();
     }
 }
