@@ -150,6 +150,7 @@ class AfterCommitDispatcherTest {
         CountDownLatch running = new CountDownLatch(1);
         CountDownLatch never = new CountDownLatch(1);
         java.util.concurrent.atomic.AtomicBoolean settled = new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.concurrent.atomic.AtomicBoolean runningWasAbandoned = new java.util.concurrent.atomic.AtomicBoolean();
         List<String> reported = new CopyOnWriteArrayList<>();
         AfterCommitDispatcher dispatcher = new AfterCommitDispatcher(1, 10, Duration.ofMillis(500));
         // the running send needs a while after its interrupt: only the second wait lets close() see it settle
@@ -172,7 +173,7 @@ class AfterCommitDispatcherTest {
 
             @Override
             public void onAbandoned(RuntimeException reason) {
-                throw new AssertionError("must not be abandoned");
+                runningWasAbandoned.set(true);
             }
         });
         running.await();
@@ -207,6 +208,7 @@ class AfterCommitDispatcherTest {
 
         assertThat(reported).containsExactly("evt-0", "evt-1", "evt-2");
         assertThat(settled).isTrue();
+        assertThat(runningWasAbandoned).isFalse();
     }
 
     @Test

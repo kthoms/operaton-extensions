@@ -263,16 +263,27 @@ public final class JmsBroker implements AutoCloseable {
             if (ownedDispatcher != null) {
                 ownedDispatcher.close();
             }
-        } finally {
-            JMSContext toClose;
-            synchronized (this) {
-                closed = true;
-                toClose = root;
-                root = null;
+        } catch (RuntimeException | Error primary) {
+            // the resources are released whatever the drain threw; a failure of that does not hide the first one
+            try {
+                closeRoot();
+            } catch (RuntimeException | Error secondary) {
+                primary.addSuppressed(secondary);
             }
-            if (toClose != null) {
-                closeQuietly(toClose, new IllegalStateException("broker closed"));
-            }
+            throw primary;
+        }
+        closeRoot();
+    }
+
+    private void closeRoot() {
+        JMSContext toClose;
+        synchronized (this) {
+            closed = true;
+            toClose = root;
+            root = null;
+        }
+        if (toClose != null) {
+            closeQuietly(toClose, new IllegalStateException("broker closed"));
         }
     }
 }
