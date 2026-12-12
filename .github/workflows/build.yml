@@ -54,16 +54,28 @@ jobs:
         run: python3 -m unittest discover -s tools/backport/tests
 
       # every extension, on every run: a few seconds, and the check that covers changes of
-      # documentation and metadata, which select no build
+      # documentation and metadata, which select no build. On `release`, whose extension folders
+      # stay at their released states (older than rules added since), only the deviations a change
+      # introduces fail: check-structure.sh --since <base> (lib.sh structure_since: a pull request's
+      # merge-commit first parent, the current tip of release; a push's commit before it); every
+      # deviation fails everywhere else.
       - name: The structure of every extension
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE_REF: ${{ github.base_ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
           . .github/scripts/lib.sh
+          since="$(structure_since "$EVENT_NAME" "$PR_BASE_REF" "$REF_NAME" "$PUSH_BEFORE")" || exit 1
+          SINCE=()
+          [ -z "$since" ] || SINCE=(--since "$since")
           failed=0
           extensions="$(list_extensions HEAD)"
           [ -n "$extensions" ] || { echo "::error::no extension found"; exit 1; }
           while IFS= read -r ext; do
             echo "::group::$ext"
-            .github/scripts/check-structure.sh "$ext" || failed=1
+            .github/scripts/check-structure.sh ${SINCE[@]+"${SINCE[@]}"} "$ext" || failed=1
             echo "::endgroup::"
           done <<< "$extensions"
           exit "$failed"
