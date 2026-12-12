@@ -14,8 +14,10 @@ import static org.awaitility.Awaitility.await;
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
+import io.cloudevents.core.builder.CloudEventBuilder;
 import io.github.kthoms.operaton.connector.cloudevents.CloudEventsConnectorPlugin;
 import io.github.kthoms.operaton.connector.cloudevents.EngineSupport;
+import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -84,6 +86,7 @@ class AbandonedErrorAfterCommitTest {
                 .until(() -> !RECEIVER.findAll(postRequestedFor(urlEqualTo("/events")))
                         .isEmpty());
 
+        CloudEventSender sender = PLUGIN.getTargets().get("crm");
         assertThatThrownBy(PLUGIN::close).isInstanceOf(InternalError.class).hasMessage("handler broke");
 
         assertThat(FAILED)
@@ -92,6 +95,15 @@ class AbandonedErrorAfterCommitTest {
         // the Error of the handler for q-2 did not skip q-3: both are reported exactly once
         assertThat(FAILED).filteredOn(f -> f.contains("q-2")).hasSize(1);
         assertThat(FAILED).filteredOn(f -> f.contains("q-3")).hasSize(1);
+        // the HTTP client threads of the senders were still released although the drain threw
+        assertThatThrownBy(() -> sender.send(
+                        CloudEventBuilder.v1()
+                                .withId("after-close")
+                                .withType("com.acme.test")
+                                .withSource(URI.create("/test"))
+                                .build(),
+                        EncodingMode.STRUCTURED))
+                .isInstanceOf(RuntimeException.class);
         assertThat(FAILED).noneSatisfy(f -> assertThat(f).contains("secret"));
     }
 }
