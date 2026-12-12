@@ -181,7 +181,8 @@ class StringVariableLimitEngineTest {
                     new InboundRecord("t", 0, 0L, 0L, "k", "y".repeat(2001), List.<MessageHeader>of());
 
             assertThatThrownBy(() -> handler.handle(longRecord))
-                    .isInstanceOf(IllegalStateException.class)
+                    .isInstanceOf(MappingException.class)
+                    .hasMessageContaining("variable 'body' cannot be stored")
                     .hasMessageContaining("Cannot store a text of 2001 characters")
                     .hasMessageContaining("operaton-spin-dataformat-json-jackson");
             assertThat(engine.getRuntimeService()
@@ -203,5 +204,133 @@ class StringVariableLimitEngineTest {
             plugin.close();
             engine.close();
         }
+    }
+
+    @Test
+    void aHandlerOfTheOldSignatureHasNoEngineConfigurationSoALongTextIsPoisonEvenWithSpin() {
+        KafkaConnectorPlugin plugin = EngineSupport.plugin();
+        ProcessEngine engine = build("kafka-limit-oldsignature", plugin, true);
+        try {
+            RecordHandler handler = new RecordHandler(subscription("t"), engine.getRuntimeService());
+            InboundRecord longRecord =
+                    new InboundRecord("t", 0, 0L, 0L, "k", "y".repeat(2001), List.<MessageHeader>of());
+
+            assertThatThrownBy(() -> handler.handle(longRecord))
+                    .isInstanceOf(MappingException.class)
+                    .hasMessageContaining("variable 'body' cannot be stored")
+                    .hasMessageContaining("a text of 2001 characters")
+                    .hasMessageContaining("no process engine configuration is active");
+            assertThat(engine.getRuntimeService()
+                            .createProcessInstanceQuery()
+                            .processDefinitionKey("wait-task")
+                            .count())
+                    .as("no process was started with a half-mapped record")
+                    .isZero();
+
+            // at the default limit a text up to it needs no serializer
+            handler.handle(new InboundRecord("t", 0, 1L, 0L, "k", "z".repeat(2000), List.<MessageHeader>of()));
+            ProcessInstance instance = engine.getRuntimeService()
+                    .createProcessInstanceQuery()
+                    .processDefinitionKey("wait-task")
+                    .singleResult();
+            TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "body");
+            assertThat(stored).isInstanceOf(StringValue.class);
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void withoutAJsonSerializerALongRecordIsPoisonAtOnceWithTheReasonAndAShortOneRuns() {
+        String topic = KafkaBroker.topic("limit-poison");
+        String dlt = KafkaBroker.topic("limit-poison-dlt");
+        KafkaConnectorPlugin plugin = EngineSupport.plugin();
+        plugin.setSubscriptions(List.of(InboundSubscription.builder("limit")
+                .topics(topic)
+                .startProcess("wait-task")
+                .variable("body", "value")
+                .deadLetterTopic(dlt)
+                .retryBackoff(Duration.ofMillis(200))
+                .build()));
+        plugin.setAutoStartConsumers(true);
+        ProcessEngine engine = build("kafka-limit-poison", plugin, false);
+        try {
+            KafkaBroker.send(topic, "k1", "b".repeat(2001));
+            KafkaBroker.send(topic, "k2", "b".repeat(2000));
+
+            var dead = KafkaBroker.read(dlt, Duration.ofSeconds(20));
+            assertThat(dead).hasSize(1);
+            assertThat(new String(
+                            dead.get(0)
+                                    .headers()
+                                    .lastHeader(KafkaProcessConsumer.DLT_REASON)
+                                    .value(),
+                            java.nio.charset.StandardCharsets.UTF_8))
+                    .contains("variable 'body' cannot be stored")
+                    .contains("a text of 2001 characters")
+                    .contains("operaton-spin-dataformat-json-jackson");
+            await().atMost(Duration.ofSeconds(60))
+                    .untilAsserted(() -> assertThat(engine.getRuntimeService()
+                                    .createProcessInstanceQuery()
+                                    .processDefinitionKey("wait-task")
+                                    .count())
+                            .isEqualTo(1));
+            ProcessInstance instance = engine.getRuntimeService()
+                    .createProcessInstanceQuery()
+                    .processDefinitionKey("wait-task")
+                    .singleResult();
+            TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "body");
+            assertThat(stored).isInstanceOf(StringValue.class);
+            assertThat(stored.getValue()).isEqualTo("b".repeat(2000));
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    private List<String> startWarnings(boolean spin) {
+        String topic = KafkaBroker.topic("limit-warn");
+        KafkaConnectorPlugin plugin = EngineSupport.plugin();
+        plugin.setSubscriptions(List.of(InboundSubscription.builder("limit")
+                .topics(topic)
+                .startProcess("wait-task")
+                .variable("body", "value")
+                .build()));
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(KafkaConnectorPlugin.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        plugin.setAutoStartConsumers(true);
+        ProcessEngine engine = build("kafka-limit-warn-" + spin, plugin, spin);
+        try {
+            return appender.list.stream()
+                    .filter(event -> event.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                    .toList();
+        } finally {
+            logger.detachAppender(appender);
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void anEngineWithoutAJsonSerializerWarnsOnceAtStartWhenSubscriptionsExist() {
+        assertThat(startWarnings(false))
+                .filteredOn(message -> message.contains("no JSON serializer"))
+                .hasSize(1)
+                .allSatisfy(message -> assertThat(message)
+                        .contains("1 subscription(s)")
+                        .contains("string-variable-limit (2000)")
+                        .contains("poison, dead-lettered (on-poison dead-letter) or skipped (on-poison skip)")
+                        .contains("set string-variable-limit to 4000"));
+    }
+
+    @Test
+    void anEngineWithAJsonSerializerDoesNotWarn() {
+        assertThat(startWarnings(true)).noneMatch(message -> message.contains("no JSON serializer"));
     }
 }

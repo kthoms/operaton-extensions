@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.kafka.consumer;
 
+import io.github.kthoms.operaton.connector.kafka.internal.LongText;
 import io.github.kthoms.operaton.connector.kafka.internal.Values;
 import io.github.kthoms.operaton.connector.kafka.producer.KafkaDeliveryException;
 import io.github.kthoms.operaton.connector.kafka.producer.KafkaRecordSender;
@@ -87,6 +88,27 @@ public final class KafkaProcessConsumer implements AutoCloseable {
         this.handler = handler;
         this.deadLetterSender = deadLetterSender;
         this.shutdownTimeout = shutdownTimeout;
+    }
+
+    /**
+     * Creates the consumer with the default {@code string-variable-limit} (2000) and no engine configuration: a mapped
+     * text over the limit is poison, because without the configuration the consumer cannot tell that the engine can
+     * store a JSON object value. Use the overload with the limit and the configuration for that.
+     */
+    public static KafkaProcessConsumer create(
+            InboundSubscription subscription,
+            Map<String, ?> consumerProperties,
+            RuntimeService runtimeService,
+            KafkaRecordSender deadLetterSender,
+            Duration shutdownTimeout) {
+        return create(
+                subscription,
+                consumerProperties,
+                runtimeService,
+                LongText.DEFAULT_STRING_VARIABLE_LIMIT,
+                null,
+                deadLetterSender,
+                shutdownTimeout);
     }
 
     /**
