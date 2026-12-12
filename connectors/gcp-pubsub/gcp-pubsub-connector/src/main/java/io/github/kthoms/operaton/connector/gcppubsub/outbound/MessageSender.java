@@ -48,9 +48,9 @@ import org.slf4j.LoggerFactory;
  * is durable in the engine database. The publish is handed to the client library without waiting (the listener runs
  * while the engine still holds its database connection and job thread); its outcome is reported to the {@link
  * DeliveryFailureHandler} on a client thread, which must therefore not block. For a message without an ordering key
- * the outcome arrives at most {@code publish-timeout} later; for a message with an ordering key it arrives after the
- * outcomes of all messages ahead of it on the same key, so at most (messages ahead + 1) x {@code publish-timeout}
- * later. The commit and the publish are not atomic: if the JVM dies between them, or Pub/Sub is unavailable beyond the
+ * the outcome arrives at most {@code publish-timeout} (plus a 2 second margin) later; for a message with an ordering key it arrives after the
+ * outcomes of all messages ahead of it on the same key, so at most (messages ahead + 1) x ({@code publish-timeout}
+ * + 2 s) later. The commit and the publish are not atomic: if the JVM dies between them, or Pub/Sub is unavailable beyond the
  * publish timeout, the message is lost (reported to the {@link DeliveryFailureHandler}); the client retries transient
  * errors, so a message may also be delivered although the call reported a timeout. Use an outbox table when that is
  * not acceptable.
@@ -365,13 +365,11 @@ public final class MessageSender {
                 // Assumption (google-cloud-pubsub 1.161.0): the only IllegalStateException of publish() is "Cannot
                 // publish on a shut-down publisher"; ordering is always enabled on our publishers
                 boolean closed = e instanceof IllegalStateException;
-                current = complete(
-                        key,
-                        queue,
-                        pending,
-                        null,
-                        closed ? new Described("connection closed before the message was sent", e) : e,
-                        closed);
+                String why = connection.isClosed()
+                        ? "connection closed before the message was sent"
+                        : "the publisher was shut down before the message was sent (for example replaced after a"
+                                + " publish that never completed); send it again";
+                current = complete(key, queue, pending, null, closed ? new Described(why, e) : e, closed);
                 continue;
             }
             Step step = new Step();
@@ -463,6 +461,7 @@ public final class MessageSender {
         if (!settled.compareAndSet(false, true)) {
             return;
         }
+        List<Pending> waiting = List.of();
         try {
             String reason = "no answer from Pub/Sub within " + waitedMillis + " ms: the publish never completed";
             if (key == null) {
@@ -474,7 +473,6 @@ public final class MessageSender {
                 pending.result().completeExceptionally(new Described(reason));
                 return;
             }
-            List<Pending> waiting;
             synchronized (queue) {
                 waiting = new ArrayList<>(queue.waiting);
                 queue.waiting.clear();
@@ -484,28 +482,37 @@ public final class MessageSender {
             }
             // before anything is reported: a caller that sends again from its failure handler must get a new publisher
             boolean replaced = connection.discardPublisher(queue.topic, publisher);
+            String released = replaced
+                    ? "the key was released on a new publisher"
+                    : "the key was released (the connection is closed or the publisher was replaced already)";
             LOG.error(
                     "A publish with an ordering key to {} got {}; {} message(s) waiting behind it on the key were NOT"
                             + " sent; {}",
                     queue.description,
                     reason,
                     waiting.size(),
-                    replaced
-                            ? "the stuck publisher was shut down and the key is released on a new publisher"
-                            : "the connection is closed");
+                    replaced ? "the stuck publisher was shut down, " + released : released);
             pending.result()
-                    .completeExceptionally(new Described(
-                            reason + "; the key was released on a new publisher, the message may still be delivered"));
-            for (Pending lost : waiting) {
-                lost.result()
-                        .completeExceptionally(new Described(
-                                "not sent: an earlier message of the ordering key got no answer from Pub/Sub within "
-                                        + waitedMillis + " ms, the key was released on a new publisher"));
-            }
+                    .completeExceptionally(
+                            new Described(reason + "; " + released + ", the message may still be delivered"));
+            failWaiting(waiting, waitedMillis, released);
         } catch (Throwable e) {
             // the watchdog thread must survive, and the messages must not stay without an outcome
             pending.result().completeExceptionally(e);
+            failWaiting(waiting, waitedMillis, "the key was released");
             LOG.error("Handling a publish that never completed failed unexpectedly", e);
+            if (e instanceof VirtualMachineError vme) {
+                throw vme;
+            }
+        }
+    }
+
+    private static void failWaiting(List<Pending> waiting, long waitedMillis, String released) {
+        for (Pending lost : waiting) {
+            lost.result()
+                    .completeExceptionally(new Described(
+                            "not sent: an earlier message of the ordering key got no answer from Pub/Sub within "
+                                    + waitedMillis + " ms, " + released));
         }
     }
 

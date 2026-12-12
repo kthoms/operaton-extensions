@@ -66,6 +66,7 @@ public final class GcpConnection implements AutoCloseable {
     private final ConcurrentMap<TopicName, Publisher> publishers = new ConcurrentHashMap<>();
     // Channels of the emulator path: the Google clients do not close a channel they were given
     // (FixedTransportChannelProvider#shouldAutoClose is false), so the connection closes them.
+    private final ConcurrentMap<Publisher, ManagedChannel> publisherChannels = new ConcurrentHashMap<>();
     private final java.util.List<ManagedChannel> channels = new java.util.concurrent.CopyOnWriteArrayList<>();
     private volatile boolean closed;
 
@@ -180,8 +181,38 @@ public final class GcpConnection implements AutoCloseable {
         if (!publishers.remove(topic, stuck)) {
             return false;
         }
-        shutdownPublisher(stuck, "operaton-pubsub-discard-" + name);
+        ManagedChannel channel = publisherChannels.remove(stuck);
+        Thread stopper = shutdownPublisher(stuck, "operaton-pubsub-discard-" + name);
+        // the shutdown of a publisher that holds a message waits for it without a bound: after a bounded wait the
+        // channel is torn down, which fails what is outstanding and lets the shutdown end
+        Thread reaper = new Thread(
+                () -> {
+                    try {
+                        stopper.join(TimeUnit.SECONDS.toMillis(SHUTDOWN_SECONDS));
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
+                    if (stopper.isAlive()) {
+                        LOG.warn(
+                                "A discarded publisher of Google Cloud connection '{}' did not shut down within {}"
+                                        + " seconds; its channel is closed",
+                                name,
+                                SHUTDOWN_SECONDS);
+                    }
+                    if (channel != null) {
+                        channels.remove(channel);
+                        channel.shutdownNow();
+                    }
+                },
+                "operaton-pubsub-discard-reaper-" + name);
+        reaper.setDaemon(true);
+        reaper.start();
         return true;
+    }
+
+    /** Whether {@link #close()} was called. */
+    public boolean isClosed() {
+        return closed;
     }
 
     /**
@@ -231,6 +262,7 @@ public final class GcpConnection implements AutoCloseable {
             Publisher publisher = builder.build();
             if (channel != null) {
                 channels.add(channel);
+                publisherChannels.put(publisher, channel);
             }
             return publisher;
         } catch (IOException | RuntimeException e) {
