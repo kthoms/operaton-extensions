@@ -14,6 +14,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.env.Environment;
 import org.springframework.web.servlet.DispatcherServlet;
 
 /**
@@ -30,7 +31,7 @@ public class A2aServerAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    A2aServer a2aServer(A2aConnectorProperties properties, ProcessEngine processEngine) {
+    A2aServer a2aServer(A2aConnectorProperties properties, ProcessEngine processEngine, Environment environment) {
         A2aConnectorProperties.Server server = properties.getServer();
         String path = server.getPath();
         if (path == null || !path.startsWith("/") || path.length() < 2 || path.endsWith("/")) {
@@ -39,6 +40,10 @@ public class A2aServerAutoConfiguration {
         }
         if (server.getMaxRequestBytes() < 1) {
             throw new A2aException(A2aConnectorProperties.PREFIX + ".server.max-request-bytes must be positive");
+        }
+        if (!environment.containsProperty(A2aConnectorProperties.PREFIX + ".server.string-variable-limit")) {
+            // one setting for the whole application unless the server is given its own
+            server.setStringVariableLimit(properties.getStringVariableLimit());
         }
         return new A2aServer(processEngine, server);
     }

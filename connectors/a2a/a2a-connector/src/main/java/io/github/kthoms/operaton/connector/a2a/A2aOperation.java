@@ -83,6 +83,14 @@ public enum A2aOperation {
         this.id = id;
     }
 
+    /** Whether the operation changes the agent's task (send, cancelTask); getTask only reads it. */
+    public boolean changesAgent() {
+        return switch (this) {
+            case SEND, CANCEL_TASK -> true;
+            case GET_TASK -> false;
+        };
+    }
+
     /** The value of the {@code operation} input. */
     public String id() {
         return id;
