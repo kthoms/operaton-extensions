@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.pdf.spring;
 
+import io.github.kthoms.operaton.connector.pdf.PdfConnectorPlugin;
 import io.github.kthoms.operaton.connector.pdf.document.PageSize;
 import io.github.kthoms.operaton.connector.pdf.document.PdfService;
 import java.util.LinkedHashMap;
@@ -47,6 +48,12 @@ public class PdfConnectorProperties {
 
     /** The largest number of characters of an inline template and of the HTML a template renders. */
     private int maxHtmlLength = PdfService.Settings.DEFAULT_MAX_HTML_LENGTH;
+
+    /**
+     * The longest text the delegate stores as a string variable, 1 to 4000; longer text becomes a JSON object value.
+     * 2000 is the width of the text column on Oracle, 4000 on the other databases, where it may be raised.
+     */
+    private int stringVariableLimit = PdfConnectorPlugin.DEFAULT_STRING_VARIABLE_LIMIT;
 
     private final Fonts fonts = new Fonts();
 
@@ -128,6 +135,14 @@ public class PdfConnectorProperties {
 
     public void setMaxTextLength(int maxTextLength) {
         this.maxTextLength = maxTextLength;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public int getMaxHtmlLength() {
