@@ -43,6 +43,11 @@ public class PdfDelegate implements JavaDelegate {
     private final PdfService service;
     private final int stringVariableLimit;
 
+    /** A delegate with the default {@code string-variable-limit} of {@value LongText#DEFAULT_STRING_VARIABLE_LIMIT}. */
+    public PdfDelegate(PdfService service) {
+        this(service, LongText.DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
     /**
      * @param stringVariableLimit the longest text stored as a string variable, 1 to 4000
      * @throws io.github.kthoms.operaton.connector.pdf.document.PdfOperationException if it is outside that range
