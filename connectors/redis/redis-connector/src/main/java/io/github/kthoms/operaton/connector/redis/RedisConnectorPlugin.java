@@ -10,6 +10,7 @@ import io.github.kthoms.operaton.connector.redis.connector.RedisConnector;
 import io.github.kthoms.operaton.connector.redis.connector.RedisDelegate;
 import io.github.kthoms.operaton.connector.redis.consumer.RedisStreamConsumer;
 import io.github.kthoms.operaton.connector.redis.consumer.StreamSubscription;
+import io.github.kthoms.operaton.connector.redis.delivery.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.redis.delivery.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.redis.delivery.DeliveryFailureMode;
 import io.github.kthoms.operaton.connector.redis.internal.ConnectorWiring;
@@ -58,14 +59,28 @@ public class RedisConnectorPlugin extends AbstractProcessEnginePlugin implements
     private String defaultConnection;
     private DeliveryFailureMode deliveryFailureMode = DeliveryFailureMode.LOG;
     private DeliveryFailureHandler deliveryFailureHandler;
+    private int afterCommitThreads = AfterCommitDispatcher.DEFAULT_THREADS;
+    private int afterCommitQueueCapacity = AfterCommitDispatcher.DEFAULT_QUEUE_CAPACITY;
+    private Duration afterCommitShutdownTimeout = AfterCommitDispatcher.DEFAULT_SHUTDOWN_TIMEOUT;
     private List<StreamSubscription> subscriptions = List.of();
     private long shutdownTimeoutMillis = RedisStreamConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBean = true;
 
-    private RedisConnections connections;
-    private RedisDelegate delegate;
+    // Locking: the connections are read on every command (job threads, inbound handler threads), so reading them takes
+    // no lock once they exist. connectionsLock only serialises their creation and release. lifecycleLock only guards
+    // the consumer list and its flags and is never held while a consumer starts or stops: stopping waits for handler
+    // threads, and those threads run commands through getConnections().
+    private volatile RedisConnections connections;
+    private volatile RedisDelegate delegate;
+    private final Object connectionsLock = new Object();
+    private volatile boolean connectionsReleased;
+    private final Object lifecycleLock = new Object();
     private final List<RedisStreamConsumer> consumers = new ArrayList<>();
+    private boolean consumersStarted;
+    private boolean starting;
+    private long generation;
+    private boolean closing;
 
     /** The connections by logical name; at least one is required. */
     public void setConnections(Map<String, RedisConnectionConfig> connections) {
@@ -77,12 +92,50 @@ public class RedisConnectorPlugin extends AbstractProcessEnginePlugin implements
         this.defaultConnection = defaultConnection;
     }
 
-    /** What happens when an after-commit publish fails: {@code LOG} (default) or {@code THROW}. */
+    /**
+     * The number of threads that run {@code AFTER_COMMIT} {@code PUBLISH} and {@code XADD} commands, 1 to 256; default
+     * 1. The engine thread that commits only hands the command over, so a Redis server that is down never holds an
+     * engine thread or database connection. With more than one thread the order in which commands reach Redis is not
+     * defined; keep the default 1 where the order of the commands matters. ({@code UNLOCK} always runs on the committing thread.)
+     */
+    public void setAfterCommitThreads(int afterCommitThreads) {
+        this.afterCommitThreads = afterCommitThreads;
+    }
+
+    /**
+     * How many {@code AFTER_COMMIT} commands may wait for a free sender thread, 1 to 1,000,000; default 1000. A full
+     * queue is reported to the failure handler ({@link DeliveryFailureMode#THROW} throws to the committing caller).
+     */
+    public void setAfterCommitQueueCapacity(int afterCommitQueueCapacity) {
+        this.afterCommitQueueCapacity = afterCommitQueueCapacity;
+    }
+
+    /**
+     * How long {@link #close()} waits for queued and running {@code AFTER_COMMIT} commands, milliseconds, at most five
+     * minutes; default 10 seconds. Commands still unsent after that are logged at ERROR and passed to the failure
+     * handler.
+     */
+    public void setAfterCommitShutdownTimeoutMillis(long millis) {
+        this.afterCommitShutdownTimeout = Duration.ofMillis(millis);
+    }
+
+    /**
+     * What happens when an after-commit publish fails: {@code LOG} (default) or {@code THROW}. {@code THROW} only adds
+     * that a {@code PUBLISH} or {@code XADD} that cannot be queued (the sender queue is full or closed) is thrown to
+     * the caller of the engine command; a command that fails on a sender thread is logged in both modes. A failed
+     * {@code UNLOCK} runs on the committing thread and is reported through {@code onRejected}, so {@code THROW} throws
+     * it there. The other deliveries of the transaction are always made first.
+     */
     public void setDeliveryFailureMode(DeliveryFailureMode deliveryFailureMode) {
         this.deliveryFailureMode = deliveryFailureMode;
     }
 
-    /** A custom handler for failed after-commit publishes; takes precedence over the mode. */
+    /**
+     * A custom handler for failed after-commit publishes; takes precedence over the mode. {@code onFailure} runs on a
+     * sender thread and must not block for long (a throw there is logged, it never reaches the engine);
+     * {@code onRejected} (by default {@code onFailure}) runs on the committing thread, for a command that could not be
+     * queued and for a failed {@code UNLOCK}, and may throw to the caller of the engine command.
+     */
     public void setDeliveryFailureHandler(DeliveryFailureHandler deliveryFailureHandler) {
         this.deliveryFailureHandler = deliveryFailureHandler;
     }
@@ -114,25 +167,53 @@ public class RedisConnectorPlugin extends AbstractProcessEnginePlugin implements
     }
 
     /**
-     * The named connections; created on first use. No connection is opened yet.
+     * The named connections; created on first use. No connection is opened yet. Lock-free once created.
      *
      * @throws IllegalArgumentException when no connection is configured or the default connection is invalid
+     * @throws IllegalStateException when the plugin is {@link #close() closed}
      */
-    public synchronized RedisConnections getConnections() {
-        if (connections == null) {
-            DeliveryFailureHandler handler =
-                    deliveryFailureHandler != null ? deliveryFailureHandler : deliveryFailureMode.handler();
-            connections = new RedisConnections(connectionConfigs, defaultConnection, handler);
+    public RedisConnections getConnections() {
+        if (connectionsReleased) {
+            throw new IllegalStateException("The Redis plugin is closed");
         }
-        return connections;
+        RedisConnections current = connections;
+        if (current != null) {
+            return current;
+        }
+        synchronized (connectionsLock) {
+            if (connectionsReleased) {
+                throw new IllegalStateException("The Redis plugin is closed");
+            }
+            if (connections == null) {
+                DeliveryFailureHandler handler =
+                        deliveryFailureHandler != null ? deliveryFailureHandler : deliveryFailureMode.handler();
+                connections = new RedisConnections(
+                        connectionConfigs,
+                        defaultConnection,
+                        handler,
+                        new AfterCommitDispatcher(
+                                afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout));
+            }
+            return connections;
+        }
     }
 
-    /** The delegate for {@code operaton:delegateExpression}; see {@link RedisDelegate}. */
-    public synchronized RedisDelegate getDelegate() {
-        if (delegate == null) {
-            delegate = new RedisDelegate(getConnections());
+    /**
+     * The delegate for {@code operaton:delegateExpression}; see {@link RedisDelegate}. Lock-free once created.
+     *
+     * @throws IllegalStateException when the plugin is {@link #close() closed}
+     */
+    public RedisDelegate getDelegate() {
+        RedisDelegate current = delegate;
+        if (current != null && !connectionsReleased) {
+            return current;
         }
-        return delegate;
+        synchronized (connectionsLock) {
+            if (delegate == null) {
+                delegate = new RedisDelegate(getConnections());
+            }
+            return delegate;
+        }
     }
 
     @Override
@@ -173,14 +254,28 @@ public class RedisConnectorPlugin extends AbstractProcessEnginePlugin implements
     }
 
     /**
-     * Starts one {@link RedisStreamConsumer} per subscription.
+     * Starts one {@link RedisStreamConsumer} per subscription. Blocks while the consumer groups are checked and the
+     * consumers start, but never blocks commands or {@link #getConnections()}.
      *
-     * @throws IllegalStateException when already started, or the consumer group does not exist and is not created
+     * @throws IllegalStateException when already started or starting, the plugin is closed, or the consumer group does
+     *     not exist and is not created
      * @throws io.github.kthoms.operaton.connector.redis.connection.RedisOperationException when a connection is unreachable
      */
-    public synchronized void startConsumers(ProcessEngine processEngine) {
-        if (!consumers.isEmpty()) {
-            throw new IllegalStateException("The Redis consumers are already started");
+    public void startConsumers(ProcessEngine processEngine) {
+        long myGeneration;
+        synchronized (lifecycleLock) {
+            if (closing) {
+                throw new IllegalStateException("The Redis plugin is closed");
+            }
+            if (starting) {
+                throw new IllegalStateException("The Redis consumers are already starting");
+            }
+            if (consumersStarted) {
+                throw new IllegalStateException("The Redis consumers are already started");
+            }
+            consumersStarted = true;
+            starting = true;
+            myGeneration = generation;
         }
         try {
             for (StreamSubscription subscription : subscriptions) {
@@ -189,34 +284,69 @@ public class RedisConnectorPlugin extends AbstractProcessEnginePlugin implements
                         getConnections().get(subscription.connection()),
                         processEngine.getRuntimeService(),
                         Duration.ofMillis(shutdownTimeoutMillis));
-                consumers.add(consumer);
+                synchronized (lifecycleLock) {
+                    if (closing || generation != myGeneration) {
+                        throw new IllegalStateException(
+                                "The Redis consumers were stopped while they started; the remaining ones are not started");
+                    }
+                    consumers.add(consumer);
+                }
                 consumer.start();
+            }
+            synchronized (lifecycleLock) {
+                if (closing || generation != myGeneration) {
+                    throw new IllegalStateException("The Redis consumers were stopped while they started");
+                }
             }
         } catch (RuntimeException e) {
             stopConsumers();
             throw e;
+        } finally {
+            synchronized (lifecycleLock) {
+                starting = false;
+            }
         }
     }
 
-    /** Stops the consumers gracefully. */
-    public synchronized void stopConsumers() {
-        consumers.forEach(RedisStreamConsumer::close);
-        consumers.clear();
+    /** Stops the consumers gracefully; waits for the entries in progress, holding no plugin lock. */
+    public void stopConsumers() {
+        List<RedisStreamConsumer> stopping;
+        synchronized (lifecycleLock) {
+            stopping = List.copyOf(consumers);
+            consumers.clear();
+            consumersStarted = false;
+            generation++;
+        }
+        stopping.forEach(RedisStreamConsumer::close);
     }
 
     /** The running consumers, for status and tests. */
-    public synchronized List<RedisStreamConsumer> getConsumers() {
-        return List.copyOf(consumers);
+    public List<RedisStreamConsumer> getConsumers() {
+        synchronized (lifecycleLock) {
+            return List.copyOf(consumers);
+        }
     }
 
-    /** Stops the consumers and closes the connections. */
+    /**
+     * Stops the consumers, runs the queued after-commit commands and closes the connections. A closed plugin refuses
+     * new commands.
+     */
     @Override
-    public synchronized void close() {
+    public void close() {
+        synchronized (lifecycleLock) {
+            closing = true;
+        }
+        // in-flight handlers still need the connections while the consumers stop, so they are released afterwards
         stopConsumers();
-        if (connections != null) {
-            connections.close();
+        RedisConnections toClose;
+        synchronized (connectionsLock) {
+            connectionsReleased = true;
+            toClose = connections;
             connections = null;
             delegate = null;
+        }
+        if (toClose != null) {
+            toClose.close();
         }
     }
 }

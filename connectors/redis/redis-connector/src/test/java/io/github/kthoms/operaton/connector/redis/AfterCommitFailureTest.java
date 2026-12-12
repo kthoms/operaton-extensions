@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.redis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.redis.connection.RedisConnectionConfig;
 import io.github.kthoms.operaton.connector.redis.connection.RedisOperationException;
@@ -57,7 +58,12 @@ class AfterCommitFailureTest {
                 .startProcessInstanceByKey(
                         "xadd", Variables.putValue("stream", "lost").putValue("orderId", "o-1"));
 
-        assertThat(FAILURES).singleElement().asString().contains("XADD to stream 'lost' on connection 'main'");
+        // the XADD runs on the sender threads: the command returned before it failed
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(FAILURES)
+                        .singleElement()
+                        .asString()
+                        .contains("XADD to stream 'lost' on connection 'main'"));
         assertThat(engine.getHistoryService()
                         .createHistoricProcessInstanceQuery()
                         .finished()
@@ -74,11 +80,13 @@ class AfterCommitFailureTest {
     }
 
     @Test
-    void throwModeRethrowsTheFailureFromTheCommit() {
+    void throwModeThrowsOnlyForACommandThatCannotBeQueued() {
         RuntimeException failure = new RedisOperationException("down", null);
 
-        assertThatThrownBy(() -> DeliveryFailureMode.THROW.handler().onFailure("XADD to stream 's'", failure))
+        assertThatThrownBy(() -> DeliveryFailureMode.THROW.handler().onRejected("XADD to stream 's'", failure))
                 .isSameAs(failure);
-        DeliveryFailureMode.LOG.handler().onFailure("XADD to stream 's'", failure);
+        // a command that fails on a sender thread is only logged: nobody is waiting for it
+        DeliveryFailureMode.THROW.handler().onFailure("XADD to stream 's'", failure);
+        DeliveryFailureMode.LOG.handler().onRejected("XADD to stream 's'", failure);
     }
 }

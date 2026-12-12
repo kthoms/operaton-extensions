@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="xadd-three-unlock" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="send1"/>
+    <sequenceFlow id="f2" sourceRef="send1" targetRef="send2"/>
+    <sequenceFlow id="f3" sourceRef="send2" targetRef="send3"/>
+    <sequenceFlow id="f4" sourceRef="send3" targetRef="unlock"/>
+    <sequenceFlow id="f5" sourceRef="unlock" targetRef="end"/>
+    <serviceTask id="send1" name="Append 1" operaton:delegateExpression="${redis}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">XADD</operaton:inputParameter>
+          <operaton:inputParameter name="connection">stalled</operaton:inputParameter>
+          <operaton:inputParameter name="key">${stream1}</operaton:inputParameter>
+          <operaton:inputParameter name="value">x</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <serviceTask id="send2" name="Append 2" operaton:delegateExpression="${redis}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">XADD</operaton:inputParameter>
+          <operaton:inputParameter name="connection">stalled</operaton:inputParameter>
+          <operaton:inputParameter name="key">${stream2}</operaton:inputParameter>
+          <operaton:inputParameter name="value">x</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <serviceTask id="send3" name="Append 3" operaton:delegateExpression="${redis}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">XADD</operaton:inputParameter>
+          <operaton:inputParameter name="connection">stalled</operaton:inputParameter>
+          <operaton:inputParameter name="key">${stream3}</operaton:inputParameter>
+          <operaton:inputParameter name="value">x</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <serviceTask id="unlock" name="Release" operaton:delegateExpression="${redis}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">UNLOCK</operaton:inputParameter>
+          <operaton:inputParameter name="connection">real</operaton:inputParameter>
+          <operaton:inputParameter name="key">${lockKey}</operaton:inputParameter>
+          <operaton:inputParameter name="token">${lockToken}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <endEvent id="end"/>
+  </process>
+</definitions>
