@@ -31,7 +31,9 @@ class SshConnectorAutoConfigurationTest {
             P + "servers.web.command-timeout=PT30M",
             P + "string-variable-limit=4000",
             P + "servers.web.max-output-bytes=2500",
-            P + "servers.web.connect-timeout=PT3S"
+            P + "servers.web.connect-timeout=PT3S",
+            P + "servers.web.heartbeat-interval=PT20S",
+            P + "servers.web.heartbeat-max-missed=5"
         };
     }
 
@@ -49,6 +51,8 @@ class SshConnectorAutoConfigurationTest {
             assertThat(settings.maxOutputBytes()).isEqualTo(2500);
             assertThat(settings.stringVariableLimit()).isEqualTo(4000);
             assertThat(settings.connectTimeout()).isEqualTo(Duration.ofSeconds(3));
+            assertThat(settings.heartbeatInterval()).isEqualTo(Duration.ofSeconds(20));
+            assertThat(settings.heartbeatMaxMissed()).isEqualTo(5);
         });
     }
 

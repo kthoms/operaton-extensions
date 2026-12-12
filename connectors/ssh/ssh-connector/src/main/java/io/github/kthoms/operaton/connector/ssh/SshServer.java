@@ -69,6 +69,8 @@ public final class SshServer implements AutoCloseable {
     private static final long RETRY_PAUSE_MILLIS = 500;
     /** Room above the command timeout before the transport gives up on a silent connection. */
     private static final Duration TRANSPORT_GRACE = Duration.ofMinutes(1);
+    /** The keepalive request an OpenSSH server answers with a failure reply, which counts as a reply. */
+    private static final String HEARTBEAT_REQUEST = "keepalive@openssh.com";
     /** Characters of stderr quoted in a failure message. */
     private static final int STDERR_IN_MESSAGE = 1000;
     /** Signature algorithms that hash with SHA-1; MINA offers them by default, OpenSSH no longer does. */
@@ -120,6 +122,24 @@ public final class SshServer implements AutoCloseable {
         Duration transport = this.config.getCommandTimeout().plus(TRANSPORT_GRACE);
         CoreModuleProperties.IDLE_TIMEOUT.set(client, transport);
         CoreModuleProperties.NIO2_READ_TIMEOUT.set(client, transport);
+        configureHeartbeat(client, this.config);
+    }
+
+    /**
+     * A silent network partition keeps the TCP connection open without any packet arriving, so only the transport
+     * timeouts above (the command timeout plus a minute) would end it. A keepalive request that asks for a reply is
+     * sent every {@code heartbeat-interval}; after {@code heartbeat-max-missed} unanswered ones MINA closes the
+     * session, which fails the running command.
+     */
+    private static void configureHeartbeat(SshClient client, SshServerConfig config) {
+        Duration interval = config.getHeartbeatInterval();
+        if (interval.isZero()) {
+            return;
+        }
+        CoreModuleProperties.HEARTBEAT_REQUEST.set(client, HEARTBEAT_REQUEST);
+        CoreModuleProperties.HEARTBEAT_INTERVAL.set(client, interval);
+        // a positive value makes the request ask for a reply and kills the session after that many without one
+        CoreModuleProperties.HEARTBEAT_NO_REPLY_MAX.set(client, config.getHeartbeatMaxMissed());
     }
 
     /**
@@ -173,6 +193,8 @@ public final class SshServer implements AutoCloseable {
                 config.getConnectTimeout(),
                 config.getAuthTimeout(),
                 config.getCommandTimeout(),
+                config.getHeartbeatInterval(),
+                config.getHeartbeatMaxMissed(),
                 maxOutputBytes,
                 stringVariableLimit);
     }
@@ -347,6 +369,19 @@ public final class SshServer implements AutoCloseable {
             String err = stderr.text();
             if (exitStatus == null) {
                 String signal = channel.getExitSignal();
+                if (signal == null && !session.isOpen()) {
+                    String lost = "The connection to SSH server '" + name + "' (" + target() + ") was lost before "
+                            + "the command ended; the command may still be running on the server. ";
+                    if (config.getHeartbeatInterval().isZero()) {
+                        lost += "The server closed the connection (the heartbeat is off, heartbeat-interval is zero, "
+                                + "so a silent network partition is not detected)";
+                    } else {
+                        lost += "The server closed the connection, or it did not answer "
+                                + config.getHeartbeatMaxMissed() + " keepalive requests sent every "
+                                + config.getHeartbeatInterval() + " (heartbeat-interval, heartbeat-max-missed)";
+                    }
+                    throw new SshCommandFailedException(lost, null);
+                }
                 throw new SshCommandFailedException(
                         "The command on SSH server '" + name + "' ended without an exit code"
                                 + (signal != null ? " (terminated by signal " + signal + ")" : "")
