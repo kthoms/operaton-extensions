@@ -466,18 +466,23 @@ public final class RedisAction {
     private static void afterCommit(RedisConnection connection, String description, Runnable command) {
         CommandContext commandContext = commandContext(description);
         DeliveryFailureHandler failureHandler = connection.failureHandler();
-        AfterCommitBatch.add(commandContext, () -> {
-            try {
-                connection.dispatcher().submit(new AfterCommitSend(description, command, failureHandler));
-            } catch (RejectedExecutionException e) {
-                failureHandler.onRejected(
-                        description,
-                        new RedisOperationException(
-                                "%s was not queued for sending: the after-commit queue is full or closed"
-                                        .formatted(description),
-                                e));
-            }
-        });
+        AfterCommitBatch.add(
+                commandContext,
+                description,
+                () -> {
+                    try {
+                        connection.dispatcher().submit(new AfterCommitSend(description, command, failureHandler));
+                    } catch (RejectedExecutionException e) {
+                        failureHandler.onRejected(
+                                description,
+                                new RedisOperationException(
+                                        "%s was not queued for sending: the after-commit queue is full or closed"
+                                                .formatted(description),
+                                        e));
+                    }
+                },
+                reason -> failureHandler.onRejected(
+                        description, new RedisOperationException(reason.getMessage(), reason)));
     }
 
     /**
@@ -490,13 +495,19 @@ public final class RedisAction {
      */
     private static void afterCommitInline(RedisConnection connection, String description, Runnable command) {
         CommandContext commandContext = commandContext(description);
-        AfterCommitBatch.add(commandContext, () -> {
-            try {
-                command.run();
-            } catch (RuntimeException e) {
-                connection.failureHandler().onRejected(description, e);
-            }
-        });
+        AfterCommitBatch.add(
+                commandContext,
+                description,
+                () -> {
+                    try {
+                        command.run();
+                    } catch (RuntimeException e) {
+                        connection.failureHandler().onRejected(description, e);
+                    }
+                },
+                reason -> connection
+                        .failureHandler()
+                        .onRejected(description, new RedisOperationException(reason.getMessage(), reason)));
     }
 
     private static CommandContext commandContext(String description) {
