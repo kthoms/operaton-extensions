@@ -84,10 +84,21 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBean = true;
 
-    private NatsServers servers;
-    private NatsPublishDelegate publishDelegate;
-    private NatsRequestDelegate requestDelegate;
+    // Locking: the servers and the delegates are read on every publish (job threads, inbound handler threads), so
+    // reading them takes no lock once they exist. serversLock only serialises their creation and release.
+    // lifecycleLock only guards the consumer list and its flags and is never held while a consumer starts or stops:
+    // stopping waits for handler threads, and those threads publish through getServers().
+    private volatile NatsServers servers;
+    private volatile NatsPublishDelegate publishDelegate;
+    private volatile NatsRequestDelegate requestDelegate;
+    private final Object serversLock = new Object();
+    private volatile boolean released;
+    private final Object lifecycleLock = new Object();
     private final List<NatsProcessConsumer> consumers = new ArrayList<>();
+    private boolean consumersStarted;
+    private boolean starting;
+    private long generation;
+    private boolean closing;
 
     /** The servers by logical name; at least one is required. */
     public void setServers(Map<String, ServerConfig> servers) {
@@ -173,11 +184,28 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
     }
 
     /**
-     * The named servers; created on first use. No connection is opened yet.
+     * The named servers; created on first use. No connection is opened yet. Lock-free once created.
      *
      * @throws IllegalArgumentException when no server is configured or the default server is invalid
+     * @throws IllegalStateException when the plugin is {@link #close() closed}
      */
-    public synchronized NatsServers getServers() {
+    public NatsServers getServers() {
+        if (released) {
+            throw new IllegalStateException("The NATS plugin is closed");
+        }
+        NatsServers current = servers;
+        if (current != null) {
+            return current;
+        }
+        synchronized (serversLock) {
+            return serversLocked();
+        }
+    }
+
+    private NatsServers serversLocked() {
+        if (released) {
+            throw new IllegalStateException("The NATS plugin is closed");
+        }
         if (servers == null) {
             DeliveryFailureHandler handler =
                     deliveryFailureHandler != null ? deliveryFailureHandler : deliveryFailureMode.handler();
@@ -201,19 +229,31 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
     }
 
     /** The publish delegate for {@code operaton:delegateExpression}; see {@link NatsPublishDelegate}. */
-    public synchronized NatsPublishDelegate getPublishDelegate() {
-        if (publishDelegate == null) {
-            publishDelegate = new NatsPublishDelegate(getServers());
+    public NatsPublishDelegate getPublishDelegate() {
+        NatsPublishDelegate current = publishDelegate;
+        if (current != null && !released) {
+            return current;
         }
-        return publishDelegate;
+        synchronized (serversLock) {
+            if (publishDelegate == null) {
+                publishDelegate = new NatsPublishDelegate(serversLocked());
+            }
+            return publishDelegate;
+        }
     }
 
     /** The request/reply delegate for {@code operaton:delegateExpression}; see {@link NatsRequestDelegate}. */
-    public synchronized NatsRequestDelegate getRequestDelegate() {
-        if (requestDelegate == null) {
-            requestDelegate = new NatsRequestDelegate(getServers());
+    public NatsRequestDelegate getRequestDelegate() {
+        NatsRequestDelegate current = requestDelegate;
+        if (current != null && !released) {
+            return current;
         }
-        return requestDelegate;
+        synchronized (serversLock) {
+            if (requestDelegate == null) {
+                requestDelegate = new NatsRequestDelegate(serversLocked());
+            }
+            return requestDelegate;
+        }
     }
 
     @Override
@@ -259,51 +299,97 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
     }
 
     /**
-     * Starts one {@link NatsProcessConsumer} per subscription.
+     * Starts one {@link NatsProcessConsumer} per subscription. Blocks while the consumers connect, but never blocks
+     * publishes or {@link #getServers()}.
      *
-     * @throws IllegalStateException when already started or a consumer cannot be created
+     * @throws IllegalStateException when already started, the plugin is closed, or a consumer cannot be created
      * @throws io.github.kthoms.operaton.connector.nats.server.NatsConnectionException when a server is unreachable
      */
-    public synchronized void startConsumers(ProcessEngine processEngine) {
-        if (!consumers.isEmpty()) {
-            throw new IllegalStateException("The NATS consumers are already started");
+    public void startConsumers(ProcessEngine processEngine) {
+        long myGeneration;
+        synchronized (lifecycleLock) {
+            if (closing) {
+                throw new IllegalStateException("The NATS plugin is closed");
+            }
+            if (starting) {
+                throw new IllegalStateException("The NATS consumers are already starting");
+            }
+            if (consumersStarted) {
+                throw new IllegalStateException("The NATS consumers are already started");
+            }
+            consumersStarted = true;
+            starting = true;
+            myGeneration = generation;
         }
         try {
+            NatsServers natsServers = getServers();
             for (NatsSubscription subscription : subscriptions) {
                 NatsProcessConsumer consumer = NatsProcessConsumer.create(
                         subscription,
-                        getServers().get(subscription.server()),
+                        natsServers.get(subscription.server()),
                         processEngine.getRuntimeService(),
                         Duration.ofMillis(shutdownTimeoutMillis));
-                consumers.add(consumer);
+                synchronized (lifecycleLock) {
+                    if (closing || generation != myGeneration) {
+                        throw new IllegalStateException(
+                                "The NATS consumers were stopped while they started; the remaining ones are not started");
+                    }
+                    consumers.add(consumer);
+                }
                 consumer.start();
+            }
+            synchronized (lifecycleLock) {
+                if (closing || generation != myGeneration) {
+                    throw new IllegalStateException("The NATS consumers were stopped while they started");
+                }
             }
         } catch (RuntimeException e) {
             stopConsumers();
             throw e;
+        } finally {
+            synchronized (lifecycleLock) {
+                starting = false;
+            }
         }
     }
 
-    /** Stops the consumers gracefully. */
-    public synchronized void stopConsumers() {
-        consumers.forEach(NatsProcessConsumer::close);
-        consumers.clear();
+    /** Stops the consumers gracefully; waits for the messages in progress, holding no plugin lock. */
+    public void stopConsumers() {
+        List<NatsProcessConsumer> stopping;
+        synchronized (lifecycleLock) {
+            stopping = List.copyOf(consumers);
+            consumers.clear();
+            consumersStarted = false;
+            generation++;
+        }
+        stopping.forEach(NatsProcessConsumer::close);
     }
 
     /** The running consumers, for status and tests. */
-    public synchronized List<NatsProcessConsumer> getConsumers() {
-        return List.copyOf(consumers);
+    public List<NatsProcessConsumer> getConsumers() {
+        synchronized (lifecycleLock) {
+            return List.copyOf(consumers);
+        }
     }
 
-    /** Stops the consumers and closes the connections. */
+    /** Stops the consumers and closes the connections. Publishes after this fail loudly. */
     @Override
-    public synchronized void close() {
+    public void close() {
+        synchronized (lifecycleLock) {
+            closing = true;
+        }
+        // in-flight handlers still need the servers while the consumers stop, so they are released afterwards
         stopConsumers();
-        if (servers != null) {
-            servers.close();
+        NatsServers toClose;
+        synchronized (serversLock) {
+            released = true;
+            toClose = servers;
             servers = null;
             publishDelegate = null;
             requestDelegate = null;
+        }
+        if (toClose != null) {
+            toClose.close();
         }
     }
 }
