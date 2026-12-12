@@ -104,8 +104,11 @@ public final class CloudEventTargets implements AutoCloseable {
      */
     @Override
     public void close() {
-        dispatcher.close();
-        senders.values().forEach(CloudEventSender::close);
+        try {
+            dispatcher.close();
+        } finally {
+            senders.values().forEach(CloudEventSender::close);
+        }
     }
 
     /** The handler for failed after-commit deliveries. */
