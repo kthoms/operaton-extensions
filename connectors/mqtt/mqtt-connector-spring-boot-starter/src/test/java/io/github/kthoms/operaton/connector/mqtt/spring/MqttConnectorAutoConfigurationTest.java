@@ -84,6 +84,29 @@ class MqttConnectorAutoConfigurationTest {
     }
 
     @Test
+    void mapsTheStringVariableLimitWithDefault2000() {
+        runner.withPropertyValues(P + "brokers.main.host=broker.example.com")
+                .run(context -> assertThat(
+                                context.getBean(MqttConnectorPlugin.class).getStringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(P + "brokers.main.host=broker.example.com", P + "string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(MqttConnectorPlugin.class).getStringVariableLimit())
+                        .isEqualTo(4000));
+    }
+
+    @Test
+    void aStringVariableLimitOutsideOneTo4000StopsTheStart() {
+        for (String value : new String[] {"0", "-1", "4001"}) {
+            runner.withPropertyValues(P + "brokers.main.host=broker.example.com", P + "string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
+
+    @Test
     void brokerSettingsAreBoundAndThePasswordIsNotShown() {
         runner.withPropertyValues(
                         P + "brokers.edge.host=edge.example.com",

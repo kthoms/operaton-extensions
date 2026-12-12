@@ -22,6 +22,7 @@ import io.github.kthoms.operaton.connector.mqtt.consumer.DeadLetterLoops;
 import io.github.kthoms.operaton.connector.mqtt.consumer.MqttProcessConsumer;
 import io.github.kthoms.operaton.connector.mqtt.consumer.MqttSubscription;
 import io.github.kthoms.operaton.connector.mqtt.internal.ConnectorWiring;
+import io.github.kthoms.operaton.connector.mqtt.internal.LongText;
 import io.github.kthoms.operaton.connector.mqtt.publisher.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.mqtt.publisher.DeliveryFailureMode;
 import java.time.Duration;
@@ -63,6 +64,9 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
     /** Name of the publish delegate bean for {@code operaton:delegateExpression}. */
     public static final String PUBLISH_DELEGATE_BEAN = "mqttPublish";
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private static final Logger LOG = LoggerFactory.getLogger(MqttConnectorPlugin.class);
 
     private Map<String, BrokerConfig> brokerConfigs = Map.of();
@@ -73,6 +77,7 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
     private long shutdownTimeoutMillis = MqttProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBean = true;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
 
     // Locking: the brokers and the delegate are read on every publish (job threads, inbound handler threads), so
     // reading them takes no lock once they exist. brokersLock only serialises their creation, release and the
@@ -118,6 +123,22 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
             requireNotInitialised("deliveryFailureHandler");
             this.deliveryFailureHandler = deliveryFailureHandler;
         }
+    }
+
+    /**
+     * The longest text stored as a string variable, 1 to 4000; longer text (a payload or JSON field an inbound
+     * subscription maps to a variable) is stored as a JSON object value that reads back as the same {@code String},
+     * which needs Spin JSON in the engine. Default 2000, the width of the engine's text column
+     * ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000. The publish delegate writes no text.
+     *
+     * @throws IllegalArgumentException for a value outside 1 to 4000, so the engine does not start
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
     }
 
     public void setSubscriptions(List<MqttSubscription> subscriptions) {
@@ -257,13 +278,24 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
             myGeneration = generation;
         }
         try {
+            if (!(processEngine.getProcessEngineConfiguration()
+                    instanceof ProcessEngineConfigurationImpl configuration)) {
+                throw new IllegalStateException("The MQTT consumers need a ProcessEngineConfigurationImpl to store long"
+                        + " texts, the engine has a "
+                        + processEngine
+                                .getProcessEngineConfiguration()
+                                .getClass()
+                                .getName());
+            }
             MqttBrokers mqttBrokers = getBrokers();
             for (MqttSubscription subscription : subscriptions) {
                 MqttProcessConsumer consumer = MqttProcessConsumer.create(
                         subscription,
                         mqttBrokers.get(subscription.broker()),
                         processEngine.getRuntimeService(),
-                        Duration.ofMillis(shutdownTimeoutMillis));
+                        Duration.ofMillis(shutdownTimeoutMillis),
+                        stringVariableLimit,
+                        configuration);
                 synchronized (lifecycleLock) {
                     if (closing || generation != myGeneration) {
                         throw new IllegalStateException(
