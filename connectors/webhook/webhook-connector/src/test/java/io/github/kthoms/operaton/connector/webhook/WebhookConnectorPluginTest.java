@@ -71,4 +71,57 @@ class WebhookConnectorPluginTest {
         }
         assertThat(plugin.getServer()).isNull();
     }
+
+    @Test
+    void theConfiguredServerRequestTimeoutDisconnectsAClientThatStallsItsBody() throws Exception {
+        WebhookConnectorPlugin plugin = serverPlugin(300);
+        ProcessEngine engine = config(plugin).buildProcessEngine();
+        try (java.net.Socket slow =
+                new java.net.Socket("127.0.0.1", plugin.getServer().port())) {
+            slow.setSoTimeout(10_000);
+            java.io.OutputStream out = slow.getOutputStream();
+            out.write(("POST /operaton-webhooks/r HTTP/1.1\r\nHost: localhost\r\n"
+                            + "Content-Type: application/json\r\nContent-Length: 100\r\n\r\n{\"aft")
+                    .getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            out.flush();
+            int read;
+            try {
+                read = slow.getInputStream().read();
+            } catch (java.net.SocketTimeoutException e) {
+                throw new AssertionError("the server kept the connection of a client that stalled its body", e);
+            } catch (java.io.IOException reset) {
+                read = -1;
+            }
+            assertThat(read).as("connection closed without an answer").isEqualTo(-1);
+        } finally {
+            engine.close();
+            plugin.close();
+        }
+    }
+
+    @Test
+    void aServerRequestTimeoutThatIsNotPositiveStopsStartup() {
+        for (long invalid : new long[] {0, -1}) {
+            WebhookConnectorPlugin plugin = serverPlugin(invalid);
+            try {
+                assertThatThrownBy(() -> config(plugin).buildProcessEngine())
+                        .hasStackTraceContaining("serverRequestTimeoutMillis")
+                        .hasStackTraceContaining("must be positive");
+            } finally {
+                plugin.close();
+            }
+        }
+    }
+
+    private static WebhookConnectorPlugin serverPlugin(long timeoutMillis) {
+        WebhookConnectorPlugin plugin = new WebhookConnectorPlugin();
+        plugin.setRoutes(List.of(WebhookRoute.builder("r")
+                .processDefinitionKey("missing")
+                .allowUnauthenticated(true)
+                .build()));
+        plugin.setServerEnabled(true);
+        plugin.setServerPort(0);
+        plugin.setServerRequestTimeoutMillis(timeoutMillis);
+        return plugin;
+    }
 }
