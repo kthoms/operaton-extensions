@@ -5,8 +5,8 @@
 package io.github.kthoms.operaton.plugin.historykafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.time.Duration;
 import java.util.concurrent.Future;
 import org.apache.kafka.clients.producer.Callback;
 import org.apache.kafka.clients.producer.MockProducer;
@@ -69,13 +69,12 @@ class FailurePolicyTest {
     }
 
     @Test
-    void failPolicyThrowsAfterCommitWithContext() {
+    void failPolicyDoesNotThrowForAFailedSendOnTheSenderThread() throws Exception {
         HistoryKafkaPlugin plugin = start(new DownProducer(true), FailurePolicy.FAIL, SendMode.ASYNC);
 
-        assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("simple"))
-                .hasRootCauseMessage("broker down")
-                .hasMessageContaining("process-instance.start")
-                .hasMessageContaining("NOT rolled back");
+        // the command returned: a failed send happens later, on the sender thread, and cannot reach the caller
+        engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(Duration.ofSeconds(10));
 
         assertThat(plugin.getHandler().getFailedCount()).isEqualTo(1);
         // after commit: the transaction is not rolled back
@@ -86,17 +85,18 @@ class FailurePolicyTest {
     }
 
     @Test
-    void logAndCountDoesNotThrow() {
+    void logAndCountDoesNotThrow() throws Exception {
         HistoryKafkaPlugin plugin = start(new DownProducer(true), FailurePolicy.LOG_AND_COUNT, SendMode.ASYNC);
 
         engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(Duration.ofSeconds(10));
 
         assertThat(plugin.getHandler().getFailedCount()).isEqualTo(1);
         assertThat(plugin.getHandler().getPublishedCount()).isZero();
     }
 
     @Test
-    void syncSendTimesOutWhenTheBrokerDoesNotAcknowledge() {
+    void syncSendTimesOutOnTheSenderThread() throws Exception {
         MockProducer<String, String> silent = new MockProducer<>(
                 false,
                 (org.apache.kafka.clients.producer.Partitioner) null,
@@ -104,14 +104,35 @@ class FailurePolicyTest {
                 new StringSerializer());
         HistoryKafkaPlugin plugin = start(silent, FailurePolicy.FAIL, SendMode.SYNC);
 
-        assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("simple"))
-                .isInstanceOf(HistoryKafkaException.class)
-                .hasMessageContaining("no acknowledgement from Kafka within 300 ms");
+        // the command returns (it would throw here if it waited for the acknowledgement); the timeout is counted later
+        engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(Duration.ofSeconds(10));
+
         assertThat(plugin.getHandler().getFailedCount()).isEqualTo(1);
     }
 
     @Test
-    void syncSendCountsAcknowledgedEvents() {
+    void asyncFlushWaitsForTheBrokerAcknowledgement() throws Exception {
+        MockProducer<String, String> silent = new MockProducer<>(
+                false,
+                (org.apache.kafka.clients.producer.Partitioner) null,
+                new StringSerializer(),
+                new StringSerializer());
+        HistoryKafkaPlugin plugin = start(silent, FailurePolicy.FAIL, SendMode.ASYNC);
+        engine.getRuntimeService().startProcessInstanceByKey("simple");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(
+                        () -> plugin.getHandler().flush(Duration.ofMillis(200)))
+                .isInstanceOf(HistoryKafkaException.class)
+                .hasMessageContaining("not acknowledged");
+        silent.completeNext();
+        plugin.getHandler().flush(Duration.ofSeconds(10));
+
+        assertThat(plugin.getHandler().getPublishedCount()).isEqualTo(1);
+    }
+
+    @Test
+    void syncSendCountsAcknowledgedEvents() throws Exception {
         MockProducer<String, String> producer = new MockProducer<>(
                 true,
                 (org.apache.kafka.clients.producer.Partitioner) null,
@@ -120,6 +141,7 @@ class FailurePolicyTest {
         HistoryKafkaPlugin plugin = start(producer, FailurePolicy.FAIL, SendMode.SYNC);
 
         engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(Duration.ofSeconds(10));
 
         assertThat(plugin.getHandler().getPublishedCount()).isEqualTo(1);
         assertThat(producer.history()).hasSize(1);

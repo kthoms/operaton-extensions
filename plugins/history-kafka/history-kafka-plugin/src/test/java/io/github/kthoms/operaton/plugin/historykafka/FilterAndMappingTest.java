@@ -24,11 +24,13 @@ class FilterAndMappingTest {
     static final MockProducer<String, String> PRODUCER = new MockProducer<>(
             true, (org.apache.kafka.clients.producer.Partitioner) null, new StringSerializer(), new StringSerializer());
 
+    static final HistoryKafkaPlugin PLUGIN = plugin();
+
     @RegisterExtension
     static ProcessEngineExtension engine = ProcessEngineExtension.builder()
             .randomEngineName()
             .closeEngineAfterAllTests()
-            .configurator(cfg -> cfg.getProcessEnginePlugins().add(plugin()))
+            .configurator(cfg -> cfg.getProcessEnginePlugins().add(PLUGIN))
             .build();
 
     static HistoryKafkaPlugin plugin() {
@@ -56,6 +58,7 @@ class FilterAndMappingTest {
                 .complete(
                         engine.getTaskService().createTaskQuery().singleResult().getId());
 
+        PLUGIN.getHandler().flush(java.time.Duration.ofSeconds(10));
         List<ProducerRecord<String, String>> records = PRODUCER.history();
         ObjectMapper mapper = new ObjectMapper();
         assertThat(records)
