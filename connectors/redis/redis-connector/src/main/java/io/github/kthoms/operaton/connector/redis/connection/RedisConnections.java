@@ -154,8 +154,15 @@ public final class RedisConnections implements AutoCloseable {
     public void close() {
         try {
             dispatcher.close();
-        } finally {
-            connections.values().forEach(RedisConnection::close);
+        } catch (RuntimeException | Error primary) {
+            // the resources are released whatever the drain threw; a failure of that does not hide the first one
+            try {
+                connections.values().forEach(RedisConnection::close);
+            } catch (RuntimeException | Error secondary) {
+                primary.addSuppressed(secondary);
+            }
+            throw primary;
         }
+        connections.values().forEach(RedisConnection::close);
     }
 }
