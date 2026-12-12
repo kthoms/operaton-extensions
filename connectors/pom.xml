@@ -60,6 +60,7 @@
     <module>stripe</module>
     <module>notion</module>
     <module>hubspot</module>
+    <module>pagerduty</module>
     <!-- extensions:end -->
   </modules>
 </project>

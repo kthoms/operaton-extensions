@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+pagerduty:
+  # The routing key of a PagerDuty service integration; the example value is a throwaway.
+  routing-key: ${PAGERDUTY_ROUTING_KEY:abc123def456ghi789jkl012mno345pq}
+  base-url: ${PAGERDUTY_BASE_URL:https://events.pagerduty.com}

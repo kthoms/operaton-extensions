@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_pagerduty-test" targetNamespace="http://operaton.org/extensions/pagerduty/test">
+  <bpmn:process id="pagerduty-trigger" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-trigger"/>
+    <bpmn:serviceTask id="trigger-task" name="Trigger incident">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">trigger</operaton:inputParameter>
+            <operaton:inputParameter name="summary">${summary}</operaton:inputParameter>
+            <operaton:inputParameter name="source">deployment</operaton:inputParameter>
+            <operaton:inputParameter name="severity">critical</operaton:inputParameter>
+            <operaton:inputParameter name="customDetails"><operaton:map><operaton:entry key="deploymentId">${deploymentId}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="pdStatus">${status}</operaton:outputParameter>
+            <operaton:outputParameter name="pdMessage">${message}</operaton:outputParameter>
+            <operaton:outputParameter name="pdDedupKey">${dedupKey}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>pagerduty</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-trigger"/>
+    <bpmn:sequenceFlow id="t1" sourceRef="start-trigger" targetRef="trigger-task"/>
+    <bpmn:sequenceFlow id="t2" sourceRef="trigger-task" targetRef="end-trigger"/>
+  </bpmn:process>
+  <bpmn:process id="pagerduty-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-delegate"/>
+    <bpmn:serviceTask id="resolve-task" name="Resolve incident" operaton:class="io.github.kthoms.operaton.connector.pagerduty.delegate.PagerDutyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">resolve</operaton:inputParameter>
+          <operaton:inputParameter name="dedupKey">${dedupKey}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">${prefix}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-delegate"/>
+    <bpmn:sequenceFlow id="d1" sourceRef="start-delegate" targetRef="resolve-task"/>
+    <bpmn:sequenceFlow id="d2" sourceRef="resolve-task" targetRef="end-delegate"/>
+  </bpmn:process>
+</bpmn:definitions>
