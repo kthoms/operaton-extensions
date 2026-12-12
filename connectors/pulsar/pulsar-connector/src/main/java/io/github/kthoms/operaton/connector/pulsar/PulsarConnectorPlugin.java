@@ -9,6 +9,7 @@ import io.github.kthoms.operaton.connector.pulsar.consumer.InboundSubscription;
 import io.github.kthoms.operaton.connector.pulsar.consumer.PulsarProcessConsumer;
 import io.github.kthoms.operaton.connector.pulsar.internal.ConnectorWiring;
 import io.github.kthoms.operaton.connector.pulsar.internal.LongText;
+import io.github.kthoms.operaton.connector.pulsar.producer.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.pulsar.producer.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.pulsar.producer.DeliveryFailureMode;
 import io.github.kthoms.operaton.connector.pulsar.producer.PulsarMessageSender;
@@ -65,6 +66,9 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
     private long shutdownTimeoutMillis = PulsarProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBean = true;
+    private int afterCommitThreads = AfterCommitDispatcher.DEFAULT_THREADS;
+    private int afterCommitQueueCapacity = AfterCommitDispatcher.DEFAULT_QUEUE_CAPACITY;
+    private Duration afterCommitShutdownTimeout = AfterCommitDispatcher.DEFAULT_SHUTDOWN_TIMEOUT;
     private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
 
     // Locking: the sender is read on every send (job threads, inbound handler threads), so reading it takes no lock
@@ -122,6 +126,27 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
     /** A custom handler for failed after-commit sends; takes precedence over the mode. */
     public void setDeliveryFailureHandler(DeliveryFailureHandler deliveryFailureHandler) {
         this.deliveryFailureHandler = deliveryFailureHandler;
+    }
+
+    /**
+     * Threads that send {@code AFTER_COMMIT} messages (1-256, default 1, which keeps the commit order); the committing
+     * engine thread only hands over.
+     */
+    public void setAfterCommitThreads(int afterCommitThreads) {
+        this.afterCommitThreads = afterCommitThreads;
+    }
+
+    /** How many {@code AFTER_COMMIT} messages may wait for a sender thread (1-1,000,000, default 1000). */
+    public void setAfterCommitQueueCapacity(int afterCommitQueueCapacity) {
+        this.afterCommitQueueCapacity = afterCommitQueueCapacity;
+    }
+
+    /**
+     * How long {@link #close()} waits for queued and running {@code AFTER_COMMIT} sends, milliseconds (default 10000,
+     * at most 5 minutes); messages still unsent after that are reported to the failure handler.
+     */
+    public void setAfterCommitShutdownTimeoutMillis(long afterCommitShutdownTimeoutMillis) {
+        this.afterCommitShutdownTimeout = Duration.ofMillis(afterCommitShutdownTimeoutMillis);
     }
 
     /**
@@ -207,7 +232,9 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
                     clientProperties,
                     producerProperties,
                     Duration.ofMillis(sendTimeoutMillis),
-                    handler);
+                    handler,
+                    new AfterCommitDispatcher(
+                            afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout));
         }
         return sender;
     }
@@ -386,8 +413,8 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
 
     /**
      * Stops the consumers, detaches the {@code pulsar-produce} connector from the sender (and closes the clients it
-     * created for requests with their own {@code serviceUrl}), and closes the producers and the client. Sends after
-     * this fail loudly.
+     * created for requests with their own {@code serviceUrl}), drains the after-commit sender threads (bounded by the
+     * after-commit shutdown timeout) and closes the producers and the client. Sends after this fail loudly.
      */
     @Override
     public void close() {

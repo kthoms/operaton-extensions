@@ -41,6 +41,10 @@ public class PulsarConnectorAutoConfiguration {
         plugin.setSendTimeoutMillis(properties.getProducer().getSendTimeout().toMillis());
         plugin.setStringVariableLimit(properties.getStringVariableLimit());
         plugin.setDeliveryFailureMode(properties.getProducer().getFailureMode());
+        plugin.setAfterCommitThreads(properties.getProducer().getThreads());
+        plugin.setAfterCommitQueueCapacity(properties.getProducer().getQueueCapacity());
+        plugin.setAfterCommitShutdownTimeoutMillis(
+                properties.getProducer().getShutdownTimeout().toMillis());
         Duration shutdownTimeout = properties.getConsumer().getShutdownTimeout();
         plugin.setShutdownTimeoutMillis(shutdownTimeout.toMillis());
         List<InboundSubscription> subscriptions = properties.getSubscriptions().stream()
