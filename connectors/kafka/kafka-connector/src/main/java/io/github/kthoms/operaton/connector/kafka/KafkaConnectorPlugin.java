@@ -315,6 +315,7 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
                                         .getName()
                                 + ", not a ProcessEngineConfigurationImpl: the consumers cannot tell whether it stores JSON object values");
             }
+            warnWithoutJsonSerializer(engineConfiguration, stringVariableLimit);
             Map<String, Object> config = new HashMap<>(consumerProperties);
             config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
             for (InboundSubscription subscription : subscriptions) {
@@ -347,6 +348,23 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
             synchronized (lifecycleLock) {
                 starting = false;
             }
+        }
+    }
+
+    /**
+     * Logs once, when the consumers start, that texts over the {@code string-variable-limit} cannot be stored by an
+     * engine without a JSON serializer (Spin JSON), so the operator knows before the first long record arrives.
+     */
+    private void warnWithoutJsonSerializer(ProcessEngineConfigurationImpl configuration, int limit) {
+        if (!subscriptions.isEmpty() && !LongText.hasJsonSerializer(configuration)) {
+            LOG.warn(
+                    "The Kafka plugin has {} subscription(s) but the engine has no JSON serializer (Spin JSON):"
+                            + " a record whose mapped text is longer than the string-variable-limit ({}) cannot be stored"
+                            + " and is poison, dead-lettered (on-poison dead-letter) or skipped (on-poison skip). Add operaton-engine-plugin-spin and"
+                            + " operaton-spin-dataformat-json-jackson, or, on a database other than Oracle, set"
+                            + " string-variable-limit to 4000",
+                    subscriptions.size(),
+                    limit);
         }
     }
 
