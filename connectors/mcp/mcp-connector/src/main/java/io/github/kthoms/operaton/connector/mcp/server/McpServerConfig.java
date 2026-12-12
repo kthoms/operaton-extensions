@@ -378,7 +378,11 @@ public class McpServerConfig {
     /** @throws McpException if the configuration is incomplete or inconsistent */
     public void validate() {
         String where = "MCP server: ";
-        LongText.checkLimit(stringVariableLimit);
+        try {
+            LongText.checkLimit(stringVariableLimit);
+        } catch (McpException e) {
+            throw new McpException(where + "server." + e.getMessage(), e);
+        }
         if (isBlank(name)) {
             throw new McpException(where + "name is required");
         }

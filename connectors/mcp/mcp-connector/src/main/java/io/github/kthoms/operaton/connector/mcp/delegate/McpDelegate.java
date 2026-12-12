@@ -90,7 +90,9 @@ public class McpDelegate implements JavaDelegate {
                     configuration,
                     selected.id(),
                     "the answer may hold a text of up to " + service.maxResultChars()
-                            + " characters (max-result-chars) and the string-variable-limit is only " + limit);
+                            + " characters (max-result-chars) and the string-variable-limit is only " + limit
+                            + " (or lower max-result-chars to at most " + limit + ")",
+                    service.maxResultChars());
         }
         Map<String, Object> outputs = selected.execute(inputs, service, execution);
         String prefix = name.trim();
