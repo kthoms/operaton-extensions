@@ -145,7 +145,11 @@ public final class AfterCommitDispatcher implements AutoCloseable {
                 }
             }
         } catch (InterruptedException e) {
-            fatal = abandon(executor.shutdownNow(), "was interrupted while closing");
+            // keep the Error of the first abandon: the interrupt must not drop it
+            VirtualMachineError late = abandon(executor.shutdownNow(), "was interrupted while closing");
+            if (fatal == null) {
+                fatal = late;
+            }
             Thread.currentThread().interrupt();
         }
         if (fatal != null) {
@@ -171,11 +175,12 @@ public final class AfterCommitDispatcher implements AutoCloseable {
             try {
                 task.onAbandoned(reason);
             } catch (RuntimeException | Error e) {
-                e.addSuppressed(reason);
-                LOG.error("The MQTT failure handler failed for the abandoned {}", task.description(), e);
+                // record first: under a real OutOfMemoryError the next two calls can throw themselves
                 if (e instanceof VirtualMachineError vme && fatal == null) {
                     fatal = vme;
                 }
+                e.addSuppressed(reason);
+                LOG.error("The MQTT failure handler failed for the abandoned {}", task.description(), e);
             }
         }
         return fatal;

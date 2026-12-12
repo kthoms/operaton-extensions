@@ -167,6 +167,9 @@ public final class MqttPublisher {
                 // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
                 handlerFailure.addSuppressed(failure);
                 LOG.error("The MQTT failure handler failed for the {}", description(), handlerFailure);
+                // a VirtualMachineError goes to the sender thread's uncaught-exception handler (the thread ends and the
+                // pool
+                // replaces it); it is already logged above
                 if (handlerFailure instanceof VirtualMachineError fatal) {
                     throw fatal;
                 }
