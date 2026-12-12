@@ -13,6 +13,7 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.apache.pulsar.client.api.MessageId;
@@ -22,7 +23,6 @@ import org.apache.pulsar.client.api.PulsarClientException;
 import org.apache.pulsar.client.api.Schema;
 import org.apache.pulsar.client.api.TypedMessageBuilder;
 import org.apache.pulsar.client.impl.conf.ProducerConfigurationData;
-import org.operaton.bpm.engine.impl.cfg.TransactionState;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 import org.slf4j.Logger;
@@ -37,8 +37,11 @@ import org.slf4j.LoggerFactory;
  *
  * <p><b>Delivery semantics.</b> {@link #sendAfterCommit(OutboundMessage)} registers the send as a transaction
  * listener on {@code COMMITTED}: nothing is sent when the transaction rolls back, and a message is only sent for a
- * state that is durable in the engine database. The send is synchronous and waits for the broker's acknowledgement up
- * to the timeout. The commit and the send are not atomic: if the JVM dies between them, or the broker is unavailable,
+ * state that is durable in the engine database. The listener only queues the send on the sender's own bounded
+ * {@link AfterCommitDispatcher} threads and returns: the engine fires {@code COMMITTED} before it closes the
+ * command's database connection, so a blocking send in the listener would hold the job thread and a pooled connection
+ * for as long as the broker needs (or its outage lasts). On a sender thread the send is synchronous and waits for the
+ * broker's acknowledgement up to the timeout. The commit and the send are not atomic: if the JVM dies between them, or the broker is unavailable,
  * the message is lost (reported to the {@link DeliveryFailureHandler}); if the acknowledgement times out the message
  * may still have been persisted. Use an outbox table when that is not acceptable.
  */
@@ -54,6 +57,7 @@ public final class PulsarMessageSender implements AutoCloseable {
     private final Map<String, Object> producerConfig;
     private final Duration defaultTimeout;
     private final DeliveryFailureHandler failureHandler;
+    private final AfterCommitDispatcher dispatcher;
     private final ConcurrentMap<String, Producer<byte[]>> producers = new ConcurrentHashMap<>();
     // One lock per topic: creating a producer is a network call, and it must not hold up sends to other topics.
     private final ConcurrentMap<String, Object> creationLocks = new ConcurrentHashMap<>();
@@ -69,7 +73,7 @@ public final class PulsarMessageSender implements AutoCloseable {
      *     configuration); defaults: {@code batchingEnabled=false}, {@code blockIfQueueFull=true} and a send timeout
      *     of {@code defaultTimeout}
      * @param defaultTimeout the acknowledgement timeout for messages without their own
-     * @param failureHandler called when an after-commit send fails
+     * @param failureHandler called when an after-commit send fails or cannot be queued
      * @throws IllegalArgumentException for a missing service URL or an unknown property
      * @throws PulsarDeliveryException when the client cannot be created
      */
@@ -80,6 +84,55 @@ public final class PulsarMessageSender implements AutoCloseable {
             Map<String, ?> producerProperties,
             Duration defaultTimeout,
             DeliveryFailureHandler failureHandler) {
+        return create(
+                serviceUrl,
+                authToken,
+                clientProperties,
+                producerProperties,
+                defaultTimeout,
+                failureHandler,
+                new AfterCommitDispatcher());
+    }
+
+    /**
+     * As {@link #create(String, String, Map, Map, Duration, DeliveryFailureHandler)} with the sender threads of
+     * after-commit sends given. The sender owns the dispatcher from now on and closes it with itself (also when the
+     * arguments are rejected).
+     *
+     * @param dispatcher the sender threads of after-commit sends
+     */
+    public static PulsarMessageSender create(
+            String serviceUrl,
+            String authToken,
+            Map<String, ?> clientProperties,
+            Map<String, ?> producerProperties,
+            Duration defaultTimeout,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher) {
+        Objects.requireNonNull(dispatcher, "dispatcher");
+        try {
+            return createOwning(
+                    serviceUrl,
+                    authToken,
+                    clientProperties,
+                    producerProperties,
+                    defaultTimeout,
+                    failureHandler,
+                    dispatcher);
+        } catch (RuntimeException e) {
+            dispatcher.close();
+            throw e;
+        }
+    }
+
+    private static PulsarMessageSender createOwning(
+            String serviceUrl,
+            String authToken,
+            Map<String, ?> clientProperties,
+            Map<String, ?> producerProperties,
+            Duration defaultTimeout,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher) {
         Objects.requireNonNull(defaultTimeout, "defaultTimeout");
         PulsarClient client;
         try {
@@ -87,11 +140,12 @@ public final class PulsarMessageSender implements AutoCloseable {
         } catch (PulsarClientException e) {
             throw new PulsarDeliveryException("Cannot create the Pulsar client for " + Values.redactUrl(serviceUrl), e);
         }
-        return new PulsarMessageSender(client, true, producerProperties, defaultTimeout, failureHandler);
+        return new PulsarMessageSender(client, true, producerProperties, defaultTimeout, failureHandler, dispatcher);
     }
 
     /**
-     * Creates the sender on an existing client, which stays open when the sender is closed.
+     * Creates the sender on an existing client, which stays open when the sender is closed, with sender threads of its
+     * own for after-commit sends.
      *
      * @throws IllegalArgumentException for an unknown producer property
      */
@@ -100,7 +154,21 @@ public final class PulsarMessageSender implements AutoCloseable {
             Map<String, ?> producerProperties,
             Duration defaultTimeout,
             DeliveryFailureHandler failureHandler) {
-        this(client, false, producerProperties, defaultTimeout, failureHandler);
+        this(client, producerProperties, defaultTimeout, failureHandler, new AfterCommitDispatcher());
+    }
+
+    /**
+     * As {@link #PulsarMessageSender(PulsarClient, Map, Duration, DeliveryFailureHandler)} with the sender threads of
+     * after-commit sends given; the sender owns the dispatcher from now on and closes it with itself (also when the
+     * arguments are rejected).
+     */
+    public PulsarMessageSender(
+            PulsarClient client,
+            Map<String, ?> producerProperties,
+            Duration defaultTimeout,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher) {
+        this(client, false, producerProperties, defaultTimeout, failureHandler, dispatcher);
     }
 
     private PulsarMessageSender(
@@ -108,7 +176,9 @@ public final class PulsarMessageSender implements AutoCloseable {
             boolean ownsClient,
             Map<String, ?> producerProperties,
             Duration defaultTimeout,
-            DeliveryFailureHandler failureHandler) {
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher) {
+        this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
         this.client = Objects.requireNonNull(client, "client");
         this.ownsClient = ownsClient;
         this.defaultTimeout = Objects.requireNonNull(defaultTimeout, "defaultTimeout");
@@ -120,6 +190,7 @@ public final class PulsarMessageSender implements AutoCloseable {
                 throw new IllegalArgumentException("Pulsar producer property 'topicName' is set per message");
             }
         } catch (IllegalArgumentException e) {
+            dispatcher.close();
             if (ownsClient) {
                 closeQuietly(client);
             }
@@ -130,6 +201,11 @@ public final class PulsarMessageSender implements AutoCloseable {
         config.putIfAbsent("blockIfQueueFull", true);
         config.putIfAbsent("sendTimeoutMs", defaultTimeout.toMillis());
         this.producerConfig = Map.copyOf(config);
+    }
+
+    /** The sender threads of after-commit sends, owned by this sender. */
+    public AfterCommitDispatcher dispatcher() {
+        return dispatcher;
     }
 
     /** The default wait for the broker's acknowledgement. */
@@ -160,13 +236,78 @@ public final class PulsarMessageSender implements AutoCloseable {
         if (commandContext == null) {
             throw noCommand(message, null);
         }
-        commandContext.getTransactionContext().addTransactionListener(TransactionState.COMMITTED, ctx -> {
+        // The engine fires COMMITTED before it closes the command's database connection: a blocking send in here would
+        // hold that connection (and the job thread) for as long as the broker takes. Only hand the send over, and for
+        // all messages of the command from one listener.
+        AfterCommitBuffer.add(commandContext, this, message);
+    }
+
+    /** Hands one message to the sender threads; called by the command's single COMMITTED listener. */
+    void queue(OutboundMessage message) {
+        try {
+            dispatcher.submit(new AfterCommitSend(message));
+        } catch (RejectedExecutionException e) {
+            failureHandler.onRejected(
+                    message,
+                    new PulsarDeliveryException(
+                            "Sending a message to topic '%s' was not queued: the after-commit queue is full or closed"
+                                    .formatted(message.topic()),
+                            e));
+        }
+    }
+
+    /** Reports a message that will never be queued because another commit listener failed first. */
+    void reportUndelivered(OutboundMessage message, String why, Throwable cause) {
+        try {
+            failureHandler.onFailure(
+                    message,
+                    new PulsarDeliveryException(
+                            "Sending a message to topic '%s' was not queued: %s".formatted(message.topic(), why),
+                            cause));
+        } catch (RuntimeException handlerFailure) {
+            LOG.error(
+                    "The Pulsar failure handler failed for the undelivered message to topic '{}'",
+                    message.topic(),
+                    handlerFailure);
+        }
+    }
+
+    /** One queued after-commit send; reports itself to the failure handler when it cannot be sent. */
+    private final class AfterCommitSend implements AfterCommitDispatcher.Task {
+        private final OutboundMessage message;
+
+        AfterCommitSend(OutboundMessage message) {
+            this.message = message;
+        }
+
+        @Override
+        public void run() {
             try {
                 sendNow(message);
             } catch (PulsarDeliveryException e) {
-                failureHandler.onFailure(message, e);
+                report(e);
             }
-        });
+        }
+
+        @Override
+        public String description() {
+            return "message for topic '%s'".formatted(message.topic());
+        }
+
+        @Override
+        public void onAbandoned(RuntimeException reason) {
+            report(new PulsarDeliveryException(reason.getMessage(), reason));
+        }
+
+        private void report(PulsarDeliveryException failure) {
+            try {
+                failureHandler.onFailure(message, failure);
+            } catch (RuntimeException handlerFailure) {
+                // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
+                handlerFailure.addSuppressed(failure);
+                LOG.error("The Pulsar failure handler failed for the {}", description(), handlerFailure);
+            }
+        }
     }
 
     private static IllegalStateException noCommand(OutboundMessage message, Throwable cause) {
@@ -251,9 +392,14 @@ public final class PulsarMessageSender implements AutoCloseable {
         }
     }
 
-    /** Closes the producers and, if the sender created it, the client. */
+    /**
+     * Drains the after-commit sender threads (bounded by their shutdown timeout; a message still unsent after that is
+     * reported to the failure handler), then closes the producers and, if the sender created it, the client.
+     */
     @Override
     public void close() {
+        // first: the queued sends still need the producers and the client
+        dispatcher.close();
         closed = true;
         producers.values().forEach(producer -> {
             try {
