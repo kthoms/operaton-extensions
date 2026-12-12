@@ -1,0 +1,173 @@
+name: Extension request
+description: Request a new Operaton extension (plugin, connector or external task client), written so that an AI coding agent can implement it from this issue alone.
+title: "[Extension request]: "
+labels: ["enhancement", "good first issue"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for proposing an extension. This repository builds extensions to
+        [`docs/conventions/extension-guidelines.md`](https://github.com/kthoms/operaton-extensions/blob/develop/docs/conventions/extension-guidelines.md):
+        every requirement there has an ID (`STRUCT-3`, `TEST-2`, ...), and a pull request is reviewed
+        against all of them. The more precisely this form is filled in, the less the implementer has to guess.
+
+        Before you submit, look in the [extension catalog](https://github.com/kthoms/operaton-extensions#extension-catalog),
+        the [backlog](https://github.com/kthoms/operaton-extensions/blob/develop/docs/backlog.md) and the open issues.
+        **Do not put secrets, tokens or credentials into this issue.**
+
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      description: |
+        plugin: changes or observes the engine itself (a ProcessEnginePlugin: listeners, history or job handlers, engine configuration).
+        connector: a process step talks to an external system (Operaton Connect connector, JavaDelegate or external task worker).
+        client: an external task client for a language other than Java (js, python, go, rust and dotnet exist already).
+      options:
+        - connector
+        - plugin
+        - client
+    validations:
+      required: true
+
+  - type: input
+    id: name
+    attributes:
+      label: Proposed name
+      description: Lower-case kebab-case, starting with a letter (for example `kafka`, `history-cleanup-metrics`). For a client, the language.
+      placeholder: kafka
+    validations:
+      required: true
+
+  - type: input
+    id: purpose
+    attributes:
+      label: Purpose in one sentence
+      description: One sentence starting with a verb; it becomes the manifest `shortDescription` and the README subtitle.
+      placeholder: Publishes process events to Apache Kafka topics.
+    validations:
+      required: true
+
+  - type: input
+    id: target
+    attributes:
+      label: Target system or protocol, with documentation URL
+      description: The system, protocol or engine feature the extension works with, and the URL of its official API documentation.
+      placeholder: Apache Kafka 3.x, https://kafka.apache.org/documentation/
+    validations:
+      required: true
+
+  - type: textarea
+    id: use-cases
+    attributes:
+      label: Use cases and BPMN scenario
+      description: |
+        Who needs this and why. Describe the near-real-world process the example will demonstrate:
+        the steps, the wait states, and what happens on an error. The implementer builds `example/` from this.
+      placeholder: |
+        An order process publishes "order approved" to Kafka after the approval user task;
+        if the broker is unavailable the job fails, retries and creates an incident.
+    validations:
+      required: true
+
+  - type: textarea
+    id: operations
+    attributes:
+      label: Operations / features
+      description: One checklist item per operation or feature. Each item is implemented and tested, or listed in the PR with the reason.
+      placeholder: |
+        - [ ] publish a record to a topic (key, headers, payload from a process variable)
+        - [ ] consume records and correlate them to a message event
+        - [ ] fail with an incident when the broker rejects the record
+    validations:
+      required: true
+
+  - type: textarea
+    id: configuration
+    attributes:
+      label: Configuration and credentials needed
+      description: |
+        Connection settings, credentials, timeouts, limits. Names only: never real values.
+        Properties will live under `operaton.extensions.<kind>.<name>.*`.
+      placeholder: |
+        - bootstrap servers (required)
+        - username and password for SASL (optional, from environment configuration)
+        - TLS trust store
+    validations:
+      required: true
+
+  - type: textarea
+    id: prior-art
+    attributes:
+      label: Source and prior art, with license
+      description: |
+        Existing projects, libraries or extensions this builds on or is inspired by (Camunda 7 community extensions,
+        CIB seven, vendor SDKs), each with its URL and license. See
+        [licensing-and-attribution.md](https://github.com/kthoms/operaton-extensions/blob/develop/docs/conventions/licensing-and-attribution.md):
+        only Apache-2.0, MIT and BSD code may be ported; GPL, AGPL, LGPL, SSPL, commercial code and n8n source never.
+      placeholder: |
+        - camunda-community-hub/example-project, Apache-2.0, https://github.com/...
+        - vendor Java SDK, Apache-2.0 (binary dependency)
+        - none: fresh implementation
+    validations:
+      required: true
+
+  - type: dropdown
+    id: reuse
+    attributes:
+      label: Reuse of existing source code?
+      description: Choose "yes" when code is to be ported or copied (adds attribution, NOTICE entries and `origin.yml`); "no" for a fresh implementation or a library used as a dependency.
+      options:
+        - "no: fresh implementation"
+        - "yes: port or copy of code, license named above"
+    validations:
+      required: true
+
+  - type: textarea
+    id: minors
+    attributes:
+      label: Operaton minors to support
+      description: |
+        Every minor listed here is verified in the build against the engine (Java: an embedded engine; clients: the Operaton container); a minor that is not verified is never claimed.
+        The default is every minor that has a folder in [`compatibility/`](https://github.com/kthoms/operaton-extensions/tree/develop/compatibility).
+        Narrow it only for a reason.
+      value: "all minors that have a folder in compatibility/ (read the folder names when implementing)"
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: The prefilled criteria are the Definition of Done of the guidelines. Add criteria specific to this extension below them; do not remove any.
+      value: |
+        - [ ] The extension meets every blocking requirement of `docs/conventions/extension-guidelines.md` and its Definition of Done (DOD-1 to DOD-13) is satisfied.
+        - [ ] `bash .github/scripts/check-structure.sh <kinds>/<name>` and `python3 tools/generate-catalog.py --check` exit 0.
+        - [ ] Every declared Operaton minor was run with its pinned patch, with tests against the engine (Java: embedded engine; clients: the `operaton/operaton:<version>` container) that asserts exact behaviour.
+        - [ ] External systems are tested with real Testcontainers (or the documented WireMock exception for hosted vendor APIs).
+        - [ ] README with the seven required sections, a runnable `example/` with an end-to-end integration test and the rendered process model PNG.
+        - [ ] Errors fail loudly: no stubs, no swallowed exceptions, no empty defaults; secrets are never logged.
+        - [ ] The PR targets `develop`, changes no version, and states sources, licenses, best-guess decisions and the verified minors.
+        - [ ] Specific to this extension:
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional context
+      description: Optional. Links, constraints, known pitfalls, related issues.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: "This extension is to be implemented by an AI coding agent using Claude Opus 5.5 or a comparable model, following docs/conventions/extension-guidelines.md"
+          required: true
+        - label: "I checked the catalog and backlog for duplicates"
+          required: true
+        - label: "No secrets in this issue"
+          required: true

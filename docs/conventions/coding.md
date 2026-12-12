@@ -12,8 +12,7 @@ This document covers the Java extensions (plugins and connectors). Clients follo
 
 ## License header
 
-Every source file (Java, and other formats that allow comments) starts with the Apache-2.0 short
-header; Spotless adds it.
+Every source file (Java, and other formats that allow comments) starts with the Apache-2.0 header, either the full form below or the short form of the extension template (`Copyright 2026 the Operaton Extensions contributors` and `SPDX-License-Identifier: Apache-2.0`). Spotless does not add or check it (the parent POM has no `licenseHeader` step): the author adds it and the reviewer checks it.
 
 ```java
 /*

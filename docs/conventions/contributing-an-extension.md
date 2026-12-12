@@ -1,5 +1,13 @@
 # Contributing an extension
 
+The authoritative specification is [extension-guidelines.md](extension-guidelines.md): every
+requirement has an ID (`STRUCT-3`, `TEST-2`, ...) and the Definition of Done at its end is the
+checklist for a finished extension. This page is the short path through it. A new extension starts
+as an issue created with the form [`new-extension.yml`](../../.github/ISSUE_TEMPLATE/new-extension.yml)
+(Issues, New issue, "Extension request"). A reviewer checks the PR with
+[`/review-extension`](../../.claude/skills/review-extension/SKILL.md), which reports one result per
+requirement ID.
+
 1. **Check the catalog.** Look in [the catalog](../../README.md#extension-catalog) and the [backlog](../backlog.md), and
    open issues. Extend an existing extension rather than duplicating it. For a new one, open an
    issue first (or comment on the backlog entry) to agree on name and scope.

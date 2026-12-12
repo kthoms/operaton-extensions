@@ -63,12 +63,12 @@ The table is generated from the `compatibility` list in `extension.yml` (`requir
 `operatonVersion` must agree with it), never written from
 memory. Format:
 
-| Operaton | Verified |
+| Operaton | Verified with |
 |---|---|
-| 2.2 | yes |
-| 2.1 | yes |
+| 2.2 | 2.2.x (latest patch) |
+| 2.1 | 2.1.x (latest patch) |
 
-Only minors listed in `compatibility` appear. How they are verified:
+The older two-column form `Operaton | Verified` with `yes` is accepted. Only minors listed in `compatibility` appear. How they are verified:
 [compatibility.md](compatibility.md).
 
 ## Further documents

@@ -247,6 +247,10 @@ Building against another Operaton version:
 New extensions, fixes and ideas are welcome.
 
 - [Contributing](CONTRIBUTING.md) and [contributing an extension](docs/conventions/contributing-an-extension.md)
+- [Extension guidelines](docs/conventions/extension-guidelines.md): the step-by-step specification for
+  building an extension, with an ID per requirement and a Definition of Done
+- [Request an extension](https://github.com/kthoms/operaton-extensions/issues/new?template=new-extension.yml):
+  an issue form whose fields give an implementer (person or AI coding agent) everything needed
 - [Conventions](docs/conventions/README.md), starting with the
   [repository design](docs/conventions/repository-design.md)
 - [Backlog](docs/backlog.md): ideas waiting for an owner
