@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.pulsar.consumer;
 
 import io.github.kthoms.operaton.connector.pulsar.internal.ClientSettings;
+import io.github.kthoms.operaton.connector.pulsar.internal.LongText;
 import io.github.kthoms.operaton.connector.pulsar.internal.Values;
 import io.github.kthoms.operaton.connector.pulsar.producer.OutboundMessage;
 import io.github.kthoms.operaton.connector.pulsar.producer.PulsarDeliveryException;
@@ -26,6 +27,7 @@ import org.apache.pulsar.client.api.PulsarClientException;
 import org.apache.pulsar.client.api.Schema;
 import org.apache.pulsar.client.impl.conf.ConsumerConfigurationData;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -124,6 +126,35 @@ public final class PulsarProcessConsumer implements AutoCloseable {
             RuntimeService runtimeService,
             PulsarMessageSender deadLetterSender,
             Duration shutdownTimeout) {
+        return create(
+                subscription,
+                client,
+                runtimeService,
+                deadLetterSender,
+                shutdownTimeout,
+                LongText.DEFAULT_STRING_VARIABLE_LIMIT,
+                null);
+    }
+
+    /**
+     * Creates the consumer; nothing is started yet. A text mapped to a variable that is longer than
+     * {@code stringVariableLimit} is handed to the engine as a JSON object value (the message is never refused
+     * for its length).
+     *
+     * @param stringVariableLimit the longest text stored as a string variable, 1 to 4000 (default 2000: the width
+     *     of the engine's text column on Oracle; 4000 on the other databases)
+     * @param configuration the engine's configuration, used to check that the engine has a JSON serializer (Spin
+     *     JSON); with {@code null} a text over the limit is poison with an explanation
+     * @throws IllegalArgumentException for an invalid configuration or a limit outside 1 to 4000
+     */
+    public static PulsarProcessConsumer create(
+            InboundSubscription subscription,
+            PulsarClient client,
+            RuntimeService runtimeService,
+            PulsarMessageSender deadLetterSender,
+            Duration shutdownTimeout,
+            int stringVariableLimit,
+            ProcessEngineConfigurationImpl configuration) {
         Objects.requireNonNull(subscription, "subscription");
         Objects.requireNonNull(client, "client");
         Objects.requireNonNull(runtimeService, "runtimeService");
@@ -140,7 +171,7 @@ public final class PulsarProcessConsumer implements AutoCloseable {
         return new PulsarProcessConsumer(
                 subscription,
                 client,
-                new MessageHandler(subscription, runtimeService),
+                new MessageHandler(subscription, runtimeService, stringVariableLimit, configuration),
                 deadLetterSender,
                 shutdownTimeout);
     }

@@ -83,6 +83,29 @@ class PulsarConnectorAutoConfigurationTest {
     }
 
     @Test
+    void mapsTheStringVariableLimitWithDefault2000() {
+        runner.withPropertyValues(url())
+                .run(context -> assertThat(
+                                context.getBean(PulsarConnectorPlugin.class).getStringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(url(), "operaton.extensions.connector.pulsar.string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(PulsarConnectorPlugin.class).getStringVariableLimit())
+                        .isEqualTo(4000));
+    }
+
+    @Test
+    void aStringVariableLimitOutsideOneTo4000StopsTheStart() {
+        for (String value : new String[] {"0", "-1", "4001"}) {
+            runner.withPropertyValues(url(), "operaton.extensions.connector.pulsar.string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
+
+    @Test
     void subscriptionsAreBoundValidatedAndStarted() {
         runner.withPropertyValues(
                         url(),
