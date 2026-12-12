@@ -59,13 +59,21 @@ class StringVariableLimitEngineTest {
 
     private static WebhookConnectorPlugin plugin(Integer limit) {
         WebhookConnectorPlugin plugin = new WebhookConnectorPlugin();
-        plugin.setRoutes(List.of(WebhookRoute.builder("limit")
-                .processDefinitionKey("limit-starter")
-                .allowUnauthenticated(true)
-                .bodyFormat(BodyFormat.RAW)
-                .variable("payload", "body")
-                .variable("event", "header:X-Event")
-                .build()));
+        plugin.setRoutes(List.of(
+                WebhookRoute.builder("keyed")
+                        .processDefinitionKey("limit-starter")
+                        .allowUnauthenticated(true)
+                        .bodyFormat(BodyFormat.RAW)
+                        .variable("payload", "body")
+                        .idempotencyKey("header:X-Delivery")
+                        .build(),
+                WebhookRoute.builder("limit")
+                        .processDefinitionKey("limit-starter")
+                        .allowUnauthenticated(true)
+                        .bodyFormat(BodyFormat.RAW)
+                        .variable("payload", "body")
+                        .variable("event", "header:X-Event")
+                        .build()));
         if (limit != null) {
             plugin.setStringVariableLimit(limit);
         }
@@ -184,5 +192,26 @@ class StringVariableLimitEngineTest {
         TypedValue stored = noSpin.getRuntimeService().getVariableTyped(response.processInstanceId(), "payload");
         assertThat(stored).isInstanceOf(StringValue.class);
         noSpin.getRuntimeService().deleteProcessInstance(response.processInstanceId(), "test done");
+    }
+
+    @Test
+    void aRefusedValueClaimsNothingSoTheRetryWithTheSameKeyIsProcessed() {
+        WebhookHandler handler = noSpinPlugin.getHandler();
+        WebhookResponse refused = handler.handle(WebhookRequest.builder("keyed")
+                .header("Content-Type", "text/plain")
+                .header("X-Delivery", "d-1")
+                .body("b".repeat(2001))
+                .build());
+        assertThat(refused.status()).isEqualTo(500);
+
+        WebhookResponse retry = handler.handle(WebhookRequest.builder("keyed")
+                .header("Content-Type", "text/plain")
+                .header("X-Delivery", "d-1")
+                .body("short")
+                .build());
+
+        assertThat(retry.status()).isEqualTo(202);
+        assertThat(retry.code()).isNotEqualTo("duplicate");
+        noSpin.getRuntimeService().deleteProcessInstance(retry.processInstanceId(), "test done");
     }
 }
