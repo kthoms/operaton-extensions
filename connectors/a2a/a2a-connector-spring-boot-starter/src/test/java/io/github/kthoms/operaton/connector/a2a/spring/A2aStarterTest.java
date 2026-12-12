@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.a2a.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -13,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import io.github.kthoms.operaton.connector.a2a.A2aConnection;
 import io.github.kthoms.operaton.connector.a2a.A2aPlugin;
+import io.github.kthoms.operaton.connector.a2a.server.A2aServer;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.ProcessEngine;
@@ -72,6 +74,41 @@ class A2aStarterTest {
     private static final String SEND =
             "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"SendMessage\",\"params\":{\"message\":"
                     + "{\"messageId\":\"m-1\",\"role\":\"ROLE_USER\",\"parts\":[{\"text\":\"ping\"}]}}}";
+
+    @Test
+    void bindsThePluginStringVariableLimitWithDefault2000() {
+        runner.run(context -> assertThat(context.getBean(A2aPlugin.class).getStringVariableLimit())
+                .isEqualTo(2000));
+        runner.withPropertyValues(PREFIX + "string-variable-limit=4000")
+                .run(context -> assertThat(context.getBean(A2aPlugin.class).getStringVariableLimit())
+                        .isEqualTo(4000));
+        for (String value : new String[] {"0", "-1", "4001"}) {
+            runner.withPropertyValues(PREFIX + "string-variable-limit=" + value).run(context -> {
+                A2aPlugin plugin = context.getBean(A2aPlugin.class);
+                // the plugin validates when the engine starts it (preInit)
+                assertThatThrownBy(() -> plugin.preInit(new StandaloneInMemProcessEngineConfiguration()))
+                        .hasMessageContaining("string-variable-limit must be between 1 and 4000, was " + value);
+            });
+        }
+    }
+
+    @Test
+    void bindsTheServerStringVariableLimitWithDefault2000AndRefusesOutOfRangeValues() {
+        serverConfigured()
+                .run(context -> assertThat(context.getBean(A2aServer.class)).isNotNull());
+        serverConfigured()
+                .withPropertyValues(PREFIX + "server.string-variable-limit=4000")
+                .run(context -> assertThat(context).hasNotFailed());
+        for (String value : new String[] {"0", "-1", "4001"}) {
+            serverConfigured()
+                    .withPropertyValues(PREFIX + "server.string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining(
+                                    "server.string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
 
     @Test
     void theAgentCardIsPublicAndNamesTheDerivedEndpoint() {
