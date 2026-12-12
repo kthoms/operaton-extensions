@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.a2a;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.kthoms.operaton.connector.a2a.internal.Json;
+import io.github.kthoms.operaton.connector.a2a.internal.LongText;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
@@ -67,6 +68,7 @@ public final class A2aService {
     private final Duration defaultPollInterval;
     private final Duration cardCacheTtl;
     private final int maxResultChars;
+    private final int stringVariableLimit;
     private final Clock clock;
     private final Map<String, HttpClient> clients = new ConcurrentHashMap<>();
     private final Map<String, CachedEndpoint> cards = new ConcurrentHashMap<>();
@@ -90,6 +92,34 @@ public final class A2aService {
             Duration cardCacheTtl,
             int maxResultChars,
             Clock clock) {
+        this(
+                connections,
+                allowedUrls,
+                defaultWaitTimeout,
+                defaultPollInterval,
+                cardCacheTtl,
+                maxResultChars,
+                clock,
+                LongText.DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param stringVariableLimit the longest text the delegate and the error variables store as a string variable,
+     *     1 to 4000: 2000 is the width of the engine's text column on Oracle, 4000 on the other databases; longer
+     *     text is stored as a JSON object value (needs Spin JSON in the engine)
+     * @see #A2aService(Map, List, Duration, Duration, Duration, int, Clock)
+     * @throws A2aException if a connection or a value is invalid, including a limit outside 1 to 4000
+     */
+    public A2aService(
+            Map<String, A2aConnection> connections,
+            List<String> allowedUrls,
+            Duration defaultWaitTimeout,
+            Duration defaultPollInterval,
+            Duration cardCacheTtl,
+            int maxResultChars,
+            Clock clock,
+            int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         requirePositive(defaultWaitTimeout, "default-wait-timeout");
         requirePositive(defaultPollInterval, "default-poll-interval");
         if (cardCacheTtl == null || cardCacheTtl.isNegative()) {
@@ -132,6 +162,11 @@ public final class A2aService {
 
     public Duration defaultPollInterval() {
         return defaultPollInterval;
+    }
+
+    /** The longest text the delegate and the error variables store as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     public int maxResultChars() {

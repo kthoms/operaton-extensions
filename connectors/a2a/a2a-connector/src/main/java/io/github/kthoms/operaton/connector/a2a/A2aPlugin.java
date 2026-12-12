@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.a2a;
 
+import io.github.kthoms.operaton.connector.a2a.internal.LongText;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -39,12 +40,16 @@ public class A2aPlugin extends AbstractProcessEnginePlugin {
     /** Default of {@link #setMaxResultChars}. */
     public static final int DEFAULT_MAX_RESULT_CHARS = 1_000_000;
 
+    /** Default of {@link #setStringVariableLimit}: 2000 characters, the width of the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private Map<String, A2aConnection> connections = new LinkedHashMap<>();
     private List<String> allowedUrls = new ArrayList<>();
     private Duration defaultWaitTimeout = DEFAULT_WAIT_TIMEOUT;
     private Duration defaultPollInterval = DEFAULT_POLL_INTERVAL;
     private Duration cardCacheTtl = DEFAULT_CARD_CACHE_TTL;
     private int maxResultChars = DEFAULT_MAX_RESULT_CHARS;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
 
     private volatile A2aService service;
 
@@ -57,7 +62,8 @@ public class A2aPlugin extends AbstractProcessEnginePlugin {
                 defaultPollInterval,
                 cardCacheTtl,
                 maxResultChars,
-                Clock.systemUTC());
+                Clock.systemUTC(),
+                stringVariableLimit);
     }
 
     /**
@@ -174,5 +180,19 @@ public class A2aPlugin extends AbstractProcessEnginePlugin {
     /** Largest text one output (text, artifacts, task) may have; a longer one fails the call. Default 1,000,000. */
     public void setMaxResultChars(int maxResultChars) {
         this.maxResultChars = maxResultChars;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    /**
+     * The longest text the delegate and the error variables store as a string variable, 1 to 4000; longer text is
+     * stored as a JSON object value (needs Spin JSON). Default 2000, the width of the engine's text column
+     * ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000. A value outside 1 to 4000 stops the
+     * engine at startup.
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 }

@@ -11,6 +11,7 @@ import io.github.kthoms.operaton.connector.a2a.A2aException;
 import io.github.kthoms.operaton.connector.a2a.A2aService;
 import io.github.kthoms.operaton.connector.a2a.A2aTaskState;
 import io.github.kthoms.operaton.connector.a2a.internal.Json;
+import io.github.kthoms.operaton.connector.a2a.internal.LongText;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
@@ -116,6 +117,7 @@ public final class A2aServer {
     private final RuntimeService runtime;
     private final HistoryService history;
     private final A2aServerConfig config;
+    private final ProcessEngineConfigurationImpl engineConfiguration;
     private final Clock clock;
     /** One accepted token: its SHA-256 digest and the client it identifies. */
     private record Credential(byte[] digest, String client) {}
@@ -155,6 +157,7 @@ public final class A2aServer {
             throw new A2aException("The A2A server reads the results of finished process instances from the "
                     + "history; the engine's history level is '" + level + "', it must be audit or full");
         }
+        this.engineConfiguration = impl;
         this.runtime = engine.getRuntimeService();
         this.history = engine.getHistoryService();
         this.config = snapshot;
@@ -424,6 +427,7 @@ public final class A2aServer {
                 VAR_CONTEXT_ID,
                 contextId == null || contextId.isBlank() ? UUID.randomUUID().toString() : contextId);
         variables.put(VAR_SKILL_ID, skillId);
+        storable(variables);
         String id = runtime.startProcessInstanceByKey(key, messageId, variables).getProcessInstanceId();
         LOG.debug("A2A SendMessage started process instance {} of skill {}", id, skillId);
         return id;
@@ -480,7 +484,9 @@ public final class A2aServer {
             // event of the same name when the task stopped waiting meanwhile (even with a process instance id), and
             // the follow-up would start a new process.
             executionsOnly(builder);
-            builder.setVariables(messageVariables(message, messageId)).correlate();
+            Map<String, Object> variables = messageVariables(message, messageId);
+            storable(variables);
+            builder.setVariables(variables).correlate();
         } catch (org.operaton.bpm.engine.MismatchingMessageCorrelationException e) {
             throw new RpcError(
                     UNSUPPORTED_OPERATION,
@@ -490,6 +496,19 @@ public final class A2aServer {
                     null);
         }
         return taskId;
+    }
+
+    /**
+     * Replaces every text longer than the {@code string-variable-limit} by a JSON object value, which the engine
+     * stores in a byte array row and which reads back as the same {@code String}: a message is never refused for its
+     * length, and never reaches the database as a string variable it cannot hold. Runs before anything is started or
+     * correlated.
+     *
+     * @throws A2aException when such a value is needed and the engine has no JSON serializer
+     */
+    private void storable(Map<String, Object> variables) {
+        int limit = config.getStringVariableLimit();
+        variables.replaceAll((name, value) -> LongText.value(value, limit, engineConfiguration));
     }
 
     private static Map<String, Object> messageVariables(JsonNode message, String messageId) {

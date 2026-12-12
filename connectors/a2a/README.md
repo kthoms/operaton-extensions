@@ -94,6 +94,16 @@ for a direct message), `text` (the artifacts' text, else the status message's), 
 `artifacts` (JSON array as a string), `task` (the whole task as a JSON string). Absent values are null. An output
 longer than `max-result-chars` fails the call.
 
+#### Long texts and the string variable limit
+
+The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 characters on Oracle (`NVARCHAR2(2000)`), 4000 on the other databases (`activiti.<db>.create.engine.sql` in `operaton-engine`). A longer string fails the task when the transaction ends, and a job retry calls the agent again. An agent's answer (`text`, `artifacts`, `task`) is easily longer, and `max-result-chars` (default 1,000,000) only bounds it far above that.
+
+- **The delegate** stores every text longer than `string-variable-limit` (default 2000, 1 to 4000, anything else stops the engine) as an object value in the JSON data format, which reads back as the same `String`. That needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`); without it the call fails with an explanation instead of the database error. `send` and `cancelTask` change the agent's task, so with `max-result-chars` above the limit they are refused **before** the call when the engine has no JSON serializer (a failure to store the answer afterwards would make every retry repeat the call); the message names what to do: add Spin, raise `string-variable-limit` to at least `max-result-chars` (at most 4000), or lower `max-result-chars` to at most the limit. `getTask` is a read and is never refused. On a database other than Oracle you may raise the limit up to 4000.
+- **The error variables** (`a2aStatusMessage` and the ids, see below) use the same conversion. When one cannot be stored (no JSON serializer), the agent's outcome is still raised, as an incident that names the BPMN error it could not raise and why, instead of being hidden.
+- **The connector** cannot do this conversion: an output mapping such as `${text}` unwraps the value to a plain `String`, and there is no `resultVariable` parameter. Map long results through Spin instead, `<operaton:outputParameter name="papers">${S(artifacts)}</operaton:outputParameter>` (a JSON variable without a length limit; `S(task)` likewise, `artifacts` and `task` are JSON), use the delegate for a long free-text `text`, or ask the agent for less (`acceptedOutputModes`, `historyLength`).
+- **The inbound server** stores the process variables it creates from a message (`a2aText`, `a2aData`, `a2aMessage`, `a2aContextId`, ...) the same way, with its own `server.string-variable-limit` (default 2000): a message is never refused for its length. Without Spin JSON a message that needs it is answered with `InternalError` (-32603), logged at ERROR with the reason, and starts or correlates nothing. `a2aMessage` holds the whole message as JSON, so it is longer than the text it carries.
+- **Your own input parameters** are variables as well: a string of more than 4000 characters in an `<operaton:inputParameter>` fails the same way. Pass it typed, for example `${execution.getVariableTyped('longText')}`.
+
 #### Outcomes: BPMN error or incident
 
 | Situation | Result |
@@ -203,6 +213,7 @@ All under `operaton.extensions.connector.a2a.` (Spring Boot). The plugin has the
 | `default-poll-interval` | `PT1S` | Default `pollInterval`. |
 | `card-cache-ttl` | `PT5M` | How long an Agent Card is reused (`PT0S`: never). |
 | `max-result-chars` | `1000000` | Largest text of one output. |
+| `string-variable-limit` | `2000` | Longest text the delegate and the error variables store as a string variable; longer text becomes a JSON object value (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases, where you may raise it; anything else stops the start. See [Long texts](#long-texts-and-the-string-variable-limit). |
 | `allowed-urls` | empty | URL prefixes (origin, optionally a path: `https://agents.example.com`, `https://hub.example.com/agents`) that the `url` input may call. Empty: every `url` call is refused. Does not apply to named connections, which the operator configured. |
 | `connections.<name>.url` | | Agent base URL (required, no user info). |
 | `connections.<name>.bearer-token` / `api-key` | | Credentials (at most one). Never logged. |
@@ -213,6 +224,7 @@ All under `operaton.extensions.connector.a2a.` (Spring Boot). The plugin has the
 | `connections.<name>.trust-agent-card-endpoint` | `false` | Allow an Agent Card to name an endpoint on another origin than the connection URL. The endpoint must also be covered by `allowed-urls`. |
 | `server.enabled` | `false` | Expose the agent. |
 | `server.path` | `/a2a` | JSON-RPC path. |
+| `server.string-variable-limit` | `2000` | Longest message text stored as a string variable of the started process; a longer text is stored as a JSON object value that reads back as the same text, and the message is never refused for it (needs Spin JSON). 1 to 4000; anything else stops the start. |
 | `server.name`, `server.description`, `server.version` (`1.0.0`) | | Agent Card fields (name and description required). |
 | `server.public-url` | derived from the request | JSON-RPC URL announced in the card (an absolute http(s) URL, validated at startup); set it behind a proxy. Without it the card is served with `Cache-Control: private, max-age=60` and `Vary: Host`, so a shared cache cannot hand a Host-derived card to other callers; with it `max-age=60`. |
 | `server.provider-organization`, `server.provider-url`, `server.documentation-url` | | Optional card fields. |
@@ -261,7 +273,8 @@ Design notes and guesses:
 - **Protocol implementation, no SDK.** The official A2A Java SDK (`a2aproject/a2a-java`, Apache-2.0) is built
   around protobuf, gRPC and Quarkus and brings no Spring Boot integration. The connector implements the needed
   JSON-RPC types with Jackson 2 (jackson-bom imported, as in the AI LLM connector) and the JDK `HttpClient`, written
-  from the v1.0.1 specification and `a2a.proto`. Nothing is ported; no NOTICE entry.
+  from the v1.0.1 specification and `a2a.proto`. The only ported file is `internal/LongText.java` (the conversion of
+  long texts, copied from the AI LLM connector of this repository, which ported it from CIB seven, Apache-2.0, see `NOTICE`).
 - **v1.0 only.** Enum values (`TASK_STATE_*`, `ROLE_*`), the unified `Part`, `supportedInterfaces` and PascalCase
   method names (`SendMessage`, `GetTask`, `CancelTask`) are v1.0; v0.3 peers are rejected with a clear message.
 - **The A2A task is the process instance.** The server keeps no tables of its own and needs history `audit`/`full`.

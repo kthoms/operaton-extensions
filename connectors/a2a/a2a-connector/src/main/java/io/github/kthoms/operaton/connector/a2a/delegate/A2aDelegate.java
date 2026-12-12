@@ -7,6 +7,8 @@ package io.github.kthoms.operaton.connector.a2a.delegate;
 import io.github.kthoms.operaton.connector.a2a.A2aException;
 import io.github.kthoms.operaton.connector.a2a.A2aOperation;
 import io.github.kthoms.operaton.connector.a2a.A2aPlugin;
+import io.github.kthoms.operaton.connector.a2a.A2aService;
+import io.github.kthoms.operaton.connector.a2a.internal.LongText;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
@@ -20,6 +22,12 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
  * The text result goes to {@code resultVariable} (required); the other outputs to
  * {@code <resultVariable>State}, {@code <resultVariable>TaskId}, {@code <resultVariable>ContextId},
  * {@code <resultVariable>StatusMessage}, {@code <resultVariable>Artifacts} and {@code <resultVariable>Task}.
+ *
+ * <p>A text longer than the plugin's {@code string-variable-limit} (default 2000: a string variable holds at most 2000
+ * characters on Oracle and 4000 on the other databases) is stored as a JSON object value that reads back as the same
+ * {@code String}; that needs Spin JSON in the engine. {@code send} and {@code cancelTask} are refused before the call
+ * when {@code max-result-chars} is above the limit and the engine has no JSON serializer, because a failure to store
+ * the answer after the agent changed its task would make every job retry repeat the call.
  *
  * <p>Use it with {@code operaton:class}: the engine then creates an instance per call. Do not register
  * it as a shared Spring bean, injected fields are per instance.
@@ -86,14 +94,32 @@ public class A2aDelegate implements JavaDelegate {
         ProcessEngineConfigurationImpl configuration =
                 (ProcessEngineConfigurationImpl) execution.getProcessEngine().getProcessEngineConfiguration();
         A2aOperation operation = A2aOperation.from(inputs.get(A2aOperation.OPERATION));
-        Map<String, Object> outputs = operation.execute(inputs, A2aPlugin.serviceOf(configuration), execution);
+        A2aService service = A2aPlugin.serviceOf(configuration);
+        int limit = service.stringVariableLimit();
+        if (operation != A2aOperation.GET_TASK && service.maxResultChars() > limit) {
+            // send and cancelTask change the agent's task: a failure to store the answer afterwards would make the
+            // job retry repeat the call. The answer may hold up to max-result-chars characters.
+            LongText.requireStorable(
+                    configuration,
+                    operation.id(),
+                    "the answer may hold a text of up to " + service.maxResultChars()
+                            + " characters (max-result-chars) and the string-variable-limit is only " + limit
+                            + " (or lower max-result-chars to at most " + limit + ")",
+                    service.maxResultChars());
+        }
+        Map<String, Object> outputs = operation.execute(inputs, service, execution);
         String prefix = name.trim();
-        execution.setVariable(prefix, outputs.get(A2aOperation.TEXT));
+        execution.setVariable(prefix, LongText.value(outputs.get(A2aOperation.TEXT), limit, configuration));
         execution.setVariable(prefix + "State", outputs.get(A2aOperation.STATE));
-        execution.setVariable(prefix + "TaskId", outputs.get(A2aOperation.TASK_ID));
-        execution.setVariable(prefix + "ContextId", outputs.get(A2aOperation.CONTEXT_ID));
-        execution.setVariable(prefix + "StatusMessage", outputs.get(A2aOperation.STATUS_MESSAGE));
-        execution.setVariable(prefix + "Artifacts", outputs.get(A2aOperation.ARTIFACTS));
-        execution.setVariable(prefix + "Task", outputs.get(A2aOperation.TASK));
+        execution.setVariable(
+                prefix + "TaskId", LongText.value(outputs.get(A2aOperation.TASK_ID), limit, configuration));
+        execution.setVariable(
+                prefix + "ContextId", LongText.value(outputs.get(A2aOperation.CONTEXT_ID), limit, configuration));
+        execution.setVariable(
+                prefix + "StatusMessage",
+                LongText.value(outputs.get(A2aOperation.STATUS_MESSAGE), limit, configuration));
+        execution.setVariable(
+                prefix + "Artifacts", LongText.value(outputs.get(A2aOperation.ARTIFACTS), limit, configuration));
+        execution.setVariable(prefix + "Task", LongText.value(outputs.get(A2aOperation.TASK), limit, configuration));
     }
 }

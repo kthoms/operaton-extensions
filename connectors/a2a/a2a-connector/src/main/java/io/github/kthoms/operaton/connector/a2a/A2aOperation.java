@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.github.kthoms.operaton.connector.a2a.internal.Json;
+import io.github.kthoms.operaton.connector.a2a.internal.LongText;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
@@ -20,8 +21,11 @@ import java.util.Map;
 import java.util.UUID;
 import org.operaton.bpm.engine.delegate.BpmnError;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.persistence.entity.JobEntity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The operations of the A2A connector, shared by the connector ({@code a2a}) and the delegates. Inputs
@@ -71,6 +75,7 @@ public enum A2aOperation {
     public static final String DEFAULT_ERROR_VARIABLE_PREFIX = "a2a";
 
     private static final String ROLE_USER = "ROLE_USER";
+    private static final Logger LOG = LoggerFactory.getLogger(A2aOperation.class);
 
     private final String id;
 
@@ -203,7 +208,13 @@ public enum A2aOperation {
         Map<String, Object> outputs = taskOutputs(task, service);
         A2aTaskState state = state(task);
         if (state != A2aTaskState.COMPLETED && mode != FailureMode.RESULT) {
-            throw outcome(state, outputs, mode, execution, string(inputs, ERROR_VARIABLE_PREFIX));
+            throw outcome(
+                    state,
+                    outputs,
+                    mode,
+                    execution,
+                    string(inputs, ERROR_VARIABLE_PREFIX),
+                    service.stringVariableLimit());
         }
         return outputs;
     }
@@ -213,7 +224,8 @@ public enum A2aOperation {
             Map<String, Object> outputs,
             FailureMode mode,
             DelegateExecution execution,
-            String prefixInput) {
+            String prefixInput,
+            int stringVariableLimit) {
         String statusMessage = (String) outputs.get(STATUS_MESSAGE);
         A2aTaskOutcomeException outcome = new A2aTaskOutcomeException(
                 state,
@@ -226,10 +238,30 @@ public enum A2aOperation {
         }
         if (execution != null) {
             String prefix = prefixInput == null ? DEFAULT_ERROR_VARIABLE_PREFIX : prefixInput;
-            execution.setVariable(prefix + "State", state.name());
-            execution.setVariable(prefix + "TaskId", outcome.taskId());
-            execution.setVariable(prefix + "ContextId", outcome.contextId());
-            execution.setVariable(prefix + "StatusMessage", statusMessage);
+            ProcessEngineConfigurationImpl configuration = (ProcessEngineConfigurationImpl)
+                    execution.getProcessEngine().getProcessEngineConfiguration();
+            try {
+                // a text longer than the string-variable-limit becomes a JSON object value, never a database error
+                execution.setVariable(prefix + "State", state.name());
+                execution.setVariable(
+                        prefix + "TaskId", LongText.textValue(outcome.taskId(), stringVariableLimit, configuration));
+                execution.setVariable(
+                        prefix + "ContextId",
+                        LongText.textValue(outcome.contextId(), stringVariableLimit, configuration));
+                execution.setVariable(
+                        prefix + "StatusMessage",
+                        LongText.textValue(statusMessage, stringVariableLimit, configuration));
+            } catch (A2aException e) {
+                // the agent already ended the task in this state: the storage problem must not hide it
+                LOG.error(
+                        "The error variables of the A2A task {} could not be stored: {}",
+                        outcome.taskId(),
+                        e.getMessage());
+                return new A2aException(
+                        outcome.getMessage() + " (not raised as the BPMN error " + outcome.errorCode()
+                                + " because its variables cannot be stored: " + e.getMessage() + ")",
+                        outcome);
+            }
         }
         return new BpmnError(outcome.errorCode(), outcome.getMessage());
     }
