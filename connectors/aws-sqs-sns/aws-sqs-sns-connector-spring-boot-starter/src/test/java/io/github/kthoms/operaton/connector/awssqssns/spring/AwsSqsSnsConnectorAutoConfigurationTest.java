@@ -124,4 +124,35 @@ class AwsSqsSnsConnectorAutoConfigurationTest {
                         .hasRootCauseMessage(
                                 "SQS subscription 'orders': action START_PROCESS requires processDefinitionKey"));
     }
+
+    @Test
+    void afterCommitSettingsAreBoundAndEachOutOfRangeValueStopsTheApplication() {
+        // one sender thread by default: the sends keep the commit order of 0.1.x
+        assertThat(new AwsSqsSnsConnectorProperties()
+                        .getDelivery()
+                        .getAfterCommit()
+                        .getThreads())
+                .isEqualTo(1);
+        String[] connection = {
+            P + "connections.main.endpoint=http://localhost:4566",
+            P + "connections.main.region=eu-west-1",
+            P + "connections.main.access-key=test",
+            P + "connections.main.secret-key=test"
+        };
+        String after = P + "delivery.after-commit.";
+        runner.withPropertyValues(connection)
+                .withPropertyValues(after + "threads=2", after + "queue-capacity=50", after + "shutdown-timeout=3s")
+                .run(context -> assertThat(context).hasNotFailed());
+        // each of the three settings reaches the dispatcher that validates it
+        String[][] outOfRange = {
+            {"threads=0", "after-commit threads must be between 1 and 256"},
+            {"queue-capacity=0", "after-commit queue capacity must be between 1 and"},
+            {"shutdown-timeout=0s", "after-commit shutdown timeout must be positive"}
+        };
+        for (String[] bad : outOfRange) {
+            runner.withPropertyValues(connection)
+                    .withPropertyValues(after + bad[0])
+                    .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining(bad[1]));
+        }
+    }
 }

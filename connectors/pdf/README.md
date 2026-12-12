@@ -91,7 +91,20 @@ One connector id `pdf` with an `operation` parameter. The delegate `${pdf}` take
 <operaton:outputParameter name="pages">${pages}</operaton:outputParameter>
 ```
 
+This mapping stores `${text}` as a plain string variable, so it suits texts shorter than the limit of your database (2000 characters on Oracle, 4000 elsewhere); for longer texts see the next paragraphs.
+
 `document` takes a file variable (`${invoice}` resolves to its content), a byte array, or a stream. Lines are separated by `\n`. `startPage` and `endPage` select a range (1-based, validated against the page count), `sortByPosition=true` orders text by its position on the page instead of the content order, `password` opens an encrypted document.
+
+**Long text and the string variable limit.** The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 characters on Oracle (`NVARCHAR2(2000)`), 4000 on the other databases (`activiti.<db>.create.engine.sql` in `operaton-engine`). A longer string fails the transaction when it is flushed, and a job retry would extract again. The delegate therefore stores `pdfText` (and every other string output) as an object value in the JSON data format when it is longer than `string-variable-limit` (default 2000, 1 to 4000, anything else stops the start); it reads back as the same `String`. That needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`); without it the call fails with an explanation instead of the database error. On a database other than Oracle you may raise the limit up to 4000.
+
+An output mapping unwraps values, so a plain `${pdfText}` (delegate) or `${text}` (connector) becomes a string variable again and fails over the limit of your database. `${S(text)}` does not help: extracted text is not JSON. Map the typed value instead, which keeps the conversion:
+
+```xml
+<!-- delegate: the typed local variable keeps the JSON object value -->
+<operaton:outputParameter name="archiveText">${execution.getVariableLocalTyped('pdfText')}</operaton:outputParameter>
+```
+
+The connector cannot offer this: its response parameters are read by the mapping as plain values, so with the connector a text over your database's limit (2000 on Oracle, 4000 otherwise) fails the task when the transaction ends. Use the delegate for documents that can have that much text, or select fewer pages with `startPage` and `endPage`.
 
 ### Merge
 
@@ -141,7 +154,7 @@ Fonts: the built-in Helvetica and Courier cover the WinAnsi characters (Latin-1 
 
 ## Configuration
 
-Spring Boot properties under `operaton.extensions.connector.pdf`; the plugin has a setter of the same meaning for each (`setTemplates`, `setPageSize`, `setMarginMillimetres`, `setPageNumbers`, `setMaxDocumentBytes`, `setMaxPages`, `setMaxMergeDocuments`, `setMaxMergeBytes`, `setMaxTextLength`, `setMaxHtmlLength`, `setFontRegular`, ...). The plugin validates its configuration when the engine starts (a non-finite or out-of-range margin, a limit below its minimum, a missing template or font stop the start) and is frozen from then on: a setter called after that throws an `IllegalStateException`.
+Spring Boot properties under `operaton.extensions.connector.pdf`; the plugin has a setter of the same meaning for each (`setTemplates`, `setPageSize`, `setMarginMillimetres`, `setPageNumbers`, `setMaxDocumentBytes`, `setMaxPages`, `setMaxMergeDocuments`, `setMaxMergeBytes`, `setMaxTextLength`, `setMaxHtmlLength`, `setStringVariableLimit`, `setFontRegular`, ...). The plugin validates its configuration when the engine starts (a non-finite or out-of-range margin, a limit below its minimum, a missing template or font stop the start) and is frozen from then on: a setter called after that throws an `IllegalStateException`.
 
 | Property | Type | Default | Meaning |
 |---|---|---|---|
@@ -155,6 +168,7 @@ Spring Boot properties under `operaton.extensions.connector.pdf`; the plugin has
 | `max-merge-documents` | integer | `50` | Largest number of documents of one merge (at least 2). |
 | `max-merge-size` | data size | `100MB` | Largest total size of the documents of one merge. |
 | `max-text-length` | integer | `10000000` | Largest number of characters one text extraction may return; more fails, the text is never truncated. |
+| `string-variable-limit` | integer | `2000` | Longest text the delegate stores as a string variable; longer text becomes a JSON object value (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases, where you may raise it; anything else stops the start. See [Extract text](#extract-text). |
 | `max-html-length` | integer | `5000000` | Largest number of characters of an inline template and of the HTML a template renders. |
 | `fonts.regular` | file path | none | TrueType/OpenType file for all text; without it the built-in fonts are used. |
 | `fonts.bold`, `fonts.italic`, `fonts.bold-italic`, `fonts.mono` | file path | `fonts.regular` | Files for `b`, `i`, `b` and `i` together, `code`. Need `fonts.regular`. |
@@ -187,7 +201,7 @@ On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The 
 
 Design decisions and best guesses:
 
-- Fresh implementation; no code was ported.
+- Fresh implementation; the only ported code is `internal/LongText.java` (CIB seven, Apache-2.0, via the AI LLM connector of this repository, see `NOTICE`): text over the `string-variable-limit` becomes a JSON object value. The delegate's outputs pass through it.
 - **Libraries and licenses.** Apache PDFBox 3.0.8 (Apache-2.0) writes, reads and merges PDFs; JMustache 1.17 (BSD-2-Clause per its POM) renders templates; jsoup 1.24.1 (MIT) parses the rendered HTML. The test scope alone adds DejaVu Sans from the `org.webjars.npm:dejavu-sans` WebJar to test font embedding; it is not part of the artifact and is not distributed. What was verified: the WebJar's POM (`dejavu-sans-1.0.0.pom`) declares the license `MIT`; the font files' own license text (the DejaVu/Bitstream Vera license) was not inspected, which is acceptable only because nothing from the WebJar is shipped. Rejected because of their license: OpenHTMLtoPDF and Flying Saucer (LGPL), OpenPDF (LGPL/MPL) and iText 5 (AGPL); the repository forbids LGPL/AGPL dependencies. Apache FOP (Apache-2.0) was considered; its input is XSL-FO, which is not a template format users know, and it brings a large dependency tree.
 - **Own HTML subset instead of an HTML/CSS renderer.** The permissively licensed route to HTML to PDF is a layout engine of our own on PDFBox. It covers the structure business documents need (headings, paragraphs, lists, tables, emphasis, alignment) and is strict about everything else, so a document never silently differs from its template. Images, CSS, multi-column layout, repeating table headers and page-break control are not supported.
 - **Mustache, logic-less.** A template may come from a process variable, so it must not be able to run code: JMustache is used with a collector that resolves names in maps only (no reflection) and data restricted to maps, lists and scalars. FreeMarker and Thymeleaf evaluate expressions against Java objects and need a sandbox; Mustache has nothing to sandbox. Missing and `null` values fail the rendering (a document with a hole in it is worse than a failed task).

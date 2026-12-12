@@ -19,8 +19,8 @@ import java.util.regex.Pattern;
  *
  * <ul>
  *   <li>only {@code processDefinitionKey}: a process instance is started with the business key;
- *   <li>only {@code messageName}: the message is correlated with the business key, to a waiting
- *       process instance or to a message start event; it fails if neither exists;
+ *   <li>only {@code messageName}: the message is correlated with the business key to a waiting
+ *       process instance only, never to a message start event; it fails if no instance waits;
  *   <li>both: a file whose business key belongs to a running instance of that process continues it
  *       with the message, any other file starts a new instance.
  * </ul>

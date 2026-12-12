@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.awssqssns;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import java.time.Duration;
 import java.util.List;
@@ -151,9 +152,10 @@ class SqsSendTest {
                         "sqs-send",
                         Variables.putValue("queue", url)
                                 .putValue("payload", "later")
-                                .putValue("delaySeconds", 3));
+                                .putValue("delaySeconds", 6));
 
-        assertThat(LocalStackSupport.depth(url)).isEqualTo(1);
+        // the send runs on the sender threads, after the command returned: wait for it to reach the queue (delayed)
+        await().atMost(Duration.ofSeconds(3)).until(() -> LocalStackSupport.depth(url) == 1);
         assertThat(LocalStackSupport.peek(url, Duration.ofMillis(500))).isEmpty();
         assertThat(LocalStackSupport.drain(url, 1)).hasSize(1);
     }

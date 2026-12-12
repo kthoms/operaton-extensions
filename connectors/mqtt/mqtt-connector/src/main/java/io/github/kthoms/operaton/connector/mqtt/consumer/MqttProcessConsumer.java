@@ -189,6 +189,8 @@ public final class MqttProcessConsumer implements AutoCloseable {
             throw new IllegalStateException(
                     "MQTT subscription '%s' is already started or closed".formatted(subscription.name()));
         }
+        // a correlating subscription needs a non-public engine method: an engine without it fails here, not per message
+        handler.verifyEngine();
         if (subscription.onPoison() == PoisonHandling.DEAD_LETTER
                 && broker.config().version() == MqttVersion.V3_1_1) {
             LOG.warn(

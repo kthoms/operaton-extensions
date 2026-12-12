@@ -1,0 +1,121 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.kthoms.operaton.connector.jms.publisher;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.awaitility.Awaitility.await;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import io.github.kthoms.operaton.connector.jms.ArtemisBroker;
+import io.github.kthoms.operaton.connector.jms.EngineSupport;
+import io.github.kthoms.operaton.connector.jms.JmsConnectorPlugin;
+import java.time.Duration;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.operaton.bpm.engine.test.Deployment;
+import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
+import org.operaton.bpm.engine.variable.Variables;
+import org.slf4j.LoggerFactory;
+
+/** The buffer of after-commit messages: no leak, no silent drop, no report for a plain rollback. */
+@Deployment(resources = "bpmn/buffer-scenario.bpmn")
+class AfterCommitBufferTest {
+
+    static final List<String> FAILED = new CopyOnWriteArrayList<>();
+    static final JmsConnectorPlugin PLUGIN = plugin();
+
+    @RegisterExtension
+    static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);
+
+    private static JmsConnectorPlugin plugin() {
+        JmsConnectorPlugin plugin = EngineSupport.plugin();
+        plugin.setDeliveryFailureHandler(
+                (message, failure) -> FAILED.add(message.destination() + " | " + failure.getMessage()));
+        return plugin;
+    }
+
+    @AfterAll
+    static void close() {
+        PLUGIN.close();
+    }
+
+    private Throwable run(String destination, boolean earlierListenerThrows, boolean fail) {
+        BufferScenarioDelegate.plugin = PLUGIN;
+        return catchThrowable(() -> engine.getRuntimeService()
+                .startProcessInstanceByKey(
+                        "buffer-scenario",
+                        Variables.putValue("destination", destination)
+                                .putValue("earlierListenerThrows", earlierListenerThrows)
+                                .putValue("fail", fail)));
+    }
+
+    @Test
+    void aCommittedMessageIsSentOnceAndNothingStaysBuffered() {
+        String queue = ArtemisBroker.unique("buffer-ok");
+
+        assertThat(run(queue, false, false)).isNull();
+
+        assertThat(ArtemisBroker.read(queue, Duration.ofSeconds(3))).hasSize(1);
+        assertThat(AfterCommitBuffer.pending()).isZero();
+        assertThat(FAILED).noneMatch(f -> f.startsWith(queue));
+    }
+
+    @Test
+    void aRollbackDropsTheMessageWithoutAReportAndLeavesNothingBuffered() {
+        String queue = ArtemisBroker.unique("buffer-rollback");
+
+        assertThat(run(queue, false, true)).hasStackTraceContaining("the process step fails");
+
+        assertThat(ArtemisBroker.read(queue, Duration.ofSeconds(2))).isEmpty();
+        assertThat(AfterCommitBuffer.pending()).isZero();
+        assertThat(FAILED).noneMatch(f -> f.startsWith(queue));
+    }
+
+    @Test
+    void aMessageWhoseCommitListenerWasSkippedIsLoggedAndReportedNotDropped() {
+        String queue = ArtemisBroker.unique("buffer-skipped");
+        Logger logger = (Logger) LoggerFactory.getLogger(AfterCommitBuffer.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            // another COMMITTED listener throws first: the engine skips ours, the transaction is committed
+            Throwable thrown = run(queue, true, false);
+
+            assertThat(thrown).hasStackTraceContaining("an earlier COMMITTED listener fails");
+            await().atMost(Duration.ofSeconds(5))
+                    .untilAsserted(() -> assertThat(FAILED)
+                            .singleElement()
+                            .satisfies(f -> assertThat(f).startsWith(queue).contains("was not queued")));
+            assertThat(appender.list).anySatisfy(event -> {
+                assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+                assertThat(event.getFormattedMessage()).contains("NOT sent").contains(queue);
+            });
+            assertThat(ArtemisBroker.read(queue, Duration.ofSeconds(2))).isEmpty();
+            assertThat(AfterCommitBuffer.pending()).isZero();
+        } finally {
+            logger.detachAppender(appender);
+            FAILED.clear();
+        }
+    }
+}

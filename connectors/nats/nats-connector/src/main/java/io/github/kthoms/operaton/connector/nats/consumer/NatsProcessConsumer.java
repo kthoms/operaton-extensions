@@ -190,6 +190,8 @@ public final class NatsProcessConsumer implements AutoCloseable {
             throw new IllegalStateException(
                     "NATS subscription '%s' is already started or closed".formatted(subscription.name()));
         }
+        // a correlating subscription needs a non-public engine method: an engine without it fails here, not per message
+        handler.verifyEngine();
         try {
             checkDeadLetterSubject();
             for (int i = 0; i < subscription.concurrency(); i++) {

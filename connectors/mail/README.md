@@ -144,7 +144,10 @@ has optional patterns (regular expressions, `find()`) for the sender address and
 the first matching route wins:
 
 1. a business key was extracted (group 1 of `businessKeyPattern` on the subject) and `messageName` is set: the
-   message is correlated to the process instance with that business key;
+   message is correlated to the process instance with that business key. Only a waiting instance qualifies: a reply
+   for which no instance waits fails (flagged, see below) and never starts a process through a message start event
+   of the same name. This uses the engine's non-public `MessageCorrelationBuilderImpl#executionsOnly()`; the poller
+   refuses to start on an engine whose correlation builder is another class;
 2. `processDefinitionKey` is set: a process instance is started (with the business key, if any);
 3. otherwise the message is correlated to a message start event.
 

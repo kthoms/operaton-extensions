@@ -163,6 +163,19 @@ public final class RabbitBroker {
         return messages;
     }
 
+    /**
+     * Reads (and acknowledges) the messages of a queue until it held at least {@code count} (an after-commit publish
+     * runs on the sender threads, after the command returned) or the time is up.
+     */
+    public static List<Received> await(String queue, int count, Duration timeout) {
+        List<Received> messages = new ArrayList<>();
+        long deadline = System.nanoTime() + timeout.toNanos();
+        do {
+            messages.addAll(read(queue, Duration.ofMillis(300)));
+        } while (messages.size() < count && System.nanoTime() < deadline);
+        return messages;
+    }
+
     /** Ready (not unacknowledged) messages in the queue. */
     public static int ready(String queue) {
         try (Connection connection = connect();

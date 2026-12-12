@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.awssqssns;
 
+import io.github.kthoms.operaton.connector.awssqssns.outbound.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.MessageSender;
 import java.util.LinkedHashMap;
@@ -39,6 +40,37 @@ public final class AwsConnectionRegistry implements AutoCloseable {
      */
     public AwsConnectionRegistry(
             Map<String, AwsConnectionConfig> configs, String defaultConnection, DeliveryFailureHandler failureHandler) {
+        this(configs, defaultConnection, failureHandler, new AfterCommitDispatcher());
+    }
+
+    /**
+     * @param configs the connections by name; at least one
+     * @param defaultConnection the connection used when a call names none; may be {@code null} when there is exactly
+     *     one connection
+     * @param failureHandler what happens when an after-commit send fails
+     * @param dispatcher the sender threads of after-commit sends; owned by this registry from now on (closed by {@link
+     *     #close()}, also when the configuration is invalid)
+     * @throws AwsSqsSnsException for an invalid configuration
+     */
+    public AwsConnectionRegistry(
+            Map<String, AwsConnectionConfig> configs,
+            String defaultConnection,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher) {
+        Objects.requireNonNull(dispatcher, "dispatcher");
+        try {
+            this.configs = validated(configs, defaultConnection);
+        } catch (RuntimeException e) {
+            // the dispatcher is owned by the registry that is not going to exist
+            dispatcher.close();
+            throw e;
+        }
+        this.defaultConnection = defaultConnection == null || defaultConnection.isBlank() ? null : defaultConnection;
+        this.sender = new MessageSender(Objects.requireNonNull(failureHandler, "failureHandler"), dispatcher);
+    }
+
+    private static Map<String, AwsConnectionConfig> validated(
+            Map<String, AwsConnectionConfig> configs, String defaultConnection) {
         if (configs == null || configs.isEmpty()) {
             throw new AwsSqsSnsException("No AWS connection configured: define at least one connection under"
                     + " operaton.extensions.connector.aws-sqs-sns.connections");
@@ -60,9 +92,7 @@ public final class AwsConnectionRegistry implements AutoCloseable {
             throw new AwsSqsSnsException("The default AWS connection '" + defaultConnection
                     + "' is not configured; configured: " + configs.keySet());
         }
-        this.configs = snapshots;
-        this.defaultConnection = defaultConnection == null || defaultConnection.isBlank() ? null : defaultConnection;
-        this.sender = new MessageSender(Objects.requireNonNull(failureHandler, "failureHandler"));
+        return snapshots;
     }
 
     /**
@@ -140,10 +170,18 @@ public final class AwsConnectionRegistry implements AutoCloseable {
         return sender;
     }
 
+    /**
+     * Sends the queued after-commit messages (bounded by the dispatcher's shutdown timeout), then closes the
+     * connections. Later use fails.
+     */
     @Override
     public void close() {
         closed = true;
-        connections.values().forEach(AwsConnection::close);
-        connections.clear();
+        try {
+            sender.close();
+        } finally {
+            connections.values().forEach(AwsConnection::close);
+            connections.clear();
+        }
     }
 }

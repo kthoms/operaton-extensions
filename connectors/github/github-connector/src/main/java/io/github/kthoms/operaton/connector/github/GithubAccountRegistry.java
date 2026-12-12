@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.github;
 
+import io.github.kthoms.operaton.connector.github.internal.LongText;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,8 +25,12 @@ import org.operaton.bpm.engine.impl.context.Context;
  */
 public final class GithubAccountRegistry {
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private final Map<String, GithubClient> clients = new LinkedHashMap<>();
     private final String defaultAccount;
+    private final int stringVariableLimit;
 
     /**
      * @param configs the accounts by name; at least one
@@ -33,11 +38,35 @@ public final class GithubAccountRegistry {
      *     exactly one account
      */
     public GithubAccountRegistry(Map<String, GithubAccountConfig> configs, String defaultAccount) {
-        this(configs, defaultAccount, Sleeper.real(), Clock.systemUTC());
+        this(configs, defaultAccount, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param configs the accounts by name; at least one
+     * @param defaultAccount the account used when a call names none; may be {@code null} when there is
+     *     exactly one account
+     * @param stringVariableLimit the longest text a delegate stores as a string variable, 1 to 4000: 2000 is
+     *     the width of the engine's text column on Oracle, 4000 on the other databases; longer text is stored
+     *     as a JSON object value
+     * @throws GithubException for an empty or invalid configuration or a limit outside 1 to 4000
+     */
+    public GithubAccountRegistry(
+            Map<String, GithubAccountConfig> configs, String defaultAccount, int stringVariableLimit) {
+        this(configs, defaultAccount, stringVariableLimit, Sleeper.real(), Clock.systemUTC());
     }
 
     GithubAccountRegistry(
             Map<String, GithubAccountConfig> configs, String defaultAccount, Sleeper sleeper, Clock clock) {
+        this(configs, defaultAccount, DEFAULT_STRING_VARIABLE_LIMIT, sleeper, clock);
+    }
+
+    GithubAccountRegistry(
+            Map<String, GithubAccountConfig> configs,
+            String defaultAccount,
+            int stringVariableLimit,
+            Sleeper sleeper,
+            Clock clock) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         if (configs == null || configs.isEmpty()) {
             throw new GithubException("No GitHub account configured: define at least one account under "
                     + "operaton.extensions.connector.github.accounts");
@@ -58,6 +87,11 @@ public final class GithubAccountRegistry {
                     + "' is not configured; configured: " + clients.keySet());
         }
         this.defaultAccount = defaultAccount == null || defaultAccount.isBlank() ? null : defaultAccount;
+    }
+
+    /** The longest text a delegate stores as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /** The accounts whose worst-case call time is longer than {@code lockTimeMillis}. */

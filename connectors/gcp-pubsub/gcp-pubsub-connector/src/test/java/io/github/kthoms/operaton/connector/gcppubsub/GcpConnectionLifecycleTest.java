@@ -94,7 +94,7 @@ class GcpConnectionLifecycleTest {
                 .isInstanceOf(GcpDeliveryException.class)
                 .hasMessageContaining("projects/p/topics/shut")
                 .hasMessageContaining("'gcp'")
-                .hasMessageContaining("connection closed before the message was sent")
+                .hasMessageContaining("the publisher was shut down before the message was sent")
                 .hasRootCauseInstanceOf(IllegalStateException.class);
         registry.close();
     }

@@ -51,6 +51,7 @@ class IndexPlacementIT {
         cfg.getProcessEnginePlugins().add(plugin);
         ProcessEngine engine = cfg.buildProcessEngine();
         engines.add(engine);
+        OpenSearchSupport.register(plugin);
         return engine;
     }
 
@@ -85,11 +86,13 @@ class IndexPlacementIT {
     private void assertOneDocumentAcrossMonths(boolean keepDatabaseHandler) {
         String prefix = OpenSearchSupport.uniquePrefix();
         ProcessEngine engine = start(plugin(prefix, keepDatabaseHandler));
+        OpenSearchSupport.flushAll();
         ClockUtil.setCurrentTime(at("2026-01-31T23:59:00Z"));
         ProcessInstance instance = engine.getRuntimeService().startProcessInstanceByKey("simple");
         engine.getRuntimeService().setVariable(instance.getId(), "step", 1L);
         Task task = engine.getTaskService().createTaskQuery().singleResult();
 
+        OpenSearchSupport.flushAll();
         ClockUtil.setCurrentTime(at("2026-02-02T08:00:00Z"));
         engine.getRuntimeService().setVariable(instance.getId(), "step", 2L);
         engine.getTaskService().complete(task.getId());
@@ -152,10 +155,12 @@ class IndexPlacementIT {
                 .deploy();
         ProcessEngine nodeB = engine(plugin(prefix, false), jdbc);
 
+        OpenSearchSupport.flushAll();
         ClockUtil.setCurrentTime(at("2026-01-31T23:59:58Z"));
         nodeA.getRuntimeService().startProcessInstanceByKey("simple");
         Task task = nodeB.getTaskService().createTaskQuery().singleResult();
 
+        OpenSearchSupport.flushAll();
         ClockUtil.setCurrentTime(at("2026-02-01T00:00:05Z"));
         nodeB.getTaskService().complete(task.getId());
 
@@ -186,12 +191,14 @@ class IndexPlacementIT {
                 .createDeployment()
                 .addClasspathResource("bpmn/simple.bpmn")
                 .deploy();
+        OpenSearchSupport.flushAll();
         ClockUtil.setCurrentTime(at("2026-03-10T10:00:00Z"));
         withoutPlugin.getRuntimeService().startProcessInstanceByKey("simple");
         withoutPlugin.close();
         engines.remove(withoutPlugin);
 
         ProcessEngine withPlugin = engine(first, jdbc);
+        OpenSearchSupport.flushAll();
         ClockUtil.setCurrentTime(at("2026-04-02T10:00:00Z"));
         Task task = withPlugin.getTaskService().createTaskQuery().singleResult();
         withPlugin.getTaskService().complete(task.getId());
@@ -207,8 +214,10 @@ class IndexPlacementIT {
         HistoryOpenSearchPlugin plugin = plugin(prefix, true);
         plugin.setIndexDatePattern("yyyy.MM.dd");
         ProcessEngine engine = start(plugin);
+        OpenSearchSupport.flushAll();
         ClockUtil.setCurrentTime(at("2026-05-06T10:00:00Z"));
         ProcessInstance first = engine.getRuntimeService().startProcessInstanceByKey("simple");
+        OpenSearchSupport.flushAll();
         ClockUtil.setCurrentTime(at("2026-05-07T10:00:00Z"));
         ProcessInstance second = engine.getRuntimeService().startProcessInstanceByKey("simple");
 

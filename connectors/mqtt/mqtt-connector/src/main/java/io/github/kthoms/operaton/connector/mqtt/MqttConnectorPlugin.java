@@ -74,32 +74,50 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBean = true;
 
-    private MqttBrokers brokers;
-    private MqttPublishDelegate publishDelegate;
+    // Locking: the brokers and the delegate are read on every publish (job threads, inbound handler threads), so
+    // reading them takes no lock once they exist. brokersLock only serialises their creation, release and the
+    // settings that feed them. lifecycleLock only guards the consumer list and its flags and is never held while a
+    // consumer starts or stops: stopping waits for handler threads, and those threads publish through getBrokers().
+    private volatile MqttBrokers brokers;
+    private volatile MqttPublishDelegate publishDelegate;
+    private final Object brokersLock = new Object();
+    private final Object lifecycleLock = new Object();
     private final List<MqttProcessConsumer> consumers = new ArrayList<>();
+    private boolean consumersStarted;
+    private boolean starting;
+    private long generation;
+    private boolean closing;
 
     /** The brokers by logical name; at least one is required. */
-    public synchronized void setBrokers(Map<String, BrokerConfig> brokers) {
-        requireNotInitialised("brokers");
-        this.brokerConfigs = new LinkedHashMap<>(brokers);
+    public void setBrokers(Map<String, BrokerConfig> brokers) {
+        synchronized (brokersLock) {
+            requireNotInitialised("brokers");
+            this.brokerConfigs = new LinkedHashMap<>(brokers);
+        }
     }
 
     /** The broker used when a task or subscription names none; optional when exactly one broker is configured. */
-    public synchronized void setDefaultBroker(String defaultBroker) {
-        requireNotInitialised("defaultBroker");
-        this.defaultBroker = defaultBroker;
+    public void setDefaultBroker(String defaultBroker) {
+        synchronized (brokersLock) {
+            requireNotInitialised("defaultBroker");
+            this.defaultBroker = defaultBroker;
+        }
     }
 
     /** What happens when an after-commit publish fails: {@code LOG} (default) or {@code THROW}. */
-    public synchronized void setDeliveryFailureMode(DeliveryFailureMode deliveryFailureMode) {
-        requireNotInitialised("deliveryFailureMode");
-        this.deliveryFailureMode = deliveryFailureMode;
+    public void setDeliveryFailureMode(DeliveryFailureMode deliveryFailureMode) {
+        synchronized (brokersLock) {
+            requireNotInitialised("deliveryFailureMode");
+            this.deliveryFailureMode = deliveryFailureMode;
+        }
     }
 
     /** A custom handler for failed after-commit publishes; takes precedence over the mode. */
-    public synchronized void setDeliveryFailureHandler(DeliveryFailureHandler deliveryFailureHandler) {
-        requireNotInitialised("deliveryFailureHandler");
-        this.deliveryFailureHandler = deliveryFailureHandler;
+    public void setDeliveryFailureHandler(DeliveryFailureHandler deliveryFailureHandler) {
+        synchronized (brokersLock) {
+            requireNotInitialised("deliveryFailureHandler");
+            this.deliveryFailureHandler = deliveryFailureHandler;
+        }
     }
 
     public void setSubscriptions(List<MqttSubscription> subscriptions) {
@@ -130,6 +148,7 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
 
     /** The brokers are created once, so the settings that feed them cannot change afterwards: fail instead of ignoring. */
     private void requireNotInitialised(String setting) {
+        // called with brokersLock held
         if (brokers != null) {
             throw new IllegalStateException(
                     "The MQTT brokers are already created: '%s' must be set before the plugin is initialised (or after close())"
@@ -138,11 +157,21 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
     }
 
     /**
-     * The named brokers; created on first use. No connection is opened yet.
+     * The named brokers; created on first use. No connection is opened yet. Lock-free once created.
      *
      * @throws IllegalArgumentException when no broker is configured or the default broker is invalid
      */
-    public synchronized MqttBrokers getBrokers() {
+    public MqttBrokers getBrokers() {
+        MqttBrokers current = brokers;
+        if (current != null) {
+            return current;
+        }
+        synchronized (brokersLock) {
+            return brokersLocked();
+        }
+    }
+
+    private MqttBrokers brokersLocked() {
         if (brokers == null) {
             DeliveryFailureHandler handler =
                     deliveryFailureHandler != null ? deliveryFailureHandler : deliveryFailureMode.handler();
@@ -152,11 +181,17 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
     }
 
     /** The publish delegate for {@code operaton:delegateExpression}; see {@link MqttPublishDelegate}. */
-    public synchronized MqttPublishDelegate getPublishDelegate() {
-        if (publishDelegate == null) {
-            publishDelegate = new MqttPublishDelegate(getBrokers());
+    public MqttPublishDelegate getPublishDelegate() {
+        MqttPublishDelegate current = publishDelegate;
+        if (current != null) {
+            return current;
         }
-        return publishDelegate;
+        synchronized (brokersLock) {
+            if (publishDelegate == null) {
+                publishDelegate = new MqttPublishDelegate(brokersLocked());
+            }
+            return publishDelegate;
+        }
     }
 
     @Override
@@ -198,57 +233,109 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
     }
 
     /**
-     * Starts one {@link MqttProcessConsumer} per subscription.
+     * Starts one {@link MqttProcessConsumer} per subscription. Blocks while the consumers connect and subscribe, but
+     * never blocks publishes or {@link #getBrokers()}.
      *
-     * @throws IllegalStateException when already started
+     * @throws IllegalStateException when already started, the plugin is closing, or a consumer cannot be created
      * @throws io.github.kthoms.operaton.connector.mqtt.broker.MqttConnectionException when credentials are rejected or
      *     a subscription is refused
      */
-    public synchronized void startConsumers(ProcessEngine processEngine) {
-        if (!consumers.isEmpty()) {
-            throw new IllegalStateException("The MQTT consumers are already started");
+    public void startConsumers(ProcessEngine processEngine) {
+        long myGeneration;
+        synchronized (lifecycleLock) {
+            if (closing) {
+                throw new IllegalStateException("The MQTT plugin is closing");
+            }
+            if (starting) {
+                throw new IllegalStateException("The MQTT consumers are already starting");
+            }
+            if (consumersStarted) {
+                throw new IllegalStateException("The MQTT consumers are already started");
+            }
+            consumersStarted = true;
+            starting = true;
+            myGeneration = generation;
         }
         try {
+            MqttBrokers mqttBrokers = getBrokers();
             for (MqttSubscription subscription : subscriptions) {
                 MqttProcessConsumer consumer = MqttProcessConsumer.create(
                         subscription,
-                        getBrokers().get(subscription.broker()),
+                        mqttBrokers.get(subscription.broker()),
                         processEngine.getRuntimeService(),
                         Duration.ofMillis(shutdownTimeoutMillis));
-                consumers.add(consumer);
+                synchronized (lifecycleLock) {
+                    if (closing || generation != myGeneration) {
+                        throw new IllegalStateException(
+                                "The MQTT consumers were stopped while they started; the remaining ones are not started");
+                    }
+                    consumers.add(consumer);
+                }
                 consumer.start();
+            }
+            synchronized (lifecycleLock) {
+                if (closing || generation != myGeneration) {
+                    throw new IllegalStateException("The MQTT consumers were stopped while they started");
+                }
             }
         } catch (RuntimeException e) {
             stopConsumers();
             throw e;
+        } finally {
+            synchronized (lifecycleLock) {
+                starting = false;
+            }
         }
     }
 
-    /** Stops the consumers gracefully. */
-    public synchronized void stopConsumers() {
-        consumers.forEach(MqttProcessConsumer::close);
-        consumers.clear();
+    /** Stops the consumers gracefully; waits for the messages in progress, holding no plugin lock. */
+    public void stopConsumers() {
+        List<MqttProcessConsumer> stopping;
+        synchronized (lifecycleLock) {
+            stopping = List.copyOf(consumers);
+            consumers.clear();
+            consumersStarted = false;
+            generation++;
+        }
+        stopping.forEach(MqttProcessConsumer::close);
     }
 
     /** The running consumers, for status and tests. */
-    public synchronized List<MqttProcessConsumer> getConsumers() {
-        return List.copyOf(consumers);
+    public List<MqttProcessConsumer> getConsumers() {
+        synchronized (lifecycleLock) {
+            return List.copyOf(consumers);
+        }
     }
 
     /**
      * Stops the consumers and closes the connections. Afterwards the {@code mqtt-publish} connector fails with "No MQTT
      * broker configured" and a delegate that was handed out fails with a "closed" error: nothing reconnects silently.
+     * The plugin can be configured and initialised again after {@code close()}.
      */
     @Override
-    public synchronized void close() {
-        stopConsumers();
-        if (brokers != null) {
-            if (ConnectorWiring.available()) {
-                ConnectorWiring.unwire(brokers);
+    public void close() {
+        synchronized (lifecycleLock) {
+            closing = true;
+        }
+        try {
+            // in-flight handlers still need the brokers while the consumers stop, so they are released afterwards
+            stopConsumers();
+            MqttBrokers toClose;
+            synchronized (brokersLock) {
+                toClose = brokers;
+                brokers = null;
+                publishDelegate = null;
             }
-            brokers.close();
-            brokers = null;
-            publishDelegate = null;
+            if (toClose != null) {
+                if (ConnectorWiring.available()) {
+                    ConnectorWiring.unwire(toClose);
+                }
+                toClose.close();
+            }
+        } finally {
+            synchronized (lifecycleLock) {
+                closing = false;
+            }
         }
     }
 }

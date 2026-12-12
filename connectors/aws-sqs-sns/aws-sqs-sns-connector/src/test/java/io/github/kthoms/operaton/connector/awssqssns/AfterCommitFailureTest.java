@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.awssqssns;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.awssqssns.outbound.AwsDeliveryException;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.DeliveryFailureMode;
@@ -58,7 +59,9 @@ class AfterCommitFailureTest {
                 .startProcessInstanceByKey(
                         "sqs-send", Variables.putValue("queue", URL).putValue("payload", "x"));
 
-        assertThat(FAILED).containsExactly(URL);
+        // the send runs on the sender threads: the command returned before it failed
+        await().atMost(Duration.ofSeconds(60))
+                .untilAsserted(() -> assertThat(FAILED).containsExactly(URL));
         assertThat(engine.getHistoryService()
                         .createHistoricProcessInstanceQuery()
                         .finished()
@@ -80,13 +83,15 @@ class AfterCommitFailureTest {
     }
 
     @Test
-    void throwModeRethrowsToTheCaller() {
+    void throwModeThrowsOnlyForAMessageThatCannotBeQueued() {
         OutboundMessage message =
                 new OutboundMessage(OutboundMessage.Service.SQS, URL, "x", null, Map.of(), null, null, null);
         AwsDeliveryException failure = new AwsDeliveryException("x", null);
 
-        assertThatThrownBy(() -> DeliveryFailureMode.THROW.handler().onFailure(message, failure))
+        assertThatThrownBy(() -> DeliveryFailureMode.THROW.handler().onRejected(message, failure))
                 .isSameAs(failure);
-        DeliveryFailureMode.LOG.handler().onFailure(message, failure);
+        // a failed send on a sender thread is only logged: nobody is waiting for it
+        DeliveryFailureMode.THROW.handler().onFailure(message, failure);
+        DeliveryFailureMode.LOG.handler().onRejected(message, failure);
     }
 }

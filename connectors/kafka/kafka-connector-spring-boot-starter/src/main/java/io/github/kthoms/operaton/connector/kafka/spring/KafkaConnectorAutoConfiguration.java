@@ -38,6 +38,11 @@ public class KafkaConnectorAutoConfiguration {
         plugin.setProducerProperties(properties.getProducer().getProperties());
         plugin.setSendTimeoutMillis(properties.getProducer().getSendTimeout().toMillis());
         plugin.setDeliveryFailureMode(properties.getProducer().getFailureMode());
+        plugin.setAfterCommitThreads(properties.getProducer().getAfterCommit().getThreads());
+        plugin.setAfterCommitQueueCapacity(
+                properties.getProducer().getAfterCommit().getQueueCapacity());
+        plugin.setAfterCommitShutdownTimeoutMillis(
+                properties.getProducer().getAfterCommit().getShutdownTimeout().toMillis());
         plugin.setConsumerProperties(properties.getConsumer().getProperties());
         Duration shutdownTimeout = properties.getConsumer().getShutdownTimeout();
         plugin.setShutdownTimeoutMillis(shutdownTimeout.toMillis());

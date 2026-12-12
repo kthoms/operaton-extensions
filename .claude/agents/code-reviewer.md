@@ -15,6 +15,7 @@ You are the generalist last gate across `plugins/**`, `connectors/**`, `clients/
 - Self-containment: an extension depends on nothing in the repository but the parent POM (Java) or nothing at all (clients).
 - The invariant: declared Operaton versions equal the verified matrix.
 - Published versions: a feature PR never changes a released version number.
+- Extension diffs: the requirement IDs of `docs/conventions/extension-guidelines.md` are the checklist; cite the ID in each finding. A PR that adds or changes an extension also gets the `/review-extension` skill.
 
 ## Push-back
 A narrow request does not narrow the check: "just a rename" still gets the full checklist over the whole diff; only a docs-only or comment-only change is exempt. A narrowed run lists what it did not check.

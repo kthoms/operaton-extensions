@@ -8,11 +8,14 @@ import io.github.kthoms.operaton.connector.azureblob.AzureBlobConnectorException
 import io.github.kthoms.operaton.connector.azureblob.AzureBlobDownload;
 import io.github.kthoms.operaton.connector.azureblob.AzureBlobStoreRegistry;
 import io.github.kthoms.operaton.connector.azureblob.internal.AzureBlobAction;
+import io.github.kthoms.operaton.connector.azureblob.internal.LongText;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.variable.value.FileValue;
 import org.operaton.bpm.engine.variable.value.TypedValue;
 
@@ -22,7 +25,13 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
  * parameters</em> ({@code operaton:inputOutput}), and write the response parameters as process
  * variables named {@code <resultPrefix><Name>} (default prefix {@code azureBlob}, so {@code azureBlobEtag},
  * {@code azureBlobVersionId}, ...). Only text, number and boolean results become variables; lists and maps
- * are available as their {@code ...Json} text.
+ * are available as their {@code ...Json} text. A text longer than the registry's {@code
+ * string-variable-limit} (default 2000: a string variable is stored in at most 2000 characters on
+ * Oracle and 4000 on the other databases) is stored as a JSON object value that reads back as the same
+ * {@code String}; that needs Spin JSON in the engine. An operation that changes blobs (put, copy,
+ * delete) is refused before the call when its result might exceed the limit and the engine has no JSON
+ * serializer, because a failure to store the result after Azure applied the change would make every job
+ * retry repeat it.
  *
  * <p>Two parameters exist only for delegates, because a delegate can use typed variables directly:
  * {@code contentVariable} (put: the variable to upload, a file variable keeps its file name and
@@ -33,6 +42,13 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
  * no-argument constructor finds the stores through the engine that runs the task.
  */
 public abstract class AbstractAzureBlobDelegate implements JavaDelegate {
+
+    /**
+     * The longest text a change returns: a blob name (at most 1024 characters,
+     * https://learn.microsoft.com/en-us/rest/api/storageservices/naming-and-referencing-containers--blobs--and-metadata).
+     * Container names, ETags and version ids are shorter.
+     */
+    private static final int LONGEST_WRITE_RESULT = 1024;
 
     private final AzureBlobAction action;
     private final AzureBlobStoreRegistry registry;
@@ -54,8 +70,18 @@ public abstract class AbstractAzureBlobDelegate implements JavaDelegate {
             }
             parameters.put("content", typed instanceof FileValue ? typed : typed.getValue());
         }
-        Map<String, Object> result =
-                registry != null ? action.execute(registry, parameters) : action.execute(parameters);
+        AzureBlobStoreRegistry stores = registry != null ? registry : AzureBlobStoreRegistry.current();
+        int limit = stores.stringVariableLimit();
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        if (action.changesBlobs() && LONGEST_WRITE_RESULT > limit) {
+            LongText.requireStorable(
+                    configuration,
+                    action.id(),
+                    "the result holds blob names of up to " + LONGEST_WRITE_RESULT
+                            + " characters and the string-variable-limit is only " + limit,
+                    LONGEST_WRITE_RESULT);
+        }
+        Map<String, Object> result = action.execute(stores, parameters);
 
         String prefix =
                 text(parameters.get("resultPrefix")) != null ? text(parameters.get("resultPrefix")) : "azureBlob";
@@ -70,7 +96,8 @@ public abstract class AbstractAzureBlobDelegate implements JavaDelegate {
                     || value instanceof CharSequence
                     || value instanceof Number
                     || value instanceof Boolean) {
-                execution.setVariable(variableName(prefix, entry.getKey()), value);
+                execution.setVariable(
+                        variableName(prefix, entry.getKey()), LongText.value(value, limit, configuration));
             }
         }
     }

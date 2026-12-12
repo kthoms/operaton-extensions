@@ -149,6 +149,8 @@ Values come from **source expressions**:
 
 A trailing `?` makes a source optional for **variables**; a missing required value makes the message poison. Business key, correlation keys (the target must have equal variables) and variables are mapped this way. A correlation key without a value, **and a configured business key without a value on `correlate-message`** (optional or not), make the message poison: a missing key never widens the correlation. Without `variables`, the whole body is set as `payload`.
 
+**`correlate-message` reaches waiting instances only.** The correlation never starts a process: when no instance waits for the message name (and the business key and correlation keys) the engine call fails and the message is handled like any engine failure (retried in place with back-off, then poison), even if a message start event with the same name is deployed. The engine's own correlation would otherwise fall back to that start event and start a new instance. This uses the engine's `MessageCorrelationBuilderImpl#executionsOnly()` (not public API; present in Operaton 2.0, 2.1 and 2.2, each covered by the build). A consumer whose engine cannot provide it refuses to start (`IllegalStateException`) instead of failing every message. A test deploys a message start event and a catch event with the same message name and asserts that a message without a waiting instance starts nothing and that a message with one continues it.
+
 Failure handling:
 
 - A message that is not valid UTF-8, not valid JSON where a path needs it, too large, or lacks a required value is **poison**.
@@ -209,6 +211,8 @@ Properties of the Spring Boot starter, prefix `operaton.extensions.connector.nat
 | `.backoff-multiplier` | double | `2.0` | at least 1; NaN and infinity are rejected |
 
 Without the starter, the same settings are the `ServerConfig` and `NatsSubscription` builders and the plugin setters (`setServers`, `setDefaultServer`, `setDeliveryFailureMode`, `setSubscriptions`, `setShutdownTimeoutMillis`, `setAutoStartConsumers`, `setRegisterDelegateBean`, and the one-server shorthand). Numeric limits reject negatives, zero where meaningless, NaN and infinity. `ServerConfig.Builder.allowInsecureTls(boolean)` is the Java form of `allow-insecure-tls`; `setShutdownTimeoutMillis` rejects `0` and negative values.
+
+**Locking.** The plugin never holds a lock while consumers start or stop. `getServers()` is lock-free once the servers exist, so publishes from a job thread or from an inbound handler keep working while consumers connect (which can take a while against an unreachable server) and while `close()` waits for the messages in progress. `startConsumers` called twice (or while a start is still running) fails with `IllegalStateException`; a `stopConsumers()` or `close()` during a start ends it early and the remaining consumers are not started, but the stop still waits until the connection handshake of the consumer being started finishes or times out (`servers.<name>.connection-timeout`, 5 s): start and stop of one consumer share a monitor. After `close()` the plugin refuses further use (`getServers()` throws "closed").
 
 ## Compatibility
 

@@ -101,6 +101,11 @@ public final class JdbcOperations {
         this.registry = registry;
     }
 
+    /** The longest text a delegate stores as a string variable, see {@link JdbcDataSourceRegistry#stringVariableLimit()}. */
+    public int stringVariableLimit() {
+        return registry.stringVariableLimit();
+    }
+
     /** Operations on the data sources of the engine the current command runs in, see {@link JdbcConnectors}. */
     public static JdbcOperations current() {
         return new JdbcOperations(JdbcConnectors.current());

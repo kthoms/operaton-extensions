@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.awssqssns.delegate.SnsPublishDelegate
 import io.github.kthoms.operaton.connector.awssqssns.delegate.SqsSendDelegate;
 import io.github.kthoms.operaton.connector.awssqssns.inbound.InboundSubscription;
 import io.github.kthoms.operaton.connector.awssqssns.inbound.SqsProcessConsumer;
+import io.github.kthoms.operaton.connector.awssqssns.outbound.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.DeliveryFailureMode;
 import java.time.Duration;
@@ -58,14 +59,28 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
     private String defaultConnection;
     private DeliveryFailureMode deliveryFailureMode = DeliveryFailureMode.LOG;
     private DeliveryFailureHandler deliveryFailureHandler;
+    private int afterCommitThreads = AfterCommitDispatcher.DEFAULT_THREADS;
+    private int afterCommitQueueCapacity = AfterCommitDispatcher.DEFAULT_QUEUE_CAPACITY;
+    private Duration afterCommitShutdownTimeout = AfterCommitDispatcher.DEFAULT_SHUTDOWN_TIMEOUT;
     private List<InboundSubscription> subscriptions = List.of();
     private long shutdownTimeoutMillis = SqsProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBeans = true;
 
-    private AwsConnectionRegistry registry;
+    // Locking: the registry is read on every publish (job threads, inbound handler threads), so reading it takes no
+    // lock once it exists. registryLock only serialises its creation and release. lifecycleLock only guards the
+    // consumer list and its flags and is never held while a consumer starts or stops: stopping waits for handler
+    // threads, and those threads publish through getRegistry().
+    private volatile AwsConnectionRegistry registry;
+    private final Object registryLock = new Object();
     private final boolean ownsRegistry;
+    private final Object lifecycleLock = new Object();
     private final List<SqsProcessConsumer> consumers = new ArrayList<>();
+    private boolean consumersStarted;
+    private boolean starting;
+    private long generation;
+    private boolean closing;
+    private volatile boolean registryReleased;
 
     public AwsSqsSnsConnectorPlugin() {
         this.ownsRegistry = true;
@@ -87,12 +102,48 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
         this.defaultConnection = defaultConnection;
     }
 
-    /** What happens when an after-commit send fails: {@code LOG} (default) or {@code THROW}. */
+    /**
+     * The number of threads that send {@code AFTER_COMMIT} messages, 1 to 256; default 1. The engine thread that
+     * commits only hands the message over, so an unreachable AWS never holds an engine thread or database connection.
+     * With more than one thread the order in which messages reach AWS is not defined; keep the default 1 where the order of the
+     * sends matters. Not used when the plugin was given a registry (it has its own dispatcher).
+     */
+    public void setAfterCommitThreads(int afterCommitThreads) {
+        this.afterCommitThreads = afterCommitThreads;
+    }
+
+    /**
+     * How many {@code AFTER_COMMIT} messages may wait for a free sender thread, 1 to 1,000,000; default 1000. A full
+     * queue is reported to the failure handler ({@link DeliveryFailureMode#THROW} throws to the committing caller).
+     * Not used when the plugin was given a registry.
+     */
+    public void setAfterCommitQueueCapacity(int afterCommitQueueCapacity) {
+        this.afterCommitQueueCapacity = afterCommitQueueCapacity;
+    }
+
+    /**
+     * How long {@link #close()} waits for queued and running {@code AFTER_COMMIT} sends, milliseconds, at most five
+     * minutes; default 10 seconds. Messages still unsent after that are logged at ERROR and passed to the failure
+     * handler. Not used when the plugin was given a registry.
+     */
+    public void setAfterCommitShutdownTimeoutMillis(long millis) {
+        this.afterCommitShutdownTimeout = Duration.ofMillis(millis);
+    }
+
+    /**
+     * What happens when an after-commit send fails: {@code LOG} (default) or {@code THROW}. {@code THROW} only adds
+     * that a message that cannot be queued (the sender queue is full or closed) is thrown to the caller of the engine
+     * command; a failed send on a sender thread is logged in both modes.
+     */
     public void setDeliveryFailureMode(DeliveryFailureMode deliveryFailureMode) {
         this.deliveryFailureMode = deliveryFailureMode;
     }
 
-    /** A custom handler for failed after-commit sends; takes precedence over the mode. */
+    /**
+     * A custom handler for failed after-commit sends; takes precedence over the mode. {@code onFailure} runs on a
+     * sender thread and must not block for long; {@code onRejected} (by default {@code onFailure}) runs on the
+     * committing thread.
+     */
     public void setDeliveryFailureHandler(DeliveryFailureHandler deliveryFailureHandler) {
         this.deliveryFailureHandler = deliveryFailureHandler;
     }
@@ -125,17 +176,35 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
     }
 
     /**
-     * The registry with the connections; created on first use.
+     * The registry with the connections; created on first use. Lock-free once created.
      *
-     * @throws AwsSqsSnsException when the configuration is invalid (no connection, a malformed endpoint, ...)
+     * @throws AwsSqsSnsException when the configuration is invalid (no connection, a malformed endpoint, ...) or the
+     *     plugin is {@link #close() closed}
      */
-    public synchronized AwsConnectionRegistry getRegistry() {
-        if (registry == null) {
-            DeliveryFailureHandler handler =
-                    deliveryFailureHandler != null ? deliveryFailureHandler : deliveryFailureMode.handler();
-            registry = new AwsConnectionRegistry(connections, defaultConnection, handler);
+    public AwsConnectionRegistry getRegistry() {
+        if (registryReleased) {
+            throw new AwsSqsSnsException("The AWS SQS/SNS plugin is closed");
         }
-        return registry;
+        AwsConnectionRegistry current = registry;
+        if (current != null) {
+            return current;
+        }
+        synchronized (registryLock) {
+            if (registryReleased) {
+                throw new AwsSqsSnsException("The AWS SQS/SNS plugin is closed");
+            }
+            if (registry == null) {
+                DeliveryFailureHandler handler =
+                        deliveryFailureHandler != null ? deliveryFailureHandler : deliveryFailureMode.handler();
+                registry = new AwsConnectionRegistry(
+                        connections,
+                        defaultConnection,
+                        handler,
+                        new AfterCommitDispatcher(
+                                afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout));
+            }
+            return registry;
+        }
     }
 
     @Override
@@ -171,51 +240,101 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
     }
 
     /**
-     * Starts one {@link SqsProcessConsumer} per subscription.
+     * Starts one {@link SqsProcessConsumer} per subscription. Blocks while the queues are resolved and the pollers
+     * start, but never blocks sends or {@link #getRegistry()}.
      *
      * @param processEngine the engine whose runtime service the consumers use
-     * @throws IllegalStateException when already started
+     * @throws IllegalStateException when already started or starting, or the plugin is closed
      * @throws AwsSqsSnsException when a queue does not exist or an AWS connection is unknown
      */
-    public synchronized void startConsumers(ProcessEngine processEngine) {
-        if (!consumers.isEmpty()) {
-            throw new IllegalStateException("The SQS consumers are already started");
+    public void startConsumers(ProcessEngine processEngine) {
+        long myGeneration;
+        synchronized (lifecycleLock) {
+            if (closing) {
+                throw new IllegalStateException("The AWS SQS/SNS plugin is closed");
+            }
+            if (starting) {
+                throw new IllegalStateException("The SQS consumers are already starting");
+            }
+            if (consumersStarted) {
+                throw new IllegalStateException("The SQS consumers are already started");
+            }
+            consumersStarted = true;
+            starting = true;
+            myGeneration = generation;
         }
-        AwsConnectionRegistry connectionRegistry = getRegistry();
         try {
+            AwsConnectionRegistry connectionRegistry = getRegistry();
             for (InboundSubscription subscription : subscriptions) {
                 SqsProcessConsumer consumer = SqsProcessConsumer.create(
                         subscription,
                         connectionRegistry.connection(subscription.connection()),
                         processEngine.getRuntimeService(),
                         Duration.ofMillis(shutdownTimeoutMillis));
-                consumers.add(consumer);
+                synchronized (lifecycleLock) {
+                    if (closing || generation != myGeneration) {
+                        throw new IllegalStateException(
+                                "The SQS consumers were stopped while they started; the remaining ones are not started");
+                    }
+                    consumers.add(consumer);
+                }
                 consumer.start();
+            }
+            synchronized (lifecycleLock) {
+                if (closing || generation != myGeneration) {
+                    throw new IllegalStateException("The SQS consumers were stopped while they started");
+                }
             }
         } catch (RuntimeException e) {
             stopConsumers();
             throw e;
+        } finally {
+            synchronized (lifecycleLock) {
+                starting = false;
+            }
         }
     }
 
-    /** Stops the consumers gracefully. */
-    public synchronized void stopConsumers() {
-        consumers.forEach(SqsProcessConsumer::close);
-        consumers.clear();
+    /** Stops the consumers gracefully; waits for the messages in progress, holding no plugin lock. */
+    public void stopConsumers() {
+        List<SqsProcessConsumer> stopping;
+        synchronized (lifecycleLock) {
+            stopping = List.copyOf(consumers);
+            consumers.clear();
+            consumersStarted = false;
+            generation++;
+        }
+        stopping.forEach(SqsProcessConsumer::close);
     }
 
     /** The running consumers, for status and tests. */
-    public synchronized List<SqsProcessConsumer> getConsumers() {
-        return List.copyOf(consumers);
+    public List<SqsProcessConsumer> getConsumers() {
+        synchronized (lifecycleLock) {
+            return List.copyOf(consumers);
+        }
     }
 
-    /** Stops the consumers and, if this plugin created it, closes the registry and its AWS clients. */
+    /**
+     * Stops the consumers and, if this plugin created it, closes the registry (which sends the queued after-commit
+     * messages first) and its AWS clients. A closed plugin refuses new sends.
+     */
     @Override
-    public synchronized void close() {
+    public void close() {
+        synchronized (lifecycleLock) {
+            closing = true;
+        }
+        // in-flight handlers still need the registry while the consumers stop, so it is released afterwards
         stopConsumers();
-        if (registry != null && ownsRegistry) {
-            registry.close();
-            registry = null;
+        AwsConnectionRegistry toClose = null;
+        synchronized (registryLock) {
+            registryReleased = true;
+            if (registry != null && ownsRegistry) {
+                toClose = registry;
+                registry = null;
+            }
+        }
+        if (toClose != null) {
+            toClose.close();
         }
     }
 }

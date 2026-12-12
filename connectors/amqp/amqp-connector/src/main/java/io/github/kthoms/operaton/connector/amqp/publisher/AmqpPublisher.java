@@ -12,10 +12,10 @@ import java.io.IOException;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.concurrent.ConcurrentLinkedDeque;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import org.operaton.bpm.engine.impl.cfg.TransactionState;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 import org.slf4j.Logger;
@@ -29,12 +29,20 @@ import org.slf4j.LoggerFactory;
  *
  * <p><b>Delivery semantics.</b> {@link #sendAfterCommit(OutboundMessage)} registers the publish as a transaction
  * listener on {@code COMMITTED}: nothing is published when the transaction rolls back, and a message is only
- * published for a state that is durable in the engine database. The publish is synchronous: it returns when the
- * broker confirmed the message (for a persistent message on a durable queue: after it was written to disk), or fails
- * when the broker negatively acknowledged it, returned it as unroutable ({@code mandatory}), or did not confirm
- * within the timeout. The commit and the publish are not atomic: if the JVM dies between them, or the broker is
- * unavailable, the message is lost (reported to the {@link DeliveryFailureHandler}); if the confirm times out the
- * message may still arrive. Use an outbox table when that is not acceptable.
+ * published for a state that is durable in the engine database. The listener only queues the publish on the bounded
+ * sender threads of an {@link AfterCommitDispatcher} and returns: the engine fires {@code COMMITTED} before it closes
+ * the command's database connection, so a publish inside the listener (it waits for the broker's confirm up to the
+ * timeout) would hold that connection and the job thread for as long as the broker is down. The queued publish
+ * returns when the broker confirmed the message (for a persistent message on a durable queue: after it was written to
+ * disk), or fails when the broker negatively acknowledged it, returned it as unroutable ({@code mandatory}), or did
+ * not confirm within the timeout. The commit and the publish are not atomic: if the JVM dies between them, or the
+ * broker is unavailable, the message is lost (reported to the {@link DeliveryFailureHandler}); if the confirm times
+ * out the message may still arrive. Messages of one transaction are queued in order, and published in order when the
+ * dispatcher has a single thread; with several threads the order of the publishes is not defined. Use an outbox
+ * table when that is not acceptable.
+ *
+ * <p>{@link #close()} drains the queued publishes (bounded by the dispatcher's shutdown timeout) when this publisher
+ * owns its dispatcher.
  */
 public final class AmqpPublisher implements AutoCloseable {
 
@@ -43,17 +51,43 @@ public final class AmqpPublisher implements AutoCloseable {
 
     private final AmqpBroker broker;
     private final DeliveryFailureHandler failureHandler;
+    private final AfterCommitDispatcher dispatcher;
+    private final boolean ownsDispatcher;
     private final ConcurrentLinkedDeque<PublishChannel> idle = new ConcurrentLinkedDeque<>();
     private final AtomicInteger idleCount = new AtomicInteger();
     private volatile boolean closed;
 
     /**
+     * A publisher with its own {@link AfterCommitDispatcher} with the defaults, closed by {@link #close()}.
+     *
      * @param broker the broker to publish to
      * @param failureHandler called when an after-commit publish fails
      */
     public AmqpPublisher(AmqpBroker broker, DeliveryFailureHandler failureHandler) {
+        this(broker, failureHandler, new AfterCommitDispatcher(), true);
+    }
+
+    /**
+     * A publisher that queues its after-commit publishes on a dispatcher shared with other publishers.
+     *
+     * @param broker the broker to publish to
+     * @param failureHandler called when an after-commit publish fails
+     * @param dispatcher the sender threads of after-commit publishes; <em>not</em> owned: the caller closes it, before
+     *     it closes this publisher (a queued publish needs the open publisher)
+     */
+    public AmqpPublisher(AmqpBroker broker, DeliveryFailureHandler failureHandler, AfterCommitDispatcher dispatcher) {
+        this(broker, failureHandler, dispatcher, false);
+    }
+
+    private AmqpPublisher(
+            AmqpBroker broker,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher,
+            boolean ownsDispatcher) {
         this.broker = Objects.requireNonNull(broker, "broker");
         this.failureHandler = Objects.requireNonNull(failureHandler, "failureHandler");
+        this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
+        this.ownsDispatcher = ownsDispatcher;
     }
 
     /**
@@ -74,13 +108,71 @@ public final class AmqpPublisher implements AutoCloseable {
         if (commandContext == null) {
             throw noCommand(message, null);
         }
-        commandContext.getTransactionContext().addTransactionListener(TransactionState.COMMITTED, ctx -> {
+        // The engine fires COMMITTED before it closes the command's database connection: a publish that waits for the
+        // broker in here would hold that connection (and the job thread) for as long as the broker is down. Only hand
+        // the publish over to the bounded sender threads and return.
+        AfterCommitBatch.add(
+                commandContext,
+                new AfterCommitSend(message).description(),
+                () -> {
+                    try {
+                        dispatcher.submit(new AfterCommitSend(message));
+                    } catch (RejectedExecutionException e) {
+                        failureHandler.onRejected(
+                                message,
+                                new AmqpDeliveryException(
+                                        "A message for exchange '%s' with routing key '%s' was not queued for sending: the after-commit queue is full or closed"
+                                                .formatted(message.exchange(), message.routingKey()),
+                                        e));
+                    }
+                },
+                reason -> failureHandler.onRejected(message, new AmqpDeliveryException(reason.getMessage(), reason)));
+    }
+
+    /** One queued after-commit publish; carries what is needed to report it when it cannot be sent. */
+    private final class AfterCommitSend implements AfterCommitDispatcher.Task {
+        private final OutboundMessage message;
+
+        AfterCommitSend(OutboundMessage message) {
+            this.message = message;
+        }
+
+        @Override
+        public void run() {
             try {
                 sendNow(message);
             } catch (AmqpDeliveryException e) {
-                failureHandler.onFailure(message, e);
+                report(e);
             }
-        });
+        }
+
+        @Override
+        public String description() {
+            return "Message for exchange '%s' with routing key '%s' on broker %s"
+                    .formatted(
+                            message.exchange(),
+                            message.routingKey(),
+                            broker.config().describe());
+        }
+
+        @Override
+        public void onAbandoned(RuntimeException reason) {
+            report(new AmqpDeliveryException(reason.getMessage(), reason));
+        }
+
+        private void report(AmqpDeliveryException failure) {
+            try {
+                failureHandler.onFailure(message, failure);
+            } catch (RuntimeException handlerFailure) {
+                // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
+                handlerFailure.addSuppressed(failure);
+                LOG.error(
+                        "The AMQP failure handler failed for the message to exchange '{}' with routing key '{}'",
+                        message.exchange(),
+                        message.routingKey(),
+                        handlerFailure);
+            }
+        }
     }
 
     private static IllegalStateException noCommand(OutboundMessage message, Throwable cause) {
@@ -226,9 +318,15 @@ public final class AmqpPublisher implements AutoCloseable {
         }
     }
 
-    /** Closes the pooled channels; later publishes fail. */
+    /**
+     * Closes the pooled channels; later publishes fail. A dispatcher this publisher owns is drained first (at most its
+     * shutdown timeout; the rest is reported to the failure handler).
+     */
     @Override
     public void close() {
+        if (ownsDispatcher) {
+            dispatcher.close();
+        }
         closed = true;
         PublishChannel channel;
         while ((channel = idle.pollFirst()) != null) {

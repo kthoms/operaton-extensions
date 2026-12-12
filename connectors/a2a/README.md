@@ -176,7 +176,7 @@ sees tasks started with the old token; use a named client for tokens that are ro
 > `printf %s "$TOKEN" | shasum -a 256 | cut -c1-12` (prefix the result with `client-`).
 
 A follow-up `SendMessage` with `taskId` (and optionally `contextId`) is correlated to the skill's
-`input-message-name`. Without `returnImmediately` the call waits for the task to end or need input, at most
+`input-message-name`, and only ever to the waiting task: if the task stopped waiting between the check and the correlation, the follow-up is refused with `UNSUPPORTED_OPERATION` ("not waiting for input any more") and never starts a process through a message start event of the same name. This uses the engine's non-public `MessageCorrelationBuilderImpl#executionsOnly()` (present in 2.0, 2.1 and 2.2); the server refuses to be built on an engine without it when a skill has an `input-message-name`. Without `returnImmediately` the call waits for the task to end or need input, at most
 `blocking-timeout` (default 30 s), then returns the working task. `GetTask`, `CancelTask` and `SendMessage` are
 implemented; `ListTasks`, streaming, push notifications and the extended card answer `UnsupportedOperationError`
 (-32004; push: -32003). The `A2A-Version` header is required (`1.0`); an empty value means 0.3 per spec and gets

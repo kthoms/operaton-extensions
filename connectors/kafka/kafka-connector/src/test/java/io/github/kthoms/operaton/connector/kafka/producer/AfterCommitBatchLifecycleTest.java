@@ -1,0 +1,161 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.kafka.producer;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
+
+import io.github.kthoms.operaton.connector.kafka.EngineSupport;
+import io.github.kthoms.operaton.connector.kafka.KafkaConnectorPlugin;
+import io.github.kthoms.operaton.connector.kafka.LogCapture;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.test.Deployment;
+import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
+import org.operaton.bpm.engine.variable.Variables;
+
+/**
+ * The buffer of {@link AfterCommitBatch} is released whatever happens to the transaction, and a delivery that is not
+ * made after the transaction began to commit is never silent.
+ */
+@Deployment(resources = {"bpmn/produce-connector.bpmn", "bpmn/produce-then-fail.bpmn", "bpmn/listener-then-send.bpmn"})
+class AfterCommitBatchLifecycleTest {
+
+    static final String MARK = "life-topic";
+    static final List<String> REJECTED = new CopyOnWriteArrayList<>();
+    static final List<String> FAILED = new CopyOnWriteArrayList<>();
+    static final KafkaConnectorPlugin PLUGIN = plugin();
+
+    @RegisterExtension
+    static ProcessEngineExtension engine = EngineSupport.engine(PLUGIN);
+
+    @AfterAll
+    static void closePlugin() {
+        PLUGIN.close();
+    }
+
+    private static KafkaConnectorPlugin plugin() {
+        KafkaConnectorPlugin plugin = new KafkaConnectorPlugin();
+        plugin.setBootstrapServers("localhost:1");
+        plugin.setProducerProperties(Map.of("max.block.ms", "300"));
+        plugin.setSendTimeoutMillis(500);
+        plugin.setAutoStartConsumers(false);
+        plugin.setDeliveryFailureHandler(new DeliveryFailureHandler() {
+            @Override
+            public void onFailure(OutboundMessage message, KafkaDeliveryException failure) {
+                FAILED.add(message.topic());
+            }
+
+            @Override
+            public void onRejected(OutboundMessage message, KafkaDeliveryException failure) {
+                REJECTED.add(message.topic() + " | " + failure.getMessage());
+            }
+        });
+        return plugin;
+    }
+
+    @Test
+    void theBufferIsReleasedAfterACommit() {
+        RuntimeService runtime = engine.getRuntimeService();
+
+        runtime.startProcessInstanceByKey(
+                "produce-connector", Variables.putValue("topic", "life-topic").putValue("payload", "secret"));
+
+        assertThat(AfterCommitBatch.pending()).isZero();
+        assertThat(REJECTED).isEmpty();
+        // the command context listener fires before the commit: the delivery must still have been made (here it was
+        // handed to the sender thread, which fails against the unreachable server)
+        await().atMost(Duration.ofSeconds(30)).until(() -> FAILED.stream().anyMatch(f -> f.contains(MARK)));
+    }
+
+    @Test
+    void theBufferIsReleasedAfterARollbackAndNothingIsReported() {
+        RuntimeService runtime = engine.getRuntimeService();
+
+        try (LogCapture log = new LogCapture()) {
+            assertThatThrownBy(() -> runtime.startProcessInstanceByKey(
+                            "produce-then-fail",
+                            Variables.putValue("topic", "life-topic").putValue("payload", "secret")))
+                    .hasMessageContaining("boom");
+
+            assertThat(log.text()).doesNotContain("NOT delivered");
+        }
+        assertThat(AfterCommitBatch.pending()).isZero();
+        assertThat(REJECTED).isEmpty();
+    }
+
+    @Test
+    void whenAnEarlierListenerThrowsTheUndeliveredSendIsLoggedAndReportedAndTheBufferIsReleased() {
+        RuntimeService runtime = engine.getRuntimeService();
+
+        try (LogCapture log = new LogCapture()) {
+            assertThatThrownBy(() -> runtime.startProcessInstanceByKey(
+                            "listener-then-send",
+                            Variables.putValue("topic", "life-topic").putValue("payload", "secret")))
+                    .hasStackTraceContaining("earlier COMMITTED listener failed");
+
+            assertThat(log.text())
+                    .contains("ERROR")
+                    .contains("life-topic")
+                    .contains("was NOT delivered")
+                    .doesNotContain("secret");
+        }
+        assertThat(REJECTED).singleElement().asString().contains("life-topic").contains("was not delivered");
+        assertThat(AfterCommitBatch.pending()).isZero();
+    }
+
+    @Test
+    void everyEntryIsDeliveredWhateverAnEarlierOneThrew() {
+        List<String> attempted = new CopyOnWriteArrayList<>();
+        List<AfterCommitBatch.Entry> entries = List.of(
+                entry(attempted, "a", new AssertionError("an Error")),
+                entry(attempted, "b", null),
+                entry(attempted, "c", new IllegalStateException("a failure")));
+
+        assertThatThrownBy(() -> AfterCommitBatch.deliverAll(entries))
+                .isInstanceOf(AssertionError.class)
+                .hasMessage("an Error")
+                .satisfies(
+                        e -> assertThat(e.getSuppressed()).singleElement().isInstanceOf(IllegalStateException.class));
+        assertThat(attempted).containsExactly("a", "b", "c");
+    }
+
+    @Test
+    void aVirtualMachineErrorIsRethrownAfterTheRemainingEntriesWereDelivered() {
+        List<String> attempted = new CopyOnWriteArrayList<>();
+        List<AfterCommitBatch.Entry> entries = List.of(
+                entry(attempted, "a", new IllegalStateException("a failure")),
+                entry(attempted, "b", new OutOfMemoryError("no memory")),
+                entry(attempted, "c", null));
+
+        assertThatThrownBy(() -> AfterCommitBatch.deliverAll(entries))
+                .isInstanceOf(OutOfMemoryError.class)
+                .satisfies(
+                        e -> assertThat(e.getSuppressed()).singleElement().isInstanceOf(IllegalStateException.class));
+        assertThat(attempted).containsExactly("a", "b", "c");
+    }
+
+    private static AfterCommitBatch.Entry entry(List<String> attempted, String name, Throwable failure) {
+        return new AfterCommitBatch.Entry(
+                name,
+                () -> {
+                    attempted.add(name);
+                    if (failure instanceof Error error) {
+                        throw error;
+                    }
+                    if (failure instanceof RuntimeException runtime) {
+                        throw runtime;
+                    }
+                },
+                reason -> {});
+    }
+}

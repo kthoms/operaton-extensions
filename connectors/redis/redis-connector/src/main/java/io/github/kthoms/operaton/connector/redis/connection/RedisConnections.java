@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.redis.connection;
 
+import io.github.kthoms.operaton.connector.redis.delivery.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.redis.delivery.DeliveryFailureHandler;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -20,6 +21,7 @@ public final class RedisConnections implements AutoCloseable {
 
     private final Map<String, RedisConnection> connections;
     private final String defaultName;
+    private final AfterCommitDispatcher dispatcher;
 
     /**
      * @param configs the connection settings by logical name
@@ -29,31 +31,56 @@ public final class RedisConnections implements AutoCloseable {
      */
     public RedisConnections(
             Map<String, RedisConnectionConfig> configs, String defaultName, DeliveryFailureHandler failureHandler) {
-        Objects.requireNonNull(configs, "configs");
-        if (configs.isEmpty()) {
-            throw new IllegalArgumentException("Redis connector: at least one connection must be configured");
-        }
-        Map<String, RedisConnection> created = new LinkedHashMap<>();
-        configs.forEach((name, config) -> {
-            if (!name.equals(config.name())) {
-                throw new IllegalArgumentException("Redis connector: connection key '%s' differs from its name '%s'"
-                        .formatted(name, config.name()));
+        this(configs, defaultName, failureHandler, new AfterCommitDispatcher());
+    }
+
+    /**
+     * @param configs the connection settings by logical name
+     * @param defaultName the connection used when none is named; may be {@code null} when there is exactly one
+     * @param failureHandler handles failed after-commit publishes and stream appends
+     * @param dispatcher the sender threads of after-commit commands, shared by all connections; owned by this object
+     *     from now on (drained by {@link #close()} before the connections close, also closed when the configuration is
+     *     invalid)
+     * @throws IllegalArgumentException when there is no connection, the default is unknown or ambiguous
+     */
+    public RedisConnections(
+            Map<String, RedisConnectionConfig> configs,
+            String defaultName,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher) {
+        Objects.requireNonNull(dispatcher, "dispatcher");
+        try {
+            Objects.requireNonNull(configs, "configs");
+            if (configs.isEmpty()) {
+                throw new IllegalArgumentException("Redis connector: at least one connection must be configured");
             }
-            created.put(name, new RedisConnection(config, failureHandler));
-        });
-        if (defaultName != null && !defaultName.isBlank()) {
-            if (!created.containsKey(defaultName)) {
-                throw new IllegalArgumentException(
-                        "Redis connector: default connection '%s' is not configured; connections: %s"
-                                .formatted(defaultName, created.keySet()));
+            Map<String, RedisConnection> created = new LinkedHashMap<>();
+            configs.forEach((name, config) -> {
+                if (!name.equals(config.name())) {
+                    throw new IllegalArgumentException("Redis connector: connection key '%s' differs from its name '%s'"
+                            .formatted(name, config.name()));
+                }
+                created.put(name, new RedisConnection(config, failureHandler, dispatcher));
+            });
+            if (defaultName != null && !defaultName.isBlank()) {
+                if (!created.containsKey(defaultName)) {
+                    throw new IllegalArgumentException(
+                            "Redis connector: default connection '%s' is not configured; connections: %s"
+                                    .formatted(defaultName, created.keySet()));
+                }
+                this.defaultName = defaultName;
+            } else if (created.size() == 1) {
+                this.defaultName = created.keySet().iterator().next();
+            } else {
+                this.defaultName = null;
             }
-            this.defaultName = defaultName;
-        } else if (created.size() == 1) {
-            this.defaultName = created.keySet().iterator().next();
-        } else {
-            this.defaultName = null;
+            this.connections = Map.copyOf(created);
+        } catch (RuntimeException e) {
+            // the dispatcher is owned by the object that is not going to exist
+            dispatcher.close();
+            throw e;
         }
-        this.connections = Map.copyOf(created);
+        this.dispatcher = dispatcher;
     }
 
     /**
@@ -86,9 +113,16 @@ public final class RedisConnections implements AutoCloseable {
         return connections.values();
     }
 
-    /** Closes every connection. */
+    /**
+     * Sends the queued after-commit commands (at most the dispatcher's shutdown timeout; the rest is reported to the
+     * failure handler), then closes every connection.
+     */
     @Override
     public void close() {
-        connections.values().forEach(RedisConnection::close);
+        try {
+            dispatcher.close();
+        } finally {
+            connections.values().forEach(RedisConnection::close);
+        }
     }
 }

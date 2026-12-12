@@ -8,6 +8,6 @@ package io.github.kthoms.operaton.connector.gcppubsub.inbound;
 public enum InboundAction {
     /** Start a process instance of {@code processDefinitionKey}. */
     START_PROCESS,
-    /** Correlate the message {@code messageName} (to a waiting instance or a message start event). */
+    /** Correlate the message {@code messageName} (to a waiting instance only, never to a message start event). */
     CORRELATE_MESSAGE
 }

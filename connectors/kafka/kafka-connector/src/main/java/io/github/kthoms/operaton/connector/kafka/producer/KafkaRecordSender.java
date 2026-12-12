@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.apache.kafka.clients.producer.KafkaProducer;
@@ -21,7 +22,6 @@ import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.header.internals.RecordHeader;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
-import org.operaton.bpm.engine.impl.cfg.TransactionState;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 import org.slf4j.Logger;
@@ -35,10 +35,17 @@ import org.slf4j.LoggerFactory;
  *
  * <p><b>Delivery semantics.</b> {@link #sendAfterCommit(OutboundMessage)} registers the send as a transaction
  * listener on {@code COMMITTED}: nothing is sent when the transaction rolls back, and a record is only sent for a
- * state that is durable in the engine database. The send is synchronous and waits for the acknowledgement up to the
- * timeout. The commit and the send are not atomic: if the JVM dies between them, or the broker is unavailable, the
- * record is lost (reported to the {@link DeliveryFailureHandler}); if the acknowledgement times out the record may
- * still arrive. Use an outbox table when that is not acceptable.
+ * state that is durable in the engine database. The listener only queues the send on the bounded sender threads of
+ * an {@link AfterCommitDispatcher} and returns: the engine fires {@code COMMITTED} before it closes the command's
+ * database connection, so a send inside the listener (it waits for the acknowledgement up to the timeout) would hold
+ * that connection and the job thread for as long as the broker is down. The commit and the send are not atomic: if
+ * the JVM dies between them, or the broker is unavailable, the record is lost (reported to the {@link
+ * DeliveryFailureHandler}); if the acknowledgement times out the record may still arrive. Records of one transaction
+ * are queued in order, and sent in order when the dispatcher has a single thread; with several threads the order of
+ * the sends is not defined. Use an outbox table when that is not acceptable.
+ *
+ * <p>{@link #close()} drains the queued sends (bounded by the dispatcher's shutdown timeout) before it closes the
+ * producer.
  */
 public final class KafkaRecordSender implements AutoCloseable {
 
@@ -50,9 +57,10 @@ public final class KafkaRecordSender implements AutoCloseable {
     private final Producer<byte[], byte[]> producer;
     private final Duration defaultTimeout;
     private final DeliveryFailureHandler failureHandler;
+    private final AfterCommitDispatcher dispatcher;
 
     /**
-     * Creates the producer.
+     * Creates the producer, with an {@link AfterCommitDispatcher} with the defaults.
      *
      * @param producerProperties Kafka producer properties ({@code bootstrap.servers} is required); serializers are
      *     forced to byte arrays
@@ -63,31 +71,72 @@ public final class KafkaRecordSender implements AutoCloseable {
      */
     public KafkaRecordSender(
             Map<String, ?> producerProperties, Duration defaultTimeout, DeliveryFailureHandler failureHandler) {
-        this(createProducer(producerProperties, defaultTimeout), defaultTimeout, failureHandler);
+        this(producerProperties, defaultTimeout, failureHandler, new AfterCommitDispatcher());
     }
 
-    /** For tests and custom producers. */
+    /**
+     * Creates the producer.
+     *
+     * @param dispatcher the sender threads of after-commit sends; owned by this sender from now on (closed by {@link
+     *     #close()}, also when the producer cannot be created)
+     * @see #KafkaRecordSender(Map, Duration, DeliveryFailureHandler)
+     */
+    public KafkaRecordSender(
+            Map<String, ?> producerProperties,
+            Duration defaultTimeout,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher) {
+        this(
+                createProducer(producerProperties, defaultTimeout, dispatcher),
+                defaultTimeout,
+                failureHandler,
+                dispatcher);
+    }
+
+    /** For tests and custom producers; with an {@link AfterCommitDispatcher} with the defaults. */
     public KafkaRecordSender(
             Producer<byte[], byte[]> producer, Duration defaultTimeout, DeliveryFailureHandler failureHandler) {
+        this(producer, defaultTimeout, failureHandler, new AfterCommitDispatcher());
+    }
+
+    /**
+     * For tests and custom producers.
+     *
+     * @param dispatcher the sender threads of after-commit sends; owned by this sender from now on
+     */
+    public KafkaRecordSender(
+            Producer<byte[], byte[]> producer,
+            Duration defaultTimeout,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher) {
         this.producer = Objects.requireNonNull(producer, "producer");
         this.defaultTimeout = Objects.requireNonNull(defaultTimeout, "defaultTimeout");
         this.failureHandler = Objects.requireNonNull(failureHandler, "failureHandler");
+        this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
     }
 
-    private static Producer<byte[], byte[]> createProducer(Map<String, ?> properties, Duration timeout) {
-        Objects.requireNonNull(properties, "producerProperties");
-        Object bootstrap = properties.get(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG);
-        if (bootstrap == null || bootstrap.toString().isBlank()) {
-            throw new IllegalArgumentException(
-                    "Kafka producer property '%s' is required".formatted(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG));
+    private static Producer<byte[], byte[]> createProducer(
+            Map<String, ?> properties, Duration timeout, AfterCommitDispatcher dispatcher) {
+        Objects.requireNonNull(dispatcher, "dispatcher");
+        try {
+            Objects.requireNonNull(properties, "producerProperties");
+            Object bootstrap = properties.get(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG);
+            if (bootstrap == null || bootstrap.toString().isBlank()) {
+                throw new IllegalArgumentException(
+                        "Kafka producer property '%s' is required".formatted(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG));
+            }
+            Map<String, Object> config = new HashMap<>(properties);
+            config.putIfAbsent(ProducerConfig.CLIENT_ID_CONFIG, "operaton-kafka-producer");
+            config.putIfAbsent(ProducerConfig.ACKS_CONFIG, "all");
+            config.putIfAbsent(ProducerConfig.MAX_BLOCK_MS_CONFIG, timeout.toMillis());
+            config.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class.getName());
+            config.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class.getName());
+            return new KafkaProducer<>(config);
+        } catch (RuntimeException e) {
+            // the dispatcher is owned by the sender that is not going to exist
+            dispatcher.close();
+            throw e;
         }
-        Map<String, Object> config = new HashMap<>(properties);
-        config.putIfAbsent(ProducerConfig.CLIENT_ID_CONFIG, "operaton-kafka-producer");
-        config.putIfAbsent(ProducerConfig.ACKS_CONFIG, "all");
-        config.putIfAbsent(ProducerConfig.MAX_BLOCK_MS_CONFIG, timeout.toMillis());
-        config.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class.getName());
-        config.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, ByteArraySerializer.class.getName());
-        return new KafkaProducer<>(config);
     }
 
     /**
@@ -108,13 +157,67 @@ public final class KafkaRecordSender implements AutoCloseable {
         if (commandContext == null) {
             throw noCommand(message, null);
         }
-        commandContext.getTransactionContext().addTransactionListener(TransactionState.COMMITTED, ctx -> {
+        // The engine fires COMMITTED before it closes the command's database connection: a send that waits for the
+        // broker in here would hold that connection (and the job thread) for as long as the broker is down. Only hand
+        // the send over to the bounded sender threads and return.
+        AfterCommitBatch.add(
+                commandContext,
+                new AfterCommitSend(message).description(),
+                () -> {
+                    try {
+                        dispatcher.submit(new AfterCommitSend(message));
+                    } catch (RejectedExecutionException e) {
+                        failureHandler.onRejected(
+                                message,
+                                new KafkaDeliveryException(
+                                        "A record for topic '%s' was not queued for sending: the after-commit queue is full or closed"
+                                                .formatted(message.topic()),
+                                        e));
+                    }
+                },
+                reason -> failureHandler.onRejected(message, new KafkaDeliveryException(reason.getMessage(), reason)));
+    }
+
+    /** One queued after-commit send; carries what is needed to report it when it cannot be sent. */
+    private final class AfterCommitSend implements AfterCommitDispatcher.Task {
+        private final OutboundMessage message;
+
+        AfterCommitSend(OutboundMessage message) {
+            this.message = message;
+        }
+
+        @Override
+        public void run() {
             try {
                 sendNow(message);
             } catch (KafkaDeliveryException e) {
-                failureHandler.onFailure(message, e);
+                report(e);
             }
-        });
+        }
+
+        @Override
+        public String description() {
+            return "Record for topic '%s' (partition %s)"
+                    .formatted(message.topic(), message.partition() == null ? "any" : message.partition());
+        }
+
+        @Override
+        public void onAbandoned(RuntimeException reason) {
+            report(new KafkaDeliveryException(reason.getMessage(), reason));
+        }
+
+        private void report(KafkaDeliveryException failure) {
+            try {
+                failureHandler.onFailure(message, failure);
+            } catch (RuntimeException handlerFailure) {
+                // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
+                handlerFailure.addSuppressed(failure);
+                LOG.error(
+                        "The Kafka failure handler failed for the record to topic '{}'",
+                        message.topic(),
+                        handlerFailure);
+            }
+        }
     }
 
     private static IllegalStateException noCommand(OutboundMessage message, Throwable cause) {
@@ -162,9 +265,21 @@ public final class KafkaRecordSender implements AutoCloseable {
         }
     }
 
-    /** Flushes outstanding records and closes the producer. */
+    /** The sender threads of after-commit sends: for status and tests. */
+    public AfterCommitDispatcher dispatcher() {
+        return dispatcher;
+    }
+
+    /**
+     * Sends the queued after-commit records (at most the dispatcher's shutdown timeout; the rest is reported to the
+     * failure handler), then flushes outstanding records and closes the producer.
+     */
     @Override
     public void close() {
-        producer.close(Duration.ofSeconds(10));
+        try {
+            dispatcher.close();
+        } finally {
+            producer.close(Duration.ofSeconds(10));
+        }
     }
 }

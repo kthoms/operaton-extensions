@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.jira;
 
+import io.github.kthoms.operaton.connector.jira.internal.LongText;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,18 +24,37 @@ import org.operaton.bpm.engine.impl.context.Context;
  */
 public final class JiraInstanceRegistry implements AutoCloseable {
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private final Map<String, JiraInstanceConfig> configs;
     private final String defaultInstance;
+    private final int stringVariableLimit;
     private final Map<String, JiraClient> clients = new ConcurrentHashMap<>();
     private volatile boolean closed;
+
+    /**
+     * A registry with the default {@code string-variable-limit} of {@value #DEFAULT_STRING_VARIABLE_LIMIT}
+     * characters.
+     *
+     * @see #JiraInstanceRegistry(Map, String, int)
+     */
+    public JiraInstanceRegistry(Map<String, JiraInstanceConfig> configs, String defaultInstance) {
+        this(configs, defaultInstance, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
 
     /**
      * @param configs the instances by name; at least one
      * @param defaultInstance the instance used when a call names none; may be {@code null} when there
      *     is exactly one instance
-     * @throws JiraException for an empty or invalid configuration
+     * @param stringVariableLimit the longest text a delegate stores as a string variable, 1 to 4000: 2000
+     *     is the width of the engine's text column on Oracle, 4000 on the other databases; longer text is
+     *     stored as a JSON object value
+     * @throws JiraException for an empty or invalid configuration or a limit outside 1 to 4000
      */
-    public JiraInstanceRegistry(Map<String, JiraInstanceConfig> configs, String defaultInstance) {
+    public JiraInstanceRegistry(
+            Map<String, JiraInstanceConfig> configs, String defaultInstance, int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         if (configs == null || configs.isEmpty()) {
             throw new JiraException(
                     "No Jira instance configured: define at least one under operaton.extensions.connector.jira.instances");
@@ -58,6 +78,11 @@ public final class JiraInstanceRegistry implements AutoCloseable {
         }
         this.configs = snapshot;
         this.defaultInstance = defaultInstance == null || defaultInstance.isBlank() ? null : defaultInstance;
+    }
+
+    /** The longest text a delegate stores as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /**

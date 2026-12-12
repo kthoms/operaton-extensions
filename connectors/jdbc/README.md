@@ -157,6 +157,14 @@ Outputs: `result`, `rowCount`, `truncated`.
 text and CLOB `String`, binary `byte[]`, `UUID` `UUID`, SQL arrays `List`, anything else (for example `jsonb`) its text.
 Rows are `LinkedHashMap`s, so the variables serialize with the default Java serialization.
 
+### String variable limit
+
+The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 characters on Oracle (`NVARCHAR2(2000)`), 4000 on the other databases (`activiti.<db>.create.engine.sql` in `operaton-engine`). A longer string fails the task when the transaction ends, and a job retry runs the SQL again. Only text values are string variables: rows, lists and maps are object variables, and `resultAs=json` gives a Spin JSON variable without a length limit. That leaves a `SINGLE_VALUE` text (a `TEXT` or `CLOB` column) and a text generated key.
+
+**Delegates** store such a text as an object value in the JSON data format when it is longer than `string-variable-limit` (default 2000, 1 to 4000, anything else stops the start); it reads back as the same `String`. That needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`), and without it the delegate fails with an explanation instead of the database error. `JdbcUpdateDelegate` with a `generatedKeyVariable` assumes a key of at most 255 characters (a UUID, a ULID or a ROWID are far below that): with a limit below 255 and no JSON serializer in the engine it refuses before the statement runs, because a failure to store the key after the statement committed would make every retry run the statement again (the data source commits on its own connection unless it takes part in the engine transaction, see Transactions). A longer text key without a JSON serializer fails after the statement. On a database other than Oracle you may raise the limit up to 4000.
+
+**The connector** cannot do this conversion: an output mapping such as `${result}` unwraps the value to a plain `String`. Use `resultAs=json` for rows, map a JSON text value through Spin, `<operaton:outputParameter name="doc">${S(result)}</operaton:outputParameter>`, or shorten the text in SQL (`SUBSTRING`) so that it stays below the limit of your database. A text that is not JSON needs the delegate.
+
 ### Errors
 
 Failures are thrown as `JdbcConnectorException` (with `getSqlState()`), reach the engine, and create an incident. The
@@ -169,6 +177,7 @@ Spring Boot properties, prefix `operaton.extensions.connector.jdbc` (`JdbcDataSo
 | Property | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Enable the auto-configuration. |
+| `string-variable-limit` | `2000` | Longest text a delegate stores as a string variable; longer texts become a JSON object value (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases, where you may raise it; anything else stops the start. Plugin setter `setStringVariableLimit`; with a `JdbcDataSourceRegistry` passed to the plugin, the third constructor argument. See [String variable limit](#string-variable-limit). |
 | `datasources.<name>.url` | | JDBC URL; the connector creates a HikariCP pool. |
 | `datasources.<name>.username`, `.password`, `.driver-class-name` | | Credentials and driver (optional with JDBC 4 drivers). |
 | `datasources.<name>.jndi-name` | | Use a JNDI `DataSource` instead. |
@@ -227,7 +236,7 @@ test.
 
 Design notes and best-guess decisions:
 
-- Fresh implementation; nothing ported (Camunda 8's JDBC connector is not reusable).
+- Fresh implementation; the only ported code is `internal/LongText.java` (CIB seven, Apache-2.0, via the AI LLM connector of this repository, see `NOTICE`): text over the `string-variable-limit` becomes a JSON object value in the delegates. Camunda 8's JDBC connector is not reusable.
 - The Connect SPI creates connectors with `ServiceLoader`, so they cannot receive configuration. `JdbcConnectors` is the
   one static, thread-safe holder, keyed by engine name, filled by `JdbcConnectorPlugin`.
 - Participation uses the engine's MyBatis connection (`DbSqlSession`, engine internal API). The engine rolls back a

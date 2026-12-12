@@ -28,12 +28,13 @@ import java.util.TreeSet;
  * @param sendMode background queue or synchronous write
  * @param batchSize documents per bulk request (background mode: the limit that triggers a request)
  * @param flushInterval background mode: longest time a queued document waits before its bulk request
- * @param queueCapacity background mode: documents the queue holds before committing threads wait
+ * @param queueCapacity documents the background queue holds (synchronous mode: committed transactions waiting for
+ *     the sender thread); when it is full the next documents are rejected at once, the committing thread never waits
  * @param maxRetries how often a failed request or a rejected document is retried
  * @param initialBackoff wait before the first retry; doubles per retry
  * @param maxBackoff upper limit of the wait between retries
- * @param sendTimeout synchronous mode and shutdown: longest wait for the documents of one transaction
- *     or for the queue to drain; background mode: how long a committing thread waits for a free queue slot
+ * @param sendTimeout longest wait on shutdown for the queued documents to be written; what is still
+ *     queued after that is reported as failed
  * @param includeVariableValues whether variable documents carry the variable value
  * @param maxVariableValueLength longest text value indexed; longer values are cut and flagged
  * @param lookupCacheSize how many document-to-index assignments are remembered
@@ -106,6 +107,10 @@ public record HistoryOpenSearchOptions(
                     "history-opensearch: maxBackoff must not be shorter than initialBackoff");
         }
         positive(sendTimeout, "sendTimeout");
+        if (sendTimeout.compareTo(Duration.ofMinutes(5)) > 0) {
+            throw new IllegalArgumentException(
+                    "history-opensearch: sendTimeout must be at most 5 minutes, was " + sendTimeout);
+        }
         if (maxVariableValueLength < 1) {
             throw new IllegalArgumentException(
                     "history-opensearch: maxVariableValueLength must be at least 1, was " + maxVariableValueLength);

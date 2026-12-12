@@ -134,6 +134,8 @@ public final class RedisStreamConsumer implements AutoCloseable {
             throw new IllegalStateException(
                     "Redis subscription '%s' is already started or closed".formatted(subscription.name()));
         }
+        // a correlating subscription needs a non-public engine method: an engine without it fails here, not per message
+        handler.verifyEngine();
         Duration commandTimeout = connection.config().commandTimeout();
         if (commandTimeout.compareTo(subscription.pollTimeout().plusSeconds(1)) < 0) {
             throw new IllegalStateException(

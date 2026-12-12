@@ -46,6 +46,31 @@ class S3ConnectorAutoConfigurationTest {
     }
 
     @Test
+    void mapsTheStringVariableLimitWithDefault2000() {
+        String[] store = {
+            "operaton.extensions.connector.s3.stores.docs.bucket=documents",
+            "operaton.extensions.connector.s3.stores.docs.region=eu-west-1"
+        };
+        runner.withPropertyValues(store)
+                .run(context -> assertThat(
+                                context.getBean(S3StoreRegistry.class).stringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(store)
+                .withPropertyValues("operaton.extensions.connector.s3.string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(S3StoreRegistry.class).stringVariableLimit())
+                        .isEqualTo(4000));
+        for (String value : new String[] {"0", "4001"}) {
+            runner.withPropertyValues(store)
+                    .withPropertyValues("operaton.extensions.connector.s3.string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
+
+    @Test
     void refusesToStartWithoutStores() {
         runner.run(context ->
                 assertThat(context).hasFailed().getFailure().hasStackTraceContaining("No S3 store configured"));

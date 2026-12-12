@@ -88,7 +88,7 @@ that span several extensions run from the repository's root with its wrapper.
 
 ### Process model PNG
 
-Every `.bpmn` file of an example has a PNG of the same name next to it
+Every `.bpmn` file of a Java extension's example (`plugins/`, `connectors/`: the folders `tools/render-bpmn.sh` scans) has a PNG of the same name next to it
 (`src/main/resources/bpmn/order-process.bpmn` and `.../order-process.png`), rendered from the BPMN
 source with `bpmn-to-image`, as in operaton-examples. Mermaid and hand-drawn diagrams are not used:
 they drift from the model. The README embeds the PNG right after the `## Process model` heading:

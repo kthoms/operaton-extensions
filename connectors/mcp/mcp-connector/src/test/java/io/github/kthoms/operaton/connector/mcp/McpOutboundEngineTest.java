@@ -213,8 +213,9 @@ class McpOutboundEngineTest {
     @Deployment(resources = "bpmn/mcp-generic.bpmn")
     void listsToolsResourcesAndPrompts() {
         ProcessInstance tools = run("operation", "listTools", "connection", "tools");
-        assertThat((String) variable(tools, "names")).isEqualTo("[\"echo\",\"add\",\"fail\",\"leak\",\"slow\"]");
-        assertThat(variable(tools, "count")).isEqualTo(5);
+        assertThat((String) variable(tools, "names"))
+                .isEqualTo("[\"echo\",\"add\",\"fail\",\"leak\",\"slow\",\"fail_long\"]");
+        assertThat(variable(tools, "count")).isEqualTo(6);
 
         ProcessInstance resources = run("operation", "listResources", "connection", "tools");
         assertThat((String) variable(resources, "names")).isEqualTo("[\"mem://docs/readme\",\"mem://docs/big\"]");
@@ -484,8 +485,8 @@ class McpOutboundEngineTest {
 
         assertThat((String) variable(instance, "catalog")).contains("\"name\":\"echo\"");
         assertThat((String) variable(instance, "catalogNames"))
-                .isEqualTo("[\"echo\",\"add\",\"fail\",\"leak\",\"slow\"]");
-        assertThat(variable(instance, "catalogCount")).isEqualTo(5);
+                .isEqualTo("[\"echo\",\"add\",\"fail\",\"leak\",\"slow\",\"fail_long\"]");
+        assertThat(variable(instance, "catalogCount")).isEqualTo(6);
     }
 
     static int closedPort() {

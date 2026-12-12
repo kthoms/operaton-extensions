@@ -62,10 +62,21 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBean = true;
 
-    private PulsarMessageSender sender;
+    // Locking: the sender is read on every send (job threads, inbound handler threads), so reading it takes no lock
+    // once it exists. senderLock only serialises its creation, release and the wiring flag. lifecycleLock only guards
+    // the consumer list and its flags and is never held while a consumer starts or stops: stopping waits for handler
+    // threads, and those threads send through getSender().
+    private volatile PulsarMessageSender sender;
     private boolean wired;
-    private PulsarProduceDelegate delegate;
+    private volatile PulsarProduceDelegate delegate;
+    private final Object senderLock = new Object();
+    private volatile boolean released;
+    private final Object lifecycleLock = new Object();
     private final List<PulsarProcessConsumer> consumers = new ArrayList<>();
+    private boolean consumersStarted;
+    private boolean starting;
+    private long generation;
+    private boolean closing;
 
     /** The broker service URL ({@code pulsar://host:6650}, {@code pulsar+ssl://...}); required. */
     public void setServiceUrl(String serviceUrl) {
@@ -139,14 +150,30 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
     }
 
     /**
-     * The sender (and with it the client); created on first use.
+     * The sender (and with it the client); created on first use. Lock-free once created.
      *
-     * @throws IllegalStateException when no service URL is configured
+     * @throws IllegalStateException when no service URL is configured or the plugin is {@link #close() closed}
      * @throws IllegalArgumentException for an unknown client or producer property
      * @throws io.github.kthoms.operaton.connector.pulsar.producer.PulsarDeliveryException when the client cannot be
      *     created
      */
-    public synchronized PulsarMessageSender getSender() {
+    public PulsarMessageSender getSender() {
+        if (released) {
+            throw new IllegalStateException("The Pulsar plugin is closed");
+        }
+        PulsarMessageSender current = sender;
+        if (current != null) {
+            return current;
+        }
+        synchronized (senderLock) {
+            return senderLocked();
+        }
+    }
+
+    private PulsarMessageSender senderLocked() {
+        if (released) {
+            throw new IllegalStateException("The Pulsar plugin is closed");
+        }
         if (sender == null) {
             if (serviceUrl == null || serviceUrl.isBlank()) {
                 throw new IllegalStateException("Pulsar connector: serviceUrl is required");
@@ -165,11 +192,17 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
     }
 
     /** The delegate for {@code operaton:delegateExpression}; see {@link PulsarProduceDelegate}. */
-    public synchronized PulsarProduceDelegate getProduceDelegate() {
-        if (delegate == null) {
-            delegate = new PulsarProduceDelegate(getSender());
+    public PulsarProduceDelegate getProduceDelegate() {
+        PulsarProduceDelegate current = delegate;
+        if (current != null && !released) {
+            return current;
         }
-        return delegate;
+        synchronized (senderLock) {
+            if (delegate == null) {
+                delegate = new PulsarProduceDelegate(senderLocked());
+            }
+            return delegate;
+        }
     }
 
     @Override
@@ -197,8 +230,9 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
     public void postProcessEngineBuild(ProcessEngine processEngine) {
         // after every preInit: the connect plugin (re)loads the connectors in its preInit
         if (ConnectorWiring.available()) {
-            ConnectorWiring.wire(getSender());
-            synchronized (this) {
+            PulsarMessageSender messageSender = getSender();
+            ConnectorWiring.wire(messageSender);
+            synchronized (senderLock) {
                 wired = true;
             }
         } else {
@@ -211,16 +245,29 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
 
     /**
      * Starts one {@link PulsarProcessConsumer} per subscription. A worker that fails later keeps trying to recover
-     * (see {@link PulsarProcessConsumer}); watch {@link #isHealthy()}.
+     * (see {@link PulsarProcessConsumer}); watch {@link #isHealthy()}. Blocks while the consumers subscribe, but never
+     * blocks sends or {@link #getSender()}.
      *
-     * @throws IllegalStateException when already started
+     * @throws IllegalStateException when already started or the plugin is closed
      */
-    public synchronized void startConsumers(ProcessEngine processEngine) {
-        if (!consumers.isEmpty()) {
-            throw new IllegalStateException("The Pulsar consumers are already started");
+    public void startConsumers(ProcessEngine processEngine) {
+        long myGeneration;
+        synchronized (lifecycleLock) {
+            if (closing) {
+                throw new IllegalStateException("The Pulsar plugin is closed");
+            }
+            if (starting) {
+                throw new IllegalStateException("The Pulsar consumers are already starting");
+            }
+            if (consumersStarted) {
+                throw new IllegalStateException("The Pulsar consumers are already started");
+            }
+            consumersStarted = true;
+            starting = true;
+            myGeneration = generation;
         }
-        PulsarMessageSender messageSender = getSender();
         try {
+            PulsarMessageSender messageSender = getSender();
             for (InboundSubscription subscription : subscriptions) {
                 PulsarProcessConsumer consumer = PulsarProcessConsumer.create(
                         subscription,
@@ -228,56 +275,91 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
                         processEngine.getRuntimeService(),
                         messageSender,
                         Duration.ofMillis(shutdownTimeoutMillis));
-                consumers.add(consumer);
+                synchronized (lifecycleLock) {
+                    if (closing || generation != myGeneration) {
+                        throw new IllegalStateException(
+                                "The Pulsar consumers were stopped while they started; the remaining ones are not started");
+                    }
+                    consumers.add(consumer);
+                }
                 consumer.start();
+            }
+            synchronized (lifecycleLock) {
+                if (closing || generation != myGeneration) {
+                    throw new IllegalStateException("The Pulsar consumers were stopped while they started");
+                }
             }
         } catch (RuntimeException e) {
             stopConsumers();
             throw e;
+        } finally {
+            synchronized (lifecycleLock) {
+                starting = false;
+            }
         }
     }
 
-    /** Stops the consumers gracefully. */
-    public synchronized void stopConsumers() {
-        consumers.forEach(PulsarProcessConsumer::close);
-        consumers.clear();
+    /** Stops the consumers gracefully; waits for the messages in progress, holding no plugin lock. */
+    public void stopConsumers() {
+        List<PulsarProcessConsumer> stopping;
+        synchronized (lifecycleLock) {
+            stopping = List.copyOf(consumers);
+            consumers.clear();
+            consumersStarted = false;
+            generation++;
+        }
+        stopping.forEach(PulsarProcessConsumer::close);
     }
 
     /** The running consumers, for status and tests. */
-    public synchronized List<PulsarProcessConsumer> getConsumers() {
-        return List.copyOf(consumers);
+    public List<PulsarProcessConsumer> getConsumers() {
+        synchronized (lifecycleLock) {
+            return List.copyOf(consumers);
+        }
     }
 
     /**
      * Whether every started consumer is healthy: its workers run and none is failing. {@code true} when no consumer
      * was started. A failing worker is also logged at ERROR on every attempt to recover.
      */
-    public synchronized boolean isHealthy() {
-        return consumers.stream().allMatch(PulsarProcessConsumer::isHealthy);
+    public boolean isHealthy() {
+        return getConsumers().stream().allMatch(PulsarProcessConsumer::isHealthy);
     }
 
     /** The current failures of all consumers' workers (empty when {@link #isHealthy()}). */
-    public synchronized List<Throwable> getConsumerFailures() {
+    public List<Throwable> getConsumerFailures() {
         List<Throwable> failures = new ArrayList<>();
-        consumers.forEach(consumer -> failures.addAll(consumer.failures()));
+        getConsumers().forEach(consumer -> failures.addAll(consumer.failures()));
         return failures;
     }
 
     /**
      * Stops the consumers, detaches the {@code pulsar-produce} connector from the sender (and closes the clients it
-     * created for requests with their own {@code serviceUrl}), and closes the producers and the client.
+     * created for requests with their own {@code serviceUrl}), and closes the producers and the client. Sends after
+     * this fail loudly.
      */
     @Override
-    public synchronized void close() {
-        stopConsumers();
-        if (sender != null && wired) {
-            ConnectorWiring.unwire(sender);
-            wired = false;
+    public void close() {
+        synchronized (lifecycleLock) {
+            closing = true;
         }
-        if (sender != null) {
-            sender.close();
+        // in-flight handlers still need the sender while the consumers stop, so it is released afterwards
+        stopConsumers();
+        PulsarMessageSender toClose;
+        boolean unwire;
+        synchronized (senderLock) {
+            released = true;
+            toClose = sender;
+            unwire = wired;
             sender = null;
             delegate = null;
+            wired = false;
+        }
+        if (toClose != null) {
+            if (unwire) {
+                ConnectorWiring.unwire(toClose);
+            }
+            toClose.close();
         }
     }
 }
