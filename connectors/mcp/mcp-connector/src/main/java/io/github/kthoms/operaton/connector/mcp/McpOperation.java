@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.mcp;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.github.kthoms.operaton.connector.mcp.internal.Json;
+import io.github.kthoms.operaton.connector.mcp.internal.LongText;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.operaton.bpm.engine.delegate.BpmnError;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -230,7 +232,14 @@ public enum McpOperation {
                 STRUCTURED_CONTENT, result.structuredContent() == null ? null : Json.write(result.structuredContent()));
         outputs.put(TRUNCATED, false);
         if (isError && mode != FailureMode.RESULT) {
-            throw toolError(tool, outputs, mode, execution, string(inputs, ERROR_VARIABLE_PREFIX), target.connection());
+            throw toolError(
+                    tool,
+                    outputs,
+                    mode,
+                    execution,
+                    string(inputs, ERROR_VARIABLE_PREFIX),
+                    target.connection(),
+                    service.stringVariableLimit());
         }
         truncateOversized(tool, outputs, service);
         return outputs;
@@ -242,7 +251,8 @@ public enum McpOperation {
             FailureMode mode,
             DelegateExecution execution,
             String prefixInput,
-            McpConnection connection) {
+            McpConnection connection,
+            int stringVariableLimit) {
         // the server's text may echo the credentials it received: nothing of it leaves unredacted
         String errorText = outputs.get(TEXT) == null ? null : McpService.redact((String) outputs.get(TEXT), connection);
         Map<String, Object> present = new LinkedHashMap<>();
@@ -260,8 +270,21 @@ public enum McpOperation {
         }
         if (execution != null) {
             String prefix = prefixInput == null ? DEFAULT_ERROR_VARIABLE_PREFIX : prefixInput;
-            execution.setVariable(prefix + "Tool", tool);
-            execution.setVariable(prefix + "ErrorText", errorText);
+            ProcessEngineConfigurationImpl configuration = (ProcessEngineConfigurationImpl)
+                    execution.getProcessEngine().getProcessEngineConfiguration();
+            try {
+                // a text longer than the string-variable-limit becomes a JSON object value, never a database error
+                execution.setVariable(prefix + "Tool", LongText.textValue(tool, stringVariableLimit, configuration));
+                execution.setVariable(
+                        prefix + "ErrorText", LongText.textValue(errorText, stringVariableLimit, configuration));
+            } catch (McpException e) {
+                // the tool already ran and reported an error: the storage problem must not hide it
+                LOG.error("The error variables of the MCP tool '{}' could not be stored: {}", tool, e.getMessage());
+                return new McpException(
+                        error.getMessage() + " (not raised as the BPMN error " + McpToolErrorException.ERROR_CODE
+                                + " because its variables cannot be stored: " + e.getMessage() + ")",
+                        error);
+            }
         }
         return new BpmnError(McpToolErrorException.ERROR_CODE, error.getMessage());
     }

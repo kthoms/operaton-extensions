@@ -170,6 +170,12 @@ final class McpTestServer implements AutoCloseable {
                 .description("Reports an error that echoes the credentials of the caller")
                 .inputSchema(new McpSchema.JsonSchema("object", Map.of(), List.of(), false, null, null))
                 .build();
+        McpSchema.Tool failLong = McpSchema.Tool.builder()
+                .name("fail_long")
+                .description("Reports a tool error whose text has the given length")
+                .inputSchema(new McpSchema.JsonSchema(
+                        "object", Map.of("length", Map.of("type", "integer")), List.of("length"), false, null, null))
+                .build();
         McpSchema.Tool slow = McpSchema.Tool.builder()
                 .name("slow")
                 .description("Answers after three seconds")
@@ -231,6 +237,13 @@ final class McpTestServer implements AutoCloseable {
                             .addTextContent("late")
                             .build();
                 })
+                .toolCall(
+                        failLong,
+                        (exchange, request) -> McpSchema.CallToolResult.builder()
+                                .addTextContent(
+                                        "e".repeat(((Number) request.arguments().get("length")).intValue()))
+                                .isError(true)
+                                .build())
                 .resources(
                         new McpServerFeatures.SyncResourceSpecification(
                                 readme,

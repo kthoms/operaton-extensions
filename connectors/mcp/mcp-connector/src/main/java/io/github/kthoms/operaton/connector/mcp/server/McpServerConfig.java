@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.mcp.server;
 
 import io.github.kthoms.operaton.connector.mcp.McpException;
+import io.github.kthoms.operaton.connector.mcp.internal.LongText;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -203,6 +204,7 @@ public class McpServerConfig {
     private boolean allowAnonymous;
     private Duration blockingTimeout = DEFAULT_BLOCKING_TIMEOUT;
     private Duration pollInterval = DEFAULT_POLL_INTERVAL;
+    private int stringVariableLimit = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
 
     public String getName() {
         return name;
@@ -334,6 +336,20 @@ public class McpServerConfig {
         this.pollInterval = pollInterval;
     }
 
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    /**
+     * The longest text of a tool argument that is stored as a string variable of the started process, 1 to 4000;
+     * a longer argument is stored as a JSON object value that reads back as the same {@code String} (needs Spin
+     * JSON in the engine). Default 2000, the width of the engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; the
+     * other supported databases hold 4000. A value outside 1 to 4000 stops the server from starting.
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+    }
+
     /**
      * A deep copy of every setting. {@link McpProcessServer} validates and keeps a copy, so a later change of the
      * bound bean (a property refresh, a setter call) can never bypass {@link #validate()}. A {@code null} tool,
@@ -355,12 +371,14 @@ public class McpServerConfig {
         copy.allowAnonymous = allowAnonymous;
         copy.blockingTimeout = blockingTimeout;
         copy.pollInterval = pollInterval;
+        copy.stringVariableLimit = stringVariableLimit;
         return copy;
     }
 
     /** @throws McpException if the configuration is incomplete or inconsistent */
     public void validate() {
         String where = "MCP server: ";
+        LongText.checkLimit(stringVariableLimit);
         if (isBlank(name)) {
             throw new McpException(where + "name is required");
         }

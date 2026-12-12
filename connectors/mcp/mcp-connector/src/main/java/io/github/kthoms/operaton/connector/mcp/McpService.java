@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.mcp;
 
+import io.github.kthoms.operaton.connector.mcp.internal.LongText;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientSseClientTransport;
@@ -55,6 +56,7 @@ public final class McpService {
     private final List<URI> allowedUrls = new ArrayList<>();
     private final Duration defaultRequestTimeout;
     private final int maxResultChars;
+    private final int stringVariableLimit;
 
     /**
      * @param connections the named connections (copied and validated)
@@ -69,6 +71,23 @@ public final class McpService {
             List<String> allowedUrls,
             Duration defaultRequestTimeout,
             int maxResultChars) {
+        this(connections, allowedUrls, defaultRequestTimeout, maxResultChars, LongText.DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param stringVariableLimit the longest text the delegate and the error variables store as a string
+     *     variable, 1 to 4000: 2000 is the width of the engine's text column on Oracle, 4000 on the other
+     *     databases; longer text is stored as a JSON object value
+     * @throws McpException if a connection or a value is invalid, or the limit is outside 1 to 4000
+     * @see #McpService(Map, List, Duration, int)
+     */
+    public McpService(
+            Map<String, McpConnection> connections,
+            List<String> allowedUrls,
+            Duration defaultRequestTimeout,
+            int maxResultChars,
+            int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         if (defaultRequestTimeout == null || defaultRequestTimeout.isNegative() || defaultRequestTimeout.isZero()) {
             throw new McpException("default-request-timeout must be a positive duration");
         }
@@ -102,6 +121,11 @@ public final class McpService {
 
     public int maxResultChars() {
         return maxResultChars;
+    }
+
+    /** The longest text stored as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /** Finds the target of a call: exactly one of a connection name or a URL. */

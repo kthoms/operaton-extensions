@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.mcp;
 
+import io.github.kthoms.operaton.connector.mcp.internal.LongText;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,6 +30,9 @@ public class McpPlugin extends AbstractProcessEnginePlugin {
     /** Default of {@link #setDefaultRequestTimeout}. */
     public static final Duration DEFAULT_REQUEST_TIMEOUT = Duration.ofSeconds(30);
 
+    /** Default of {@link #setStringVariableLimit}: 2000, the width of the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     /** Default of {@link #setMaxResultChars}. */
     public static final int DEFAULT_MAX_RESULT_CHARS = 1_000_000;
 
@@ -36,12 +40,13 @@ public class McpPlugin extends AbstractProcessEnginePlugin {
     private List<String> allowedUrls = new ArrayList<>();
     private Duration defaultRequestTimeout = DEFAULT_REQUEST_TIMEOUT;
     private int maxResultChars = DEFAULT_MAX_RESULT_CHARS;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
 
     private volatile McpService service;
 
     @Override
     public void preInit(ProcessEngineConfigurationImpl configuration) {
-        service = new McpService(connections, allowedUrls, defaultRequestTimeout, maxResultChars);
+        service = new McpService(connections, allowedUrls, defaultRequestTimeout, maxResultChars, stringVariableLimit);
     }
 
     /**
@@ -130,6 +135,20 @@ public class McpPlugin extends AbstractProcessEnginePlugin {
     /** Request timeout of a call that names a {@code url} instead of a connection. Default 30 seconds. */
     public void setDefaultRequestTimeout(Duration defaultRequestTimeout) {
         this.defaultRequestTimeout = defaultRequestTimeout;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    /**
+     * The longest text the delegate and the tool error variables store as a string variable, 1 to 4000; longer
+     * text is stored as a JSON object value (needs Spin JSON). Default 2000, the width of the engine's text
+     * column ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000. A value outside 1 to 4000
+     * stops the engine at startup.
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public int getMaxResultChars() {
