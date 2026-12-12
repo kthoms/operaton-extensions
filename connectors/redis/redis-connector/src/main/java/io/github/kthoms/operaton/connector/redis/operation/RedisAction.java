@@ -590,13 +590,14 @@ public final class RedisAction {
             try {
                 failureHandler.onFailure(description, failure);
             } catch (RuntimeException | Error handlerFailure) {
+                if (handlerFailure instanceof VirtualMachineError vme) {
+                    // rethrown, not swallowed: on the abandon path the dispatcher logs it and close() rethrows it
+                    // after the last abandoned message; on a sender thread the uncaught-exception handler prints it
+                    throw vme;
+                }
                 // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
                 handlerFailure.addSuppressed(failure);
                 LOG.error("The Redis failure handler failed for {}", description, handlerFailure);
-                if (handlerFailure instanceof VirtualMachineError vme) {
-                    // reported above; never swallowed: close() rethrows it once every abandoned message was reported
-                    throw vme;
-                }
             }
         }
     }
