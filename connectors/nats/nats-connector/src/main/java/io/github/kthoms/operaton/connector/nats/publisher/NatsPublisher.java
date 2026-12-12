@@ -106,6 +106,10 @@ public final class NatsPublisher {
         if (commandContext == null) {
             throw noCommand(message, null);
         }
+        if (dispatcher.isClosed()) {
+            throw new IllegalStateException("Cannot publish to subject '%s' after commit: the NATS plugin is closed"
+                    .formatted(message.subject()));
+        }
         // The engine fires COMMITTED before it closes the command's database connection: a blocking publish in here
         // would hold that connection (and the job thread) for as long as the server takes. Only hand the publish over,
         // and for all messages of the command from one listener.
@@ -184,10 +188,13 @@ public final class NatsPublisher {
         private void report(NatsDeliveryException failure) {
             try {
                 failureHandler.onFailure(message, failure);
-            } catch (RuntimeException handlerFailure) {
+            } catch (RuntimeException | Error handlerFailure) {
                 // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
                 handlerFailure.addSuppressed(failure);
                 LOG.error("The NATS failure handler failed for the {}", description(), handlerFailure);
+                if (handlerFailure instanceof VirtualMachineError fatal) {
+                    throw fatal;
+                }
             }
         }
     }

@@ -49,6 +49,7 @@ class AfterCommitDrainTest {
         String subject = NatsTestServer.unique("drain");
         String stream = NatsTestServer.createStream("drain", subject + ".>");
 
+        var publisher = PLUGIN.getServers().get("main").publisher();
         // one command, 40 messages: the commit only queues them
         engine.getProcessEngineConfiguration().getCommandExecutorTxRequired().execute(commandContext -> {
             for (int i = 0; i < 40; i++) {
@@ -67,6 +68,19 @@ class AfterCommitDrainTest {
         // close() returned: the sender threads delivered everything they had accepted
         assertThat(NatsTestServer.messages(stream)).isEqualTo(40);
         assertThat(FAILED).isEmpty();
+        // a handle handed out before close() refuses later messages in the command, before it commits
+        assertThatThrownBy(() -> engine.getProcessEngineConfiguration()
+                        .getCommandExecutorTxRequired()
+                        .execute(commandContext -> {
+                            publisher.sendAfterCommit(OutboundMessage.builder(subject + ".late")
+                                    .text("x")
+                                    .jetStream(true)
+                                    .build());
+                            return null;
+                        }))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("closed");
+        assertThat(NatsTestServer.messages(stream)).isEqualTo(40);
         assertThatThrownBy(PLUGIN::getServers)
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("closed");
