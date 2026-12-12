@@ -284,7 +284,7 @@ public final class PublishAction {
         return text == null || text.isBlank() ? null : text;
     }
 
-    private static DeliveryMode deliveryMode(Object raw) {
+    static DeliveryMode deliveryMode(Object raw) {
         String text = Values.toText(raw);
         if (text == null || text.isBlank()) {
             return DeliveryMode.AFTER_COMMIT;
