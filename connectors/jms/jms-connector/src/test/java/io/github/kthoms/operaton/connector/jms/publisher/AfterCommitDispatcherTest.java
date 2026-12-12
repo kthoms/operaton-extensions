@@ -146,6 +146,113 @@ class AfterCommitDispatcherTest {
     }
 
     @Test
+    void anErrorOfTheFailureHandlerSkipsNeitherTheOtherEventsNorTheSecondWaitAndIsRethrownAfterThem() throws Exception {
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch never = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicBoolean settled = new java.util.concurrent.atomic.AtomicBoolean();
+        List<String> reported = new CopyOnWriteArrayList<>();
+        AfterCommitDispatcher dispatcher = new AfterCommitDispatcher(1, 10, Duration.ofMillis(500));
+        // the running send needs a while after its interrupt: only the second wait lets close() see it settle
+        dispatcher.submit(new AfterCommitDispatcher.Task() {
+            @Override
+            public void run() {
+                running.countDown();
+                try {
+                    never.await();
+                } catch (InterruptedException e) {
+                    sleep(200);
+                    settled.set(true);
+                }
+            }
+
+            @Override
+            public String description() {
+                return "running";
+            }
+
+            @Override
+            public void onAbandoned(RuntimeException reason) {
+                throw new AssertionError("must not be abandoned");
+            }
+        });
+        running.await();
+        List<Throwable> errors =
+                List.of(new InternalError("first"), new LinkageError("second"), new IllegalStateException("third"));
+        for (int i = 0; i < errors.size(); i++) {
+            Throwable failure = errors.get(i);
+            String id = "evt-" + i;
+            dispatcher.submit(new AfterCommitDispatcher.Task() {
+                @Override
+                public void run() {
+                    throw new AssertionError("must not run");
+                }
+
+                @Override
+                public String description() {
+                    return id;
+                }
+
+                @Override
+                public void onAbandoned(RuntimeException reason) {
+                    reported.add(id);
+                    if (failure instanceof Error error) {
+                        throw error;
+                    }
+                    throw (RuntimeException) failure;
+                }
+            });
+        }
+
+        assertThatThrownBy(dispatcher::close).isInstanceOf(InternalError.class).hasMessage("first");
+
+        assertThat(reported).containsExactly("evt-0", "evt-1", "evt-2");
+        assertThat(settled).isTrue();
+    }
+
+    @Test
+    void anErrorThatIsNotFatalIsLoggedForEveryEventAndCloseReturns() throws Exception {
+        CountDownLatch running = new CountDownLatch(1);
+        CountDownLatch never = new CountDownLatch(1);
+        AtomicInteger reported = new AtomicInteger();
+        AfterCommitDispatcher dispatcher = new AfterCommitDispatcher(1, 10, Duration.ofMillis(100));
+        dispatcher.submit(new AfterCommitDispatcher.Task() {
+            public void run() {
+                running.countDown();
+                try {
+                    never.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+
+            public String description() {
+                return "running";
+            }
+
+            public void onAbandoned(RuntimeException reason) {}
+        });
+        running.await();
+        for (int i = 0; i < 2; i++) {
+            dispatcher.submit(new AfterCommitDispatcher.Task() {
+                public void run() {}
+
+                public String description() {
+                    return "e";
+                }
+
+                public void onAbandoned(RuntimeException reason) {
+                    reported.incrementAndGet();
+                    throw new LinkageError("handler broke");
+                }
+            });
+        }
+
+        dispatcher.close();
+
+        assertThat(reported).hasValue(2);
+    }
+
+    @Test
     void theSettingsAreValidated() {
         assertThatThrownBy(() -> new AfterCommitDispatcher(0, 1, Duration.ofSeconds(1)))
                 .isInstanceOf(IllegalArgumentException.class)
