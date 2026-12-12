@@ -5,12 +5,15 @@
 package io.github.kthoms.operaton.connector.awssqssns.delegate;
 
 import io.github.kthoms.operaton.connector.awssqssns.AwsConnectionRegistry;
+import io.github.kthoms.operaton.connector.awssqssns.internal.LongText;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.SendOutcome;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * Base of the SQS and SNS delegates, the {@link JavaDelegate} alternative to the connectors. They take the same
@@ -26,6 +29,14 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
 public abstract class AbstractOutboundDelegate implements JavaDelegate {
 
     private static final String RESULT_PREFIX = "resultPrefix";
+
+    /**
+     * The longest result text of a send: a message id is a UUID of 36 characters (the examples of
+     * https://docs.aws.amazon.com/AWSSimpleQueueService/latest/APIReference/API_SendMessage.html and
+     * https://docs.aws.amazon.com/sns/latest/api/API_Publish.html; the documentation states no maximum) and a FIFO
+     * sequence number is 128 bits, at most 39 digits. Only {@code IMMEDIATE} sends return them.
+     */
+    private static final int LONGEST_RESULT = 64;
 
     private final List<String> parameterNames;
     private final String defaultPrefix;
@@ -49,15 +60,29 @@ public abstract class AbstractOutboundDelegate implements JavaDelegate {
                 parameters.put(name, execution.getVariableLocal(name));
             }
         }
-        SendOutcome outcome =
-                send(registry != null ? registry : AwsConnectionRegistry.current(), parameters, execution);
+        AwsConnectionRegistry connections = registry != null ? registry : AwsConnectionRegistry.current();
+        int limit = connections.stringVariableLimit();
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        if (limit < LONGEST_RESULT && "IMMEDIATE".equalsIgnoreCase(String.valueOf(parameters.get("deliveryMode")))) {
+            // a message that was sent cannot be recalled: a failure to store its id would make every retry send it
+            // again
+            LongText.requireStorable(
+                    configuration,
+                    defaultPrefix,
+                    "the result holds a message id of up to " + LONGEST_RESULT
+                            + " characters and the string-variable-limit is only " + limit,
+                    LONGEST_RESULT);
+        }
+        SendOutcome outcome = send(connections, parameters, execution);
         if (outcome.result() != null) {
             Object custom = execution.getVariableLocal(RESULT_PREFIX);
             String prefix = custom == null || custom.toString().isBlank() ? defaultPrefix : custom.toString();
-            execution.setVariable(prefix + "MessageId", outcome.result().messageId());
+            execution.setVariable(
+                    prefix + "MessageId", LongText.value(outcome.result().messageId(), limit, configuration));
             if (outcome.result().sequenceNumber() != null) {
                 execution.setVariable(
-                        prefix + "SequenceNumber", outcome.result().sequenceNumber());
+                        prefix + "SequenceNumber",
+                        LongText.value(outcome.result().sequenceNumber(), limit, configuration));
             }
         }
     }

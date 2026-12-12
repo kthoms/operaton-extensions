@@ -42,7 +42,8 @@ public class AwsSqsSnsConnectorAutoConfiguration {
                 properties.getDefaultConnection(),
                 properties.getDelivery().getFailureMode().handler(),
                 new AfterCommitDispatcher(
-                        afterCommit.getThreads(), afterCommit.getQueueCapacity(), afterCommit.getShutdownTimeout()));
+                        afterCommit.getThreads(), afterCommit.getQueueCapacity(), afterCommit.getShutdownTimeout()),
+                properties.getStringVariableLimit());
     }
 
     /** The registry is owned (and closed) by its own bean; the plugin only closes what it started. */
