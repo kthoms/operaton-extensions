@@ -64,6 +64,33 @@ class SshServerConfigTest {
         assertInvalid(c -> c.setConnectTimeout(Duration.ZERO), "connect-timeout must be a positive duration");
         assertInvalid(c -> c.setAuthTimeout(null), "auth-timeout must be a positive duration");
         assertInvalid(c -> c.setCommandTimeout(Duration.ofSeconds(-1)), "command-timeout must be a positive duration");
+        assertInvalid(c -> c.setHeartbeatInterval(null), "heartbeat-interval must be zero");
+        assertInvalid(c -> c.setHeartbeatInterval(Duration.ofSeconds(-1)), "heartbeat-interval must be zero");
+        assertInvalid(c -> c.setHeartbeatMaxMissed(0), "heartbeat-max-missed must be at least 1, was 0");
+    }
+
+    @Test
+    void theHeartbeatIsOnByDefaultAndZeroSwitchesItOff() {
+        SshServerConfig config = valid();
+        assertThat(config.getHeartbeatInterval()).isEqualTo(Duration.ofSeconds(15));
+        assertThat(config.getHeartbeatMaxMissed()).isEqualTo(3);
+        config.setHeartbeatInterval(Duration.ZERO);
+        config.setHeartbeatMaxMissed(0); // irrelevant while the heartbeat is off
+        assertThatCode(() -> config.validate("web", SshServerConfig.DEFAULT_STRING_VARIABLE_LIMIT))
+                .doesNotThrowAnyException();
+        assertThat(config.copy().getHeartbeatInterval()).isEqualTo(Duration.ZERO);
+    }
+
+    @Test
+    void theHeartbeatIntervalIsZeroOrAtLeastOneMillisecond() {
+        SshServerConfig config = valid();
+        config.setHeartbeatInterval(Duration.ZERO);
+        assertThatCode(() -> config.validate("web", SshServerConfig.DEFAULT_STRING_VARIABLE_LIMIT))
+                .doesNotThrowAnyException();
+        config.setHeartbeatInterval(Duration.ofMillis(1));
+        assertThatCode(() -> config.validate("web", SshServerConfig.DEFAULT_STRING_VARIABLE_LIMIT))
+                .doesNotThrowAnyException();
+        assertInvalid(c -> c.setHeartbeatInterval(Duration.ofNanos(999_000)), "heartbeat-interval must be zero");
     }
 
     @Test

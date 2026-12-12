@@ -20,6 +20,8 @@ import java.time.Duration;
  * @param connectTimeout time for TCP and the SSH transport
  * @param authTimeout time for authentication
  * @param commandTimeout longest run time of a command
+ * @param heartbeatInterval interval of the SSH keepalive requests, zero when the heartbeat is off
+ * @param heartbeatMaxMissed unanswered keepalive requests after which the connection is closed
  * @param maxOutputBytes cap of stdout and of stderr, each, in effect (the configured one or the
  *     string-variable-limit)
  * @param stringVariableLimit the longest string variable of the engine's database (2000 on Oracle)
@@ -35,5 +37,7 @@ public record SshServerSettings(
         Duration connectTimeout,
         Duration authTimeout,
         Duration commandTimeout,
+        Duration heartbeatInterval,
+        int heartbeatMaxMissed,
         int maxOutputBytes,
         int stringVariableLimit) {}
