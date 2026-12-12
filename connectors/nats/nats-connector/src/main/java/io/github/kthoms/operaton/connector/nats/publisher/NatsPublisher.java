@@ -37,9 +37,9 @@ import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.operaton.bpm.engine.impl.cfg.TransactionState;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 import org.slf4j.Logger;
@@ -52,7 +52,11 @@ import org.slf4j.LoggerFactory;
  *
  * <p><b>Delivery semantics.</b> {@link #sendAfterCommit(OutboundMessage)} registers the publish as a transaction
  * listener on {@code COMMITTED}: nothing is published when the transaction rolls back, and a message is only
- * published for a state that is durable in the engine database. The publish is synchronous. A <em>JetStream</em>
+ * published for a state that is durable in the engine database. The listener only queues the publish on the
+ * {@link AfterCommitDispatcher}'s bounded sender threads and returns: the engine fires {@code COMMITTED} before it
+ * closes the command's database connection, so a blocking publish in the listener would hold the job thread and a
+ * pooled connection for as long as the server needs (or its outage lasts). On a sender thread the publish is
+ * synchronous. A <em>JetStream</em>
  * publish returns when a stream has stored the message and acknowledged it, and fails when no stream accepts the
  * subject, the expectations ({@code stream}) are not met or the acknowledgement does not arrive within the timeout.
  * A <em>core</em> publish returns when the server has taken the message (the connection is flushed); core NATS
@@ -71,14 +75,17 @@ public final class NatsPublisher {
 
     private final NatsServer server;
     private final DeliveryFailureHandler failureHandler;
+    private final AfterCommitDispatcher dispatcher;
 
     /**
      * @param server the server to publish to
-     * @param failureHandler called when an after-commit publish fails
+     * @param failureHandler called when an after-commit publish fails or cannot be queued
+     * @param dispatcher the sender threads of after-commit publishes; not owned, the caller closes it
      */
-    public NatsPublisher(NatsServer server, DeliveryFailureHandler failureHandler) {
+    public NatsPublisher(NatsServer server, DeliveryFailureHandler failureHandler, AfterCommitDispatcher dispatcher) {
         this.server = Objects.requireNonNull(server, "server");
         this.failureHandler = Objects.requireNonNull(failureHandler, "failureHandler");
+        this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
     }
 
     /**
@@ -99,16 +106,90 @@ public final class NatsPublisher {
         if (commandContext == null) {
             throw noCommand(message, null);
         }
-        commandContext.getTransactionContext().addTransactionListener(TransactionState.COMMITTED, ctx -> {
-            NatsDeliveryException failure;
+        // The engine fires COMMITTED before it closes the command's database connection: a blocking publish in here
+        // would hold that connection (and the job thread) for as long as the server takes. Only hand the publish over,
+        // and for all messages of the command from one listener.
+        AfterCommitBuffer.add(commandContext, this, message);
+    }
+
+    /** Hands one message to the sender threads; called by the command's single COMMITTED listener. */
+    void queue(OutboundMessage message) {
+        try {
+            dispatcher.submit(new AfterCommitSend(message));
+        } catch (RejectedExecutionException e) {
+            failureHandler.onRejected(
+                    message,
+                    new NatsDeliveryException(
+                            "Publishing to subject '%s' on NATS server %s was not queued: the after-commit queue is full or closed"
+                                    .formatted(
+                                            message.subject(), server.config().describe()),
+                            e));
+        }
+    }
+
+    /** Reports a message that will never be queued because another commit listener failed first. */
+    void reportUndelivered(OutboundMessage message, String why, Throwable cause) {
+        try {
+            failureHandler.onFailure(
+                    message,
+                    new NatsDeliveryException(
+                            "Publishing to subject '%s' on NATS server %s was not queued: %s"
+                                    .formatted(
+                                            message.subject(), server.config().describe(), why),
+                            cause));
+        } catch (RuntimeException handlerFailure) {
+            LOG.error(
+                    "The NATS failure handler failed for the undelivered message to subject '{}'",
+                    message.subject(),
+                    handlerFailure);
+        }
+    }
+
+    /** One queued after-commit publish; reports itself to the failure handler when it cannot be sent. */
+    private final class AfterCommitSend implements AfterCommitDispatcher.Task {
+        private final OutboundMessage message;
+
+        AfterCommitSend(OutboundMessage message) {
+            this.message = message;
+        }
+
+        @Override
+        public void run() {
             try {
                 sendNow(message);
-                return;
             } catch (NatsDeliveryException e) {
-                failure = e;
+                report(e);
+            } catch (RuntimeException e) {
+                report(new NatsDeliveryException(
+                        "Publishing to subject '%s' on NATS server %s failed unexpectedly: %s"
+                                .formatted(
+                                        message.subject(),
+                                        server.config().describe(),
+                                        e.getClass().getSimpleName()),
+                        e));
             }
-            failureHandler.onFailure(message, failure);
-        });
+        }
+
+        @Override
+        public String description() {
+            return "message for subject '%s' on NATS server %s"
+                    .formatted(message.subject(), server.config().describe());
+        }
+
+        @Override
+        public void onAbandoned(RuntimeException reason) {
+            report(new NatsDeliveryException(reason.getMessage(), reason));
+        }
+
+        private void report(NatsDeliveryException failure) {
+            try {
+                failureHandler.onFailure(message, failure);
+            } catch (RuntimeException handlerFailure) {
+                // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
+                handlerFailure.addSuppressed(failure);
+                LOG.error("The NATS failure handler failed for the {}", description(), handlerFailure);
+            }
+        }
     }
 
     private static IllegalStateException noCommand(OutboundMessage message, Throwable cause) {

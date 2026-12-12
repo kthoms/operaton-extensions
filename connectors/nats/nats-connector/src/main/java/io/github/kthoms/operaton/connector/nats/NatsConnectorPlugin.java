@@ -21,6 +21,7 @@ import io.github.kthoms.operaton.connector.nats.consumer.NatsProcessConsumer;
 import io.github.kthoms.operaton.connector.nats.consumer.NatsSubscription;
 import io.github.kthoms.operaton.connector.nats.internal.ConnectorWiring;
 import io.github.kthoms.operaton.connector.nats.internal.LongText;
+import io.github.kthoms.operaton.connector.nats.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.nats.publisher.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.nats.publisher.DeliveryFailureMode;
 import io.github.kthoms.operaton.connector.nats.server.NatsServers;
@@ -87,6 +88,9 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
     private long shutdownTimeoutMillis = NatsProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBean = true;
+    private int afterCommitThreads = AfterCommitDispatcher.DEFAULT_THREADS;
+    private int afterCommitQueueCapacity = AfterCommitDispatcher.DEFAULT_QUEUE_CAPACITY;
+    private Duration afterCommitShutdownTimeout = AfterCommitDispatcher.DEFAULT_SHUTDOWN_TIMEOUT;
     private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
 
     // Locking: the servers and the delegates are read on every publish (job threads, inbound handler threads), so
@@ -157,6 +161,27 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
     /** A custom handler for failed after-commit publishes; takes precedence over the mode. */
     public void setDeliveryFailureHandler(DeliveryFailureHandler deliveryFailureHandler) {
         this.deliveryFailureHandler = deliveryFailureHandler;
+    }
+
+    /**
+     * Threads that send {@code AFTER_COMMIT} messages (1-256, default 1, which keeps the commit order); the committing
+     * engine thread only hands over.
+     */
+    public void setAfterCommitThreads(int afterCommitThreads) {
+        this.afterCommitThreads = afterCommitThreads;
+    }
+
+    /** How many {@code AFTER_COMMIT} messages may wait for a sender thread (1-1,000,000, default 1000). */
+    public void setAfterCommitQueueCapacity(int afterCommitQueueCapacity) {
+        this.afterCommitQueueCapacity = afterCommitQueueCapacity;
+    }
+
+    /**
+     * How long {@link #close()} waits for queued and running {@code AFTER_COMMIT} sends, milliseconds (default 10000,
+     * at most 5 minutes); messages still unsent after that are reported to the failure handler.
+     */
+    public void setAfterCommitShutdownTimeoutMillis(long afterCommitShutdownTimeoutMillis) {
+        this.afterCommitShutdownTimeout = Duration.ofMillis(afterCommitShutdownTimeoutMillis);
     }
 
     /**
@@ -245,7 +270,12 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
                                 .credentialsFile(credentialsFile)
                                 .build());
             }
-            servers = new NatsServers(configs, defaultServer, handler);
+            servers = new NatsServers(
+                    configs,
+                    defaultServer,
+                    handler,
+                    new AfterCommitDispatcher(
+                            afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout));
         }
         return servers;
     }
@@ -423,7 +453,10 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
         }
     }
 
-    /** Stops the consumers and closes the connections. Publishes after this fail loudly. */
+    /**
+     * Stops the consumers, then drains the after-commit sender threads (bounded by the after-commit shutdown timeout)
+     * and closes the connections. Publishes after this fail loudly.
+     */
     @Override
     public void close() {
         synchronized (lifecycleLock) {
