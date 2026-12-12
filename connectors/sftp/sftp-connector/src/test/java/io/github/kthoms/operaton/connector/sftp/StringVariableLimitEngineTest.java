@@ -189,20 +189,21 @@ class StringVariableLimitEngineTest {
 
     @Test
     void aChangeThatMightNotFitIsRefusedBeforeTheCallWhenTheEngineHasNoJsonSerializer() {
-        String path = pathOfLength(1900);
+        String path = pathOfLength(2001);
 
         assertThatThrownBy(() -> noSpin.getRuntimeService()
                         .startProcessInstanceByKey("sftp-limit-mkdir", Map.of("target", path)))
                 .hasStackTraceContaining("Refused the SFTP operation 'sftp-mkdir' before the call")
                 .hasStackTraceContaining("the string-variable-limit is only 2000")
-                .hasStackTraceContaining("raise the string-variable-limit to at least 2155 (at most 4000)")
+                .hasStackTraceContaining("raise the string-variable-limit to at least 2001 (at most 4000)")
                 .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
         assertThat(exists(path)).as("the directory must not have been created").isFalse();
     }
 
     @Test
-    void aChangeWhoseResultSurelyFitsRunsWithoutSpin() {
-        String path = pathOfLength(1500);
+    void aChangeWhoseResultFitsTheLimitRunsWithoutSpin() {
+        // a mkdir returns its path unchanged: a path of exactly the limit fits, no serializer is needed
+        String path = pathOfLength(2000);
 
         ProcessInstance instance =
                 noSpin.getRuntimeService().startProcessInstanceByKey("sftp-limit-mkdir", Map.of("target", path));
@@ -288,7 +289,10 @@ class StringVariableLimitEngineTest {
         assertThat(exists(directory + "/order-2.csv"))
                 .as("a failed file stays for the retry")
                 .isTrue();
-        assertThat(noSpin.getRuntimeService().createProcessInstanceQuery().count())
+        assertThat(noSpin.getRuntimeService()
+                        .createProcessInstanceQuery()
+                        .processDefinitionKey("order-file")
+                        .count())
                 .isZero();
     }
 

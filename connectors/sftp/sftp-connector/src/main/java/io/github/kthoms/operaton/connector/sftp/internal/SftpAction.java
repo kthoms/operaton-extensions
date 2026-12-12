@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.operaton.bpm.engine.variable.value.FileValue;
 
 /**
  * The six operations, shared by the connectors and the delegates: request parameters in, response
@@ -185,20 +186,32 @@ public enum SftpAction {
     }
 
     /**
-     * An upper bound of the longest text a call that changes the server returns as a variable: the paths it
-     * echoes (parameters {@code path}, {@code source}, {@code target}) plus 255 characters for a file name that
-     * the connector appends or reads back and for the modification time. A listing or a downloaded content is
-     * not counted: the reads are never refused.
+     * The longest text a call that changes the server returns as a variable, counted per action from what the call
+     * really echoes: {@code put} the path (plus the file name of a file variable when the path ends in {@code /}),
+     * {@code get} with {@code deleteAfter} the path (the file name is part of it) plus 30 characters for the ISO
+     * modification time, {@code move} the longer of source and target, {@code delete} and {@code mkdir} the path.
+     * Reads are never refused and are not counted.
      */
     public int longestWriteResult(Map<String, Object> parameters) {
-        int longest = 0;
-        for (String name : new String[] {"path", "source", "target"}) {
-            Object value = parameters.get(name);
-            if (value instanceof CharSequence text) {
-                longest = Math.max(longest, text.length());
+        return switch (this) {
+            case PUT -> {
+                int path = length(parameters.get("path"));
+                Object content = parameters.get("content");
+                boolean directory = parameters.get("path") instanceof CharSequence text
+                        && text.toString().endsWith("/");
+                yield directory && content instanceof FileValue file && file.getFilename() != null
+                        ? path + file.getFilename().length()
+                        : path;
             }
-        }
-        return longest + 255;
+            case GET -> length(parameters.get("path")) + 30;
+            case MOVE -> Math.max(length(parameters.get("source")), length(parameters.get("target")));
+            case DELETE, MKDIR -> length(parameters.get("path"));
+            case LIST -> 0;
+        };
+    }
+
+    private static int length(Object value) {
+        return value instanceof CharSequence text ? text.length() : 0;
     }
 
     /** Runs the action against the registry of the current engine. */
