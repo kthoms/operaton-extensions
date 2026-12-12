@@ -17,7 +17,7 @@ import org.operaton.bpm.engine.runtime.ProcessInstantiationBuilder;
  * Executes the subscription's action for one stream entry. Stateless besides the immutable subscription; thread-safe.
  * A mapped text longer than the {@code string-variable-limit} becomes a JSON object value instead of a string variable
  * (a string variable is stored in at most 2000 characters on Oracle and 4000 on the other databases, so a longer one
- * would fail the engine call and loop the entry); the entry is never refused for its length.
+ * would fail the engine call and loop the entry); the entry is never refused for its length, except that an engine without a JSON serializer cannot store such a text: the entry is then poison (a {@link MappingException} with the reason), because retrying cannot help.
  * Throws {@link MappingException} when the entry does not fit the mapping and the engine's exception when the
  * engine call fails.
  */
@@ -27,6 +27,11 @@ final class EntryHandler {
     private final RuntimeService runtimeService;
     private final int stringVariableLimit;
     private final ProcessEngineConfigurationImpl configuration;
+
+    /** A handler with the default limit and no engine configuration: a text over the limit is poison. */
+    EntryHandler(StreamSubscription subscription, RuntimeService runtimeService) {
+        this(subscription, runtimeService, LongText.DEFAULT_STRING_VARIABLE_LIMIT, null);
+    }
 
     EntryHandler(
             StreamSubscription subscription,
@@ -49,13 +54,24 @@ final class EntryHandler {
         subscription.variables().forEach((name, source) -> {
             Object value = source.extract(entry);
             if (value != null) {
-                variables.put(name, LongText.value(value, stringVariableLimit, configuration));
+                variables.put(name, storable(entry, name, value));
             }
         });
         if (subscription.action() == InboundAction.START_PROCESS) {
             start(businessKey, variables);
         } else {
             correlate(entry, businessKey, variables);
+        }
+    }
+
+    /** The value to hand to the engine: a text over the limit as a JSON object value (the one chokepoint). */
+    private Object storable(InboundEntry entry, String name, Object value) {
+        try {
+            return LongText.value(value, stringVariableLimit, configuration);
+        } catch (IllegalStateException e) {
+            throw new MappingException(
+                    "entry %s: variable '%s' cannot be stored: %s".formatted(entry.describe(), name, e.getMessage()),
+                    e);
         }
     }
 
