@@ -211,9 +211,20 @@ public final class AwsConnectionRegistry implements AutoCloseable {
         closed = true;
         try {
             sender.close();
-        } finally {
-            connections.values().forEach(AwsConnection::close);
-            connections.clear();
+        } catch (RuntimeException | Error primary) {
+            // the resources are released whatever the drain threw; a failure of that does not hide the first one
+            try {
+                closeConnections();
+            } catch (RuntimeException | Error secondary) {
+                primary.addSuppressed(secondary);
+            }
+            throw primary;
         }
+        closeConnections();
+    }
+
+    private void closeConnections() {
+        connections.values().forEach(AwsConnection::close);
+        connections.clear();
     }
 }
