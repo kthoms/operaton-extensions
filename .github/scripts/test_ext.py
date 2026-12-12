@@ -459,10 +459,13 @@ class BuildSelectionTest(unittest.TestCase):
                 self.change(edits)
                 self.assertEqual(self.selected(), expected)
                 self.tearDown()
+        # every extension of the clone, not a count of develop's: this also runs on `release`
+        every = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob("*/*/extension.yml"))
+        self.assertTrue(every)
         for script in ("lib.sh", "compat-matrix.sh", "extension-matrix.sh", "changed-extensions.sh"):
             with self.subTest(script):
                 self.change({f".github/scripts/{script}": append("# x\n")})
-                self.assertGreater(len(self.selected()), 40)
+                self.assertEqual(sorted(self.selected()), every)
                 self.tearDown()
         for script, kinds in (("client-build.sh", {"clients"}), ("operaton-engine.sh", {"clients"}),
                               ("mvn-retry.sh", {"plugins", "connectors"})):
