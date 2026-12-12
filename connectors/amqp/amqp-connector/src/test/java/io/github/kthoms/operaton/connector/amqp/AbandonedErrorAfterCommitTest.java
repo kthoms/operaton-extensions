@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.amqp;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.kthoms.operaton.connector.amqp.broker.AmqpBroker;
 import io.github.kthoms.operaton.connector.amqp.broker.BrokerConfig;
 import java.time.Duration;
 import java.util.List;
@@ -76,6 +77,7 @@ class AbandonedErrorAfterCommitTest {
                                     .putValue("payload", "secret"));
         }
 
+        AmqpBroker broker = PLUGIN.getBrokers().get("main");
         assertThatThrownBy(PLUGIN::close).isInstanceOf(InternalError.class).hasMessage("handler broke");
 
         // the first is connecting (interrupted by the shutdown), the other two wait for the only sender thread
@@ -85,6 +87,10 @@ class AbandonedErrorAfterCommitTest {
         // the Error of the handler for q-2 did not skip q-3: both are reported exactly once
         assertThat(FAILED).filteredOn(f -> f.contains("q-2")).hasSize(1);
         assertThat(FAILED).filteredOn(f -> f.contains("q-3")).hasSize(1);
+        // closing the brokers still happened although the drain threw
+        assertThatThrownBy(broker::connection)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("is closed");
         assertThat(FAILED).noneSatisfy(f -> assertThat(f).contains("secret"));
     }
 }
