@@ -4,15 +4,20 @@
  */
 package io.github.kthoms.operaton.connector.amqp.consumer;
 
+import io.github.kthoms.operaton.connector.amqp.internal.LongText;
 import java.util.HashMap;
 import java.util.Map;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.runtime.ProcessInstantiationBuilder;
 
 /**
  * Executes the subscription's action for one message. Stateless besides the immutable subscription; thread-safe.
+ * A mapped text longer than the {@code string-variable-limit} becomes a JSON object value instead of a string variable
+ * (a string variable is stored in at most 2000 characters on Oracle and 4000 on the other databases, so a longer one
+ * would fail the engine call and loop the message); the message is never refused for its length.
  * Throws {@link MappingException} when the message does not fit the mapping and the engine's exception when the
  * engine call fails.
  */
@@ -20,10 +25,18 @@ final class MessageHandler {
 
     private final AmqpSubscription subscription;
     private final RuntimeService runtimeService;
+    private final int stringVariableLimit;
+    private final ProcessEngineConfigurationImpl configuration;
 
-    MessageHandler(AmqpSubscription subscription, RuntimeService runtimeService) {
+    MessageHandler(
+            AmqpSubscription subscription,
+            RuntimeService runtimeService,
+            int stringVariableLimit,
+            ProcessEngineConfigurationImpl configuration) {
         this.subscription = subscription;
         this.runtimeService = runtimeService;
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
+        this.configuration = configuration;
     }
 
     void handle(InboundMessage message) {
@@ -36,7 +49,7 @@ final class MessageHandler {
         subscription.variables().forEach((name, source) -> {
             Object value = source.extract(message);
             if (value != null) {
-                variables.put(name, value);
+                variables.put(name, LongText.value(value, stringVariableLimit, configuration));
             }
         });
         if (subscription.action() == InboundAction.START_PROCESS) {

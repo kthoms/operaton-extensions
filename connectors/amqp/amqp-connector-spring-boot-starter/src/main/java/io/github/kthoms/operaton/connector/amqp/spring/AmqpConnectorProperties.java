@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.amqp.spring;
 
+import io.github.kthoms.operaton.connector.amqp.AmqpConnectorPlugin;
 import io.github.kthoms.operaton.connector.amqp.broker.BrokerConfig;
 import io.github.kthoms.operaton.connector.amqp.consumer.AmqpSubscription;
 import io.github.kthoms.operaton.connector.amqp.consumer.InboundAction;
@@ -21,6 +22,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /** Properties {@code operaton.extensions.connector.amqp.*}; mapped onto the plugin, no logic. */
 @ConfigurationProperties(prefix = "operaton.extensions.connector.amqp")
 public class AmqpConnectorProperties {
+
+    /**
+     * The longest text an inbound message stores as a string variable, 1 to 4000; longer text becomes a JSON object value
+     * (needs Spin JSON). 2000 is the width of the text column on Oracle, 4000 on the other databases.
+     */
+    private int stringVariableLimit = AmqpConnectorPlugin.DEFAULT_STRING_VARIABLE_LIMIT;
 
     /** The named brokers; the integration is only configured when at least one is set. */
     private Map<String, Broker> brokers = new LinkedHashMap<>();
@@ -40,6 +47,14 @@ public class AmqpConnectorProperties {
 
     public void setBrokers(Map<String, Broker> brokers) {
         this.brokers = brokers;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public String getDefaultBroker() {
