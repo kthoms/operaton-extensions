@@ -105,6 +105,7 @@ class TlsTest {
 
         engine = OpenSearchSupport.engine(plugin);
         engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(java.time.Duration.ofSeconds(10));
 
         assertThat(stub.requests()).anyMatch(r -> r.method().equals("PUT"));
         assertThat(stub.bulkRequests()).isNotEmpty();
@@ -128,6 +129,7 @@ class TlsTest {
 
         engine = OpenSearchSupport.engine(plugin);
         engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(java.time.Duration.ofSeconds(10));
 
         assertThat(stub.bulkRequests()).isNotEmpty();
     }
@@ -142,6 +144,7 @@ class TlsTest {
 
         engine = OpenSearchSupport.engine(plugin);
         engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(java.time.Duration.ofSeconds(10));
 
         assertThat(stub.bulkRequests()).isNotEmpty();
     }

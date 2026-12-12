@@ -41,6 +41,8 @@ final class OpenSearchSupport {
     }
 
     private static final HttpClient HTTP = HttpClient.newHttpClient();
+    private static final java.util.List<HistoryOpenSearchPlugin> SYNC_PLUGINS =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private OpenSearchSupport() {}
 
@@ -75,12 +77,30 @@ final class OpenSearchSupport {
         cfg.setHistory("full");
         cfg.getProcessEnginePlugins().add(plugin);
         ProcessEngine engine = cfg.buildProcessEngine();
+        register(plugin);
         engine.getRepositoryService()
                 .createDeployment()
                 .addClasspathResource("bpmn/simple.bpmn")
                 .addClasspathResource("bpmn/failing.bpmn")
                 .deploy();
         return engine;
+    }
+
+    /**
+     * Remembers a plugin of an engine that is built (its handler exists) so that {@link #flushAll()} and every search
+     * can wait for its after-commit writes: in synchronous mode the sender thread writes after the command returned.
+     */
+    static void register(HistoryOpenSearchPlugin plugin) {
+        if (plugin.getHandler().getOptions().sendMode() == SendMode.SYNC) {
+            SYNC_PLUGINS.add(plugin);
+        }
+    }
+
+    /** Waits until the sender threads of all registered synchronous-mode plugins have written what was committed. */
+    static void flushAll() {
+        for (HistoryOpenSearchPlugin plugin : SYNC_PLUGINS) {
+            plugin.getHandler().flush(Duration.ofSeconds(30));
+        }
     }
 
     /** Sends a request; a 503 (shards of a fresh index not started yet) is tried again for a few seconds. */
@@ -115,6 +135,7 @@ final class OpenSearchSupport {
 
     /** Refreshes the matching indices, so that everything written so far is searchable. */
     static void refresh(String indexPattern) {
+        flushAll();
         request("POST", "/" + indexPattern + "/_refresh?ignore_unavailable=true&allow_no_indices=true", null);
     }
 

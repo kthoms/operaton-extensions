@@ -28,11 +28,23 @@ Not for: an audit trail or event stream (use the [History Kafka Plugin](../histo
 publishes every event, or keep the database history), driving process logic from search results, or
 exactly-once indexing. The write happens *after* the database commit and cannot be part of it:
 
+The engine fires the `COMMITTED` listeners *before* it closes the command's database connection, so the plugin never
+talks to OpenSearch inside the listener: it queues the documents of the committed transaction for its own writer thread
+and returns. An OpenSearch outage (retries with back-off) therefore cannot hold pooled connections or job threads, and a
+full queue rejects at once instead of making the committing thread wait. This is the design of the
+[cloudevents connector](../../connectors/cloudevents/README.md).
+
 | Setup | Guarantee |
 |---|---|
-| `send-mode: async` (default) | at-most-once: documents queued in the JVM are written in bulk requests by a background thread; a crash before that loses them, and write errors are logged and counted (`getFailedCount()`), they cannot reach the caller. |
-| `send-mode: sync` + `failure-policy: fail` | the caller gets a `HistoryOpenSearchException` when OpenSearch does not accept the documents after the retries. The business transaction **is already committed** (it cannot be rolled back); retrying it is safe because indexing is an upsert by id (no duplicates): at-least-once for callers that retry. Blocks the engine thread while writing. |
-| `failure-policy: log-and-count` | failures are logged at `ERROR` and counted; nothing is thrown. |
+| any | at-most-once: a crash, an outage that outlasts the retries, or a closed plugin between commit and write loses the documents of that transaction. Write errors on the writer thread are logged at `ERROR` and counted (`getFailedCount()`); they cannot reach the caller, whose command has completed. |
+| `send-mode: async` (default) | documents are queued per document and written in bulk requests by one background thread (`batch-size`, `flush-interval`). |
+| `send-mode: sync` | the sender thread writes the documents of each transaction, with retries, before it takes the next (no batching across transactions, back pressure on the queue). **It does not block the engine thread** (earlier versions did, and threw a failed write to the caller): a failed write cannot be thrown to the caller. |
+| `failure-policy: fail` (default) | additionally throws a `HistoryOpenSearchException` to the caller when the documents of a transaction **cannot be queued** (queue full, `queue-capacity`, or plugin closed). The business transaction **is already committed** and is not rolled back (retrying it is safe: indexing is an upsert by id), and the engine skips the remaining `COMMITTED` listeners of that command (other plugins' after-commit work for it is lost). The engine also fires its `ROLLED_BACK` listeners after a `COMMITTED` listener threw (Operaton 2.1.6 `CommandContext`: command failed, then the transaction context's rollback); the plugin recognises its already handed-over batch and neither discards nor recounts it, so `getDiscardedCount()` stays for genuinely rolled-back transactions. The caller's command also counts as failed (an exception reaches it, and a surrounding transaction managed by Spring or JTA may roll back **its own** work even though the engine's database transaction is committed). Use `log-and-count` when that is worse than losing the documents. |
+| `failure-policy: log-and-count` | the same failures are logged at `ERROR` and counted; nothing is thrown, the remaining listeners run. |
+
+On shutdown (`close()`, called when the engine closes) the writer threads write what is queued for `send-timeout`;
+documents still queued after that are logged at `ERROR` and counted as failed. **The writer threads are daemons:** a JVM
+that exits without closing the engine (or the plugin) loses the queued documents.
 
 Variable values are not indexed by default (they may contain personal data); stack traces
 (`exceptionStacktrace`, `errorDetails`) never are. Jobs, external task logs, user operation logs,
@@ -126,7 +138,7 @@ curl -s localhost:9200/operaton-process-instances-*/_search -H 'content-type: ap
   database handler is replaced (the history tables stay empty).
 * Do not combine with an explicit `historyEventHandler` in the engine configuration: the plugin refuses to start then.
 * Counters on `plugin.getHandler()`: `getIndexedCount()`, `getFailedCount()`, `getDiscardedCount()` (events of
-  rolled-back transactions), `getRetryCount()`; `flush(Duration)` writes the queue (asynchronous mode).
+  rolled-back transactions), `getRetryCount()`; `flush(Duration)` waits until the queue is written (both modes).
   Documents are searchable after the next index refresh (1 s by default).
 
 ## Configuration
@@ -168,13 +180,13 @@ password and API key, ...) stop startup.
 | `manage-templates` | `true` | Install/update the index templates at startup. |
 | `event-types` | empty (all) | Categories or `category.event` to index. |
 | `failure-policy` | `fail` | `fail` or `log-and-count`. |
-| `send-mode` | `async` | `async` (background queue) or `sync` (write before the command returns). |
+| `send-mode` | `async` | `async` (batched bulk requests) or `sync` (one write per transaction); neither blocks the engine thread. |
 | `batch-size` | `500` | Documents per bulk request. |
 | `flush-interval` | `1s` | Longest wait of a queued document before its bulk request. |
-| `queue-capacity` | `10000` | Queue size; a full queue makes committing threads wait `send-timeout`, then the policy applies. |
+| `queue-capacity` | `10000` | Documents the async queue holds (sync mode: committed transactions waiting for the sender thread). When it is full the next documents are rejected at once and `failure-policy` applies; the committing thread never waits. A single transaction with more documents than the capacity is accepted when nothing else is queued (all of its documents or none are queued). |
 | `max-retries` | `3` | Retries of a failed request (I/O, 429, 5xx) or of rejected documents (429, version conflict). |
 | `initial-backoff`, `max-backoff` | `200ms`, `5s` | Back-off: doubles per retry up to the maximum. |
-| `send-timeout` | `30s` | Sync mode: wait per transaction; async: wait for a queue slot and for the queue to drain on shutdown. |
+| `send-timeout` | `30s` | Longest wait on shutdown for the queued documents to be written; what is still queued after that is reported as failed. |
 | `keep-database-handler` | `true` | `false` replaces the database history handler. |
 | `include-variable-values` | `false` | Index variable values. |
 | `max-variable-value-length` | `4096` | Longest text value indexed. |
@@ -224,7 +236,7 @@ Design notes and best-guess decisions:
   (`PUT _index_template`, `_bulk`, `_search`, `_mget`), which are a few hundred lines on the JDK client. Jackson is
   `provided`; the plugin has no runtime dependency. Cost: no sniffing/node discovery, HTTP/1.1 and no compression.
 * Events are mapped and buffered per command context while the transaction runs (a mapping problem fails the business
-  transaction before commit); a `COMMITTED` transaction listener hands the buffer over, a `ROLLED_BACK` one drops it.
+  transaction before commit); a `COMMITTED` transaction listener only queues the buffer (bounded queue, drained on close, unwritten documents reported), a `ROLLED_BACK` one drops it.
 * **Upsert**: every document operation is a bulk `update` with `scripted_upsert`; a small Painless script merges the
   event's non-null fields and derives `durationInMillis`. Consecutive events of one document in a batch are merged
   client-side into one operation. Events of one document that reach OpenSearch out of order (two engine nodes, sync
