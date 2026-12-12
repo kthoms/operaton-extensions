@@ -289,6 +289,15 @@ the update is recognised by tags and GitHub releases and idempotent.
      next minor release. Tooling fixes on `develop` reach `release` only with the next minor
      release. An extension deleted on `main` stays on `release` (and a patch candidate) until it
      is removed there by hand.
+   - **`release` is never merged with `main` or `develop`.** A merge would bring unreleased
+     changes of every extension into its patch line. The shared tree on `release` equals that of
+     the latest minor release tag, so its CI runs the tests of that tag against extension folders
+     at their released states: a test in the shared tree (`.github/scripts/test_*.py`,
+     `tools/**/tests`) must hold for any set of extension folders, never assert a count or a file
+     that only `develop` has. When a shared-file fix is needed on `release` before the next minor
+     release (for example a test that fails there and blocks Dependabot pull requests), the
+     maintainer opens the same change as a pull request into `release` once it is on `develop`;
+     the next sync takes the identical file from the tag.
 4. A final job commits, on `develop`, each released extension's next minor `-SNAPSHOT` and its
    released version in the install metadata (`release-metadata.sh --if-newer`).
 
