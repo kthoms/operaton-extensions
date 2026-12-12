@@ -12,6 +12,7 @@ import io.github.kthoms.operaton.connector.sftp.SftpResults.ListResult;
 import io.github.kthoms.operaton.connector.sftp.SftpServer;
 import io.github.kthoms.operaton.connector.sftp.SftpSession;
 import io.github.kthoms.operaton.connector.sftp.SftpSession.ListOptions;
+import io.github.kthoms.operaton.connector.sftp.internal.LongText;
 import io.github.kthoms.operaton.connector.sftp.internal.NameFilters;
 import java.net.URLConnection;
 import java.time.Instant;
@@ -33,6 +34,9 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Matcher;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
+import org.operaton.bpm.engine.impl.ServiceImpl;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.variable.Variables;
 import org.slf4j.Logger;
@@ -69,6 +73,7 @@ public final class SftpInboundPoller implements AutoCloseable {
     private final SftpServer server;
     private final SftpInboundSettings settings;
     private final RuntimeService runtimeService;
+    private final int stringVariableLimit;
     private final ReentrantLock pollLock = new ReentrantLock();
     private final AtomicBoolean started = new AtomicBoolean(false);
     private final AtomicLong processed = new AtomicLong();
@@ -84,7 +89,19 @@ public final class SftpInboundPoller implements AutoCloseable {
     /** What the last polls saw of a file. */
     private record Observation(String signature, int polls) {}
 
+    /** A poller with the default {@code string-variable-limit} of 2000 characters. */
     public SftpInboundPoller(SftpServer server, SftpInboundSettings settings, RuntimeService runtimeService) {
+        this(server, settings, runtimeService, LongText.DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param stringVariableLimit the longest text stored as a string variable, 1 to 4000 (2000 is the width of
+     *     the engine's text column on Oracle, 4000 on the other databases); a longer file name or path is stored
+     *     as a JSON object value (needs Spin JSON) and never refuses the file
+     */
+    public SftpInboundPoller(
+            SftpServer server, SftpInboundSettings settings, RuntimeService runtimeService, int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         this.server = Objects.requireNonNull(server, "server");
         this.settings = Objects.requireNonNull(settings, "settings");
         this.runtimeService = Objects.requireNonNull(runtimeService, "runtimeService");
@@ -415,13 +432,13 @@ public final class SftpInboundPoller implements AutoCloseable {
     private Map<String, Object> variables(SftpSession session, Entry entry) {
         String prefix = settings.variablePrefix();
         Map<String, Object> variables = new HashMap<>();
-        variables.put(prefix + "Server", server.name());
-        variables.put(prefix + "FileName", entry.name());
-        variables.put(prefix + "Path", entry.path());
-        variables.put(prefix + "Directory", parentOf(entry.path()));
+        variables.put(prefix + "Server", text(server.name()));
+        variables.put(prefix + "FileName", text(entry.name()));
+        variables.put(prefix + "Path", text(entry.path()));
+        variables.put(prefix + "Directory", text(parentOf(entry.path())));
         variables.put(prefix + "Size", entry.size());
         if (entry.modifiedTime() != null) {
-            variables.put(prefix + "ModifiedTime", entry.modifiedTime().toString());
+            variables.put(prefix + "ModifiedTime", text(entry.modifiedTime().toString()));
         }
         if (settings.content() == SftpInboundSettings.Content.FILE) {
             long limit = settings.maxFileSize() == null ? Long.MAX_VALUE : settings.maxFileSize();
@@ -435,6 +452,28 @@ public final class SftpInboundPoller implements AutoCloseable {
                             .create());
         }
         return variables;
+    }
+
+    /** A text as a variable value: a string up to the string-variable-limit, a JSON object value above it. */
+    private Object text(String text) {
+        if (text == null || text.length() <= stringVariableLimit) {
+            return text;
+        }
+        return LongText.textValue(text, stringVariableLimit, engineConfiguration());
+    }
+
+    /**
+     * The configuration of the engine behind the runtime service. The poller runs on its own thread, outside any
+     * engine command, so the configuration is read by a command, and only for a text over the limit; it is needed to tell whether the engine can store
+     * a JSON object value.
+     */
+    private ProcessEngineConfigurationImpl engineConfiguration() {
+        if (!(runtimeService instanceof ServiceImpl service)) {
+            throw new SftpConnectorException("SFTP inbound '" + settings.name() + "': the runtime service is a "
+                    + runtimeService.getClass().getName() + ", not an engine service: cannot find the engine's "
+                    + "configuration to store a long file name or path as a JSON object value");
+        }
+        return service.getCommandExecutor().execute(commandContext -> Context.getProcessEngineConfiguration());
     }
 
     private void complete(SftpSession session, Entry entry) {

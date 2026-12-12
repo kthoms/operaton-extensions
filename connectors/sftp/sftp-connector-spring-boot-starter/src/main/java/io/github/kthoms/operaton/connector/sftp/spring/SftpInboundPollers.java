@@ -52,7 +52,8 @@ public class SftpInboundPollers implements SmartLifecycle {
                     .messageName(in.getMessageName())
                     .businessKeyPattern(in.getBusinessKeyPattern())
                     .build();
-            pollers.add(new SftpInboundPoller(registry.server(in.getServer()), settings, runtimeService));
+            pollers.add(new SftpInboundPoller(
+                    registry.server(in.getServer()), settings, runtimeService, registry.stringVariableLimit()));
         }
     }
 
