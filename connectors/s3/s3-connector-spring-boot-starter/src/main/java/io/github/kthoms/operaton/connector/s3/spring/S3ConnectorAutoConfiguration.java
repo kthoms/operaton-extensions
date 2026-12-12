@@ -35,7 +35,8 @@ public class S3ConnectorAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
     public S3StoreRegistry s3StoreRegistry(S3ConnectorProperties properties) {
-        return new S3StoreRegistry(properties.getStores(), properties.getDefaultStore());
+        return new S3StoreRegistry(
+                properties.getStores(), properties.getDefaultStore(), properties.getStringVariableLimit());
     }
 
     @Bean
