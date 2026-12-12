@@ -36,9 +36,12 @@ import org.operaton.bpm.engine.impl.context.Context;
  * {@code string-variable-limit} (default 2000: the engine stores a string variable in at most 2000 characters on
  * Oracle and 4000 on the other databases) is stored as a JSON object value that reads back as the same
  * {@code String}; that needs Spin JSON in the engine. The length of a reply is not known before the request is sent
- * (the server only bounds it by its maximum payload, 1 MB by default), so without a JSON serializer a long reply
- * fails the task after the request was sent, with an explanation; as for every failure of this delegate a job retry
- * sends the request again (see {@link RequestAction}). Thread-safe: immutable apart from the thread-safe servers.
+ * (the server only bounds it by its maximum payload, 1 MB by default), and a failure to store it after the request
+ * was sent would make every job retry send the request again (see {@link RequestAction}), so the delegate refuses
+ * before the send when the engine has no JSON serializer, the reply is read as text ({@code replyFormat}
+ * {@code TEXT}) and {@code maxReplyBytes} (default 10 MiB) is larger than the limit. Remedies: add Spin JSON, use
+ * {@code replyFormat} {@code BYTES}, or set {@code maxReplyBytes} to at most the limit. Thread-safe: immutable apart
+ * from the thread-safe servers.
  */
 public class NatsRequestDelegate implements JavaDelegate {
 
@@ -68,9 +71,20 @@ public class NatsRequestDelegate implements JavaDelegate {
                 parameters.put(name, execution.getVariableLocal(name));
             }
         }
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        long maxReplyBytes = RequestAction.maxReplyBytes(parameters);
+        if (RequestAction.isTextReply(parameters) && maxReplyBytes > stringVariableLimit) {
+            LongText.requireStorable(
+                    configuration,
+                    NatsRequestConnector.ID,
+                    "a text reply may have up to " + maxReplyBytes + " bytes (maxReplyBytes) and the"
+                            + " string-variable-limit is only " + stringVariableLimit
+                            + "; setting replyFormat to BYTES or maxReplyBytes to at most " + stringVariableLimit
+                            + " also avoids it",
+                    (int) Math.min(maxReplyBytes, Integer.MAX_VALUE));
+        }
         ReplyMessage reply =
                 RequestAction.execute(servers, parameters, execution).reply();
-        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
         execution.setVariableLocal("natsReplyBody", LongText.value(reply.body(), stringVariableLimit, configuration));
         execution.setVariableLocal("natsReplyHeaders", reply.headers());
         execution.setVariableLocal(

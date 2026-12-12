@@ -64,6 +64,9 @@ import org.slf4j.LoggerFactory;
  */
 public final class NatsPublisher {
 
+    /** Default largest reply body accepted by a request: 10 MiB. */
+    public static final long DEFAULT_MAX_REPLY_BYTES = 10L * 1024 * 1024;
+
     private static final Logger LOG = LoggerFactory.getLogger(NatsPublisher.class);
 
     private final NatsServer server;
@@ -214,6 +217,19 @@ public final class NatsPublisher {
      * @throws NatsDeliveryException when sending failed or the reply is not valid text
      */
     public ReplyMessage request(OutboundMessage message, Duration timeout, boolean textReply) {
+        return request(message, timeout, textReply, DEFAULT_MAX_REPLY_BYTES);
+    }
+
+    /**
+     * As {@link #request(OutboundMessage, Duration, boolean)}, with a bound on the reply.
+     *
+     * @param maxReplyBytes the largest reply body accepted, in bytes, positive; a larger reply fails with a
+     *     {@link NatsDeliveryException} (the request was sent)
+     */
+    public ReplyMessage request(OutboundMessage message, Duration timeout, boolean textReply, long maxReplyBytes) {
+        if (maxReplyBytes <= 0) {
+            throw new IllegalArgumentException("NATS request: the maximum reply size must be positive");
+        }
         Objects.requireNonNull(message, "message");
         Objects.requireNonNull(timeout, "timeout");
         if (message.jetStream()) {
@@ -229,7 +245,7 @@ public final class NatsPublisher {
             CompletableFuture<Message> future =
                     connection.requestWithTimeout(message.subject(), message.natsHeaders(), message.body(), timeout);
             Message reply = future.get(timeout.toMillis() + 5_000, TimeUnit.MILLISECONDS);
-            return toReply(message, reply, textReply);
+            return toReply(message, reply, textReply, maxReplyBytes);
         } catch (NatsConnectionException e) {
             throw new NatsDeliveryException(e.getMessage(), e);
         } catch (InterruptedException e) {
@@ -255,13 +271,18 @@ public final class NatsPublisher {
         }
     }
 
-    private ReplyMessage toReply(OutboundMessage request, Message reply, boolean textReply) {
+    private ReplyMessage toReply(OutboundMessage request, Message reply, boolean textReply, long maxReplyBytes) {
         if (reply.isStatusMessage()) {
             throw new NatsDeliveryException("The reply to subject '%s' on NATS server %s is a status message: %s"
                     .formatted(request.subject(), server.config().describe(), reply.getStatus()));
         }
         Object body;
         byte[] data = reply.getData() == null ? new byte[0] : reply.getData();
+        if (data.length > maxReplyBytes) {
+            throw new NatsDeliveryException(
+                    "The reply to subject '%s' on NATS server %s has a body of %d bytes, more than the limit of %d bytes (maxReplyBytes)"
+                            .formatted(request.subject(), server.config().describe(), data.length, maxReplyBytes));
+        }
         if (textReply) {
             try {
                 body = Values.decodeUtf8(data);

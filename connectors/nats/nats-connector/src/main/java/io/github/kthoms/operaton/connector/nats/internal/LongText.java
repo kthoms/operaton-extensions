@@ -140,6 +140,24 @@ public final class LongText {
         }
     }
 
+    /**
+     * Whether the engine can store a JSON object value, that is whether it has a serializer for the JSON data format
+     * (Spin JSON).
+     */
+    public static boolean hasJsonSerializer(ProcessEngineConfigurationImpl configuration) {
+        if (configuration == null) {
+            return false;
+        }
+        ObjectValue probe = Variables.objectValue("probe")
+                .serializationDataFormat(Variables.SerializationDataFormats.JSON)
+                .create();
+        try {
+            return configuration.getVariableSerializers().findSerializerForValue(probe) != null;
+        } catch (ProcessEngineException e) {
+            return false;
+        }
+    }
+
     private static void requireSerializer(
             ObjectValue value, ProcessEngineConfigurationImpl configuration, String what) {
         if (configuration == null) {

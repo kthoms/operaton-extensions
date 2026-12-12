@@ -353,6 +353,7 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
                                 .getClass()
                                 .getName());
             }
+            warnWithoutJsonSerializer(configuration);
             NatsServers natsServers = getServers();
             for (NatsSubscription subscription : subscriptions) {
                 NatsProcessConsumer consumer = NatsProcessConsumer.create(
@@ -383,6 +384,23 @@ public class NatsConnectorPlugin extends AbstractProcessEnginePlugin implements 
             synchronized (lifecycleLock) {
                 starting = false;
             }
+        }
+    }
+
+    /**
+     * Logs once, when the consumers start, that texts over the {@code string-variable-limit} cannot be stored by an
+     * engine without a JSON serializer (Spin JSON), so the operator knows before the first long message arrives.
+     */
+    private void warnWithoutJsonSerializer(ProcessEngineConfigurationImpl configuration) {
+        if (!subscriptions.isEmpty() && !LongText.hasJsonSerializer(configuration)) {
+            LOG.warn(
+                    "The NATS plugin has {} subscription(s) but the engine has no JSON serializer (Spin JSON):"
+                            + " a message whose mapped text is longer than the string-variable-limit ({}) cannot be stored"
+                            + " and is poison, dead-lettered (on-poison dead-letter), redelivered (reject) or lost (terminate). Add operaton-engine-plugin-spin and"
+                            + " operaton-spin-dataformat-json-jackson, or, on a database other than Oracle, set"
+                            + " string-variable-limit to 4000",
+                    subscriptions.size(),
+                    stringVariableLimit);
         }
     }
 
