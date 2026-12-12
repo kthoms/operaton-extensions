@@ -9,6 +9,7 @@ import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Delivery;
 import com.rabbitmq.client.ShutdownSignalException;
 import io.github.kthoms.operaton.connector.amqp.broker.AmqpBroker;
+import io.github.kthoms.operaton.connector.amqp.internal.LongText;
 import io.github.kthoms.operaton.connector.amqp.internal.Values;
 import io.github.kthoms.operaton.connector.amqp.publisher.AmqpDeliveryException;
 import io.github.kthoms.operaton.connector.amqp.publisher.OutboundMessage;
@@ -82,6 +83,17 @@ public final class AmqpProcessConsumer implements AutoCloseable {
         this.broker = broker;
         this.handler = new MessageHandler(subscription, runtimeService, stringVariableLimit, engineConfiguration);
         this.shutdownTimeout = shutdownTimeout;
+    }
+
+    /**
+     * Creates the consumer with the default {@code string-variable-limit} (2000) and no engine configuration: a mapped
+     * text over the limit is poison, because without the configuration the consumer cannot tell that the engine can
+     * store a JSON object value. Use the overload with the limit and the configuration for that.
+     */
+    public static AmqpProcessConsumer create(
+            AmqpSubscription subscription, AmqpBroker broker, RuntimeService runtimeService, Duration shutdownTimeout) {
+        return create(
+                subscription, broker, runtimeService, LongText.DEFAULT_STRING_VARIABLE_LIMIT, null, shutdownTimeout);
     }
 
     /**

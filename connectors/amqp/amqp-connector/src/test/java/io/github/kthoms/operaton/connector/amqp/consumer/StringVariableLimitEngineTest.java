@@ -182,7 +182,8 @@ class StringVariableLimitEngineTest {
                     (ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration());
 
             assertThatThrownBy(() -> handler.handle(message("y".repeat(2001))))
-                    .isInstanceOf(IllegalStateException.class)
+                    .isInstanceOf(MappingException.class)
+                    .hasMessageContaining("variable 'body' cannot be stored")
                     .hasMessageContaining("Cannot store a text of 2001 characters")
                     .hasMessageContaining("operaton-spin-dataformat-json-jackson");
             assertThat(engine.getRuntimeService()
@@ -204,5 +205,131 @@ class StringVariableLimitEngineTest {
             plugin.close();
             engine.close();
         }
+    }
+
+    @Test
+    void aHandlerOfTheOldSignatureHasNoEngineConfigurationSoALongTextIsPoisonEvenWithSpin() {
+        AmqpConnectorPlugin plugin = EngineSupport.plugin();
+        ProcessEngine engine = build("amqp-limit-oldsignature", plugin, true);
+        try {
+            MessageHandler handler = new MessageHandler(
+                    AmqpSubscription.builder("limit")
+                            .queue("q")
+                            .startProcess("wait-task")
+                            .variable("body", "body")
+                            .build(),
+                    engine.getRuntimeService());
+
+            assertThatThrownBy(() -> handler.handle(message("y".repeat(2001))))
+                    .isInstanceOf(MappingException.class)
+                    .hasMessageContaining("variable 'body' cannot be stored")
+                    .hasMessageContaining("a text of 2001 characters")
+                    .hasMessageContaining("no process engine configuration is active");
+            assertThat(engine.getRuntimeService()
+                            .createProcessInstanceQuery()
+                            .processDefinitionKey("wait-task")
+                            .count())
+                    .as("no process was started with a half-mapped message")
+                    .isZero();
+
+            // at the default limit a text up to it needs no serializer
+            handler.handle(message("z".repeat(2000)));
+            ProcessInstance instance = engine.getRuntimeService()
+                    .createProcessInstanceQuery()
+                    .processDefinitionKey("wait-task")
+                    .singleResult();
+            TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "body");
+            assertThat(stored).isInstanceOf(StringValue.class);
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void withoutAJsonSerializerALongMessageIsPoisonAtOnceWithTheReasonAndAShortOneRuns() {
+        String queue = RabbitBroker.queue("limit-poison");
+        String dlq = RabbitBroker.queue("limit-poison-dlq");
+        AmqpConnectorPlugin plugin = EngineSupport.plugin();
+        plugin.setSubscriptions(List.of(AmqpSubscription.builder("limit")
+                .queue(queue)
+                .startProcess("wait-task")
+                .variable("body", "body")
+                .deadLetterRoutingKey(dlq)
+                .build()));
+        plugin.setAutoStartConsumers(true);
+        ProcessEngine engine = build("amqp-limit-poison", plugin, false);
+        try {
+            RabbitBroker.publishToQueue(queue, "b".repeat(2001));
+            RabbitBroker.publishToQueue(queue, "b".repeat(2000));
+
+            var dead = RabbitBroker.read(dlq, Duration.ofSeconds(20));
+            assertThat(dead).hasSize(1);
+            assertThat(dead.get(0).header(AmqpProcessConsumer.DLT_REASON))
+                    .contains("variable 'body' cannot be stored")
+                    .contains("a text of 2001 characters")
+                    .contains("operaton-spin-dataformat-json-jackson");
+            await().atMost(Duration.ofSeconds(60))
+                    .untilAsserted(() -> assertThat(engine.getRuntimeService()
+                                    .createProcessInstanceQuery()
+                                    .processDefinitionKey("wait-task")
+                                    .count())
+                            .isEqualTo(1));
+            ProcessInstance instance = engine.getRuntimeService()
+                    .createProcessInstanceQuery()
+                    .processDefinitionKey("wait-task")
+                    .singleResult();
+            TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "body");
+            assertThat(stored).isInstanceOf(StringValue.class);
+            assertThat(stored.getValue()).isEqualTo("b".repeat(2000));
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    private List<String> startWarnings(boolean spin) {
+        String queue = RabbitBroker.queue("limit-warn");
+        AmqpConnectorPlugin plugin = EngineSupport.plugin();
+        plugin.setSubscriptions(List.of(AmqpSubscription.builder("limit")
+                .queue(queue)
+                .startProcess("wait-task")
+                .variable("body", "body")
+                .build()));
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(AmqpConnectorPlugin.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        plugin.setAutoStartConsumers(true);
+        ProcessEngine engine = build("amqp-limit-warn-" + spin, plugin, spin);
+        try {
+            return appender.list.stream()
+                    .filter(event -> event.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                    .toList();
+        } finally {
+            logger.detachAppender(appender);
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void anEngineWithoutAJsonSerializerWarnsOnceAtStartWhenSubscriptionsExist() {
+        assertThat(startWarnings(false))
+                .filteredOn(message -> message.contains("no JSON serializer"))
+                .hasSize(1)
+                .allSatisfy(message -> assertThat(message)
+                        .contains("1 subscription(s)")
+                        .contains("string-variable-limit (2000)")
+                        .contains("poison, dead-lettered (on-poison dead-letter) or rejected (on-poison reject)")
+                        .contains("set string-variable-limit to 4000"));
+    }
+
+    @Test
+    void anEngineWithAJsonSerializerDoesNotWarn() {
+        assertThat(startWarnings(true)).noneMatch(message -> message.contains("no JSON serializer"));
     }
 }
