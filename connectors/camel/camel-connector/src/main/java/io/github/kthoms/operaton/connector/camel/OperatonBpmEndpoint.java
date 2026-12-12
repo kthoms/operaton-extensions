@@ -19,18 +19,22 @@ package io.github.kthoms.operaton.connector.camel;
 import io.github.kthoms.operaton.connector.camel.externaltask.ExternalTaskConsumer;
 import io.github.kthoms.operaton.connector.camel.externaltask.ExternalTaskProducer;
 import io.github.kthoms.operaton.connector.camel.externaltask.RetryPolicy;
+import io.github.kthoms.operaton.connector.camel.internal.LongText;
 import io.github.kthoms.operaton.connector.camel.producer.MessageProducer;
 import io.github.kthoms.operaton.connector.camel.producer.SignalProducer;
 import io.github.kthoms.operaton.connector.camel.producer.StartProcessProducer;
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.apache.camel.Consumer;
 import org.apache.camel.Processor;
 import org.apache.camel.Producer;
 import org.apache.camel.support.ScheduledPollEndpoint;
 import org.apache.camel.util.TimeUtils;
 import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 
 /**
  * Endpoint {@code operaton-bpm:<operation>?...} of the {@link OperatonBpmComponent}. The options are bean properties
@@ -83,6 +87,38 @@ public class OperatonBpmEndpoint extends ScheduledPollEndpoint {
 
     public ProcessEngine getProcessEngine() {
         return getComponent().getProcessEngine();
+    }
+
+    /**
+     * A variable value the engine can store: a text longer than the component's string-variable-limit (a string
+     * variable holds at most 2000 characters on Oracle and 4000 on the other databases) becomes a JSON object value
+     * that reads back as the same {@code String}; everything else is returned as it is. The one place every String
+     * this endpoint hands to the engine passes through.
+     *
+     * @throws IllegalStateException when a text needs a JSON object value and the engine has no JSON serializer
+     */
+    public Object storable(Object value) {
+        int limit = getComponent().getStringVariableLimit();
+        if (value instanceof String text && text.length() > limit) {
+            if (!(getProcessEngine().getProcessEngineConfiguration() instanceof ProcessEngineConfigurationImpl impl)) {
+                throw new IllegalStateException("The process engine's configuration is a "
+                        + getProcessEngine()
+                                .getProcessEngineConfiguration()
+                                .getClass()
+                                .getName()
+                        + ", not an engine configuration: cannot tell whether a text of " + text.length()
+                        + " characters can be stored as a JSON object value");
+            }
+            return LongText.textValue(text, limit, impl);
+        }
+        return value;
+    }
+
+    /** The map with every value passed through {@link #storable(Object)}. */
+    public Map<String, Object> storableVariables(Map<String, Object> variables) {
+        Map<String, Object> result = new HashMap<>();
+        variables.forEach((name, value) -> result.put(name, storable(value)));
+        return result;
     }
 
     public OperatonBpmOperation getOperation() {

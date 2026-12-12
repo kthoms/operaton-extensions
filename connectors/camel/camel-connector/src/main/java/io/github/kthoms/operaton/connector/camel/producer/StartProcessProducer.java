@@ -57,10 +57,10 @@ public class StartProcessProducer extends DefaultProducer {
 
         Map<String, Object> variables = new HashMap<>();
         if (endpoint.isCopyProperties()) {
-            variables.putAll(exchange.getProperties());
+            variables.putAll(endpoint.storableVariables(exchange.getProperties()));
         }
         if (endpoint.isCopyHeaders()) {
-            variables.putAll(exchange.getMessage().getHeaders());
+            variables.putAll(endpoint.storableVariables(exchange.getMessage().getHeaders()));
         }
         variables.putAll(Exchanges.bodyVariables(exchange, endpoint));
 

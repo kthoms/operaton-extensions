@@ -22,6 +22,7 @@ import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import org.apache.camel.Exchange;
 import org.apache.camel.Message;
 import org.operaton.bpm.engine.ExternalTaskService;
@@ -57,9 +58,17 @@ public final class ExternalTaskOutcome {
 
     /**
      * @param completeOnSuccess false: only a failed exchange is reported to the engine
+     * @param storable turns each value of a map body into a value the engine can store (a text longer than the
+     *     string-variable-limit becomes a JSON object value, see {@code OperatonBpmEndpoint#storable}); when it throws,
+     *     the task fails (retries, incident) instead of staying locked
      */
     public static void apply(
-            ExternalTaskService service, Task task, Exchange exchange, RetryPolicy policy, boolean completeOnSuccess) {
+            ExternalTaskService service,
+            Task task,
+            Exchange exchange,
+            RetryPolicy policy,
+            boolean completeOnSuccess,
+            UnaryOperator<Object> storable) {
         Exception failure = exchange.getException();
         if (failure != null) {
             BpmnError bpmnError = findBpmnError(failure);
@@ -109,10 +118,18 @@ public final class ExternalTaskOutcome {
                                     + (entry.getKey() == null
                                             ? "null"
                                             : entry.getKey().getClass().getName()) + ")"));
-                    apply(service, task, exchange, policy, completeOnSuccess);
+                    apply(service, task, exchange, policy, completeOnSuccess, storable);
                     return;
                 }
-                variables.put(name, entry.getValue());
+                try {
+                    variables.put(name, storable.apply(entry.getValue()));
+                } catch (RuntimeException e) {
+                    // the reply cannot be stored (a long text and no JSON serializer in the engine): fail the task
+                    // with the reason instead of leaving it locked or completing it without the value
+                    exchange.setException(e);
+                    apply(service, task, exchange, policy, completeOnSuccess, storable);
+                    return;
+                }
             }
             withRetryOnConflict(() -> service.complete(task.id(), task.workerId(), variables));
         } else {
