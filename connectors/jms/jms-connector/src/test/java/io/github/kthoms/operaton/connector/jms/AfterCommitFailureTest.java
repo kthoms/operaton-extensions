@@ -17,6 +17,7 @@ package io.github.kthoms.operaton.connector.jms;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.jms.broker.BrokerConfig;
 import io.github.kthoms.operaton.connector.jms.publisher.JmsDeliveryException;
@@ -70,7 +71,9 @@ class AfterCommitFailureTest {
                         "send-connector",
                         Variables.putValue("destination", "lost").putValue("payload", "x"));
 
-        assertThat(FAILED_DESTINATIONS).containsExactly("lost");
+        // the send runs on a sender thread after the command returned
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(FAILED_DESTINATIONS).containsExactly("lost"));
         assertThat(engine.getHistoryService()
                         .createHistoricProcessInstanceQuery()
                         .finished()

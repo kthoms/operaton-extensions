@@ -15,6 +15,7 @@
  */
 package io.github.kthoms.operaton.connector.jms.broker;
 
+import io.github.kthoms.operaton.connector.jms.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.jms.publisher.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.jms.publisher.JmsPublisher;
 import jakarta.jms.ExceptionListener;
@@ -48,18 +49,43 @@ public final class JmsBroker implements AutoCloseable {
 
     private final BrokerConfig config;
     private final JmsPublisher publisher;
+    /** The dispatcher this broker created itself and closes; {@code null} when the caller supplied one. */
+    private final AfterCommitDispatcher ownedDispatcher;
     /** Holds the connection; only used to {@code createContext} on it. */
     private JMSContext root;
 
     private boolean closed;
 
     /**
+     * A broker with sender threads of its own for after-commit sends, closed with the broker.
+     *
      * @param config the connection settings
      * @param failureHandler called when a publish after the engine commit fails
      */
     public JmsBroker(BrokerConfig config, DeliveryFailureHandler failureHandler) {
+        this(config, failureHandler, new AfterCommitDispatcher(), true);
+    }
+
+    /**
+     * A broker that sends after-commit messages on a shared dispatcher.
+     *
+     * @param config the connection settings
+     * @param failureHandler called when a publish after the engine commit fails or cannot be queued
+     * @param dispatcher the sender threads of after-commit sends; not closed by this broker (close it before the
+     *     brokers so that queued messages can still be sent)
+     */
+    public JmsBroker(BrokerConfig config, DeliveryFailureHandler failureHandler, AfterCommitDispatcher dispatcher) {
+        this(config, failureHandler, dispatcher, false);
+    }
+
+    private JmsBroker(
+            BrokerConfig config,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher,
+            boolean ownsDispatcher) {
         this.config = Objects.requireNonNull(config, "config");
-        this.publisher = new JmsPublisher(this, Objects.requireNonNull(failureHandler, "failureHandler"));
+        this.ownedDispatcher = ownsDispatcher ? dispatcher : null;
+        this.publisher = new JmsPublisher(this, Objects.requireNonNull(failureHandler, "failureHandler"), dispatcher);
     }
 
     public BrokerConfig config() {
@@ -227,9 +253,15 @@ public final class JmsBroker implements AutoCloseable {
         }
     }
 
-    /** Closes the connection and the publisher; later use fails. */
+    /**
+     * Closes the connection and the publisher; later use fails. A dispatcher this broker created is drained first
+     * (bounded) so that queued messages still have a connection.
+     */
     @Override
     public void close() {
+        if (ownedDispatcher != null) {
+            ownedDispatcher.close();
+        }
         JMSContext toClose;
         synchronized (this) {
             closed = true;

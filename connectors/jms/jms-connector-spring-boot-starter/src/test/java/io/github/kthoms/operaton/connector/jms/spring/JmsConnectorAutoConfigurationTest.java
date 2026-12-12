@@ -16,6 +16,7 @@
 package io.github.kthoms.operaton.connector.jms.spring;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kthoms.operaton.connector.jms.DestinationType;
 import io.github.kthoms.operaton.connector.jms.JmsConnectorPlugin;
@@ -25,6 +26,7 @@ import io.github.kthoms.operaton.connector.jms.connector.JmsSendDelegate;
 import io.github.kthoms.operaton.connector.jms.consumer.InboundAction;
 import io.github.kthoms.operaton.connector.jms.consumer.JmsSubscription;
 import io.github.kthoms.operaton.connector.jms.consumer.PoisonHandling;
+import io.github.kthoms.operaton.connector.jms.publisher.AfterCommitDispatcher;
 import jakarta.jms.ConnectionFactory;
 import java.time.Duration;
 import java.util.Map;
@@ -114,6 +116,69 @@ class JmsConnectorAutoConfigurationTest {
                             .isSameAs(context.getBean("auditFactory"));
                     assertThat(brokers.get("legacy").config().toString()).doesNotContain("s3cr3t");
                 });
+    }
+
+    private static final String PUBLISHER = "operaton.extensions.connector.jms.publisher.";
+
+    private static AfterCommitDispatcher.Task blocking(java.util.concurrent.CountDownLatch release) {
+        return new AfterCommitDispatcher.Task() {
+            @Override
+            public void run() {
+                try {
+                    release.await();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+
+            @Override
+            public String description() {
+                return "blocking test task";
+            }
+
+            @Override
+            public void onAbandoned(RuntimeException reason) {}
+        };
+    }
+
+    @Test
+    void theSenderThreadsAreConfiguredBoundedAndClosedWithTheContext() {
+        java.util.concurrent.atomic.AtomicReference<AfterCommitDispatcher> closed =
+                new java.util.concurrent.atomic.AtomicReference<>();
+        runner.withUserConfiguration(OneFactory.class)
+                .withPropertyValues(
+                        PUBLISHER + "threads=2", PUBLISHER + "queue-capacity=7", PUBLISHER + "shutdown-timeout=2s")
+                .run(context -> {
+                    AfterCommitDispatcher dispatcher =
+                            context.getBean(JmsBrokers.class).dispatcher();
+                    closed.set(dispatcher);
+                    // 2 threads and 7 places: the tenth task is rejected
+                    java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+                    for (int i = 0; i < 9; i++) {
+                        dispatcher.submit(blocking(release));
+                    }
+                    assertThatThrownBy(() -> dispatcher.submit(blocking(release)))
+                            .isInstanceOf(java.util.concurrent.RejectedExecutionException.class);
+                    release.countDown();
+                });
+        // the context is closed: the sender threads no longer accept messages
+        assertThatThrownBy(() -> closed.get().submit(blocking(new java.util.concurrent.CountDownLatch(0))))
+                .isInstanceOf(java.util.concurrent.RejectedExecutionException.class);
+    }
+
+    @Test
+    void invalidSenderSettingsPreventStartup() {
+        for (String invalid : new String[] {
+            "threads=0", "threads=257", "queue-capacity=0", "shutdown-timeout=0s", "shutdown-timeout=10m"
+        }) {
+            runner.withUserConfiguration(OneFactory.class)
+                    .withPropertyValues(PUBLISHER + invalid)
+                    .run(context -> assertThat(context)
+                            .as(invalid)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("after-commit"));
+        }
     }
 
     @Test

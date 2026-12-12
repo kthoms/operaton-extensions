@@ -18,6 +18,7 @@ package io.github.kthoms.operaton.connector.jms.consumer;
 import java.util.HashMap;
 import java.util.Map;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.runtime.ProcessInstantiationBuilder;
 
@@ -84,6 +85,36 @@ final class MessageHandler {
             }
             builder.processInstanceVariableEquals(name, value);
         });
+        // A correlating subscription must only ever reach a waiting instance. Without this the engine falls back to a
+        // message START event of the same name when no execution matches, and a subscription that promises "correlate"
+        // would start a process.
+        executionsOnly(builder);
         builder.setVariables(variables).correlate();
+    }
+
+    /**
+     * Fails loudly, when the consumer starts, if the engine's correlation builder cannot be restricted to waiting
+     * executions: otherwise every correlated message would fail in the engine with a reason that hides the cause.
+     * Builds a correlation builder without executing it.
+     *
+     * @throws IllegalStateException when the engine's builder is not the expected class
+     */
+    void verifyEngine() {
+        if (subscription.action() == InboundAction.CORRELATE_MESSAGE) {
+            executionsOnly(runtimeService.createMessageCorrelation(subscription.messageName()));
+        }
+    }
+
+    /**
+     * Restricts the correlation to waiting executions. The public builder interface has no such switch; the
+     * implementation class has had it on every supported minor (2.0, 2.1, 2.2, covered by the tests of each).
+     */
+    private static void executionsOnly(MessageCorrelationBuilder builder) {
+        if (!(builder instanceof MessageCorrelationBuilderImpl impl)) {
+            throw new IllegalStateException(
+                    "the engine's message correlation builder is a %s: only %s can be restricted to waiting executions, which correlating subscriptions need"
+                            .formatted(builder.getClass().getName(), MessageCorrelationBuilderImpl.class.getName()));
+        }
+        impl.executionsOnly();
     }
 }
