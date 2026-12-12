@@ -13,9 +13,9 @@ Not for: exactly-once end to end (delivery is at-least-once, see below; use a tr
 
 | Side | Guarantee |
 |---|---|
-| Outbound, `AFTER_COMMIT` (default) | The record is sent by a transaction listener on `COMMITTED`: nothing is sent when the transaction rolls back. The commit and the send are not atomic: if the JVM dies in between, or the broker is unreachable or does not acknowledge within the timeout, the record is lost (or, after a timeout, possibly delivered anyway). The failure is logged at ERROR and passed to the `DeliveryFailureHandler`; with `failure-mode: THROW` it is also thrown to the caller of the engine command, although the process state is already committed. |
+| Outbound, `AFTER_COMMIT` (default) | Queued by a transaction listener on `COMMITTED` and sent by the connector's own sender threads: nothing is sent when the transaction rolls back, and the committing thread (a job executor thread, a REST request) returns at once. It never waits for the broker and never holds the engine's database connection while the broker is down (the engine fires `COMMITTED` before it closes the connection, so a send inside the listener would). The commit and the send are not atomic: if the JVM dies in between, or the broker is unreachable or does not acknowledge within the timeout, the record is lost (or, after a timeout, possibly delivered anyway). The sender queue is bounded (`producer.after-commit.threads`, `producer.after-commit.queue-capacity`): a record that does not fit is reported at once. A failure is logged at ERROR and passed to the `DeliveryFailureHandler`. With `producer.failure-mode: THROW`, a record that cannot be queued (queue full or sender closed) is also thrown to the caller of the engine command, although the process state is already committed; the other deliveries of the transaction are made first and the first failure is thrown afterwards (further ones attached as suppressed exceptions). A send that fails on a sender thread is only logged in both modes, because the command has completed by then. All deliveries of a transaction share one `COMMITTED` listener and are made in order, and the default is **one sender thread**, so they reach broker in commit order, as they did when they ran inside the listener. With `producer.after-commit.threads` above 1 the sends run in parallel and their order, within a transaction too, is not defined (Kafka keeps the order per key and partition only for what reaches it in order). On shutdown the sender threads finish queued sends for `producer.after-commit.shutdown-timeout` (10 s); records still unsent after that are logged at ERROR with their topic (never the payload) and each is passed to the failure handler (`onFailure`, "not sent: the engine shut down"), so a handler that writes an outbox can replay them. **On a plain engine, call `plugin.close()` after closing the engine**: the sender threads are daemons, so a JVM that exits without it loses the queued records without any log line. With Spring the starter closes the plugin after the engine. |
 | Outbound, `IMMEDIATE` | Sent synchronously inside the transaction; offset and partition are available as output; a rollback does not recall the record. |
-| Inbound | At-least-once. The offset of a record is committed only after the engine call succeeded (or the record was dead-lettered or skipped). A crash between the engine call and the commit processes the record again: make starts idempotent (business key) and correlation tolerant. |
+| Inbound | At-least-once. A `correlate-message` subscription reaches **waiting process instances only**: when none waits for the message, the record fails (retry, then poison) and is never turned into a new process instance by a message start event that uses the same message name. The offset of a record is committed only after the engine call succeeded (or the record was dead-lettered or skipped). A crash between the engine call and the commit processes the record again: make starts idempotent (business key) and correlation tolerant. |
 
 ## Installation
 
@@ -37,7 +37,7 @@ kafka.setBootstrapServers("localhost:9092");
 kafka.setSubscriptions(List.of(InboundSubscription.builder("orders")
     .topics("order-placed").startProcess("order-process").businessKey("$.orderId").build()));
 configuration.setProcessEnginePlugins(List.of(new ConnectProcessEnginePlugin(), kafka));
-// ... after the engine is closed: kafka.close();
+// ... after the engine is closed: kafka.close();   // sends the queued after-commit records, then closes the producer
 ```
 
 Spring Boot:
@@ -53,6 +53,15 @@ Spring Boot:
 and set `operaton.extensions.connector.kafka.bootstrap-servers`. The starter brings `operaton-engine-plugin-connect`, which the Operaton starter registers, so `kafka-produce` works in BPMN without further setup.
 
 Shared engine: put `kafka-connector` and its dependencies (`kafka-clients`, `jackson-databind`) into the shared `lib/` and add `io.github.kthoms.operaton.connector.kafka.KafkaConnectorPlugin` as a process engine plugin in `bpm-platform.xml` with the properties of the table below. The Operaton Connect SPI keeps connectors in a JVM-wide registry: the `kafka-produce` connector uses the producer of the last plugin started in the JVM.
+
+### Upgrading from 0.1.x
+
+- **After-commit sends are asynchronous.** The `COMMITTED` listener only queues the record; the committing thread returns before it is sent. Code or tests that read the result of an `AFTER_COMMIT` send right after the command must wait for it. Use `deliveryMode: IMMEDIATE` where the send must happen inside the task.
+- **Sender threads.** New settings `producer.after-commit.threads` (default **1**, so the records keep commit order as in 0.1.x), `.queue-capacity` (1000) and `.shutdown-timeout` (10 s). More than one thread gives up the send order, also within a transaction.
+- **`THROW` means something else.** It no longer throws a failed send: a send that fails on a sender thread is only logged. It throws to the caller of the committed command what cannot be queued (queue full or closed), after all other deliveries of the transaction were made.
+- **Custom `DeliveryFailureHandler`.** `onFailure` now runs on a sender thread: an exception it throws is logged and no longer fails the command, so a handler that relied on throwing from `onFailure` must throw from the new `onRejected` (default: calls `onFailure`; runs on the committing thread) instead. Keep `onFailure` short; it must not block.
+- **A closed plugin refuses use.** After `close()`, the accessors of the plugin throw instead of creating new clients, and `close()` first sends the queued records (bounded by the shutdown timeout) and reports the rest to `onFailure`. On a plain engine, call `close()` after closing the engine.
+- **Correlation never starts a process.** A `correlate-message` subscription reaches waiting instances only. In 0.1.x a message start event of the same message name could start a new instance when no instance waited; now the record fails (retry, then poison). To start processes use a `start-process` subscription.
 
 ## Usage
 
@@ -113,7 +122,7 @@ A trailing `?` makes a source optional; a missing required value makes the recor
 Failure handling:
 
 - A record that cannot be decoded as UTF-8, is not JSON where a path needs it, or lacks a required value is **poison**: it is published to the dead-letter topic with `x-dlt-reason`, `x-dlt-subscription`, `x-dlt-original-topic`, `-partition`, `-offset` headers (`on-poison: dead-letter`, default) or logged and skipped (`skip`). A JSON parse error names only the exception class and the line and column (for example `JsonParseException at line 1, column 14`), never the text of the payload, which may hold secrets.
-- An **engine failure** (no process waits for the message, the process throws, optimistic locking) does not commit the offset: the partition is rewound to the record, paused for `retry-backoff` (polling continues, so the consumer stays in the group) and the record is retried, in order. After `max-attempts` (default 0 = never) it is poison.
+- An **engine failure** (no process waits for the message, the process throws, optimistic locking; a message start event of the same name is deliberately not used) does not commit the offset: the partition is rewound to the record, paused for `retry-backoff` (polling continues, so the consumer stays in the group) and the record is retried, in order. After `max-attempts` (default 0 = never) it is poison.
 - **Shutdown** wakes the consumers, finishes the record in progress, commits its offset and leaves the group.
 
 ## Configuration
@@ -125,7 +134,10 @@ Spring Boot properties `operaton.extensions.connector.kafka.*` (the plugin's set
 | `bootstrap-servers` | none (integration off) | `bootstrap.servers` |
 | `producer.properties.<kafka property>` | | passed to the Kafka producer (defaults: `acks=all`, `max.block.ms`=send timeout; serializers are fixed) |
 | `producer.send-timeout` | `30s` | wait for the acknowledgement |
-| `producer.failure-mode` | `LOG` | `LOG` or `THROW` for a failed after-commit send |
+| `producer.failure-mode` | `LOG` | `LOG` or `THROW`: for an after-commit record that cannot be queued (queue full) `THROW` also throws to the caller of the committed command; a failed send is logged in both |
+| `producer.after-commit.threads` | `1` | sender threads of after-commit records, 1 to 256; the default keeps commit order, above 1 the send order is not defined |
+| `producer.after-commit.queue-capacity` | `1000` | records that may wait for a free sender thread, 1 to 1,000,000 |
+| `producer.after-commit.shutdown-timeout` | `10s` | wait for queued and running sends on close, at most 5 minutes; the rest is reported to the failure handler |
 | `consumer.properties.<kafka property>` | | passed to every consumer (default `auto.offset.reset=earliest`; auto commit, deserializers and `group.id` are fixed) |
 | `consumer.shutdown-timeout` | `15s` | wait for the record in progress on stop |
 | `subscriptions[n].name` | required | unique name (threads, default group and dead-letter topic) |
@@ -147,7 +159,7 @@ Spring Boot properties `operaton.extensions.connector.kafka.*` (the plugin's set
 | `subscriptions[n].poll-timeout` | `500ms` | |
 | `subscriptions[n].properties.<kafka property>` | | consumer properties of this subscription |
 
-Plain engine plugin properties: `bootstrapServers`, `producerProperties`, `consumerProperties`, `sendTimeoutMillis`, `deliveryFailureMode`, `deliveryFailureHandler`, `subscriptions` (list of `InboundSubscription`), `shutdownTimeoutMillis`, `autoStartConsumers`, `registerDelegateBean`.
+Plain engine plugin properties: `bootstrapServers`, `producerProperties`, `consumerProperties`, `sendTimeoutMillis`, `deliveryFailureMode`, `deliveryFailureHandler`, `afterCommitThreads`, `afterCommitQueueCapacity`, `afterCommitShutdownTimeoutMillis`, `subscriptions` (list of `InboundSubscription`), `shutdownTimeoutMillis`, `autoStartConsumers`, `registerDelegateBean`.
 
 ## Compatibility
 

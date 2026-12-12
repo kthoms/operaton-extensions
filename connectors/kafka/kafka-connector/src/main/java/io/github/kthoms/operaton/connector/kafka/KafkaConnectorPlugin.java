@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.kafka.connector.KafkaProduceDelegate;
 import io.github.kthoms.operaton.connector.kafka.consumer.InboundSubscription;
 import io.github.kthoms.operaton.connector.kafka.consumer.KafkaProcessConsumer;
 import io.github.kthoms.operaton.connector.kafka.internal.ConnectorWiring;
+import io.github.kthoms.operaton.connector.kafka.producer.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.kafka.producer.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.kafka.producer.DeliveryFailureMode;
 import io.github.kthoms.operaton.connector.kafka.producer.KafkaRecordSender;
@@ -58,14 +59,28 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
     private long sendTimeoutMillis = KafkaRecordSender.DEFAULT_TIMEOUT.toMillis();
     private DeliveryFailureMode deliveryFailureMode = DeliveryFailureMode.LOG;
     private DeliveryFailureHandler deliveryFailureHandler;
+    private int afterCommitThreads = AfterCommitDispatcher.DEFAULT_THREADS;
+    private int afterCommitQueueCapacity = AfterCommitDispatcher.DEFAULT_QUEUE_CAPACITY;
+    private Duration afterCommitShutdownTimeout = AfterCommitDispatcher.DEFAULT_SHUTDOWN_TIMEOUT;
     private List<InboundSubscription> subscriptions = List.of();
     private long shutdownTimeoutMillis = KafkaProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBean = true;
 
-    private KafkaRecordSender sender;
-    private KafkaProduceDelegate delegate;
+    // Locking: the sender is read on every publish (job threads, inbound handler threads), so reading it takes no lock
+    // once it exists. senderLock only serialises its creation and release. lifecycleLock only guards the consumer list
+    // and its flags and is never held while a consumer starts or stops: stopping waits for handler threads, and those
+    // threads publish through getSender().
+    private volatile KafkaRecordSender sender;
+    private volatile KafkaProduceDelegate delegate;
+    private final Object senderLock = new Object();
+    private volatile boolean senderReleased;
+    private final Object lifecycleLock = new Object();
     private final List<KafkaProcessConsumer> consumers = new ArrayList<>();
+    private boolean consumersStarted;
+    private boolean starting;
+    private long generation;
+    private boolean closing;
 
     /** {@code bootstrap.servers}; required. */
     public void setBootstrapServers(String bootstrapServers) {
@@ -87,12 +102,47 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
         this.sendTimeoutMillis = sendTimeoutMillis;
     }
 
-    /** What happens when an after-commit send fails: {@code LOG} (default) or {@code THROW}. */
+    /**
+     * The number of threads that send {@code AFTER_COMMIT} records, 1 to 256; default 1. The engine thread that
+     * commits only hands the record over, so a broker that is down never holds an engine thread or database
+     * connection. With more than one thread the order in which records of different transactions (or of one) reach
+     * the broker is not defined; keep the default 1 where the order of the sends matters.
+     */
+    public void setAfterCommitThreads(int afterCommitThreads) {
+        this.afterCommitThreads = afterCommitThreads;
+    }
+
+    /**
+     * How many {@code AFTER_COMMIT} records may wait for a free sender thread, 1 to 1,000,000; default 1000. A full
+     * queue is reported to the failure handler ({@link DeliveryFailureMode#THROW} throws to the committing caller).
+     */
+    public void setAfterCommitQueueCapacity(int afterCommitQueueCapacity) {
+        this.afterCommitQueueCapacity = afterCommitQueueCapacity;
+    }
+
+    /**
+     * How long {@link #close()} waits for queued and running {@code AFTER_COMMIT} sends, milliseconds, at most five
+     * minutes; default 10 seconds. Records still unsent after that are logged at ERROR and passed to the failure
+     * handler.
+     */
+    public void setAfterCommitShutdownTimeoutMillis(long millis) {
+        this.afterCommitShutdownTimeout = Duration.ofMillis(millis);
+    }
+
+    /**
+     * What happens when an after-commit send fails: {@code LOG} (default) or {@code THROW}. {@code THROW} only adds
+     * that a record that cannot be queued (the sender queue is full or closed) is thrown to the caller of the engine
+     * command; a failed send on a sender thread is logged in both modes.
+     */
     public void setDeliveryFailureMode(DeliveryFailureMode deliveryFailureMode) {
         this.deliveryFailureMode = deliveryFailureMode;
     }
 
-    /** A custom handler for failed after-commit sends; takes precedence over the mode. */
+    /**
+     * A custom handler for failed after-commit sends; takes precedence over the mode. {@code onFailure} runs on a
+     * sender thread and must not block for long; {@code onRejected} (by default {@code onFailure}) runs on the
+     * committing thread.
+     */
     public void setDeliveryFailureHandler(DeliveryFailureHandler deliveryFailureHandler) {
         this.deliveryFailureHandler = deliveryFailureHandler;
     }
@@ -124,31 +174,58 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
     }
 
     /**
-     * The producer; created on first use.
+     * The producer; created on first use. Lock-free once created.
      *
-     * @throws IllegalStateException when no bootstrap servers are configured
+     * @throws IllegalStateException when no bootstrap servers are configured or the plugin is {@link #close() closed}
      * @throws org.apache.kafka.common.KafkaException for an invalid producer configuration
      */
-    public synchronized KafkaRecordSender getSender() {
-        if (sender == null) {
-            if (bootstrapServers == null || bootstrapServers.isBlank()) {
-                throw new IllegalStateException("Kafka connector: bootstrapServers is required");
-            }
-            Map<String, Object> config = new HashMap<>(producerProperties);
-            config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
-            DeliveryFailureHandler handler =
-                    deliveryFailureHandler != null ? deliveryFailureHandler : deliveryFailureMode.handler();
-            sender = new KafkaRecordSender(config, Duration.ofMillis(sendTimeoutMillis), handler);
+    public KafkaRecordSender getSender() {
+        if (senderReleased) {
+            throw new IllegalStateException("The Kafka plugin is closed");
         }
-        return sender;
+        KafkaRecordSender current = sender;
+        if (current != null) {
+            return current;
+        }
+        synchronized (senderLock) {
+            if (senderReleased) {
+                throw new IllegalStateException("The Kafka plugin is closed");
+            }
+            if (sender == null) {
+                if (bootstrapServers == null || bootstrapServers.isBlank()) {
+                    throw new IllegalStateException("Kafka connector: bootstrapServers is required");
+                }
+                Map<String, Object> config = new HashMap<>(producerProperties);
+                config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
+                DeliveryFailureHandler handler =
+                        deliveryFailureHandler != null ? deliveryFailureHandler : deliveryFailureMode.handler();
+                sender = new KafkaRecordSender(
+                        config,
+                        Duration.ofMillis(sendTimeoutMillis),
+                        handler,
+                        new AfterCommitDispatcher(
+                                afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout));
+            }
+            return sender;
+        }
     }
 
-    /** The delegate for {@code operaton:delegateExpression}; see {@link KafkaProduceDelegate}. */
-    public synchronized KafkaProduceDelegate getProduceDelegate() {
-        if (delegate == null) {
-            delegate = new KafkaProduceDelegate(getSender());
+    /**
+     * The delegate for {@code operaton:delegateExpression}; see {@link KafkaProduceDelegate}. Lock-free once created.
+     *
+     * @throws IllegalStateException when the plugin is {@link #close() closed}
+     */
+    public KafkaProduceDelegate getProduceDelegate() {
+        KafkaProduceDelegate current = delegate;
+        if (current != null && !senderReleased) {
+            return current;
         }
-        return delegate;
+        synchronized (senderLock) {
+            if (delegate == null) {
+                delegate = new KafkaProduceDelegate(getSender());
+            }
+            return delegate;
+        }
     }
 
     @Override
@@ -186,17 +263,30 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
     }
 
     /**
-     * Starts one {@link KafkaProcessConsumer} per subscription.
+     * Starts one {@link KafkaProcessConsumer} per subscription. Holds no plugin lock while a consumer starts, so
+     * publishes and {@link #getSender()} are never blocked by it.
      *
-     * @throws IllegalStateException when already started
+     * @throws IllegalStateException when already started or starting, or the plugin is closed
      */
-    public synchronized void startConsumers(ProcessEngine processEngine) {
-        if (!consumers.isEmpty()) {
-            throw new IllegalStateException("The Kafka consumers are already started");
+    public void startConsumers(ProcessEngine processEngine) {
+        long myGeneration;
+        synchronized (lifecycleLock) {
+            if (closing) {
+                throw new IllegalStateException("The Kafka plugin is closed");
+            }
+            if (starting) {
+                throw new IllegalStateException("The Kafka consumers are already starting");
+            }
+            if (consumersStarted) {
+                throw new IllegalStateException("The Kafka consumers are already started");
+            }
+            consumersStarted = true;
+            starting = true;
+            myGeneration = generation;
         }
-        Map<String, Object> config = new HashMap<>(consumerProperties);
-        config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         try {
+            Map<String, Object> config = new HashMap<>(consumerProperties);
+            config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
             for (InboundSubscription subscription : subscriptions) {
                 KafkaProcessConsumer consumer = KafkaProcessConsumer.create(
                         subscription,
@@ -204,37 +294,69 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
                         processEngine.getRuntimeService(),
                         getSender(),
                         Duration.ofMillis(shutdownTimeoutMillis));
-                consumers.add(consumer);
+                synchronized (lifecycleLock) {
+                    if (closing || generation != myGeneration) {
+                        throw new IllegalStateException(
+                                "The Kafka consumers were stopped while they started; the remaining ones are not started");
+                    }
+                    consumers.add(consumer);
+                }
                 consumer.start();
+            }
+            synchronized (lifecycleLock) {
+                if (closing || generation != myGeneration) {
+                    throw new IllegalStateException("The Kafka consumers were stopped while they started");
+                }
             }
         } catch (RuntimeException e) {
             stopConsumers();
             throw e;
+        } finally {
+            synchronized (lifecycleLock) {
+                starting = false;
+            }
         }
     }
 
-    /** Stops the consumers gracefully. */
-    public synchronized void stopConsumers() {
-        consumers.forEach(KafkaProcessConsumer::close);
-        consumers.clear();
+    /** Stops the consumers gracefully; waits for the records in progress, holding no plugin lock. */
+    public void stopConsumers() {
+        List<KafkaProcessConsumer> stopping;
+        synchronized (lifecycleLock) {
+            stopping = List.copyOf(consumers);
+            consumers.clear();
+            consumersStarted = false;
+            generation++;
+        }
+        stopping.forEach(KafkaProcessConsumer::close);
     }
 
     /** The running consumers, for status and tests. */
-    public synchronized List<KafkaProcessConsumer> getConsumers() {
-        return List.copyOf(consumers);
+    public List<KafkaProcessConsumer> getConsumers() {
+        synchronized (lifecycleLock) {
+            return List.copyOf(consumers);
+        }
     }
 
-    /** Stops the consumers and closes the producer. */
+    /** Stops the consumers and closes the producer. A closed plugin refuses new publishes. */
     @Override
-    public synchronized void close() {
+    public void close() {
+        synchronized (lifecycleLock) {
+            closing = true;
+        }
+        // in-flight handlers still need the producer while the consumers stop, so it is released afterwards
         stopConsumers();
-        if (sender != null) {
-            if (ConnectorWiring.available()) {
-                ConnectorWiring.unwire(sender);
-            }
-            sender.close();
+        KafkaRecordSender toClose;
+        synchronized (senderLock) {
+            senderReleased = true;
+            toClose = sender;
             sender = null;
             delegate = null;
+        }
+        if (toClose != null) {
+            if (ConnectorWiring.available()) {
+                ConnectorWiring.unwire(toClose);
+            }
+            toClose.close();
         }
     }
 }
