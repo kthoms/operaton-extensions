@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.kafka.spring;
 
+import io.github.kthoms.operaton.connector.kafka.KafkaConnectorPlugin;
 import io.github.kthoms.operaton.connector.kafka.consumer.InboundAction;
 import io.github.kthoms.operaton.connector.kafka.consumer.InboundSubscription;
 import io.github.kthoms.operaton.connector.kafka.consumer.PoisonHandling;
@@ -24,6 +25,12 @@ public class KafkaConnectorProperties {
     /** {@code bootstrap.servers}; the integration is only configured when set. */
     private String bootstrapServers;
 
+    /**
+     * The longest mapped text an inbound record stores as a string variable, 1 to 4000; longer text becomes a JSON
+     * object value (needs Spin JSON). 2000 is the width of the text column on Oracle, 4000 on the other databases.
+     */
+    private int stringVariableLimit = KafkaConnectorPlugin.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private final Producer producer = new Producer();
     private final Consumer consumer = new Consumer();
 
@@ -36,6 +43,14 @@ public class KafkaConnectorProperties {
 
     public void setBootstrapServers(String bootstrapServers) {
         this.bootstrapServers = bootstrapServers;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public Producer getProducer() {

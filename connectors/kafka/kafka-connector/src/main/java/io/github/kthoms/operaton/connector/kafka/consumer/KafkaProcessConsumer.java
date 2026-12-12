@@ -30,6 +30,7 @@ import org.apache.kafka.common.errors.WakeupException;
 import org.apache.kafka.common.header.Header;
 import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -96,14 +97,19 @@ public final class KafkaProcessConsumer implements AutoCloseable {
      *     subscription's own consumer properties override them; {@code enable.auto.commit}, the deserializers and
      *     {@code group.id} are set by the extension and rejected here
      * @param runtimeService the engine's runtime service
+     * @param stringVariableLimit the longest mapped text stored as a string variable, 1 to 4000; a longer one is stored
+     *     as a JSON object value (needs Spin JSON in the engine)
+     * @param engineConfiguration the configuration of that engine, which says whether it can store a JSON object value
      * @param deadLetterSender required when the subscription dead-letters poison records
      * @param shutdownTimeout how long {@link #close()} waits for the workers
-     * @throws IllegalArgumentException for an invalid configuration
+     * @throws IllegalArgumentException for an invalid configuration or a limit outside 1 to 4000
      */
     public static KafkaProcessConsumer create(
             InboundSubscription subscription,
             Map<String, ?> consumerProperties,
             RuntimeService runtimeService,
+            int stringVariableLimit,
+            ProcessEngineConfigurationImpl engineConfiguration,
             KafkaRecordSender deadLetterSender,
             Duration shutdownTimeout) {
         Objects.requireNonNull(subscription, "subscription");
@@ -140,7 +146,7 @@ public final class KafkaProcessConsumer implements AutoCloseable {
         return new KafkaProcessConsumer(
                 subscription,
                 config,
-                new RecordHandler(subscription, runtimeService),
+                new RecordHandler(subscription, runtimeService, stringVariableLimit, engineConfiguration),
                 deadLetterSender,
                 shutdownTimeout);
     }

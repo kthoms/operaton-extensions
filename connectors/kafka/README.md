@@ -125,6 +125,10 @@ Failure handling:
 - An **engine failure** (no process waits for the message, the process throws, optimistic locking; a message start event of the same name is deliberately not used) does not commit the offset: the partition is rewound to the record, paused for `retry-backoff` (polling continues, so the consumer stays in the group) and the record is retried, in order. After `max-attempts` (default 0 = never) it is poison.
 - **Shutdown** wakes the consumers, finishes the record in progress, commits its offset and leaves the group.
 
+### Long texts and the string variable limit
+
+The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 characters on Oracle (`NVARCHAR2(2000)`), 4000 on the other databases (`activiti.<db>.create.engine.sql` in `operaton-engine`). A longer string fails the engine call when the transaction ends, so a long record would fail the process start or the correlation, and the record would be retried without end. Every text that a subscription maps to a variable (the whole `value`, a scalar or an object of a JSON path, a header) and that is longer than `string-variable-limit` (default 2000, 1 to 4000, anything else stops the start; on a database other than Oracle you may raise it to 4000) is stored as an object value in the JSON data format, which reads back as the same `String` in expressions and delegates (`${payload}`, `execution.getVariable("payload")`). The record is never refused for its length. That needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`; the Spring Boot starter of Operaton registers the plugin when both are on the class path); without it a record with a long text fails with an explanation (`Cannot store a text of N characters ...`) and is handled like any other failed engine call: it is not acknowledged and the subscription's retry and dead-letter settings apply, so add Spin before long texts can arrive. A text up to the limit stays a plain string variable. A converted text reads back as a `String` for the process either way. Correlation keys are compared, not stored: a key longer than the limit still matches only an equal variable. The `kafka-produce` connector and delegate return only numbers (`sentPartition`, `sentOffset`, `sentTimestamp`), so they need no conversion.
+
 ## Configuration
 
 Spring Boot properties `operaton.extensions.connector.kafka.*` (the plugin's setters have the same names in camel case, see `KafkaConnectorPlugin`):
@@ -132,6 +136,7 @@ Spring Boot properties `operaton.extensions.connector.kafka.*` (the plugin's set
 | Property | Default | Meaning |
 |---|---|---|
 | `bootstrap-servers` | none (integration off) | `bootstrap.servers` |
+| `string-variable-limit` | `2000` | Longest text a record maps to a string variable; longer text becomes a JSON object value (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases, where you may raise it; anything else stops the start. Plugin setter `setStringVariableLimit`. See [Long texts](#long-texts-and-the-string-variable-limit). |
 | `producer.properties.<kafka property>` | | passed to the Kafka producer (defaults: `acks=all`, `max.block.ms`=send timeout; serializers are fixed) |
 | `producer.send-timeout` | `30s` | wait for the acknowledgement |
 | `producer.failure-mode` | `LOG` | `LOG` or `THROW`: for an after-commit record that cannot be queued (queue full) `THROW` also throws to the caller of the committed command; a failed send is logged in both |
@@ -189,7 +194,8 @@ On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Test
 
 Design decisions and best guesses:
 
-- Fresh implementation; the Connect SPI registration was modelled on the way `operaton-connect-http-client` registers its provider. No code was ported.
+- Fresh implementation; the Connect SPI registration was modelled on the way `operaton-connect-http-client` registers its provider. The only ported code is the long-text conversion (see below).
+- **Long results:** `internal/LongText.java` (copied from the AI LLM connector of this repository, which ported it from CIB seven's `AgentResponseImpl`, Apache-2.0, see `NOTICE`) is the only ported code: the one place every text that becomes a String variable passes through.
 - The connector gets its producer from the plugin through the JVM-wide connector registry (the SPI instantiates connectors without arguments), wired in `postProcessEngineBuild`, after the connect plugin loaded the connectors.
 - The delegate reads its parameters from the task's input parameters (local variables) so the singleton bean holds no per-task state.
 - Keys and values are bytes on the wire and UTF-8 text in mappings; no Avro, Protobuf or schema registry.
