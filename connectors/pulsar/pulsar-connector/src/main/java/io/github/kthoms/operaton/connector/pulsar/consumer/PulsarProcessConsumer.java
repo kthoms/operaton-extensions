@@ -90,8 +90,10 @@ public final class PulsarProcessConsumer implements AutoCloseable {
     private final PulsarMessageSender deadLetterSender;
     private final Duration shutdownTimeout;
     private final List<Worker> workers = new CopyOnWriteArrayList<>();
-    private boolean started;
-    private boolean closed;
+    // start() and close() hold the monitor while they subscribe and while they wait for the workers; the status
+    // calls only read these two flags and must not wait for them
+    private volatile boolean started;
+    private volatile boolean closed;
 
     private PulsarProcessConsumer(
             InboundSubscription subscription,
@@ -159,6 +161,8 @@ public final class PulsarProcessConsumer implements AutoCloseable {
             throw new IllegalStateException(
                     "Pulsar subscription '%s' is already started or closed".formatted(subscription.name()));
         }
+        // a correlating subscription needs a non-public engine method: an engine without it fails here, not per message
+        handler.verifyEngine();
         try {
             for (int i = 0; i < subscription.concurrency(); i++) {
                 workers.add(new Worker(i, subscribe(i)));
@@ -205,7 +209,7 @@ public final class PulsarProcessConsumer implements AutoCloseable {
     }
 
     /** Whether the consumer is started, not closed, and every worker runs without a current failure. */
-    public synchronized boolean isHealthy() {
+    public boolean isHealthy() {
         return started && !closed && workers.stream().allMatch(w -> w.thread.isAlive() && w.failure == null);
     }
 
