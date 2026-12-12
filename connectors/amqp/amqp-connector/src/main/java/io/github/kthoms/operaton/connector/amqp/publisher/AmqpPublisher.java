@@ -111,18 +111,22 @@ public final class AmqpPublisher implements AutoCloseable {
         // The engine fires COMMITTED before it closes the command's database connection: a publish that waits for the
         // broker in here would hold that connection (and the job thread) for as long as the broker is down. Only hand
         // the publish over to the bounded sender threads and return.
-        AfterCommitBatch.add(commandContext, () -> {
-            try {
-                dispatcher.submit(new AfterCommitSend(message));
-            } catch (RejectedExecutionException e) {
-                failureHandler.onRejected(
-                        message,
-                        new AmqpDeliveryException(
-                                "A message for exchange '%s' with routing key '%s' was not queued for sending: the after-commit queue is full or closed"
-                                        .formatted(message.exchange(), message.routingKey()),
-                                e));
-            }
-        });
+        AfterCommitBatch.add(
+                commandContext,
+                new AfterCommitSend(message).description(),
+                () -> {
+                    try {
+                        dispatcher.submit(new AfterCommitSend(message));
+                    } catch (RejectedExecutionException e) {
+                        failureHandler.onRejected(
+                                message,
+                                new AmqpDeliveryException(
+                                        "A message for exchange '%s' with routing key '%s' was not queued for sending: the after-commit queue is full or closed"
+                                                .formatted(message.exchange(), message.routingKey()),
+                                        e));
+                    }
+                },
+                reason -> failureHandler.onRejected(message, new AmqpDeliveryException(reason.getMessage(), reason)));
     }
 
     /** One queued after-commit publish; carries what is needed to report it when it cannot be sent. */
