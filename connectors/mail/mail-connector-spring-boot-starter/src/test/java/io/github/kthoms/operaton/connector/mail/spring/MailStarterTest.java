@@ -21,6 +21,8 @@ import java.util.Properties;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.RuntimeService;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -75,6 +77,28 @@ class MailStarterTest {
             assertThat(context.getBeansOfType(MailInboundPoller.class)).isEmpty();
             assertThat(context.getBean(MailService.class).settings().toString()).doesNotContain("secret");
         }
+    }
+
+    @Test
+    void bindsTheStringVariableLimitWithDefault2000() {
+        try (ConfigurableApplicationContext context = run()) {
+            assertThat(context.getBean(MailService.class).stringVariableLimit()).isEqualTo(2000);
+        }
+        try (ConfigurableApplicationContext context =
+                run("--operaton.extensions.connector.mail.string-variable-limit=4000")) {
+            assertThat(context.getBean(MailService.class).stringVariableLimit()).isEqualTo(4000);
+            assertThat(context.getBean(MailConnectorPlugin.class)
+                            .getMailService()
+                            .stringVariableLimit())
+                    .isEqualTo(4000);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-1", "4001"})
+    void aStringVariableLimitOutsideOneTo4000StopsTheApplication(String limit) {
+        assertThatThrownBy(() -> run("--operaton.extensions.connector.mail.string-variable-limit=" + limit))
+                .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + limit);
     }
 
     @Test
