@@ -172,6 +172,19 @@ public final class GcpConnection implements AutoCloseable {
     }
 
     /**
+     * Takes a publisher out of use whose publish never completed: it is removed from the cache (the next {@link
+     * #publisher(TopicName)} creates a new one) and shut down on its own thread. Does nothing, and returns {@code
+     * false}, when it is not the cached publisher of the topic any more (replaced before, or the connection is closed).
+     */
+    public boolean discardPublisher(TopicName topic, Publisher stuck) {
+        if (!publishers.remove(topic, stuck)) {
+            return false;
+        }
+        shutdownPublisher(stuck, "operaton-pubsub-discard-" + name);
+        return true;
+    }
+
+    /**
      * Shuts the publisher down on its own thread (the shutdown waits for outstanding messages without a bound). A
      * failure is logged here, never left to the thread's uncaught-exception handler: the publisher is shared, so a
      * caller that shut it down itself makes this shutdown fail with "already shut-down".

@@ -25,8 +25,11 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.operaton.bpm.engine.impl.cfg.TransactionState;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
@@ -73,6 +76,18 @@ import org.slf4j.LoggerFactory;
  * <p>Not covered by a test: the resend of a cancellation that still reaches this class (the {@code Publisher} is final
  * and the cancellation cannot be produced against the emulator); the branch is small and follows the code above.
  *
+ * <p><b>A publish that never completes.</b> The client library bounds a publish by {@code publish-timeout}, but a
+ * future that stays incomplete beyond that (a library defect) would keep its ordering key busy for ever. Every publish
+ * handed to the client is therefore watched: if it has not completed {@value #IN_FLIGHT_GRACE_SECONDS} seconds after
+ * {@code publish-timeout}, its message fails with "no answer from Pub/Sub", the messages waiting behind it on the key
+ * fail with an explicit "not sent" error (they are never published out of order behind the message the library still
+ * holds), the stuck {@code Publisher} is taken out of use and shut down on its own thread (that thread may stay blocked
+ * as long as the library holds the message; it is a daemon thread and ends when the JVM does), and the key is released:
+ * the next message of the key is published on a new publisher. The stuck message may still be delivered later. The
+ * failures are reported on the thread of the watchdog (one daemon thread, started on demand), so a {@link
+ * DeliveryFailureHandler} must not block, as stated above. A message without an ordering key is only failed (nothing
+ * else waits behind it).
+ *
  * <p>When the connection is closed, a keyed publish that fails cannot resume its key (the client refuses once it shut
  * down): every message still waiting for that key then fails with "connection closed before the message was sent".
  */
@@ -80,7 +95,32 @@ public final class MessageSender {
 
     private static final Logger LOG = LoggerFactory.getLogger(MessageSender.class);
 
+    /** Seconds a publish may take beyond {@code publish-timeout} before it counts as never completing. */
+    static final int IN_FLIGHT_GRACE_SECONDS = 2;
+
+    /** Starts the publish of one message; the real one is {@link Publisher#publish}. A seam for tests only. */
+    @FunctionalInterface
+    interface PublishCall {
+        ApiFuture<String> publish(Publisher publisher, PubsubMessage message);
+    }
+
     private final DeliveryFailureHandler failureHandler;
+    private final PublishCall publishCall;
+    private final Duration inFlightGrace;
+    private final ScheduledThreadPoolExecutor watchdog = newWatchdog();
+
+    private static ScheduledThreadPoolExecutor newWatchdog() {
+        ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, runnable -> {
+            Thread thread = new Thread(runnable, "operaton-pubsub-publish-watchdog");
+            thread.setDaemon(true);
+            return thread;
+        });
+        // started on demand, gone when idle: a sender has no lifecycle of its own
+        executor.setKeepAliveTime(30, TimeUnit.SECONDS);
+        executor.allowCoreThreadTimeOut(true);
+        executor.setRemoveOnCancelPolicy(true);
+        return executor;
+    }
 
     /** An ordering key of a publisher. */
     private record KeyOnPublisher(Publisher publisher, String orderingKey) {}
@@ -96,13 +136,15 @@ public final class MessageSender {
         final ArrayDeque<Pending> waiting = new ArrayDeque<>();
         final String description;
         final int maxWaiting;
+        final TopicName topic;
         boolean busy;
         boolean retired;
         Throwable lastFailure;
 
-        KeyQueue(String description, int maxWaiting) {
+        KeyQueue(String description, int maxWaiting, TopicName topic) {
             this.description = description;
             this.maxWaiting = maxWaiting;
+            this.topic = topic;
         }
     }
 
@@ -139,7 +181,13 @@ public final class MessageSender {
     private record Submission(CompletableFuture<String> result, Runnable withdraw) {}
 
     public MessageSender(DeliveryFailureHandler failureHandler) {
+        this(failureHandler, Publisher::publish, Duration.ofSeconds(IN_FLIGHT_GRACE_SECONDS));
+    }
+
+    MessageSender(DeliveryFailureHandler failureHandler, PublishCall publishCall, Duration inFlightGrace) {
         this.failureHandler = Objects.requireNonNull(failureHandler, "failureHandler");
+        this.publishCall = Objects.requireNonNull(publishCall, "publishCall");
+        this.inFlightGrace = Objects.requireNonNull(inFlightGrace, "inFlightGrace");
     }
 
     /**
@@ -252,7 +300,7 @@ public final class MessageSender {
     private Submission submit(GcpConnection connection, Publisher publisher, OutboundMessage message) {
         CompletableFuture<String> result = new CompletableFuture<>();
         if (message.orderingKey() == null) {
-            run(publisher, null, null, new Pending(message, result, false));
+            run(connection, publisher, null, null, new Pending(message, result, false));
             return new Submission(result, () -> {});
         }
         KeyOnPublisher key = new KeyOnPublisher(publisher, message.orderingKey());
@@ -261,7 +309,8 @@ public final class MessageSender {
                     key,
                     k -> new KeyQueue(
                             "topic '" + message.topic() + "' (Google Cloud connection '" + connection.name() + "')",
-                            connection.config().getMaxQueuedMessagesPerKey()));
+                            connection.config().getMaxQueuedMessagesPerKey(),
+                            connection.topic(message.topic())));
             boolean start;
             synchronized (queue) {
                 if (queue.retired) {
@@ -281,7 +330,7 @@ public final class MessageSender {
                 }
             }
             if (start) {
-                run(publisher, key, queue, new Pending(message, result, false));
+                run(connection, publisher, key, queue, new Pending(message, result, false));
             }
             return new Submission(result, () -> {
                 synchronized (queue) {
@@ -304,13 +353,13 @@ public final class MessageSender {
      * handed back through {@link Step} instead of calling {@code run} again, so the stack stays flat however many
      * messages wait.
      */
-    private void run(Publisher publisher, KeyOnPublisher key, KeyQueue queue, Pending first) {
+    private void run(GcpConnection connection, Publisher publisher, KeyOnPublisher key, KeyQueue queue, Pending first) {
         Pending current = first;
         while (current != null) {
             Pending pending = current;
             ApiFuture<String> future;
             try {
-                future = publisher.publish(toPubsub(pending.message()));
+                future = publishCall.publish(publisher, toPubsub(pending.message()));
             } catch (RuntimeException e) {
                 // for example "Cannot publish on a shut-down publisher": nothing behind it can be sent either
                 // Assumption (google-cloud-pubsub 1.161.0): the only IllegalStateException of publish() is "Cannot
@@ -326,24 +375,43 @@ public final class MessageSender {
                 continue;
             }
             Step step = new Step();
+            // exactly one of the outcome and the watchdog settles this publish
+            AtomicBoolean settled = new AtomicBoolean();
+            long watchMillis =
+                    connection.config().getPublishTimeout().plus(inFlightGrace).toMillis();
+            ScheduledFuture<?> timer = watchdog.schedule(
+                    () -> stalled(connection, publisher, key, queue, pending, settled, watchMillis),
+                    watchMillis,
+                    TimeUnit.MILLISECONDS);
             ApiFutures.addCallback(
                     future,
                     new ApiFutureCallback<String>() {
                         @Override
                         public void onFailure(Throwable t) {
+                            if (!late(settled, timer, pending, t)) {
+                                return;
+                            }
                             Pending next = failed(publisher, key, queue, pending, t);
-                            handBack(step, next, publisher, key, queue);
+                            handBack(step, next, connection, publisher, key, queue);
                         }
 
                         @Override
                         public void onSuccess(String messageId) {
+                            if (!late(settled, timer, pending, null)) {
+                                return;
+                            }
                             if (key != null) {
                                 synchronized (queue) {
                                     queue.lastFailure = null;
                                 }
                             }
                             handBack(
-                                    step, complete(key, queue, pending, messageId, null, false), publisher, key, queue);
+                                    step,
+                                    complete(key, queue, pending, messageId, null, false),
+                                    connection,
+                                    publisher,
+                                    key,
+                                    queue);
                         }
                     },
                     MoreExecutors.directExecutor());
@@ -357,7 +425,97 @@ public final class MessageSender {
         }
     }
 
-    private void handBack(Step step, Pending next, Publisher publisher, KeyOnPublisher key, KeyQueue queue) {
+    /**
+     * Claims the outcome of a publish for its callback. Returns {@code false} when the watchdog gave up on the publish
+     * first: the message was reported as failed then, so a late outcome is only logged.
+     */
+    private static boolean late(AtomicBoolean settled, ScheduledFuture<?> timer, Pending pending, Throwable failure) {
+        if (settled.compareAndSet(false, true)) {
+            timer.cancel(false);
+            return true;
+        }
+        if (failure == null) {
+            LOG.warn(
+                    "A publish to topic '{}' that was reported as failed (no answer in time) completed afterwards: the"
+                            + " message was delivered although its failure was reported",
+                    pending.message().topic());
+        } else {
+            LOG.debug(
+                    "A publish to topic '{}' that was reported as failed (no answer in time) ended afterwards: {}",
+                    pending.message().topic(),
+                    Failures.reason(failure));
+        }
+        return false;
+    }
+
+    /**
+     * The publish of {@code pending} got no answer in time. Releases its ordering key on a new publisher and fails the
+     * message and the ones waiting behind it, loudly; see the class documentation.
+     */
+    private void stalled(
+            GcpConnection connection,
+            Publisher publisher,
+            KeyOnPublisher key,
+            KeyQueue queue,
+            Pending pending,
+            AtomicBoolean settled,
+            long waitedMillis) {
+        if (!settled.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            String reason = "no answer from Pub/Sub within " + waitedMillis + " ms: the publish never completed";
+            if (key == null) {
+                LOG.error(
+                        "A publish to topic '{}' (Google Cloud connection '{}') got {}",
+                        pending.message().topic(),
+                        connection.name(),
+                        reason);
+                pending.result().completeExceptionally(new Described(reason));
+                return;
+            }
+            List<Pending> waiting;
+            synchronized (queue) {
+                waiting = new ArrayList<>(queue.waiting);
+                queue.waiting.clear();
+                queue.busy = false;
+                queue.retired = true;
+                queues.remove(key, queue);
+            }
+            // before anything is reported: a caller that sends again from its failure handler must get a new publisher
+            boolean replaced = connection.discardPublisher(queue.topic, publisher);
+            LOG.error(
+                    "A publish with an ordering key to {} got {}; {} message(s) waiting behind it on the key were NOT"
+                            + " sent; {}",
+                    queue.description,
+                    reason,
+                    waiting.size(),
+                    replaced
+                            ? "the stuck publisher was shut down and the key is released on a new publisher"
+                            : "the connection is closed");
+            pending.result()
+                    .completeExceptionally(new Described(
+                            reason + "; the key was released on a new publisher, the message may still be delivered"));
+            for (Pending lost : waiting) {
+                lost.result()
+                        .completeExceptionally(new Described(
+                                "not sent: an earlier message of the ordering key got no answer from Pub/Sub within "
+                                        + waitedMillis + " ms, the key was released on a new publisher"));
+            }
+        } catch (Throwable e) {
+            // the watchdog thread must survive, and the messages must not stay without an outcome
+            pending.result().completeExceptionally(e);
+            LOG.error("Handling a publish that never completed failed unexpectedly", e);
+        }
+    }
+
+    private void handBack(
+            Step step,
+            Pending next,
+            GcpConnection connection,
+            Publisher publisher,
+            KeyOnPublisher key,
+            KeyQueue queue) {
         synchronized (step) {
             if (step.inline) {
                 step.completedInline = true;
@@ -366,7 +524,7 @@ public final class MessageSender {
             }
         }
         if (next != null) {
-            run(publisher, key, queue, next);
+            run(connection, publisher, key, queue, next);
         }
     }
 

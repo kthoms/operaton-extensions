@@ -77,7 +77,10 @@ public final class PubSubProcessConsumer implements AutoCloseable {
     private final MessageHandler handler;
     private final Duration shutdownTimeout;
     private volatile boolean stopping;
+    // started, starting and closed are guarded by this object's monitor, which is never held across a network call or a
+    // wait: a close() must be able to reach a start() that is still running
     private boolean started;
+    private boolean starting;
     private boolean closed;
 
     private volatile ProjectSubscriptionName subscriptionName;
@@ -130,11 +133,25 @@ public final class PubSubProcessConsumer implements AutoCloseable {
      * @throws GcpPubSubException when a subscription or topic does not exist, access is denied, or the subscriber
      *     does not start
      */
-    public synchronized void start() {
-        if (started || closed) {
-            throw new IllegalStateException(
-                    "Pub/Sub subscription '%s' is already started or closed".formatted(subscription.name()));
+    public void start() {
+        synchronized (this) {
+            if (started || starting || closed) {
+                throw new IllegalStateException(
+                        "Pub/Sub subscription '%s' is already started or closed".formatted(subscription.name()));
+            }
+            starting = true;
         }
+        try {
+            doStart();
+        } finally {
+            synchronized (this) {
+                starting = false;
+            }
+        }
+    }
+
+    private void doStart() {
+        handler.verifyEngine();
         subscriptionName = connection.subscription(subscription.subscription());
         com.google.pubsub.v1.Subscription remote = connection.readSubscription(subscriptionName);
         if (subscription.onPoison() == PoisonHandling.DEAD_LETTER) {
@@ -194,7 +211,17 @@ public final class PubSubProcessConsumer implements AutoCloseable {
                             .formatted(subscription.name(), subscriptionName, Failures.reason(e)),
                     e);
         }
-        started = true;
+        boolean closedMeanwhile;
+        synchronized (this) {
+            closedMeanwhile = closed;
+            started = !closed;
+        }
+        if (closedMeanwhile) {
+            // close() ran while this start was running and may have missed the subscriber created since
+            abandonStart();
+            throw new IllegalStateException(
+                    "Pub/Sub subscription '%s' was stopped while it started".formatted(subscription.name()));
+        }
         LOG.info(
                 "Pub/Sub subscription '{}' started: '{}', {} handler thread(s), at most {} outstanding message(s)",
                 subscription.name(),
@@ -253,12 +280,16 @@ public final class PubSubProcessConsumer implements AutoCloseable {
 
     /** Stops the subscriber gracefully, see the class documentation. Idempotent. */
     @Override
-    public synchronized void close() {
-        if (closed) {
-            return;
+    public void close() {
+        boolean wasStarted;
+        synchronized (this) {
+            if (closed) {
+                return;
+            }
+            closed = true;
+            stopping = true;
+            wasStarted = started;
         }
-        closed = true;
-        stopping = true;
         Subscriber current = subscriber;
         if (current != null) {
             try {
@@ -276,7 +307,7 @@ public final class PubSubProcessConsumer implements AutoCloseable {
             }
         }
         shutdownExecutor();
-        if (started) {
+        if (wasStarted) {
             LOG.info("Pub/Sub subscription '{}' stopped", subscription.name());
         }
     }
