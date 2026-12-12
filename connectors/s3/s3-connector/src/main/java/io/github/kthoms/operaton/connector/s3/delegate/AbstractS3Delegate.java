@@ -77,7 +77,8 @@ public abstract class AbstractS3Delegate implements JavaDelegate {
                     configuration,
                     action.id(),
                     "the result holds object keys and version ids of up to " + LONGEST_WRITE_RESULT
-                            + " characters and the string-variable-limit is only " + limit);
+                            + " characters and the string-variable-limit is only " + limit,
+                    LONGEST_WRITE_RESULT);
         }
         Map<String, Object> result = action.execute(stores, parameters);
 

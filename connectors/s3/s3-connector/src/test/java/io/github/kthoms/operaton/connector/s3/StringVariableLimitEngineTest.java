@@ -204,4 +204,47 @@ class StringVariableLimitEngineTest {
             plugin.close();
         }
     }
+
+    @Test
+    void aWriteRunsWithoutSpinAtTheDefaultLimitBecauseTheResultIsShort() {
+        String bucket = LocalStackSupport.newBucket(false);
+        String key = "doc-" + UUID.randomUUID();
+        putObjectTo(bucket, key);
+        S3ConnectorPlugin plugin = plugin(bucket, null);
+        ProcessEngine engine = build("s3-limit-default-nospin", plugin, false);
+        try {
+            ProcessInstance instance =
+                    engine.getRuntimeService().startProcessInstanceByKey("s3-limit-delete", Map.of("objectKey", key));
+
+            TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "s3Key");
+            assertThat(stored).isInstanceOf(StringValue.class);
+            assertThat(stored.getValue()).isEqualTo(key);
+        } finally {
+            engine.close();
+            plugin.close();
+        }
+    }
+
+    @Test
+    void aReadIsNeverRefusedEvenBelowTheFloorOfAWrite() {
+        String bucket = LocalStackSupport.newBucket(false);
+        keysForJsonLength(1100).forEach(key -> putObjectTo(bucket, key));
+        S3ConnectorPlugin plugin = plugin(bucket, 1000);
+        ProcessEngine engine = build("s3-limit-read-nospin", plugin, false);
+        try {
+            // a write is refused at this limit (see above); the read runs and only storing its long result fails
+            assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("s3-limit-list"))
+                    .hasStackTraceContaining("Cannot store a text of 1100 characters")
+                    .satisfies(e -> assertThat(stackText(e)).doesNotContain("Refused the S3 operation"));
+        } finally {
+            engine.close();
+            plugin.close();
+        }
+    }
+
+    private static String stackText(Throwable e) {
+        java.io.StringWriter text = new java.io.StringWriter();
+        e.printStackTrace(new java.io.PrintWriter(text));
+        return text.toString();
+    }
 }
