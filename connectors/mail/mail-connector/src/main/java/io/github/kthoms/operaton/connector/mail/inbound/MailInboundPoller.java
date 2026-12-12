@@ -29,6 +29,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.locks.ReentrantLock;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -68,9 +69,11 @@ public final class MailInboundPoller implements AutoCloseable {
 
     /** Starts polling every {@link InboundSettings#pollInterval()}, the first poll immediately. */
     public synchronized void start() {
-        if (!started.compareAndSet(false, true)) {
+        if (started.get()) {
             return;
         }
+        verifyEngine();
+        started.set(true);
         executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
             Thread thread = new Thread(runnable, "operaton-mail-inbound");
             thread.setDaemon(true);
@@ -79,6 +82,20 @@ public final class MailInboundPoller implements AutoCloseable {
         executor.scheduleWithFixedDelay(
                 this::pollQuietly, 0, settings.pollInterval().toMillis(), TimeUnit.MILLISECONDS);
         LOG.info("Mail inbound poller started: folder '{}', every {}", folderName(), settings.pollInterval());
+    }
+
+    /**
+     * Fails loudly, when the poller starts, if the engine's correlation builder cannot be restricted to waiting
+     * executions: otherwise every correlated mail would fail and be flagged with a reason that hides the cause. Builds
+     * a correlation builder without executing it.
+     *
+     * @throws IllegalStateException when the engine's builder is not the expected class
+     */
+    private void verifyEngine() {
+        settings.routes().stream()
+                .filter(route -> route.messageName() != null)
+                .findFirst()
+                .ifPresent(route -> executionsOnly(runtimeService.createMessageCorrelation(route.messageName())));
     }
 
     public boolean isRunning() {
@@ -200,11 +217,13 @@ public final class MailInboundPoller implements AutoCloseable {
 
     private void dispatch(MailRoute route, String businessKey, Map<String, Object> variables) {
         if (businessKey != null && route.messageName() != null) {
-            runtimeService
+            MessageCorrelationBuilder builder = runtimeService
                     .createMessageCorrelation(route.messageName())
-                    .processInstanceBusinessKey(businessKey)
-                    .setVariables(variables)
-                    .correlateWithResult();
+                    .processInstanceBusinessKey(businessKey);
+            // A correlating route must only ever reach a waiting instance. Without this the engine falls back to a
+            // message START event of the same name when no execution matches, and a reply would start a process.
+            executionsOnly(builder);
+            builder.setVariables(variables).correlateWithResult();
         } else if (route.processDefinitionKey() != null) {
             runtimeService.startProcessInstanceByKey(route.processDefinitionKey(), businessKey, variables);
         } else {
@@ -212,6 +231,19 @@ public final class MailInboundPoller implements AutoCloseable {
                     runtimeService.createMessageCorrelation(route.messageName()).setVariables(variables);
             builder.correlateStartMessage();
         }
+    }
+
+    /**
+     * Restricts the correlation to waiting executions. The public builder interface has no such switch; the
+     * implementation class has it on every supported minor (2.0, 2.1, 2.2, covered by the tests of each).
+     */
+    private static void executionsOnly(MessageCorrelationBuilder builder) {
+        if (!(builder instanceof MessageCorrelationBuilderImpl impl)) {
+            throw new IllegalStateException(
+                    "the engine's message correlation builder is a %s: only %s can be restricted to waiting executions, which correlating routes need"
+                            .formatted(builder.getClass().getName(), MessageCorrelationBuilderImpl.class.getName()));
+        }
+        impl.executionsOnly();
     }
 
     private void complete(Folder folder, Message message) throws MessagingException {
