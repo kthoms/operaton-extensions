@@ -16,6 +16,7 @@
 package io.github.kthoms.operaton.connector.jdbc.spring;
 
 import io.github.kthoms.operaton.connector.jdbc.JdbcDataSourceProperties;
+import io.github.kthoms.operaton.connector.jdbc.JdbcDataSourceRegistry;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -31,6 +32,12 @@ public class JdbcConnectorProperties {
     private boolean enabled = true;
 
     /**
+     * The longest text the delegates store as a string variable, 1 to 4000; longer text becomes a JSON object value
+     * (needs Spin JSON). 2000 is the width of the text column on Oracle, 4000 on the other databases.
+     */
+    private int stringVariableLimit = JdbcDataSourceRegistry.DEFAULT_STRING_VARIABLE_LIMIT;
+
+    /**
      * The data sources by name. Each has a {@code url} (a HikariCP pool is created), a {@code jndi-name} or a
      * {@code bean-name} (an existing Spring DataSource bean).
      */
@@ -42,6 +49,14 @@ public class JdbcConnectorProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public Map<String, JdbcDataSourceProperties> getDatasources() {

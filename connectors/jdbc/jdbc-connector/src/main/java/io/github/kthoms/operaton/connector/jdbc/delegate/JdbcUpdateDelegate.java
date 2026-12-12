@@ -18,8 +18,11 @@ package io.github.kthoms.operaton.connector.jdbc.delegate;
 import io.github.kthoms.operaton.connector.jdbc.ColumnCase;
 import io.github.kthoms.operaton.connector.jdbc.JdbcOperations;
 import io.github.kthoms.operaton.connector.jdbc.JdbcParameters;
+import io.github.kthoms.operaton.connector.jdbc.internal.LongText;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.Expression;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * Java delegate alternative to the {@code jdbc-update} connector. Fields: {@code sql} (literal), {@code datasource},
@@ -27,8 +30,18 @@ import org.operaton.bpm.engine.delegate.Expression;
  * {@code generatedKeyColumns}, and the optional result variable names {@code updateCountVariable},
  * {@code generatedKeyVariable} and {@code generatedKeysVariable}. A generated-key variable implies
  * {@code returnGeneratedKeys}.
+ *
+ * <p>A text generated key longer than the {@code string-variable-limit} of the plugin (default 2000: a string
+ * variable is stored in at most 2000 characters on Oracle and 4000 on the other databases) is stored as a JSON object
+ * value that reads back as the same {@code String}; that needs Spin JSON in the engine. A generated key is assumed to
+ * have at most {@value #LONGEST_GENERATED_KEY} characters: with a smaller limit and no JSON serializer in the engine
+ * the delegate refuses before the statement runs, because a failure to store the key after the statement committed
+ * would make every job retry run it again.
  */
 public class JdbcUpdateDelegate extends AbstractJdbcDelegate {
+
+    /** The assumed longest text generated key: a UUID, a ULID or a ROWID are far below it. */
+    static final int LONGEST_GENERATED_KEY = 255;
 
     protected Expression returnGeneratedKeys;
     protected Expression generatedKeyColumns;
@@ -53,16 +66,33 @@ public class JdbcUpdateDelegate extends AbstractJdbcDelegate {
                 keys,
                 JdbcParameters.stringList(JdbcParameters.GENERATED_KEY_COLUMNS, eval(generatedKeyColumns, execution)),
                 cc == null ? ColumnCase.AS_IS : ColumnCase.parse(cc));
-        JdbcOperations.UpdateResult result = operations().update(update);
+        JdbcOperations operations = operations();
+        int limit = operations.stringVariableLimit();
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        if (generatedKeyVariable != null && limit < LONGEST_GENERATED_KEY) {
+            LongText.requireStorable(
+                    configuration,
+                    "jdbc-update",
+                    "the generated key may be a text of up to " + LONGEST_GENERATED_KEY
+                            + " characters and the string-variable-limit is only " + limit);
+        }
+        JdbcOperations.UpdateResult result = operations.update(update);
         if (updateCountVariable != null) {
             execution.setVariable(JdbcQueryDelegate.text(eval(updateCountVariable, execution)), result.updateCount());
         }
         if (generatedKeyVariable != null) {
             execution.setVariable(
                     JdbcQueryDelegate.text(eval(generatedKeyVariable, execution)),
-                    result.generatedKeys().isEmpty()
-                            ? null
-                            : result.generatedKeys().get(0).values().iterator().next());
+                    LongText.value(
+                            result.generatedKeys().isEmpty()
+                                    ? null
+                                    : result.generatedKeys()
+                                            .get(0)
+                                            .values()
+                                            .iterator()
+                                            .next(),
+                            limit,
+                            configuration));
         }
         if (generatedKeysVariable != null) {
             execution.setVariable(
