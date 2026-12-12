@@ -10,7 +10,7 @@
           <operaton:inputParameter name="connection">gcp</operaton:inputParameter>
           <operaton:inputParameter name="topic">${topic}</operaton:inputParameter>
           <operaton:inputParameter name="message">${payload}</operaton:inputParameter>
-          <operaton:inputParameter name="deliveryMode">IMMEDIATE</operaton:inputParameter>
+          <operaton:inputParameter name="deliveryMode">${mode}</operaton:inputParameter>
         </operaton:inputOutput>
       </extensionElements>
     </serviceTask>

@@ -190,7 +190,8 @@ class StringVariableLimitEngineTest {
                     (ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration());
 
             assertThatThrownBy(() -> handler.handle(message("y".repeat(2001))))
-                    .isInstanceOf(GcpPubSubException.class)
+                    .isInstanceOf(MappingException.class)
+                    .hasMessageContaining("variable 'body' cannot be stored")
                     .hasMessageContaining("Cannot store a text of 2001 characters")
                     .hasMessageContaining("operaton-spin-dataformat-json-jackson");
             assertThat(engine.getRuntimeService()
@@ -212,5 +213,135 @@ class StringVariableLimitEngineTest {
             plugin.close();
             engine.close();
         }
+    }
+
+    @Test
+    void aHandlerOfTheOldSignatureHasNoEngineConfigurationSoALongTextIsPoisonEvenWithSpin() {
+        GcpPubSubConnectorPlugin plugin = EngineSupport.plugin();
+        ProcessEngine engine = build("gcp-limit-oldsignature", plugin, true);
+        try {
+            MessageHandler handler = new MessageHandler(
+                    InboundSubscription.builder("limit")
+                            .subscription("sub")
+                            .startProcess("wait-task")
+                            .variable("body", "body")
+                            .build(),
+                    engine.getRuntimeService());
+
+            assertThatThrownBy(() -> handler.handle(message("y".repeat(2001))))
+                    .isInstanceOf(MappingException.class)
+                    .hasMessageContaining("variable 'body' cannot be stored")
+                    .hasMessageContaining("a text of 2001 characters")
+                    .hasMessageContaining("no process engine configuration is active");
+            assertThat(engine.getRuntimeService()
+                            .createProcessInstanceQuery()
+                            .processDefinitionKey("wait-task")
+                            .count())
+                    .as("no process was started with a half-mapped message")
+                    .isZero();
+
+            // at the default limit a text up to it needs no serializer
+            handler.handle(message("z".repeat(2000)));
+            ProcessInstance instance = engine.getRuntimeService()
+                    .createProcessInstanceQuery()
+                    .processDefinitionKey("wait-task")
+                    .singleResult();
+            TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "body");
+            assertThat(stored).isInstanceOf(StringValue.class);
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void withoutAJsonSerializerALongMessageIsPoisonAtOnceWithTheReasonAndAShortOneRuns() {
+        String topic = EmulatorSupport.createTopic("limit-poison");
+        String subscription = EmulatorSupport.createSubscription(topic, "limit-poison-sub", false);
+        String dlqTopic = EmulatorSupport.createTopic("limit-poison-dlq");
+        String dlqSubscription = EmulatorSupport.createSubscription(dlqTopic, "limit-poison-dlq-sub", false);
+        GcpPubSubConnectorPlugin plugin = EngineSupport.plugin();
+        plugin.setSubscriptions(List.of(InboundSubscription.builder("limit")
+                .subscription(subscription)
+                .startProcess("wait-task")
+                .variable("body", "body")
+                .deadLetterTopic(dlqTopic)
+                .build()));
+        plugin.setAutoStartConsumers(true);
+        ProcessEngine engine = build("gcp-limit-poison", plugin, false);
+        try {
+            EmulatorSupport.publish(topic, "b".repeat(2001));
+            EmulatorSupport.publish(topic, "b".repeat(2000));
+
+            var dead = EmulatorSupport.pull(dlqSubscription, 1, Duration.ofSeconds(30));
+            assertThat(dead).hasSize(1);
+            assertThat(dead.get(0).getAttributesMap().get(PubSubProcessConsumer.DLQ_REASON))
+                    .contains("variable 'body' cannot be stored")
+                    .contains("a text of 2001 characters")
+                    .contains("operaton-spin-dataformat-json-jackson");
+            await().atMost(Duration.ofSeconds(60))
+                    .untilAsserted(() -> assertThat(engine.getRuntimeService()
+                                    .createProcessInstanceQuery()
+                                    .processDefinitionKey("wait-task")
+                                    .count())
+                            .isEqualTo(1));
+            ProcessInstance instance = engine.getRuntimeService()
+                    .createProcessInstanceQuery()
+                    .processDefinitionKey("wait-task")
+                    .singleResult();
+            TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "body");
+            assertThat(stored).isInstanceOf(StringValue.class);
+            assertThat(stored.getValue()).isEqualTo("b".repeat(2000));
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    private List<String> startWarnings(boolean spin) {
+        String topic = EmulatorSupport.createTopic("limit-warn");
+        String subscription = EmulatorSupport.createSubscription(topic, "limit-warn-sub", false);
+        GcpPubSubConnectorPlugin plugin = EngineSupport.plugin();
+        plugin.setSubscriptions(List.of(InboundSubscription.builder("limit")
+                .subscription(subscription)
+                .startProcess("wait-task")
+                .variable("body", "body")
+                .build()));
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(GcpPubSubConnectorPlugin.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        plugin.setAutoStartConsumers(true);
+        ProcessEngine engine = build("gcp-limit-warn-" + spin, plugin, spin);
+        try {
+            return appender.list.stream()
+                    .filter(event -> event.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                    .toList();
+        } finally {
+            logger.detachAppender(appender);
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void anEngineWithoutAJsonSerializerWarnsOnceAtStartWhenSubscriptionsExist() {
+        assertThat(startWarnings(false))
+                .filteredOn(message -> message.contains("no JSON serializer"))
+                .hasSize(1)
+                .allSatisfy(message -> assertThat(message)
+                        .contains("1 subscription(s)")
+                        .contains("string-variable-limit (2000)")
+                        .contains(
+                                "poison, published to the dead-letter topic (on-poison dead-letter) or dropped (on-poison drop)")
+                        .contains("set string-variable-limit to 4000"));
+    }
+
+    @Test
+    void anEngineWithAJsonSerializerDoesNotWarn() {
+        assertThat(startWarnings(true)).noneMatch(message -> message.contains("no JSON serializer"));
     }
 }
