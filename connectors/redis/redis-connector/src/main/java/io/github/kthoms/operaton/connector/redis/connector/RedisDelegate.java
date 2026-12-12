@@ -61,13 +61,18 @@ public class RedisDelegate implements JavaDelegate {
         if (longest > limit) {
             LongText.requireStorable(
                     configuration,
-                    String.valueOf(parameters.get(RedisAction.OPERATION)).toUpperCase(java.util.Locale.ROOT),
+                    String.valueOf(parameters.get(RedisAction.OPERATION)).trim().toUpperCase(java.util.Locale.ROOT),
                     longest == Integer.MAX_VALUE
-                            ? "the result is an element of a list, whose length is not bounded, and the string-variable-limit is "
-                                    + limit
+                            ? "the result is the element that Redis removes from the list, an element of any length:"
+                                    + " one longer than the string-variable-limit (" + limit
+                                    + ") could not be stored after it was popped, and a failed job would lose it"
                             : "the result holds a text of up to " + longest
                                     + " characters and the string-variable-limit is only " + limit,
-                    longest);
+                    // an unbounded element: a limit of 4000 (the widest column) covers the elements up to 4000
+                    // characters
+                    longest == Integer.MAX_VALUE && limit < LongText.MAX_STRING_VARIABLE_LIMIT
+                            ? LongText.MAX_STRING_VARIABLE_LIMIT
+                            : longest);
         }
         Map<String, Object> outputs = RedisAction.execute(connections, parameters, execution);
         outputs.forEach((name, value) -> execution.setVariableLocal(

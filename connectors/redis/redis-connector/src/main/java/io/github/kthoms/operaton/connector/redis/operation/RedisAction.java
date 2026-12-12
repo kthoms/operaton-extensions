@@ -208,7 +208,7 @@ public final class RedisAction {
 
     /**
      * The length of the longest text a change returns, {@code 0} for a read (a read is never refused for it): the
-     * connection name, the operation name, the delivery mode name, a stream entry id of {@code XADD} ({@code <time>-<sequence>};
+     * connection name, the operation name, the delivery mode name, a stream entry id of an {@code IMMEDIATE} {@code XADD} ({@code <time>-<sequence>};
      * the sequence number is 64 bits wide, https://redis.io/docs/latest/develop/data-types/streams/, and the time part
      * is assumed to be as well: at most 20 digits each, 41 characters) and
      * the owner token of {@code LOCK}, which echoes the caller's text. {@code LPOP} and {@code RPOP} return the popped
@@ -232,7 +232,12 @@ public final class RedisAction {
                         .length(),
                 12);
         switch (operation) {
-            case XADD -> longest = Math.max(longest, 41);
+            case XADD -> {
+                // only an IMMEDIATE XADD returns the entry id: after the commit nothing is returned
+                if (deliveryMode(parameters.get(DELIVERY_MODE)) == DeliveryMode.IMMEDIATE) {
+                    longest = Math.max(longest, 41);
+                }
+            }
             case LOCK -> {
                 String token = Values.toText(parameters.get(TOKEN));
                 longest = Math.max(

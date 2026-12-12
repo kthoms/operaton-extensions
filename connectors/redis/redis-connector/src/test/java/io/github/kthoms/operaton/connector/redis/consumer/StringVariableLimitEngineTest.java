@@ -185,7 +185,8 @@ class StringVariableLimitEngineTest {
                     (ProcessEngineConfigurationImpl) engine.getProcessEngineConfiguration());
 
             assertThatThrownBy(() -> handler.handle(entry("y".repeat(2001))))
-                    .isInstanceOf(IllegalStateException.class)
+                    .isInstanceOf(MappingException.class)
+                    .hasMessageContaining("variable 'body' cannot be stored")
                     .hasMessageContaining("Cannot store a text of 2001 characters")
                     .hasMessageContaining("operaton-spin-dataformat-json-jackson");
             assertThat(engine.getRuntimeService()
@@ -207,5 +208,133 @@ class StringVariableLimitEngineTest {
             plugin.close();
             engine.close();
         }
+    }
+
+    @Test
+    void aHandlerOfTheOldSignatureHasNoEngineConfigurationSoALongTextIsPoisonEvenWithSpin() {
+        RedisConnectorPlugin plugin = EngineSupport.plugin();
+        ProcessEngine engine = build("redis-limit-oldsignature", plugin, true);
+        try {
+            EntryHandler handler = new EntryHandler(
+                    StreamSubscription.builder("limit").stream("s")
+                            .startProcess("wait-task")
+                            .variable("body", "field:payload")
+                            .build(),
+                    engine.getRuntimeService());
+
+            assertThatThrownBy(() -> handler.handle(entry("y".repeat(2001))))
+                    .isInstanceOf(MappingException.class)
+                    .hasMessageContaining("variable 'body' cannot be stored")
+                    .hasMessageContaining("a text of 2001 characters")
+                    .hasMessageContaining("no process engine configuration is active");
+            assertThat(engine.getRuntimeService()
+                            .createProcessInstanceQuery()
+                            .processDefinitionKey("wait-task")
+                            .count())
+                    .as("no process was started with a half-mapped message")
+                    .isZero();
+
+            // at the default limit a text up to it needs no serializer
+            handler.handle(entry("z".repeat(2000)));
+            ProcessInstance instance = engine.getRuntimeService()
+                    .createProcessInstanceQuery()
+                    .processDefinitionKey("wait-task")
+                    .singleResult();
+            TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "body");
+            assertThat(stored).isInstanceOf(StringValue.class);
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void withoutAJsonSerializerALongEntryIsPoisonAtOnceWithTheReasonAndAShortOneRuns() {
+        String stream = RedisServer.key("limit-poison");
+        StreamSubscription sub = StreamSubscription.builder("limit").stream(stream)
+                .startProcess("wait-task")
+                .variable("body", "field:payload")
+                .pollTimeout(Duration.ofMillis(300))
+                .build();
+        RedisConnectorPlugin plugin = EngineSupport.plugin();
+        plugin.setSubscriptions(List.of(sub));
+        plugin.setAutoStartConsumers(true);
+        ProcessEngine engine = build("redis-limit-poison", plugin, false);
+        try {
+            RedisServer.redis().xadd(stream, Map.of("payload", "b".repeat(2001)));
+            RedisServer.redis().xadd(stream, Map.of("payload", "b".repeat(2000)));
+
+            await().atMost(Duration.ofSeconds(30))
+                    .until(() -> RedisServer.redis().xlen(sub.deadLetterStream()) == 1);
+            var dead = RedisServer.redis()
+                    .xrange(sub.deadLetterStream(), io.lettuce.core.Range.create("-", "+"))
+                    .get(0)
+                    .getBody();
+            assertThat(dead.get("dlt-reason"))
+                    .contains("variable 'body' cannot be stored")
+                    .contains("a text of 2001 characters")
+                    .contains("operaton-spin-dataformat-json-jackson");
+            await().atMost(Duration.ofSeconds(60))
+                    .untilAsserted(() -> assertThat(engine.getRuntimeService()
+                                    .createProcessInstanceQuery()
+                                    .processDefinitionKey("wait-task")
+                                    .count())
+                            .isEqualTo(1));
+            ProcessInstance instance = engine.getRuntimeService()
+                    .createProcessInstanceQuery()
+                    .processDefinitionKey("wait-task")
+                    .singleResult();
+            TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "body");
+            assertThat(stored).isInstanceOf(StringValue.class);
+            assertThat(stored.getValue()).isEqualTo("b".repeat(2000));
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    private List<String> startWarnings(boolean spin) {
+        String stream = RedisServer.key("limit-warn");
+        RedisConnectorPlugin plugin = EngineSupport.plugin();
+        plugin.setSubscriptions(List.of(StreamSubscription.builder("limit").stream(stream)
+                .startProcess("wait-task")
+                .variable("body", "field:payload")
+                .pollTimeout(Duration.ofMillis(300))
+                .build()));
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(RedisConnectorPlugin.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        plugin.setAutoStartConsumers(true);
+        ProcessEngine engine = build("redis-limit-warn-" + spin, plugin, spin);
+        try {
+            return appender.list.stream()
+                    .filter(event -> event.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
+                    .toList();
+        } finally {
+            logger.detachAppender(appender);
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void anEngineWithoutAJsonSerializerWarnsOnceAtStartWhenSubscriptionsExist() {
+        assertThat(startWarnings(false))
+                .filteredOn(message -> message.contains("no JSON serializer"))
+                .hasSize(1)
+                .allSatisfy(message -> assertThat(message)
+                        .contains("1 subscription(s)")
+                        .contains("string-variable-limit (2000)")
+                        .contains("poison, dead-lettered (on-poison dead-letter) or skipped (on-poison skip)")
+                        .contains("set string-variable-limit to 4000"));
+    }
+
+    @Test
+    void anEngineWithAJsonSerializerDoesNotWarn() {
+        assertThat(startWarnings(true)).noneMatch(message -> message.contains("no JSON serializer"));
     }
 }

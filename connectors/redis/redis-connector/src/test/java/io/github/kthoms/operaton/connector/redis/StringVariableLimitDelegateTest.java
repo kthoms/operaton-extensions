@@ -171,11 +171,58 @@ class StringVariableLimitDelegateTest {
         try {
             assertThatThrownBy(() -> run(engine, Map.of("operation", "LPOP", "key", key)))
                     .hasStackTraceContaining("Refused the Redis operation 'LPOP' before the call")
-                    .hasStackTraceContaining("whose length is not bounded")
+                    .hasStackTraceContaining("an element of any length")
+                    .hasStackTraceContaining("a failed job would lose it")
+                    .hasStackTraceContaining("raise the string-variable-limit to at least 4000 (at most 4000)")
                     .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
             assertThat(RedisServer.redis().lrange(key, 0, -1))
                     .as("nothing was popped")
                     .containsExactly("first", "second");
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void aPopAtTheLargestLimitOffersOnlyTheSerializerAsTheRemedy() {
+        String key = RedisServer.key("limit-pop-4000");
+        RedisServer.redis().rpush(key, "first");
+        RedisConnectorPlugin plugin = plugin(4000);
+        ProcessEngine engine = build("redis-limit-pop-4000", plugin, false);
+        try {
+            assertThatThrownBy(() -> run(engine, Map.of("operation", "RPOP", "key", key)))
+                    .hasStackTraceContaining("Refused the Redis operation 'RPOP' before the call")
+                    .satisfies(e -> assertThat(stackText(e)).doesNotContain("raise the string-variable-limit"))
+                    .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
+            assertThat(RedisServer.redis().lrange(key, 0, -1)).containsExactly("first");
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void anAfterCommitXaddReturnsNoIdSoItIsNotRefusedAndAnImmediateOneIs() {
+        String stream = RedisServer.key("limit-xadd");
+        // 12 characters hold the longest echoed name (the delivery mode AFTER_COMMIT) of a call without an id
+        RedisConnectorPlugin plugin = plugin(12);
+        ProcessEngine engine = build("redis-limit-xadd", plugin, false);
+        try {
+            run(engine, Map.of("operation", "XADD", "key", stream, "value", "v"));
+            org.awaitility.Awaitility.await()
+                    .atMost(java.time.Duration.ofSeconds(20))
+                    .until(() -> RedisServer.redis().xlen(stream) == 1);
+
+            assertThatThrownBy(() -> run(
+                            engine,
+                            Map.of("operation", "XADD", "key", stream, "value", "v", "deliveryMode", "IMMEDIATE")))
+                    .hasStackTraceContaining("Refused the Redis operation 'XADD' before the call")
+                    .hasStackTraceContaining("a text of up to 41 characters")
+                    .hasStackTraceContaining("raise the string-variable-limit to at least 41 (at most 4000)");
+            assertThat(RedisServer.redis().xlen(stream))
+                    .as("the refused XADD wrote nothing")
+                    .isEqualTo(1);
         } finally {
             plugin.close();
             engine.close();
