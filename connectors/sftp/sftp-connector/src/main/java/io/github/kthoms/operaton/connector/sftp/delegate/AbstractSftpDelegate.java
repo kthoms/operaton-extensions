@@ -7,12 +7,15 @@ package io.github.kthoms.operaton.connector.sftp.delegate;
 import io.github.kthoms.operaton.connector.sftp.SftpConnectorException;
 import io.github.kthoms.operaton.connector.sftp.SftpDownload;
 import io.github.kthoms.operaton.connector.sftp.SftpServerRegistry;
+import io.github.kthoms.operaton.connector.sftp.internal.LongText;
 import io.github.kthoms.operaton.connector.sftp.internal.SftpAction;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.variable.value.FileValue;
 import org.operaton.bpm.engine.variable.value.TypedValue;
 
@@ -22,7 +25,13 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
  * parameters</em> ({@code operaton:inputOutput}), and write the response parameters as process
  * variables named {@code <resultPrefix><Name>} (default prefix {@code sftp}, so {@code sftpPath},
  * {@code sftpSize}, ...). Only text, number and boolean results become variables; lists and maps
- * are available as their {@code ...Json} text.
+ * are available as their {@code ...Json} text. A text longer than the registry's {@code
+ * string-variable-limit} (default 2000: a string variable is stored in at most 2000 characters on Oracle and
+ * 4000 on the other databases) is stored as a JSON object value that reads back as the same {@code String};
+ * that needs Spin JSON in the engine. A call that changes the server (put, move, delete, mkdir, and get with
+ * {@code deleteAfter}) is refused before the call when the paths it echoes might exceed the limit and the
+ * engine has no JSON serializer, because a failure to store the result after the server changed would make
+ * every job retry repeat the change.
  *
  * <p>Two parameters exist only for delegates, because a delegate can use typed variables directly:
  * {@code contentVariable} (put: the variable to upload, a file variable keeps its file name) and
@@ -54,8 +63,21 @@ public abstract class AbstractSftpDelegate implements JavaDelegate {
             }
             parameters.put("content", typed instanceof FileValue ? typed : typed.getValue());
         }
-        Map<String, Object> result =
-                registry != null ? action.execute(registry, parameters) : action.execute(parameters);
+        SftpServerRegistry servers = registry != null ? registry : SftpServerRegistry.current();
+        int limit = servers.stringVariableLimit();
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        if (action.changesServer(parameters)) {
+            int longest = action.longestWriteResult(parameters);
+            if (longest > limit) {
+                LongText.requireStorable(
+                        configuration,
+                        action.id(),
+                        "the result may hold a text of up to " + longest
+                                + " characters and the string-variable-limit is only " + limit,
+                        longest);
+            }
+        }
+        Map<String, Object> result = action.execute(servers, parameters);
 
         String prefix = text(parameters.get("resultPrefix")) != null ? text(parameters.get("resultPrefix")) : "sftp";
         for (Map.Entry<String, Object> entry : result.entrySet()) {
@@ -69,7 +91,8 @@ public abstract class AbstractSftpDelegate implements JavaDelegate {
                     || value instanceof CharSequence
                     || value instanceof Number
                     || value instanceof Boolean) {
-                execution.setVariable(variableName(prefix, entry.getKey()), value);
+                execution.setVariable(
+                        variableName(prefix, entry.getKey()), LongText.value(value, limit, configuration));
             }
         }
     }

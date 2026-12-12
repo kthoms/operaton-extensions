@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.sftp;
 
+import io.github.kthoms.operaton.connector.sftp.internal.LongText;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,14 +24,33 @@ public final class SftpServerRegistry implements AutoCloseable {
 
     private final Map<String, SftpServer> servers = new LinkedHashMap<>();
     private final String defaultServer;
+    private final int stringVariableLimit;
     private volatile boolean closed;
+
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
+    /**
+     * A registry with the default {@code string-variable-limit} of {@value #DEFAULT_STRING_VARIABLE_LIMIT}
+     * characters.
+     *
+     * @see #SftpServerRegistry(Map, String, int)
+     */
+    public SftpServerRegistry(Map<String, SftpServerConfig> configs, String defaultServer) {
+        this(configs, defaultServer, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
 
     /**
      * @param configs the servers by name; at least one
      * @param defaultServer the server used when a call names none; may be {@code null} when there is
      *     exactly one server
+     * @param stringVariableLimit the longest text a delegate or an inbound poller stores as a string variable,
+     *     1 to 4000: 2000 is the width of the engine's text column on Oracle, 4000 on the other databases;
+     *     longer text is stored as a JSON object value
+     * @throws SftpConnectorException for an empty or invalid configuration or a limit outside 1 to 4000
      */
-    public SftpServerRegistry(Map<String, SftpServerConfig> configs, String defaultServer) {
+    public SftpServerRegistry(Map<String, SftpServerConfig> configs, String defaultServer, int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         if (configs == null || configs.isEmpty()) {
             throw new SftpConnectorException(
                     "No SFTP server configured: define at least one server under operaton.extensions.connector.sftp.servers");
@@ -54,6 +74,11 @@ public final class SftpServerRegistry implements AutoCloseable {
             throw e;
         }
         this.defaultServer = defaultServer == null || defaultServer.isBlank() ? null : defaultServer;
+    }
+
+    /** The longest text a delegate or an inbound poller stores as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /**

@@ -172,6 +172,35 @@ public enum SftpAction {
         throw new IllegalArgumentException("Unknown SFTP connector id '" + id + "'");
     }
 
+    /**
+     * Whether a call with these parameters changes something on the server: everything except listing, and
+     * except downloading a file without {@code deleteAfter}.
+     */
+    public boolean changesServer(Map<String, Object> parameters) {
+        return switch (this) {
+            case PUT, MOVE, DELETE, MKDIR -> true;
+            case GET -> new SftpParams(id, parameters).bool("deleteAfter", false);
+            case LIST -> false;
+        };
+    }
+
+    /**
+     * An upper bound of the longest text a call that changes the server returns as a variable: the paths it
+     * echoes (parameters {@code path}, {@code source}, {@code target}) plus 255 characters for a file name that
+     * the connector appends or reads back and for the modification time. A listing or a downloaded content is
+     * not counted: the reads are never refused.
+     */
+    public int longestWriteResult(Map<String, Object> parameters) {
+        int longest = 0;
+        for (String name : new String[] {"path", "source", "target"}) {
+            Object value = parameters.get(name);
+            if (value instanceof CharSequence text) {
+                longest = Math.max(longest, text.length());
+            }
+        }
+        return longest + 255;
+    }
+
     /** Runs the action against the registry of the current engine. */
     public Map<String, Object> execute(Map<String, Object> parameters) {
         return execute(SftpServerRegistry.current(), parameters);
