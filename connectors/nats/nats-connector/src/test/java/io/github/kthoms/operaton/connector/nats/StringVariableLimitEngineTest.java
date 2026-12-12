@@ -19,6 +19,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import io.github.kthoms.operaton.connector.nats.consumer.NatsProcessConsumer;
 import io.github.kthoms.operaton.connector.nats.consumer.NatsSubscription;
 import io.nats.client.Dispatcher;
@@ -30,6 +33,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -43,6 +47,7 @@ import org.operaton.bpm.engine.variable.value.StringValue;
 import org.operaton.bpm.engine.variable.value.TypedValue;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
 import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
+import org.slf4j.LoggerFactory;
 
 /**
  * The string-variable-limit inside a real engine (H2, Spin JSON) against a real NATS server: the default 2000 (the
@@ -104,10 +109,14 @@ class StringVariableLimitEngineTest {
                 .isEqualTo(expected);
     }
 
+    private static final AtomicInteger REQUESTS = new AtomicInteger();
+
     private static Dispatcher responder(String subject, String answer) {
-        Dispatcher dispatcher = NatsTestServer.client()
-                .createDispatcher(request -> NatsTestServer.client()
-                        .publish(request.getReplyTo(), new Headers(), answer.getBytes(StandardCharsets.UTF_8)));
+        Dispatcher dispatcher = NatsTestServer.client().createDispatcher(request -> {
+            REQUESTS.incrementAndGet();
+            NatsTestServer.client()
+                    .publish(request.getReplyTo(), new Headers(), answer.getBytes(StandardCharsets.UTF_8));
+        });
         dispatcher.subscribe(subject);
         try {
             NatsTestServer.client().flush(Duration.ofSeconds(2));
@@ -118,7 +127,11 @@ class StringVariableLimitEngineTest {
     }
 
     private static ProcessInstance request(ProcessEngine engine, String subject) {
-        Map<String, Object> variables = new HashMap<>();
+        return request(engine, subject, Map.of());
+    }
+
+    private static ProcessInstance request(ProcessEngine engine, String subject, Map<String, Object> more) {
+        Map<String, Object> variables = new HashMap<>(more);
         variables.put("subject", subject);
         variables.put("body", "ping");
         variables.put("timeoutMs", 10_000);
@@ -155,26 +168,57 @@ class StringVariableLimitEngineTest {
     }
 
     @Test
-    void withoutAJsonSerializerALongReplyFailsLoudlyWithTheReasonAndAShortOneRuns() {
+    void theRequestIsRefusedBeforeTheSendWhenTheReplyMayNotFitAndTheEngineHasNoJsonSerializer() {
         String subject = NatsTestServer.unique("limit.reply.nospin");
         NatsConnectorPlugin plugin = plugin(null);
         ProcessEngine engine = build("nats-limit-reply-nospin", plugin, false);
         Dispatcher dispatcher = responder(subject, "x".repeat(2001));
+        int before = REQUESTS.get();
         try {
             assertThatThrownBy(() -> request(engine, subject))
-                    .hasStackTraceContaining("Cannot store a text of 2001 characters")
+                    .hasStackTraceContaining("Refused the NATS operation 'nats-request' before the call")
+                    .hasStackTraceContaining("maxReplyBytes")
+                    .hasStackTraceContaining("replyFormat to BYTES")
                     .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
+            assertThat(REQUESTS.get()).as("the responder saw no request").isEqualTo(before);
         } finally {
             NatsTestServer.client().closeDispatcher(dispatcher);
+            engine.close();
+            plugin.close();
         }
-        String shortSubject = NatsTestServer.unique("limit.reply.nospin.short");
-        Dispatcher shortResponder = responder(shortSubject, "x".repeat(2000));
-        try {
-            ProcessInstance instance = request(engine, shortSubject);
+    }
 
-            assertString(engine, instance.getId(), "natsReplyBody", "x".repeat(2000));
+    @Test
+    void aRequestWhoseReplyCannotExceedTheLimitOrIsBytesRunsWithoutSpin() {
+        String subject = NatsTestServer.unique("limit.reply.nospin.ok");
+        NatsConnectorPlugin plugin = plugin(null);
+        ProcessEngine engine = build("nats-limit-reply-nospin-ok", plugin, false);
+        Dispatcher dispatcher = responder(subject, "x".repeat(2000));
+        try {
+            ProcessInstance bounded = request(engine, subject, Map.of("maxReplyBytes", 2000));
+            assertString(engine, bounded.getId(), "natsReplyBody", "x".repeat(2000));
+
+            ProcessInstance bytes = request(engine, subject, Map.of("replyFormat", "BYTES"));
+            assertThat(engine.getRuntimeService().getVariable(bytes.getId(), "natsReplyBody"))
+                    .isEqualTo("x".repeat(2000).getBytes(StandardCharsets.UTF_8));
         } finally {
-            NatsTestServer.client().closeDispatcher(shortResponder);
+            NatsTestServer.client().closeDispatcher(dispatcher);
+            engine.close();
+            plugin.close();
+        }
+    }
+
+    @Test
+    void aReplyLargerThanMaxReplyBytesFailsLoudly() {
+        String subject = NatsTestServer.unique("limit.reply.toolong");
+        NatsConnectorPlugin plugin = plugin(null);
+        ProcessEngine engine = build("nats-limit-reply-toolong", plugin, true);
+        Dispatcher dispatcher = responder(subject, "x".repeat(2001));
+        try {
+            assertThatThrownBy(() -> request(engine, subject, Map.of("maxReplyBytes", 2000)))
+                    .hasStackTraceContaining("more than the limit of 2000 bytes (maxReplyBytes)");
+        } finally {
+            NatsTestServer.client().closeDispatcher(dispatcher);
             engine.close();
             plugin.close();
         }
@@ -380,5 +424,44 @@ class StringVariableLimitEngineTest {
             engine.close();
             plugin.close();
         }
+    }
+
+    private List<String> startWarnings(boolean spin) {
+        Setup s = setup();
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(NatsConnectorPlugin.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        NatsConnectorPlugin plugin = plugin(null);
+        plugin.setSubscriptions(List.of(subscription(s).variable("text", "body").build()));
+        plugin.setAutoStartConsumers(true);
+        ProcessEngine engine = build("nats-limit-warn-" + spin, plugin, spin);
+        try {
+            return appender.list.stream()
+                    .filter(event -> event.getLevel() == Level.WARN)
+                    .map(ILoggingEvent::getFormattedMessage)
+                    .toList();
+        } finally {
+            logger.detachAppender(appender);
+            engine.close();
+            plugin.close();
+        }
+    }
+
+    @Test
+    void anEngineWithoutAJsonSerializerWarnsOnceAtStartWhenSubscriptionsExist() {
+        assertThat(startWarnings(false))
+                .filteredOn(message -> message.contains("no JSON serializer"))
+                .hasSize(1)
+                .allSatisfy(message -> assertThat(message)
+                        .contains("1 subscription(s)")
+                        .contains("string-variable-limit (2000)")
+                        .contains("set string-variable-limit to 4000"));
+    }
+
+    @Test
+    void anEngineWithAJsonSerializerDoesNotWarn() {
+        assertThat(startWarnings(true)).noneMatch(message -> message.contains("no JSON serializer"));
     }
 }
