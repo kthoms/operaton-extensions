@@ -1,0 +1,10 @@
+# Issue template chooser. Extension ideas are tracked as issues created with new-extension.yml.
+# Blank issues stay enabled for bug reports and questions, for which no form exists yet.
+blank_issues_enabled: true
+contact_links:
+  - name: Extension guidelines (read before requesting or building an extension)
+    url: https://github.com/kthoms/operaton-extensions/blob/develop/docs/conventions/extension-guidelines.md
+    about: The specification every extension is built and reviewed against, with a stable ID per requirement.
+  - name: Is there an extension for ...? (catalog)
+    url: https://github.com/kthoms/operaton-extensions#extension-catalog
+    about: Check the catalog and the backlog for an existing extension or idea before opening a request.

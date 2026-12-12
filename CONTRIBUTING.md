@@ -1,7 +1,9 @@
 # Contributing
 
 Thank you for contributing. The full rules are in [docs/conventions](docs/conventions/README.md);
-for a new extension follow [contributing-an-extension.md](docs/conventions/contributing-an-extension.md).
+for a new extension follow [contributing-an-extension.md](docs/conventions/contributing-an-extension.md)
+and the requirement IDs of [extension-guidelines.md](docs/conventions/extension-guidelines.md); request one
+with the issue form "Extension request".
 
 ## Workflow
 
@@ -11,7 +13,7 @@ for a new extension follow [contributing-an-extension.md](docs/conventions/contr
   with the extension as scope: `feat(connector-kafka): add SASL support`.
 - For Java extensions run `./mvnw spotless:apply` and `./mvnw -B verify`; for clients use the language's
   tooling ([clients.md](docs/conventions/clients.md)). Run it (or build the one extension, see the
-  [README](README.md#build)) before pushing.
+  [README](README.md#building)) before pushing.
 - The `build-result` check must be green: it covers tests per supported Operaton minor, the
   example's integration tests (Docker required), formatting and the structure check.
 - State the source and license of any code not written for this repository
