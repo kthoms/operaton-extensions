@@ -43,12 +43,14 @@ class AfterCommitBatchTest {
     }
 
     @Test
-    void everyRecordOfATransactionIsHandledBeforeTheFirstFailureIsThrown() throws Exception {
+    void everyRecordOfATransactionIsHandledBeforeTheFirstFailureIsThrown() {
         RuntimeService runtime = engine.getRuntimeService();
         // the only sender thread is busy for seconds with this one
         runtime.startProcessInstanceByKey(
                 "produce-connector", "busy", Variables.putValue("topic", "busy").putValue("payload", "x"));
-        Thread.sleep(500);
+        // wait until the sender thread picked it up: the queue is empty again and the thread is busy for seconds
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> PLUGIN.getSender().dispatcher().queued() == 0);
 
         assertThatThrownBy(() -> runtime.startProcessInstanceByKey(
                         "produce-three",

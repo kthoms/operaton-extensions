@@ -160,18 +160,22 @@ public final class KafkaRecordSender implements AutoCloseable {
         // The engine fires COMMITTED before it closes the command's database connection: a send that waits for the
         // broker in here would hold that connection (and the job thread) for as long as the broker is down. Only hand
         // the send over to the bounded sender threads and return.
-        AfterCommitBatch.add(commandContext, () -> {
-            try {
-                dispatcher.submit(new AfterCommitSend(message));
-            } catch (RejectedExecutionException e) {
-                failureHandler.onRejected(
-                        message,
-                        new KafkaDeliveryException(
-                                "A record for topic '%s' was not queued for sending: the after-commit queue is full or closed"
-                                        .formatted(message.topic()),
-                                e));
-            }
-        });
+        AfterCommitBatch.add(
+                commandContext,
+                new AfterCommitSend(message).description(),
+                () -> {
+                    try {
+                        dispatcher.submit(new AfterCommitSend(message));
+                    } catch (RejectedExecutionException e) {
+                        failureHandler.onRejected(
+                                message,
+                                new KafkaDeliveryException(
+                                        "A record for topic '%s' was not queued for sending: the after-commit queue is full or closed"
+                                                .formatted(message.topic()),
+                                        e));
+                    }
+                },
+                reason -> failureHandler.onRejected(message, new KafkaDeliveryException(reason.getMessage(), reason)));
     }
 
     /** One queued after-commit send; carries what is needed to report it when it cannot be sent. */
@@ -259,6 +263,11 @@ public final class KafkaRecordSender implements AutoCloseable {
             throw new KafkaDeliveryException(
                     "Sending a record to topic '%s' failed: %s".formatted(message.topic(), e.getMessage()), e);
         }
+    }
+
+    /** The sender threads of after-commit sends: for status and tests. */
+    public AfterCommitDispatcher dispatcher() {
+        return dispatcher;
     }
 
     /**
