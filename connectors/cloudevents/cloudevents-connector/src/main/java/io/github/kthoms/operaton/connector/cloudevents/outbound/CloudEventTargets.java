@@ -106,9 +106,16 @@ public final class CloudEventTargets implements AutoCloseable {
     public void close() {
         try {
             dispatcher.close();
-        } finally {
-            senders.values().forEach(CloudEventSender::close);
+        } catch (RuntimeException | Error primary) {
+            // the resources are released whatever the drain threw; a failure of that does not hide the first one
+            try {
+                senders.values().forEach(CloudEventSender::close);
+            } catch (RuntimeException | Error secondary) {
+                primary.addSuppressed(secondary);
+            }
+            throw primary;
         }
+        senders.values().forEach(CloudEventSender::close);
     }
 
     /** The handler for failed after-commit deliveries. */
