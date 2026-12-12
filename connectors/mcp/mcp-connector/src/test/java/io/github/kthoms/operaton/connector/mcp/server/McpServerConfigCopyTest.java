@@ -35,7 +35,7 @@ class McpServerConfigCopyTest {
         McpServerConfig copy = original.copy();
 
         assertThat(copy).isNotSameAs(original);
-        assertThat(fields).isEqualTo(12);
+        assertThat(fields).isEqualTo(13);
         assertThat(toolFields).isEqualTo(5);
         assertThat(inputFields).isEqualTo(3);
         assertThat(clientFields).isEqualTo(2);
@@ -142,6 +142,9 @@ class McpServerConfigCopyTest {
         }
         if (type == boolean.class) {
             return !(boolean) defaultValue;
+        }
+        if (type == int.class) {
+            return (int) defaultValue + 1;
         }
         if (type == List.class) {
             return new ArrayList<>(List.of("changed-" + field.getName()));

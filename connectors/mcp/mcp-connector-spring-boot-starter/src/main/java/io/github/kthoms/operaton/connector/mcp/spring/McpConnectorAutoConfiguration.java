@@ -33,6 +33,7 @@ public class McpConnectorAutoConfiguration {
         plugin.setAllowedUrls(properties.getAllowedUrls());
         plugin.setDefaultRequestTimeout(properties.getDefaultRequestTimeout());
         plugin.setMaxResultChars(properties.getMaxResultChars());
+        plugin.setStringVariableLimit(properties.getStringVariableLimit());
         return plugin;
     }
 }
