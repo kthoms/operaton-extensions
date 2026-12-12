@@ -123,6 +123,27 @@ public final class JmsPublisher {
         }
     }
 
+    /** Reports a message that will never be queued because another commit listener failed first. */
+    void reportUndelivered(OutboundMessage message, String why, Throwable cause) {
+        try {
+            failureHandler.onFailure(
+                    message,
+                    new JmsDeliveryException(
+                            "Sending to %s '%s' on broker %s was not queued: %s"
+                                    .formatted(
+                                            message.destinationType().name().toLowerCase(java.util.Locale.ROOT),
+                                            message.destination(),
+                                            broker.config().describe(),
+                                            why),
+                            cause));
+        } catch (RuntimeException handlerFailure) {
+            LOG.error(
+                    "The JMS failure handler failed for the undelivered message to '{}'",
+                    message.destination(),
+                    handlerFailure);
+        }
+    }
+
     /** One queued after-commit send; reports itself to the failure handler when it cannot be sent. */
     private final class AfterCommitSend implements AfterCommitDispatcher.Task {
         private final OutboundMessage message;
