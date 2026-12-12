@@ -82,7 +82,8 @@ class StringVariableLimitDelegateTest {
                             .startProcessInstanceByKey(
                                     "pubsub-limit-publish",
                                     Variables.putValue("topic", topicPath(topic))
-                                            .putValue("payload", "hi")))
+                                            .putValue("payload", "hi")
+                                            .putValue("mode", "IMMEDIATE")))
                     .hasStackTraceContaining("Refused the GCP Pub/Sub operation 'pubsub' before the call")
                     .hasStackTraceContaining("the string-variable-limit is only 10")
                     .hasStackTraceContaining("raise the string-variable-limit to at least 64 (at most 4000)");
@@ -106,10 +107,15 @@ class StringVariableLimitDelegateTest {
             ProcessInstance instance = engine.getRuntimeService()
                     .startProcessInstanceByKey(
                             "pubsub-limit-publish",
-                            Variables.putValue("topic", topicPath(topic)).putValue("payload", "hi"));
+                            Variables.putValue("topic", topicPath(topic))
+                                    .putValue("payload", "hi")
+                                    .putValue("mode", "IMMEDIATE"));
 
             TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "pubsubMessageId");
             assertThat(stored).isInstanceOf(ObjectValue.class);
+            assertThat(((String) stored.getValue()).length())
+                    .as("below the bound of 64")
+                    .isLessThan(64);
             assertThat(EmulatorSupport.pull(subscription, 1, Duration.ofSeconds(20))
                             .get(0)
                             .getMessageId())
@@ -130,7 +136,9 @@ class StringVariableLimitDelegateTest {
             ProcessInstance instance = engine.getRuntimeService()
                     .startProcessInstanceByKey(
                             "pubsub-limit-publish",
-                            Variables.putValue("topic", topicPath(topic)).putValue("payload", "hi"));
+                            Variables.putValue("topic", topicPath(topic))
+                                    .putValue("payload", "hi")
+                                    .putValue("mode", "IMMEDIATE"));
 
             TypedValue stored = engine.getRuntimeService().getVariableTyped(instance.getId(), "pubsubMessageId");
             assertThat(stored).isInstanceOf(StringValue.class);
@@ -157,17 +165,75 @@ class StringVariableLimitDelegateTest {
     }
 
     @Test
-    void aPluginLimitThatDiffersFromTheLimitOfTheRegistryItWasGivenStopsTheEngine() {
+    void theLimitCannotBeSetOnAPluginThatHasARegistry() {
         GcpConnectionRegistry registry = new GcpConnectionRegistry(
                 Map.of("gcp", EmulatorSupport.connectionConfig()), null, DeliveryFailureHandler.logging(), 3000);
-        GcpPubSubConnectorPlugin plugin = new GcpPubSubConnectorPlugin(registry);
-        plugin.setStringVariableLimit(2500);
         try {
-            assertThatThrownBy(() -> build("pubsub-limit-mismatch", plugin, true))
+            GcpPubSubConnectorPlugin given = new GcpPubSubConnectorPlugin(registry);
+            assertThat(given.getStringVariableLimit())
+                    .as("the limit of the registry")
+                    .isEqualTo(3000);
+            assertThatThrownBy(() -> given.setStringVariableLimit(2500))
                     .isInstanceOf(GcpPubSubException.class)
-                    .hasMessageContaining("string-variable-limit 2500 differs from the limit 3000 of the registry");
+                    .hasMessageContaining("must be set before the plugin creates its registry")
+                    .hasMessageContaining("limit 3000");
         } finally {
             registry.close();
+        }
+        GcpPubSubConnectorPlugin started = EngineSupport.plugin();
+        started.getRegistry();
+        try {
+            assertThatThrownBy(() -> started.setStringVariableLimit(2500))
+                    .isInstanceOf(GcpPubSubException.class)
+                    .hasMessageContaining("must be set before the plugin creates its registry");
+            assertThat(started.getStringVariableLimit()).isEqualTo(2000);
+        } finally {
+            started.close();
+        }
+    }
+
+    @Test
+    void theDeliveryModeIsParsedLikeTheActionDoesSoAPaddedImmediateIsRefusedToo() {
+        String topic = EmulatorSupport.createTopic("limit-padded");
+        String subscription = EmulatorSupport.createSubscription(topic, "limit-padded-sub", false);
+        GcpPubSubConnectorPlugin plugin = plugin(10);
+        ProcessEngine engine = build("pubsub-limit-padded", plugin, false);
+        try {
+            assertThatThrownBy(() -> engine.getRuntimeService()
+                            .startProcessInstanceByKey(
+                                    "pubsub-limit-publish",
+                                    Variables.putValue("topic", topicPath(topic))
+                                            .putValue("payload", "hi")
+                                            .putValue("mode", " immediate ")))
+                    .hasStackTraceContaining("Refused the GCP Pub/Sub operation 'pubsub' before the call");
+            assertThat(EmulatorSupport.stayEmpty(subscription, Duration.ofSeconds(3)))
+                    .as("nothing was published")
+                    .isTrue();
+        } finally {
+            plugin.close();
+            engine.close();
+        }
+    }
+
+    @Test
+    void anAfterCommitPublishIsNotRefusedBecauseItReturnsNoId() {
+        String topic = EmulatorSupport.createTopic("limit-aftercommit");
+        String subscription = EmulatorSupport.createSubscription(topic, "limit-aftercommit-sub", false);
+        GcpPubSubConnectorPlugin plugin = plugin(10);
+        ProcessEngine engine = build("pubsub-limit-aftercommit", plugin, false);
+        try {
+            engine.getRuntimeService()
+                    .startProcessInstanceByKey(
+                            "pubsub-limit-publish",
+                            Variables.putValue("topic", topicPath(topic))
+                                    .putValue("payload", "hi")
+                                    .putValue("mode", "AFTER_COMMIT"));
+
+            assertThat(EmulatorSupport.pull(subscription, 1, Duration.ofSeconds(20)))
+                    .hasSize(1);
+        } finally {
+            plugin.close();
+            engine.close();
         }
     }
 }

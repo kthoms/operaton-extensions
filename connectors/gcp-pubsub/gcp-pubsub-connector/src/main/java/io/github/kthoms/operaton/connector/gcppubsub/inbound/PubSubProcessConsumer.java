@@ -17,6 +17,7 @@ import com.google.pubsub.v1.TopicName;
 import io.github.kthoms.operaton.connector.gcppubsub.GcpConnection;
 import io.github.kthoms.operaton.connector.gcppubsub.GcpPubSubException;
 import io.github.kthoms.operaton.connector.gcppubsub.internal.Failures;
+import io.github.kthoms.operaton.connector.gcppubsub.internal.LongText;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -99,6 +100,25 @@ public final class PubSubProcessConsumer implements AutoCloseable {
         this.connection = connection;
         this.handler = handler;
         this.shutdownTimeout = shutdownTimeout;
+    }
+
+    /**
+     * Creates the consumer with the default {@code string-variable-limit} (2000) and no engine configuration: a mapped
+     * text over the limit is poison, because without the configuration the consumer cannot tell that the engine can
+     * store a JSON object value. Use the overload with the limit and the configuration for that.
+     */
+    public static PubSubProcessConsumer create(
+            InboundSubscription subscription,
+            GcpConnection connection,
+            RuntimeService runtimeService,
+            Duration shutdownTimeout) {
+        return create(
+                subscription,
+                connection,
+                runtimeService,
+                LongText.DEFAULT_STRING_VARIABLE_LIMIT,
+                null,
+                shutdownTimeout);
     }
 
     /**

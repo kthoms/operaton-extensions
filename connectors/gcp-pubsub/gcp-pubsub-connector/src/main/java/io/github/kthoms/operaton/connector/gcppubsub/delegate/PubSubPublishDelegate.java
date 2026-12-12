@@ -6,6 +6,8 @@ package io.github.kthoms.operaton.connector.gcppubsub.delegate;
 
 import io.github.kthoms.operaton.connector.gcppubsub.GcpConnectionRegistry;
 import io.github.kthoms.operaton.connector.gcppubsub.internal.LongText;
+import io.github.kthoms.operaton.connector.gcppubsub.internal.Params;
+import io.github.kthoms.operaton.connector.gcppubsub.outbound.DeliveryMode;
 import io.github.kthoms.operaton.connector.gcppubsub.outbound.PubSubPublishAction;
 import io.github.kthoms.operaton.connector.gcppubsub.outbound.SendOutcome;
 import java.util.ArrayList;
@@ -80,7 +82,10 @@ public class PubSubPublishDelegate implements JavaDelegate {
         GcpConnectionRegistry connections = registry != null ? registry : GcpConnectionRegistry.current();
         int limit = connections.stringVariableLimit();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
-        if (limit < LONGEST_RESULT && "IMMEDIATE".equalsIgnoreCase(String.valueOf(parameters.get("deliveryMode")))) {
+        if (limit < LONGEST_RESULT
+                && new Params(DEFAULT_PREFIX, parameters)
+                                .enumValue("deliveryMode", DeliveryMode.class, DeliveryMode.AFTER_COMMIT)
+                        == DeliveryMode.IMMEDIATE) {
             // a message that was published cannot be recalled: a failure to store its id would make every retry publish
             // it again
             LongText.requireStorable(
