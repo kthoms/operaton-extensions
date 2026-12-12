@@ -8,7 +8,7 @@
         <operaton:inputOutput>
           <operaton:inputParameter name="instance">dc</operaton:inputParameter>
           <operaton:inputParameter name="issueKey">OPS-7</operaton:inputParameter>
-          <operaton:inputParameter name="comment">Looked at it</operaton:inputParameter>
+          <operaton:inputParameter name="comment">${commentText}</operaton:inputParameter>
         </operaton:inputOutput>
       </bpmn:extensionElements>
     </bpmn:serviceTask>
