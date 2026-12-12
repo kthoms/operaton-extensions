@@ -44,6 +44,7 @@ extensions:
   - include: connectors/notion/extension.yml
   - include: connectors/odata/extension.yml
   - include: connectors/opensearch/extension.yml
+  - include: connectors/pagerduty/extension.yml
   - include: connectors/pdf/extension.yml
   - include: connectors/pulsar/extension.yml
   - include: connectors/redis/extension.yml
