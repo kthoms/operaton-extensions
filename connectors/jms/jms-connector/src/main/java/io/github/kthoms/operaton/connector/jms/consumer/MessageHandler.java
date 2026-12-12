@@ -15,10 +15,12 @@
  */
 package io.github.kthoms.operaton.connector.jms.consumer;
 
+import io.github.kthoms.operaton.connector.jms.internal.LongText;
 import java.util.HashMap;
 import java.util.Map;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.runtime.ProcessInstantiationBuilder;
 
@@ -26,15 +28,33 @@ import org.operaton.bpm.engine.runtime.ProcessInstantiationBuilder;
  * Executes the subscription's action for one message. Stateless besides the immutable subscription; thread-safe.
  * Throws {@link MappingException} when the message does not fit the mapping and the engine's exception when the
  * engine call fails.
+ *
+ * <p>Every text a message maps to a variable passes through {@link LongText}: a text longer than the
+ * {@code string-variable-limit} is handed to the engine as a JSON object value that reads back as the same
+ * {@code String}, so a long body never fails the engine call at flush time (the message is never refused for its
+ * length). When the engine has no JSON serializer the message is poison, with the reason.
  */
 final class MessageHandler {
 
     private final JmsSubscription subscription;
     private final RuntimeService runtimeService;
+    private final int stringVariableLimit;
+    private final ProcessEngineConfigurationImpl configuration;
 
-    MessageHandler(JmsSubscription subscription, RuntimeService runtimeService) {
+    /**
+     * @param stringVariableLimit the longest text stored as a string variable, see {@link LongText#checkLimit}
+     * @param configuration the engine's configuration, to check for a JSON serializer; may be {@code null}, then a
+     *     text over the limit is poison
+     */
+    MessageHandler(
+            JmsSubscription subscription,
+            RuntimeService runtimeService,
+            int stringVariableLimit,
+            ProcessEngineConfigurationImpl configuration) {
         this.subscription = subscription;
         this.runtimeService = runtimeService;
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
+        this.configuration = configuration;
     }
 
     void handle(InboundMessage message) {
@@ -47,13 +67,25 @@ final class MessageHandler {
         subscription.variables().forEach((name, source) -> {
             Object value = source.extract(message);
             if (value != null) {
-                variables.put(name, value);
+                variables.put(name, storable(message, name, value));
             }
         });
         if (subscription.action() == InboundAction.START_PROCESS) {
             start(businessKey, variables);
         } else {
             correlate(message, businessKey, variables);
+        }
+    }
+
+    /** The value to hand to the engine: a text over the limit as a JSON object value (the one chokepoint). */
+    private Object storable(InboundMessage message, String name, Object value) {
+        try {
+            return LongText.value(value, stringVariableLimit, configuration);
+        } catch (IllegalStateException e) {
+            throw new MappingException(
+                    "message from %s: variable '%s' cannot be stored: %s"
+                            .formatted(message.describe(), name, e.getMessage()),
+                    e);
         }
     }
 

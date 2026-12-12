@@ -100,6 +100,33 @@ class JmsConnectorAutoConfigurationTest {
     }
 
     @Test
+    void mapsTheStringVariableLimitWithDefault2000() {
+        runner.withUserConfiguration(OneFactory.class)
+                .run(context -> assertThat(
+                                context.getBean(JmsConnectorPlugin.class).getStringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withUserConfiguration(OneFactory.class)
+                .withPropertyValues("operaton.extensions.connector.jms.string-variable-limit=4000")
+                .run(context -> {
+                    assertThat(context.getBean(JmsConnectorPlugin.class).getStringVariableLimit())
+                            .isEqualTo(4000);
+                    assertThat(context.getBean("jmsRequest")).isInstanceOf(JmsRequestDelegate.class);
+                });
+    }
+
+    @Test
+    void aStringVariableLimitOutsideOneTo4000StopsTheStart() {
+        for (String value : new String[] {"0", "-1", "4001"}) {
+            runner.withUserConfiguration(OneFactory.class)
+                    .withPropertyValues("operaton.extensions.connector.jms.string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
+
+    @Test
     void namedBrokersReferToConnectionFactoryBeans() {
         runner.withUserConfiguration(TwoFactories.class)
                 .withPropertyValues(

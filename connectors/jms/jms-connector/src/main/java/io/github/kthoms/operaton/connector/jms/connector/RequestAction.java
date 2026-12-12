@@ -79,6 +79,21 @@ public final class RequestAction {
     public record Outcome(String broker, String destination, DestinationType destinationType, ReplyMessage reply) {}
 
     /**
+     * The largest text or bytes reply accepted: the parameter {@code maxReplyBytes}, default 10 MiB. A text reply
+     * is measured in characters.
+     *
+     * @throws IllegalArgumentException when the parameter is not a positive number
+     */
+    public static long maxReplyBytes(Map<String, Object> parameters) {
+        Long maxReplyBytes = SendAction.number(MAX_REPLY_BYTES, parameters.get(MAX_REPLY_BYTES));
+        if (maxReplyBytes != null && maxReplyBytes <= 0) {
+            throw new IllegalArgumentException(
+                    "JMS request: parameter '%s' must be positive".formatted(MAX_REPLY_BYTES));
+        }
+        return maxReplyBytes == null ? JmsPublisher.DEFAULT_MAX_REPLY_BYTES : maxReplyBytes;
+    }
+
+    /**
      * Sends the request and waits for the reply.
      *
      * @throws IllegalArgumentException for a missing or malformed parameter or an unknown broker
@@ -94,14 +109,7 @@ public final class RequestAction {
             throw new IllegalArgumentException("JMS request: parameter '%s' must be positive".formatted(TIMEOUT_MS));
         }
         Duration timeout = timeoutMs == null ? DEFAULT_TIMEOUT : Duration.ofMillis(timeoutMs);
-        Long maxReplyBytes = SendAction.number(MAX_REPLY_BYTES, parameters.get(MAX_REPLY_BYTES));
-        if (maxReplyBytes != null && maxReplyBytes <= 0) {
-            throw new IllegalArgumentException(
-                    "JMS request: parameter '%s' must be positive".formatted(MAX_REPLY_BYTES));
-        }
-        ReplyMessage reply = broker.publisher()
-                .request(
-                        message, timeout, maxReplyBytes == null ? JmsPublisher.DEFAULT_MAX_REPLY_BYTES : maxReplyBytes);
+        ReplyMessage reply = broker.publisher().request(message, timeout, maxReplyBytes(parameters));
         return new Outcome(broker.name(), message.destination(), message.destinationType(), reply);
     }
 }
