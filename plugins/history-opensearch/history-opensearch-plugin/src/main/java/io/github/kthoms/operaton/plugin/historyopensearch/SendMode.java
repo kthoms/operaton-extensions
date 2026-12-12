@@ -13,8 +13,9 @@ public enum SendMode {
      */
     ASYNC,
     /**
-     * Write the documents of the transaction, with retries, before the engine command returns. Blocks
-     * the engine thread; write errors follow the {@link FailurePolicy}.
+     * The plugin's sender thread writes the documents of each transaction, with retries, before it takes the next
+     * one (no batching across transactions, back pressure on the queue). Write errors are logged and counted; they
+     * cannot reach the caller, because the engine thread does not wait for the write.
      */
     SYNC
 }
