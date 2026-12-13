@@ -1,6 +1,6 @@
 ---
 name: review-extension
-description: Deep review of a pull request that adds or changes an Operaton extension (plugin, connector or client). Walks every requirement ID of docs/conventions/extension-guidelines.md and reports pass, fail or n/a with file:line evidence, compares the extension with the two most similar existing ones for homogeneity, runs or verifies the repository gates (catalog, structure check, compatibility claim vs verified matrix, real-engine tests per minor, no stubs or silent errors, licensing, no secrets, no version changes), and ends with a verdict and a numbered fix list an AI agent can execute. It never comments on, approves or merges the PR unless you ask.
+description: Deep review of a pull request that adds or changes an Operaton extension (plugin, connector or client). Walks every requirement ID of docs/conventions/extension-guidelines.md and reports pass, fail or n/a with file:line evidence, compares the extension with the two most similar existing ones for homogeneity, checks whether the PR is safe to approve for workflow runs (first-time contributors), runs or verifies the repository gates (catalog, structure check, compatibility claim vs verified matrix, real-engine tests per minor, no stubs or silent errors, licensing, no secrets, no version changes), and ends with a verdict and a numbered fix list an AI agent can execute. It never comments on, approves or merges the PR unless you ask.
 user-invocable: true
 allowed-tools: Bash(gh pr view *), Bash(gh pr diff *), Bash(gh pr checks *), Bash(gh run view *), Bash(gh issue view *), Bash(git rev-parse *), Bash(git merge-base *), Bash(git show *), Bash(git grep *), Bash(git ls-tree *), Bash(git diff *), Bash(git log *), Bash(git status *), Bash(bash .github/scripts/check-structure.sh *), Bash(python3 tools/generate-catalog.py --check), Bash(python3 .github/scripts/ext.py manifest *), Bash(python3 .github/scripts/ext.py manifest-check *), Bash(python3 .github/scripts/ext.py compat-version *), Read, Glob, Grep
 ---
@@ -119,11 +119,88 @@ judged by: `git show 'refs/review-extension/<N>/base:docs/conventions/extension-
 the guidelines, review against the base version and add a finding that the guidelines changed (convention first,
 its own PR). Before writing the verdict read `headRefOid` again; if it moved, restart from Step 1.
 
-**Gates that need a working tree** (`check-structure.sh`, `generate-catalog.py --check`, `ext.py`) run only when
-`git rev-parse HEAD` equals the PR's head SHA and `git status --porcelain` is empty, i.e. the user has the PR
-checked out in a worktree. Otherwise they are **not run**, and Step 5 verifies the same property by reading (say
+**Gates that need a working tree** (`check-structure.sh`, `generate-catalog.py --check`, `ext.py`) run the PR's own
+copy of those scripts, so they run only when Step 2a's result is **Safe to approve** (or the PR is from a branch of
+this repository), the PR changes nothing under `.github/` or `tools/`, `git rev-parse HEAD` equals the PR's head SHA
+and `git status --porcelain` is empty, i.e. the user has the PR checked out in a worktree. Otherwise they are **not run**, and Step 5 verifies the same property by reading (say
 "not run: <reason>" in the table, never "pass"). Creating a worktree for the PR is the user's step; offer it in the
 verdict if gates were skipped.
+
+## Step 2a: Is it safe to run the PR's workflows?
+
+GitHub holds the workflow runs of a pull request from a first-time contributor's fork until a maintainer clicks
+**Approve and run**, and holds them again after every push. That click runs the PR's code on GitHub's runners. This
+step decides whether that is safe. It runs right after the Step 2 fetch and before Step 3, and every gate of Step 5
+that executes repository code waits for its result, because a local run executes the same code on the reviewer's
+machine. The verdict opens with the result. Approving is the user's act: the skill only reports, it never approves
+a run.
+
+**Does it apply?** `gh pr view <N> [--repo <GH_REPO>] --json isCrossRepository,headRepositoryOwner`. A PR from a
+branch of this repository (`isCrossRepository` false) needs no approval: write `Workflow runs: n/a (branch in this
+repository)` and go to Step 3.
+
+**Which workflows run, with what.** List `.github/workflows/` at the head and at the base (`git ls-tree --name-only
+<ref> -- .github/workflows/`), and also on the default branch `develop` when the PR targets another branch
+(`git fetch <PR_REMOTE> '+refs/heads/develop:refs/review-extension/<N>/default'`). Read each file with `git show`. A
+`pull_request` run uses the head's workflow files, so read those at the head; a privileged workflow runs from the
+base or default branch even when the PR deletes or renames it, so read those there. Any difference between head and
+base is already a "Needs a read first" below. Then sort the workflows by trigger:
+
+- `pull_request`: a run from a fork gets a read-only `GITHUB_TOKEN` and no repository secrets, whatever the file's
+  `permissions:` says. These runs are the PR's code on a sandboxed runner; what that code does is the table below.
+- `pull_request_target`, `workflow_run`, `issue_comment`, `pull_request_review` and `pull_request_review_comment`
+  run with secrets and a write token. Read them on the default branch `develop` (`pull_request_target`, `workflow_run`,
+  `issue_comment`) and at the base when it differs (the review triggers). Such a workflow
+  that checks out, builds, runs or downloads the PR's code or artifacts (`github.event.pull_request.head.sha`,
+  `head.ref`, `refs/pull/`, `actions/download-artifact` of a PR run) makes the result **Not safe**: name the file
+  and line. One that only reads metadata (labels, title) is fine.
+
+**What the PR changes outside its extension.** From `git diff --name-only <base ref> <head ref>`, a change to
+any of these makes the result at least **Needs a read first**, listing the files:
+
+- `.github/**` (workflows, actions, the scripts CI runs from the checkout, labeler and Dependabot configuration,
+  `zizmor` configuration);
+- `tools/**`, the root `pom.xml`, `parent/pom.xml`, `compatibility/**`, the root `mvnw`, `mvnw.cmd` and `.mvn/**`;
+- any other script or build file outside the extension folder.
+
+The skill cannot run `zizmor`; a changed workflow is named for the user to read and to check with `zizmor` from the
+base configuration. The aggregators `connectors/pom.xml` and `plugins/pom.xml` and the generated `README.md` and
+`.operaton-starter.yml` are fine when their hunks add or change only the extension's own `<module>` line or catalog
+entry.
+
+**Inside the extension, read what the build executes.** Maven runs the wrapper, the POM plugins, annotation
+processors and every test during `verify`; a client's toolchain runs its package scripts, build scripts and tests.
+Every row cites `path:line` at the head. Grep with `git grep -n -E '<pattern>' refs/review-extension/<N>/head --
+'<extension>'`; in this table `\|` is the alternation `|`.
+
+| Check | Holds when |
+|---|---|
+| Maven wrapper | the blob ids of `mvnw`, `mvnw.cmd` and `.mvn/wrapper/maven-wrapper.properties` (`git rev-parse '<ref>:<path>'`) equal those of an existing extension of the same kind at the base, and `distributionUrl` is on `https://repo.maven.apache.org/` |
+| Repositories | no `<repositories>`, `<pluginRepositories>` or `<extensions>` in any POM of the extension |
+| Build plugins | no plugin that runs code or shells out (`exec-maven-plugin`, `maven-antrun-plugin`, `gmavenplus-plugin`, `frontend-maven-plugin`), no `<executions>` the two Step 4 siblings do not have, no `argLine`, `-javaagent` or `<annotationProcessorPaths>` beyond theirs |
+| Client build | no `preinstall`, `install`, `postinstall` or `prepare` script in `package.json`, and every other script the CI job calls matches the sibling client's; no `build.rs`, `.cargo/config.toml`, `setup.py` code, `conftest.py` outside the tests, or `//go:generate` the sibling client lacks; for .NET no `Directory.Build.props`/`.targets`, `<Exec>` task, custom MSBuild target or `NuGet.config` beyond the sibling's |
+| Registries | npm, pip, cargo, Go and NuGet resolve from their public registries: no `.npmrc` registry, `--index-url`, `[source]` replacement, `GOPROXY` or NuGet source the sibling lacks |
+| Dependencies | every dependency the PR adds is a known, published package from its public registry at a pinned version; a new dependency that runs code at install or build time (an npm install script, a native or `build.rs` crate, an sdist with build code, an MSBuild package, a Java annotation processor) is listed for the user to read |
+| Processes and environment | `ProcessBuilder\|Runtime\.getRuntime\(\)\.exec\|System\.getenv\|child_process\|process\.env\|subprocess\|os\.system\|os\.environ\|os/exec\|os\.Getenv\|std::process\|std::env\|Process\.Start\|Environment\.GetEnvironmentVariable`: every hit is documented configuration or test plumbing, never a command line or a read of `GITHUB_*`, `ACTIONS_*` or `RUNNER_*` |
+| Network | `https?://`: every host a test or the build contacts is `localhost`, a Testcontainers container or WireMock; any other host appears only in documentation or a default no test calls |
+| Files | tests write only below the build folder (`target/`, `node_modules/`, `dist/`) or a temporary directory, never to `~`, `.git`, `~/.m2/settings.xml` or the workspace outside the extension |
+| Scripts in resources | script tasks, listeners and expressions in BPMN or DMN test resources do only what the test needs (no `java.lang.Runtime`, no file or network access) |
+| Opaque content | no binary file (`git diff --numstat <base ref> <head ref>` shows `-`), no JAR or archive, no long base64 or hex string, no minified or generated code without its source |
+| Images | every Docker image is an official or vendor image with a pinned tag, never `latest` or an unknown account; no image built from a Dockerfile of the PR |
+
+**Result.** Exactly one, decided in this order:
+
+1. **Not safe**: a privileged-trigger workflow runs the PR's code, or a table row fails with code that does more
+   than the PR says (a command line, a read of runner variables, an unexplained host, an obfuscated blob). Name the
+   finding with `path:line`.
+2. **Needs a read first**: a change outside the extension from the list above, or a table row that cannot be
+   confirmed by reading. List every file and line the user must read before approving.
+3. **Safe to approve**: nothing above, every table row holds. Name the head SHA: the result covers that head only.
+
+A result other than **Safe to approve** is a blocking finding and goes first in the fix list. "Needs a read first"
+turns into "Safe to approve" once the user has read the named lines and says so; record their answer in the verdict.
+"Safe" means the code does what the PR says, not only that no secret can leak: a read-only run can still mine crypto,
+burn runner minutes or post a misleading check.
 
 ## Step 3: Walk every ID
 
@@ -218,6 +295,7 @@ Print it in the conversation. Omit empty sections; never write "None".
 ```markdown
 ## Extension review: PR #<N>: <title>
 Reviewed at <short head SHA> against <guidelines blob at base>. Extension: <kinds>/<name> (<new | change>).
+Workflow runs: <Safe to approve | Needs a read first: <files> | Not safe: <finding> | n/a (branch in this repository)> at <short head SHA> (Step 2a).
 Context: <one or two sentences: issue, intent, inline-comment caveat, skipped gates>.
 Compared with: <extension A> (<why>) and <extension B> (<why>).
 
@@ -258,7 +336,8 @@ Rules for the findings and fix list:
 
 - One finding per ID failure (group the same cause across IDs in one numbered item that lists all the IDs).
 - Blocking = a failed `B` ID, a divergence that makes the extension harder to operate, a gate that failed, a
-  blocking gate that was not run, a protected file changed without recorded approval, an unverified declared minor.
+  blocking gate that was not run, a protected file changed without recorded approval, an unverified declared minor,
+  a Step 2a result of **Needs a read first** (until the user has read the named lines) or **Not safe**.
 - Order the fix list so each step can be done without the next: manifest and compatibility first, then code, tests,
   documentation, example, catalog, last the commands to re-run.
 - Each fix names the file, the change, the command that proves it (taken from the guidelines' Definition of Done)
