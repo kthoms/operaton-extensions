@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.sftp.spring;
 
 import io.github.kthoms.operaton.connector.sftp.SftpServerConfig;
+import io.github.kthoms.operaton.connector.sftp.SftpServerRegistry;
 import io.github.kthoms.operaton.connector.sftp.inbound.SftpInboundSettings;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -20,6 +21,13 @@ public class SftpConnectorProperties {
     /** Server used when a call names none; optional when exactly one server is configured. */
     private String defaultServer;
 
+    /**
+     * The longest text the delegates and inbound pollers store as a string variable, 1 to 4000; longer text
+     * becomes a JSON object value (needs Spin JSON). 2000 is the width of the text column on Oracle, 4000 on the
+     * other databases.
+     */
+    private int stringVariableLimit = SftpServerRegistry.DEFAULT_STRING_VARIABLE_LIMIT;
+
     /** The named servers. */
     private Map<String, SftpServerConfig> servers = new LinkedHashMap<>();
 
@@ -32,6 +40,14 @@ public class SftpConnectorProperties {
 
     public void setDefaultServer(String defaultServer) {
         this.defaultServer = defaultServer;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public Map<String, SftpServerConfig> getServers() {

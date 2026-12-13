@@ -8,7 +8,7 @@
         <operaton:connector>
           <operaton:inputOutput>
             <operaton:inputParameter name="path">/reports/${sftpFileName}.report.txt</operaton:inputParameter>
-            <operaton:inputParameter name="content">${report}</operaton:inputParameter>
+            <operaton:inputParameter name="content">${execution.getVariableTyped('report')}</operaton:inputParameter>
             <operaton:inputParameter name="createParents">true</operaton:inputParameter>
             <operaton:outputParameter name="reportPath">${path}</operaton:outputParameter>
           </operaton:inputOutput>

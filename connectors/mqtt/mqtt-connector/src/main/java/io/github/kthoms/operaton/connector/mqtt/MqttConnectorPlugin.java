@@ -22,6 +22,8 @@ import io.github.kthoms.operaton.connector.mqtt.consumer.DeadLetterLoops;
 import io.github.kthoms.operaton.connector.mqtt.consumer.MqttProcessConsumer;
 import io.github.kthoms.operaton.connector.mqtt.consumer.MqttSubscription;
 import io.github.kthoms.operaton.connector.mqtt.internal.ConnectorWiring;
+import io.github.kthoms.operaton.connector.mqtt.internal.LongText;
+import io.github.kthoms.operaton.connector.mqtt.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.mqtt.publisher.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.mqtt.publisher.DeliveryFailureMode;
 import java.time.Duration;
@@ -63,6 +65,9 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
     /** Name of the publish delegate bean for {@code operaton:delegateExpression}. */
     public static final String PUBLISH_DELEGATE_BEAN = "mqttPublish";
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private static final Logger LOG = LoggerFactory.getLogger(MqttConnectorPlugin.class);
 
     private Map<String, BrokerConfig> brokerConfigs = Map.of();
@@ -73,6 +78,10 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
     private long shutdownTimeoutMillis = MqttProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBean = true;
+    private int afterCommitThreads = AfterCommitDispatcher.DEFAULT_THREADS;
+    private int afterCommitQueueCapacity = AfterCommitDispatcher.DEFAULT_QUEUE_CAPACITY;
+    private Duration afterCommitShutdownTimeout = AfterCommitDispatcher.DEFAULT_SHUTDOWN_TIMEOUT;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
 
     // Locking: the brokers and the delegate are read on every publish (job threads, inbound handler threads), so
     // reading them takes no lock once they exist. brokersLock only serialises their creation, release and the
@@ -118,6 +127,52 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
             requireNotInitialised("deliveryFailureHandler");
             this.deliveryFailureHandler = deliveryFailureHandler;
         }
+    }
+
+    /**
+     * Threads that send {@code AFTER_COMMIT} messages (1-256, default 1, which keeps the commit order); the committing
+     * engine thread only hands over.
+     */
+    public void setAfterCommitThreads(int afterCommitThreads) {
+        synchronized (brokersLock) {
+            requireNotInitialised("afterCommitThreads");
+            this.afterCommitThreads = afterCommitThreads;
+        }
+    }
+
+    /** How many {@code AFTER_COMMIT} messages may wait for a sender thread (1-1,000,000, default 1000). */
+    public void setAfterCommitQueueCapacity(int afterCommitQueueCapacity) {
+        synchronized (brokersLock) {
+            requireNotInitialised("afterCommitQueueCapacity");
+            this.afterCommitQueueCapacity = afterCommitQueueCapacity;
+        }
+    }
+
+    /**
+     * How long {@link #close()} waits for queued and running {@code AFTER_COMMIT} sends, milliseconds (default 10000,
+     * at most 5 minutes); messages still unsent after that are reported to the failure handler.
+     */
+    public void setAfterCommitShutdownTimeoutMillis(long afterCommitShutdownTimeoutMillis) {
+        synchronized (brokersLock) {
+            requireNotInitialised("afterCommitShutdownTimeoutMillis");
+            this.afterCommitShutdownTimeout = Duration.ofMillis(afterCommitShutdownTimeoutMillis);
+        }
+    }
+
+    /**
+     * The longest text stored as a string variable, 1 to 4000; longer text (a payload or JSON field an inbound
+     * subscription maps to a variable) is stored as a JSON object value that reads back as the same {@code String},
+     * which needs Spin JSON in the engine. Default 2000, the width of the engine's text column
+     * ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000. The publish delegate writes no text.
+     *
+     * @throws IllegalArgumentException for a value outside 1 to 4000, so the engine does not start
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
     }
 
     public void setSubscriptions(List<MqttSubscription> subscriptions) {
@@ -175,7 +230,12 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
         if (brokers == null) {
             DeliveryFailureHandler handler =
                     deliveryFailureHandler != null ? deliveryFailureHandler : deliveryFailureMode.handler();
-            brokers = new MqttBrokers(brokerConfigs, defaultBroker, handler);
+            brokers = new MqttBrokers(
+                    brokerConfigs,
+                    defaultBroker,
+                    handler,
+                    new AfterCommitDispatcher(
+                            afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout));
         }
         return brokers;
     }
@@ -257,13 +317,25 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
             myGeneration = generation;
         }
         try {
+            if (!(processEngine.getProcessEngineConfiguration()
+                    instanceof ProcessEngineConfigurationImpl configuration)) {
+                throw new IllegalStateException("The MQTT consumers need a ProcessEngineConfigurationImpl to store long"
+                        + " texts, the engine has a "
+                        + processEngine
+                                .getProcessEngineConfiguration()
+                                .getClass()
+                                .getName());
+            }
+            warnWithoutJsonSerializer(configuration);
             MqttBrokers mqttBrokers = getBrokers();
             for (MqttSubscription subscription : subscriptions) {
                 MqttProcessConsumer consumer = MqttProcessConsumer.create(
                         subscription,
                         mqttBrokers.get(subscription.broker()),
                         processEngine.getRuntimeService(),
-                        Duration.ofMillis(shutdownTimeoutMillis));
+                        Duration.ofMillis(shutdownTimeoutMillis),
+                        stringVariableLimit,
+                        configuration);
                 synchronized (lifecycleLock) {
                     if (closing || generation != myGeneration) {
                         throw new IllegalStateException(
@@ -288,6 +360,23 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
         }
     }
 
+    /**
+     * Logs once, when the consumers start, that texts over the {@code string-variable-limit} cannot be stored by an
+     * engine without a JSON serializer (Spin JSON), so the operator knows before the first long message arrives.
+     */
+    private void warnWithoutJsonSerializer(ProcessEngineConfigurationImpl configuration) {
+        if (!subscriptions.isEmpty() && !LongText.hasJsonSerializer(configuration)) {
+            LOG.warn(
+                    "The MQTT plugin has {} subscription(s) but the engine has no JSON serializer (Spin JSON):"
+                            + " a message whose mapped text is longer than the string-variable-limit ({}) cannot be stored"
+                            + " and is poison, dead-lettered (on-poison dead-letter) or lost (on-poison discard). Add operaton-engine-plugin-spin and"
+                            + " operaton-spin-dataformat-json-jackson, or, on a database other than Oracle, set"
+                            + " string-variable-limit to 4000",
+                    subscriptions.size(),
+                    stringVariableLimit);
+        }
+    }
+
     /** Stops the consumers gracefully; waits for the messages in progress, holding no plugin lock. */
     public void stopConsumers() {
         List<MqttProcessConsumer> stopping;
@@ -308,7 +397,8 @@ public class MqttConnectorPlugin extends AbstractProcessEnginePlugin implements 
     }
 
     /**
-     * Stops the consumers and closes the connections. Afterwards the {@code mqtt-publish} connector fails with "No MQTT
+     * Stops the consumers, drains the after-commit sender threads (bounded by the after-commit shutdown timeout; a
+     * message still unsent after that is reported to the failure handler) and closes the connections. Afterwards the {@code mqtt-publish} connector fails with "No MQTT
      * broker configured" and a delegate that was handed out fails with a "closed" error: nothing reconnects silently.
      * The plugin can be configured and initialised again after {@code close()}.
      */

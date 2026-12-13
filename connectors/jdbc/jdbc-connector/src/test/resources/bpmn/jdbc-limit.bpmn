@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_jdbc_limit" targetNamespace="http://operaton.org/extensions/jdbc-test">
+
+  <!-- the user tasks make the engine flush the variables to the database before the test reads them -->
+  <bpmn:process id="limit-query" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="limit-query-start"/>
+    <bpmn:sequenceFlow id="limit-query-f1" sourceRef="limit-query-start" targetRef="limit-query-step"/>
+    <bpmn:serviceTask id="limit-query-step" name="Run SQL" operaton:class="io.github.kthoms.operaton.connector.jdbc.delegate.JdbcQueryDelegate">
+      <bpmn:extensionElements>
+          <operaton:field name="sql"><operaton:string>SELECT REPEAT('x', :length) AS text FROM customer WHERE id = 'C-1'</operaton:string></operaton:field>
+          <operaton:field name="resultFormat"><operaton:string>SINGLE_VALUE</operaton:string></operaton:field>
+          <operaton:field name="resultVariable"><operaton:string>text</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="limit-query-f2" sourceRef="limit-query-step" targetRef="limit-query-wait"/>
+    <bpmn:userTask id="limit-query-wait"/>
+    <bpmn:sequenceFlow id="limit-query-f3" sourceRef="limit-query-wait" targetRef="limit-query-end"/>
+    <bpmn:endEvent id="limit-query-end"/>
+  </bpmn:process>
+
+  <bpmn:process id="limit-update" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="limit-update-start"/>
+    <bpmn:sequenceFlow id="limit-update-f1" sourceRef="limit-update-start" targetRef="limit-update-step"/>
+    <bpmn:serviceTask id="limit-update-step" name="Run SQL" operaton:class="io.github.kthoms.operaton.connector.jdbc.delegate.JdbcUpdateDelegate">
+      <bpmn:extensionElements>
+          <operaton:field name="sql"><operaton:string>INSERT INTO customer (id, name, credit_limit, active) VALUES (:newId, 'New', 1, TRUE)</operaton:string></operaton:field>
+          <operaton:field name="generatedKeyColumns"><operaton:string>ID</operaton:string></operaton:field>
+          <operaton:field name="generatedKeyVariable"><operaton:string>customerKey</operaton:string></operaton:field>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="limit-update-f2" sourceRef="limit-update-step" targetRef="limit-update-wait"/>
+    <bpmn:userTask id="limit-update-wait"/>
+    <bpmn:sequenceFlow id="limit-update-f3" sourceRef="limit-update-wait" targetRef="limit-update-end"/>
+    <bpmn:endEvent id="limit-update-end"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -252,6 +252,14 @@ final class IncidentDispatcher implements AutoCloseable {
         try {
             if (!senders.awaitTermination(shutdownWaitMillis, TimeUnit.MILLISECONDS)) {
                 abandon(senders.shutdownNow(), "did not finish within " + shutdownWaitMillis + " ms");
+                // the interrupted running deliveries count their own failure on their sender thread after the
+                // interrupt: return only once they did, or the caller reads statistics that miss them
+                if (!senders.awaitTermination(shutdownWaitMillis, TimeUnit.MILLISECONDS)) {
+                    LOG.error(
+                            "Incident notifier sender thread(s) did not stop within {} ms after the interrupt;"
+                                    + " their outcome is not reported yet",
+                            shutdownWaitMillis);
+                }
             }
         } catch (InterruptedException e) {
             abandon(senders.shutdownNow(), "was interrupted while closing");

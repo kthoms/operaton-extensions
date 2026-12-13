@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.kafka.connector.KafkaProduceDelegate;
 import io.github.kthoms.operaton.connector.kafka.consumer.InboundSubscription;
 import io.github.kthoms.operaton.connector.kafka.consumer.KafkaProcessConsumer;
 import io.github.kthoms.operaton.connector.kafka.internal.ConnectorWiring;
+import io.github.kthoms.operaton.connector.kafka.internal.LongText;
 import io.github.kthoms.operaton.connector.kafka.producer.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.kafka.producer.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.kafka.producer.DeliveryFailureMode;
@@ -51,6 +52,9 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
     /** Name of the delegate bean for {@code operaton:delegateExpression}. */
     public static final String DELEGATE_BEAN = "kafkaProduce";
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private static final Logger LOG = LoggerFactory.getLogger(KafkaConnectorPlugin.class);
 
     private String bootstrapServers;
@@ -65,6 +69,7 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
     private List<InboundSubscription> subscriptions = List.of();
     private long shutdownTimeoutMillis = KafkaProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
     private boolean registerDelegateBean = true;
 
     // Locking: the sender is read on every publish (job threads, inbound handler threads), so reading it takes no lock
@@ -149,6 +154,21 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
 
     public void setSubscriptions(List<InboundSubscription> subscriptions) {
         this.subscriptions = List.copyOf(subscriptions);
+    }
+
+    /**
+     * The longest mapped text an inbound record stores as a string variable, 1 to 4000; a longer text is stored as a JSON
+     * object value instead (it reads back as the same {@code String}; needs Spin JSON in the engine). Default 2000, the
+     * width of the engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000.
+     *
+     * @throws IllegalArgumentException for a value outside 1 to 4000
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /** How long stopping the consumers waits for the record in progress, milliseconds; default 15000. */
@@ -285,6 +305,17 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
             myGeneration = generation;
         }
         try {
+            if (!(processEngine.getProcessEngineConfiguration()
+                    instanceof ProcessEngineConfigurationImpl engineConfiguration)) {
+                throw new IllegalStateException(
+                        "The engine's configuration is a "
+                                + processEngine
+                                        .getProcessEngineConfiguration()
+                                        .getClass()
+                                        .getName()
+                                + ", not a ProcessEngineConfigurationImpl: the consumers cannot tell whether it stores JSON object values");
+            }
+            warnWithoutJsonSerializer(engineConfiguration, stringVariableLimit);
             Map<String, Object> config = new HashMap<>(consumerProperties);
             config.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
             for (InboundSubscription subscription : subscriptions) {
@@ -292,6 +323,8 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
                         subscription,
                         config,
                         processEngine.getRuntimeService(),
+                        stringVariableLimit,
+                        engineConfiguration,
                         getSender(),
                         Duration.ofMillis(shutdownTimeoutMillis));
                 synchronized (lifecycleLock) {
@@ -315,6 +348,23 @@ public class KafkaConnectorPlugin extends AbstractProcessEnginePlugin implements
             synchronized (lifecycleLock) {
                 starting = false;
             }
+        }
+    }
+
+    /**
+     * Logs once, when the consumers start, that texts over the {@code string-variable-limit} cannot be stored by an
+     * engine without a JSON serializer (Spin JSON), so the operator knows before the first long record arrives.
+     */
+    private void warnWithoutJsonSerializer(ProcessEngineConfigurationImpl configuration, int limit) {
+        if (!subscriptions.isEmpty() && !LongText.hasJsonSerializer(configuration)) {
+            LOG.warn(
+                    "The Kafka plugin has {} subscription(s) but the engine has no JSON serializer (Spin JSON):"
+                            + " a record whose mapped text is longer than the string-variable-limit ({}) cannot be stored"
+                            + " and is poison, dead-lettered (on-poison dead-letter) or skipped (on-poison skip). Add operaton-engine-plugin-spin and"
+                            + " operaton-spin-dataformat-json-jackson, or, on a database other than Oracle, set"
+                            + " string-variable-limit to 4000",
+                    subscriptions.size(),
+                    limit);
         }
     }
 

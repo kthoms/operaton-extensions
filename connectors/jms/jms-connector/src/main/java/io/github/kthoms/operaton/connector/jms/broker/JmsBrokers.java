@@ -141,7 +141,17 @@ public final class JmsBrokers implements AutoCloseable {
      */
     @Override
     public void close() {
-        dispatcher.close();
+        try {
+            dispatcher.close();
+        } catch (RuntimeException | Error primary) {
+            // the resources are released whatever the drain threw; a failure of that does not hide the first one
+            try {
+                brokers.values().forEach(JmsBroker::close);
+            } catch (RuntimeException | Error secondary) {
+                primary.addSuppressed(secondary);
+            }
+            throw primary;
+        }
         brokers.values().forEach(JmsBroker::close);
     }
 }

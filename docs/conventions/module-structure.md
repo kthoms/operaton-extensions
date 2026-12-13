@@ -65,7 +65,9 @@ the repository keep using the root wrapper from the repository's root
 `tools/new-extension.sh` adds the wrapper to a new extension. After the root wrapper changes,
 `tools/sync-maven-wrapper.sh` copies it into every Java extension;
 `.github/scripts/check-structure.sh` fails for a copy that is missing, differs from the root
-wrapper or is not executable. Clients use their language's own tooling and have no Maven Wrapper.
+wrapper or is not executable. On `release`, extensions released before this rule have no wrapper;
+the check there fails only for what a change breaks (see
+[CI](repository-design.md#ci-buildyml)), so an extension released with a wrapper keeps it. Clients use their language's own tooling and have no Maven Wrapper.
 
 ## Manifest and metadata
 

@@ -166,6 +166,11 @@ public enum AzureBlobAction {
         this.id = id;
     }
 
+    /** Whether the operation changes something in Azure Blob Storage (put, copy and delete; SAS only signs a URL). */
+    public boolean changesBlobs() {
+        return this == PUT || this == COPY || this == DELETE;
+    }
+
     /** The connector id, for example {@code azure-blob-put}. */
     public String id() {
         return id;

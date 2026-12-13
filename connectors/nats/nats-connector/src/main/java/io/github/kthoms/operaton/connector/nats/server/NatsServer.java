@@ -15,6 +15,7 @@
  */
 package io.github.kthoms.operaton.connector.nats.server;
 
+import io.github.kthoms.operaton.connector.nats.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.nats.publisher.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.nats.publisher.NatsPublisher;
 import io.nats.client.AuthenticationException;
@@ -40,16 +41,42 @@ public final class NatsServer implements AutoCloseable {
 
     private final ServerConfig config;
     private final NatsPublisher publisher;
+    /** The dispatcher this server created itself and closes; {@code null} when the caller supplied one. */
+    private final AfterCommitDispatcher ownedDispatcher;
+
     private Connection connection;
     private boolean closed;
 
     /**
+     * A server with sender threads of its own for after-commit publishes, closed with the server.
+     *
      * @param config the connection settings
      * @param failureHandler called when a publish after the engine commit fails
      */
     public NatsServer(ServerConfig config, DeliveryFailureHandler failureHandler) {
+        this(config, failureHandler, new AfterCommitDispatcher(), true);
+    }
+
+    /**
+     * A server that publishes after-commit messages on a shared dispatcher.
+     *
+     * @param config the connection settings
+     * @param failureHandler called when a publish after the engine commit fails or cannot be queued
+     * @param dispatcher the sender threads of after-commit publishes; not closed by this server (close it before the
+     *     servers so that queued messages can still be sent)
+     */
+    public NatsServer(ServerConfig config, DeliveryFailureHandler failureHandler, AfterCommitDispatcher dispatcher) {
+        this(config, failureHandler, dispatcher, false);
+    }
+
+    private NatsServer(
+            ServerConfig config,
+            DeliveryFailureHandler failureHandler,
+            AfterCommitDispatcher dispatcher,
+            boolean ownsDispatcher) {
         this.config = Objects.requireNonNull(config, "config");
-        this.publisher = new NatsPublisher(this, Objects.requireNonNull(failureHandler, "failureHandler"));
+        this.ownedDispatcher = ownsDispatcher ? dispatcher : null;
+        this.publisher = new NatsPublisher(this, Objects.requireNonNull(failureHandler, "failureHandler"), dispatcher);
     }
 
     public ServerConfig config() {
@@ -71,14 +98,42 @@ public final class NatsServer implements AutoCloseable {
      * @throws NatsConnectionException when the server cannot be reached or rejects the credentials
      * @throws IllegalStateException when this server was closed
      */
-    public synchronized Connection connection() {
+    public Connection connection() {
+        synchronized (this) {
+            requireOpen();
+            if (connection != null && connection.getStatus() != Connection.Status.CLOSED) {
+                return connection;
+            }
+        }
+        // connect without the lock: a connect to a half-dead server takes up to the connection timeout, and close()
+        // must not wait for it
+        Connection opened = open();
+        synchronized (this) {
+            if (!closed && (connection == null || connection.getStatus() == Connection.Status.CLOSED)) {
+                connection = opened;
+                return opened;
+            }
+            Connection winner = connection;
+            closeSurplus(opened);
+            requireOpen();
+            return winner;
+        }
+    }
+
+    private void requireOpen() {
         if (closed) {
             throw new IllegalStateException("NATS server " + config.describe() + " is closed");
         }
-        if (connection == null || connection.getStatus() == Connection.Status.CLOSED) {
-            connection = open();
+    }
+
+    /** A concurrent connect opened a second connection, or the server was closed meanwhile: drop this one. */
+    private void closeSurplus(Connection surplus) {
+        try {
+            surplus.close();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            LOG.debug("Interrupted while closing a surplus connection to NATS server {}", config.describe());
         }
-        return connection;
     }
 
     private Connection open() {
@@ -104,9 +159,22 @@ public final class NatsServer implements AutoCloseable {
         return e instanceof AuthenticationException;
     }
 
-    /** Closes the connection; later use fails. */
+    /**
+     * Closes the connection; later use fails. A dispatcher this server created is drained first (bounded) so that
+     * queued messages still have a connection.
+     */
     @Override
     public void close() {
+        try {
+            if (ownedDispatcher != null) {
+                ownedDispatcher.close();
+            }
+        } finally {
+            closeConnection();
+        }
+    }
+
+    private void closeConnection() {
         Connection toClose;
         synchronized (this) {
             closed = true;

@@ -17,6 +17,7 @@ package io.github.kthoms.operaton.connector.mqtt;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.mqtt.broker.BrokerConfig;
 import io.github.kthoms.operaton.connector.mqtt.publisher.MqttDeliveryException;
@@ -69,7 +70,9 @@ class AfterCommitFailureTest {
                 .startProcessInstanceByKey(
                         "send-connector", Variables.putValue("topic", "lost").putValue("payload", "x"));
 
-        assertThat(FAILED_TOPICS).containsExactly("lost");
+        // the publish runs on a sender thread after the command returned
+        await().atMost(Duration.ofSeconds(15))
+                .untilAsserted(() -> assertThat(FAILED_TOPICS).containsExactly("lost"));
         assertThat(engine.getHistoryService()
                         .createHistoricProcessInstanceQuery()
                         .finished()
@@ -121,17 +124,26 @@ class AfterCommitFailureTest {
                     @Override
                     public void close() {}
                 };
-        var publisher = new io.github.kthoms.operaton.connector.mqtt.publisher.MqttPublisher(
-                PLUGIN.getBrokers().get("main"), exploding, (message, failure) -> reported.add(failure));
+        try (var dispatcher = new io.github.kthoms.operaton.connector.mqtt.publisher.AfterCommitDispatcher()) {
+            var publisher = new io.github.kthoms.operaton.connector.mqtt.publisher.MqttPublisher(
+                    PLUGIN.getBrokers().get("main"),
+                    exploding,
+                    (message, failure) -> reported.add(failure),
+                    dispatcher);
 
-        engine.getProcessEngineConfiguration().getCommandExecutorTxRequired().execute(commandContext -> {
-            publisher.publishAfterCommit(OutboundMessage.builder("x").build());
-            return null;
-        });
+            engine.getProcessEngineConfiguration()
+                    .getCommandExecutorTxRequired()
+                    .execute(commandContext -> {
+                        publisher.publishAfterCommit(
+                                OutboundMessage.builder("x").build());
+                        return null;
+                    });
 
-        assertThat(reported)
-                .singleElement()
-                .isInstanceOf(MqttDeliveryException.class)
-                .satisfies(e -> assertThat(e.getCause()).hasMessage("unexpected failure of the client"));
+            await().atMost(Duration.ofSeconds(10)).until(() -> !reported.isEmpty());
+            assertThat(reported)
+                    .singleElement()
+                    .isInstanceOf(MqttDeliveryException.class)
+                    .satisfies(e -> assertThat(e.getCause()).hasMessage("unexpected failure of the client"));
+        }
     }
 }

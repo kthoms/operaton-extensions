@@ -62,7 +62,12 @@ class EngineCheckTest {
                 .build();
         try (AwsConnectionRegistry registry = registry();
                 SqsProcessConsumer consumer = SqsProcessConsumer.create(
-                        correlate, registry.connection("aws"), runtimeWithForeignBuilder(), Duration.ofSeconds(1))) {
+                        correlate,
+                        registry.connection("aws"),
+                        runtimeWithForeignBuilder(),
+                        2000,
+                        null,
+                        Duration.ofSeconds(1))) {
             assertThatThrownBy(consumer::start)
                     .isInstanceOf(IllegalStateException.class)
                     .hasMessageContaining("can be restricted to waiting executions");

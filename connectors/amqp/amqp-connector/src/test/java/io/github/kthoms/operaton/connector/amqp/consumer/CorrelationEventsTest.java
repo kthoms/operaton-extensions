@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.operaton.bpm.engine.MismatchingMessageCorrelationException;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.test.Deployment;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
 
@@ -35,7 +36,8 @@ class CorrelationEventsTest {
                 .businessKey("$.orderId")
                 .variable("paidAmount", "$.amount")
                 .build();
-        return new MessageHandler(subscription, engine.getRuntimeService());
+        return new MessageHandler(subscription, engine.getRuntimeService(), 2000, (ProcessEngineConfigurationImpl)
+                engine.getProcessEngine().getProcessEngineConfiguration());
     }
 
     private static InboundMessage message(String orderId) {

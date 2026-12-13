@@ -49,8 +49,8 @@ public class CamelConnectorAutoConfiguration {
     /** Camel resolves the component {@code operaton-bpm} by this bean name. */
     @Bean(name = "operaton-bpm")
     @ConditionalOnMissingBean(name = "operaton-bpm")
-    OperatonBpmComponent operatonBpmComponent(ProcessEngine processEngine) {
-        return new OperatonBpmComponent(processEngine);
+    OperatonBpmComponent operatonBpmComponent(ProcessEngine processEngine, CamelConnectorProperties properties) {
+        return new OperatonBpmComponent(processEngine, properties.getStringVariableLimit());
     }
 
     @Bean(destroyMethod = "close")
@@ -67,7 +67,7 @@ public class CamelConnectorAutoConfiguration {
 
     @Bean(name = "camelSend")
     @ConditionalOnMissingBean(name = "camelSend")
-    CamelSendDelegate camelSend(CamelSender sender) {
-        return new CamelSendDelegate(sender);
+    CamelSendDelegate camelSend(CamelSender sender, CamelConnectorProperties properties) {
+        return new CamelSendDelegate(sender, properties.getStringVariableLimit());
     }
 }

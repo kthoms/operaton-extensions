@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.webhook;
 
 import io.github.kthoms.operaton.connector.webhook.idempotency.IdempotencyStore;
 import io.github.kthoms.operaton.connector.webhook.idempotency.InMemoryIdempotencyStore;
+import io.github.kthoms.operaton.connector.webhook.internal.LongText;
 import io.github.kthoms.operaton.connector.webhook.server.WebhookHttpServer;
 import java.io.IOException;
 import java.time.Clock;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -35,11 +37,13 @@ public class WebhookConnectorPlugin extends AbstractProcessEnginePlugin implemen
     private List<WebhookRoute> routes = new ArrayList<>();
     private IdempotencyStore idempotencyStore;
     private Duration processingTimeout = WebhookHandler.DEFAULT_PROCESSING_TIMEOUT;
+    private int stringVariableLimit = WebhookHandler.DEFAULT_STRING_VARIABLE_LIMIT;
     private boolean serverEnabled;
     private String serverHost = "127.0.0.1";
     private int serverPort = 8088;
     private String serverBasePath = "/operaton-webhooks";
     private int serverThreads = 8;
+    private long serverRequestTimeoutMillis = 10_000;
 
     private WebhookHandler handler;
     private WebhookHttpServer server;
@@ -57,6 +61,19 @@ public class WebhookConnectorPlugin extends AbstractProcessEnginePlugin implemen
     /** How long a claimed, unfinished delivery blocks its duplicates, in milliseconds; default five minutes. */
     public void setProcessingTimeoutMillis(long millis) {
         this.processingTimeout = Duration.ofMillis(millis);
+    }
+
+    /**
+     * The longest text stored as a string variable, 1 to 4000; a longer value becomes a JSON object value (needs Spin
+     * JSON). Default 2000, the width of the engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported
+     * databases hold 4000. A value outside 1 to 4000 stops the engine at startup.
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /** Whether to start the JDK HTTP server; default {@code false}. */
@@ -84,6 +101,19 @@ public class WebhookConnectorPlugin extends AbstractProcessEnginePlugin implemen
         this.serverThreads = serverThreads;
     }
 
+    /**
+     * How long a client may take to send the request body to the server, in milliseconds; a slower client is
+     * disconnected. Default 10000; must be positive.
+     */
+    public void setServerRequestTimeoutMillis(long serverRequestTimeoutMillis) {
+        this.serverRequestTimeoutMillis = serverRequestTimeoutMillis;
+    }
+
+    @Override
+    public void preInit(ProcessEngineConfigurationImpl configuration) {
+        LongText.checkLimit(stringVariableLimit);
+    }
+
     @Override
     public synchronized void postProcessEngineBuild(ProcessEngine processEngine) {
         if (handler != null) {
@@ -96,15 +126,21 @@ public class WebhookConnectorPlugin extends AbstractProcessEnginePlugin implemen
                 routes,
                 store,
                 processingTimeout,
-                Clock.systemUTC());
+                Clock.systemUTC(),
+                stringVariableLimit);
         LOG.info("Webhook connector ready: routes {}", handler.routeIds());
         if (serverEnabled) {
+            if (serverRequestTimeoutMillis <= 0) {
+                throw new IllegalStateException("serverRequestTimeoutMillis (setServerRequestTimeoutMillis) must be "
+                        + "positive, was " + serverRequestTimeoutMillis);
+            }
             try {
                 server = WebhookHttpServer.builder(handler)
                         .host(serverHost)
                         .port(serverPort)
                         .basePath(serverBasePath)
                         .threads(serverThreads)
+                        .requestTimeout(Duration.ofMillis(serverRequestTimeoutMillis))
                         .build();
             } catch (IOException e) {
                 throw new IllegalStateException(

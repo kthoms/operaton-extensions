@@ -8,6 +8,8 @@ import io.github.kthoms.operaton.connector.pulsar.connector.PulsarProduceDelegat
 import io.github.kthoms.operaton.connector.pulsar.consumer.InboundSubscription;
 import io.github.kthoms.operaton.connector.pulsar.consumer.PulsarProcessConsumer;
 import io.github.kthoms.operaton.connector.pulsar.internal.ConnectorWiring;
+import io.github.kthoms.operaton.connector.pulsar.internal.LongText;
+import io.github.kthoms.operaton.connector.pulsar.producer.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.pulsar.producer.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.pulsar.producer.DeliveryFailureMode;
 import io.github.kthoms.operaton.connector.pulsar.producer.PulsarMessageSender;
@@ -48,6 +50,9 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
     /** Name of the delegate bean for {@code operaton:delegateExpression}. */
     public static final String DELEGATE_BEAN = "pulsarProduce";
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private static final Logger LOG = LoggerFactory.getLogger(PulsarConnectorPlugin.class);
 
     private String serviceUrl;
@@ -61,6 +66,10 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
     private long shutdownTimeoutMillis = PulsarProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBean = true;
+    private int afterCommitThreads = AfterCommitDispatcher.DEFAULT_THREADS;
+    private int afterCommitQueueCapacity = AfterCommitDispatcher.DEFAULT_QUEUE_CAPACITY;
+    private Duration afterCommitShutdownTimeout = AfterCommitDispatcher.DEFAULT_SHUTDOWN_TIMEOUT;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
 
     // Locking: the sender is read on every send (job threads, inbound handler threads), so reading it takes no lock
     // once it exists. senderLock only serialises its creation, release and the wiring flag. lifecycleLock only guards
@@ -117,6 +126,43 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
     /** A custom handler for failed after-commit sends; takes precedence over the mode. */
     public void setDeliveryFailureHandler(DeliveryFailureHandler deliveryFailureHandler) {
         this.deliveryFailureHandler = deliveryFailureHandler;
+    }
+
+    /**
+     * Threads that send {@code AFTER_COMMIT} messages (1-256, default 1, which keeps the commit order); the committing
+     * engine thread only hands over.
+     */
+    public void setAfterCommitThreads(int afterCommitThreads) {
+        this.afterCommitThreads = afterCommitThreads;
+    }
+
+    /** How many {@code AFTER_COMMIT} messages may wait for a sender thread (1-1,000,000, default 1000). */
+    public void setAfterCommitQueueCapacity(int afterCommitQueueCapacity) {
+        this.afterCommitQueueCapacity = afterCommitQueueCapacity;
+    }
+
+    /**
+     * How long {@link #close()} waits for queued and running {@code AFTER_COMMIT} sends, milliseconds (default 10000,
+     * at most 5 minutes); messages still unsent after that are reported to the failure handler.
+     */
+    public void setAfterCommitShutdownTimeoutMillis(long afterCommitShutdownTimeoutMillis) {
+        this.afterCommitShutdownTimeout = Duration.ofMillis(afterCommitShutdownTimeoutMillis);
+    }
+
+    /**
+     * The longest text stored as a string variable, 1 to 4000; longer text (a payload or JSON field an inbound
+     * subscription maps to a variable) is stored as a JSON object value that reads back as the same {@code String},
+     * which needs Spin JSON in the engine. Default 2000, the width of the engine's text column
+     * ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000. Set it before the delegate is used.
+     *
+     * @throws IllegalArgumentException for a value outside 1 to 4000, so the engine does not start
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
     }
 
     public void setSubscriptions(List<InboundSubscription> subscriptions) {
@@ -186,7 +232,9 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
                     clientProperties,
                     producerProperties,
                     Duration.ofMillis(sendTimeoutMillis),
-                    handler);
+                    handler,
+                    new AfterCommitDispatcher(
+                            afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout));
         }
         return sender;
     }
@@ -199,7 +247,7 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
         }
         synchronized (senderLock) {
             if (delegate == null) {
-                delegate = new PulsarProduceDelegate(senderLocked());
+                delegate = new PulsarProduceDelegate(senderLocked(), stringVariableLimit);
             }
             return delegate;
         }
@@ -267,6 +315,17 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
             myGeneration = generation;
         }
         try {
+            if (!(processEngine.getProcessEngineConfiguration()
+                    instanceof ProcessEngineConfigurationImpl configuration)) {
+                throw new IllegalStateException(
+                        "The Pulsar consumers need a ProcessEngineConfigurationImpl to store long"
+                                + " texts, the engine has a "
+                                + processEngine
+                                        .getProcessEngineConfiguration()
+                                        .getClass()
+                                        .getName());
+            }
+            warnWithoutJsonSerializer(configuration);
             PulsarMessageSender messageSender = getSender();
             for (InboundSubscription subscription : subscriptions) {
                 PulsarProcessConsumer consumer = PulsarProcessConsumer.create(
@@ -274,7 +333,9 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
                         messageSender.client(),
                         processEngine.getRuntimeService(),
                         messageSender,
-                        Duration.ofMillis(shutdownTimeoutMillis));
+                        Duration.ofMillis(shutdownTimeoutMillis),
+                        stringVariableLimit,
+                        configuration);
                 synchronized (lifecycleLock) {
                     if (closing || generation != myGeneration) {
                         throw new IllegalStateException(
@@ -296,6 +357,23 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
             synchronized (lifecycleLock) {
                 starting = false;
             }
+        }
+    }
+
+    /**
+     * Logs once, when the consumers start, that texts over the {@code string-variable-limit} cannot be stored by an
+     * engine without a JSON serializer (Spin JSON), so the operator knows before the first long message arrives.
+     */
+    private void warnWithoutJsonSerializer(ProcessEngineConfigurationImpl configuration) {
+        if (!subscriptions.isEmpty() && !LongText.hasJsonSerializer(configuration)) {
+            LOG.warn(
+                    "The Pulsar plugin has {} subscription(s) but the engine has no JSON serializer (Spin JSON):"
+                            + " a message whose mapped text is longer than the string-variable-limit ({}) cannot be stored"
+                            + " and is poison, dead-lettered (on-poison dead-letter) or lost (on-poison skip). Add operaton-engine-plugin-spin and"
+                            + " operaton-spin-dataformat-json-jackson, or, on a database other than Oracle, set"
+                            + " string-variable-limit to 4000",
+                    subscriptions.size(),
+                    stringVariableLimit);
         }
     }
 
@@ -335,8 +413,8 @@ public class PulsarConnectorPlugin extends AbstractProcessEnginePlugin implement
 
     /**
      * Stops the consumers, detaches the {@code pulsar-produce} connector from the sender (and closes the clients it
-     * created for requests with their own {@code serviceUrl}), and closes the producers and the client. Sends after
-     * this fail loudly.
+     * created for requests with their own {@code serviceUrl}), drains the after-commit sender threads (bounded by the
+     * after-commit shutdown timeout) and closes the producers and the client. Sends after this fail loudly.
      */
     @Override
     public void close() {

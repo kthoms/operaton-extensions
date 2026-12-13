@@ -17,6 +17,7 @@ package io.github.kthoms.operaton.connector.nats;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.nats.publisher.NatsDeliveryException;
 import io.github.kthoms.operaton.connector.nats.publisher.OutboundMessage;
@@ -83,6 +84,8 @@ class PublishFailureTest {
             return null;
         });
 
+        // the publish runs on a sender thread after the commit
+        await().atMost(Duration.ofSeconds(15)).until(() -> !HANDLED.isEmpty());
         assertThat(HANDLED)
                 .as("the failure handler was called once, after the commit")
                 .hasSize(1);

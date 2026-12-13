@@ -5,11 +5,14 @@
 package io.github.kthoms.operaton.connector.pulsar;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.pulsar.producer.DeliveryFailureMode;
 import io.github.kthoms.operaton.connector.pulsar.producer.OutboundMessage;
 import io.github.kthoms.operaton.connector.pulsar.producer.PulsarDeliveryException;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -37,7 +40,7 @@ class AfterCommitFailureTest {
 
     private static PulsarConnectorPlugin unreachable() {
         PulsarConnectorPlugin plugin = EngineSupport.plugin("pulsar://localhost:1");
-        plugin.setClientProperties(Map.of("operationTimeoutMs", "500"));
+        plugin.setClientProperties(Map.of("operationTimeoutMs", "500", "lookupTimeoutMs", "1000"));
         plugin.setSendTimeoutMillis(1000);
         plugin.setDeliveryFailureHandler((message, failure) -> FAILED_TOPICS.add(message.topic()));
         return plugin;
@@ -50,7 +53,9 @@ class AfterCommitFailureTest {
                 .startProcessInstanceByKey(
                         "produce-connector", Variables.putValue("topic", "lost").putValue("payload", "x"));
 
-        assertThat(FAILED_TOPICS).containsExactly("lost");
+        // the send runs on a sender thread after the command returned
+        await().atMost(Duration.ofSeconds(120))
+                .untilAsserted(() -> assertThat(FAILED_TOPICS).containsExactly("lost"));
         assertThat(engine.getHistoryService()
                         .createHistoricProcessInstanceQuery()
                         .finished()
@@ -70,9 +75,14 @@ class AfterCommitFailureTest {
     void throwModeThrowsFromTheCommit() {
         OutboundMessage message = OutboundMessage.builder("t").build();
         assertThat(DeliveryFailureMode.THROW.handler()).isNotNull();
+        // a message that cannot be queued is thrown to the caller of the engine command
         assertThatThrownBy(() ->
-                        DeliveryFailureMode.THROW.handler().onFailure(message, new PulsarDeliveryException("x", null)))
+                        DeliveryFailureMode.THROW.handler().onRejected(message, new PulsarDeliveryException("x", null)))
                 .isInstanceOf(PulsarDeliveryException.class);
+        // a send that fails on a sender thread has nobody to throw to: logged only
+        assertThatCode(() ->
+                        DeliveryFailureMode.THROW.handler().onFailure(message, new PulsarDeliveryException("x", null)))
+                .doesNotThrowAnyException();
         assertThat(DeliveryFailureMode.LOG.handler()).isNotNull();
     }
 }

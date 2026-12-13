@@ -39,6 +39,7 @@ public class PdfConnectorAutoConfiguration {
         plugin.setMaxMergeBytes(properties.getMaxMergeSize().toBytes());
         plugin.setMaxTextLength(properties.getMaxTextLength());
         plugin.setMaxHtmlLength(properties.getMaxHtmlLength());
+        plugin.setStringVariableLimit(properties.getStringVariableLimit());
         PdfConnectorProperties.Fonts fonts = properties.getFonts();
         plugin.setFontRegular(fonts.getRegular());
         plugin.setFontBold(fonts.getBold());

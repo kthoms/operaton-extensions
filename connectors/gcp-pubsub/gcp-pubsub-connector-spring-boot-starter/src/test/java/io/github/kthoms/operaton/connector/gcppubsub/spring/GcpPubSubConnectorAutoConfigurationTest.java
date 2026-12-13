@@ -149,4 +149,29 @@ class GcpPubSubConnectorAutoConfigurationTest {
                     assertThat(c.toString()).doesNotContain("pw").contains("custom");
                 });
     }
+
+    @Test
+    void stringVariableLimitIsBoundWithDefault2000AndOutOfRangeValuesStopTheApplication() {
+        String[] connection = {
+            "operaton.extensions.connector.gcp-pubsub.connections.main.emulator-host=localhost:8085",
+            "operaton.extensions.connector.gcp-pubsub.connections.main.project-id=demo"
+        };
+        runner.withPropertyValues(connection)
+                .run(context -> assertThat(
+                                context.getBean(GcpConnectionRegistry.class).stringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(connection)
+                .withPropertyValues("operaton.extensions.connector.gcp-pubsub.string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(GcpConnectionRegistry.class).stringVariableLimit())
+                        .isEqualTo(4000));
+        for (String value : new String[] {"0", "-1", "4001"}) {
+            runner.withPropertyValues(connection)
+                    .withPropertyValues("operaton.extensions.connector.gcp-pubsub.string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
 }

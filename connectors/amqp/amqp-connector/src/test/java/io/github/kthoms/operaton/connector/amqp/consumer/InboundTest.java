@@ -21,6 +21,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.test.Deployment;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
@@ -54,7 +55,12 @@ class InboundTest {
 
     private AmqpProcessConsumer start(AmqpSubscription subscription) {
         consumer = AmqpProcessConsumer.create(
-                subscription, PLUGIN.getBrokers().get("main"), engine.getRuntimeService(), Duration.ofSeconds(10));
+                subscription,
+                PLUGIN.getBrokers().get("main"),
+                engine.getRuntimeService(),
+                2000,
+                (ProcessEngineConfigurationImpl) engine.getProcessEngine().getProcessEngineConfiguration(),
+                Duration.ofSeconds(10));
         consumer.start();
         return consumer;
     }
@@ -290,6 +296,8 @@ class InboundTest {
                 startOrders("missing", queue).build(),
                 PLUGIN.getBrokers().get("main"),
                 engine.getRuntimeService(),
+                2000,
+                (ProcessEngineConfigurationImpl) engine.getProcessEngine().getProcessEngineConfiguration(),
                 Duration.ofSeconds(1));
 
         assertThatThrownBy(missing::start)

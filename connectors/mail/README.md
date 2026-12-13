@@ -144,7 +144,10 @@ has optional patterns (regular expressions, `find()`) for the sender address and
 the first matching route wins:
 
 1. a business key was extracted (group 1 of `businessKeyPattern` on the subject) and `messageName` is set: the
-   message is correlated to the process instance with that business key;
+   message is correlated to the process instance with that business key. Only a waiting instance qualifies: a reply
+   for which no instance waits fails (flagged, see below) and never starts a process through a message start event
+   of the same name. This uses the engine's non-public `MessageCorrelationBuilderImpl#executionsOnly()`; the poller
+   refuses to start on an engine whose correlation builder is another class;
 2. `processDefinitionKey` is set: a process instance is started (with the business key, if any);
 3. otherwise the message is correlated to a message start event.
 
@@ -154,6 +157,8 @@ ticket id in the subject continues it".
 Variables set from the mail (prefix `mail`, configurable): `mailFrom`, `mailFromAddress`, `mailTo`, `mailCc`,
 `mailSubject`, `mailText`, `mailHtml`, `mailMessageId`, `mailReceivedDate`, `mailAttachmentCount` and the file
 variables `mailAttachment1`, `mailAttachment2`, ...
+
+**Long texts and the string variable limit.** The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 characters on Oracle (`NVARCHAR2(2000)`), 4000 on the other databases (`activiti.<db>.create.engine.sql` in `operaton-engine`). A longer string fails the transaction when it ends, so a mail with a long body would never start its process. The poller therefore stores every text variable of a mail (`mailFrom`, `mailFromAddress`, `mailTo`, `mailCc`, `mailSubject`, `mailText`, `mailHtml`, `mailMessageId`) that is longer than `string-variable-limit` (default 2000, 1 to 4000, anything else stops the start) as an object value in the JSON data format, which reads back as the same `String` in expressions and delegates. A mail is never refused for its length. That needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`); without it the mail fails like any failed mail (logged at ERROR, flagged, counted) instead of reaching the database as an error. On a database other than Oracle you may raise the limit up to 4000. The limit is set on the `MailService` the poller uses: the plugin's `stringVariableLimit` (`MailConnectorPlugin#setStringVariableLimit`, applies to the service the plugin builds), the second constructor argument of `MailService`, or the starter property `string-variable-limit`. The three connectors write no process variables of their own: `mail-poll` returns `mails` as a list of `Mail` objects (one serialized object variable, not a string, so it has no such limit). A text you copy out of it with an output mapping such as `${mails[0].text}` becomes a plain `String` variable and fails when it is longer than the limit of your database; copy only short values, or keep the mail object and read its text in a delegate.
 
 Behaviour: delivery is at-least-once (a mail is completed only after the process was started; a crash in between
 leads to a duplicate, `mailMessageId` lets the process detect it). After success a mail is marked read (default),
@@ -216,6 +221,7 @@ never logged (`MailSettings.toString()` masks them). Defaults added when absent:
 | `imap.host`, `imap.port`, `imap.tls`, `imap.username`, `imap.password` | | The same for IMAP |
 | `sender`, `sender-alias` | | Defaults for `mail-send` |
 | `folder` | `INBOX` | Default folder |
+| `string-variable-limit` | `2000` | Longest text the inbound poller stores as a string variable; longer text becomes a JSON object value (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases, where you may raise it; anything else stops the start |
 | `download-attachments`, `attachment-path` | `true`, `attachments` | Attachment handling of `mail-poll` |
 | `attachment-base-directory` | | Directory `mail-send` may attach files from through `fileNames` (unset refuses `fileNames`) |
 | `properties.<jakarta.mail.property>` | | Any further Jakarta Mail property |
@@ -232,6 +238,10 @@ never logged (`MailSettings.toString()` masks them). Defaults added when absent:
 | `inbound.routes[n].process-definition-key`, `.message-name` | | The action, at least one |
 
 Invalid configuration (no host, bad pattern, duplicate route, `move` without folder) stops the application at startup.
+
+## Upgrading from 0.1.x
+
+The public method `MailVariables.from(Mail, String)` was removed; it is replaced by `MailVariables.from(Mail, String prefix, int limit, Supplier<ProcessEngineConfigurationImpl> configuration)`, which converts texts over the string-variable-limit (the poller calls it with `mailService.stringVariableLimit()`). Code that only uses the poller, the connectors and the starter needs no change.
 
 ## Compatibility
 
@@ -272,6 +282,7 @@ the Connect plugin for BPMN use; Testcontainers (PostgreSQL, GreenMail, Mailpit)
 
 Design notes and best-guess decisions:
 
+- **Long inbound texts:** the text variables of a received mail pass through `internal/LongText.java` (copied from the AI LLM connector of this repository, which ported it from CIB seven, Apache-2.0, see `NOTICE`; `origin.yml` names only the Camunda mail upstream because it holds one upstream per extension).
 - Connect keeps one connector instance per JVM, so connectors hold no engine state. They find their `MailService` in the
   `MailConnectorPlugin` of the engine that executes them (also inside Spring Boot's composite plugin) and otherwise
   load the default properties file once. Several engines with different accounts therefore work.

@@ -202,9 +202,23 @@ public final class RedisConnection implements AutoCloseable {
      */
     @Override
     public void close() {
-        if (ownsDispatcher) {
-            dispatcher.close();
+        try {
+            if (ownsDispatcher) {
+                dispatcher.close();
+            }
+        } catch (RuntimeException | Error primary) {
+            // the resources are released whatever the drain threw; a failure of that does not hide the first one
+            try {
+                closeConnectionAndClient();
+            } catch (RuntimeException | Error secondary) {
+                primary.addSuppressed(secondary);
+            }
+            throw primary;
         }
+        closeConnectionAndClient();
+    }
+
+    private void closeConnectionAndClient() {
         StatefulRedisConnection<String, String> toClose;
         RedisClient clientToClose;
         synchronized (this) {

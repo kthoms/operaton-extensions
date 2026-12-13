@@ -37,9 +37,9 @@ import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.operaton.bpm.engine.impl.cfg.TransactionState;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 import org.slf4j.Logger;
@@ -52,7 +52,11 @@ import org.slf4j.LoggerFactory;
  *
  * <p><b>Delivery semantics.</b> {@link #sendAfterCommit(OutboundMessage)} registers the publish as a transaction
  * listener on {@code COMMITTED}: nothing is published when the transaction rolls back, and a message is only
- * published for a state that is durable in the engine database. The publish is synchronous. A <em>JetStream</em>
+ * published for a state that is durable in the engine database. The listener only queues the publish on the
+ * {@link AfterCommitDispatcher}'s bounded sender threads and returns: the engine fires {@code COMMITTED} before it
+ * closes the command's database connection, so a blocking publish in the listener would hold the job thread and a
+ * pooled connection for as long as the server needs (or its outage lasts). On a sender thread the publish is
+ * synchronous. A <em>JetStream</em>
  * publish returns when a stream has stored the message and acknowledged it, and fails when no stream accepts the
  * subject, the expectations ({@code stream}) are not met or the acknowledgement does not arrive within the timeout.
  * A <em>core</em> publish returns when the server has taken the message (the connection is flushed); core NATS
@@ -64,18 +68,24 @@ import org.slf4j.LoggerFactory;
  */
 public final class NatsPublisher {
 
+    /** Default largest reply body accepted by a request: 10 MiB. */
+    public static final long DEFAULT_MAX_REPLY_BYTES = 10L * 1024 * 1024;
+
     private static final Logger LOG = LoggerFactory.getLogger(NatsPublisher.class);
 
     private final NatsServer server;
     private final DeliveryFailureHandler failureHandler;
+    private final AfterCommitDispatcher dispatcher;
 
     /**
      * @param server the server to publish to
-     * @param failureHandler called when an after-commit publish fails
+     * @param failureHandler called when an after-commit publish fails or cannot be queued
+     * @param dispatcher the sender threads of after-commit publishes; not owned, the caller closes it
      */
-    public NatsPublisher(NatsServer server, DeliveryFailureHandler failureHandler) {
+    public NatsPublisher(NatsServer server, DeliveryFailureHandler failureHandler, AfterCommitDispatcher dispatcher) {
         this.server = Objects.requireNonNull(server, "server");
         this.failureHandler = Objects.requireNonNull(failureHandler, "failureHandler");
+        this.dispatcher = Objects.requireNonNull(dispatcher, "dispatcher");
     }
 
     /**
@@ -96,16 +106,100 @@ public final class NatsPublisher {
         if (commandContext == null) {
             throw noCommand(message, null);
         }
-        commandContext.getTransactionContext().addTransactionListener(TransactionState.COMMITTED, ctx -> {
-            NatsDeliveryException failure;
+        if (dispatcher.isClosed()) {
+            throw new IllegalStateException("Cannot publish to subject '%s' after commit: the NATS plugin is closed"
+                    .formatted(message.subject()));
+        }
+        // The engine fires COMMITTED before it closes the command's database connection: a blocking publish in here
+        // would hold that connection (and the job thread) for as long as the server takes. Only hand the publish over,
+        // and for all messages of the command from one listener.
+        AfterCommitBuffer.add(commandContext, this, message);
+    }
+
+    /** Hands one message to the sender threads; called by the command's single COMMITTED listener. */
+    void queue(OutboundMessage message) {
+        try {
+            dispatcher.submit(new AfterCommitSend(message));
+        } catch (RejectedExecutionException e) {
+            failureHandler.onRejected(
+                    message,
+                    new NatsDeliveryException(
+                            "Publishing to subject '%s' on NATS server %s was not queued: the after-commit queue is full or closed"
+                                    .formatted(
+                                            message.subject(), server.config().describe()),
+                            e));
+        }
+    }
+
+    /** Reports a message that will never be queued because another commit listener failed first. */
+    void reportUndelivered(OutboundMessage message, String why, Throwable cause) {
+        try {
+            failureHandler.onFailure(
+                    message,
+                    new NatsDeliveryException(
+                            "Publishing to subject '%s' on NATS server %s was not queued: %s"
+                                    .formatted(
+                                            message.subject(), server.config().describe(), why),
+                            cause));
+        } catch (RuntimeException handlerFailure) {
+            LOG.error(
+                    "The NATS failure handler failed for the undelivered message to subject '{}'",
+                    message.subject(),
+                    handlerFailure);
+        }
+    }
+
+    /** One queued after-commit publish; reports itself to the failure handler when it cannot be sent. */
+    private final class AfterCommitSend implements AfterCommitDispatcher.Task {
+        private final OutboundMessage message;
+
+        AfterCommitSend(OutboundMessage message) {
+            this.message = message;
+        }
+
+        @Override
+        public void run() {
             try {
                 sendNow(message);
-                return;
             } catch (NatsDeliveryException e) {
-                failure = e;
+                report(e);
+            } catch (RuntimeException e) {
+                report(new NatsDeliveryException(
+                        "Publishing to subject '%s' on NATS server %s failed unexpectedly: %s"
+                                .formatted(
+                                        message.subject(),
+                                        server.config().describe(),
+                                        e.getClass().getSimpleName()),
+                        e));
             }
-            failureHandler.onFailure(message, failure);
-        });
+        }
+
+        @Override
+        public String description() {
+            return "message for subject '%s' on NATS server %s"
+                    .formatted(message.subject(), server.config().describe());
+        }
+
+        @Override
+        public void onAbandoned(RuntimeException reason) {
+            report(new NatsDeliveryException(reason.getMessage(), reason));
+        }
+
+        private void report(NatsDeliveryException failure) {
+            try {
+                failureHandler.onFailure(message, failure);
+            } catch (RuntimeException | Error handlerFailure) {
+                // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
+                handlerFailure.addSuppressed(failure);
+                LOG.error("The NATS failure handler failed for the {}", description(), handlerFailure);
+                // a VirtualMachineError goes to the sender thread's uncaught-exception handler (the thread ends and the
+                // pool
+                // replaces it); it is already logged above
+                if (handlerFailure instanceof VirtualMachineError fatal) {
+                    throw fatal;
+                }
+            }
+        }
     }
 
     private static IllegalStateException noCommand(OutboundMessage message, Throwable cause) {
@@ -214,6 +308,19 @@ public final class NatsPublisher {
      * @throws NatsDeliveryException when sending failed or the reply is not valid text
      */
     public ReplyMessage request(OutboundMessage message, Duration timeout, boolean textReply) {
+        return request(message, timeout, textReply, DEFAULT_MAX_REPLY_BYTES);
+    }
+
+    /**
+     * As {@link #request(OutboundMessage, Duration, boolean)}, with a bound on the reply.
+     *
+     * @param maxReplyBytes the largest reply body accepted, in bytes, positive; a larger reply fails with a
+     *     {@link NatsDeliveryException} (the request was sent)
+     */
+    public ReplyMessage request(OutboundMessage message, Duration timeout, boolean textReply, long maxReplyBytes) {
+        if (maxReplyBytes <= 0) {
+            throw new IllegalArgumentException("NATS request: the maximum reply size must be positive");
+        }
         Objects.requireNonNull(message, "message");
         Objects.requireNonNull(timeout, "timeout");
         if (message.jetStream()) {
@@ -229,7 +336,7 @@ public final class NatsPublisher {
             CompletableFuture<Message> future =
                     connection.requestWithTimeout(message.subject(), message.natsHeaders(), message.body(), timeout);
             Message reply = future.get(timeout.toMillis() + 5_000, TimeUnit.MILLISECONDS);
-            return toReply(message, reply, textReply);
+            return toReply(message, reply, textReply, maxReplyBytes);
         } catch (NatsConnectionException e) {
             throw new NatsDeliveryException(e.getMessage(), e);
         } catch (InterruptedException e) {
@@ -255,13 +362,18 @@ public final class NatsPublisher {
         }
     }
 
-    private ReplyMessage toReply(OutboundMessage request, Message reply, boolean textReply) {
+    private ReplyMessage toReply(OutboundMessage request, Message reply, boolean textReply, long maxReplyBytes) {
         if (reply.isStatusMessage()) {
             throw new NatsDeliveryException("The reply to subject '%s' on NATS server %s is a status message: %s"
                     .formatted(request.subject(), server.config().describe(), reply.getStatus()));
         }
         Object body;
         byte[] data = reply.getData() == null ? new byte[0] : reply.getData();
+        if (data.length > maxReplyBytes) {
+            throw new NatsDeliveryException(
+                    "The reply to subject '%s' on NATS server %s has a body of %d bytes, more than the limit of %d bytes (maxReplyBytes)"
+                            .formatted(request.subject(), server.config().describe(), data.length, maxReplyBytes));
+        }
         if (textReply) {
             try {
                 body = Values.decodeUtf8(data);

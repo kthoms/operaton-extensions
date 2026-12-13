@@ -23,6 +23,8 @@ public class MailConnectorPlugin extends AbstractProcessEnginePlugin {
     private MailService mailService;
     private MailSettings settings;
     private String configLocation;
+    private int stringVariableLimit = MailService.DEFAULT_STRING_VARIABLE_LIMIT;
+    private boolean stringVariableLimitSet;
 
     public MailConnectorPlugin() {}
 
@@ -40,6 +42,22 @@ public class MailConnectorPlugin extends AbstractProcessEnginePlugin {
         this.configLocation = configLocation;
     }
 
+    /**
+     * The longest text the inbound poller stores as a string variable, 1 to 4000; longer text is stored as a JSON
+     * object value (needs Spin JSON). Default 2000, the width of the engine's text column
+     * ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000. A value outside 1 to 4000 stops
+     * the engine at startup. Applies to the service the plugin builds itself; a service passed to the constructor
+     * carries its own limit.
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+        this.stringVariableLimitSet = true;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
     /** The service the connectors use, available after configuration. */
     public MailService getMailService() {
         return mailService;
@@ -52,7 +70,11 @@ public class MailConnectorPlugin extends AbstractProcessEnginePlugin {
             if (resolved == null) {
                 resolved = configLocation != null ? MailSettings.load(configLocation) : MailSettings.loadDefault();
             }
-            mailService = new MailService(resolved);
+            mailService = new MailService(resolved, stringVariableLimit);
+        } else if (stringVariableLimitSet && stringVariableLimit != mailService.stringVariableLimit()) {
+            throw new MailConnectorException("The plugin's string-variable-limit " + stringVariableLimit
+                    + " differs from the limit " + mailService.stringVariableLimit()
+                    + " of the service it was given: set the limit on the service");
         }
     }
 }

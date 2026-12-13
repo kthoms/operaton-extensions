@@ -59,6 +59,26 @@ class JdbcConnectorAutoConfigurationTest {
     }
 
     @Test
+    void mapsTheStringVariableLimitWithDefault2000() {
+        String url = P + "datasources.default.url=jdbc:h2:mem:auto3;DB_CLOSE_DELAY=-1";
+        runner.withPropertyValues(url)
+                .run(context -> assertThat(
+                                context.getBean(JdbcDataSourceRegistry.class).stringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(url, P + "string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(JdbcDataSourceRegistry.class).stringVariableLimit())
+                        .isEqualTo(4000));
+        for (String value : new String[] {"0", "4001"}) {
+            runner.withPropertyValues(url, P + "string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
+
+    @Test
     void resolvesABeanNamedByTheProperty() {
         runner.withConfiguration(AutoConfigurations.of(DataSourceAutoConfiguration.class))
                 .withPropertyValues(

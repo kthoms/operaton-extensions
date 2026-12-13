@@ -158,8 +158,23 @@ final class AfterCommitBuffer {
                 why,
                 undelivered.stream().map(e -> e.message().destination()).toList(),
                 cause);
+        VirtualMachineError fatal = null;
         for (Entry entry : undelivered) {
-            entry.publisher().reportUndelivered(entry.message(), why, cause);
+            try {
+                entry.publisher().reportUndelivered(entry.message(), why, cause);
+            } catch (RuntimeException | Error e) {
+                // the engine is already handling a failure: do not mask it, do not skip the later messages
+                LOG.error(
+                        "The JMS failure handler failed for the undelivered message to '{}'",
+                        entry.message().destination(),
+                        e);
+                if (e instanceof VirtualMachineError vme && fatal == null) {
+                    fatal = vme;
+                }
+            }
+        }
+        if (fatal != null) {
+            throw fatal;
         }
     }
 }

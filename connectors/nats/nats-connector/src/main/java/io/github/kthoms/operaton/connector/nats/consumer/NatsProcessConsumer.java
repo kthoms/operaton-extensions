@@ -16,6 +16,7 @@
 package io.github.kthoms.operaton.connector.nats.consumer;
 
 import io.github.kthoms.operaton.connector.nats.internal.HeaderValues;
+import io.github.kthoms.operaton.connector.nats.internal.LongText;
 import io.github.kthoms.operaton.connector.nats.internal.Values;
 import io.github.kthoms.operaton.connector.nats.server.NatsConnectionException;
 import io.github.kthoms.operaton.connector.nats.server.NatsServer;
@@ -51,6 +52,7 @@ import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -135,10 +137,15 @@ public final class NatsProcessConsumer implements AutoCloseable {
     private boolean closed;
 
     private NatsProcessConsumer(
-            NatsSubscription subscription, NatsServer server, RuntimeService runtimeService, Duration shutdownTimeout) {
+            NatsSubscription subscription,
+            NatsServer server,
+            RuntimeService runtimeService,
+            Duration shutdownTimeout,
+            int stringVariableLimit,
+            ProcessEngineConfigurationImpl configuration) {
         this.subscription = subscription;
         this.server = server;
-        this.handler = new MessageHandler(subscription, runtimeService);
+        this.handler = new MessageHandler(subscription, runtimeService, stringVariableLimit, configuration);
         this.shutdownTimeout = shutdownTimeout;
         ScheduledThreadPoolExecutor executor = new ScheduledThreadPoolExecutor(1, runnable -> {
             Thread thread = new Thread(runnable, "nats-" + subscription.name() + "-keepalive");
@@ -159,6 +166,28 @@ public final class NatsProcessConsumer implements AutoCloseable {
      */
     public static NatsProcessConsumer create(
             NatsSubscription subscription, NatsServer server, RuntimeService runtimeService, Duration shutdownTimeout) {
+        return create(
+                subscription, server, runtimeService, shutdownTimeout, LongText.DEFAULT_STRING_VARIABLE_LIMIT, null);
+    }
+
+    /**
+     * Creates the consumer; nothing is started yet. A text mapped to a variable that is longer than
+     * {@code stringVariableLimit} is handed to the engine as a JSON object value (the message is never refused
+     * for its length).
+     *
+     * @param stringVariableLimit the longest text stored as a string variable, 1 to 4000 (default 2000: the width
+     *     of the engine's text column on Oracle; 4000 on the other databases)
+     * @param configuration the engine's configuration, used to check that the engine has a JSON serializer (Spin
+     *     JSON); with {@code null} a text over the limit is poison with an explanation
+     * @throws IllegalArgumentException for a limit outside 1 to 4000
+     */
+    public static NatsProcessConsumer create(
+            NatsSubscription subscription,
+            NatsServer server,
+            RuntimeService runtimeService,
+            Duration shutdownTimeout,
+            int stringVariableLimit,
+            ProcessEngineConfigurationImpl configuration) {
         Objects.requireNonNull(subscription, "subscription");
         Objects.requireNonNull(server, "server");
         Objects.requireNonNull(runtimeService, "runtimeService");
@@ -167,7 +196,8 @@ public final class NatsProcessConsumer implements AutoCloseable {
             throw new IllegalArgumentException(
                     "NATS subscription '%s': the shutdown timeout must be positive".formatted(subscription.name()));
         }
-        return new NatsProcessConsumer(subscription, server, runtimeService, shutdownTimeout);
+        return new NatsProcessConsumer(
+                subscription, server, runtimeService, shutdownTimeout, stringVariableLimit, configuration);
     }
 
     public NatsSubscription subscription() {

@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.awssqssns.delegate.SnsPublishDelegate
 import io.github.kthoms.operaton.connector.awssqssns.delegate.SqsSendDelegate;
 import io.github.kthoms.operaton.connector.awssqssns.inbound.InboundSubscription;
 import io.github.kthoms.operaton.connector.awssqssns.inbound.SqsProcessConsumer;
+import io.github.kthoms.operaton.connector.awssqssns.internal.LongText;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.DeliveryFailureMode;
@@ -53,6 +54,9 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
     /** Name of the SNS delegate bean for {@code operaton:delegateExpression}. */
     public static final String SNS_PUBLISH_BEAN = "snsPublish";
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = AwsConnectionRegistry.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private static final Logger LOG = LoggerFactory.getLogger(AwsSqsSnsConnectorPlugin.class);
 
     private Map<String, AwsConnectionConfig> connections = new LinkedHashMap<>();
@@ -65,6 +69,7 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
     private List<InboundSubscription> subscriptions = List.of();
     private long shutdownTimeoutMillis = SqsProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
     private boolean registerDelegateBeans = true;
 
     // Locking: the registry is read on every publish (job threads, inbound handler threads), so reading it takes no
@@ -166,6 +171,32 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
     }
 
     /**
+     * The longest text a delegate or an inbound message stores as a string variable, 1 to 4000; a longer text is stored
+     * as a JSON object value instead (it reads back as the same {@code String}; needs Spin JSON in the engine). Default
+     * 2000, the width of the engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold
+     * 4000. Applies to the registry the plugin builds itself; a registry passed to the constructor carries its own limit,
+     * and setting a limit on a plugin that has one is refused.
+     *
+     * @throws AwsSqsSnsException for a value outside 1 to 4000, or when the registry exists already (the plugin was given one, or
+     *     the engine started): it carries the limit
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        int checked = LongText.checkLimit(stringVariableLimit);
+        if (registry != null) {
+            throw new AwsSqsSnsException(
+                    "The string-variable-limit must be set before the plugin creates its registry (before the engine starts); the registry in use has the limit "
+                            + registry.stringVariableLimit());
+        }
+        this.stringVariableLimit = checked;
+    }
+
+    /** The limit in force: the one of the registry when it exists, else the configured one. */
+    public int getStringVariableLimit() {
+        AwsConnectionRegistry current = registry;
+        return current != null ? current.stringVariableLimit() : stringVariableLimit;
+    }
+
+    /**
      * Whether {@code preInit} exposes the delegates as the expression beans {@value #SQS_SEND_BEAN} and {@value
      * #SNS_PUBLISH_BEAN} through {@code ProcessEngineConfigurationImpl#getBeans()} (default). Set to {@code false}
      * where expressions resolve beans from a container (Spring): setting a beans map there would hide the container's
@@ -201,7 +232,8 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
                         defaultConnection,
                         handler,
                         new AfterCommitDispatcher(
-                                afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout));
+                                afterCommitThreads, afterCommitQueueCapacity, afterCommitShutdownTimeout),
+                        stringVariableLimit);
             }
             return registry;
         }
@@ -264,12 +296,26 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
             myGeneration = generation;
         }
         try {
+            if (!(processEngine.getProcessEngineConfiguration()
+                    instanceof ProcessEngineConfigurationImpl engineConfiguration)) {
+                throw new IllegalStateException(
+                        "The engine's configuration is a "
+                                + processEngine
+                                        .getProcessEngineConfiguration()
+                                        .getClass()
+                                        .getName()
+                                + ", not a ProcessEngineConfigurationImpl: the consumers cannot tell whether it stores JSON object values");
+            }
             AwsConnectionRegistry connectionRegistry = getRegistry();
+            int connectionLimit = connectionRegistry.stringVariableLimit();
+            warnWithoutJsonSerializer(engineConfiguration, connectionLimit);
             for (InboundSubscription subscription : subscriptions) {
                 SqsProcessConsumer consumer = SqsProcessConsumer.create(
                         subscription,
                         connectionRegistry.connection(subscription.connection()),
                         processEngine.getRuntimeService(),
+                        connectionLimit,
+                        engineConfiguration,
                         Duration.ofMillis(shutdownTimeoutMillis));
                 synchronized (lifecycleLock) {
                     if (closing || generation != myGeneration) {
@@ -292,6 +338,23 @@ public class AwsSqsSnsConnectorPlugin extends AbstractProcessEnginePlugin implem
             synchronized (lifecycleLock) {
                 starting = false;
             }
+        }
+    }
+
+    /**
+     * Logs once, when the consumers start, that texts over the {@code string-variable-limit} cannot be stored by an
+     * engine without a JSON serializer (Spin JSON), so the operator knows before the first long message arrives.
+     */
+    private void warnWithoutJsonSerializer(ProcessEngineConfigurationImpl configuration, int limit) {
+        if (!subscriptions.isEmpty() && !LongText.hasJsonSerializer(configuration)) {
+            LOG.warn(
+                    "The AWS SQS/SNS plugin has {} subscription(s) but the engine has no JSON serializer (Spin JSON):"
+                            + " a message whose mapped text is longer than the string-variable-limit ({}) cannot be stored"
+                            + " and is poison, sent to the dead-letter queue (on-poison dead-letter) or deleted (on-poison delete). Add operaton-engine-plugin-spin and"
+                            + " operaton-spin-dataformat-json-jackson, or, on a database other than Oracle, set"
+                            + " string-variable-limit to 4000",
+                    subscriptions.size(),
+                    limit);
         }
     }
 

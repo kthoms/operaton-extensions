@@ -157,6 +157,11 @@ public enum S3Action {
         this.id = id;
     }
 
+    /** Whether the operation changes something in S3 (put, copy and delete; presigning only signs a URL). */
+    public boolean changesS3() {
+        return this == PUT || this == COPY || this == DELETE;
+    }
+
     /** The connector id, for example {@code s3-put}. */
     public String id() {
         return id;

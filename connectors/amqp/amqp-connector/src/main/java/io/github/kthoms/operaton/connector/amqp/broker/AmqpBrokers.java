@@ -119,8 +119,15 @@ public final class AmqpBrokers implements AutoCloseable {
     public void close() {
         try {
             dispatcher.close();
-        } finally {
-            brokers.values().forEach(AmqpBroker::close);
+        } catch (RuntimeException | Error primary) {
+            // the resources are released whatever the drain threw; a failure of that does not hide the first one
+            try {
+                brokers.values().forEach(AmqpBroker::close);
+            } catch (RuntimeException | Error secondary) {
+                primary.addSuppressed(secondary);
+            }
+            throw primary;
         }
+        brokers.values().forEach(AmqpBroker::close);
     }
 }

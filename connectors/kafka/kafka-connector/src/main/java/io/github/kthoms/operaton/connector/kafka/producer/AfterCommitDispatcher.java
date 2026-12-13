@@ -116,21 +116,40 @@ public final class AfterCommitDispatcher implements AutoCloseable {
     @Override
     public void close() {
         executor.shutdown();
+        VirtualMachineError fatal = null;
         try {
             if (!executor.awaitTermination(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS)) {
-                abandon(executor.shutdownNow(), "did not finish within " + shutdownTimeout);
+                fatal = abandon(executor.shutdownNow(), "did not finish within " + shutdownTimeout);
+                // the interrupted running sends report their own failure (count and log) on their sender thread after
+                // the interrupt: return only once they did, or the caller reads counters that miss them
+                if (!executor.awaitTermination(shutdownTimeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                    LOG.error(
+                            "after-commit sender thread(s) did not stop within {} after the interrupt;"
+                                    + " their outcome is not reported yet",
+                            shutdownTimeout);
+                }
             }
         } catch (InterruptedException e) {
-            abandon(executor.shutdownNow(), "was interrupted while closing");
+            VirtualMachineError late = abandon(executor.shutdownNow(), "was interrupted while closing");
+            if (fatal == null) {
+                fatal = late;
+            }
             Thread.currentThread().interrupt();
+        }
+        if (fatal != null) {
+            // an Error of the failure handler is never swallowed, but only after every abandoned message was
+            // reported and the second wait is done, so the caller can still release its resources
+            throw fatal;
         }
     }
 
-    private static void abandon(List<Runnable> abandoned, String why) {
+    /** Reports every abandoned task; returns the first {@link VirtualMachineError} a failure handler threw, if any. */
+    private static VirtualMachineError abandon(List<Runnable> abandoned, String why) {
         LOG.error(
                 "Kafka after-commit sending {}: {} queued record(s) were NOT sent, running sends were interrupted",
                 why,
                 abandoned.size());
+        VirtualMachineError fatal = null;
         for (Runnable runnable : abandoned) {
             if (!(runnable instanceof Task task)) {
                 continue;
@@ -140,10 +159,15 @@ public final class AfterCommitDispatcher implements AutoCloseable {
             LOG.error("{} was NOT sent: the engine shut down before it could be delivered", task.description());
             try {
                 task.onAbandoned(reason);
-            } catch (RuntimeException e) {
+            } catch (RuntimeException | Error e) {
+                // recorded first: under a real OutOfMemoryError the logging below may throw itself
+                if (e instanceof VirtualMachineError vme && fatal == null) {
+                    fatal = vme;
+                }
                 e.addSuppressed(reason);
                 LOG.error("The Kafka failure handler failed for the abandoned {}", task.description(), e);
             }
         }
+        return fatal;
     }
 }

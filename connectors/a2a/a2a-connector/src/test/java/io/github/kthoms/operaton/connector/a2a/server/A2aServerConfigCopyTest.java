@@ -33,7 +33,7 @@ class A2aServerConfigCopyTest {
         A2aServerConfig copy = original.copy();
 
         assertThat(copy).isNotSameAs(original);
-        assertThat(fields).isEqualTo(13);
+        assertThat(fields).isEqualTo(14);
         assertThat(skillFields).isEqualTo(7);
         assertThat(clientFields).isEqualTo(1);
         assertSameFields(original, copy);
@@ -131,6 +131,10 @@ class A2aServerConfigCopyTest {
         }
         if (type == boolean.class) {
             return true;
+        }
+        if (type == int.class) {
+            // within the allowed range of string-variable-limit, the only int setting
+            return 1234;
         }
         if (type == List.class) {
             return new ArrayList<>(List.of("changed-" + field.getName()));

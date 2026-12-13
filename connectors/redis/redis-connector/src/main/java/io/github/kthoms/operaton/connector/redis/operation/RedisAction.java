@@ -206,6 +206,51 @@ public final class RedisAction {
         return result;
     }
 
+    /**
+     * The length of the longest text a change returns, {@code 0} for a read (a read is never refused for it): the
+     * connection name, the operation name, the delivery mode name, a stream entry id of an {@code IMMEDIATE} {@code XADD} ({@code <time>-<sequence>};
+     * the sequence number is 64 bits wide, https://redis.io/docs/latest/develop/data-types/streams/, and the time part
+     * is assumed to be as well: at most 20 digits each, 41 characters) and
+     * the owner token of {@code LOCK}, which echoes the caller's text. {@code LPOP} and {@code RPOP} return the popped
+     * element, which Redis has removed by then: it is bounded by what a list holds, not by the call, so they count as
+     * unbounded ({@link Integer#MAX_VALUE}). The text values the call does not echo (a {@code value} that is written,
+     * not returned) do not count.
+     *
+     * @throws IllegalArgumentException for a missing or unknown operation or an unknown connection
+     */
+    public static int longestChangeResult(
+            RedisConnections connections, Map<String, Object> parameters, DelegateExecution execution) {
+        Objects.requireNonNull(connections, "connections");
+        RedisOperation operation = operation(parameters.get(OPERATION));
+        if (!operation.changesRedis()) {
+            return 0;
+        }
+        int longest = Math.max(
+                connections
+                        .get(Values.toText(parameters.get(CONNECTION)))
+                        .name()
+                        .length(),
+                12);
+        switch (operation) {
+            case XADD -> {
+                // only an IMMEDIATE XADD returns the entry id: after the commit nothing is returned
+                if (deliveryMode(parameters.get(DELIVERY_MODE)) == DeliveryMode.IMMEDIATE) {
+                    longest = Math.max(longest, 41);
+                }
+            }
+            case LOCK -> {
+                String token = Values.toText(parameters.get(TOKEN));
+                longest = Math.max(
+                        longest, (token == null || token.isBlank() ? defaultToken(execution) : token).length());
+            }
+            case LPOP, RPOP -> longest = Integer.MAX_VALUE;
+            default -> {
+                // the other changes return numbers and booleans
+            }
+        }
+        return longest;
+    }
+
     private static void putValue(Map<String, Object> result, String value) {
         result.put("value", value);
         result.put("found", value != null);
@@ -544,7 +589,12 @@ public final class RedisAction {
         private void report(RuntimeException failure) {
             try {
                 failureHandler.onFailure(description, failure);
-            } catch (RuntimeException handlerFailure) {
+            } catch (RuntimeException | Error handlerFailure) {
+                if (handlerFailure instanceof VirtualMachineError vme) {
+                    // rethrown, not swallowed: on the abandon path the dispatcher logs it and close() rethrows it
+                    // after the last abandoned message; on a sender thread the uncaught-exception handler prints it
+                    throw vme;
+                }
                 // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
                 handlerFailure.addSuppressed(failure);
                 LOG.error("The Redis failure handler failed for {}", description, handlerFailure);

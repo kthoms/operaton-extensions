@@ -9,8 +9,9 @@ import java.util.List;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
+import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
 
-/** An embedded engine (H2) with the connect plugin and the given Pulsar plugin. */
+/** An embedded engine (H2) with the connect plugin, Spin JSON and the given Pulsar plugin. */
 public final class EngineSupport {
 
     private EngineSupport() {}
@@ -28,6 +29,7 @@ public final class EngineSupport {
                 .configurator(configuration -> {
                     List<ProcessEnginePlugin> plugins = new ArrayList<>();
                     plugins.add(new ConnectProcessEnginePlugin());
+                    plugins.add(new SpinProcessEnginePlugin());
                     plugins.add(plugin);
                     configuration.setProcessEnginePlugins(plugins);
                     configuration.setBeans(new java.util.HashMap<>());

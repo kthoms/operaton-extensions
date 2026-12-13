@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.redis.spring;
 
+import io.github.kthoms.operaton.connector.redis.RedisConnectorPlugin;
 import io.github.kthoms.operaton.connector.redis.connection.RedisConnectionConfig;
 import io.github.kthoms.operaton.connector.redis.consumer.InboundAction;
 import io.github.kthoms.operaton.connector.redis.consumer.PoisonHandling;
@@ -20,6 +21,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /** Properties {@code operaton.extensions.connector.redis.*}; mapped onto the plugin, no logic. */
 @ConfigurationProperties(prefix = "operaton.extensions.connector.redis")
 public class RedisConnectorProperties {
+
+    /**
+     * The longest text an inbound entry or a delegate stores as a string variable, 1 to 4000; longer text becomes a JSON object value
+     * (needs Spin JSON). 2000 is the width of the text column on Oracle, 4000 on the other databases.
+     */
+    private int stringVariableLimit = RedisConnectorPlugin.DEFAULT_STRING_VARIABLE_LIMIT;
 
     /** The named connections; the integration is only configured when at least one is set. */
     private Map<String, Connection> connections = new LinkedHashMap<>();
@@ -39,6 +46,14 @@ public class RedisConnectorProperties {
 
     public void setConnections(Map<String, Connection> connections) {
         this.connections = connections;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public String getDefaultConnection() {

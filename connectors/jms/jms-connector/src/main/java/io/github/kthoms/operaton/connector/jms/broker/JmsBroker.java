@@ -259,9 +259,23 @@ public final class JmsBroker implements AutoCloseable {
      */
     @Override
     public void close() {
-        if (ownedDispatcher != null) {
-            ownedDispatcher.close();
+        try {
+            if (ownedDispatcher != null) {
+                ownedDispatcher.close();
+            }
+        } catch (RuntimeException | Error primary) {
+            // the resources are released whatever the drain threw; a failure of that does not hide the first one
+            try {
+                closeRoot();
+            } catch (RuntimeException | Error secondary) {
+                primary.addSuppressed(secondary);
+            }
+            throw primary;
         }
+        closeRoot();
+    }
+
+    private void closeRoot() {
         JMSContext toClose;
         synchronized (this) {
             closed = true;

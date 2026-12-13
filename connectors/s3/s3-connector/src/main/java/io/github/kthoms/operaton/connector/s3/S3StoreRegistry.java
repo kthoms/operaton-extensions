@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.s3;
 
+import io.github.kthoms.operaton.connector.s3.internal.LongText;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,17 +23,36 @@ import software.amazon.awssdk.core.exception.SdkException;
  */
 public final class S3StoreRegistry implements AutoCloseable {
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private final Map<String, S3StoreConfig> configs;
     private final String defaultStore;
+    private final int stringVariableLimit;
     private final Map<String, S3Store> stores = new ConcurrentHashMap<>();
     private volatile boolean closed;
+
+    /**
+     * A registry with the default {@code string-variable-limit} of {@value #DEFAULT_STRING_VARIABLE_LIMIT}
+     * characters.
+     *
+     * @see #S3StoreRegistry(Map, String, int)
+     */
+    public S3StoreRegistry(Map<String, S3StoreConfig> configs, String defaultStore) {
+        this(configs, defaultStore, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
 
     /**
      * @param configs the stores by name; at least one
      * @param defaultStore the store used when a call names none; may be {@code null} when there is
      *     exactly one store
+     * @param stringVariableLimit the longest text a delegate stores as a string variable, 1 to 4000: 2000
+     *     is the width of the engine's text column on Oracle, 4000 on the other databases; longer text is
+     *     stored as a JSON object value
+     * @throws S3ConnectorException for an empty or invalid configuration or a limit outside 1 to 4000
      */
-    public S3StoreRegistry(Map<String, S3StoreConfig> configs, String defaultStore) {
+    public S3StoreRegistry(Map<String, S3StoreConfig> configs, String defaultStore, int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         if (configs == null || configs.isEmpty()) {
             throw new S3ConnectorException(
                     "No S3 store configured: define at least one store under operaton.extensions.connector.s3.stores");
@@ -56,6 +76,11 @@ public final class S3StoreRegistry implements AutoCloseable {
         }
         this.configs = snapshots;
         this.defaultStore = defaultStore == null || defaultStore.isBlank() ? null : defaultStore;
+    }
+
+    /** The longest text a delegate stores as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /**

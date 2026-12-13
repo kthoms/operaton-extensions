@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.webhook.server;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.kthoms.operaton.connector.webhook.WebhookHandler;
 import io.github.kthoms.operaton.connector.webhook.WebhookPreset;
@@ -12,10 +13,16 @@ import io.github.kthoms.operaton.connector.webhook.WebhookRoute;
 import io.github.kthoms.operaton.connector.webhook.auth.HmacVerifier;
 import io.github.kthoms.operaton.connector.webhook.auth.SignatureFixtures;
 import io.github.kthoms.operaton.connector.webhook.idempotency.InMemoryIdempotencyStore;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
@@ -35,6 +42,7 @@ class WebhookHttpServerTest {
     static ProcessEngineExtension engine = ProcessEngineExtension.builder().build();
 
     private WebhookHttpServer server;
+    private WebhookHandler handler;
     private final HttpClient client = HttpClient.newHttpClient();
 
     @BeforeEach
@@ -51,7 +59,7 @@ class WebhookHttpServerTest {
                         .secret("s")
                         .build())
                 .build();
-        WebhookHandler handler = new WebhookHandler(
+        handler = new WebhookHandler(
                 runtime,
                 engine.getProcessEngine().getRepositoryService(),
                 List.of(route),
@@ -103,6 +111,58 @@ class WebhookHttpServerTest {
         assertThat(engine.getProcessEngine().getRuntimeService().getVariable(pi.getId(), "q"))
                 .isEqualTo("prod x");
         assertThat(assertDo(() -> signed(body, "d1")).statusCode()).isEqualTo(409);
+    }
+
+    @Test
+    void serverDisconnectsAClientThatDoesNotSendItsBody() throws Exception {
+        try (WebhookHttpServer slowServer = WebhookHttpServer.builder(handler)
+                .port(0)
+                .threads(1)
+                .requestTimeout(Duration.ofMillis(300))
+                .build()) {
+            slowServer.start();
+            try (Socket slow = new Socket("127.0.0.1", slowServer.port())) {
+                slow.setSoTimeout(10_000);
+                OutputStream out = slow.getOutputStream();
+                out.write(("POST /operaton-webhooks/push HTTP/1.1\r\nHost: localhost\r\n"
+                                + "Content-Type: application/json\r\nContent-Length: 100\r\n\r\n{\"aft")
+                        .getBytes(StandardCharsets.US_ASCII));
+                out.flush();
+                InputStream in = slow.getInputStream();
+                long started = System.nanoTime();
+                int read;
+                try {
+                    read = in.read();
+                } catch (SocketTimeoutException e) {
+                    throw new AssertionError("the server kept the connection of a client that stalled its body", e);
+                } catch (IOException reset) {
+                    read = -1; // a reset is a closed connection as well
+                }
+                assertThat(read).as("connection closed without an answer").isEqualTo(-1);
+                assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(5));
+            }
+            // the only worker thread is free again for the next delivery
+            HttpResponse<String> next = client.send(
+                    HttpRequest.newBuilder(
+                                    URI.create("http://127.0.0.1:" + slowServer.port() + "/operaton-webhooks/unknown"))
+                            .timeout(Duration.ofSeconds(5))
+                            .POST(HttpRequest.BodyPublishers.ofString("x"))
+                            .build(),
+                    HttpResponse.BodyHandlers.ofString());
+            assertThat(next.statusCode()).isEqualTo(404);
+            assertThat(engine.getProcessEngine()
+                            .getRuntimeService()
+                            .createProcessInstanceQuery()
+                            .count())
+                    .as("a delivery whose body never arrived starts nothing")
+                    .isZero();
+        }
+    }
+
+    @Test
+    void requestTimeoutMustBePositive() {
+        assertThatThrownBy(() -> WebhookHttpServer.builder(handler).requestTimeout(Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

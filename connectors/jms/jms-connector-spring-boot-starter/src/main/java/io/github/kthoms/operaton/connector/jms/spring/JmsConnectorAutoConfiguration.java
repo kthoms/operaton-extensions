@@ -63,6 +63,7 @@ public class JmsConnectorAutoConfiguration {
         JmsConnectorPlugin plugin = new JmsConnectorPlugin();
         plugin.setBrokers(brokers(properties, beans.getBeansOfType(ConnectionFactory.class)));
         plugin.setDefaultBroker(properties.getDefaultBroker());
+        plugin.setStringVariableLimit(properties.getStringVariableLimit());
         plugin.setDeliveryFailureMode(properties.getPublisher().getFailureMode());
         plugin.setAfterCommitThreads(properties.getPublisher().getThreads());
         plugin.setAfterCommitQueueCapacity(properties.getPublisher().getQueueCapacity());

@@ -36,7 +36,8 @@ public class SftpConnectorAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
     public SftpServerRegistry sftpServerRegistry(SftpConnectorProperties properties) {
-        return new SftpServerRegistry(properties.getServers(), properties.getDefaultServer());
+        return new SftpServerRegistry(
+                properties.getServers(), properties.getDefaultServer(), properties.getStringVariableLimit());
     }
 
     @Bean

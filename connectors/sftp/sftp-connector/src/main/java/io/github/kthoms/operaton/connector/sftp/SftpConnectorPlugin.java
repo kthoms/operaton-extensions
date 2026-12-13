@@ -37,7 +37,9 @@ public class SftpConnectorPlugin extends AbstractProcessEnginePlugin implements 
 
     private Map<String, SftpServerConfig> servers = new LinkedHashMap<>();
     private String defaultServer;
-    private SftpServerRegistry registry;
+    private int stringVariableLimit = SftpServerRegistry.DEFAULT_STRING_VARIABLE_LIMIT;
+    private boolean stringVariableLimitSet;
+    private volatile SftpServerRegistry registry;
     private boolean ownsRegistry;
 
     public SftpConnectorPlugin() {}
@@ -57,26 +59,54 @@ public class SftpConnectorPlugin extends AbstractProcessEnginePlugin implements 
         this.defaultServer = defaultServer;
     }
 
+    /**
+     * The longest text the delegates and inbound pollers store as a string variable, 1 to 4000; longer text is
+     * stored as a JSON object value (needs Spin JSON). Default 2000, the width of the engine's text column
+     * ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000. A value outside 1 to 4000 stops
+     * the engine at startup. Applies to the registry the plugin builds itself; a registry passed to the
+     * constructor carries its own limit.
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+        this.stringVariableLimitSet = true;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
     @Override
     public synchronized void preInit(ProcessEngineConfigurationImpl configuration) {
         if (registry == null) {
-            registry = new SftpServerRegistry(servers, defaultServer);
+            registry = new SftpServerRegistry(servers, defaultServer, stringVariableLimit);
             ownsRegistry = true;
+        } else if (stringVariableLimitSet && stringVariableLimit != registry.stringVariableLimit()) {
+            throw new SftpConnectorException("The plugin's string-variable-limit " + stringVariableLimit
+                    + " differs from the limit " + registry.stringVariableLimit()
+                    + " of the registry it was given: set the limit on the registry");
         }
     }
 
     /** The registry, available after the engine configuration was initialised. */
-    public synchronized SftpServerRegistry getRegistry() {
-        if (registry == null) {
+    public SftpServerRegistry getRegistry() {
+        // lock-free: a connector call must never wait for close(), which stops the SSH clients
+        SftpServerRegistry current = registry;
+        if (current == null) {
             throw new IllegalStateException("The plugin was not initialised by a process engine yet");
         }
-        return registry;
+        return current;
     }
 
     @Override
-    public synchronized void close() {
-        if (registry != null && ownsRegistry) {
-            registry.close();
+    public void close() {
+        SftpServerRegistry toClose;
+        synchronized (this) {
+            toClose = ownsRegistry ? registry : null;
+            ownsRegistry = false;
+        }
+        // outside the monitor: stopping the SSH clients can take time, and getRegistry() does not wait for it
+        if (toClose != null) {
+            toClose.close();
         }
     }
 }

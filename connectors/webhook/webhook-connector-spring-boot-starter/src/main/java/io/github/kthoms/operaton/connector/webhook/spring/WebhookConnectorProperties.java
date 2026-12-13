@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.webhook.spring;
 
 import io.github.kthoms.operaton.connector.webhook.BodyFormat;
 import io.github.kthoms.operaton.connector.webhook.DuplicateResponse;
+import io.github.kthoms.operaton.connector.webhook.WebhookHandler;
 import io.github.kthoms.operaton.connector.webhook.WebhookPreset;
 import io.github.kthoms.operaton.connector.webhook.WebhookRoute;
 import io.github.kthoms.operaton.connector.webhook.auth.HmacAlgorithm;
@@ -29,6 +30,12 @@ public class WebhookConnectorProperties {
     /** URL prefix of the endpoints: starts with '/', no trailing '/'. */
     private String basePath = "/operaton-webhooks";
 
+    /**
+     * The longest text stored as a string variable, 1 to 4000; a longer value becomes a JSON object value (needs Spin
+     * JSON). 2000 is the width of the text column on Oracle, 4000 on the other databases.
+     */
+    private int stringVariableLimit = WebhookHandler.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private final Idempotency idempotency = new Idempotency();
 
     /** The routes by id; the id is the last URL segment. */
@@ -40,6 +47,14 @@ public class WebhookConnectorProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public String getBasePath() {

@@ -146,7 +146,11 @@ public final class SmsCallbackHttpServer implements AutoCloseable {
             }
             throw e;
         } finally {
-            deadline.cancel(false);
+            // a failed cancel means the watchdog already ran or is running right now: it closes the exchange, so
+            // the response is lost and the delivery must not be processed, even if it has not set the flag yet
+            if (!deadline.cancel(false)) {
+                timedOut.set(true);
+            }
         }
         if (timedOut.get()) {
             return null;

@@ -19,7 +19,8 @@ into `run:` blocks through `env:`.
   cancelled (each builds the changes since the commit before it).
 - **Jobs**:
   - `changes`: the catalog check, the script tests (`test_ext.py`) and `check-structure.sh` for
-    every extension; `changed-extensions.sh <base> HEAD` lists the changed extensions (all of them
+    every extension (on `release`: `--since <base>`, failing only for deviations the change
+    introduces, since the extension folders there predate later rules); `changed-extensions.sh <base> HEAD` lists the changed extensions (all of them
     when `parent/`, `compatibility/`, the root `pom.xml`, the Maven wrapper, `build.yml` or a
     build script changed; none for a change of documentation or metadata only: Markdown, `docs/`,
     `extension.yml` keys other than `id`, `kind`, `buildSystem`, `compatibility`, the release and

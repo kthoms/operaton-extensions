@@ -11,6 +11,7 @@ import io.github.kthoms.operaton.connector.amqp.connector.AmqpPublishDelegate;
 import io.github.kthoms.operaton.connector.amqp.consumer.AmqpProcessConsumer;
 import io.github.kthoms.operaton.connector.amqp.consumer.AmqpSubscription;
 import io.github.kthoms.operaton.connector.amqp.internal.ConnectorWiring;
+import io.github.kthoms.operaton.connector.amqp.internal.LongText;
 import io.github.kthoms.operaton.connector.amqp.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.amqp.publisher.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.amqp.publisher.DeliveryFailureMode;
@@ -53,6 +54,9 @@ public class AmqpConnectorPlugin extends AbstractProcessEnginePlugin implements 
     /** Name of the delegate bean for {@code operaton:delegateExpression}. */
     public static final String DELEGATE_BEAN = "amqpPublish";
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private static final Logger LOG = LoggerFactory.getLogger(AmqpConnectorPlugin.class);
 
     private Map<String, BrokerConfig> brokerConfigs = Map.of();
@@ -65,6 +69,7 @@ public class AmqpConnectorPlugin extends AbstractProcessEnginePlugin implements 
     private List<AmqpSubscription> subscriptions = List.of();
     private long shutdownTimeoutMillis = AmqpProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
     private boolean registerDelegateBean = true;
 
     // Locking: the brokers are read on every publish (job threads, inbound handler threads), so reading them takes no
@@ -152,6 +157,21 @@ public class AmqpConnectorPlugin extends AbstractProcessEnginePlugin implements 
      */
     public void setAutoStartConsumers(boolean autoStartConsumers) {
         this.autoStartConsumers = autoStartConsumers;
+    }
+
+    /**
+     * The longest mapped text an inbound message stores as a string variable, 1 to 4000; a longer text is stored as a JSON
+     * object value instead (it reads back as the same {@code String}; needs Spin JSON in the engine). Default 2000, the
+     * width of the engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000.
+     *
+     * @throws IllegalArgumentException for a value outside 1 to 4000
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /**
@@ -277,11 +297,24 @@ public class AmqpConnectorPlugin extends AbstractProcessEnginePlugin implements 
             myGeneration = generation;
         }
         try {
+            if (!(processEngine.getProcessEngineConfiguration()
+                    instanceof ProcessEngineConfigurationImpl engineConfiguration)) {
+                throw new IllegalStateException(
+                        "The engine's configuration is a "
+                                + processEngine
+                                        .getProcessEngineConfiguration()
+                                        .getClass()
+                                        .getName()
+                                + ", not a ProcessEngineConfigurationImpl: the consumers cannot tell whether it stores JSON object values");
+            }
+            warnWithoutJsonSerializer(engineConfiguration, stringVariableLimit);
             for (AmqpSubscription subscription : subscriptions) {
                 AmqpProcessConsumer consumer = AmqpProcessConsumer.create(
                         subscription,
                         getBrokers().get(subscription.broker()),
                         processEngine.getRuntimeService(),
+                        stringVariableLimit,
+                        engineConfiguration,
                         Duration.ofMillis(shutdownTimeoutMillis));
                 synchronized (lifecycleLock) {
                     if (closing || generation != myGeneration) {
@@ -304,6 +337,23 @@ public class AmqpConnectorPlugin extends AbstractProcessEnginePlugin implements 
             synchronized (lifecycleLock) {
                 starting = false;
             }
+        }
+    }
+
+    /**
+     * Logs once, when the consumers start, that texts over the {@code string-variable-limit} cannot be stored by an
+     * engine without a JSON serializer (Spin JSON), so the operator knows before the first long message arrives.
+     */
+    private void warnWithoutJsonSerializer(ProcessEngineConfigurationImpl configuration, int limit) {
+        if (!subscriptions.isEmpty() && !LongText.hasJsonSerializer(configuration)) {
+            LOG.warn(
+                    "The AMQP plugin has {} subscription(s) but the engine has no JSON serializer (Spin JSON):"
+                            + " a message whose mapped text is longer than the string-variable-limit ({}) cannot be stored"
+                            + " and is poison, dead-lettered (on-poison dead-letter) or rejected (on-poison reject). Add operaton-engine-plugin-spin and"
+                            + " operaton-spin-dataformat-json-jackson, or, on a database other than Oracle, set"
+                            + " string-variable-limit to 4000",
+                    subscriptions.size(),
+                    limit);
         }
     }
 

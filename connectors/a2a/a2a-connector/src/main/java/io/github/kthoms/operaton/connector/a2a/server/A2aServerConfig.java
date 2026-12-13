@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.a2a.server;
 
 import io.github.kthoms.operaton.connector.a2a.A2aConnection;
 import io.github.kthoms.operaton.connector.a2a.A2aException;
+import io.github.kthoms.operaton.connector.a2a.internal.LongText;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -156,6 +157,7 @@ public class A2aServerConfig {
     private boolean allowAnonymous;
     private Duration blockingTimeout = DEFAULT_BLOCKING_TIMEOUT;
     private Duration pollInterval = DEFAULT_POLL_INTERVAL;
+    private int stringVariableLimit = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
 
     public String getName() {
         return name;
@@ -282,6 +284,20 @@ public class A2aServerConfig {
         this.pollInterval = pollInterval;
     }
 
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    /**
+     * The longest text of a message that is stored as a string variable of the started process, 1 to 4000; a longer
+     * text is stored as a JSON object value that reads back as the same {@code String} (needs Spin JSON in the
+     * engine). Default 2000, the width of the engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; the other
+     * supported databases hold 4000. A value outside 1 to 4000 stops the server from starting.
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+    }
+
     /**
      * A deep copy of every setting. {@link A2aServer} validates and keeps a copy, so a later change of the bound bean
      * (a property refresh, a setter call) can never bypass {@link #validate()}. A {@code null} skill or client stays
@@ -304,6 +320,7 @@ public class A2aServerConfig {
         copy.allowAnonymous = allowAnonymous;
         copy.blockingTimeout = blockingTimeout;
         copy.pollInterval = pollInterval;
+        copy.stringVariableLimit = stringVariableLimit;
         return copy;
     }
 
@@ -317,6 +334,11 @@ public class A2aServerConfig {
     /** @throws A2aException if the configuration is incomplete or inconsistent */
     public void validate() {
         String where = "A2A server: ";
+        try {
+            LongText.checkLimit(stringVariableLimit);
+        } catch (A2aException e) {
+            throw new A2aException(where + "server." + e.getMessage(), e);
+        }
         if (isBlank(name)) {
             throw new A2aException(where + "name is required");
         }

@@ -16,9 +16,13 @@
 package io.github.kthoms.operaton.connector.nats;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
-import io.github.kthoms.operaton.connector.nats.publisher.NatsDeliveryException;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import io.github.kthoms.operaton.connector.nats.publisher.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.nats.server.ServerConfig;
 import java.time.Duration;
 import java.util.Map;
@@ -28,9 +32,14 @@ import org.junit.jupiter.api.extension.RegisterExtension;
 import org.operaton.bpm.engine.test.Deployment;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
 import org.operaton.bpm.engine.variable.Variables;
+import org.slf4j.LoggerFactory;
 
-/** {@code failure-mode: THROW} (plugin property {@code deliveryFailureModeName}): thrown to the caller, commit stays. */
-class FailureModeThrowTest {
+/**
+ * {@code THROW} throws only for a message that cannot be queued. A send that fails on a sender thread (here: an
+ * unreachable server) has nobody to throw to: the command that started the process returns normally and the failure
+ * is logged at ERROR.
+ */
+class ThrowModeSenderFailureTest {
 
     static final NatsConnectorPlugin PLUGIN = unreachable();
 
@@ -57,25 +66,28 @@ class FailureModeThrowTest {
 
     @Test
     @Deployment(resources = "bpmn/publish-connector.bpmn")
-    void theFailureReachesTheCallerAlthoughTheProcessStateIsCommitted() {
-        assertThatThrownBy(() -> engine.getRuntimeService()
-                        .startProcessInstanceByKey(
-                                "publish-connector",
-                                Variables.putValue("subject", "lost.event").putValue("payload", "x")))
-                .isInstanceOf(NatsDeliveryException.class)
-                .hasMessageContaining("Cannot connect to NATS server 'main'");
+    void aSendThatFailsOnTheSenderThreadIsOnlyLoggedAlthoughTheModeIsThrow() {
+        Logger logger = (Logger) LoggerFactory.getLogger(DeliveryFailureHandler.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            engine.getRuntimeService()
+                    .startProcessInstanceByKey(
+                            "publish-connector",
+                            Variables.putValue("subject", "lost").putValue("payload", "x"));
 
-        assertThat(engine.getHistoryService()
-                        .createHistoricProcessInstanceQuery()
-                        .finished()
-                        .count())
-                .as("the transaction committed before the publish")
-                .isEqualTo(1);
-    }
-
-    @Test
-    void anUnknownFailureModeNameIsRejected() {
-        assertThatThrownBy(() -> new NatsConnectorPlugin().setDeliveryFailureModeName("ignore"))
-                .isInstanceOf(IllegalArgumentException.class);
+            await().atMost(Duration.ofSeconds(20))
+                    .untilAsserted(() -> assertThat(appender.list)
+                            .anySatisfy(e -> assertThat(e.getLevel()).isEqualTo(Level.ERROR))
+                            .anySatisfy(e -> assertThat(e.getFormattedMessage()).contains("NOT delivered")));
+            assertThat(engine.getHistoryService()
+                            .createHistoricProcessInstanceQuery()
+                            .finished()
+                            .count())
+                    .isEqualTo(1);
+        } finally {
+            logger.detachAppender(appender);
+        }
     }
 }

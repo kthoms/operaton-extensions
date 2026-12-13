@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/camel/test">
+  <!-- every process ends in a user task: it makes the engine flush the variables to the database before the test reads them -->
+  <bpmn:message id="Msg_Limit" name="limit-message"/>
+  <bpmn:signal id="Sig_Limit" name="limit-signal"/>
+
+  <bpmn:process id="limit-start" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="s1"/>
+    <bpmn:userTask id="t1" name="Wait"/>
+    <bpmn:sequenceFlow id="a1" sourceRef="s1" targetRef="t1"/>
+  </bpmn:process>
+
+  <bpmn:process id="limit-message" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="s2"><bpmn:messageEventDefinition messageRef="Msg_Limit"/></bpmn:startEvent>
+    <bpmn:userTask id="t2" name="Wait"/>
+    <bpmn:sequenceFlow id="a2" sourceRef="s2" targetRef="t2"/>
+  </bpmn:process>
+
+  <bpmn:process id="limit-signal" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="s3"><bpmn:signalEventDefinition signalRef="Sig_Limit"/></bpmn:startEvent>
+    <bpmn:userTask id="t3" name="Wait"/>
+    <bpmn:sequenceFlow id="a3" sourceRef="s3" targetRef="t3"/>
+  </bpmn:process>
+
+  <bpmn:process id="limit-delegate" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="s4"/>
+    <bpmn:serviceTask id="send" name="send" operaton:delegateExpression="${camelSend}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="endpoint">direct:big-reply</operaton:inputParameter>
+          <operaton:inputParameter name="variables">n</operaton:inputParameter>
+          <operaton:inputParameter name="resultVariable">reply</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="sendMap" name="sendMap" operaton:delegateExpression="${camelSend}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="endpoint">direct:big-map-reply</operaton:inputParameter>
+          <operaton:inputParameter name="variables">n</operaton:inputParameter>
+          <operaton:inputParameter name="replyAsVariables">true</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="t4" name="Wait"/>
+    <bpmn:sequenceFlow id="a4" sourceRef="s4" targetRef="send"/>
+    <bpmn:sequenceFlow id="a5" sourceRef="send" targetRef="sendMap"/>
+    <bpmn:sequenceFlow id="a6" sourceRef="sendMap" targetRef="t4"/>
+  </bpmn:process>
+
+  <bpmn:process id="limit-external" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="s5"/>
+    <bpmn:serviceTask id="ext" name="ext" operaton:type="external" operaton:topic="limit"/>
+    <bpmn:userTask id="t5" name="Wait"/>
+    <bpmn:sequenceFlow id="a7" sourceRef="s5" targetRef="ext"/>
+    <bpmn:sequenceFlow id="a8" sourceRef="ext" targetRef="t5"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -39,6 +39,12 @@ updates:
       # (compatibility-new-minor.yml + the extensions' manifests), so only patches here.
       - dependency-name: "org.operaton.bpm:*"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The engine's own Jackson modules (for example the Scala module) pin the databind minor
+      # they accept ("requires Jackson Databind >= 2.21.0 and < 2.22.0"). A minor bump of the BOM
+      # breaks every extension test on the older Operaton minors (PR #197), so only patches here;
+      # a new Jackson minor follows the supported Operaton matrix deliberately.
+      - dependency-name: "com.fasterxml.jackson:jackson-bom"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     # One pull request per library across all extensions, examples and the parent (group-by
     # dependency-name): without it Dependabot opens one pull request per library per folder.
     groups:

@@ -63,6 +63,7 @@ Shared engine: put `amqp-connector` and its dependencies (`amqp-client`, `jackso
 - **Custom `DeliveryFailureHandler`.** `onFailure` now runs on a sender thread: an exception it throws is logged and no longer fails the command, so a handler that relied on throwing from `onFailure` must throw from the new `onRejected` (default: calls `onFailure`; runs on the committing thread) instead. Keep `onFailure` short; it must not block.
 - **A closed plugin refuses use.** After `close()`, the accessors of the plugin throw instead of creating new clients, and `close()` first sends the queued messages (bounded by the shutdown timeout) and reports the rest to `onFailure`. On a plain engine, call `close()` after closing the engine.
 - **Correlation never starts a process.** A `correlate-message` subscription reaches waiting instances only. In 0.1.x a message start event of the same message name could start a new instance when no instance waited; now the message fails (retry, then poison). To start processes use a `start-process` subscription.
+- **Spin JSON and the `string-variable-limit`.** Without Spin JSON in the engine a text longer than the limit (default 2000) cannot be stored, which 0.1.x did not check: it stored strings up to the width of the database column, 4000 characters on every database except Oracle, where more than 2000 failed the transaction. A message that maps such a text to a variable is poison (dead-lettered or rejected). On a database other than Oracle, set `string-variable-limit` to `4000` to keep the old behaviour without Spin; the plugin logs one WARN at start when subscriptions exist and the engine has no JSON serializer. The public `create(...)` of the consumers and the constructors of the handlers keep their signatures (they use the default limit and no engine configuration, so a longer text is poison); the overloads with the limit and the engine configuration are the ones the plugin uses.
 
 ## Usage
 
@@ -132,6 +133,10 @@ Failure handling:
 - **Shutdown** cancels the consumers, finishes the messages in progress and acknowledges them, requeues prefetched ones, closes the channels.
 - **Connection loss**: the client recovers the connection, the declarations and the consumers automatically (`recovery-interval`); unacknowledged messages are redelivered.
 
+### Long texts and the string variable limit
+
+The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 characters on Oracle (`NVARCHAR2(2000)`), 4000 on the other databases (`activiti.<db>.create.engine.sql` in `operaton-engine`). A longer string fails the engine call when the transaction ends, so a long message would fail the process start or the correlation, and the message would be retried without end. Every text that a subscription maps to a variable (the whole `body`, a scalar or an object of a JSON path, a header) and that is longer than `string-variable-limit` (default 2000, 1 to 4000, anything else stops the start; on a database other than Oracle you may raise it to 4000) is stored as an object value in the JSON data format, which reads back as the same `String` in expressions and delegates (`${payload}`, `execution.getVariable("payload")`). The message is never refused for its length. That needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`; the Spring Boot starter of Operaton registers the plugin when both are on the class path); without it the message is poison, so it is published to the dead-letter exchange and routing key (`on-poison: dead-letter`) or rejected for the broker to dead-letter or discard (`reject`), with the reason (`variable 'x' cannot be stored: Cannot store a text of N characters ...`); retrying cannot help, so it is never retried, and the plugin logs one WARN at start when subscriptions exist and the engine has no JSON serializer. On a database other than Oracle, set `string-variable-limit` to `4000` to keep storing texts up to 4000 characters without Spin. A text up to the limit stays a plain string variable. A converted text reads back as a `String` for the process either way. **Correlation keys:** `processInstanceVariableEquals` (the `correlation-keys` of a `correlate-message` subscription) never matches a variable that was stored as a JSON object value, that is a text converted because it was longer than the limit. Keep correlation keys short (an id), below the limit. The `amqp-publish` connector and delegate return only a boolean (`amqpConfirmed`), so they need no conversion.
+
 ## Configuration
 
 Spring Boot properties `operaton.extensions.connector.amqp.*`:
@@ -153,6 +158,7 @@ Spring Boot properties `operaton.extensions.connector.amqp.*`:
 | `brokers.<name>.recovery-interval` | `5s` | pause between recovery attempts |
 | `brokers.<name>.confirm-timeout` | `10s` | wait for a publisher confirm |
 | `default-broker` | the only broker | broker used when none is named |
+| `string-variable-limit` | `2000` | Longest text a message maps to a string variable; longer text becomes a JSON object value (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases, where you may raise it; anything else stops the start. Plugin setter `setStringVariableLimit`. See [Long texts](#long-texts-and-the-string-variable-limit). |
 | `publisher.failure-mode` | `LOG` | `LOG` or `THROW`: for an after-commit message that cannot be queued (queue full) `THROW` also throws to the caller of the committed command; a failed publish is logged in both |
 | `publisher.after-commit.threads` | `1` | sender threads of after-commit messages, 1 to 256; the default keeps commit order, above 1 the send order is not defined |
 | `publisher.after-commit.queue-capacity` | `1000` | messages that may wait for a free sender thread, 1 to 1,000,000 |
@@ -209,7 +215,8 @@ On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Test
 
 Design decisions and best guesses:
 
-- Fresh implementation modelled on the Kafka connector's design; no code was ported. The RabbitMQ Java client `com.rabbitmq:amqp-client` is a dependency (tri-licensed Apache-2.0 / MPL-2.0 / GPL-2.0; used under Apache-2.0).
+- Fresh implementation modelled on the Kafka connector's design; the only ported code is the long-text conversion (see below). The RabbitMQ Java client `com.rabbitmq:amqp-client` is a dependency (tri-licensed Apache-2.0 / MPL-2.0 / GPL-2.0; used under Apache-2.0).
+- **Long results:** `internal/LongText.java` (copied from the AI LLM connector of this repository, which ported it from CIB seven's `AgentResponseImpl`, Apache-2.0, see `NOTICE`) is the only ported code: the one place every text that becomes a String variable passes through.
 - Connections are named brokers; one connection per broker with automatic connection and topology recovery, opened on first use (publish) or at consumer start (an unreachable broker then fails the start loudly).
 - The publisher keeps a small pool of confirm-mode channels; each publish waits for its confirm (`waitForConfirms`), so throughput is bounded by one round trip per publish. `basic.return` is processed before the ack, which is how an unroutable message is detected.
 - `mandatory` defaults to `true` and `persistent` to `true`: fail loudly over silent loss.

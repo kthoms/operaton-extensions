@@ -65,6 +65,22 @@ list_extensions() {
   fi | { grep -E "^($kinds_re)/[^/]+/" || true; } | cut -d/ -f1-2 | sort -u
 }
 
+# The base build.yml passes to check-structure.sh --since: empty (every deviation fails) except on
+# `release`. A pull request into `release`: the first parent of the checked-out merge commit, the
+# tip of `release` it merges into (never pull_request.base.sha, which can be older than the tip: a
+# deviation fixed on `release` since then and re-introduced by the pull request would pass). A push
+# to `release`: the commit before the push.
+structure_since() { # <event> <pr-base-ref> <ref-name> <push-before>
+  case "$1" in
+    pull_request)
+      [ "$2" = "$RELEASE_BRANCH_NAME" ] || return 0
+      git rev-parse --verify --quiet "HEAD^2^{commit}" >/dev/null ||
+        die "HEAD is not the merge commit of a pull request into $RELEASE_BRANCH_NAME: no base to compare the structure with"
+      git rev-parse --verify "HEAD^1^{commit}" ;;
+    push) [ "$3" != "$RELEASE_BRANCH_NAME" ] || echo "$4" ;;
+  esac
+}
+
 # Reads a manifest key; lists come back comma-joined. Empty output and status 3 when missing.
 manifest_get() { ext_py manifest "$1" "$2"; }
 

@@ -37,7 +37,8 @@ public class GithubConnectorAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public GithubAccountRegistry githubAccountRegistry(GithubConnectorProperties properties) {
-        return new GithubAccountRegistry(properties.getAccounts(), properties.getDefaultAccount());
+        return new GithubAccountRegistry(
+                properties.getAccounts(), properties.getDefaultAccount(), properties.getStringVariableLimit());
     }
 
     @Bean

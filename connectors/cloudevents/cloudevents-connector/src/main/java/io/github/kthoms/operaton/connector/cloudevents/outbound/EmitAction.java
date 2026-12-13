@@ -25,10 +25,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.RejectedExecutionException;
 import java.util.regex.Pattern;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
-import org.operaton.bpm.engine.impl.cfg.TransactionState;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
 import org.slf4j.Logger;
@@ -441,21 +439,13 @@ public final class EmitAction {
         // The engine fires COMMITTED before it closes the command's database connection: a send with retries and
         // back-off in here would hold that connection (and the job thread) for as long as the receiver is down. Only
         // hand the send over to the bounded sender threads and return.
-        commandContext.getTransactionContext().addTransactionListener(TransactionState.COMMITTED, ctx -> {
-            try {
-                targets.dispatcher().submit(new AfterCommitSend(sender, event, mode, description, failureHandler));
-            } catch (RejectedExecutionException e) {
-                failureHandler.onRejected(
-                        description,
-                        new CloudEventDeliveryException(
-                                "%s was not queued for sending: the after-commit queue is full or closed"
-                                        .formatted(description),
-                                sender.target().name(),
-                                0,
-                                0,
-                                e));
-            }
-        });
+        AfterCommitBuffer.add(
+                commandContext,
+                targets.dispatcher(),
+                sender.target().name(),
+                description,
+                failureHandler,
+                new AfterCommitSend(sender, event, mode, description, failureHandler));
     }
 
     /** One queued after-commit send; carries what is needed to report it when it cannot be sent. */
@@ -485,7 +475,12 @@ public final class EmitAction {
         private void report(RuntimeException failure) {
             try {
                 failureHandler.onFailure(description, failure);
-            } catch (RuntimeException handlerFailure) {
+            } catch (RuntimeException | Error handlerFailure) {
+                if (handlerFailure instanceof VirtualMachineError vme) {
+                    // rethrown, not swallowed: on the abandon path the dispatcher logs it and close() rethrows it
+                    // after the last abandoned message; on a sender thread the uncaught-exception handler prints it
+                    throw vme;
+                }
                 // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
                 handlerFailure.addSuppressed(failure);
                 LOG.error("The CloudEvents failure handler failed for {}", description, handlerFailure);

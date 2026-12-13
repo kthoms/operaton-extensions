@@ -9,6 +9,7 @@ import com.rabbitmq.client.Channel;
 import com.rabbitmq.client.Delivery;
 import com.rabbitmq.client.ShutdownSignalException;
 import io.github.kthoms.operaton.connector.amqp.broker.AmqpBroker;
+import io.github.kthoms.operaton.connector.amqp.internal.LongText;
 import io.github.kthoms.operaton.connector.amqp.internal.Values;
 import io.github.kthoms.operaton.connector.amqp.publisher.AmqpDeliveryException;
 import io.github.kthoms.operaton.connector.amqp.publisher.OutboundMessage;
@@ -25,6 +26,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -71,11 +73,27 @@ public final class AmqpProcessConsumer implements AutoCloseable {
     private boolean closed;
 
     private AmqpProcessConsumer(
-            AmqpSubscription subscription, AmqpBroker broker, RuntimeService runtimeService, Duration shutdownTimeout) {
+            AmqpSubscription subscription,
+            AmqpBroker broker,
+            RuntimeService runtimeService,
+            int stringVariableLimit,
+            ProcessEngineConfigurationImpl engineConfiguration,
+            Duration shutdownTimeout) {
         this.subscription = subscription;
         this.broker = broker;
-        this.handler = new MessageHandler(subscription, runtimeService);
+        this.handler = new MessageHandler(subscription, runtimeService, stringVariableLimit, engineConfiguration);
         this.shutdownTimeout = shutdownTimeout;
+    }
+
+    /**
+     * Creates the consumer with the default {@code string-variable-limit} (2000) and no engine configuration: a mapped
+     * text over the limit is poison, because without the configuration the consumer cannot tell that the engine can
+     * store a JSON object value. Use the overload with the limit and the configuration for that.
+     */
+    public static AmqpProcessConsumer create(
+            AmqpSubscription subscription, AmqpBroker broker, RuntimeService runtimeService, Duration shutdownTimeout) {
+        return create(
+                subscription, broker, runtimeService, LongText.DEFAULT_STRING_VARIABLE_LIMIT, null, shutdownTimeout);
     }
 
     /**
@@ -84,15 +102,24 @@ public final class AmqpProcessConsumer implements AutoCloseable {
      * @param subscription the subscription
      * @param broker the broker the subscription consumes from; also used to publish dead letters
      * @param runtimeService the engine's runtime service
+     * @param stringVariableLimit the longest mapped text stored as a string variable, 1 to 4000; a longer one is stored
+     *     as a JSON object value (needs Spin JSON in the engine)
+     * @param engineConfiguration the configuration of that engine, which says whether it can store a JSON object value
      * @param shutdownTimeout how long {@link #close()} waits for the messages in progress
      */
     public static AmqpProcessConsumer create(
-            AmqpSubscription subscription, AmqpBroker broker, RuntimeService runtimeService, Duration shutdownTimeout) {
+            AmqpSubscription subscription,
+            AmqpBroker broker,
+            RuntimeService runtimeService,
+            int stringVariableLimit,
+            ProcessEngineConfigurationImpl engineConfiguration,
+            Duration shutdownTimeout) {
         Objects.requireNonNull(subscription, "subscription");
         Objects.requireNonNull(broker, "broker");
         Objects.requireNonNull(runtimeService, "runtimeService");
         Objects.requireNonNull(shutdownTimeout, "shutdownTimeout");
-        return new AmqpProcessConsumer(subscription, broker, runtimeService, shutdownTimeout);
+        return new AmqpProcessConsumer(
+                subscription, broker, runtimeService, stringVariableLimit, engineConfiguration, shutdownTimeout);
     }
 
     public AmqpSubscription subscription() {

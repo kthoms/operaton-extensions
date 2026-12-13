@@ -7,7 +7,7 @@ An order confirmation process for a trading company: a confirmed order becomes a
 - `GENERATE` with the connector (`generateInvoice`): a configured template (`invoice`), the data map built by the `invoiceData` bean from the order variables, `resultVariable` storing the PDF as a file variable with name and mime type;
 - `GENERATE` with the delegate `${pdf}` (`generateTerms`), the alternative to the connector with the same parameters;
 - `MERGE` of two process variables by name (`documentVariables`);
-- `EXTRACT_TEXT` of the bundle into a process variable (`archiveText`), the way a document would be handed to an index or a classifier;
+- `EXTRACT_TEXT` of the bundle into a process variable (`archiveText`), the way a document would be handed to an index or a classifier (the bundle's text is short: the plain `${text}` mapping becomes a string variable, which the engine stores in at most 2000 characters on Oracle and 4000 elsewhere, so a document with more text needs the delegate and the typed mapping described in the [connector's README](../README.md#extract-text));
 - templates, page size and margin in `application.yaml` (`operaton.extensions.connector.pdf`);
 - the failure path: an order without a customer fails when the engine resolves the data, the process instance is rolled back.
 

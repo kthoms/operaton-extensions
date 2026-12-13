@@ -17,6 +17,7 @@ package io.github.kthoms.operaton.connector.jdbc;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import io.github.kthoms.operaton.connector.jdbc.internal.LongText;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -48,21 +49,43 @@ public final class JdbcDataSourceRegistry implements AutoCloseable {
     /** Name used when a call does not select a data source. */
     public static final String DEFAULT_NAME = "default";
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private static final Logger LOG = LoggerFactory.getLogger(JdbcDataSourceRegistry.class);
 
     private record Entry(
             String name, DataSource dataSource, JdbcDataSourceProperties settings, HikariDataSource ownedPool) {}
 
     private final Map<String, Entry> entries;
+    private final int stringVariableLimit;
     private final AtomicBoolean closed = new AtomicBoolean();
+
+    /**
+     * A registry with the default {@code string-variable-limit} of {@value #DEFAULT_STRING_VARIABLE_LIMIT}
+     * characters.
+     *
+     * @see #JdbcDataSourceRegistry(Map, Map, int)
+     */
+    public JdbcDataSourceRegistry(Map<String, JdbcDataSourceProperties> properties, Map<String, DataSource> instances) {
+        this(properties, instances, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
 
     /**
      * @param properties settings by data source name
      * @param instances ready data sources by name; an instance named like a properties entry is used for that entry
      *     (the entry then only supplies the statement defaults)
-     * @throws JdbcConnectorException if a data source is misconfigured or cannot be resolved
+     * @param stringVariableLimit the longest text a delegate stores as a string variable, 1 to 4000: 2000 is the
+     *     width of the engine's text column on Oracle, 4000 on the other databases; longer text is stored as a JSON
+     *     object value
+     * @throws JdbcConnectorException if a data source is misconfigured or cannot be resolved, or the limit is
+     *     outside 1 to 4000
      */
-    public JdbcDataSourceRegistry(Map<String, JdbcDataSourceProperties> properties, Map<String, DataSource> instances) {
+    public JdbcDataSourceRegistry(
+            Map<String, JdbcDataSourceProperties> properties,
+            Map<String, DataSource> instances,
+            int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         Map<String, Entry> built = new LinkedHashMap<>();
         List<HikariDataSource> created = new ArrayList<>();
         try {
@@ -98,6 +121,11 @@ public final class JdbcDataSourceRegistry implements AutoCloseable {
         }
         this.entries = Collections.unmodifiableMap(built);
         LOG.info("JDBC connector data sources: {}", entries.keySet());
+    }
+
+    /** The longest text a delegate stores as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     private static JdbcDataSourceProperties defaults(String name) {

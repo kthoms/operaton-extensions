@@ -21,8 +21,10 @@ import io.github.kthoms.operaton.connector.jdbc.JdbcOperations;
 import io.github.kthoms.operaton.connector.jdbc.JdbcParameters;
 import io.github.kthoms.operaton.connector.jdbc.JdbcResults;
 import io.github.kthoms.operaton.connector.jdbc.ResultFormat;
+import io.github.kthoms.operaton.connector.jdbc.internal.LongText;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.Expression;
+import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * Java delegate alternative to the {@code jdbc-query} connector.
@@ -41,6 +43,12 @@ import org.operaton.bpm.engine.delegate.Expression;
  * {@code parameterTypes}, {@code timeout}, {@code maxRows}, {@code truncate}, {@code columnCase},
  * {@code resultFormat}, {@code resultAs}, {@code decimalsAsStrings}, {@code allowEmpty}, {@code emptyResultErrorCode},
  * {@code rowCountVariable}, {@code truncatedVariable}. Same semantics as the connector inputs.
+ *
+ * <p>A {@code SINGLE_VALUE} text (a TEXT or CLOB column) longer than the {@code string-variable-limit} of the plugin
+ * (default 2000: a string variable is stored in at most 2000 characters on Oracle and 4000 on the other databases)
+ * is stored as a JSON object value that reads back as the same {@code String}; that needs Spin JSON in the engine,
+ * and without it the delegate fails with an explanation instead of a database error at flush time. Rows and lists
+ * are object variables, not strings.
  */
 public class JdbcQueryDelegate extends AbstractJdbcDelegate {
 
@@ -73,7 +81,8 @@ public class JdbcQueryDelegate extends AbstractJdbcDelegate {
                 JdbcParameters.integer(JdbcParameters.MAX_ROWS, eval(maxRows, execution)),
                 JdbcParameters.bool(JdbcParameters.TRUNCATE, eval(truncate, execution), false),
                 cc == null ? ColumnCase.AS_IS : ColumnCase.parse(cc));
-        JdbcOperations.QueryResult result = operations().query(query);
+        JdbcOperations operations = operations();
+        JdbcOperations.QueryResult result = operations.query(query);
         Object value = JdbcResults.shape(
                 result,
                 format == null ? ResultFormat.LIST : ResultFormat.parse(format),
@@ -81,7 +90,9 @@ public class JdbcQueryDelegate extends AbstractJdbcDelegate {
                 text(eval(emptyResultErrorCode, execution)),
                 as != null && "json".equalsIgnoreCase(as.toString().trim()),
                 JdbcParameters.bool(JdbcParameters.DECIMALS_AS_STRINGS, eval(decimalsAsStrings, execution), true));
-        execution.setVariable(text(eval(resultVariable, execution)), value);
+        execution.setVariable(
+                text(eval(resultVariable, execution)),
+                LongText.value(value, operations.stringVariableLimit(), Context.getProcessEngineConfiguration()));
         if (rowCountVariable != null) {
             execution.setVariable(
                     text(eval(rowCountVariable, execution)), result.rows().size());
