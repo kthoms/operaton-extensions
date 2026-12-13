@@ -21,12 +21,21 @@ public class PagerDutyConfig {
     /** The default Events API base URL. */
     public static final String DEFAULT_BASE_URL = "https://events.pagerduty.com";
 
+    /** The default {@code string-variable-limit}: the NVARCHAR2(2000) string column of Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = 2000;
+
+    /** The largest allowed {@code string-variable-limit}: the VARCHAR(4000) string column of most databases. */
+    public static final int MAX_STRING_VARIABLE_LIMIT = 4000;
+
     private String routingKey;
     private String baseUrl = DEFAULT_BASE_URL;
     private Duration connectTimeout = Duration.ofSeconds(10);
     private Duration requestTimeout = Duration.ofSeconds(20);
     private int maxRetries = 2;
     private Duration retryDelay = Duration.ofMillis(500);
+    private Duration maxRetryWait = Duration.ofSeconds(60);
+    private Duration maxCallDuration = Duration.ofSeconds(240);
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
 
     public String getRoutingKey() {
         return routingKey;
@@ -80,6 +89,30 @@ public class PagerDutyConfig {
         this.retryDelay = retryDelay;
     }
 
+    public Duration getMaxRetryWait() {
+        return maxRetryWait;
+    }
+
+    public void setMaxRetryWait(Duration maxRetryWait) {
+        this.maxRetryWait = maxRetryWait;
+    }
+
+    public Duration getMaxCallDuration() {
+        return maxCallDuration;
+    }
+
+    public void setMaxCallDuration(Duration maxCallDuration) {
+        this.maxCallDuration = maxCallDuration;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+    }
+
     /** A field-wise copy; every field is an immutable value. */
     PagerDutyConfig copy() {
         PagerDutyConfig copy = new PagerDutyConfig();
@@ -89,6 +122,9 @@ public class PagerDutyConfig {
         copy.requestTimeout = requestTimeout;
         copy.maxRetries = maxRetries;
         copy.retryDelay = retryDelay;
+        copy.maxRetryWait = maxRetryWait;
+        copy.maxCallDuration = maxCallDuration;
+        copy.stringVariableLimit = stringVariableLimit;
         return copy;
     }
 
@@ -112,6 +148,17 @@ public class PagerDutyConfig {
         checkPositive("connect-timeout", connectTimeout);
         checkPositive("request-timeout", requestTimeout);
         checkPositive("retry-delay", retryDelay);
+        checkPositive("max-retry-wait", maxRetryWait);
+        checkPositive("max-call-duration", maxCallDuration);
+        if (maxCallDuration.compareTo(requestTimeout) < 0) {
+            throw new PagerDutyException("max-call-duration must be at least request-timeout (" + requestTimeout
+                    + "), was " + maxCallDuration + "; it bounds the whole operation and must stay below the job"
+                    + " lock time (Operaton default 300000 ms)");
+        }
+        if (stringVariableLimit < 1 || stringVariableLimit > MAX_STRING_VARIABLE_LIMIT) {
+            throw new PagerDutyException("string-variable-limit must be between 1 and " + MAX_STRING_VARIABLE_LIMIT
+                    + " (2000 on Oracle, 4000 on the other databases), was " + stringVariableLimit);
+        }
         if (maxRetries < 0 || maxRetries > 10) {
             throw new PagerDutyException("max-retries must be between 0 and 10, was " + maxRetries);
         }
@@ -153,6 +200,7 @@ public class PagerDutyConfig {
     public String toString() {
         return "PagerDutyConfig[baseUrl=" + baseUrl + ", connectTimeout=" + connectTimeout + ", requestTimeout="
                 + requestTimeout + ", maxRetries=" + maxRetries + ", retryDelay=" + retryDelay
-                + ", routingKey hidden]";
+                + ", maxRetryWait=" + maxRetryWait + ", maxCallDuration=" + maxCallDuration
+                + ", stringVariableLimit=" + stringVariableLimit + ", routingKey hidden]";
     }
 }

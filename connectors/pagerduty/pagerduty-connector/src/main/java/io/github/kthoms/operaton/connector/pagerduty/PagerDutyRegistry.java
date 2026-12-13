@@ -4,8 +4,10 @@
  */
 package io.github.kthoms.operaton.connector.pagerduty;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
@@ -28,18 +30,40 @@ public final class PagerDutyRegistry {
      * @throws PagerDutyException for a missing or invalid configuration
      */
     public PagerDutyRegistry(PagerDutyConfig config) {
+        this(config, Sleeper.real(), Clock.systemUTC());
+    }
+
+    PagerDutyRegistry(PagerDutyConfig config, Sleeper sleeper) {
+        this(config, sleeper, Clock.systemUTC());
+    }
+
+    PagerDutyRegistry(PagerDutyConfig config, Sleeper sleeper, Clock clock) {
+        this.client = init(config, sleeper, clock);
+    }
+
+    /** The one initialisation path of every constructor: the same null check, copy and validation. */
+    private static PagerDutyClient init(PagerDutyConfig config, Sleeper sleeper, Clock clock) {
         if (config == null) {
             throw new PagerDutyException("No PagerDuty configuration: set the routing key and the endpoint");
         }
         PagerDutyConfig snapshot = config.copy();
         snapshot.validate();
-        this.client = new PagerDutyClient(snapshot, Sleeper.real());
+        return new PagerDutyClient(snapshot, sleeper, clock);
     }
 
-    PagerDutyRegistry(PagerDutyConfig config, Sleeper sleeper) {
-        PagerDutyConfig snapshot = config.copy();
-        snapshot.validate();
-        this.client = new PagerDutyClient(snapshot, sleeper);
+    /**
+     * Fails for names that look like credentials or endpoints (case-insensitive): those are
+     * configuration, never call input. For the delegate, which reads the local variables.
+     *
+     * @throws PagerDutyException naming the offending parameter, never a value
+     */
+    public static void rejectForbiddenParameters(Set<String> names, String operation) {
+        Params.rejectForbidden(names, operation);
+    }
+
+    /** The {@code string-variable-limit} of the configuration. */
+    public int stringVariableLimit() {
+        return client.stringVariableLimit();
     }
 
     /**

@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_pagerduty-operations" targetNamespace="http://operaton.org/extensions/pagerduty/test">
+  <bpmn:process id="pagerduty-connector-acknowledge" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-ack"/>
+    <bpmn:serviceTask id="ack-task" name="Acknowledge incident">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">acknowledge</operaton:inputParameter>
+            <operaton:inputParameter name="dedupKey">${dedupKey}</operaton:inputParameter>
+            <operaton:outputParameter name="pdStatus">${status}</operaton:outputParameter>
+            <operaton:outputParameter name="pdMessage">${message}</operaton:outputParameter>
+            <operaton:outputParameter name="pdDedupKey">${dedupKey}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>pagerduty</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-ack"/>
+    <bpmn:sequenceFlow id="a1" sourceRef="start-ack" targetRef="ack-task"/>
+    <bpmn:sequenceFlow id="a2" sourceRef="ack-task" targetRef="end-ack"/>
+  </bpmn:process>
+  <bpmn:process id="pagerduty-connector-change" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-change"/>
+    <bpmn:serviceTask id="change-task" name="Record a change">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">change</operaton:inputParameter>
+            <operaton:inputParameter name="summary">${summary}</operaton:inputParameter>
+            <operaton:inputParameter name="source">deployment</operaton:inputParameter>
+            <operaton:inputParameter name="customDetails"><operaton:map><operaton:entry key="deploymentId">${deploymentId}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="pdStatus">${status}</operaton:outputParameter>
+            <operaton:outputParameter name="pdMessage">${message}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>pagerduty</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-change"/>
+    <bpmn:sequenceFlow id="c1" sourceRef="start-change" targetRef="change-task"/>
+    <bpmn:sequenceFlow id="c2" sourceRef="change-task" targetRef="end-change"/>
+  </bpmn:process>
+  <bpmn:process id="pagerduty-delegate-trigger" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-dtrigger"/>
+    <bpmn:serviceTask id="dtrigger-task" name="Trigger with the default dedup key" operaton:class="io.github.kthoms.operaton.connector.pagerduty.delegate.PagerDutyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">trigger</operaton:inputParameter>
+          <operaton:inputParameter name="summary">${summary}</operaton:inputParameter>
+          <operaton:inputParameter name="source">deployment</operaton:inputParameter>
+          <operaton:inputParameter name="severity">warning</operaton:inputParameter>
+          <operaton:inputParameter name="component">api</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-dtrigger"/>
+    <bpmn:sequenceFlow id="dt1" sourceRef="start-dtrigger" targetRef="dtrigger-task"/>
+    <bpmn:sequenceFlow id="dt2" sourceRef="dtrigger-task" targetRef="end-dtrigger"/>
+  </bpmn:process>
+  <bpmn:process id="pagerduty-delegate-change" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-dchange"/>
+    <bpmn:serviceTask id="dchange-task" name="Record a change" operaton:class="io.github.kthoms.operaton.connector.pagerduty.delegate.PagerDutyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">change</operaton:inputParameter>
+          <operaton:inputParameter name="summary">${summary}</operaton:inputParameter>
+          <operaton:inputParameter name="source">deployment</operaton:inputParameter>
+          <operaton:inputParameter name="customDetails"><operaton:map><operaton:entry key="deploymentId">${deploymentId}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">pd</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-dchange"/>
+    <bpmn:sequenceFlow id="dc1" sourceRef="start-dchange" targetRef="dchange-task"/>
+    <bpmn:sequenceFlow id="dc2" sourceRef="dchange-task" targetRef="end-dchange"/>
+  </bpmn:process>
+  <bpmn:process id="pagerduty-delegate-acknowledge" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-dack"/>
+    <bpmn:serviceTask id="dack-task" name="Acknowledge" operaton:class="io.github.kthoms.operaton.connector.pagerduty.delegate.PagerDutyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">acknowledge</operaton:inputParameter>
+          <operaton:inputParameter name="dedupKey">${dedupKey}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">pd</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-dack"/>
+    <bpmn:sequenceFlow id="da1" sourceRef="start-dack" targetRef="dack-task"/>
+    <bpmn:sequenceFlow id="da2" sourceRef="dack-task" targetRef="end-dack"/>
+  </bpmn:process>
+  <bpmn:process id="pagerduty-trigger-async" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-async"/>
+    <bpmn:serviceTask id="async-task" name="Trigger in a job" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">trigger</operaton:inputParameter>
+            <operaton:inputParameter name="summary">${summary}</operaton:inputParameter>
+            <operaton:inputParameter name="source">deployment</operaton:inputParameter>
+            <operaton:inputParameter name="severity">critical</operaton:inputParameter>
+            <operaton:outputParameter name="pdStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>pagerduty</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-async"/>
+    <bpmn:sequenceFlow id="as1" sourceRef="start-async" targetRef="async-task"/>
+    <bpmn:sequenceFlow id="as2" sourceRef="async-task" targetRef="end-async"/>
+  </bpmn:process>
+</bpmn:definitions>

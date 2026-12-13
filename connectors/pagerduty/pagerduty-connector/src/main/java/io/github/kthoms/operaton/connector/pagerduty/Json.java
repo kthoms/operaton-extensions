@@ -17,23 +17,40 @@ import java.util.Map;
  */
 final class Json {
 
+    /** The deepest nesting of objects and arrays the reader accepts and the writer emits. */
+    static final int MAX_DEPTH = 64;
+
     private Json() {}
 
-    /** Writes a value as compact JSON. */
+    /**
+     * Writes a value as compact JSON.
+     *
+     * @throws PagerDutyException for a value that has no JSON form: an unsupported type, a
+     *     non-finite number, a non-text object key or a nesting deeper than {@value #MAX_DEPTH}
+     *     (which also stops a map or list that contains itself)
+     */
     static String write(Object value) {
         StringBuilder out = new StringBuilder();
-        writeValue(value, out);
+        writeValue(value, out, 0);
         return out.toString();
     }
 
-    private static void writeValue(Object value, StringBuilder out) {
+    private static void writeValue(Object value, StringBuilder out, int depth) {
         if (value == null) {
             out.append("null");
         } else if (value instanceof String text) {
             writeString(text, out);
+        } else if (value instanceof Double || value instanceof Float) {
+            double number = ((Number) value).doubleValue();
+            if (Double.isNaN(number) || Double.isInfinite(number)) {
+                throw new PagerDutyException(
+                        "Cannot write the number " + value + " as JSON: JSON has no NaN or Infinity");
+            }
+            out.append(value);
         } else if (value instanceof Number || value instanceof Boolean) {
             out.append(value);
         } else if (value instanceof Map<?, ?> map) {
+            requireDepth(depth + 1);
             out.append('{');
             boolean first = true;
             for (Map.Entry<?, ?> entry : map.entrySet()) {
@@ -46,10 +63,11 @@ final class Json {
                 }
                 writeString(key, out);
                 out.append(':');
-                writeValue(entry.getValue(), out);
+                writeValue(entry.getValue(), out, depth + 1);
             }
             out.append('}');
         } else if (value instanceof Iterable<?> list) {
+            requireDepth(depth + 1);
             out.append('[');
             boolean first = true;
             for (Object element : list) {
@@ -57,12 +75,18 @@ final class Json {
                     out.append(',');
                 }
                 first = false;
-                writeValue(element, out);
+                writeValue(element, out, depth + 1);
             }
             out.append(']');
         } else {
             throw new PagerDutyException(
                     "Cannot write a value of type " + value.getClass().getName() + " as JSON");
+        }
+    }
+
+    private static void requireDepth(int depth) {
+        if (depth > MAX_DEPTH) {
+            throw new PagerDutyException("Cannot write the JSON value: nesting deeper than " + MAX_DEPTH);
         }
     }
 
@@ -79,7 +103,12 @@ final class Json {
                 case '\b' -> out.append("\\b");
                 case '\f' -> out.append("\\f");
                 default -> {
-                    if (c < 0x20) {
+                    boolean pairedSurrogate = Character.isHighSurrogate(c)
+                                    && i + 1 < text.length()
+                                    && Character.isLowSurrogate(text.charAt(i + 1))
+                            || Character.isLowSurrogate(c) && i > 0 && Character.isHighSurrogate(text.charAt(i - 1));
+                    if (c < 0x20 || Character.isSurrogate(c) && !pairedSurrogate) {
+                        // a lone surrogate has no UTF-8 form: escaped, it is not turned into '?' on the wire
                         out.append(String.format("\\u%04x", (int) c));
                     } else {
                         out.append(c);
@@ -93,7 +122,7 @@ final class Json {
     /** Parses one JSON value; the whole text must be consumed. */
     static Object read(String text) {
         Parser parser = new Parser(text);
-        Object value = parser.value();
+        Object value = parser.value(1);
         parser.skipWhitespace();
         if (!parser.atEnd()) {
             throw new PagerDutyException("Trailing characters after the JSON value at offset " + parser.offset);
@@ -107,18 +136,10 @@ final class Json {
         if (!(value instanceof Map<?, ?> map)) {
             throw new PagerDutyException("The JSON text is not an object");
         }
-        return copyObject(map);
-    }
-
-    private static Map<String, Object> copyObject(Map<?, ?> map) {
-        Map<String, Object> copy = new LinkedHashMap<>();
-        map.forEach((key, value) -> {
-            if (!(key instanceof String text)) {
-                throw new PagerDutyException("A JSON object needs text keys");
-            }
-            copy.put(text, value);
-        });
-        return copy;
+        // the parser builds every object with text keys, so the cast cannot fail
+        @SuppressWarnings("unchecked")
+        Map<String, Object> object = (Map<String, Object>) map;
+        return new LinkedHashMap<>(object);
     }
 
     private static final class Parser {
@@ -139,15 +160,15 @@ final class Json {
             }
         }
 
-        Object value() {
+        Object value(int depth) {
             skipWhitespace();
             if (atEnd()) {
                 throw new PagerDutyException("Unexpected end of the JSON text");
             }
             char c = text.charAt(offset);
             return switch (c) {
-                case '{' -> object();
-                case '[' -> array();
+                case '{' -> object(depth);
+                case '[' -> array(depth);
                 case '"' -> string();
                 case 't' -> literal("true", Boolean.TRUE);
                 case 'f' -> literal("false", Boolean.FALSE);
@@ -156,7 +177,15 @@ final class Json {
             };
         }
 
-        private Map<String, Object> object() {
+        private void requireDepth(int depth) {
+            if (depth > MAX_DEPTH) {
+                throw new PagerDutyException(
+                        "The JSON text has nesting deeper than " + MAX_DEPTH + " at offset " + offset);
+            }
+        }
+
+        private Map<String, Object> object(int depth) {
+            requireDepth(depth);
             expect('{');
             Map<String, Object> map = new LinkedHashMap<>();
             skipWhitespace();
@@ -169,7 +198,7 @@ final class Json {
                 String key = string();
                 skipWhitespace();
                 expect(':');
-                map.put(key, value());
+                map.put(key, value(depth + 1));
                 skipWhitespace();
                 char c = next();
                 if (c == '}') {
@@ -181,7 +210,8 @@ final class Json {
             }
         }
 
-        private List<Object> array() {
+        private List<Object> array(int depth) {
+            requireDepth(depth);
             expect('[');
             List<Object> list = new ArrayList<>();
             skipWhitespace();
@@ -190,7 +220,7 @@ final class Json {
                 return list;
             }
             while (true) {
-                list.add(value());
+                list.add(value(depth + 1));
                 skipWhitespace();
                 char c = next();
                 if (c == ']') {
@@ -226,9 +256,17 @@ final class Json {
                     case 'f' -> out.append('\f');
                     case 'u' -> {
                         if (offset + 4 > text.length()) {
-                            throw new PagerDutyException("Truncated unicode escape");
+                            throw new PagerDutyException("Truncated unicode escape at offset " + offset);
                         }
-                        out.append((char) Integer.parseInt(text.substring(offset, offset + 4), 16));
+                        int code = 0;
+                        for (int i = 0; i < 4; i++) {
+                            int digit = Character.digit(text.charAt(offset + i), 16);
+                            if (digit < 0) {
+                                throw new PagerDutyException("Invalid unicode escape at offset " + offset);
+                            }
+                            code = code * 16 + digit;
+                        }
+                        out.append((char) code);
                         offset += 4;
                     }
                     default -> throw new PagerDutyException("Invalid escape '\\" + escaped + "'");

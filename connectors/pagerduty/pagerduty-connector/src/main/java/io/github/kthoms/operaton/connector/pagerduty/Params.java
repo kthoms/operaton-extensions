@@ -1,6 +1,8 @@
 /*
  * Copyright 2026 the Operaton Extensions contributors
  * SPDX-License-Identifier: Apache-2.0
+ *
+ * Copied from connectors/notion (Params.java) of this repository; the names, the credential names, the parameter set and the numeric reader were changed.
  */
 package io.github.kthoms.operaton.connector.pagerduty;
 
@@ -52,15 +54,28 @@ final class Params {
      * @throws PagerDutyException naming the offending parameter
      */
     void requireKnown(Set<String> known) {
+        rejectForbidden(values.keySet(), operation);
         for (String name : values.keySet()) {
-            if (FORBIDDEN.contains(name.toLowerCase(Locale.ROOT))) {
-                throw new PagerDutyException(operation + ": parameter '" + name
-                        + "' is not accepted: the routing key and the endpoint are configuration"
-                        + " (operaton.extensions.connector.pagerduty.*), never call input");
-            }
             if (!known.contains(name)) {
                 throw new PagerDutyException(
                         operation + ": unknown parameter '" + name + "'; known parameters: " + new TreeSet<>(known));
+            }
+        }
+    }
+
+    /**
+     * Fails for a name that looks like a credential or an endpoint (compared case-insensitively):
+     * those are configuration, never call input. Used by the connector and by the delegate for the
+     * local variables it would otherwise ignore.
+     *
+     * @throws PagerDutyException naming the offending parameter, never a value
+     */
+    static void rejectForbidden(Set<String> names, String operation) {
+        for (String name : names) {
+            if (FORBIDDEN.contains(name.toLowerCase(Locale.ROOT))) {
+                throw new PagerDutyException(operation + ": parameter '" + name
+                        + "' is not accepted: the routing key and the endpoint are configuration"
+                        + " (PagerDutyConfig or operaton.extensions.connector.pagerduty.*), never call input");
             }
         }
     }

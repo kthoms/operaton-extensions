@@ -36,8 +36,12 @@
   <dependencies>
     <dependency>
       <groupId>io.github.kthoms.operaton.connector.pagerduty</groupId>
-      <artifactId>pagerduty-connector</artifactId>
+      <artifactId>pagerduty-connector-spring-boot-starter</artifactId>
       <version>${project.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-connect</artifactId>
     </dependency>
     <dependency>
       <groupId>org.operaton.bpm.springboot</groupId>

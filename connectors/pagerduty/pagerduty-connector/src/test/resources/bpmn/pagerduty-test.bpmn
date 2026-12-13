@@ -38,4 +38,36 @@
     <bpmn:sequenceFlow id="d1" sourceRef="start-delegate" targetRef="resolve-task"/>
     <bpmn:sequenceFlow id="d2" sourceRef="resolve-task" targetRef="end-delegate"/>
   </bpmn:process>
+  <bpmn:process id="pagerduty-delegate-extra-local" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-extra"/>
+    <bpmn:serviceTask id="extra-task" name="Resolve with an unrelated local variable" operaton:class="io.github.kthoms.operaton.connector.pagerduty.delegate.PagerDutyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">resolve</operaton:inputParameter>
+          <operaton:inputParameter name="dedupKey">incident-9</operaton:inputParameter>
+          <operaton:inputParameter name="somethingElse">not a PagerDuty parameter</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end-extra"/>
+    <bpmn:sequenceFlow id="e1" sourceRef="start-extra" targetRef="extra-task"/>
+    <bpmn:sequenceFlow id="e2" sourceRef="extra-task" targetRef="end-extra"/>
+  </bpmn:process>
+  <bpmn:process id="pagerduty-delegate-long" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start-long"/>
+    <bpmn:serviceTask id="long-task" name="Resolve" operaton:class="io.github.kthoms.operaton.connector.pagerduty.delegate.PagerDutyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">resolve</operaton:inputParameter>
+          <operaton:inputParameter name="dedupKey">incident-7</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">pd</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait-long" name="Wait so the engine flushes the variables"/>
+    <bpmn:endEvent id="end-long"/>
+    <bpmn:sequenceFlow id="l1" sourceRef="start-long" targetRef="long-task"/>
+    <bpmn:sequenceFlow id="l2" sourceRef="long-task" targetRef="wait-long"/>
+    <bpmn:sequenceFlow id="l3" sourceRef="wait-long" targetRef="end-long"/>
+  </bpmn:process>
 </bpmn:definitions>

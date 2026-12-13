@@ -28,28 +28,50 @@ public class PagerDutyPlugin extends AbstractProcessEnginePlugin implements Auto
 
     private PagerDutyConfig config;
     private PagerDutyRegistry registry;
+    private final boolean registryGiven;
+    private boolean closed;
 
-    public PagerDutyPlugin() {}
+    public PagerDutyPlugin() {
+        this.registryGiven = false;
+    }
 
     /** Uses an existing registry (for example a Spring bean). */
     public PagerDutyPlugin(PagerDutyRegistry registry) {
+        if (registry == null) {
+            throw new PagerDutyException("No PagerDuty registry given");
+        }
         this.registry = registry;
+        this.registryGiven = true;
     }
 
-    /** The service configuration; validated when the engine initialises. */
-    public void setConfig(PagerDutyConfig config) {
+    /**
+     * The service configuration; validated when the engine initialises.
+     *
+     * @throws IllegalStateException when the plugin was created with a registry: its configuration
+     *     is that registry's
+     */
+    public synchronized void setConfig(PagerDutyConfig config) {
+        if (registryGiven) {
+            throw new IllegalStateException(
+                    "the plugin was created with a registry; its configuration is that registry's");
+        }
         this.config = config;
     }
 
+    /** Creates the registry from the configuration; idempotent: a second call keeps the registry. */
     @Override
     public synchronized void preInit(ProcessEngineConfigurationImpl configuration) {
         if (registry == null) {
             registry = new PagerDutyRegistry(config);
+            closed = false;
         }
     }
 
     /** The registry, available after the engine configuration was initialised. */
     public synchronized PagerDutyRegistry getRegistry() {
+        if (closed) {
+            throw new IllegalStateException("The plugin was closed");
+        }
         if (registry == null) {
             throw new IllegalStateException("The plugin was not initialised by a process engine yet");
         }
@@ -60,5 +82,6 @@ public class PagerDutyPlugin extends AbstractProcessEnginePlugin implements Auto
     @Override
     public synchronized void close() {
         registry = null;
+        closed = true;
     }
 }
