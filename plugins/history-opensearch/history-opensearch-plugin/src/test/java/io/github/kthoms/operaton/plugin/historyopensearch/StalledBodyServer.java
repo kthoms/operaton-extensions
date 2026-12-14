@@ -76,11 +76,7 @@ final class StalledBodyServer implements AutoCloseable {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        try {
-            exchange.close();
-        } catch (RuntimeException closing) {
-            // the client has long gone; closing a response that is shorter than announced may complain
-        }
+        exchange.close();
     }
 
     /** The URL of {@code path} on this server. */

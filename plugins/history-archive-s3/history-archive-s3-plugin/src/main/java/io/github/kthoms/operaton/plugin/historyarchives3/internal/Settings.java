@@ -39,6 +39,8 @@ import java.util.Set;
  * @param batchHistoryTimeToLive time to live of the history of finished archive batches in the engine's format
  *     ({@code P<n>D} or a number of days), or {@code null}
  * @param incidentMessageLimit the longest message of a cleanup-report incident, 1 to 4000
+ * @param maxArchiveSize the most bytes of one archive, written or read: of the document before compression and
+ *     after decompression, and of the stored object
  */
 public record Settings(
         String bucket,
@@ -64,7 +66,8 @@ public record Settings(
         Set<String> sweepProcessDefinitionKeys,
         Set<String> sweepTenantIds,
         String batchHistoryTimeToLive,
-        int incidentMessageLimit) {
+        int incidentMessageLimit,
+        long maxArchiveSize) {
 
     @Override
     public String toString() {

@@ -31,9 +31,11 @@ final class TokenEndpoint {
      * The answer of a token endpoint.
      *
      * @param status the HTTP status
-     * @param body the parsed JSON body, or {@code null} when the body was empty or not JSON
+     * @param body the parsed JSON body, or {@code null} when the body was empty, not JSON or over the cap
+     * @param oversized {@code true} when the answer was over {@link #MAX_BODY_BYTES} and not read; only a
+     *     non-2xx answer is returned so, the status alone classifies it
      */
-    record Response(int status, JsonNode body) {
+    record Response(int status, JsonNode body, boolean oversized) {
 
         /**
          * Returns a text field of the body.
@@ -48,6 +50,9 @@ final class TokenEndpoint {
             return body.get(field).asText();
         }
     }
+
+    /** The most bytes read from a token endpoint answer; an answer over it fails the call. */
+    static final int MAX_BODY_BYTES = 64 * 1024;
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
@@ -75,12 +80,20 @@ final class TokenEndpoint {
                 .build();
         HttpResponse<byte[]> response;
         try {
-            response = sendWithin(http, request, HttpResponse.BodyHandlers.ofByteArray());
+            response = sendWithin(http, request, CappedBody.handler(MAX_BODY_BYTES));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IdentityProviderException("Interrupted while calling the token endpoint " + url, e);
         } catch (IOException e) {
             throw new IdentityProviderException("The token endpoint " + url + " could not be reached: " + e, e);
+        }
+        if (CappedBody.exceeds(response, MAX_BODY_BYTES)) {
+            if (response.statusCode() < 200 || response.statusCode() > 299) {
+                // the status line came first and decides: callers classify by it, the oversized body is not read
+                return new Response(response.statusCode(), null, true);
+            }
+            throw new IdentityProviderException("The answer of the token endpoint " + url + " "
+                    + CappedBody.describeExcess(response, MAX_BODY_BYTES) + " (HTTP " + response.statusCode() + ")");
         }
         JsonNode json = null;
         byte[] bytes = response.body();
@@ -96,7 +109,7 @@ final class TokenEndpoint {
                 throw new IdentityProviderException("Reading the answer of the token endpoint " + url + " failed", e);
             }
         }
-        return new Response(response.statusCode(), json);
+        return new Response(response.statusCode(), json, false);
     }
 
     private static String encode(String value) {

@@ -57,6 +57,7 @@ class OpenSearchConnectorAutoConfigurationTest {
         source.put(P + "connections.default.uris", "https://localhost:9200");
         source.put(P + "connections.default.connect-timeout", "2s");
         source.put(P + "connections.default.request-timeout", "1m");
+        source.put(P + "connections.default.max-response-bytes", "65536");
         source.put(P + "connections.default.insecure-skip-verify", "true");
         source.put(P + "connections.default.trust-store", "/etc/ca.p12");
         source.put(P + "connections.default.trust-store-password", "pw");
@@ -74,6 +75,7 @@ class OpenSearchConnectorAutoConfigurationTest {
 
         assertThat(bound.getConnectTimeout()).isEqualTo(Duration.ofSeconds(2));
         assertThat(bound.getRequestTimeout()).isEqualTo(Duration.ofMinutes(1));
+        assertThat(bound.getMaxResponseBytes()).isEqualTo(65_536L);
         assertThat(bound.isInsecureSkipVerify()).isTrue();
         assertThat(bound.getTrustStore()).isEqualTo("/etc/ca.p12");
         assertThat(bound.getTrustStorePassword()).isEqualTo("pw");

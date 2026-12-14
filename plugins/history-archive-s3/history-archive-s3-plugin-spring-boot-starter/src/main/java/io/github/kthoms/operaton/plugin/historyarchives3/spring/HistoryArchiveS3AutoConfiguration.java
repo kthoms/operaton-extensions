@@ -71,6 +71,7 @@ public class HistoryArchiveS3AutoConfiguration {
         plugin.setSweepTenantIds(commaSeparated("sweep-tenant-ids", properties.getSweepTenantIds()));
         plugin.setBatchHistoryTimeToLive(properties.getBatchHistoryTimeToLive());
         plugin.setIncidentMessageLimit(properties.getIncidentMessageLimit());
+        plugin.setMaxArchiveSize(properties.getMaxArchiveSize().toBytes());
         plugin.validate();
         return plugin;
     }

@@ -174,6 +174,7 @@ password and API key, ...) stop startup.
 | `tls.key-store`, `.key-store-password`, `.key-store-type` | none, `PKCS12` | Client certificate (mutual TLS). |
 | `tls.insecure-skip-verify` | `false` | Do not verify certificate and host name. Development only; logs a warning. |
 | `connect-timeout`, `request-timeout` | `5s`, `30s` | HTTP timeouts; `request-timeout` covers the whole exchange: the response headers and the complete body. |
+| `max-response-bytes` | `16777216` (16 MiB) | Most bytes read from one OpenSearch answer, long, 1 to 2147483638; other values stop startup. A larger answer, announced by `Content-Length` or read, fails the call with a `RestException`. An over-size error answer (a non-2xx status) keeps the retry behaviour of its status and is not quoted; an over-size 2xx answer is not retried, because the bulk answer is needed in full to see which documents failed: raise `max-response-bytes` in that case. A large `batch-size` (the bulk answer lists every document) may need a higher value. |
 | `index-prefix` | `operaton` | Start of every index name (lower case, `a-z0-9._-`). |
 | `index-date-pattern` | `yyyy.MM` | Date part of the index names (UTC); empty for none. |
 | `number-of-shards`, `number-of-replicas` | cluster default | Settings of new indices (in the template). |

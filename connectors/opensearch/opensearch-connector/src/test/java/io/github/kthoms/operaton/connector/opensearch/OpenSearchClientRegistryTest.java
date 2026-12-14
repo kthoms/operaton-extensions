@@ -138,7 +138,7 @@ class OpenSearchClientRegistryTest {
         OpenSearchConnectionProperties copy = original.copy();
 
         // a new field must be added to copy(): this count fails first and points here
-        assertThat(fields).isEqualTo(16);
+        assertThat(fields).isEqualTo(17);
         assertThat(copy).isNotSameAs(original);
         for (Field field : OpenSearchConnectionProperties.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
@@ -157,6 +157,9 @@ class OpenSearchClientRegistryTest {
         }
         if (type == int.class) {
             return 7;
+        }
+        if (type == long.class) {
+            return 77L;
         }
         if (type == boolean.class) {
             return true;

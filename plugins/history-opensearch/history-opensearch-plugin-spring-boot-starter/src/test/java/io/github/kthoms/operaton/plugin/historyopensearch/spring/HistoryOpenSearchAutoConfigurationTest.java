@@ -47,6 +47,7 @@ class HistoryOpenSearchAutoConfigurationTest {
                         P + "tls.insecure-skip-verify=false",
                         P + "connect-timeout=2s",
                         P + "request-timeout=45s",
+                        P + "max-response-bytes=1048576",
                         P + "index-prefix=acme",
                         P + "index-date-pattern=yyyy.MM.dd",
                         P + "number-of-shards=2",
@@ -75,6 +76,7 @@ class HistoryOpenSearchAutoConfigurationTest {
                     assertThat(options.connection().tls().trustStore()).isEqualTo("/etc/ca.p12");
                     assertThat(options.connection().connectTimeout()).isEqualTo(Duration.ofSeconds(2));
                     assertThat(options.connection().requestTimeout()).isEqualTo(Duration.ofSeconds(45));
+                    assertThat(options.connection().maxResponseBytes()).isEqualTo(1_048_576L);
                     assertThat(options.indexPrefix()).isEqualTo("acme");
                     assertThat(options.indexDatePattern()).isEqualTo("yyyy.MM.dd");
                     assertThat(options.numberOfShards()).isEqualTo(2);
@@ -95,6 +97,18 @@ class HistoryOpenSearchAutoConfigurationTest {
                     assertThat(options.maxVariableValueLength()).isEqualTo(100);
                     assertThat(options.lookupCacheSize()).isEqualTo(1000);
                 });
+    }
+
+    @Test
+    void failsStartupOnAnOutOfRangeMaxResponseBytes() {
+        for (long bad : new long[] {-1L, 2_147_483_639L}) {
+            runner.withPropertyValues(P + "max-response-bytes=" + bad)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .rootCause()
+                            .hasMessageContaining("maxResponseBytes must be between 1 and 2147483638, was " + bad));
+        }
     }
 
     @Test

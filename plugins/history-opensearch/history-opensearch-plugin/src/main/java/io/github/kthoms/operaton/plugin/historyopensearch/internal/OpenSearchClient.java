@@ -43,6 +43,7 @@ public final class OpenSearchClient {
     private final ObjectMapper json;
     private final HttpClient http;
     private final java.time.Duration requestTimeout;
+    private final int maxResponseBytes;
     private final String authorization;
     private final AtomicInteger next = new AtomicInteger();
 
@@ -51,6 +52,7 @@ public final class OpenSearchClient {
         this.uris = connection.uris();
         this.json = json;
         this.requestTimeout = connection.requestTimeout();
+        this.maxResponseBytes = (int) connection.maxResponseBytes();
         HttpClient.Builder builder = HttpClient.newBuilder()
                 .connectTimeout(connection.connectTimeout())
                 .followRedirects(HttpClient.Redirect.NEVER);
@@ -98,9 +100,9 @@ public final class OpenSearchClient {
             request.header("Content-Type", contentType);
             request.method(method, HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
         }
-        HttpResponse<String> response;
+        HttpResponse<byte[]> response;
         try {
-            response = sendWithin(http, request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            response = sendWithin(http, request.build(), CappedBody.handler(maxResponseBytes));
         } catch (IOException e) {
             throw new RestException(method + " " + describe(base, path) + " failed: " + e, -1, true, e);
         } catch (InterruptedException e) {
@@ -108,8 +110,22 @@ public final class OpenSearchClient {
             throw new RestException(method + " " + describe(base, path) + " interrupted", -1, false, e);
         }
         int status = response.statusCode();
+        if (CappedBody.exceeds(response, maxResponseBytes)) {
+            // the status line came first: an error status keeps its retryability, the oversized body is not
+            // quoted; a 2xx answer is needed in full (the bulk answer lists the failed items), so it fails and
+            // a retry would meet the same size
+            boolean error = status / 100 != 2;
+            throw new RestException(
+                    method + " " + describe(base, path) + " returned HTTP " + status + " with an answer that "
+                            + CappedBody.describeExcess(response, maxResponseBytes)
+                            + "; raise maxResponseBytes (max-response-bytes) or lower batchSize",
+                    status,
+                    error && RETRYABLE_STATUS.contains(status),
+                    null);
+        }
+        String answer = new String(response.body(), StandardCharsets.UTF_8);
         if (status / 100 != 2) {
-            String text = response.body() == null ? "" : response.body();
+            String text = answer;
             if (text.length() > ERROR_BODY_LIMIT) {
                 text = text.substring(0, ERROR_BODY_LIMIT) + "...";
             }
@@ -119,8 +135,8 @@ public final class OpenSearchClient {
                     RETRYABLE_STATUS.contains(status),
                     null);
         }
-        String text = response.body();
-        if (text == null || text.isBlank()) {
+        String text = answer;
+        if (text.isBlank()) {
             return json.createObjectNode();
         }
         try {

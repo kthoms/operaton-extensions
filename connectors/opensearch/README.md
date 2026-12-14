@@ -256,6 +256,7 @@ Per connection, under `operaton.extensions.connector.opensearch.connections.<nam
 | `…max-size` | `10000` | Largest `size` a search may ask for; more fails. |
 | `…connect-timeout` | `5s` | Time to establish a connection. |
 | `…request-timeout` | `30s` | Time limit of one request. |
+| `…max-response-bytes` | `16777216` (16 MiB) | Largest answer of one request, in bytes; valid `1` to `2147483638`. A larger answer fails the call; a large `size` or `max-size` may need a higher value. |
 | `…trust-store`, `…trust-store-password`, `…trust-store-type` | JVM trust, `PKCS12` | Trust store with the cluster's CA for `https`. |
 | `…key-store`, `…key-store-password`, `…key-store-type` | none, `PKCS12` | Client certificate for mutual TLS. |
 | `…insecure-skip-verify` | `false` | Turns certificate and host name checks off (logs a warning); for local experiments only. |

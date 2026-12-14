@@ -153,6 +153,36 @@ class HistoryArchiveS3AutoConfigurationTest {
     }
 
     @Test
+    void theMaxArchiveSizeDefaultsTo64MiBAndTakesBytesOrASize() {
+        runner.withPropertyValues(P + "bucket=b")
+                .run(context -> assertThat(context.getBean(HistoryArchiveS3Plugin.class)
+                                .validate()
+                                .maxArchiveSize())
+                        .isEqualTo(67_108_864L));
+        runner.withPropertyValues(P + "bucket=b", P + "max-archive-size=1024")
+                .run(context -> assertThat(context.getBean(HistoryArchiveS3Plugin.class)
+                                .validate()
+                                .maxArchiveSize())
+                        .isEqualTo(1024L));
+        runner.withPropertyValues(P + "bucket=b", P + "max-archive-size=8MB")
+                .run(context -> assertThat(context.getBean(HistoryArchiveS3Plugin.class)
+                                .validate()
+                                .maxArchiveSize())
+                        .isEqualTo(8L * 1024 * 1024));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "2147483639"})
+    void aMaxArchiveSizeOutsideItsBoundsFailsTheContext(String size) {
+        runner.withPropertyValues(P + "bucket=b", P + "max-archive-size=" + size)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining(
+                                "max-archive-size must be a number of bytes between 1 and 2147483638"));
+    }
+
+    @Test
     void canBeDisabled() {
         runner.withPropertyValues(P + "enabled=false")
                 .run(context -> assertThat(context)

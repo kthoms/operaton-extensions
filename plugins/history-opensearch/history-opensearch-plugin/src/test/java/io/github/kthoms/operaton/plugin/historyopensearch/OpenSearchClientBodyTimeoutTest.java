@@ -26,7 +26,14 @@ class OpenSearchClientBodyTimeoutTest {
 
     private static OpenSearchClient client(String base) {
         OpenSearchConnection connection = new OpenSearchConnection(
-                List.of(URI.create(base)), null, null, null, TlsSettings.defaults(), Duration.ofSeconds(5), TIMEOUT);
+                List.of(URI.create(base)),
+                null,
+                null,
+                null,
+                TlsSettings.defaults(),
+                Duration.ofSeconds(5),
+                TIMEOUT,
+                OpenSearchConnection.DEFAULT_MAX_RESPONSE_BYTES);
         return new OpenSearchClient(connection, new ObjectMapper());
     }
 

@@ -206,9 +206,10 @@ public final class ScimHttpClient {
         if (authorization != null) {
             request.header("Authorization", authorization);
         }
+        int cap = (int) settings.maxResponseBytes();
         HttpResponse<byte[]> response;
         try {
-            response = sendWithin(http, request.build(), HttpResponse.BodyHandlers.ofByteArray());
+            response = sendWithin(http, request.build(), CappedBody.handler(cap));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IdentityProviderException("Interrupted while calling SCIM GET " + uri, e);
@@ -224,6 +225,11 @@ public final class ScimHttpClient {
         if (status != 200) {
             throw new ScimHttpException(
                     status, "The SCIM request GET " + uri + " failed with status " + status + errorDetail(response));
+        }
+        if (CappedBody.exceeds(response, cap)) {
+            throw new IdentityProviderException("The answer of the SCIM request GET " + uri + " (HTTP " + status + ") "
+                    + CappedBody.describeExcess(response, cap)
+                    + "; raise maxResponseBytes (max-response-bytes) or lower pageSize");
         }
         try {
             JsonNode body = mapper.readTree(response.body());
@@ -241,6 +247,11 @@ public final class ScimHttpClient {
     }
 
     private String errorDetail(HttpResponse<byte[]> response) {
+        if (CappedBody.exceeds(response, (int) settings.maxResponseBytes())) {
+            // the status is what classifies the failure; the oversized body is neither parsed nor quoted
+            return " (the answer exceeded the " + settings.maxResponseBytes()
+                    + " byte cap, max-response-bytes, and was not read)";
+        }
         byte[] bytes = response.body();
         if (bytes == null || bytes.length == 0) {
             return "";

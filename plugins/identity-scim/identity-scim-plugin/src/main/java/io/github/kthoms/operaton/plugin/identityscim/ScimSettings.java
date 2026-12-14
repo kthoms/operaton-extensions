@@ -18,6 +18,7 @@ import java.util.Map;
  * @param credentials how the plugin authenticates to the SCIM server
  * @param mapping the attribute mapping and base filters
  * @param pageSize the {@code count} requested per page when walking through result sets
+ * @param maxResponseBytes the most bytes read from one SCIM answer; a larger answer fails the call
  * @param connectTimeout maximum time to establish a connection
  * @param requestTimeout maximum time for one request, including the response body
  * @param cacheTtl how long GET responses are cached; {@link Duration#ZERO} disables the cache
@@ -34,6 +35,7 @@ public record ScimSettings(
         Credentials credentials,
         Mapping mapping,
         int pageSize,
+        long maxResponseBytes,
         Duration connectTimeout,
         Duration requestTimeout,
         Duration cacheTtl,

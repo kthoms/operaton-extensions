@@ -131,6 +131,8 @@ Plugin property (Java / `bpm-platform.xml`) and Spring Boot property (prefix `op
 | `slackWebhookUrl` | `slack.url` | none | Slack incoming webhook. |
 | `teamsWebhookUrl` | `teams.url` | none | Teams webhook. |
 
+Webhook answers are read size-bounded: at most 64 KiB (`HttpJsonPoster.MAX_ANSWER_BYTES`, a constant, not a property). The status decides first: a 2xx answer is a delivered notification whatever its size (a warning is logged when it is over the cap); a non-2xx answer over the cap, announced by `Content-Length` or read, fails the post with the status and the cap in the message and without quoting the body; an error answer within the cap is quoted up to 200 characters.
+
 Secrets (SMTP password, webhook URLs and headers) are never logged; failures log the scheme, host and port only.
 
 ## Compatibility
