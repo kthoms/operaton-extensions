@@ -142,7 +142,7 @@ yet shows its status, "Incubating".
 
 All modules of an extension share one groupId; the coordinates follow one pattern:
 
-| Kind | groupId | artifactId | Spring Boot starter (optional) |
+| Kind | groupId | artifactId | Spring Boot starter (`STRUCT-7`) |
 |---|---|---|---|
 | Plugin | `io.github.kthoms.operaton.plugin.<name>` | `<name>-plugin` | `<name>-plugin-spring-boot-starter` |
 | Connector | `io.github.kthoms.operaton.connector.<name>` | `<name>-connector` | `<name>-connector-spring-boot-starter` |
@@ -219,7 +219,7 @@ All four support long polling, typed variables, failures with retries and BPMN e
 
 | Path | Content |
 |---|---|
-| `plugins/<name>/`, `connectors/<name>/` | one Java extension each: artifact, optional starter, `example/`, docs |
+| `plugins/<name>/`, `connectors/<name>/` | one Java extension each: artifact, starter (where `STRUCT-7` asks for one), `example/`, docs |
 | `clients/<language>/` | one external task client each (`js`, `python`, `go`, `rust`) |
 | `<extension>/extension.yml` | manifest of every extension: kind, compatibility, status |
 | `parent/` | the shared parent POM |

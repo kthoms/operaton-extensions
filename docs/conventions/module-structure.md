@@ -15,7 +15,7 @@ lower-case kebab-case, starting with a letter (`kafka`, `history-cleanup-metrics
 | groupId of the shared parent, the root aggregator and the compatibility pins | `io.github.kthoms.operaton.extensions` (pins: `.compatibility`) | `io.github.kthoms.operaton.extensions:operaton-extensions-parent` |
 | Aggregator artifactId | `<name>-<kind>-parent` | `kafka-connector-parent` |
 | Artifact (released) | `<name>-<kind>` | `kafka-connector` |
-| Starter (optional, released) | `<name>-<kind>-spring-boot-starter` | `kafka-connector-spring-boot-starter` |
+| Starter (released, `STRUCT-7`) | `<name>-<kind>-spring-boot-starter` | `kafka-connector-spring-boot-starter` |
 | Module folder | the artifactId | `connectors/kafka/kafka-connector/` |
 | Java package | `io.github.kthoms.operaton.<kind>.<name without dashes>` | `io.github.kthoms.operaton.connector.kafka` |
 | Package for `history-cleanup-metrics` | | `io.github.kthoms.operaton.plugin.historycleanupmetrics` |
@@ -47,11 +47,13 @@ apply as for Java extensions; the version lives in the language's project file (
 |---|---|---|
 | `<kinds>/<name>/` (aggregator) | no | version, compatibility, metadata, module list |
 | `<name>-<kind>` | yes | the plugin or connector, usable with a plain engine |
-| `<name>-<kind>-spring-boot-starter` | yes, optional | auto-configuration and property binding only; no logic |
+| `<name>-<kind>-spring-boot-starter` | yes | auto-configuration and property binding only; no logic |
 | `example/` | no | runnable Spring Boot application, see [examples.md](examples.md) |
 
-Add a starter only when auto-configuration adds value over registering the plugin by hand. The
-starter depends on the artifact; the artifact never depends on Spring Boot.
+Every connector, and every plugin that registers a plugin class in an application's engine, has a
+starter (`STRUCT-7` in [extension-guidelines.md](extension-guidelines.md#structure-struct)); a library
+called from code or a test helper has none, and its README says why. The starter depends on the artifact; the artifact never depends on
+Spring Boot.
 
 ## Maven Wrapper
 
@@ -87,7 +89,7 @@ on the extension's own artifact and nothing else from this repository.
 
 ## What is released
 
-Released: the artifact modules (artifact and optional starter), flattened, with sources and
+Released: the artifact modules (the artifact and its starter), flattened, with sources and
 Javadoc jars; for a client, its package on its registry. Not released: the root and parent POMs, aggregators, `compatibility/`,
 `example/`, `docs/`, `tools/`. These carry `maven.deploy.skip` where they are Maven modules.
 `CHANGELOG.md` is generated at release time and never edited by hand.
