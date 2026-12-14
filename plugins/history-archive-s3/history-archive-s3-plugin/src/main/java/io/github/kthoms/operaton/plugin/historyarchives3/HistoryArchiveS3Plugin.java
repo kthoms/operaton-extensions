@@ -81,6 +81,15 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
     /** Default longest incident message: 2000, the width of ACT_RU_INCIDENT.INCIDENT_MSG_ on Oracle. */
     public static final int DEFAULT_INCIDENT_MESSAGE_LIMIT = CleanupReports.DEFAULT_INCIDENT_MESSAGE_LIMIT;
 
+    /** Default {@code maxArchiveSize}: 64 MiB (67108864 bytes). */
+    public static final long DEFAULT_MAX_ARCHIVE_SIZE = 64L * 1024 * 1024;
+
+    /**
+     * Largest accepted {@code maxArchiveSize}: {@code Integer.MAX_VALUE - 9}. A read asks for the limit plus one byte, and
+     * {@code Integer.MAX_VALUE - 8} is the largest array a stream read allows.
+     */
+    public static final long MAX_ARCHIVE_SIZE_UPPER_BOUND = Integer.MAX_VALUE - 9L;
+
     private String bucket;
     private String prefix = "history/";
     private String endpoint;
@@ -105,6 +114,7 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
     private String sweepTenantIds;
     private String batchHistoryTimeToLive;
     private int incidentMessageLimit = DEFAULT_INCIDENT_MESSAGE_LIMIT;
+    private long maxArchiveSize = DEFAULT_MAX_ARCHIVE_SIZE;
 
     private volatile Settings settings;
     private volatile ArchiveStore store;
@@ -260,6 +270,17 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
     }
 
     /**
+     * The most bytes of one archive, in bytes; 1 to {@link #MAX_ARCHIVE_SIZE_UPPER_BOUND}. Default
+     * {@link #DEFAULT_MAX_ARCHIVE_SIZE} (64 MiB). It bounds the archive document before compression (on write) and after
+     * decompression (on read), and the stored object. An archive over the limit is not written: the instance is not
+     * archived, its history stays in the database and the archive job fails. An object over the limit is not read. The
+     * plugin never writes an archive it could not read back. A value outside the bounds stops the engine at startup.
+     */
+    public void setMaxArchiveSize(long maxArchiveSize) {
+        this.maxArchiveSize = maxArchiveSize;
+    }
+
+    /**
      * Validates the configuration; called by {@code preInit} and usable for fail-fast startup checks.
      *
      * @return the validated, immutable settings
@@ -291,6 +312,12 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
                     + CleanupReports.MAX_INCIDENT_MESSAGE_LIMIT + ", was " + incidentMessageLimit
                     + ": the engine stores an incident message in ACT_RU_INCIDENT.INCIDENT_MSG_, 2000 characters on"
                     + " Oracle and 4000 on the other databases; no supported database stores more");
+        }
+        if (maxArchiveSize < 1 || maxArchiveSize > MAX_ARCHIVE_SIZE_UPPER_BOUND) {
+            throw new IllegalArgumentException(
+                    "History Archive S3: max-archive-size must be a number of bytes between 1 and "
+                            + MAX_ARCHIVE_SIZE_UPPER_BOUND + " (the default is " + DEFAULT_MAX_ARCHIVE_SIZE
+                            + "), was " + maxArchiveSize + ": an archive is held in memory as one byte array");
         }
         if (sweepMaxInstances < 1) {
             throw new IllegalArgumentException(
@@ -342,7 +369,8 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
                 list("sweep-process-definition-keys", sweepProcessDefinitionKeys),
                 list("sweep-tenant-ids", sweepTenantIds),
                 batchTtl,
-                incidentMessageLimit);
+                incidentMessageLimit,
+                maxArchiveSize);
     }
 
     // ---- engine lifecycle --------------------------------------------------------------------

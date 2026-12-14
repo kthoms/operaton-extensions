@@ -54,6 +54,7 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
     private boolean insecureSkipVerify;
     private long connectTimeoutMillis = 5_000;
     private long requestTimeoutMillis = 30_000;
+    private long maxResponseBytes = OpenSearchConnection.DEFAULT_MAX_RESPONSE_BYTES;
     private String indexPrefix = "operaton";
     private String indexDatePattern = "yyyy.MM";
     private Integer numberOfShards;
@@ -143,6 +144,14 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
     /** Connection timeout in milliseconds, default 5000. */
     public void setConnectTimeoutMillis(long connectTimeoutMillis) {
         this.connectTimeoutMillis = connectTimeoutMillis;
+    }
+
+    /**
+     * The most bytes read from one OpenSearch answer, default 16 MiB (16777216), valid from 1 to 2147483638. A
+     * larger answer fails the call; a large {@code batchSize} may need a higher value.
+     */
+    public void setMaxResponseBytes(long maxResponseBytes) {
+        this.maxResponseBytes = maxResponseBytes;
     }
 
     /** Timeout of one HTTP request in milliseconds, default 30000. */
@@ -308,7 +317,8 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
                         keyStoreType,
                         insecureSkipVerify),
                 Duration.ofMillis(connectTimeoutMillis),
-                Duration.ofMillis(requestTimeoutMillis));
+                Duration.ofMillis(requestTimeoutMillis),
+                maxResponseBytes);
         return new HistoryOpenSearchOptions(
                 connection,
                 indexPrefix,

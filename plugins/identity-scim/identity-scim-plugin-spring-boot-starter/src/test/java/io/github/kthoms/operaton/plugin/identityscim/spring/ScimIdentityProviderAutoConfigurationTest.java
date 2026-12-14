@@ -62,6 +62,7 @@ class ScimIdentityProviderAutoConfigurationTest {
                         PREFIX + "group.base-filter=displayName sw \"op-\"",
                         PREFIX + "membership-source=user-groups",
                         PREFIX + "page-size=25",
+                        PREFIX + "max-response-bytes=1048576",
                         PREFIX + "connect-timeout=2s",
                         PREFIX + "request-timeout=5s",
                         PREFIX + "cache.ttl=30s",
@@ -95,6 +96,7 @@ class ScimIdentityProviderAutoConfigurationTest {
                     assertThat(s.mapping().groupBaseFilter()).isEqualTo("displayName sw \"op-\"");
                     assertThat(s.mapping().membershipSource()).isEqualTo(ScimMembershipSource.USER_GROUPS);
                     assertThat(s.pageSize()).isEqualTo(25);
+                    assertThat(s.maxResponseBytes()).isEqualTo(1_048_576L);
                     assertThat(s.connectTimeout()).isEqualTo(Duration.ofSeconds(2));
                     assertThat(s.requestTimeout()).isEqualTo(Duration.ofSeconds(5));
                     assertThat(s.cacheTtl()).isEqualTo(Duration.ofSeconds(30));
@@ -115,15 +117,34 @@ class ScimIdentityProviderAutoConfigurationTest {
     }
 
     @Test
+    void failsStartupOnAnOutOfRangeMaxResponseBytes() {
+        for (long bad : new long[] {-1L, 2_147_483_639L}) {
+            runner.withPropertyValues(
+                            PREFIX + "base-url=https://scim.example.com",
+                            PREFIX + "bearer-token=t",
+                            PREFIX + "max-response-bytes=" + bad)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .rootCause()
+                            .hasMessageContaining("maxResponseBytes must be between 1 and 2147483638, was " + bad));
+        }
+    }
+
+    @Test
     void failsStartupOnInvalidValues() {
         runner.withPropertyValues(
-                        PREFIX + "base-url=scim.example.com", PREFIX + "bearer-token=t", PREFIX + "page-size=0")
+                        PREFIX + "base-url=scim.example.com",
+                        PREFIX + "bearer-token=t",
+                        PREFIX + "page-size=0",
+                        PREFIX + "max-response-bytes=0")
                 .run(context -> assertThat(context)
                         .hasFailed()
                         .getFailure()
                         .rootCause()
                         .hasMessageContaining("baseUrl must be an absolute http or https URL")
-                        .hasMessageContaining("pageSize must be at least 1"));
+                        .hasMessageContaining("pageSize must be at least 1")
+                        .hasMessageContaining("maxResponseBytes must be between 1 and 2147483638, was 0"));
     }
 
     @Test

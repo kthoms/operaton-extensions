@@ -167,8 +167,17 @@ public final class ArchiveStore implements AutoCloseable {
                     .key(key)
                     .build());
             try (response) {
-                return new Download(
-                        key, response.readAllBytes(), response.response().metadata());
+                long limit = settings.maxArchiveSize();
+                Long declared = response.response().contentLength();
+                if (declared != null && declared > limit) {
+                    throw tooLarge(processInstanceId, key, declared, limit);
+                }
+                // do not trust the header alone: read one byte more than the limit to tell
+                byte[] bytes = response.readNBytes((int) limit + 1);
+                if (bytes.length > limit) {
+                    throw tooLarge(processInstanceId, key, null, limit);
+                }
+                return new Download(key, bytes, response.response().metadata());
             }
         } catch (NoSuchBucketException e) {
             throw failure("read", key, e);
@@ -188,6 +197,13 @@ public final class ArchiveStore implements AutoCloseable {
     @Override
     public void close() {
         client.close();
+    }
+
+    private HistoryArchiveException tooLarge(String processInstanceId, String key, Long size, long limit) {
+        return new HistoryArchiveException("Cannot read s3://" + settings.bucket() + "/" + key + " of process instance "
+                + processInstanceId + ": the object is "
+                + (size != null ? size + " bytes" : "more than " + limit + " bytes")
+                + ", over the limit of " + limit + " bytes (max-archive-size)");
     }
 
     private ArchiveNotFoundException notFound(String processInstanceId, String key) {

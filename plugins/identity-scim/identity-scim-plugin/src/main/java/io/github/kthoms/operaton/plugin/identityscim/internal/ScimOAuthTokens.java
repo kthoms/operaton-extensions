@@ -101,6 +101,9 @@ final class ScimOAuthTokens implements ScimAuthenticator {
     }
 
     static String describe(TokenEndpoint.Response response) {
+        if (response.oversized()) {
+            return " (the answer exceeded the " + TokenEndpoint.MAX_BODY_BYTES + " byte cap and was not read)";
+        }
         String error = response.text("error");
         String description = response.text("error_description");
         if (error == null && description == null) {

@@ -35,6 +35,7 @@ class BpmPlatformPropertiesTest {
         properties.put("baseUrl", "https://scim.example.com/v2");
         properties.put("authenticationType", "none");
         properties.put("pageSize", "25");
+        properties.put("maxResponseBytes", "4096");
         properties.put("connectTimeoutMillis", "1500");
         properties.put("cacheMaxEntries", "7");
         properties.put("authorizationCheckEnabled", "false");
@@ -49,6 +50,7 @@ class BpmPlatformPropertiesTest {
         assertThat(settings.credentials().type()).isEqualTo(ScimAuthenticationType.NONE);
         assertThat(settings.connectTimeout()).isEqualTo(java.time.Duration.ofMillis(1500));
         assertThat(settings.pageSize()).isEqualTo(25);
+        assertThat(settings.maxResponseBytes()).isEqualTo(4096L);
         assertThat(settings.cacheMaxEntries()).isEqualTo(7);
         assertThat(settings.authorizationCheckEnabled()).isFalse();
     }

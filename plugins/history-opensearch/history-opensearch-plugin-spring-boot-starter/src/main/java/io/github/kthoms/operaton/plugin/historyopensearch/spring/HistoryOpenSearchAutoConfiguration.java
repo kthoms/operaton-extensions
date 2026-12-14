@@ -45,6 +45,7 @@ public class HistoryOpenSearchAutoConfiguration {
         plugin.setInsecureSkipVerify(tls.isInsecureSkipVerify());
         plugin.setConnectTimeoutMillis(properties.getConnectTimeout().toMillis());
         plugin.setRequestTimeoutMillis(properties.getRequestTimeout().toMillis());
+        plugin.setMaxResponseBytes(properties.getMaxResponseBytes());
         plugin.setIndexPrefix(properties.getIndexPrefix());
         plugin.setIndexDatePattern(properties.getIndexDatePattern());
         plugin.setNumberOfShards(properties.getNumberOfShards());

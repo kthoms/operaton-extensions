@@ -17,9 +17,16 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /** Posts a JSON document with {@code java.net.http}. Thread-safe; a non-2xx answer is an {@link IOException}. */
 final class HttpJsonPoster {
+
+    private static final Logger LOG = LoggerFactory.getLogger(HttpJsonPoster.class);
+
+    /** The most bytes read from a webhook answer; a non-2xx answer over it still fails the post (by its status); a 2xx answer over it is a delivery. */
+    static final int MAX_ANSWER_BYTES = 64 * 1024;
 
     private static final int MAX_ERROR_BODY = 200;
 
@@ -37,20 +44,35 @@ final class HttpJsonPoster {
                 .header("Content-Type", "application/json; charset=utf-8")
                 .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8));
         headers.forEach(request::header);
-        HttpResponse<String> response;
+        HttpResponse<byte[]> response;
         try {
-            response = sendWithin(client, request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            response = sendWithin(client, request.build(), CappedBody.handler(MAX_ANSWER_BYTES));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IOException("interrupted while posting to " + describe(uri), e);
         }
         int status = response.statusCode();
+        boolean oversized = CappedBody.exceeds(response, MAX_ANSWER_BYTES);
         if (status < 200 || status > 299) {
-            String body = response.body() == null ? "" : response.body();
+            if (oversized) {
+                // the status line came first and decides; the oversized body is neither read further nor quoted
+                throw new IOException("POST to " + describe(uri) + " returned HTTP " + status + " with an answer that "
+                        + CappedBody.describeExcess(response, MAX_ANSWER_BYTES));
+            }
+            String body = new String(response.body(), StandardCharsets.UTF_8);
             if (body.length() > MAX_ERROR_BODY) {
                 body = body.substring(0, MAX_ERROR_BODY) + "...";
             }
             throw new IOException("POST to " + describe(uri) + " returned HTTP " + status + ": " + body);
+        }
+        if (oversized) {
+            // a 2xx answer is a delivered notification whatever its size (NotificationChannel.send throws only
+            // when the delivery failed); the body is not needed
+            LOG.warn(
+                    "POST to {} returned HTTP {} with an answer that {}; the notification counts as delivered",
+                    describe(uri),
+                    status,
+                    CappedBody.describeExcess(response, MAX_ANSWER_BYTES));
         }
     }
 

@@ -50,6 +50,7 @@ public class ScimIdentityProviderAutoConfiguration {
         plugin.setGroupBaseFilter(properties.getGroup().getBaseFilter());
         plugin.setMembershipSource(name(properties.getMembershipSource()));
         plugin.setPageSize(properties.getPageSize());
+        plugin.setMaxResponseBytes(properties.getMaxResponseBytes());
         plugin.setConnectTimeoutMillis(properties.getConnectTimeout().toMillis());
         plugin.setRequestTimeoutMillis(properties.getRequestTimeout().toMillis());
         plugin.setCacheTtlMillis(properties.getCache().getTtl().toMillis());

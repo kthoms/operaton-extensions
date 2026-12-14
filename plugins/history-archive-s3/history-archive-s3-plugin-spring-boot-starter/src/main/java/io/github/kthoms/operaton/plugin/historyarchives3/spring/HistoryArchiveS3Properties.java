@@ -14,6 +14,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.util.unit.DataSize;
 
 /** Properties {@code operaton.extensions.plugin.history-archive-s3.*}; mapped one to one onto the plugin. */
 @ConfigurationProperties("operaton.extensions.plugin.history-archive-s3")
@@ -64,6 +65,13 @@ public class HistoryArchiveS3Properties {
      * on Oracle; 4000 fits the other databases.
      */
     private int incidentMessageLimit = HistoryArchiveS3Plugin.DEFAULT_INCIDENT_MESSAGE_LIMIT;
+    /**
+     * The most one archive may hold: a number of bytes or a size such as {@code 64MB}. Default 64 MiB; 1 byte to
+     * {@code Integer.MAX_VALUE - 9} bytes. It bounds the archive document before compression (on write) and after
+     * decompression (on read), and the stored object. An archive over the limit is not written (the instance's history
+     * stays in the database and the archive job fails) and an object over it is not read.
+     */
+    private DataSize maxArchiveSize = DataSize.ofBytes(HistoryArchiveS3Plugin.DEFAULT_MAX_ARCHIVE_SIZE);
     /** The most instances one sweep puts into one batch. */
     private int sweepMaxInstances = 10_000;
     /** A sweep only takes instances of these process definition keys; default all. */
@@ -263,6 +271,14 @@ public class HistoryArchiveS3Properties {
 
     public void setIncidentMessageLimit(int incidentMessageLimit) {
         this.incidentMessageLimit = incidentMessageLimit;
+    }
+
+    public DataSize getMaxArchiveSize() {
+        return maxArchiveSize;
+    }
+
+    public void setMaxArchiveSize(DataSize maxArchiveSize) {
+        this.maxArchiveSize = maxArchiveSize;
     }
 
     public String getBatchHistoryTimeToLive() {

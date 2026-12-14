@@ -64,6 +64,12 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
 
     private static final Logger LOG = LoggerFactory.getLogger(ScimIdentityProviderPlugin.class);
 
+    /** Default of {@code maxResponseBytes}: 16 MiB. */
+    public static final long DEFAULT_MAX_RESPONSE_BYTES = 16_777_216L;
+
+    /** Upper bound of {@code maxResponseBytes}: the largest cap {@code CappedBody} can read (it reads one byte more), {@code Integer.MAX_VALUE - 9}. */
+    public static final long MAX_RESPONSE_BYTES_LIMIT = Integer.MAX_VALUE - 9L;
+
     private String baseUrl;
     private String usersEndpoint = "/Users";
     private String groupsEndpoint = "/Groups";
@@ -90,6 +96,7 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
     private String membershipSource = "group-members";
 
     private int pageSize = 100;
+    private long maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES;
     private long connectTimeoutMillis = 10_000;
     private long requestTimeoutMillis = 30_000;
     private long cacheTtlMillis = 60_000;
@@ -216,6 +223,15 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
     /** {@code group-members} (default) or {@code user-groups}; see {@link ScimMembershipSource}. */
     public void setMembershipSource(String membershipSource) {
         this.membershipSource = membershipSource;
+    }
+
+    /**
+     * The most bytes read from one SCIM answer (not from a token endpoint, which has a fixed cap), default
+     * {@value #DEFAULT_MAX_RESPONSE_BYTES} (16 MiB), valid from 1 to {@value #MAX_RESPONSE_BYTES_LIMIT}. A
+     * larger answer fails the call; a large {@code pageSize} may need a higher value.
+     */
+    public void setMaxResponseBytes(long maxResponseBytes) {
+        this.maxResponseBytes = maxResponseBytes;
     }
 
     /** Resources requested per page. Default 100. */
@@ -349,6 +365,10 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
         if (pageSize < 1) {
             problems.add("pageSize must be at least 1, was " + pageSize);
         }
+        if (maxResponseBytes < 1 || maxResponseBytes > MAX_RESPONSE_BYTES_LIMIT) {
+            problems.add(
+                    "maxResponseBytes must be between 1 and " + MAX_RESPONSE_BYTES_LIMIT + ", was " + maxResponseBytes);
+        }
         if (connectTimeoutMillis < 1) {
             problems.add("connectTimeoutMillis must be positive, was " + connectTimeoutMillis);
         }
@@ -402,6 +422,7 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
                         groupBaseFilter == null ? "" : groupBaseFilter.trim(),
                         membership),
                 pageSize,
+                maxResponseBytes,
                 Duration.ofMillis(connectTimeoutMillis),
                 Duration.ofMillis(requestTimeoutMillis),
                 Duration.ofMillis(cacheTtlMillis),
