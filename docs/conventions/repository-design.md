@@ -102,7 +102,7 @@ kebab-case (`kafka`, `history-cleanup-metrics`).
     src/main/java/io/github/kthoms/operaton/<kind>/<name-without-dashes>/
     src/main/resources/
     src/test/java/...                      unit and engine tests (embedded engine, H2)
-  <name>-<kind>-spring-boot-starter/       optional: Spring Boot auto-configuration
+  <name>-<kind>-spring-boot-starter/       Spring Boot auto-configuration (STRUCT-7)
   example/                                 a runnable, near-real-world Spring Boot application (never released)
     pom.xml, compose.yaml, README.md, src/main/..., src/test/... (Testcontainers ITs)
 ```
