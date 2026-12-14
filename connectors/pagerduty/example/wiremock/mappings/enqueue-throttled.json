@@ -1,0 +1,19 @@
+{
+  "name": "Events API v2: an event with the dedup key deploy-throttled is rate limited (HTTP 429)",
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/v2/enqueue",
+    "bodyPatterns": [
+      { "matchesJsonPath": { "expression": "$.dedup_key", "equalTo": "deploy-throttled" } }
+    ]
+  },
+  "response": {
+    "status": 429,
+    "headers": { "Content-Type": "application/json", "Retry-After": "0" },
+    "jsonBody": {
+      "status": "throttle",
+      "message": "Too many events"
+    }
+  }
+}
