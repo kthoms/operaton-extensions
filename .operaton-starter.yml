@@ -28,6 +28,7 @@ extensions:
   - include: connectors/cloudevents/extension.yml
   - include: connectors/elasticsearch/extension.yml
   - include: connectors/gcp-pubsub/extension.yml
+  - include: connectors/gcs/extension.yml
   - include: connectors/github/extension.yml
   - include: connectors/google-workspace/extension.yml
   - include: connectors/hubspot/extension.yml
