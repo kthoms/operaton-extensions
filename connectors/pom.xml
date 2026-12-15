@@ -61,6 +61,7 @@
     <module>notion</module>
     <module>hubspot</module>
     <module>pagerduty</module>
+    <module>aws-dynamodb</module>
     <module>gcs</module>
     <!-- extensions:end -->
   </modules>
