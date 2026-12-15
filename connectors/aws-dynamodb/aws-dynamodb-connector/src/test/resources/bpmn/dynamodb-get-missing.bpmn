@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_dynamodb-get-missing" targetNamespace="http://operaton.org/extensions/aws-dynamodb/test">
+  <bpmn:process id="dynamodb-get-missing" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="get" name="get">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="table">${tracking}</operaton:inputParameter>
+          <operaton:inputParameter name="key"><operaton:map><operaton:entry key="shipmentId">${shipmentId}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="notFoundErrorCode">UnknownShipment</operaton:inputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>aws-dynamodb-get</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="get"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="get" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:boundaryEvent id="b0" attachedToRef="get"><bpmn:errorEventDefinition errorRef="err_UnknownShipment"/></bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="e0" sourceRef="b0" targetRef="unknown"/>
+    <bpmn:endEvent id="unknown"/>
+  </bpmn:process>
+  <bpmn:error id="err_UnknownShipment" name="UnknownShipment" errorCode="UnknownShipment"/>
+</bpmn:definitions>
