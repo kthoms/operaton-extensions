@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**21 plugins · 45 connectors · 5 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**21 plugins · 45 connectors · 6 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -134,6 +134,7 @@ yet shows its status, "Incubating".
 | [Go](clients/go/README.md) | `github.com/kthoms/operaton-extensions/clients/go` | External task client for Operaton in Go - long-polling fetch-and-lock, typed variables, retries and BPMN errors, graceful shutdown, standard library only. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Rust](clients/rust/README.md) | `operaton-external-task-client` (crates.io) | Async external task client for Operaton in Rust (crates.io operaton-external-task-client) on tokio and reqwest, with typed variables, filters, retries, BPMN errors, back-off and graceful shutdown. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [C# / .NET](clients/dotnet/README.md) | `Kthoms.Operaton.ExternalTaskClient` (NuGet) | External task client for Operaton in C# (.NET 8, NuGet Kthoms.Operaton.ExternalTaskClient) with long polling, typed variables, filters, retries, BPMN errors, back-off and graceful shutdown. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Bash](clients/bash/README.md) | `operaton-etc.sh` (file from the release tag) | External task client for Operaton in Bash - handlers are scripts or functions, exit codes decide complete, failure or BPMN error; long polling, typed variables, lock renewal, graceful shutdown, only curl and jq. | 2.0, 2.1, 2.2 | Incubating |
 <!-- catalog:clients:end -->
 
 ## Quick start
@@ -176,7 +177,7 @@ Then publish a record from a service task once the engine transaction commits:
 
 Each extension also works without Spring Boot, on a plain or shared engine; its README shows how.
 
-### An external task client (TypeScript, Python, Go, Rust, C#)
+### An external task client (TypeScript, Python, Go, Rust, C#, Bash)
 
 | Language | Install |
 |---|---|
@@ -185,6 +186,7 @@ Each extension also works without Spring Boot, on a plain or shared engine; its 
 | Go | `go get github.com/kthoms/operaton-extensions/clients/go` |
 | Rust | `cargo add operaton-external-task-client` |
 | C# / .NET | `dotnet add package Kthoms.Operaton.ExternalTaskClient` |
+| Bash | `curl -fsSLO https://raw.githubusercontent.com/kthoms/operaton-extensions/clients/bash/v<version>/clients/bash/operaton-etc.sh` |
 
 ```ts
 import { Client, Variables } from "@kthoms/operaton-external-task-client";

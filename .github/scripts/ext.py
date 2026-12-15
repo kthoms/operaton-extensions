@@ -30,7 +30,8 @@ Subcommands (all paths relative to the current directory, normally the repositor
                                 (empty for build: go, whose version is its tag)
   version-at <ext> <ref>        the same, read from git object <ref>; exit 3 if no manifest
   set-version <ext> <version>   write <version> into the extension's POMs / package.json(+lock) /
-                                pyproject.toml / Cargo.toml(+lock) / Directory.Build.props <Version>; nothing for go
+                                pyproject.toml / Cargo.toml(+lock) / Directory.Build.props <Version> / the ETC_VERSION line of
+                                operaton-etc.sh; nothing for go
   normalize <version>           stdin -> stdout with each whole occurrence of <version> replaced
                                 by @VERSION@ (used to ignore release/snapshot version bumps)
 
@@ -49,10 +50,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 KINDS = {"plugins": "plugin", "connectors": "connector", "clients": "client-sdk"}
-BUILDS = {"maven", "npm", "python", "go", "cargo", "dotnet"}
-CLIENT_BUILDS = {"npm", "python", "go", "cargo", "dotnet"}
+BUILDS = {"maven", "npm", "python", "go", "cargo", "dotnet", "bash"}
+CLIENT_BUILDS = {"npm", "python", "go", "cargo", "dotnet", "bash"}
 # the coordinate type each build publishes (operaton-starter's coordinate types)
-COORDINATE_TYPES = {"maven": "maven", "npm": "npm", "python": "pypi", "go": "go", "cargo": "crates", "dotnet": "nuget"}
+COORDINATE_TYPES = {"maven": "maven", "npm": "npm", "python": "pypi", "go": "go", "cargo": "crates", "dotnet": "nuget", "bash": "download"}
 STATUSES = {"incubating", "stable", "deprecated"}
 MINOR_RE = re.compile(r"^[0-9]+\.[0-9]+$")
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
@@ -230,7 +231,7 @@ def manifest_errors(ext):
     elif build and kind in ("plugin", "connector") and build != "maven":
         errors.append(f"{path}: a {kind} is built with maven, not '{build}'")
     elif build and kind == "client-sdk" and build not in CLIENT_BUILDS:
-        errors.append(f"{path}: a client is built with npm, python, go, cargo or dotnet, not '{build}'")
+        errors.append(f"{path}: a client is built with npm, python, go, cargo, dotnet or bash, not '{build}'")
     compat = data.get("compatibility")
     if compat not in (None, "", []):
         if not isinstance(compat, list):
@@ -607,6 +608,8 @@ def _toml_section_set_version(text, section, version):
 
 
 _DOTNET_VERSION_RE = re.compile(r"(<Version>)\s*([^<\s]+)\s*(</Version>)")
+# bash: the whole line ETC_VERSION="<version>" at column 0 of operaton-etc.sh
+_BASH_VERSION_RE = re.compile(r'^(ETC_VERSION=")([^"\n]*)(")[ \t]*$', re.M)
 
 
 def build_of(ext):
@@ -631,6 +634,9 @@ def project_version(ext):
     if build == "dotnet":
         m = _DOTNET_VERSION_RE.search((ext / "Directory.Build.props").read_text(encoding="utf-8"))
         return m.group(2) if m else None
+    if build == "bash":
+        m = _BASH_VERSION_RE.search((ext / "operaton-etc.sh").read_text(encoding="utf-8"))
+        return m.group(2) if m else None
     return ""  # go: the version is the tag
 
 
@@ -646,7 +652,7 @@ def project_version_at(ext, ref):
     with tempfile.TemporaryDirectory() as tmp:
         target = Path(tmp) / ext
         target.mkdir(parents=True)
-        for rel in ("extension.yml", "pom.xml", "package.json", "pyproject.toml", "Cargo.toml", "Directory.Build.props"):
+        for rel in ("extension.yml", "pom.xml", "package.json", "pyproject.toml", "Cargo.toml", "Directory.Build.props", "operaton-etc.sh"):
             content = show(rel)
             if content is not None:
                 (target / rel).write_bytes(content)
@@ -758,6 +764,12 @@ def set_version(ext, version):
         text, n = _DOTNET_VERSION_RE.subn(lambda m: f"{m.group(1)}{version}{m.group(3)}", f.read_text(encoding="utf-8"), count=1)
         if n != 1:
             fail(f"{f}: no <Version>", 2)
+        f.write_text(text, encoding="utf-8")
+    elif build == "bash":
+        f = ext / "operaton-etc.sh"
+        text, n = _BASH_VERSION_RE.subn(lambda m: f'{m.group(1)}{version}{m.group(3)}', f.read_text(encoding="utf-8"))
+        if n != 1:
+            fail(f'{f}: expected exactly one ETC_VERSION="..." line, found {n}', 2)
         f.write_text(text, encoding="utf-8")
     elif build == "go":
         pass  # nothing to write: the tag is the version

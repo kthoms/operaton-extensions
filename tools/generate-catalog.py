@@ -51,9 +51,10 @@ CLIENT_PACKAGE = {
     "go": "`github.com/kthoms/operaton-extensions/clients/go`",
     "rust": "`operaton-external-task-client` (crates.io)",
     "dotnet": "`Kthoms.Operaton.ExternalTaskClient` (NuGet)",
+    "bash": "`operaton-etc.sh` (file from the release tag)",
 }
-CLIENT_LANGUAGE = {"js": "TypeScript / JavaScript", "python": "Python", "go": "Go", "rust": "Rust", "dotnet": "C# / .NET"}
-CLIENT_ORDER = ["js", "python", "go", "rust", "dotnet"]
+CLIENT_LANGUAGE = {"js": "TypeScript / JavaScript", "python": "Python", "go": "Go", "rust": "Rust", "dotnet": "C# / .NET", "bash": "Bash"}
+CLIENT_ORDER = ["js", "python", "go", "rust", "dotnet", "bash"]
 
 
 def status_label(data):

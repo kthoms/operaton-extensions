@@ -22,7 +22,7 @@ body:
       description: |
         plugin: changes or observes the engine itself (a ProcessEnginePlugin: listeners, history or job handlers, engine configuration).
         connector: a process step talks to an external system (Operaton Connect connector, JavaDelegate or external task worker).
-        client: an external task client for a language other than Java (js, python, go, rust and dotnet exist already).
+        client: an external task client for a language other than Java (js, python, go, rust, dotnet and bash exist already).
       options:
         - connector
         - plugin
