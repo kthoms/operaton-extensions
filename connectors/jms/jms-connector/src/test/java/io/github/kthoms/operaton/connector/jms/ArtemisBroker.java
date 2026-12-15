@@ -65,6 +65,20 @@ public final class ArtemisBroker {
         return new ActiveMQConnectionFactory(CONTAINER.getBrokerUrl());
     }
 
+    /** The host and port of the broker's core protocol port as {@code host:port}. */
+    public static String endpoint() {
+        java.net.URI uri = java.net.URI.create(CONTAINER.getBrokerUrl());
+        return uri.getHost() + ":" + uri.getPort();
+    }
+
+    public static String user() {
+        return CONTAINER.getUser();
+    }
+
+    public static String password() {
+        return CONTAINER.getPassword();
+    }
+
     public static ConnectionFactory factory() {
         return FACTORY;
     }

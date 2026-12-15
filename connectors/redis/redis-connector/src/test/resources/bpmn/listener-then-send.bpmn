@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="listener-then-send" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="listener"/>
+    <serviceTask id="listener" name="Register a failing listener" operaton:class="io.github.kthoms.operaton.connector.redis.EarlierListenerDelegate"/>
+    <sequenceFlow id="f2" sourceRef="listener" targetRef="send"/>
+    <serviceTask id="send" name="Append" operaton:delegateExpression="${redis}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">XADD</operaton:inputParameter>
+          <operaton:inputParameter name="key">${stream}</operaton:inputParameter>
+          <operaton:inputParameter name="value">${orderId}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f3" sourceRef="send" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

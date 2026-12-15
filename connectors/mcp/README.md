@@ -130,6 +130,17 @@ engine run it again. Instead `text` is cut to `max-result-chars`, `content` and 
 valid JSON) are null, `truncated` is `true` and the engine log gets a warning. A process that cannot accept a cut answer
 routes on `truncated`. A binary resource (a blob) is only in `contents`, as base64.
 
+#### String variable limit
+
+The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 characters on Oracle (`NVARCHAR2(2000)`), 4000 on the other databases (`activiti.<db>.create.engine.sql` in `operaton-engine`). A longer string fails the task when the transaction ends, and a job retry calls the tool again. `max-result-chars` (default 1,000,000) does not help: it bounds an answer far above that column. Where the connector or delegate writes a variable itself, it therefore stores a text longer than `string-variable-limit` (default 2000, 1 to 4000, anything else stops the start) as an object value in the JSON data format, which reads back as the same `String`; that needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`):
+
+- **The delegate**: `resultVariable` and every output variable (`<resultVariable>Content`, `...StructuredContent`, `...Names`, ...). A `callTool` may change something on the server, and its answer can be as long as `max-result-chars`, so with a `max-result-chars` above the limit the delegate refuses before the call when the engine has no JSON serializer: a failure to store the answer after the tool ran would make every retry run the tool again. Without Spin, set `max-result-chars` to the limit: the answer is then cut to it (`truncated` is `true`).
+- **The tool error variables** `mcpTool` and `mcpErrorText` (or your `errorVariablePrefix`) that go with the BPMN error: they follow the same rule for the connector and the delegate. When such a text cannot be stored because the engine has no JSON serializer, the call ends as an incident that names the reason instead of as the BPMN error (the tool's own error text is in the message), and never as a database error at flush time.
+
+**The connector's output mapping** cannot do this conversion: an expression such as `${text}` unwraps the value to a plain `String`. Map JSON outputs through Spin, `<operaton:outputParameter name="structured">${S(structuredContent)}</operaton:outputParameter>` (a JSON variable without a length limit; `S(content)`, `S(tools)`, `S(names)`, `S(resources)`, `S(prompts)`, `S(messages)` and `S(contents)` likewise). `text` is not JSON in general: use the delegate for a tool whose text can be longer than your database's limit (2000 on Oracle, 4000 otherwise), or set `max-result-chars` to that limit so that the text is cut and `truncated` tells the process.
+
+The inbound server has its own `server.string-variable-limit` for the arguments of a tool call (see [Exposing processes as MCP tools](#exposing-processes-as-mcp-tools)).
+
 #### Outcomes: BPMN error or incident
 
 | Situation | Result |
@@ -249,6 +260,7 @@ All under `operaton.extensions.connector.mcp.` (Spring Boot). The plugin has the
 | `enabled` | `true` | Register the `McpPlugin` (outbound). |
 | `default-request-timeout` | `PT30S` | Request timeout of a `url` call. |
 | `max-result-chars` | `1000000` | Largest text of one output. |
+| `string-variable-limit` | `2000` | Longest text the delegate and the tool error variables store as a string variable; longer texts become a JSON object value (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases, where you may raise it; anything else stops the start. Plugin setter `setStringVariableLimit`. See [String variable limit](#string-variable-limit). |
 | `allowed-urls` | empty | URL prefixes (origin, optionally a path: `https://tools.example.com`, `https://hub.example.com/mcp`) that the `url` input may call. Empty: every `url` call is refused. Does not apply to named connections, which the operator configured. The path of a `url` is normalized first and the normalized path is the one sent; a path with an encoded dot, slash or backslash (`%2e`, `%2f`, `%5c`) or a path parameter (`;`) is refused. |
 | `connections.<name>.url` | | MCP endpoint URL (required, no user info, no fragment); without a path `/mcp` (`/sse` for SSE). |
 | `connections.<name>.transport` | `streamable-http` | Or `sse`: the older HTTP+SSE transport, the URL is the event stream. |
@@ -265,6 +277,7 @@ All under `operaton.extensions.connector.mcp.` (Spring Boot). The plugin has the
 | `server.allow-anonymous` | `false` | Must be `true` when no token or client is configured (startup fails otherwise), and then needs `allowed-origins` or `allowed-hosts`. |
 | `server.blocking-timeout` / `server.poll-interval` | `PT5S` / `PT0.1S` | Wait of a tool call for the instance to end; at most `PT1M`. |
 | `server.status-tool` | `true` | Offer `get_process_instance_status`. |
+| `server.string-variable-limit` | `2000` | Longest tool argument stored as a string variable of the started process; a longer argument (a `string`, or the JSON text of an `object` or `array`) is stored as a JSON object value that reads back as the same text, and the call is never refused for its length. 1 to 4000, as above; set it alongside `string-variable-limit`. The engine needs Spin JSON for a longer argument; without it the tool call fails with an explanation and no process is started. |
 | `server.max-request-bytes` | `1048576` | Largest request body. |
 | `server.allowed-origins` / `server.allowed-hosts` | empty | Accepted `Origin` and `Host` header values; a `:*` suffix matches any port. Empty: an `Origin` must be the server's own host, the `Host` is not checked. |
 | `server.tools.<name>.process-definition-key` / `description` | | Required. The name is 1 to 128 letters, digits, `_`, `.` or `-`. |
@@ -318,8 +331,12 @@ Design notes and guesses:
   stateless and any node answers any request. Tools only: resources and prompts have no natural process mapping.
 - **The process instance is the state.** The server keeps no tables of its own: ownership (`mcpClient`) and the tool
   (`mcpTool`) are process variables, results come from the history.
-- **Outputs as strings.** Every output is a string, boolean or number, so an engine without Spin or object
-  serialization settings can hold them; JSON outputs are strings a process parses with Spin, FEEL or a bean.
+- **Outputs as strings.** Every output is a string, boolean or number, so an engine without object serialization
+  settings can hold them; JSON outputs are strings a process parses with Spin, FEEL or a bean. A text longer than the
+  `string-variable-limit` is stored by the delegate (and the error variables, and the inbound server) as a JSON object
+  value, which needs Spin JSON in the engine, see [String variable limit](#string-variable-limit).
+- **Ported code:** `internal/LongText.java` (CIB seven, Apache-2.0, via the AI LLM connector of this repository, see
+  `NOTICE`); nothing else is ported.
 - **Content blocks are serialized with their `type`.** Jackson erases the element type of a bare `List`, which drops the
   polymorphic `type` of MCP content blocks, so lists are written with their element type declared.
 - **Engine versions.** `Context.getProcessEngineConfiguration()` throws `IllegalStateException` outside a command in Operaton

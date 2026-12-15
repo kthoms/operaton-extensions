@@ -153,7 +153,8 @@ public class ExternalTaskConsumer extends ScheduledPollConsumer {
                     new ExternalTaskOutcome.Task(task.getId(), task.getWorkerId(), task.getRetries()),
                     exchange,
                     policy,
-                    !endpoint.isAsync());
+                    !endpoint.isAsync(),
+                    endpoint::storable);
         } catch (RuntimeException e) {
             // the engine refused the answer (task cancelled meanwhile, lock lost): visible, and the poll goes on
             getExceptionHandler().handleException("Could not answer external task " + task.getId(), exchange, e);

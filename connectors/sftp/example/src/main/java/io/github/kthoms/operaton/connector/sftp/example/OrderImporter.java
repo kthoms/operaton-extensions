@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.variable.Variables;
 import org.operaton.bpm.engine.variable.value.FileValue;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -86,7 +87,14 @@ public class OrderImporter implements JavaDelegate {
         rejected.forEach(line -> report.append("  ").append(line).append('\n'));
         execution.setVariable("importedRows", imported);
         execution.setVariable("rejectedRows", rejected.size());
-        execution.setVariable("report", report.toString());
+        // a file variable, not a string: the list of rejected rows has no upper bound, and a string variable of
+        // more than 2000 (Oracle) or 4000 characters cannot be stored by the engine
+        execution.setVariable(
+                "report",
+                Variables.fileValue("report.txt")
+                        .file(report.toString().getBytes(StandardCharsets.UTF_8))
+                        .mimeType("text/plain")
+                        .create());
     }
 
     private static String validate(String[] fields) {

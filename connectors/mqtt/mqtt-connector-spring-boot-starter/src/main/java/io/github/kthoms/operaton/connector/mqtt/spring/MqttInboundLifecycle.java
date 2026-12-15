@@ -22,12 +22,15 @@ import org.springframework.context.SmartLifecycle;
 /**
  * Starts the inbound consumers once the application context is complete (after the engine and the auto-deployment)
  * and stops them first on shutdown, before the engine goes away.
+ *
+ * <p>No lock of its own: the plugin serialises start and stop and lets a stop end a start that is still running, so a
+ * shutdown during a slow start is not held up behind it.
  */
 class MqttInboundLifecycle implements SmartLifecycle {
 
     private final MqttConnectorPlugin plugin;
     private final ProcessEngine processEngine;
-    private boolean running;
+    private volatile boolean running;
 
     MqttInboundLifecycle(MqttConnectorPlugin plugin, ProcessEngine processEngine) {
         this.plugin = plugin;
@@ -35,19 +38,19 @@ class MqttInboundLifecycle implements SmartLifecycle {
     }
 
     @Override
-    public synchronized void start() {
+    public void start() {
         plugin.startConsumers(processEngine);
         running = true;
     }
 
     @Override
-    public synchronized void stop() {
+    public void stop() {
         plugin.stopConsumers();
         running = false;
     }
 
     @Override
-    public synchronized boolean isRunning() {
+    public boolean isRunning() {
         return running;
     }
 

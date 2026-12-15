@@ -38,5 +38,18 @@ public enum RedisOperation {
      * Releases a lock held with the token. After commit by default (the lock is released only once the state it
      * protected is committed; a failure goes to the failure handler); {@code IMMEDIATE} outputs {@code released}.
      */
-    UNLOCK
+    UNLOCK;
+
+    /**
+     * Whether the operation changes something in Redis. A delegate refuses such an operation before the call when its
+     * result might not fit a string variable and the engine cannot store a JSON object value, because a failure to
+     * store the result after Redis applied the change would make every job retry repeat it (an increment or a push
+     * twice). Reads are never refused.
+     */
+    public boolean changesRedis() {
+        return switch (this) {
+            case GET, HGET, HGETALL -> false;
+            case SET, DELETE, INCREMENT, HSET, LPUSH, RPUSH, LPOP, RPOP, PUBLISH, XADD, LOCK, UNLOCK -> true;
+        };
+    }
 }

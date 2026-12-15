@@ -8,7 +8,8 @@
 # the root of every Java extension (plugins/*, connectors/* with a pom.xml), or of the given ones, so
 # each extension and its example build with ./mvnw from the extension's own folder
 # (docs/conventions/module-structure.md). The copies are identical to the root wrapper; run this after
-# the root wrapper changes. .github/scripts/check-structure.sh fails for a missing or differing copy.
+# the root wrapper changes. .github/scripts/check-structure.sh fails for a missing or differing copy
+# (on `release`, only for one the change breaks: extensions released before this rule have none).
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"

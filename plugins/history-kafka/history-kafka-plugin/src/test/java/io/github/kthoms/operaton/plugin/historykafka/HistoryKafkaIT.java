@@ -120,6 +120,7 @@ class HistoryKafkaIT {
         assertThat(records)
                 .extracting(r -> JSON.readTree(r.value()).get("type").asText())
                 .containsExactly("process-instance.start", "process-instance.end");
+        plugin.getHandler().flush(Duration.ofSeconds(10));
         assertThat(plugin.getHandler().getPublishedCount()).isEqualTo(2);
     }
 
@@ -154,7 +155,7 @@ class HistoryKafkaIT {
     }
 
     @Test
-    void closingTheEngineClosesTheProducerAndUnreachableBrokerFailsLoudly() {
+    void closingTheEngineClosesTheProducerAndUnreachableBrokerIsCountedNotBlocking() {
         HistoryKafkaPlugin plugin = new HistoryKafkaPlugin();
         plugin.setBootstrapServers("localhost:1");
         plugin.setSendMode(SendMode.SYNC);
@@ -172,9 +173,9 @@ class HistoryKafkaIT {
                 .addClasspathResource("bpmn/simple.bpmn")
                 .deploy();
 
-        assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("simple"))
-                .isInstanceOf(HistoryKafkaException.class)
-                .hasMessageContaining("after the engine transaction committed");
+        // the command returns without waiting for the unreachable broker; the failure is logged and counted
+        engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(Duration.ofSeconds(20));
         assertThat(plugin.getHandler().getFailedCount()).isPositive();
         engine.close();
         engine = null;

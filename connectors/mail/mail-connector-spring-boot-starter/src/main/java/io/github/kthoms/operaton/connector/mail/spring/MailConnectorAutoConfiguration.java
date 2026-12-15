@@ -31,7 +31,7 @@ public class MailConnectorAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public MailService operatonMailService(MailConnectorProperties p) {
-        return new MailService(settings(p));
+        return new MailService(settings(p), p.getStringVariableLimit());
     }
 
     @Bean

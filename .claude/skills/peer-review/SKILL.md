@@ -319,6 +319,9 @@ A merge that GitHub refuses (conflicts, failing or pending checks, missing appro
 ## Edge cases
 
 - **Your own PR:** works, but use `review-code` for your own work before merge; it adds the fix pass and the gates.
+- **A PR that adds or changes an extension** (`plugins/`, `connectors/`, `clients/`): run `/review-extension <N>` as
+  well; it checks the PR against every requirement ID of `docs/conventions/extension-guidelines.md` and against the
+  two most similar extensions, which this skill does not.
 - **A prior approval:** does not replace your read of the diff.
 - **No linked issue:** Step 2 is empty; the PR body is the only claim set. Not a finding.
 - **A verdict over `VERDICT_MAX_CHARS`:** summarize it, and offer the full text as a file.

@@ -73,7 +73,7 @@ Required keys: `id`, `kind`, `title`, `shortDescription`, `icon`, `buildSystem`,
 `status`, `documentationUrl` from the folder, and the coordinates from the build system. A Maven
 coordinate of a plugin or connector has the groupId `io.github.kthoms.operaton.<kind>.<id>` and the
 artifactId `<id>-<kind>` or `<id>-<kind>-<suffix>`; a client has one coordinate of the registry's
-type (`npm`, `pypi`, `go` or `crates`) with a `name`: `{ type: npm, name: "@kthoms/operaton-external-task-client" }`.
+type (`npm`, `pypi`, `go`, `crates`, `nuget` or `download`, the last for a file fetched from the release tag, as with `bash`) with a `name`: `{ type: npm, name: "@kthoms/operaton-external-task-client" }`.
 
 The `version` of a coordinate is the latest released version and is absent until the first release.
 The release scripts write it, never a contributor
@@ -102,7 +102,7 @@ kebab-case (`kafka`, `history-cleanup-metrics`).
     src/main/java/io/github/kthoms/operaton/<kind>/<name-without-dashes>/
     src/main/resources/
     src/test/java/...                      unit and engine tests (embedded engine, H2)
-  <name>-<kind>-spring-boot-starter/       optional: Spring Boot auto-configuration
+  <name>-<kind>-spring-boot-starter/       Spring Boot auto-configuration (STRUCT-7)
   example/                                 a runnable, near-real-world Spring Boot application (never released)
     pom.xml, compose.yaml, README.md, src/main/..., src/test/... (Testcontainers ITs)
 ```
@@ -120,14 +120,15 @@ Rules:
 ### One client (external task client)
 
 ```
-clients/<language>/                 language: js | python | go | rust | dotnet
-  extension.yml                     kind: client-sdk, buildSystem: npm | python | go | cargo | dotnet
+clients/<language>/                 language: js | python | go | rust | dotnet | bash
+  extension.yml                     kind: client-sdk, buildSystem: npm | python | go | cargo | dotnet | bash
   README.md, CHANGELOG.md, NOTICE (when ported), docs/
   <the language's native project>   package.json + src/ (TypeScript, published as @kthoms/operaton-external-task-client),
                                     pyproject.toml + src/ (PyPI operaton-external-task-client),
                                     go.mod (module github.com/kthoms/operaton-extensions/clients/go),
                                     Cargo.toml + src/ (crates.io operaton-external-task-client),
-                                    Kthoms.Operaton.ExternalTaskClient.sln + src/ (C#, NuGet Kthoms.Operaton.ExternalTaskClient)
+                                    Kthoms.Operaton.ExternalTaskClient.sln + src/ (C#, NuGet Kthoms.Operaton.ExternalTaskClient),
+                                    operaton-etc.sh (Bash, a sourced library; no registry, the file of the release tag)
   tests/ or the language's test folder   unit tests + integration tests against a real engine
   example/                          a near-real-world worker with compose.yaml starting operaton/operaton
 ```
@@ -193,6 +194,15 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
   unchanged, and the release, manifest and catalog tooling.
 - Every run: the catalog check, the tests of the scripts (`.github/scripts/test_ext.py`) and the
   structure check (`.github/scripts/check-structure.sh`) of **every** extension, a few seconds.
+  On pull requests into and pushes to `release`, the structure check runs with `--since <base>`
+  (`lib.sh structure_since`: for a pull request the current tip of `release` it merges into, the
+  first parent of the checked-out merge commit, not the possibly older `pull_request.base.sha`; for
+  a push the commit before it): a deviation the extension already had at the base is a warning, and only the
+  deviations the change introduces fail, because the extension folders there stay at their
+  released states, which predate rules added later (such as the per-extension
+  [Maven Wrapper](module-structure.md#maven-wrapper)). Everywhere else (and on `release` when the
+  base is unknown or empty, or for an extension the change adds) every deviation fails. A baseline
+  run that does not complete (a crash of the check or of a helper) fails the check.
 - One job per (extension, Operaton minor): unit and engine tests of the extension's artifact
   modules. **On pull requests into `develop`: the newest declared minor plus every minor the pull
   request adds to `compatibility` or whose `compatibility/operaton-<minor>/` pin it changes; the
@@ -289,6 +299,15 @@ the update is recognised by tags and GitHub releases and idempotent.
      next minor release. Tooling fixes on `develop` reach `release` only with the next minor
      release. An extension deleted on `main` stays on `release` (and a patch candidate) until it
      is removed there by hand.
+   - **`release` is never merged with `main` or `develop`.** A merge would bring unreleased
+     changes of every extension into its patch line. The shared tree on `release` equals that of
+     the latest minor release tag, so its CI runs the tests of that tag against extension folders
+     at their released states: a test in the shared tree (`.github/scripts/test_*.py`,
+     `tools/**/tests`) must hold for any set of extension folders, never assert a count or a file
+     that only `develop` has. When a shared-file fix is needed on `release` before the next minor
+     release (for example a test that fails there and blocks Dependabot pull requests), the
+     maintainer opens the same change as a pull request into `release` once it is on `develop`;
+     the next sync takes the identical file from the tag.
 4. A final job commits, on `develop`, each released extension's next minor `-SNAPSHOT` and its
    released version in the install metadata (`release-metadata.sh --if-newer`).
 

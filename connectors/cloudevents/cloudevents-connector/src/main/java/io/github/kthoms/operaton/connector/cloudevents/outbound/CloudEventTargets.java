@@ -104,7 +104,17 @@ public final class CloudEventTargets implements AutoCloseable {
      */
     @Override
     public void close() {
-        dispatcher.close();
+        try {
+            dispatcher.close();
+        } catch (RuntimeException | Error primary) {
+            // the resources are released whatever the drain threw; a failure of that does not hide the first one
+            try {
+                senders.values().forEach(CloudEventSender::close);
+            } catch (RuntimeException | Error secondary) {
+                primary.addSuppressed(secondary);
+            }
+            throw primary;
+        }
         senders.values().forEach(CloudEventSender::close);
     }
 

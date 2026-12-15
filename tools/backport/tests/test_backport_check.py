@@ -553,11 +553,15 @@ class RealOriginsTest(unittest.TestCase):
     """Class test over the repository's own origin.yml files."""
 
     def test_every_origin_in_the_repository_loads(self):
+        # Holds on every branch that carries this file: on `release` the extension folders are at
+        # their released states (an origin.yml added on develop after a release is not there), so
+        # the test checks the root and that the files are found, never how many develop has.
         root = Path(__file__).resolve().parents[3]
+        self.assertTrue((root / "tools" / "backport" / "backport_check.py").is_file(), root)
         files = sorted(root.glob("*/*/origin.yml"))
+        self.assertTrue(files, f"no */*/origin.yml below {root}")
         origins = find_origins(root)
         self.assertEqual(len(origins), len(files))
-        self.assertGreaterEqual(len(origins), 15)
         for o in origins:
             if o.track == "commits":
                 self.assertRegex(o.ported, r"^[0-9a-f]{40}$", o.ext)

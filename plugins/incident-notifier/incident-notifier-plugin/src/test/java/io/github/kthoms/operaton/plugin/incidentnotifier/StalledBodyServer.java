@@ -18,7 +18,7 @@ import java.util.concurrent.Executors;
 
 /**
  * A local HTTP server for the "answer stalls after the headers" case. {@code /stall[/status[/...]]} sends the
- * status line, the headers (a body of a million bytes is announced) and one byte, then holds the connection
+ * status line, the headers (a body of 10,000 bytes is announced, under the size cap) and one byte, then holds the connection
  * open until the server is closed. {@code /ok} answers with the body given to the constructor, and
  * {@code /big/<n>} with {@code n} bytes.
  */
@@ -67,7 +67,7 @@ final class StalledBodyServer implements AutoCloseable {
         int status = segments.length > 2 && segments[2].matches("\\d{3}") ? Integer.parseInt(segments[2]) : 200;
         exchange.getRequestBody().readAllBytes();
         exchange.getResponseHeaders().add("Content-Type", "application/json");
-        exchange.sendResponseHeaders(status, 1_000_000);
+        exchange.sendResponseHeaders(status, 10_000);
         OutputStream out = exchange.getResponseBody();
         out.write('{');
         out.flush();
@@ -76,11 +76,7 @@ final class StalledBodyServer implements AutoCloseable {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }
-        try {
-            exchange.close();
-        } catch (RuntimeException closing) {
-            // the client has long gone; closing a response that is shorter than announced may complain
-        }
+        exchange.close();
     }
 
     /** The URL of {@code path} on this server. */

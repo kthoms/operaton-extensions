@@ -50,7 +50,7 @@ class ProduceTest {
                         .putValue("payload", "{\"orderId\":\"order-4711\"}")
                         .putValue("traceparent", TRACEPARENT));
 
-        List<ConsumerRecord<String, String>> records = KafkaBroker.read(topic, Duration.ofSeconds(2));
+        List<ConsumerRecord<String, String>> records = KafkaBroker.awaitRecords(topic, 1, Duration.ofSeconds(30));
         assertThat(records).hasSize(1);
         ConsumerRecord<String, String> record = records.get(0);
         assertThat(record.key()).isEqualTo("order-4711");
@@ -75,7 +75,7 @@ class ProduceTest {
                                 .putValue("traceparent", "not-a-traceparent"));
 
         ConsumerRecord<String, String> record =
-                KafkaBroker.read(topic, Duration.ofSeconds(2)).get(0);
+                KafkaBroker.awaitRecords(topic, 1, Duration.ofSeconds(30)).get(0);
         assertThat(record.headers().lastHeader(ProduceAction.TRACEPARENT)).isNull();
     }
 
@@ -104,7 +104,7 @@ class ProduceTest {
                         "bk-1",
                         Variables.putValue("topic", topic).putValue("payload", "hello"));
 
-        List<ConsumerRecord<String, String>> records = KafkaBroker.read(topic, Duration.ofSeconds(2));
+        List<ConsumerRecord<String, String>> records = KafkaBroker.awaitRecords(topic, 1, Duration.ofSeconds(30));
         assertThat(records).hasSize(1);
         assertThat(records.get(0).key()).isEqualTo("bk-1");
         assertThat(records.get(0).value()).isEqualTo("hello");

@@ -217,7 +217,8 @@ class InboxEngineTest {
         assertThat(afterFirst.state()).isEqualTo(InboxState.PENDING);
         assertThat(afterFirst.attempts()).isEqualTo(1);
         assertThat(afterFirst.nextAttemptAt()).isEqualTo(T0.plusSeconds(10));
-        assertThat(afterFirst.lastError()).contains("No process instance or message start event matched");
+        assertThat(afterFirst.lastError())
+                .contains("No process instance waiting for the message matched the correlation keys");
         assertThat(jobs()).hasSize(1);
         assertThat(jobs().get(0).getId()).isEqualTo(afterFirst.jobId());
         assertThat(jobs().get(0).getDuedate()).isEqualTo(Date.from(T0.plusSeconds(10)));
@@ -558,6 +559,69 @@ class InboxEngineTest {
                 .singleResult();
         assertThat(started.getBusinessKey()).isEqualTo("order-77");
         assertThat(runtime.getVariable(started.getId(), "orderId")).isEqualTo(77L);
+    }
+
+    @Test
+    void aKeyedMessageNeverStartsAnInstanceThroughAMessageStartEventOfTheSameName() {
+        // the same message name starts one process and is awaited by another: the correlation keys name the waiting one
+        deploy("starter", Models.startedByMessage("starter", Models.MESSAGE));
+        deploy("order", Models.waiting("order"));
+        ProcessInstance instance = startAtPrepare("order", Map.of("orderId", 7L));
+
+        InboxEntry entry = inbox.submit(CorrelationRequest.message(Models.MESSAGE)
+                        .messageId("keyed")
+                        .correlationKey("orderId", 7L)
+                        .build())
+                .entry();
+        runDueJobs();
+
+        // not delivered, and above all nothing was started: the engine would have started "starter" here
+        InboxEntry waiting = entry(entry.id());
+        assertThat(waiting.state()).isEqualTo(InboxState.PENDING);
+        assertThat(waiting.attempts()).isEqualTo(1);
+        assertThat(runtime.createProcessInstanceQuery()
+                        .processDefinitionKey("starter")
+                        .count())
+                .isZero();
+
+        completePrepare(instance);
+        at(T0.plusSeconds(10));
+        runDueJobs();
+
+        InboxEntry delivered = entry(entry.id());
+        assertThat(delivered.state()).isEqualTo(InboxState.DELIVERED);
+        assertThat(delivered.processInstanceId()).isEqualTo(instance.getId());
+        assertThat(isAtShip(instance)).isTrue();
+        assertThat(runtime.createProcessInstanceQuery()
+                        .processDefinitionKey("starter")
+                        .count())
+                .isZero();
+    }
+
+    @Test
+    void anUnkeyedMessageStillStartsAnInstanceThroughAMessageStartEvent() {
+        deploy("starter", Models.startedByMessage("starter", Models.MESSAGE));
+        deploy("order", Models.waiting("order"));
+
+        String id = inbox.submit(CorrelationRequest.message(Models.MESSAGE)
+                        .messageId("unkeyed")
+                        .businessKey("order-5")
+                        .build())
+                .entry()
+                .id();
+        runDueJobs();
+
+        InboxEntry delivered = entry(id);
+        assertThat(delivered.state()).isEqualTo(InboxState.DELIVERED);
+        assertThat(runtime.createProcessInstanceQuery()
+                        .processInstanceId(delivered.processInstanceId())
+                        .singleResult()
+                        .getBusinessKey())
+                .isEqualTo("order-5");
+        assertThat(runtime.createProcessInstanceQuery()
+                        .processDefinitionKey("starter")
+                        .count())
+                .isEqualTo(1);
     }
 
     @Test

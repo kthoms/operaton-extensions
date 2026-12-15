@@ -12,11 +12,24 @@ a rolled-back command publishes nothing.
 Not for: driving process logic from Kafka (use a Kafka connector), or exactly-once pipelines.
 The Kafka send happens *after* the database commit and cannot be part of it:
 
+The engine fires the `COMMITTED` listeners *before* it closes the command's database connection, so
+the plugin never talks to Kafka inside the listener: it queues the events of the committed transaction
+for its own sender thread and returns. A broker outage therefore cannot hold pooled connections or job
+threads. This is the design of the [cloudevents connector](../../connectors/cloudevents/README.md).
+
 | Setup | Guarantee |
 |---|---|
-| `send-mode: async` (default) | at-most-once: a crash or broker outage between commit and send loses the events of that transaction; delivery errors are logged and counted, they cannot reach the caller. |
-| `send-mode: sync` + `failure-policy: fail` | the caller gets a `HistoryKafkaException` when Kafka does not acknowledge within `send-timeout`. The business transaction **is already committed** (it cannot be rolled back); retrying it may publish duplicates (every message has a unique `id` for de-duplication): at-least-once for callers that retry. Blocks the engine thread while waiting. |
-| `failure-policy: log-and-count` | failures are logged at `ERROR` and counted (`getFailedCount()`); nothing is thrown. |
+| any | at-most-once: a crash, a broker outage that outlasts the producer's retries, or a closed plugin between commit and send loses the events of that transaction. Delivery errors on the sender thread are logged at `ERROR` and counted (`getFailedCount()`); they cannot reach the caller, whose command has completed. |
+| `send-mode: async` (default) | the sender thread hands the records to the producer's buffer and goes on. |
+| `send-mode: sync` | the sender thread waits up to `send-timeout` for the broker's acknowledgement of the whole transaction before it takes the next one (back pressure on the queue). **It does not block the engine thread** (earlier versions did, and threw the failure to the caller): a failure on the sender thread cannot be thrown to the caller. |
+| `failure-policy: fail` (default) | additionally throws a `HistoryKafkaException` to the caller when the events of a transaction **cannot be queued** (queue full, `after-commit-queue-capacity`, or plugin closed). The business transaction **is already committed** and is not rolled back, and the engine skips the remaining `COMMITTED` listeners of that command (other plugins' after-commit work for it is lost). The engine also fires its `ROLLED_BACK` listeners after a `COMMITTED` listener threw (Operaton 2.1.6 `CommandContext`: command failed, then the transaction context's rollback); the plugin recognises its already handed-over batch and neither discards nor recounts it, so `getDiscardedCount()` stays for genuinely rolled-back transactions. The caller's command also counts as failed (an exception reaches it, and a surrounding transaction managed by Spring or JTA may roll back **its own** work even though the engine's database transaction is committed). Use `log-and-count` when that is worse than losing the history events. |
+| `failure-policy: log-and-count` | the same failures are logged at `ERROR` and counted; nothing is thrown, the remaining listeners run. |
+
+The queue holds committed transactions, one sender thread keeps them in commit order (records of one process
+instance keep their order). On shutdown (`close()`, called when the engine closes) the sender thread sends what
+is queued for `send-timeout`; events still unsent after that are logged at `ERROR` with type, topic, key and
+process instance (never the payload) and counted as failed. **On a plain engine without a shutdown hook the
+sender thread is a daemon:** a JVM that exits without closing the engine loses the queued events.
 
 History events are **deltas of the history rows**: an `end` event carries the end time but not the
 start time. Consumers join `start` and `end` events (the example does).
@@ -104,14 +117,15 @@ Invalid values (unknown category, bad topic name, ...) stop startup.
 | `cloud-events-source` | `urn:operaton:engine:<engine name>` | `source` attribute. |
 | `failure-policy` | `fail` | `fail` or `log-and-count`. |
 | `send-mode` | `async` | `async` or `sync`. |
-| `send-timeout` | `10s` | Sync wait per transaction; default of the producer's `max.block.ms`. |
+| `send-timeout` | `10s` | Sync wait per transaction on the sender thread; default of the producer's `max.block.ms`; how long closing waits for queued events. |
+| `after-commit-queue-capacity` | `1000` | Committed transactions that may wait for the sender thread, 1 to 1,000,000; when full, the next transaction's events are rejected (see `failure-policy`). |
 | `keep-database-handler` | `true` | `false` replaces the database history handler (history tables stay empty). |
 | `include-variable-values` | `false` | Include variable values in `variable-instance` events. |
 | `producer.*` | | Kafka producer properties, passed through. Defaults: `acks=all`, `enable.idempotence=true`, String serializers (not overridable). |
 
 **`bpm-platform.xml`**: the engine converts a plugin property only to `int`, `long`, `float` or `boolean` and
 otherwise passes the XML text to a single setter, so the list, map and enum settings have text setters with their
-own names. Everything else (`bootstrapServers`, `topic`, `topicPrefix`, `cloudEventsSource`, `sendTimeoutMillis`,
+own names. Everything else (`bootstrapServers`, `topic`, `topicPrefix`, `cloudEventsSource`, `sendTimeoutMillis`, `afterCommitQueueCapacity`,
 `keepDatabaseHandler`, `includeVariableValues`) is set by its plain name.
 
 | `bpm-platform.xml` property | Same as | Text form |
@@ -127,7 +141,7 @@ A malformed text stops startup with a message that names the property and the li
 The supplied producer (`setProducer`) is an object and can only be set from code.
 
 Plugin API extras: `setProducer(Producer<String,String>)` supplies your own producer (never closed by the
-plugin), `getHandler()` exposes `getPublishedCount()`, `getFailedCount()`, `getDiscardedCount()` (events of rolled-back transactions).
+plugin), `getHandler()` exposes `getPublishedCount()`, `getFailedCount()`, `getDiscardedCount()` (events of rolled-back transactions), `flush(Duration)` (waits until the queued transactions are sent and the broker acknowledged every record).
 
 ## Compatibility
 
@@ -158,7 +172,7 @@ Design notes and best-guess decisions:
 
 * Events are serialized and buffered per command context while the transaction runs (so a
   serialization problem fails the business transaction before commit); a `COMMITTED` transaction
-  listener sends the buffer, a `ROLLED_BACK` one drops it.
+  listener queues the buffer for the sender thread (bounded queue, drained on close, unsent events reported), a `ROLLED_BACK` one drops it.
 * Event payload: simple-typed bean properties of the history event, discovered by reflection per
   class (dates as ISO-8601). Unknown event classes get a derived category and are published too.
 * The producer is closed when the engine closes (a pre-command interceptor recognises the engine's

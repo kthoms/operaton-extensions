@@ -131,6 +131,15 @@ final class CorrelationInboxJobHandler implements JobHandler<InboxJobConfigurati
             builder.withoutTenantId();
         }
         builder.setVariables(entry.variables());
+        // Correlation keys name the process instance that must receive the message. The engine's fallback to a message
+        // start event of the same name (DefaultCorrelationHandler: no execution matched, not executionsOnly) ignores
+        // them, so a keyed message that arrives before its instance waits would start a NEW instance instead of
+        // waiting for the right one. A message without keys (or with only a business key) may start an instance: that
+        // is the documented message-start-event delivery.
+        boolean waitingExecutionsOnly = !entry.correlationKeys().isEmpty();
+        if (waitingExecutionsOnly) {
+            executionsOnly(builder);
+        }
 
         CorrelationHandlerResult match;
         try {
@@ -155,7 +164,7 @@ final class CorrelationInboxJobHandler implements JobHandler<InboxJobConfigurati
         }
 
         if (match == null) {
-            noMatch(commandContext, connection, entry, now);
+            noMatch(commandContext, connection, entry, now, waitingExecutionsOnly);
             return;
         }
 
@@ -184,9 +193,30 @@ final class CorrelationInboxJobHandler implements JobHandler<InboxJobConfigurati
                 entry.attempts() + 1);
     }
 
-    private void noMatch(CommandContext commandContext, Connection connection, InboxEntry entry, Instant now) {
+    /**
+     * Restricts the correlation to waiting executions. The public builder interface has no such switch; the
+     * implementation class has it on every supported minor (2.0, 2.1, 2.2; the engine tests of each minor cover it).
+     */
+    private static void executionsOnly(MessageCorrelationBuilder builder) {
+        if (!(builder instanceof MessageCorrelationBuilderImpl impl)) {
+            throw new CorrelationInboxException(
+                    "The engine's message correlation builder is a %s: only %s can be restricted to waiting executions, which entries with correlation keys need"
+                            .formatted(builder.getClass().getName(), MessageCorrelationBuilderImpl.class.getName()));
+        }
+        impl.executionsOnly();
+    }
+
+    private void noMatch(
+            CommandContext commandContext,
+            Connection connection,
+            InboxEntry entry,
+            Instant now,
+            boolean waitingExecutionsOnly) {
         int attempts = entry.attempts() + 1;
-        String reason = "No process instance or message start event matched the message (attempt " + attempts + ")";
+        String reason = (waitingExecutionsOnly
+                        ? "No process instance waiting for the message matched the correlation keys"
+                        : "No process instance or message start event matched the message")
+                + " (attempt " + attempts + ")";
         if (attempts >= settings.maxAttempts()) {
             LOG.error(
                     "The inbox entry {} (message '{}', message id {}) found no match in {} attempts and is dead",

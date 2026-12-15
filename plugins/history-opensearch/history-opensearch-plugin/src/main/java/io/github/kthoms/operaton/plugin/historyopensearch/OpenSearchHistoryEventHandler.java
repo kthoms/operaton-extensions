@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.plugin.historyopensearch;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.github.kthoms.operaton.plugin.historyopensearch.internal.AfterCommitDispatcher;
 import io.github.kthoms.operaton.plugin.historyopensearch.internal.BulkProcessor;
 import io.github.kthoms.operaton.plugin.historyopensearch.internal.BulkSender;
 import io.github.kthoms.operaton.plugin.historyopensearch.internal.DocumentMapper;
@@ -18,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.WeakHashMap;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import org.operaton.bpm.engine.impl.cfg.TransactionState;
 import org.operaton.bpm.engine.impl.context.Context;
@@ -33,16 +36,21 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Each event becomes a change to a <em>current-state document</em> (one per process instance,
  * activity instance, task, variable and incident). The changes are buffered per command context while
- * the transaction runs. A transaction listener on {@code COMMITTED} hands the buffer over for writing;
- * one on {@code ROLLED_BACK} drops it, so nothing is ever indexed for a rolled-back transaction. In
+ * the transaction runs. A transaction listener on {@code COMMITTED} only queues the buffer and returns;
+ * one on {@code ROLLED_BACK} drops it, so nothing is ever indexed for a rolled-back transaction. The
+ * engine fires {@code COMMITTED} before it closes the command's database connection, so the listener
+ * never waits for OpenSearch: an outage must not hold pooled connections and job threads. In
  * {@link SendMode#ASYNC} the documents are queued and a background thread writes them in bulk requests;
- * in {@link SendMode#SYNC} they are written, with retries, before the engine command returns.
+ * in {@link SendMode#SYNC} one transaction is written (with retries) by the plugin's sender thread
+ * before it takes the next. Neither queue blocks the committing thread: when one is full, the documents
+ * are rejected at once. The design is the one of the cloudevents connector.
  *
  * <p><b>Delivery guarantee.</b> The write happens after the database commit and cannot take part in it.
  * If the JVM dies, or OpenSearch stays unreachable past the retries, the documents of that transaction
- * are lost (at-most-once). {@link SendMode#SYNC} plus {@link FailurePolicy#FAIL} reports a failed write to
- * the caller, who can retry the business operation; indexing is idempotent (upsert by id), so a retry
- * does not duplicate documents.
+ * are lost (at-most-once). Failures on the writer threads are logged and counted ({@link #getFailedCount()});
+ * only documents that cannot be queued (queue full, plugin closed) are reported to the caller, with
+ * {@link FailurePolicy#FAIL}. {@link #close()} writes what is queued and reports what it could not write.
+ * Indexing is idempotent (upsert by id), so replaying a transaction does not duplicate documents.
  *
  * <p>Thread-safe: instances are shared by all engine threads. The shared mutable state is the
  * (synchronized, weakly keyed) buffer registry, the counters, and the thread-safe writer. Each buffer
@@ -55,6 +63,7 @@ public final class OpenSearchHistoryEventHandler implements HistoryEventHandler,
     private final HistoryOpenSearchOptions options;
     private final BulkSender sender;
     private final BulkProcessor processor;
+    private final AfterCommitDispatcher dispatcher;
     private final DocumentMapper mapper;
     private final Map<CommandContext, List<HistoryDocument>> buffers = Collections.synchronizedMap(new WeakHashMap<>());
     private final AtomicLong indexed = new AtomicLong();
@@ -68,6 +77,7 @@ public final class OpenSearchHistoryEventHandler implements HistoryEventHandler,
         this.processor = options.sendMode() == SendMode.ASYNC
                 ? new BulkProcessor(sender, options, this::completed, "operaton-history-opensearch-" + engineName)
                 : null;
+        this.dispatcher = new AfterCommitDispatcher(1, options.queueCapacity(), options.sendTimeout());
     }
 
     /**
@@ -122,38 +132,95 @@ public final class OpenSearchHistoryEventHandler implements HistoryEventHandler,
 
     private List<HistoryDocument> newBuffer(CommandContext commandContext) {
         List<HistoryDocument> buffer = new ArrayList<>();
+        AtomicBoolean committed = new AtomicBoolean();
         commandContext.getTransactionContext().addTransactionListener(TransactionState.COMMITTED, context -> {
             buffers.remove(context);
-            publish(buffer);
+            committed.set(true);
+            handOver(buffer);
         });
         commandContext.getTransactionContext().addTransactionListener(TransactionState.ROLLED_BACK, context -> {
             buffers.remove(context);
+            if (committed.get()) {
+                // The engine fires ROLLED_BACK after a COMMITTED listener threw (failure policy FAIL when the queue
+                // rejected the batch): the transaction is committed and the batch was already handed over and
+                // counted as failed, so it is neither discarded nor counted twice.
+                return;
+            }
             discarded.addAndGet(buffer.size());
             LOG.debug("Transaction rolled back, discarding {} buffered history event(s)", buffer.size());
         });
         return buffer;
     }
 
-    private void publish(List<HistoryDocument> documents) {
-        if (processor == null) {
-            Outcome outcome = sender.send(documents);
-            completed(outcome);
-            if (!outcome.succeeded() && options.failurePolicy() == FailurePolicy.FAIL) {
-                throw failure(outcome, documents.size());
-            }
-            return;
-        }
+    /**
+     * Runs on the committing thread inside the {@code COMMITTED} listener and only queues the documents (for the
+     * background writer, or in {@link SendMode#SYNC} for the sender thread): the engine fires the listener before it
+     * closes the command's database connection, so no request to OpenSearch may run here. Documents that cannot be
+     * queued are reported here, where the caller can still be told.
+     */
+    private void handOver(List<HistoryDocument> documents) {
         try {
-            processor.submit(documents);
-        } catch (HistoryOpenSearchException e) {
+            if (processor == null) {
+                dispatcher.submit(new TransactionWrite(documents));
+            } else {
+                processor.submit(documents);
+            }
+        } catch (RejectedExecutionException | HistoryOpenSearchException e) {
+            HistoryOpenSearchException reason = e instanceof HistoryOpenSearchException h
+                    ? h
+                    : new HistoryOpenSearchException(
+                            "history-opensearch: the after-commit queue is full or the plugin is closed", e);
             failed.addAndGet(documents.size());
             LOG.error(
                     "Cannot queue history documents after commit; the engine transaction is already committed: {}",
-                    e.getMessage(),
-                    e);
+                    reason.getMessage(),
+                    reason);
             if (options.failurePolicy() == FailurePolicy.FAIL) {
+                // This exception skips the remaining COMMITTED listeners of the command (the engine does not catch it
+                // between listeners), so the other plugins' after-commit work of this command is lost with it.
                 throw new HistoryOpenSearchException(
-                        e.getMessage() + " (the engine transaction is already committed and is NOT rolled back)", e);
+                        "history-opensearch: " + documents.size() + " history document(s) were not queued ("
+                                + reason.getMessage() + "). The engine transaction is already committed and is NOT"
+                                + " rolled back; this exception also skips the remaining COMMITTED transaction"
+                                + " listeners of this command",
+                        reason);
+            }
+        }
+    }
+
+    /** The documents of one committed transaction in {@link SendMode#SYNC}, written on the sender thread. */
+    private final class TransactionWrite implements AfterCommitDispatcher.Task {
+        private final List<HistoryDocument> documents;
+
+        TransactionWrite(List<HistoryDocument> documents) {
+            this.documents = documents;
+        }
+
+        @Override
+        public String description() {
+            return documents.size() + " history document(s) for OpenSearch, first: "
+                    + documents.get(0).describe();
+        }
+
+        @Override
+        public void run() {
+            try {
+                completed(sender.send(documents));
+            } catch (RuntimeException e) {
+                // nobody is waiting on the sender thread: an unexpected failure must still be visible and counted
+                failed.addAndGet(documents.size());
+                LOG.error("Unexpected failure while writing {}", description(), e);
+            }
+        }
+
+        @Override
+        public void onAbandoned(RuntimeException reason) {
+            failed.addAndGet(documents.size());
+            for (HistoryDocument document : documents) {
+                LOG.error(
+                        "History document ({}) was NOT written: the plugin was closed first",
+                        document.describe(),
+                        reason);
             }
         }
     }
@@ -170,22 +237,10 @@ public final class OpenSearchHistoryEventHandler implements HistoryEventHandler,
         }
     }
 
-    private static HistoryOpenSearchException failure(Outcome outcome, int total) {
-        Outcome.Failure first = outcome.failures().get(0);
-        HistoryOpenSearchException exception = new HistoryOpenSearchException(
-                "Writing " + outcome.failures().size() + " of " + total
-                        + " history document(s) to OpenSearch failed after the engine transaction committed"
-                        + " (the transaction is NOT rolled back). First failure: " + first.description() + ": "
-                        + first.cause(),
-                first.cause());
-        outcome.failures().stream().skip(1).forEach(f -> exception.addSuppressed(f.cause()));
-        return exception;
-    }
-
     /**
-     * Writes everything queued so far and waits for the result. Only useful in {@link SendMode#ASYNC}
-     * (synchronous writes are done when the command returns); does nothing otherwise. Documents become
-     * searchable after the next index refresh, typically one second later.
+     * Writes everything queued so far and waits for the result (in {@link SendMode#SYNC}: until the sender thread has
+     * written the queued transactions). Documents become searchable after the next index refresh, typically one
+     * second later.
      *
      * @param timeout longest wait
      * @throws HistoryOpenSearchException when the queue does not drain in time
@@ -193,6 +248,17 @@ public final class OpenSearchHistoryEventHandler implements HistoryEventHandler,
     public void flush(Duration timeout) {
         if (processor != null) {
             processor.flush(timeout);
+            return;
+        }
+        try {
+            if (!dispatcher.awaitIdle(timeout)) {
+                throw new HistoryOpenSearchException("history-opensearch: the after-commit queue did not drain within "
+                        + timeout.toMillis() + " ms");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new HistoryOpenSearchException(
+                    "history-opensearch: interrupted while waiting for the after-commit queue", e);
         }
     }
 
@@ -221,11 +287,15 @@ public final class OpenSearchHistoryEventHandler implements HistoryEventHandler,
         return options;
     }
 
-    /** Writes what is queued (waiting up to {@code sendTimeout}) and stops the writer thread. Idempotent. */
+    /**
+     * Writes what is queued (waiting up to {@code sendTimeout}), reports what could not be written as failed and
+     * stops the writer thread. Idempotent.
+     */
     @Override
     public void close() {
         if (processor != null) {
             processor.close();
         }
+        dispatcher.close();
     }
 }

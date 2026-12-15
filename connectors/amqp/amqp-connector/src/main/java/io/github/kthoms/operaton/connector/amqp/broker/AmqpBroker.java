@@ -9,6 +9,7 @@ import com.rabbitmq.client.Connection;
 import com.rabbitmq.client.ConnectionFactory;
 import com.rabbitmq.client.Recoverable;
 import com.rabbitmq.client.RecoveryListener;
+import io.github.kthoms.operaton.connector.amqp.publisher.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.amqp.publisher.AmqpPublisher;
 import io.github.kthoms.operaton.connector.amqp.publisher.DeliveryFailureHandler;
 import java.io.IOException;
@@ -22,6 +23,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import javax.net.ssl.KeyManager;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
@@ -36,6 +38,11 @@ import org.slf4j.LoggerFactory;
  *
  * <p>Thread-safe: the connection is shared by all threads, channels are created per use. Closing is idempotent and
  * final. Credentials are never logged.
+ *
+ * <p>Locking: only opening the connection waits (on {@code connectionLock}, because every caller needs the
+ * connection), and it takes as long as the connect timeouts allow. Looking up the {@link #publisher()} and {@link
+ * #close()} never wait for a connect in progress: the thread that commits an engine transaction asks for the publisher
+ * inside the transaction, and must not stall behind a sender thread that is connecting to a broker that is down.
  */
 public final class AmqpBroker implements AutoCloseable {
 
@@ -44,18 +51,34 @@ public final class AmqpBroker implements AutoCloseable {
 
     private final BrokerConfig config;
     private final DeliveryFailureHandler failureHandler;
-    private Connection connection;
-    private ExecutorService callbackExecutor;
+    private final AfterCommitDispatcher dispatcher;
+    private final Object connectionLock = new Object();
+    private final Object publisherLock = new Object();
+    private final AtomicReference<Connection> connection = new AtomicReference<>();
+    private final AtomicReference<ExecutorService> callbackExecutor = new AtomicReference<>();
     private AmqpPublisher publisher;
-    private boolean closed;
+    private volatile boolean closed;
 
     /**
+     * A broker whose publisher has its own {@link AfterCommitDispatcher} with the defaults.
+     *
      * @param config the connection settings
      * @param failureHandler called when a publish after the engine commit fails
      */
     public AmqpBroker(BrokerConfig config, DeliveryFailureHandler failureHandler) {
+        this(config, failureHandler, null);
+    }
+
+    /**
+     * @param config the connection settings
+     * @param failureHandler called when a publish after the engine commit fails
+     * @param dispatcher the sender threads of after-commit publishes, shared with other brokers; <em>not</em> owned:
+     *     the caller closes it before it closes the brokers. {@code null}: the publisher gets its own
+     */
+    public AmqpBroker(BrokerConfig config, DeliveryFailureHandler failureHandler, AfterCommitDispatcher dispatcher) {
         this.config = Objects.requireNonNull(config, "config");
         this.failureHandler = Objects.requireNonNull(failureHandler, "failureHandler");
+        this.dispatcher = dispatcher;
     }
 
     public BrokerConfig config() {
@@ -72,14 +95,27 @@ public final class AmqpBroker implements AutoCloseable {
      * @throws AmqpConnectionException when the broker cannot be reached or rejects the credentials
      * @throws IllegalStateException when the broker was closed
      */
-    public synchronized Connection connection() {
-        if (closed) {
-            throw new IllegalStateException("AMQP broker " + config.describe() + " is closed");
+    public Connection connection() {
+        Connection current = connection.get();
+        if (current != null && !closed) {
+            return current;
         }
-        if (connection == null) {
-            connection = connect();
+        synchronized (connectionLock) {
+            if (closed) {
+                throw new IllegalStateException("AMQP broker " + config.describe() + " is closed");
+            }
+            current = connection.get();
+            if (current == null) {
+                current = connect();
+                connection.set(current);
+                if (closed) {
+                    // closed while connecting: close() could not see this connection, so it is released here
+                    releaseConnection();
+                    throw new IllegalStateException("AMQP broker " + config.describe() + " is closed");
+                }
+            }
+            return current;
         }
-        return connection;
     }
 
     /**
@@ -109,15 +145,19 @@ public final class AmqpBroker implements AutoCloseable {
         }
     }
 
-    /** The publisher of this broker, created on first use. */
-    public synchronized AmqpPublisher publisher() {
-        if (closed) {
-            throw new IllegalStateException("AMQP broker " + config.describe() + " is closed");
+    /** The publisher of this broker, created on first use. Never waits for a connect in progress. */
+    public AmqpPublisher publisher() {
+        synchronized (publisherLock) {
+            if (closed) {
+                throw new IllegalStateException("AMQP broker " + config.describe() + " is closed");
+            }
+            if (publisher == null) {
+                publisher = dispatcher == null
+                        ? new AmqpPublisher(this, failureHandler)
+                        : new AmqpPublisher(this, failureHandler, dispatcher);
+            }
+            return publisher;
         }
-        if (publisher == null) {
-            publisher = new AmqpPublisher(this, failureHandler);
-        }
-        return publisher;
     }
 
     private Connection connect() {
@@ -138,13 +178,14 @@ public final class AmqpBroker implements AutoCloseable {
                 factory.enableHostnameVerification();
             }
         }
-        callbackExecutor = Executors.newCachedThreadPool(runnable -> {
+        ExecutorService executor = Executors.newCachedThreadPool(runnable -> {
             Thread thread = new Thread(runnable, "operaton-amqp-" + config.name() + "-" + THREAD_IDS.incrementAndGet());
             thread.setDaemon(true);
             return thread;
         });
+        callbackExecutor.set(executor);
         try {
-            Connection opened = factory.newConnection(callbackExecutor, "operaton-" + config.name());
+            Connection opened = factory.newConnection(executor, "operaton-" + config.name());
             if (opened instanceof Recoverable recoverable) {
                 recoverable.addRecoveryListener(new RecoveryListener() {
                     @Override
@@ -161,8 +202,8 @@ public final class AmqpBroker implements AutoCloseable {
             LOG.info("AMQP broker {}: connected", config.describe());
             return opened;
         } catch (IOException | TimeoutException | RuntimeException e) {
-            callbackExecutor.shutdownNow();
-            callbackExecutor = null;
+            callbackExecutor.set(null);
+            executor.shutdownNow();
             throw new AmqpConnectionException(
                     "AMQP broker %s: cannot connect: %s".formatted(config.describe(), e.getMessage()), e);
         }
@@ -205,27 +246,31 @@ public final class AmqpBroker implements AutoCloseable {
         return store;
     }
 
-    /** Closes the publisher's channels, the connection and the callback threads. Idempotent. */
+    /**
+     * Closes the publisher's channels, the connection and the callback threads. Idempotent. Does not wait for a
+     * connect in progress: that connection is released by the thread that opened it.
+     */
     @Override
     public void close() {
         AmqpPublisher toClose;
-        Connection toAbort;
-        ExecutorService executor;
-        synchronized (this) {
+        synchronized (publisherLock) {
             if (closed) {
                 return;
             }
             closed = true;
             toClose = publisher;
-            toAbort = connection;
-            executor = callbackExecutor;
             publisher = null;
-            connection = null;
-            callbackExecutor = null;
         }
         if (toClose != null) {
             toClose.close();
         }
+        releaseConnection();
+    }
+
+    /** Closes the connection and the callback threads, if they are still there; whoever takes them closes them. */
+    private void releaseConnection() {
+        Connection toAbort = connection.getAndSet(null);
+        ExecutorService executor = callbackExecutor.getAndSet(null);
         if (toAbort != null) {
             try {
                 toAbort.close(5_000);

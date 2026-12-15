@@ -1,0 +1,11 @@
+{
+  "name": "Events API v2: trigger, acknowledge and resolve are accepted",
+  "priority": 5,
+  "request": { "method": "POST", "urlPath": "/v2/enqueue" },
+  "response": {
+    "status": 202,
+    "headers": { "Content-Type": "application/json" },
+    "body": "{\"status\":\"success\",\"message\":\"Event processed\",\"dedup_key\":\"{{jsonPath request.body '$.dedup_key'}}\"}",
+    "transformers": ["response-template"]
+  }
+}

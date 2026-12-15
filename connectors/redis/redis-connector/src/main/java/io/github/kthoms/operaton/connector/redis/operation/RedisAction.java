@@ -6,6 +6,10 @@ package io.github.kthoms.operaton.connector.redis.operation;
 
 import io.github.kthoms.operaton.connector.redis.connection.RedisConnection;
 import io.github.kthoms.operaton.connector.redis.connection.RedisConnections;
+import io.github.kthoms.operaton.connector.redis.connection.RedisOperationException;
+import io.github.kthoms.operaton.connector.redis.delivery.AfterCommitBatch;
+import io.github.kthoms.operaton.connector.redis.delivery.AfterCommitDispatcher;
+import io.github.kthoms.operaton.connector.redis.delivery.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.redis.delivery.DeliveryMode;
 import io.github.kthoms.operaton.connector.redis.internal.Values;
 import io.lettuce.core.ScriptOutputType;
@@ -20,10 +24,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.RejectedExecutionException;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
-import org.operaton.bpm.engine.impl.cfg.TransactionState;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.interceptor.CommandContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Turns the parameters of a {@code redis} call (connector input parameters, or the input parameters of the service
@@ -57,6 +63,8 @@ import org.operaton.bpm.engine.impl.interceptor.CommandContext;
  * </table>
  */
 public final class RedisAction {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RedisAction.class);
 
     public static final String OPERATION = "operation";
     public static final String CONNECTION = "connection";
@@ -196,6 +204,51 @@ public final class RedisAction {
             case UNLOCK -> unlock(connection, parameters, result);
         }
         return result;
+    }
+
+    /**
+     * The length of the longest text a change returns, {@code 0} for a read (a read is never refused for it): the
+     * connection name, the operation name, the delivery mode name, a stream entry id of an {@code IMMEDIATE} {@code XADD} ({@code <time>-<sequence>};
+     * the sequence number is 64 bits wide, https://redis.io/docs/latest/develop/data-types/streams/, and the time part
+     * is assumed to be as well: at most 20 digits each, 41 characters) and
+     * the owner token of {@code LOCK}, which echoes the caller's text. {@code LPOP} and {@code RPOP} return the popped
+     * element, which Redis has removed by then: it is bounded by what a list holds, not by the call, so they count as
+     * unbounded ({@link Integer#MAX_VALUE}). The text values the call does not echo (a {@code value} that is written,
+     * not returned) do not count.
+     *
+     * @throws IllegalArgumentException for a missing or unknown operation or an unknown connection
+     */
+    public static int longestChangeResult(
+            RedisConnections connections, Map<String, Object> parameters, DelegateExecution execution) {
+        Objects.requireNonNull(connections, "connections");
+        RedisOperation operation = operation(parameters.get(OPERATION));
+        if (!operation.changesRedis()) {
+            return 0;
+        }
+        int longest = Math.max(
+                connections
+                        .get(Values.toText(parameters.get(CONNECTION)))
+                        .name()
+                        .length(),
+                12);
+        switch (operation) {
+            case XADD -> {
+                // only an IMMEDIATE XADD returns the entry id: after the commit nothing is returned
+                if (deliveryMode(parameters.get(DELIVERY_MODE)) == DeliveryMode.IMMEDIATE) {
+                    longest = Math.max(longest, 41);
+                }
+            }
+            case LOCK -> {
+                String token = Values.toText(parameters.get(TOKEN));
+                longest = Math.max(
+                        longest, (token == null || token.isBlank() ? defaultToken(execution) : token).length());
+            }
+            case LPOP, RPOP -> longest = Integer.MAX_VALUE;
+            default -> {
+                // the other changes return numbers and booleans
+            }
+        }
+        return longest;
     }
 
     private static void putValue(Map<String, Object> result, String value) {
@@ -399,8 +452,12 @@ public final class RedisAction {
         if (mode == DeliveryMode.IMMEDIATE) {
             result.put("released", releaseLock(connection, key, token, fail));
         } else {
-            // released only once the state the lock protected is committed; a rollback keeps the lock for the retry
-            afterCommit(
+            // Released only once the state the lock protected is committed; a rollback keeps the lock for the retry.
+            // Unlike
+            // PUBLISH and XADD this runs inline in the COMMITTED listener, not on the sender threads: a release handed
+            // to another thread could run after the next step of the same process instance re-acquired the lock (the
+            // token is the instance id, so LOCK is re-entrant) and would delete that new lease.
+            afterCommitInline(
                     connection,
                     "UNLOCK of '%s' on connection %s"
                             .formatted(key, connection.config().describe()),
@@ -443,8 +500,62 @@ public final class RedisAction {
         }
     }
 
-    /** Runs the command when the current engine transaction committed; a failure goes to the connection's handler. */
+    /**
+     * Queues the command for the sender threads of the connection's {@link AfterCommitDispatcher} when the current
+     * engine transaction committed. The engine fires {@code COMMITTED} before it closes the command's database
+     * connection: a command that waits for Redis in here would hold that connection (and the job thread) for as long
+     * as Redis does not answer. A failed command goes to the failure handler's {@code onFailure} (on a sender thread),
+     * a command that cannot be queued to its {@code onRejected} (on the committing thread). All the deliveries of a
+     * transaction share one {@code COMMITTED} listener ({@link AfterCommitBatch}).
+     */
     private static void afterCommit(RedisConnection connection, String description, Runnable command) {
+        CommandContext commandContext = commandContext(description);
+        DeliveryFailureHandler failureHandler = connection.failureHandler();
+        AfterCommitBatch.add(
+                commandContext,
+                description,
+                () -> {
+                    try {
+                        connection.dispatcher().submit(new AfterCommitSend(description, command, failureHandler));
+                    } catch (RejectedExecutionException e) {
+                        failureHandler.onRejected(
+                                description,
+                                new RedisOperationException(
+                                        "%s was not queued for sending: the after-commit queue is full or closed"
+                                                .formatted(description),
+                                        e));
+                    }
+                },
+                reason -> failureHandler.onRejected(
+                        description, new RedisOperationException(reason.getMessage(), reason)));
+    }
+
+    /**
+     * Runs the command in the {@code COMMITTED} listener itself, on the committing thread, which holds the engine's
+     * database connection meanwhile (up to the connection's connect and command timeouts). Only for a command whose
+     * order relative to the next step of the process matters ({@code UNLOCK}). It runs in order with the other
+     * deliveries of the transaction ({@link AfterCommitBatch}), and a failure goes to the failure handler's
+     * {@code onRejected} (the committing thread, where a {@code THROW} handler throws to the caller of the command;
+     * the other deliveries of the transaction are still made first).
+     */
+    private static void afterCommitInline(RedisConnection connection, String description, Runnable command) {
+        CommandContext commandContext = commandContext(description);
+        AfterCommitBatch.add(
+                commandContext,
+                description,
+                () -> {
+                    try {
+                        command.run();
+                    } catch (RuntimeException e) {
+                        connection.failureHandler().onRejected(description, e);
+                    }
+                },
+                reason -> connection
+                        .failureHandler()
+                        .onRejected(description, new RedisOperationException(reason.getMessage(), reason)));
+    }
+
+    private static CommandContext commandContext(String description) {
         CommandContext commandContext;
         try {
             commandContext = Context.getCommandContext();
@@ -454,13 +565,41 @@ public final class RedisAction {
         if (commandContext == null) {
             throw noCommand(description, null);
         }
-        commandContext.getTransactionContext().addTransactionListener(TransactionState.COMMITTED, ctx -> {
+        return commandContext;
+    }
+
+    /** One queued after-commit command; carries what is needed to report it when it cannot be sent. */
+    private record AfterCommitSend(String description, Runnable command, DeliveryFailureHandler failureHandler)
+            implements AfterCommitDispatcher.Task {
+
+        @Override
+        public void run() {
             try {
                 command.run();
             } catch (RuntimeException e) {
-                connection.failureHandler().onFailure(description, e);
+                report(e);
             }
-        });
+        }
+
+        @Override
+        public void onAbandoned(RuntimeException reason) {
+            report(reason);
+        }
+
+        private void report(RuntimeException failure) {
+            try {
+                failureHandler.onFailure(description, failure);
+            } catch (RuntimeException | Error handlerFailure) {
+                if (handlerFailure instanceof VirtualMachineError vme) {
+                    // rethrown, not swallowed: on the abandon path the dispatcher logs it and close() rethrows it
+                    // after the last abandoned message; on a sender thread the uncaught-exception handler prints it
+                    throw vme;
+                }
+                // nobody is waiting on a sender thread: the failure of the handler itself must still be visible
+                handlerFailure.addSuppressed(failure);
+                LOG.error("The Redis failure handler failed for {}", description, handlerFailure);
+            }
+        }
     }
 
     private static IllegalStateException noCommand(String description, Throwable cause) {

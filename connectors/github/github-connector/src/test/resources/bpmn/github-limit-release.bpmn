@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_github-limit-release" targetNamespace="http://operaton.org/extensions/github/test">
+  <bpmn:process id="github-limit-release" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="release" name="release" operaton:class="io.github.kthoms.operaton.connector.github.delegate.ReleaseCreateDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="tagName">v1.0.0</operaton:inputParameter>
+          <operaton:inputParameter name="name">${releaseName}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait" name="Wait"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="release"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="release" targetRef="wait"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -94,6 +94,19 @@ public final class KafkaBroker {
         return result;
     }
 
+    /**
+     * Reads the topic from the beginning until it holds at least {@code count} records (an after-commit send runs on
+     * the sender threads, after the command returned) or the time is up, and returns what is there.
+     */
+    public static List<ConsumerRecord<String, String>> awaitRecords(String topic, int count, Duration wait) {
+        long deadline = System.nanoTime() + wait.toNanos();
+        List<ConsumerRecord<String, String>> records;
+        do {
+            records = read(topic, Duration.ofMillis(500));
+        } while (records.size() < count && System.nanoTime() < deadline);
+        return records;
+    }
+
     /** The committed offset of the group on partition 0 of the topic, {@code null} when nothing is committed. */
     public static Long committedOffset(String group, String topic) {
         try (AdminClient admin = admin()) {

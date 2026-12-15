@@ -26,6 +26,13 @@ public class McpConnectorProperties {
     /** Request timeout of a call that names a url instead of a connection. */
     private Duration defaultRequestTimeout = McpPlugin.DEFAULT_REQUEST_TIMEOUT;
 
+    /**
+     * The longest text the delegate and the tool error variables store as a string variable, 1 to 4000; longer text
+     * becomes a JSON object value (needs Spin JSON). 2000 is the width of the text column on Oracle, 4000 on the
+     * other databases. The inbound server has its own setting, {@code server.string-variable-limit}.
+     */
+    private int stringVariableLimit = McpPlugin.DEFAULT_STRING_VARIABLE_LIMIT;
+
     /** Largest text one output may have. */
     private int maxResultChars = McpPlugin.DEFAULT_MAX_RESULT_CHARS;
 
@@ -95,6 +102,14 @@ public class McpConnectorProperties {
 
     public void setDefaultRequestTimeout(Duration defaultRequestTimeout) {
         this.defaultRequestTimeout = defaultRequestTimeout;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public int getMaxResultChars() {

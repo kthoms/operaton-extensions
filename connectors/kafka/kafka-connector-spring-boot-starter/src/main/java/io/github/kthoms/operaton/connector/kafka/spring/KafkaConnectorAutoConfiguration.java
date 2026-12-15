@@ -38,6 +38,11 @@ public class KafkaConnectorAutoConfiguration {
         plugin.setProducerProperties(properties.getProducer().getProperties());
         plugin.setSendTimeoutMillis(properties.getProducer().getSendTimeout().toMillis());
         plugin.setDeliveryFailureMode(properties.getProducer().getFailureMode());
+        plugin.setAfterCommitThreads(properties.getProducer().getAfterCommit().getThreads());
+        plugin.setAfterCommitQueueCapacity(
+                properties.getProducer().getAfterCommit().getQueueCapacity());
+        plugin.setAfterCommitShutdownTimeoutMillis(
+                properties.getProducer().getAfterCommit().getShutdownTimeout().toMillis());
         plugin.setConsumerProperties(properties.getConsumer().getProperties());
         Duration shutdownTimeout = properties.getConsumer().getShutdownTimeout();
         plugin.setShutdownTimeoutMillis(shutdownTimeout.toMillis());
@@ -45,6 +50,7 @@ public class KafkaConnectorAutoConfiguration {
                 .map(KafkaConnectorProperties.Subscription::toSubscription)
                 .toList();
         plugin.setSubscriptions(subscriptions);
+        plugin.setStringVariableLimit(properties.getStringVariableLimit());
         // Spring resolves ${kafkaProduce} from the context, and the lifecycle below starts the consumers
         plugin.setRegisterDelegateBean(false);
         plugin.setAutoStartConsumers(false);

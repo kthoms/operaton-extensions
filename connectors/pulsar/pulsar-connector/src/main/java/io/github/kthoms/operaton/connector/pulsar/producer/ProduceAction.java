@@ -201,7 +201,7 @@ public final class ProduceAction {
         }
     }
 
-    private static DeliveryMode deliveryMode(Object raw) {
+    public static DeliveryMode deliveryMode(Object raw) {
         String text = Values.toText(raw);
         if (text == null || text.isBlank()) {
             return DeliveryMode.AFTER_COMMIT;

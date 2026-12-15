@@ -122,4 +122,52 @@ class RedisConnectorAutoConfigurationTest {
         assertThat(subscription.onPoison()).isEqualTo(PoisonHandling.SKIP);
         assertThat(subscription.initialBackoff()).isEqualTo(Duration.ofMillis(250));
     }
+
+    @Test
+    void afterCommitSettingsAreBoundAndEachOutOfRangeValueStopsTheApplication() {
+        // one sender thread by default: the sends keep the commit order of 0.1.x
+        assertThat(new RedisConnectorProperties()
+                        .getPublisher()
+                        .getAfterCommit()
+                        .getThreads())
+                .isEqualTo(1);
+        String[] connection = {"operaton.extensions.connector.redis.connections.main.host=localhost"};
+        String after = "operaton.extensions.connector.redis.publisher.after-commit.";
+        runner.withPropertyValues(connection)
+                .withPropertyValues(after + "threads=2", after + "queue-capacity=50", after + "shutdown-timeout=3s")
+                .run(context -> assertThat(context).hasNotFailed());
+        // each of the three settings reaches the dispatcher that validates it
+        String[][] outOfRange = {
+            {"threads=0", "after-commit threads must be between 1 and 256"},
+            {"queue-capacity=0", "after-commit queue capacity must be between 1 and"},
+            {"shutdown-timeout=0s", "after-commit shutdown timeout must be positive"}
+        };
+        for (String[] bad : outOfRange) {
+            runner.withPropertyValues(connection)
+                    .withPropertyValues(after + bad[0])
+                    .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining(bad[1]));
+        }
+    }
+
+    @Test
+    void stringVariableLimitIsBoundWithDefault2000AndOutOfRangeValuesStopTheApplication() {
+        String[] connection = {"operaton.extensions.connector.redis.connections.main.host=localhost"};
+        runner.withPropertyValues(connection)
+                .run(context -> assertThat(
+                                context.getBean(RedisConnectorPlugin.class).getStringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(connection)
+                .withPropertyValues("operaton.extensions.connector.redis.string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(RedisConnectorPlugin.class).getStringVariableLimit())
+                        .isEqualTo(4000));
+        for (String value : new String[] {"0", "-1", "4001"}) {
+            runner.withPropertyValues(connection)
+                    .withPropertyValues("operaton.extensions.connector.redis.string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
 }

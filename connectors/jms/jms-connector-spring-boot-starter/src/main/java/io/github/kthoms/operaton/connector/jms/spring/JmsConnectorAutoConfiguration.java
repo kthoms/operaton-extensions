@@ -63,7 +63,12 @@ public class JmsConnectorAutoConfiguration {
         JmsConnectorPlugin plugin = new JmsConnectorPlugin();
         plugin.setBrokers(brokers(properties, beans.getBeansOfType(ConnectionFactory.class)));
         plugin.setDefaultBroker(properties.getDefaultBroker());
+        plugin.setStringVariableLimit(properties.getStringVariableLimit());
         plugin.setDeliveryFailureMode(properties.getPublisher().getFailureMode());
+        plugin.setAfterCommitThreads(properties.getPublisher().getThreads());
+        plugin.setAfterCommitQueueCapacity(properties.getPublisher().getQueueCapacity());
+        plugin.setAfterCommitShutdownTimeoutMillis(
+                properties.getPublisher().getShutdownTimeout().toMillis());
         plugin.setShutdownTimeoutMillis(
                 properties.getConsumer().getShutdownTimeout().toMillis());
         List<JmsSubscription> subscriptions = properties.getSubscriptions().stream()

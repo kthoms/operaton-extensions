@@ -6,9 +6,11 @@ package io.github.kthoms.operaton.connector.redis;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 import io.github.kthoms.operaton.connector.redis.operation.LockNotAcquiredException;
 import io.lettuce.core.Range;
+import java.time.Duration;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
@@ -88,6 +90,8 @@ class ProcessTest {
                 .startProcessInstanceByKey(
                         "xadd", "bk-1", Variables.putValue("stream", stream).putValue("orderId", "o-7"));
 
+        // the XADD runs on the sender threads, after the command returned
+        await().atMost(Duration.ofSeconds(30)).until(() -> RedisServer.redis().xlen(stream) == 1);
         var entries = RedisServer.redis().xrange(stream, Range.create("-", "+"));
         assertThat(entries).hasSize(1);
         assertThat(entries.get(0).getBody())

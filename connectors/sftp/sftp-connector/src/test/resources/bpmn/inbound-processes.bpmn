@@ -2,6 +2,7 @@
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_inbound" targetNamespace="http://operaton.org/extensions/sftp/test">
   <bpmn:message id="msgStart" name="file-arrived"/>
   <bpmn:message id="msgUpdate" name="file-update"/>
+  <bpmn:message id="msgBoth" name="file-both"/>
   <bpmn:process id="order-file" isExecutable="true" operaton:historyTimeToLive="P1D">
     <bpmn:startEvent id="start_order_file"/>
     <bpmn:userTask id="review_order_file" name="review"/>
@@ -22,5 +23,19 @@
     <bpmn:endEvent id="end_order_waiting"/>
     <bpmn:sequenceFlow id="f1_order_waiting" sourceRef="start_order_waiting" targetRef="wait_order_waiting"/>
     <bpmn:sequenceFlow id="f2_order_waiting" sourceRef="wait_order_waiting" targetRef="end_order_waiting"/>
+  </bpmn:process>
+  <bpmn:process id="both-waiting" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start_both_waiting"/>
+    <bpmn:intermediateCatchEvent id="wait_both_waiting"><bpmn:messageEventDefinition messageRef="msgBoth"/></bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="end_both_waiting"/>
+    <bpmn:sequenceFlow id="f1_both_waiting" sourceRef="start_both_waiting" targetRef="wait_both_waiting"/>
+    <bpmn:sequenceFlow id="f2_both_waiting" sourceRef="wait_both_waiting" targetRef="end_both_waiting"/>
+  </bpmn:process>
+  <bpmn:process id="both-by-message" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start_both_by_message"><bpmn:messageEventDefinition messageRef="msgBoth"/></bpmn:startEvent>
+    <bpmn:userTask id="review_both_by_message" name="review"/>
+    <bpmn:endEvent id="end_both_by_message"/>
+    <bpmn:sequenceFlow id="f1_both_by_message" sourceRef="start_both_by_message" targetRef="review_both_by_message"/>
+    <bpmn:sequenceFlow id="f2_both_by_message" sourceRef="review_both_by_message" targetRef="end_both_by_message"/>
   </bpmn:process>
 </bpmn:definitions>

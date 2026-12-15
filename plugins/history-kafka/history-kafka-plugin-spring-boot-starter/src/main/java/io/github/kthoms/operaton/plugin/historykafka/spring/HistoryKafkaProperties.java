@@ -34,12 +34,14 @@ public class HistoryKafkaProperties {
     private PayloadFormat format = PayloadFormat.JSON;
     /** CloudEvents source; default urn:operaton:engine:NAME. */
     private String cloudEventsSource;
-    /** Reaction to a failed hand-over after commit. */
+    /** FAIL also throws when a committed transaction cannot be queued; LOG_AND_COUNT only logs. */
     private FailurePolicy failurePolicy = FailurePolicy.FAIL;
     /** Asynchronous or synchronous send. */
     private SendMode sendMode = SendMode.ASYNC;
     /** Wait per transaction in sync mode and producer max.block.ms. */
     private Duration sendTimeout = Duration.ofSeconds(10);
+    /** Committed transactions that may wait for the sender thread; when full, new ones are rejected. */
+    private int afterCommitQueueCapacity = 1000;
     /** Keep the database history handler. */
     private boolean keepDatabaseHandler = true;
     /** Include variable values in variable events. */
@@ -133,6 +135,14 @@ public class HistoryKafkaProperties {
 
     public void setSendTimeout(Duration sendTimeout) {
         this.sendTimeout = sendTimeout;
+    }
+
+    public int getAfterCommitQueueCapacity() {
+        return afterCommitQueueCapacity;
+    }
+
+    public void setAfterCommitQueueCapacity(int afterCommitQueueCapacity) {
+        this.afterCommitQueueCapacity = afterCommitQueueCapacity;
     }
 
     public boolean isKeepDatabaseHandler() {

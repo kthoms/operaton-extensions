@@ -41,12 +41,18 @@ public class AmqpConnectorAutoConfiguration {
         plugin.setBrokers(brokers);
         plugin.setDefaultBroker(properties.getDefaultBroker());
         plugin.setDeliveryFailureMode(properties.getPublisher().getFailureMode());
+        plugin.setAfterCommitThreads(properties.getPublisher().getAfterCommit().getThreads());
+        plugin.setAfterCommitQueueCapacity(
+                properties.getPublisher().getAfterCommit().getQueueCapacity());
+        plugin.setAfterCommitShutdownTimeoutMillis(
+                properties.getPublisher().getAfterCommit().getShutdownTimeout().toMillis());
         plugin.setShutdownTimeoutMillis(
                 properties.getConsumer().getShutdownTimeout().toMillis());
         List<AmqpSubscription> subscriptions = properties.getSubscriptions().stream()
                 .map(AmqpConnectorProperties.Subscription::toSubscription)
                 .toList();
         plugin.setSubscriptions(subscriptions);
+        plugin.setStringVariableLimit(properties.getStringVariableLimit());
         // Spring resolves ${amqpPublish} from the context, and the lifecycle below starts the consumers
         plugin.setRegisterDelegateBean(false);
         plugin.setAutoStartConsumers(false);

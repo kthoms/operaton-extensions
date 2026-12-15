@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_both" targetNamespace="http://operaton.org/extensions/mail/test">
+  <bpmn:message id="Message_both" name="both-events" />
+  <bpmn:process id="both-waiting" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="w_start" />
+    <bpmn:sequenceFlow id="w_f1" sourceRef="w_start" targetRef="w_wait" />
+    <bpmn:intermediateCatchEvent id="w_wait" name="Reply">
+      <bpmn:messageEventDefinition messageRef="Message_both" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="w_f2" sourceRef="w_wait" targetRef="w_end" />
+    <bpmn:endEvent id="w_end" />
+  </bpmn:process>
+  <bpmn:process id="both-by-message" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="s_start">
+      <bpmn:messageEventDefinition messageRef="Message_both" />
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="s_f1" sourceRef="s_start" targetRef="s_task" />
+    <bpmn:userTask id="s_task" name="Never reached by a correlation" />
+    <bpmn:sequenceFlow id="s_f2" sourceRef="s_task" targetRef="s_end" />
+    <bpmn:endEvent id="s_end" />
+  </bpmn:process>
+</bpmn:definitions>

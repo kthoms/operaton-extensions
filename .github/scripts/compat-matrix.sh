@@ -12,7 +12,7 @@
 # the Maven -pl list of the artifact modules (empty for clients).
 #
 # --newest-only keeps one entry per extension, its newest declared minor (pull requests; pushes to
-# develop and release branches verify every declared minor), plus, with --since <base-ref>, every
+# develop and release verify every declared minor), plus, with --since <base-ref>, every
 # minor the extension did not declare at the merge base with <base-ref>, and every minor whose
 # compatibility/operaton-<minor>/ pin changed since then (a pull request that adds a minor or moves
 # its pin verifies it before it merges). Every declared minor is validated either way.

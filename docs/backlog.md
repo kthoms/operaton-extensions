@@ -5,7 +5,17 @@ This page holds the ideas that are not built yet.
 
 Ideas waiting for an owner. Each line says where the idea comes from and whether code can be
 reused (see [licensing-and-attribution.md](conventions/licensing-and-attribution.md)). An agent or
-contributor picks one, opens an issue, and removes it here with the PR that adds it to the catalog.
+contributor picks one, makes sure it has an issue (below), and removes it here with the PR that adds it to the catalog.
+
+**Every backlog item is an issue.** The issue is created with the form
+[`new-extension.yml`](../.github/ISSUE_TEMPLATE/new-extension.yml) ("Extension request"), which asks
+for kind, name, purpose, target system, BPMN scenario, operations, configuration, prior art and
+license, and the Operaton minors, and carries the acceptance criteria of the
+[extension guidelines](conventions/extension-guidelines.md#definition-of-done). The table below is
+the ranked shortlist; a row that becomes work gets an issue first, the PR links it (`Closes #<n>`)
+and removes the row. The extension is built to
+[extension-guidelines.md](conventions/extension-guidelines.md) and reviewed with
+[`/review-extension`](../.claude/skills/review-extension/SKILL.md).
 
 ### Next candidates
 

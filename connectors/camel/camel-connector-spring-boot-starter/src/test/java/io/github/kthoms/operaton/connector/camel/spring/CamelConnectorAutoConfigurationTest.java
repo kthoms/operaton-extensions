@@ -82,6 +82,24 @@ class CamelConnectorAutoConfigurationTest {
     }
 
     @Test
+    void bindsTheStringVariableLimitWithDefault2000() {
+        runner.run(context -> assertThat(context.getBean("operaton-bpm", OperatonBpmComponent.class)
+                        .getStringVariableLimit())
+                .isEqualTo(2000));
+        runner.withPropertyValues("operaton.extensions.connector.camel.string-variable-limit=4000")
+                .run(context -> assertThat(context.getBean("operaton-bpm", OperatonBpmComponent.class)
+                                .getStringVariableLimit())
+                        .isEqualTo(4000));
+        for (String value : new String[] {"0", "-1", "4001"}) {
+            runner.withPropertyValues("operaton.extensions.connector.camel.string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
+
+    @Test
     void aRouteStartsAProcess() {
         runner.run(context -> {
             ProcessEngine engine = context.getBean(ProcessEngine.class);

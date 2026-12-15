@@ -35,6 +35,7 @@ public class A2aConnectorAutoConfiguration {
         plugin.setDefaultPollInterval(properties.getDefaultPollInterval());
         plugin.setCardCacheTtl(properties.getCardCacheTtl());
         plugin.setMaxResultChars(properties.getMaxResultChars());
+        plugin.setStringVariableLimit(properties.getStringVariableLimit());
         return plugin;
     }
 }

@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.mail.service;
 
 import io.github.kthoms.operaton.connector.mail.MailConnectorException;
 import io.github.kthoms.operaton.connector.mail.config.MailSettings;
+import io.github.kthoms.operaton.connector.mail.internal.LongText;
 import jakarta.mail.Authenticator;
 import jakarta.mail.Folder;
 import jakarta.mail.MessagingException;
@@ -27,10 +28,26 @@ public final class MailService {
 
     private static final Logger LOG = LoggerFactory.getLogger(MailService.class);
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private final MailSettings settings;
     private final Session session;
+    private final int stringVariableLimit;
 
+    /** A service with the default {@code string-variable-limit} of {@value #DEFAULT_STRING_VARIABLE_LIMIT}. */
     public MailService(MailSettings settings) {
+        this(settings, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param stringVariableLimit the longest text the inbound poller stores as a string variable, 1 to 4000: 2000
+     *     is the width of the engine's text column on Oracle, 4000 on the other databases; longer text is stored as
+     *     a JSON object value
+     * @throws MailConnectorException for a limit outside 1 to 4000
+     */
+    public MailService(MailSettings settings, int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         this.settings = Objects.requireNonNull(settings, "settings");
         Properties properties = settings.sessionProperties();
         this.session = Session.getInstance(properties, new PropertiesAuthenticator(properties));
@@ -38,6 +55,11 @@ public final class MailService {
 
     public MailSettings settings() {
         return settings;
+    }
+
+    /** The longest text the inbound poller stores as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /** A new, empty message bound to this service's session. */

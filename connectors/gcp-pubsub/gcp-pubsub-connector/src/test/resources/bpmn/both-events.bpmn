@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <message id="bothEvents" name="both-events"/>
+  <process id="both-waiting" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="w_start"/>
+    <sequenceFlow id="w_f1" sourceRef="w_start" targetRef="w_catch"/>
+    <intermediateCatchEvent id="w_catch" name="Reply">
+      <messageEventDefinition messageRef="bothEvents"/>
+    </intermediateCatchEvent>
+    <sequenceFlow id="w_f2" sourceRef="w_catch" targetRef="w_end"/>
+    <endEvent id="w_end"/>
+  </process>
+  <process id="both-by-message" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="s_start">
+      <messageEventDefinition messageRef="bothEvents"/>
+    </startEvent>
+    <sequenceFlow id="s_f1" sourceRef="s_start" targetRef="s_task"/>
+    <userTask id="s_task" name="Never reached by a correlation"/>
+  </process>
+</definitions>

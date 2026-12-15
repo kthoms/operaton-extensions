@@ -62,10 +62,15 @@ final class Models {
 
     /** A process started by the message "start-order", then a user task. */
     static BpmnModelInstance startedByMessage(String key) {
+        return startedByMessage(key, "start-order");
+    }
+
+    /** A process started by the given message, then a user task. */
+    static BpmnModelInstance startedByMessage(String key, String message) {
         return Bpmn.createExecutableProcess(key)
                 .operatonHistoryTimeToLive(1)
                 .startEvent("messageStart")
-                .message("start-order")
+                .message(message)
                 .userTask("ship")
                 .endEvent()
                 .done();

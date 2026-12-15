@@ -14,6 +14,12 @@ import java.util.List;
  */
 public class OpenSearchConnectionProperties {
 
+    /** Default of {@code max-response-bytes}: 16 MiB. */
+    public static final long DEFAULT_MAX_RESPONSE_BYTES = 16L * 1024 * 1024;
+
+    /** Largest valid {@code max-response-bytes}: Integer.MAX_VALUE - 9, as the read asks for one byte more than the cap. */
+    public static final long MAX_RESPONSE_BYTES_LIMIT = 2_147_483_638L;
+
     private List<String> uris = new ArrayList<>();
     private String username;
     private String password;
@@ -23,6 +29,7 @@ public class OpenSearchConnectionProperties {
     private int maxSize = 10_000;
     private Duration connectTimeout = Duration.ofSeconds(5);
     private Duration requestTimeout = Duration.ofSeconds(30);
+    private long maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES;
     private boolean insecureSkipVerify;
     private String trustStore;
     private String trustStorePassword;
@@ -112,6 +119,15 @@ public class OpenSearchConnectionProperties {
         this.requestTimeout = requestTimeout;
     }
 
+    public long getMaxResponseBytes() {
+        return maxResponseBytes;
+    }
+
+    /** The largest answer of one request in bytes (1 to 2147483638, default 16 MiB); a larger answer fails the call. */
+    public void setMaxResponseBytes(long maxResponseBytes) {
+        this.maxResponseBytes = maxResponseBytes;
+    }
+
     public boolean isInsecureSkipVerify() {
         return insecureSkipVerify;
     }
@@ -187,6 +203,7 @@ public class OpenSearchConnectionProperties {
         copy.maxSize = maxSize;
         copy.connectTimeout = connectTimeout;
         copy.requestTimeout = requestTimeout;
+        copy.maxResponseBytes = maxResponseBytes;
         copy.insecureSkipVerify = insecureSkipVerify;
         copy.trustStore = trustStore;
         copy.trustStorePassword = trustStorePassword;

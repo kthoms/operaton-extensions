@@ -480,6 +480,19 @@ class TwilioActionTest {
     }
 
     @Test
+    void anOversizedThrottleAnswerKeepsItsRetryClassification() {
+        stubSend(429, "x".repeat(1024 * 1024 + 1));
+
+        assertThatThrownBy(() -> run(TwilioAction.SEND_MESSAGE, "to", TwilioStub.TO, "body", "x"))
+                .isInstanceOfSatisfying(TwilioApiException.class, e -> {
+                    assertThat(e.getHttpStatus()).isEqualTo(429);
+                    assertThat(e.getMessage()).contains("still failing after 2 retries");
+                });
+        assertThat(requests(TwilioStub.MESSAGES_PATH)).isEqualTo(3);
+        assertThat(sleeps).containsExactly(Duration.ofMillis(5), Duration.ofMillis(5));
+    }
+
+    @Test
     void aRetryAfterBeyondMaxRetryWaitFailsAtOnce() {
         TwilioStub.SERVER.stubFor(post(urlPathEqualTo(TwilioStub.MESSAGES_PATH))
                 .willReturn(aResponse()

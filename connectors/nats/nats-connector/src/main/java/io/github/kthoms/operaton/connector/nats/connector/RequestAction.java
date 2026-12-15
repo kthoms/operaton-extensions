@@ -16,6 +16,7 @@
 package io.github.kthoms.operaton.connector.nats.connector;
 
 import io.github.kthoms.operaton.connector.nats.internal.Values;
+import io.github.kthoms.operaton.connector.nats.publisher.NatsPublisher;
 import io.github.kthoms.operaton.connector.nats.publisher.OutboundMessage;
 import io.github.kthoms.operaton.connector.nats.publisher.ReplyMessage;
 import io.github.kthoms.operaton.connector.nats.server.NatsServer;
@@ -31,7 +32,8 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
  * Runs a {@code nats-request}: publishes the message with a reply inbox and waits for the reply. The parameters are
  * {@code server}, {@code subject}, {@code body}, {@code headers}, {@code processHeaders}, {@code traceparent} and
  * {@code tracestate} as for {@link PublishAction}, plus {@code timeoutMs}, the time to wait for the reply (default
- * 30000), and {@code replyFormat}, {@code TEXT} (default: the reply body must be UTF-8 text) or {@code BYTES}.
+ * 30000), {@code replyFormat}, {@code TEXT} (default: the reply body must be UTF-8 text) or {@code BYTES}, and
+ * {@code maxReplyBytes}, the largest reply body accepted (default 10 MiB).
  *
  * <p><b>Not transactional, not idempotent:</b> the request is sent immediately and is not recalled when the engine
  * transaction rolls back. Every retry of the job or inbound message that runs the request sends it again; make the
@@ -42,6 +44,8 @@ public final class RequestAction {
     public static final String TIMEOUT_MS = "timeoutMs";
 
     public static final String REPLY_FORMAT = "replyFormat";
+
+    public static final String MAX_REPLY_BYTES = "maxReplyBytes";
 
     /** Largest time to wait for the reply: the job thread and the database connection are held meanwhile. */
     public static final Duration MAX_TIMEOUT = Duration.ofMinutes(5);
@@ -57,6 +61,7 @@ public final class RequestAction {
             PublishAction.HEADERS,
             TIMEOUT_MS,
             REPLY_FORMAT,
+            MAX_REPLY_BYTES,
             PublishAction.PROCESS_HEADERS,
             PublishAction.TRACEPARENT,
             PublishAction.TRACESTATE);
@@ -96,8 +101,32 @@ public final class RequestAction {
                     .formatted(TIMEOUT_MS, MAX_TIMEOUT.toMillis()));
         }
         Duration timeout = timeoutMs == null ? DEFAULT_TIMEOUT : Duration.ofMillis(timeoutMs);
-        ReplyMessage reply = server.publisher().request(message, timeout, textReply(parameters.get(REPLY_FORMAT)));
+        ReplyMessage reply =
+                server.publisher().request(message, timeout, isTextReply(parameters), maxReplyBytes(parameters));
         return new Outcome(server.name(), message.subject(), reply);
+    }
+
+    /**
+     * The largest reply body accepted: the parameter {@code maxReplyBytes}, default 10 MiB.
+     *
+     * @throws IllegalArgumentException when the parameter is not a positive number
+     */
+    public static long maxReplyBytes(Map<String, Object> parameters) {
+        Long maxReplyBytes = PublishAction.number(MAX_REPLY_BYTES, parameters.get(MAX_REPLY_BYTES));
+        if (maxReplyBytes != null && maxReplyBytes <= 0) {
+            throw new IllegalArgumentException(
+                    "NATS request: parameter '%s' must be positive".formatted(MAX_REPLY_BYTES));
+        }
+        return maxReplyBytes == null ? NatsPublisher.DEFAULT_MAX_REPLY_BYTES : maxReplyBytes;
+    }
+
+    /**
+     * Whether the reply body is decoded as text ({@code replyFormat} {@code TEXT}, the default) or stays bytes.
+     *
+     * @throws IllegalArgumentException for another value
+     */
+    public static boolean isTextReply(Map<String, Object> parameters) {
+        return textReply(parameters.get(REPLY_FORMAT));
     }
 
     private static boolean textReply(Object raw) {

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="publish-three" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="send1"/>
+    <sequenceFlow id="f2" sourceRef="send1" targetRef="send2"/>
+    <sequenceFlow id="f3" sourceRef="send2" targetRef="send3"/>
+    <sequenceFlow id="f4" sourceRef="send3" targetRef="end"/>
+    <serviceTask id="send1" name="Publish 1" operaton:delegateExpression="${amqpPublish}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="exchange">${exchange}</operaton:inputParameter>
+          <operaton:inputParameter name="routingKey">${key1}</operaton:inputParameter>
+          <operaton:inputParameter name="body">${body1}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <serviceTask id="send2" name="Publish 2" operaton:delegateExpression="${amqpPublish}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="exchange">${exchange}</operaton:inputParameter>
+          <operaton:inputParameter name="routingKey">${key2}</operaton:inputParameter>
+          <operaton:inputParameter name="body">${body2}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <serviceTask id="send3" name="Publish 3" operaton:delegateExpression="${amqpPublish}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="exchange">${exchange}</operaton:inputParameter>
+          <operaton:inputParameter name="routingKey">${key3}</operaton:inputParameter>
+          <operaton:inputParameter name="body">${body3}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <endEvent id="end"/>
+  </process>
+</definitions>

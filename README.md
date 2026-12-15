@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**21 plugins · 44 connectors · 5 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**21 plugins · 45 connectors · 6 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -60,11 +60,11 @@ yet shows its status, "Incubating".
 | [Azure Service Bus connector](connectors/azure-service-bus/README.md) | Send to Azure Service Bus queues and topics from BPMN after the engine transaction commits, and start processes or correlate messages from queues and topic subscriptions. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Chat Connector](connectors/chat/README.md) | Sends messages from BPMN processes to Slack, Microsoft Teams, Mattermost and generic JSON webhooks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [CloudEvents connector](connectors/cloudevents/README.md) | Emits CloudEvents 1.0 over HTTP (binary or structured mode) from BPMN after the engine transaction commits, and starts processes or correlates messages from CloudEvents received over HTTP, matched by event type and subject, with idempotency on the event id. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
-| [Elasticsearch connector](connectors/elasticsearch/README.md) | Index, get, update, delete, search and bulk-index documents in Elasticsearch from BPMN service tasks, with query results mapped to process variables. | 2.0, 2.1, 2.2 | Incubating |
+| [Elasticsearch connector](connectors/elasticsearch/README.md) | Index, get, update, delete, search and bulk-index documents in Elasticsearch from BPMN service tasks, with query results mapped to process variables. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [GitHub connector](connectors/github/README.md) | Creates and updates GitHub issues, comments, labels and pull requests, reads pull request and commit status, dispatches workflows and creates releases from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Google Cloud Pub/Sub connector](connectors/gcp-pubsub/README.md) | Publish to Google Cloud Pub/Sub topics from BPMN after the engine transaction commits, and start processes or correlate messages from pull subscriptions. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Google Workspace connector](connectors/google-workspace/README.md) | Reads and writes Google Sheets, manages Google Drive files and sends Gmail from BPMN service tasks, with a service account. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
-| [HubSpot connector](connectors/hubspot/README.md) | Creates, updates, upserts, reads and searches HubSpot CRM objects (contacts, companies, deals) and associates them from BPMN service tasks, with a private-app access token and rate-limit aware retries. | 2.0, 2.1, 2.2 | Incubating |
+| [HubSpot connector](connectors/hubspot/README.md) | Creates, updates, upserts, reads and searches HubSpot CRM objects (contacts, companies, deals) and associates them from BPMN service tasks, with a private-app access token and rate-limit aware retries. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [JDBC connector](connectors/jdbc/README.md) | Run parameterised SQL queries and updates against relational databases from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Jira connector](connectors/jira/README.md) | Creates, reads, updates, searches, transitions, comments on and assigns Jira issues (Jira Cloud and Data Center) from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [JMS connector](connectors/jms/README.md) | Jakarta Messaging (JMS 3.x) for Operaton processes, independent of the broker: send to queues and topics after the engine transaction committed, request/reply over a temporary queue, and listeners that start processes or correlate messages and commit the JMS session only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
@@ -76,9 +76,10 @@ yet shows its status, "Incubating".
 | [MongoDB connector](connectors/mongodb/README.md) | Run find, insert, update, delete, aggregate and count operations against MongoDB from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [MQTT connector](connectors/mqtt/README.md) | Publishes MQTT messages (3.1.1 and 5, QoS 0, 1 and 2) from processes after the engine transaction committed, and starts processes or correlates messages from subscribed topics, acknowledging a message only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [NATS connector](connectors/nats/README.md) | Publishes to NATS subjects and JetStream streams after the engine transaction committed (JetStream publish with acknowledgement), requests and awaits replies, and starts processes or correlates messages from JetStream durable consumers, acknowledging only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
-| [Notion connector](connectors/notion/README.md) | Creates and updates Notion pages, queries databases and appends blocks from BPMN processes through the Notion API, with an integration token, rate-limit handling and a pinned API version. | 2.0, 2.1, 2.2 | Incubating |
+| [Notion connector](connectors/notion/README.md) | Creates and updates Notion pages, queries databases and appends blocks from BPMN processes through the Notion API, with an integration token, rate-limit handling and a pinned API version. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [OData connector](connectors/odata/README.md) | Reads, creates, updates and deletes entities and calls actions and functions of OData v4 services (SAP S/4HANA, Dynamics 365, SharePoint lists) from BPMN service tasks, with filter values bound as literals and server-driven paging. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [OpenSearch connector](connectors/opensearch/README.md) | Index, get, update, delete, search and bulk-index documents in OpenSearch from BPMN service tasks, with query results mapped to process variables. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [PagerDuty connector](connectors/pagerduty/README.md) | Triggers, acknowledges and resolves PagerDuty incidents and sends change events from BPMN processes through the PagerDuty Events API v2. | 2.0, 2.1, 2.2 | Incubating |
 | [PDF connector](connectors/pdf/README.md) | Generate PDF documents from templates and process variables, extract text from PDFs and merge PDFs in service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Redis connector](connectors/redis/README.md) | Use Redis from Operaton processes: key/value, hash, list, pub/sub, stream and distributed lock operations in service tasks, and start processes or correlate messages from Redis Streams. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [S3 Connector](connectors/s3/README.md) | Store, fetch, list, copy, delete and presign objects on S3-compatible storage from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
@@ -88,8 +89,8 @@ yet shows its status, "Incubating".
 | [SMS connector](connectors/sms/README.md) | Sends SMS from BPMN through Twilio, Vonage or a generic HTTP gateway after the engine transaction commits and correlates delivery-status callbacks back into the process. | 2.0, 2.1, 2.2 | Incubating |
 | [Spreadsheet connector](connectors/spreadsheet/README.md) | Read CSV and XLSX files into lists of maps and write them back in service tasks, with typed columns, header mapping and limits against hostile files. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [SSH Connector](connectors/ssh/README.md) | Run commands on remote hosts over SSH from BPMN processes, with verified host keys, timeouts, and the exit code, stdout and stderr as process variables. | 2.0, 2.1, 2.2 | Incubating |
-| [Stripe connector](connectors/stripe/README.md) | Calls the Stripe API from BPMN processes: customers, payment intents, refunds, charges, invoices and checkout sessions, with idempotency keys derived from the process so a job retry never charges twice. | 2.0, 2.1, 2.2 | Incubating |
-| [Telegram connector](connectors/telegram/README.md) | Sends Telegram messages, files and inline keyboards from BPMN and starts processes or correlates messages from bot updates (long polling or webhook). | 2.0, 2.1, 2.2 | Incubating |
+| [Stripe connector](connectors/stripe/README.md) | Calls the Stripe API from BPMN processes: customers, payment intents, refunds, charges, invoices and checkout sessions, with idempotency keys derived from the process so a job retry never charges twice. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Telegram connector](connectors/telegram/README.md) | Sends Telegram messages, files and inline keyboards from BPMN and starts processes or correlates messages from bot updates (long polling or webhook). | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Twilio connector](connectors/twilio/README.md) | Sends SMS, MMS and WhatsApp messages, runs Verify one-time-code checks and fetches message status through the Twilio REST API from BPMN service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Vector Store connector](connectors/vector-store/README.md) | Ingests documents into a vector store and retrieves the most similar chunks from BPMN service tasks - chunking, embedding, similarity search with metadata filter and delete by document - on pgvector or in memory, built on LangChain4j. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Webhook connector](connectors/webhook/README.md) | Starts Operaton processes and correlates messages from signed inbound HTTP webhooks (GitHub, Stripe and any other sender), with HMAC and token verification and idempotent delivery. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
@@ -133,6 +134,7 @@ yet shows its status, "Incubating".
 | [Go](clients/go/README.md) | `github.com/kthoms/operaton-extensions/clients/go` | External task client for Operaton in Go - long-polling fetch-and-lock, typed variables, retries and BPMN errors, graceful shutdown, standard library only. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Rust](clients/rust/README.md) | `operaton-external-task-client` (crates.io) | Async external task client for Operaton in Rust (crates.io operaton-external-task-client) on tokio and reqwest, with typed variables, filters, retries, BPMN errors, back-off and graceful shutdown. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [C# / .NET](clients/dotnet/README.md) | `Kthoms.Operaton.ExternalTaskClient` (NuGet) | External task client for Operaton in C# (.NET 8, NuGet Kthoms.Operaton.ExternalTaskClient) with long polling, typed variables, filters, retries, BPMN errors, back-off and graceful shutdown. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Bash](clients/bash/README.md) | `operaton-etc.sh` (file from the release tag) | External task client for Operaton in Bash - handlers are scripts or functions, exit codes decide complete, failure or BPMN error; long polling, typed variables, lock renewal, graceful shutdown, only curl and jq. | 2.0, 2.1, 2.2 | Incubating |
 <!-- catalog:clients:end -->
 
 ## Quick start
@@ -141,7 +143,7 @@ yet shows its status, "Incubating".
 
 All modules of an extension share one groupId; the coordinates follow one pattern:
 
-| Kind | groupId | artifactId | Spring Boot starter (optional) |
+| Kind | groupId | artifactId | Spring Boot starter (`STRUCT-7`) |
 |---|---|---|---|
 | Plugin | `io.github.kthoms.operaton.plugin.<name>` | `<name>-plugin` | `<name>-plugin-spring-boot-starter` |
 | Connector | `io.github.kthoms.operaton.connector.<name>` | `<name>-connector` | `<name>-connector-spring-boot-starter` |
@@ -175,7 +177,7 @@ Then publish a record from a service task once the engine transaction commits:
 
 Each extension also works without Spring Boot, on a plain or shared engine; its README shows how.
 
-### An external task client (TypeScript, Python, Go, Rust, C#)
+### An external task client (TypeScript, Python, Go, Rust, C#, Bash)
 
 | Language | Install |
 |---|---|
@@ -184,6 +186,7 @@ Each extension also works without Spring Boot, on a plain or shared engine; its 
 | Go | `go get github.com/kthoms/operaton-extensions/clients/go` |
 | Rust | `cargo add operaton-external-task-client` |
 | C# / .NET | `dotnet add package Kthoms.Operaton.ExternalTaskClient` |
+| Bash | `curl -fsSLO https://raw.githubusercontent.com/kthoms/operaton-extensions/clients/bash/v<version>/clients/bash/operaton-etc.sh` |
 
 ```ts
 import { Client, Variables } from "@kthoms/operaton-external-task-client";
@@ -218,7 +221,7 @@ All four support long polling, typed variables, failures with retries and BPMN e
 
 | Path | Content |
 |---|---|
-| `plugins/<name>/`, `connectors/<name>/` | one Java extension each: artifact, optional starter, `example/`, docs |
+| `plugins/<name>/`, `connectors/<name>/` | one Java extension each: artifact, starter (where `STRUCT-7` asks for one), `example/`, docs |
 | `clients/<language>/` | one external task client each (`js`, `python`, `go`, `rust`) |
 | `<extension>/extension.yml` | manifest of every extension: kind, compatibility, status |
 | `parent/` | the shared parent POM |
@@ -247,6 +250,10 @@ Building against another Operaton version:
 New extensions, fixes and ideas are welcome.
 
 - [Contributing](CONTRIBUTING.md) and [contributing an extension](docs/conventions/contributing-an-extension.md)
+- [Extension guidelines](docs/conventions/extension-guidelines.md): the step-by-step specification for
+  building an extension, with an ID per requirement and a Definition of Done
+- [Request an extension](https://github.com/kthoms/operaton-extensions/issues/new?template=new-extension.yml):
+  an issue form whose fields give an implementer (person or AI coding agent) everything needed
 - [Conventions](docs/conventions/README.md), starting with the
   [repository design](docs/conventions/repository-design.md)
 - [Backlog](docs/backlog.md): ideas waiting for an owner

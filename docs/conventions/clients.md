@@ -9,15 +9,15 @@ with the differences below.
 
 ## Toolchains
 
-| | JavaScript/TypeScript (`js`) | Python (`python`) | Go (`go`) | Rust (`rust`) | C# (`dotnet`) |
-|---|---|---|---|---|---|
-| Version | Node 22+ | Python 3.10+ | Go 1.23+ | stable, edition 2021 | .NET 8 (LTS) |
-| Project | `package.json`; ESM and CJS build | `pyproject.toml`, hatchling, `src/` layout | `go.mod` | `Cargo.toml` | `*.sln`, `src/<Package>/*.csproj`, version in `Directory.Build.props` |
-| Format | prettier | `ruff format` | `gofmt` | `rustfmt` | `dotnet format --verify-no-changes` |
-| Lint | eslint | `ruff check`; mypy optional | `go vet` | `clippy -D warnings` | build with warnings as errors, nullable enabled |
-| Tests | vitest | pytest | standard `testing` | `cargo test` | xUnit; integration tests carry `[Trait("Category", "Integration")]` |
-| Style | strict TypeScript | type hints on the public API | `context.Context` first parameter on blocking calls | `tokio` async, `reqwest` | `async`/`await` with a `CancellationToken` on blocking calls, `System.Net.Http` |
-| Registry | npm | PyPI | tag only | crates.io | NuGet |
+| | JavaScript/TypeScript (`js`) | Python (`python`) | Go (`go`) | Rust (`rust`) | C# (`dotnet`) | Bash (`bash`) |
+|---|---|---|---|---|---|---|
+| Version | Node 22+ | Python 3.10+ | Go 1.23+ | stable, edition 2021 | .NET 8 (LTS) | Bash 4.3+, curl, jq 1.7+, procps |
+| Project | `package.json`; ESM and CJS build | `pyproject.toml`, hatchling, `src/` layout | `go.mod` | `Cargo.toml` | `*.sln`, `src/<Package>/*.csproj`, version in `Directory.Build.props` | `operaton-etc.sh`, a sourced library (version line `ETC_VERSION`) |
+| Format | prettier | `ruff format` | `gofmt` | `rustfmt` | `dotnet format --verify-no-changes` | none (shellcheck covers style) |
+| Lint | eslint | `ruff check`; mypy optional | `go vet` | `clippy -D warnings` | build with warnings as errors, nullable enabled | `shellcheck -x` |
+| Tests | vitest | pytest | standard `testing` | `cargo test` | xUnit; integration tests carry `[Trait("Category", "Integration")]` | bats-core 1.11.1 (`tests/unit`, `tests/integration`) |
+| Style | strict TypeScript | type hints on the public API | `context.Context` first parameter on blocking calls | `tokio` async, `reqwest` | `async`/`await` with a `CancellationToken` on blocking calls, `System.Net.Http` | `set -euo pipefail` in scripts, library functions prefixed `etc_`, no global side effects on source except definitions |
+| Registry | npm | PyPI | tag only | crates.io | NuGet | tag only (GitHub release) |
 
 Format and lint checks must pass in CI; fix formatting with the formatter, not by hand.
 Every source file carries the license header (as a comment, in the language's style) as in
@@ -60,7 +60,7 @@ drops a locked task silently.
   in `compatibility` (pull requests into `develop`: the newest minor and the minors they add or
   re-pin).
 - A toolchain that is not installed locally (Go, Rust, ...) runs from its official Docker image
-  (`golang:1.x`, `rust:1`, `mcr.microsoft.com/dotnet/sdk:8.0`), with the worktree mounted and a named cache volume; CI uses the native
+  (`golang:1.x`, `rust:1`, `mcr.microsoft.com/dotnet/sdk:8.0`; bash: bats-core and shellcheck on any Linux image), with the worktree mounted and a named cache volume; CI uses the native
   `setup-*` actions.
 - Integration tests deploy a process, run the worker end to end and assert the process result.
   No sleeps; poll with a timeout.
@@ -83,6 +83,7 @@ Releases are done by the release workflow, never by hand
 | `go` | `github.com/kthoms/operaton-extensions/clients/go` | the tag `clients/go/v<version>` |
 | `rust` | crates.io `operaton-external-task-client` | `cargo publish` |
 | `dotnet` | NuGet `Kthoms.Operaton.ExternalTaskClient` | `dotnet nuget push` (job `publish-nuget`, trusted publishing through `NuGet/login`; `NUGET_USER`, a secret of the environment `release`, names the nuget.org user) |
+| `bash` | no registry: the tag `clients/bash/v<version>` and its GitHub release | the file `operaton-etc.sh` is fetched from the tag; nothing is published (no secrets) |
 
 npm packages of projects on the GitHub account `kthoms` are published to the npm organization
 `kthoms`: the package scope is `@kthoms` (`@kthoms/operaton-external-task-client`), published with

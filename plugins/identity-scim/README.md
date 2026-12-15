@@ -153,6 +153,7 @@ Plugin properties (setters on `ScimIdentityProviderPlugin`; enumerations as stri
 | `groupBaseFilter` (`group.base-filter`) | none | SCIM filter every group request is restricted to. |
 | `membershipSource` (`membership-source`) | `group-members` | `group-members`: filter groups by `members[value eq "<id>"]`; `user-groups`: read the user's `groups` claim and fetch each group (for servers that cannot filter by member, e.g. Entra ID). |
 | `pageSize` (`page-size`) | `100` | `count` per request when walking result sets. Servers that return fewer resources are followed. |
+| `maxResponseBytes` (`max-response-bytes`) | `16777216` (16 MiB) | Most bytes read from one SCIM answer, long, 1 to 2147483638; other values stop the engine at startup. A larger answer, announced by `Content-Length` or read, fails the call with an `IdentityProviderException`; a non-2xx answer over the cap fails with its status (a `401` still renews the OAuth2 token first) and is not quoted. A large `pageSize` may need a higher value. |
 | `connectTimeoutMillis`, `requestTimeoutMillis` (`connect-timeout`, `request-timeout`) | 10 s, 30 s | HTTP timeouts; `request-timeout` covers the whole exchange: the response headers and the complete body. |
 | `cacheTtlMillis` (`cache.ttl`) | 60 s | Time to live of cached GET responses; `0` disables the cache. |
 | `cacheMaxEntries` (`cache.max-entries`) | `500` | Maximum cached responses; the oldest is evicted. |
@@ -161,6 +162,10 @@ Plugin properties (setters on `ScimIdentityProviderPlugin`; enumerations as stri
 | `passwordCheck` (`password-check.mode`) | `unsupported` | `unsupported` or `oauth-password`. |
 | `passwordTokenUrl`, `passwordClientId`, `passwordClientSecret`, `passwordScope` (`password-check.*`) | | Token endpoint and client of `oauth-password` (token URL and client id required). |
 | (`enabled`) | `true` | Spring Boot only: register the plugin. |
+
+### Limits
+
+An answer of an OAuth 2.0 token endpoint (client credentials and `oauth-password`) is read size-bounded: at most 64 KiB (`TokenEndpoint.MAX_BODY_BYTES`, a constant, not a property). An answer over it, announced by `Content-Length` or read, fails the call with an `IdentityProviderException` naming the endpoint and the cap; a non-2xx answer over it is not read and is classified by its status alone (a `401` or `400` over the cap is never taken for `invalid_grant`, so the password check fails with the status).
 
 ### Mapping to other servers
 

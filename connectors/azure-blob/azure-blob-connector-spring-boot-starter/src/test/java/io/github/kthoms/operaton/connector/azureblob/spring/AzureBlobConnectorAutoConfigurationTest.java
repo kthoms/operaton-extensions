@@ -54,6 +54,32 @@ class AzureBlobConnectorAutoConfigurationTest {
     }
 
     @Test
+    void mapsTheStringVariableLimitWithDefault2000() {
+        String[] store = {
+            PREFIX + "stores.docs.account-name=contosodocs",
+            PREFIX + "stores.docs.managed-identity=true",
+            PREFIX + "stores.docs.container=documents"
+        };
+        runner.withPropertyValues(store)
+                .run(context -> assertThat(
+                                context.getBean(AzureBlobStoreRegistry.class).stringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(store)
+                .withPropertyValues(PREFIX + "string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(AzureBlobStoreRegistry.class).stringVariableLimit())
+                        .isEqualTo(4000));
+        for (String value : new String[] {"0", "4001"}) {
+            runner.withPropertyValues(store)
+                    .withPropertyValues(PREFIX + "string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
+
+    @Test
     void refusesToStartWithoutStores() {
         runner.run(context ->
                 assertThat(context).hasFailed().getFailure().hasStackTraceContaining("No Azure Blob store configured"));

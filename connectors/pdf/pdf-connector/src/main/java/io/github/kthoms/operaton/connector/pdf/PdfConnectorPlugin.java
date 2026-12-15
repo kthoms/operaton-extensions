@@ -8,8 +8,10 @@ import io.github.kthoms.operaton.connector.pdf.connector.PdfConnector;
 import io.github.kthoms.operaton.connector.pdf.connector.PdfDelegate;
 import io.github.kthoms.operaton.connector.pdf.document.FontConfig;
 import io.github.kthoms.operaton.connector.pdf.document.PageSize;
+import io.github.kthoms.operaton.connector.pdf.document.PdfOperationException;
 import io.github.kthoms.operaton.connector.pdf.document.PdfService;
 import io.github.kthoms.operaton.connector.pdf.internal.ConnectorWiring;
+import io.github.kthoms.operaton.connector.pdf.internal.LongText;
 import io.github.kthoms.operaton.connector.pdf.template.TemplateRegistry;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -46,6 +48,9 @@ public class PdfConnectorPlugin extends AbstractProcessEnginePlugin {
     /** Name of the delegate bean for {@code operaton:delegateExpression}. */
     public static final String DELEGATE_BEAN = "pdf";
 
+    /** Default {@code stringVariableLimit}: 2000 characters, the width of the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private static final Logger LOG = LoggerFactory.getLogger(PdfConnectorPlugin.class);
 
     private Map<String, String> templates = Map.of();
@@ -58,6 +63,7 @@ public class PdfConnectorPlugin extends AbstractProcessEnginePlugin {
     private long maxMergeBytes = PdfService.Settings.DEFAULT_MAX_MERGE_BYTES;
     private int maxTextLength = PdfService.Settings.DEFAULT_MAX_TEXT_LENGTH;
     private int maxHtmlLength = PdfService.Settings.DEFAULT_MAX_HTML_LENGTH;
+    private int stringVariableLimit = DEFAULT_STRING_VARIABLE_LIMIT;
     private String fontRegular;
     private String fontBold;
     private String fontItalic;
@@ -131,6 +137,21 @@ public class PdfConnectorPlugin extends AbstractProcessEnginePlugin {
         this.maxHtmlLength = maxHtmlLength;
     }
 
+    /**
+     * The longest text the {@code pdf} delegate stores as a string variable ({@code pdfText}), 1 to 4000; longer
+     * text is stored as a JSON object value (needs Spin JSON). Default 2000, the width of the engine's text column
+     * ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000. A value outside 1 to 4000 stops the
+     * engine at startup.
+     */
+    public synchronized void setStringVariableLimit(int stringVariableLimit) {
+        checkNotFrozen();
+        this.stringVariableLimit = stringVariableLimit;
+    }
+
+    public synchronized int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
     /** TrueType/OpenType file of the regular font; without it the built-in fonts (WinAnsi characters) are used. */
     public synchronized void setFontRegular(String fontRegular) {
         checkNotFrozen();
@@ -176,9 +197,11 @@ public class PdfConnectorPlugin extends AbstractProcessEnginePlugin {
      *
      * @throws IllegalArgumentException when a template or font file cannot be loaded or a limit or the margin is
      *     invalid (the plugin stays unfrozen, so the configuration can be corrected)
+     * @throws PdfOperationException when the {@code stringVariableLimit} is outside 1 to 4000
      */
     public synchronized PdfService getService() {
         if (service == null) {
+            LongText.checkLimit(stringVariableLimit);
             FontConfig fonts = new FontConfig(
                     path(fontRegular), path(fontBold), path(fontItalic), path(fontBoldItalic), path(fontMono));
             PdfService.Settings settings = new PdfService.Settings(
@@ -200,7 +223,7 @@ public class PdfConnectorPlugin extends AbstractProcessEnginePlugin {
     /** The delegate for {@code operaton:delegateExpression}; see {@link PdfDelegate}. */
     public synchronized PdfDelegate getDelegate() {
         if (delegate == null) {
-            delegate = new PdfDelegate(getService());
+            delegate = new PdfDelegate(getService(), stringVariableLimit);
         }
         return delegate;
     }

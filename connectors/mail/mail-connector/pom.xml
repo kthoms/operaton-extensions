@@ -56,6 +56,17 @@
       <artifactId>operaton-engine-plugin-connect</artifactId>
       <scope>test</scope>
     </dependency>
+    <!-- Spin JSON: texts over the string-variable-limit are stored as JSON object values -->
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-spin</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.spin</groupId>
+      <artifactId>operaton-spin-dataformat-json-jackson</artifactId>
+      <scope>test</scope>
+    </dependency>
     <dependency>
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-bpm-junit5</artifactId>

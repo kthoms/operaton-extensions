@@ -25,6 +25,8 @@ import java.util.List;
  * @param tls TLS settings
  * @param connectTimeout connection timeout
  * @param requestTimeout timeout of one HTTP request
+ * @param maxResponseBytes the most bytes read from one answer, from 1 to {@link #MAX_RESPONSE_BYTES_LIMIT}; a
+ *     larger answer fails the call
  */
 public record OpenSearchConnection(
         List<URI> uris,
@@ -33,7 +35,14 @@ public record OpenSearchConnection(
         String apiKey,
         TlsSettings tls,
         Duration connectTimeout,
-        Duration requestTimeout) {
+        Duration requestTimeout,
+        long maxResponseBytes) {
+
+    /** Default of {@code maxResponseBytes}: 16 MiB. */
+    public static final long DEFAULT_MAX_RESPONSE_BYTES = 16_777_216L;
+
+    /** Upper bound of {@code maxResponseBytes}: the largest cap {@code CappedBody} can read (it reads one byte more), {@code Integer.MAX_VALUE - 9}. */
+    public static final long MAX_RESPONSE_BYTES_LIMIT = Integer.MAX_VALUE - 9L;
 
     /** Validates and copies the settings. */
     public OpenSearchConnection {
@@ -67,6 +76,10 @@ public record OpenSearchConnection(
         if (!basic && password != null && !password.isBlank()) {
             throw new IllegalArgumentException("history-opensearch: 'password' is set but 'username' is not");
         }
+        if (maxResponseBytes < 1 || maxResponseBytes > MAX_RESPONSE_BYTES_LIMIT) {
+            throw new IllegalArgumentException("history-opensearch: maxResponseBytes must be between 1 and "
+                    + MAX_RESPONSE_BYTES_LIMIT + ", was " + maxResponseBytes);
+        }
         if (tls == null) {
             tls = TlsSettings.defaults();
         }
@@ -94,6 +107,7 @@ public record OpenSearchConnection(
     public String toString() {
         return "OpenSearchConnection[uris=" + uris + ", auth="
                 + (hasBasicAuth() ? "basic(" + username + ")" : hasApiKey() ? "apiKey" : "none") + ", tls=" + tls
-                + ", connectTimeout=" + connectTimeout + ", requestTimeout=" + requestTimeout + "]";
+                + ", connectTimeout=" + connectTimeout + ", requestTimeout=" + requestTimeout
+                + ", maxResponseBytes=" + maxResponseBytes + "]";
     }
 }

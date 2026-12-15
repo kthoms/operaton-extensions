@@ -62,7 +62,7 @@ public class JdbcConnectorAutoConfiguration {
                 }
             }
         }
-        return new JdbcDataSourceRegistry(properties.getDatasources(), instances);
+        return new JdbcDataSourceRegistry(properties.getDatasources(), instances, properties.getStringVariableLimit());
     }
 
     @Bean

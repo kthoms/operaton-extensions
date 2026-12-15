@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.s3.spring;
 
 import io.github.kthoms.operaton.connector.s3.S3StoreConfig;
+import io.github.kthoms.operaton.connector.s3.S3StoreRegistry;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
@@ -16,6 +17,12 @@ public class S3ConnectorProperties {
     /** Store used when a call names none; optional when exactly one store is configured. */
     private String defaultStore;
 
+    /**
+     * The longest text the delegates store as a string variable, 1 to 4000; longer text becomes a JSON object
+     * value (needs Spin JSON). 2000 is the width of the text column on Oracle, 4000 on the other databases.
+     */
+    private int stringVariableLimit = S3StoreRegistry.DEFAULT_STRING_VARIABLE_LIMIT;
+
     /** The named stores. */
     private Map<String, S3StoreConfig> stores = new LinkedHashMap<>();
 
@@ -25,6 +32,14 @@ public class S3ConnectorProperties {
 
     public void setDefaultStore(String defaultStore) {
         this.defaultStore = defaultStore;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public Map<String, S3StoreConfig> getStores() {

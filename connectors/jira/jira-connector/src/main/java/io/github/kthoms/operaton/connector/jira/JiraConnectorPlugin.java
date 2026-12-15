@@ -33,6 +33,8 @@ public class JiraConnectorPlugin extends AbstractProcessEnginePlugin implements 
 
     private Map<String, JiraInstanceConfig> instances = new LinkedHashMap<>();
     private String defaultInstance;
+    private int stringVariableLimit = JiraInstanceRegistry.DEFAULT_STRING_VARIABLE_LIMIT;
+    private boolean stringVariableLimitSet;
     private JiraInstanceRegistry registry;
     private boolean ownsRegistry;
 
@@ -53,11 +55,31 @@ public class JiraConnectorPlugin extends AbstractProcessEnginePlugin implements 
         this.defaultInstance = defaultInstance;
     }
 
+    /**
+     * The longest text the delegates store as a string variable, 1 to 4000; longer text is stored as a JSON
+     * object value (needs Spin JSON). Default 2000, the width of the engine's text column
+     * ACT_RU_VARIABLE.TEXT_ on Oracle; the other supported databases hold 4000. A value outside 1 to 4000
+     * stops the engine at startup. Applies to the registry the plugin builds itself; a registry passed to the
+     * constructor carries its own limit.
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+        this.stringVariableLimitSet = true;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
     @Override
     public synchronized void preInit(ProcessEngineConfigurationImpl configuration) {
         if (registry == null) {
-            registry = new JiraInstanceRegistry(instances, defaultInstance);
+            registry = new JiraInstanceRegistry(instances, defaultInstance, stringVariableLimit);
             ownsRegistry = true;
+        } else if (stringVariableLimitSet && stringVariableLimit != registry.stringVariableLimit()) {
+            throw new JiraException("The plugin's string-variable-limit " + stringVariableLimit
+                    + " differs from the limit " + registry.stringVariableLimit()
+                    + " of the registry it was given: set the limit on the registry");
         }
     }
 

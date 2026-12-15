@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.pulsar.consumer;
 
 import io.github.kthoms.operaton.connector.pulsar.internal.ClientSettings;
+import io.github.kthoms.operaton.connector.pulsar.internal.LongText;
 import io.github.kthoms.operaton.connector.pulsar.internal.Values;
 import io.github.kthoms.operaton.connector.pulsar.producer.OutboundMessage;
 import io.github.kthoms.operaton.connector.pulsar.producer.PulsarDeliveryException;
@@ -26,6 +27,7 @@ import org.apache.pulsar.client.api.PulsarClientException;
 import org.apache.pulsar.client.api.Schema;
 import org.apache.pulsar.client.impl.conf.ConsumerConfigurationData;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -90,8 +92,10 @@ public final class PulsarProcessConsumer implements AutoCloseable {
     private final PulsarMessageSender deadLetterSender;
     private final Duration shutdownTimeout;
     private final List<Worker> workers = new CopyOnWriteArrayList<>();
-    private boolean started;
-    private boolean closed;
+    // start() and close() hold the monitor while they subscribe and while they wait for the workers; the status
+    // calls only read these two flags and must not wait for them
+    private volatile boolean started;
+    private volatile boolean closed;
 
     private PulsarProcessConsumer(
             InboundSubscription subscription,
@@ -122,6 +126,35 @@ public final class PulsarProcessConsumer implements AutoCloseable {
             RuntimeService runtimeService,
             PulsarMessageSender deadLetterSender,
             Duration shutdownTimeout) {
+        return create(
+                subscription,
+                client,
+                runtimeService,
+                deadLetterSender,
+                shutdownTimeout,
+                LongText.DEFAULT_STRING_VARIABLE_LIMIT,
+                null);
+    }
+
+    /**
+     * Creates the consumer; nothing is started yet. A text mapped to a variable that is longer than
+     * {@code stringVariableLimit} is handed to the engine as a JSON object value (the message is never refused
+     * for its length).
+     *
+     * @param stringVariableLimit the longest text stored as a string variable, 1 to 4000 (default 2000: the width
+     *     of the engine's text column on Oracle; 4000 on the other databases)
+     * @param configuration the engine's configuration, used to check that the engine has a JSON serializer (Spin
+     *     JSON); with {@code null} a text over the limit is poison with an explanation
+     * @throws IllegalArgumentException for an invalid configuration or a limit outside 1 to 4000
+     */
+    public static PulsarProcessConsumer create(
+            InboundSubscription subscription,
+            PulsarClient client,
+            RuntimeService runtimeService,
+            PulsarMessageSender deadLetterSender,
+            Duration shutdownTimeout,
+            int stringVariableLimit,
+            ProcessEngineConfigurationImpl configuration) {
         Objects.requireNonNull(subscription, "subscription");
         Objects.requireNonNull(client, "client");
         Objects.requireNonNull(runtimeService, "runtimeService");
@@ -138,7 +171,7 @@ public final class PulsarProcessConsumer implements AutoCloseable {
         return new PulsarProcessConsumer(
                 subscription,
                 client,
-                new MessageHandler(subscription, runtimeService),
+                new MessageHandler(subscription, runtimeService, stringVariableLimit, configuration),
                 deadLetterSender,
                 shutdownTimeout);
     }
@@ -159,6 +192,8 @@ public final class PulsarProcessConsumer implements AutoCloseable {
             throw new IllegalStateException(
                     "Pulsar subscription '%s' is already started or closed".formatted(subscription.name()));
         }
+        // a correlating subscription needs a non-public engine method: an engine without it fails here, not per message
+        handler.verifyEngine();
         try {
             for (int i = 0; i < subscription.concurrency(); i++) {
                 workers.add(new Worker(i, subscribe(i)));
@@ -205,7 +240,7 @@ public final class PulsarProcessConsumer implements AutoCloseable {
     }
 
     /** Whether the consumer is started, not closed, and every worker runs without a current failure. */
-    public synchronized boolean isHealthy() {
+    public boolean isHealthy() {
         return started && !closed && workers.stream().allMatch(w -> w.thread.isAlive() && w.failure == null);
     }
 

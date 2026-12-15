@@ -8,6 +8,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.github.kthoms.operaton.connector.awssqssns.AwsConnection;
 import io.github.kthoms.operaton.connector.awssqssns.AwsSqsSnsException;
+import io.github.kthoms.operaton.connector.awssqssns.internal.LongText;
 import io.github.kthoms.operaton.connector.awssqssns.internal.Values;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.MessageAttribute;
 import io.github.kthoms.operaton.connector.awssqssns.outbound.OutboundMessage;
@@ -24,6 +25,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import software.amazon.awssdk.core.exception.SdkException;
@@ -105,11 +107,33 @@ public final class SqsProcessConsumer implements AutoCloseable {
     }
 
     /**
+     * Creates the consumer with the default {@code string-variable-limit} (2000) and no engine configuration: a mapped
+     * text over the limit is poison, because without the configuration the consumer cannot tell that the engine can
+     * store a JSON object value. Use the overload with the limit and the configuration for that.
+     */
+    public static SqsProcessConsumer create(
+            InboundSubscription subscription,
+            AwsConnection connection,
+            RuntimeService runtimeService,
+            Duration shutdownTimeout) {
+        return create(
+                subscription,
+                connection,
+                runtimeService,
+                LongText.DEFAULT_STRING_VARIABLE_LIMIT,
+                null,
+                shutdownTimeout);
+    }
+
+    /**
      * Creates the consumer; nothing is started yet.
      *
      * @param subscription the subscription
      * @param connection the AWS connection the subscription polls through
      * @param runtimeService the engine's runtime service
+     * @param stringVariableLimit the longest mapped text stored as a string variable, 1 to 4000; a longer one is stored
+     *     as a JSON object value (needs Spin JSON in the engine)
+     * @param engineConfiguration the configuration of that engine, which says whether it can store a JSON object value
      * @param shutdownTimeout how long {@link #close()} waits for the workers
      * @return the consumer
      */
@@ -117,13 +141,18 @@ public final class SqsProcessConsumer implements AutoCloseable {
             InboundSubscription subscription,
             AwsConnection connection,
             RuntimeService runtimeService,
+            int stringVariableLimit,
+            ProcessEngineConfigurationImpl engineConfiguration,
             Duration shutdownTimeout) {
         Objects.requireNonNull(subscription, "subscription");
         Objects.requireNonNull(connection, "connection");
         Objects.requireNonNull(runtimeService, "runtimeService");
         Objects.requireNonNull(shutdownTimeout, "shutdownTimeout");
         return new SqsProcessConsumer(
-                subscription, connection, new MessageHandler(subscription, runtimeService), shutdownTimeout);
+                subscription,
+                connection,
+                new MessageHandler(subscription, runtimeService, stringVariableLimit, engineConfiguration),
+                shutdownTimeout);
     }
 
     public InboundSubscription subscription() {
@@ -142,6 +171,8 @@ public final class SqsProcessConsumer implements AutoCloseable {
             throw new IllegalStateException(
                     "SQS subscription '%s' is already started or closed".formatted(subscription.name()));
         }
+        // a correlating subscription needs a non-public engine method: an engine without it fails here, not per message
+        handler.verifyEngine();
         Duration socketTimeout = connection.config().getSocketTimeout();
         if (subscription.waitTime().plusSeconds(5).compareTo(socketTimeout) > 0) {
             throw new IllegalStateException(

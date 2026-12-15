@@ -54,6 +54,7 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
     private boolean insecureSkipVerify;
     private long connectTimeoutMillis = 5_000;
     private long requestTimeoutMillis = 30_000;
+    private long maxResponseBytes = OpenSearchConnection.DEFAULT_MAX_RESPONSE_BYTES;
     private String indexPrefix = "operaton";
     private String indexDatePattern = "yyyy.MM";
     private Integer numberOfShards;
@@ -145,6 +146,14 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
         this.connectTimeoutMillis = connectTimeoutMillis;
     }
 
+    /**
+     * The most bytes read from one OpenSearch answer, default 16 MiB (16777216), valid from 1 to 2147483638. A
+     * larger answer fails the call; a large {@code batchSize} may need a higher value.
+     */
+    public void setMaxResponseBytes(long maxResponseBytes) {
+        this.maxResponseBytes = maxResponseBytes;
+    }
+
     /** Timeout of one HTTP request in milliseconds, default 30000. */
     public void setRequestTimeoutMillis(long requestTimeoutMillis) {
         this.requestTimeoutMillis = requestTimeoutMillis;
@@ -232,7 +241,11 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
         this.flushIntervalMillis = flushIntervalMillis;
     }
 
-    /** Documents the queue holds before committing threads wait, default 10000. */
+    /**
+     * Documents the background queue holds (in synchronous mode: committed transactions waiting for the sender
+     * thread), default 10000. When it is full the next documents are rejected at once; the committing thread never
+     * waits.
+     */
     public void setQueueCapacity(int queueCapacity) {
         this.queueCapacity = queueCapacity;
     }
@@ -253,8 +266,8 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
     }
 
     /**
-     * Longest wait for the documents of one transaction (synchronous mode), for a free queue slot
-     * (background mode) and for the queue to drain on shutdown, in milliseconds, default 30000.
+     * Longest wait on shutdown for the queued documents to be written, in milliseconds, default 30000; what is still
+     * queued after that is logged at ERROR and counted as failed. The committing thread never waits.
      */
     public void setSendTimeoutMillis(long sendTimeoutMillis) {
         this.sendTimeoutMillis = sendTimeoutMillis;
@@ -304,7 +317,8 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
                         keyStoreType,
                         insecureSkipVerify),
                 Duration.ofMillis(connectTimeoutMillis),
-                Duration.ofMillis(requestTimeoutMillis));
+                Duration.ofMillis(requestTimeoutMillis),
+                maxResponseBytes);
         return new HistoryOpenSearchOptions(
                 connection,
                 indexPrefix,
@@ -381,7 +395,10 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
         return current;
     }
 
-    /** Writes what is queued and stops the writer. Idempotent; called automatically when the engine closes. */
+    /**
+     * Writes what is queued (at most {@code sendTimeoutMillis}), reports the rest as failed and stops the writer
+     * threads. Idempotent; called automatically when the engine closes.
+     */
     @Override
     public void close() {
         OpenSearchHistoryEventHandler current = handler;

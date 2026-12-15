@@ -210,7 +210,17 @@ public final class TwilioClient {
         CompletableFuture<Response> done = sent.thenApply(response -> {
             stream.set(response.body());
             try (InputStream in = response.body()) {
-                String body = new String(in.readNBytes(MAX_BODY_BYTES), StandardCharsets.UTF_8);
+                byte[] bytes = in.readNBytes(MAX_BODY_BYTES + 1);
+                if (bytes.length > MAX_BODY_BYTES) {
+                    if (response.statusCode() >= 200 && response.statusCode() <= 299) {
+                        throw new TwilioException(where() + "the response while " + operation
+                                + " is larger than the allowed " + MAX_BODY_BYTES + " bytes");
+                    }
+                    // the status line arrives before the body: a non-2xx answer is classified by its status as
+                    // always (retry, BPMN error, failure naming the status); only its oversized body is dropped
+                    return new Response(response.statusCode(), response.headers(), "");
+                }
+                String body = new String(bytes, StandardCharsets.UTF_8);
                 return new Response(response.statusCode(), response.headers(), body);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
@@ -229,6 +239,9 @@ public final class TwilioClient {
             Throwable cause = e.getCause();
             if (cause instanceof HttpTimeoutException) {
                 throw timeout(operation, limit, cause);
+            }
+            if (cause instanceof TwilioException oversize) {
+                throw oversize;
             }
             if (cause instanceof UncheckedIOException unchecked) {
                 cause = unchecked.getCause();

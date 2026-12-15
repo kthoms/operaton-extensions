@@ -24,6 +24,7 @@ clients/rust/target/
 clients/dotnet/**/bin/
 clients/dotnet/**/obj/
 clients/dotnet/artifacts/
+clients/bash/.bats/
 # Local env
 .env
 .env.local

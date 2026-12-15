@@ -1,0 +1,22 @@
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      pagerduty:
+        # WireMock from compose.yaml plays the PagerDuty Events API. The routing key is a throwaway value;
+        # for the real API set PAGERDUTY_BASE_URL=https://events.pagerduty.com and PAGERDUTY_ROUTING_KEY
+        # (the integration key of an Events API v2 integration), both together.
+        routing-key: ${PAGERDUTY_ROUTING_KEY:abc123def456ghi789jkl012mno345pq}
+        base-url: ${PAGERDUTY_BASE_URL:http://localhost:8089}

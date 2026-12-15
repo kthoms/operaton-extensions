@@ -23,7 +23,7 @@ Limitations, stated plainly:
 
 - Correlation keys and variables are limited to `String`, `Integer`, `Long`, `Double`, `Boolean`, `Date` and `null` (stored as typed JSON). Pass structured data as a JSON string.
 - Supported databases are H2 and PostgreSQL (the two the build verifies, see Compatibility). Any other database is refused at startup.
-- Delivery correlates to exactly one execution or message start event. `correlateAll` semantics (a broadcast) are not offered.
+- Delivery correlates to exactly one execution or message start event. `correlateAll` semantics (a broadcast) are not offered. A message with correlation keys only ever correlates to a waiting process instance (see "What happens to an entry"); it never starts an instance through a message start event.
 - The message id is unique per engine database, not per tenant: prefix it with the tenant if tenants may reuse ids.
 - Security: the inbox is an administrative API. It checks the engine's tenant check (`TenantManager`) when the caller is an authenticated user (`IdentityService.setAuthentication`) for whom the check is on (not an Operaton admin): `submit` refuses a request without a tenant (use `withoutTenantId()`) or for a tenant the user does not have, `find`/`findByMessageId`/`retry`/`delete` refuse an entry of another tenant, and `list`/`count`/`deleteDeliveredBefore` only see the user's tenants and tenant-less entries. It does not check the engine's authorizations (permissions such as "create instance" or "update instance" on a process definition): a user who may call the API may deliver to every process of their tenants. Without an authenticated user (a delegate, a Spring service, the job executor) nothing is checked and every tenant is reachable. Delivery itself runs in the job executor without a user. Correlation keys and variables are stored in clear text in the table: protect the table like the engine's own tables.
 - Durations (`ttl`, `defaultTtl`, `initialDelay`, `maxDelay`) are limited to 36500 days; a longer one is refused when the request is built or the engine starts.
@@ -125,14 +125,14 @@ Besides correlation keys the request can carry a business key (`businessKey`) an
 <bpmn:message id="Message_payment" name="payment-received" />
 ```
 
-The process needs nothing from the plugin. A message start event works the same: the delivery starts the instance.
+The process needs nothing from the plugin. A message start event works the same for a message **without correlation keys**: the delivery starts the instance (a business key becomes the new instance's business key). A message **with correlation keys** is never delivered to a start event, even when one has the same message name: the engine's start-event fallback ignores the keys, so the message would start a new instance instead of waiting for the one the keys name. It waits (backoff, expiry) until a matching instance waits for it.
 
 ### 3. What happens to an entry
 
 | State | Meaning |
 |---|---|
 | `PENDING` | A job is scheduled (`nextAttemptAt`). Each attempt without a match increments `attempts` and schedules the next job after the backoff delay (`initialDelay * multiplier^(attempts-1)`, at most `maxDelay`). |
-| `DELIVERED` | Correlated to exactly one execution or message start event in the transaction of the job; `processInstanceId` and `deliveredAt` are set. Final. |
+| `DELIVERED` | Correlated to exactly one waiting execution (or, for a message without correlation keys, message start event) in the transaction of the job; `processInstanceId` and `deliveredAt` are set. Final. |
 | `DEAD` | Given up. `deadReason` says why: `EXPIRED` (the time to live ended before a process waited; checked before every attempt, so an expired message is never delivered late), `AMBIGUOUS` (more than one execution or start event matched: logged at ERROR, never delivered to a guess), `MAX_ATTEMPTS` or `JOB_DELETED` (an operator deleted the delivery job of the pending entry, for example in Cockpit: no job would deliver it any more, so it is dead, and `retry` gives it a new job). `lastError` has the text. |
 
 A failure inside the receiving process (a service task after the catch event throws) is not "no match": the delivery transaction rolls back, the engine retries the job (`jobRetries`, default 3) and raises an incident when the retries are used up. The entry stays `PENDING`, the message is not consumed, and retrying the job in Cockpit retries the delivery.

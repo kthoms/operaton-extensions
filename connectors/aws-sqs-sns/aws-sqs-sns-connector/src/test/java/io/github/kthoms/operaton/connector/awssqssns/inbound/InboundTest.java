@@ -20,6 +20,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.test.Deployment;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
@@ -55,6 +56,8 @@ class InboundTest {
                 subscription,
                 PLUGIN.getRegistry().connection("aws"),
                 engine.getRuntimeService(),
+                2000,
+                (ProcessEngineConfigurationImpl) engine.getProcessEngine().getProcessEngineConfiguration(),
                 Duration.ofSeconds(10));
         consumer.start();
         return consumer;
@@ -403,6 +406,8 @@ class InboundTest {
                 startOrders("no-such-queue-at-all").build(),
                 PLUGIN.getRegistry().connection("aws"),
                 engine.getRuntimeService(),
+                2000,
+                (ProcessEngineConfigurationImpl) engine.getProcessEngine().getProcessEngineConfiguration(),
                 Duration.ofSeconds(5));
 
         assertThatThrownBy(missing::start).hasMessageContaining("Queue 'no-such-queue-at-all' does not exist");

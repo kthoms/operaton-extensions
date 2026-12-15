@@ -67,6 +67,28 @@ class PdfConnectorAutoConfigurationTest {
     }
 
     @Test
+    void mapsTheStringVariableLimitWithDefault2000() {
+        runner.run(
+                context -> assertThat(context.getBean(PdfConnectorPlugin.class).getStringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues("operaton.extensions.connector.pdf.string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(PdfConnectorPlugin.class).getStringVariableLimit())
+                        .isEqualTo(4000));
+    }
+
+    @Test
+    void aStringVariableLimitOutsideOneTo4000StopsTheStartup() {
+        for (String value : new String[] {"0", "4001"}) {
+            runner.withPropertyValues("operaton.extensions.connector.pdf.string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
+
+    @Test
     void disabledConfiguresNothing() {
         runner.withPropertyValues("operaton.extensions.connector.pdf.enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(PdfConnectorPlugin.class));

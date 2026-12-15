@@ -63,6 +63,7 @@ class FailureHandlingTest {
         stub.onNextBulk(r -> StubOpenSearch.status(429));
 
         engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(Duration.ofSeconds(10));
 
         assertThat(stub.bulkRequests()).hasSize(3);
         assertThat(plugin.getHandler().getRetryCount()).isEqualTo(2);
@@ -76,6 +77,7 @@ class FailureHandlingTest {
         stub.onNextBulk(StubOpenSearch.itemFails(0, 429, "es_rejected_execution_exception"));
 
         engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(Duration.ofSeconds(10));
 
         List<StubOpenSearch.Request> bulks = stub.bulkRequests();
         assertThat(bulks).hasSize(2);
@@ -88,17 +90,15 @@ class FailureHandlingTest {
     }
 
     @Test
-    void retriesStopAtTheLimitAndTheFailurePolicyFailReportsToTheCaller() {
+    void retriesStopAtTheLimitAndTheFailureIsLoggedAndCountedNotThrownToTheCaller() {
         HistoryOpenSearchPlugin plugin = start(p -> p.setMaxRetries(2));
         for (int i = 0; i < 3; i++) {
             stub.onNextBulk(r -> StubOpenSearch.status(503));
         }
 
-        assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("simple"))
-                .isInstanceOf(HistoryOpenSearchException.class)
-                .hasMessageContaining("after the engine transaction committed")
-                .hasMessageContaining("NOT rolled back")
-                .hasMessageContaining("HTTP 503");
+        // the command returns: the write happens on the sender thread after the commit
+        engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(Duration.ofSeconds(10));
 
         assertThat(stub.bulkRequests()).hasSize(3);
         assertThat(plugin.getHandler().getFailedCount()).isPositive();
@@ -114,12 +114,8 @@ class FailureHandlingTest {
         HistoryOpenSearchPlugin plugin = start(p -> p.setIncludeVariableValues(true));
         stub.onNextBulk(StubOpenSearch.itemFails(0, 400, "mapper_parsing_exception"));
 
-        assertThatThrownBy(() -> engine.getRuntimeService()
-                        .startProcessInstanceByKey("simple", java.util.Map.of("secret", "s3cr3t-value")))
-                .isInstanceOf(HistoryOpenSearchException.class)
-                .hasMessageContaining("mapper_parsing_exception")
-                .hasMessageContaining("category=")
-                .satisfies(e -> assertThat(String.valueOf(e) + e.getCause()).doesNotContain("s3cr3t-value"));
+        engine.getRuntimeService().startProcessInstanceByKey("simple", java.util.Map.of("secret", "s3cr3t-value"));
+        plugin.getHandler().flush(Duration.ofSeconds(10));
 
         assertThat(stub.bulkRequests()).hasSize(1);
         assertThat(plugin.getHandler().getRetryCount()).isZero();
@@ -137,10 +133,12 @@ class FailureHandlingTest {
         ProcessInstance instance = engine.getRuntimeService().startProcessInstanceByKey("simple");
 
         assertThat(instance).isNotNull();
+        plugin.getHandler().flush(Duration.ofSeconds(10));
         assertThat(plugin.getHandler().getFailedCount()).isPositive();
         // the next transaction is written normally
         long indexed = plugin.getHandler().getIndexedCount();
         engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(Duration.ofSeconds(10));
         assertThat(plugin.getHandler().getIndexedCount()).isGreaterThan(indexed);
     }
 
@@ -176,6 +174,7 @@ class FailureHandlingTest {
         engine = OpenSearchSupport.engine(unreachable);
 
         engine.getRuntimeService().startProcessInstanceByKey("simple");
+        unreachable.getHandler().flush(Duration.ofSeconds(10));
 
         assertThat(unreachable.getHandler().getFailedCount()).isPositive();
         assertThat(unreachable.getHandler().getIndexedCount()).isZero();
@@ -199,21 +198,23 @@ class FailureHandlingTest {
 
     @Test
     void templatesAreLeftAloneWhenTheyAreManagedElsewhere() {
-        start(p -> p.setManageTemplates(false));
+        HistoryOpenSearchPlugin plugin = start(p -> p.setManageTemplates(false));
 
         engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(Duration.ofSeconds(10));
 
         assertThat(stub.requests()).isNotEmpty().noneMatch(r -> r.method().equals("PUT"));
     }
 
     @Test
     void basicAuthenticationAndTheNdjsonContentTypeAreSent() {
-        start(p -> {
+        HistoryOpenSearchPlugin plugin = start(p -> {
             p.setUsername("indexer");
             p.setPassword("s3cret");
         });
 
         engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(Duration.ofSeconds(10));
 
         String expected = "Basic " + Base64.getEncoder().encodeToString("indexer:s3cret".getBytes());
         assertThat(stub.requests())
@@ -224,9 +225,10 @@ class FailureHandlingTest {
 
     @Test
     void anApiKeyIsSentAsApiKeyAuthorization() {
-        start(p -> p.setApiKey("aWQ6c2VjcmV0"));
+        HistoryOpenSearchPlugin plugin = start(p -> p.setApiKey("aWQ6c2VjcmV0"));
 
         engine.getRuntimeService().startProcessInstanceByKey("simple");
+        plugin.getHandler().flush(Duration.ofSeconds(10));
 
         assertThat(stub.requests())
                 .isNotEmpty()
@@ -235,10 +237,11 @@ class FailureHandlingTest {
 
     @Test
     void theBulkRequestCarriesScriptedUpsertsWithoutVariableValuesByDefault() {
-        start(p -> {});
+        HistoryOpenSearchPlugin plugin = start(p -> {});
 
         engine.getRuntimeService()
                 .startProcessInstanceByKey("simple", java.util.Map.of("iban", "DE02120300000000202051"));
+        plugin.getHandler().flush(Duration.ofSeconds(10));
 
         String body = stub.bulkRequests().get(0).body();
         assertThat(body)

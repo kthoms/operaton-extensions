@@ -79,7 +79,7 @@ public class ExternalTaskProducer extends DefaultProducer {
         ExternalTaskOutcome.Task answered =
                 new ExternalTaskOutcome.Task(task.getId(), task.getWorkerId(), task.getRetries());
         if (!endpoint.isOnCompletion()) {
-            ExternalTaskOutcome.apply(service, answered, exchange, policy, true);
+            ExternalTaskOutcome.apply(service, answered, exchange, policy, true, endpoint::storable);
             return;
         }
         // answer when the whole route is done, so that an exception of the steps after this endpoint fails the task
@@ -87,7 +87,7 @@ public class ExternalTaskProducer extends DefaultProducer {
             @Override
             public void onDone(Exchange done) {
                 try {
-                    ExternalTaskOutcome.apply(service, answered, done, policy, true);
+                    ExternalTaskOutcome.apply(service, answered, done, policy, true, endpoint::storable);
                 } catch (RuntimeException e) {
                     // the route is over: nobody can receive the exception, so it is logged (type only, no payload)
                     LOG.error(

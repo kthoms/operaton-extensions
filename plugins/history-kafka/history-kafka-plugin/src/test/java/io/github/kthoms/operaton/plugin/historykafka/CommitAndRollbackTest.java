@@ -57,6 +57,7 @@ class CommitAndRollbackTest {
                 });
 
         assertThat(recordsInsideTransaction).containsExactly(0);
+        PLUGIN.getHandler().flush(java.time.Duration.ofSeconds(10));
         List<ProducerRecord<String, String>> records = PRODUCER.history();
         assertThat(records).isNotEmpty();
         assertThat(records).allSatisfy(r -> assertThat(r.key()).isEqualTo(instance.getId()));
@@ -92,6 +93,7 @@ class CommitAndRollbackTest {
                         }))
                 .hasMessageContaining("business failure");
 
+        PLUGIN.getHandler().flush(java.time.Duration.ofSeconds(10));
         assertThat(PRODUCER.history()).isEmpty();
         assertThat(PLUGIN.getHandler().getDiscardedCount()).isGreaterThan(discardedBefore);
         assertThat(engine.getHistoryService()
@@ -106,6 +108,7 @@ class CommitAndRollbackTest {
         assertThatThrownBy(() -> engine.getRuntimeService().startProcessInstanceByKey("failing"))
                 .hasMessageContaining("boom");
 
+        PLUGIN.getHandler().flush(java.time.Duration.ofSeconds(10));
         assertThat(PRODUCER.history()).isEmpty();
     }
 
@@ -119,6 +122,7 @@ class CommitAndRollbackTest {
                 .complete(
                         engine.getTaskService().createTaskQuery().singleResult().getId());
 
+        PLUGIN.getHandler().flush(java.time.Duration.ofSeconds(10));
         assertThat(PRODUCER.history()).extracting(ProducerRecord::key).containsOnly(instance.getId());
         assertThat(PRODUCER.history()).extracting(ProducerRecord::topic).contains("operaton.history.task-instance");
     }

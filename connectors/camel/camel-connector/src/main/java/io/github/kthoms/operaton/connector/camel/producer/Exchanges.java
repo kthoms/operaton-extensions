@@ -40,7 +40,8 @@ final class Exchanges {
 
     /**
      * The process variables of the message body: the entries of a {@link Map} body (keys must be strings), or any
-     * other non-null body as the variable {@code copyBodyAsVariable} (the engine rejects a value it cannot store).
+     * other non-null body as the variable {@code copyBodyAsVariable} (the engine rejects a value it cannot store). A
+     * text longer than the string-variable-limit becomes a JSON object value ({@link OperatonBpmEndpoint#storable}).
      */
     static Map<String, Object> bodyVariables(Exchange exchange, OperatonBpmEndpoint endpoint) {
         Map<String, Object> variables = new HashMap<>();
@@ -53,10 +54,10 @@ final class Exchanges {
                                     ? "null"
                                     : entry.getKey().getClass().getName()) + ")");
                 }
-                variables.put(name, entry.getValue());
+                variables.put(name, endpoint.storable(entry.getValue()));
             }
         } else if (body != null) {
-            variables.put(endpoint.getCopyBodyAsVariable(), body);
+            variables.put(endpoint.getCopyBodyAsVariable(), endpoint.storable(body));
         }
         return variables;
     }

@@ -4,10 +4,12 @@
  */
 package io.github.kthoms.operaton.connector.kafka.spring;
 
+import io.github.kthoms.operaton.connector.kafka.KafkaConnectorPlugin;
 import io.github.kthoms.operaton.connector.kafka.consumer.InboundAction;
 import io.github.kthoms.operaton.connector.kafka.consumer.InboundSubscription;
 import io.github.kthoms.operaton.connector.kafka.consumer.PoisonHandling;
 import io.github.kthoms.operaton.connector.kafka.consumer.ValueFormat;
+import io.github.kthoms.operaton.connector.kafka.producer.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.kafka.producer.DeliveryFailureMode;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -23,6 +25,12 @@ public class KafkaConnectorProperties {
     /** {@code bootstrap.servers}; the integration is only configured when set. */
     private String bootstrapServers;
 
+    /**
+     * The longest mapped text an inbound record stores as a string variable, 1 to 4000; longer text becomes a JSON
+     * object value (needs Spin JSON). 2000 is the width of the text column on Oracle, 4000 on the other databases.
+     */
+    private int stringVariableLimit = KafkaConnectorPlugin.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private final Producer producer = new Producer();
     private final Consumer consumer = new Consumer();
 
@@ -35,6 +43,14 @@ public class KafkaConnectorProperties {
 
     public void setBootstrapServers(String bootstrapServers) {
         this.bootstrapServers = bootstrapServers;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public Producer getProducer() {
@@ -61,6 +77,8 @@ public class KafkaConnectorProperties {
         private Duration sendTimeout = Duration.ofSeconds(30);
         /** What to do when an after-commit send fails: LOG or THROW. */
         private DeliveryFailureMode failureMode = DeliveryFailureMode.LOG;
+        /** The sender threads of after-commit sends. */
+        private final AfterCommit afterCommit = new AfterCommit();
 
         public Map<String, String> getProperties() {
             return properties;
@@ -84,6 +102,47 @@ public class KafkaConnectorProperties {
 
         public void setFailureMode(DeliveryFailureMode failureMode) {
             this.failureMode = failureMode;
+        }
+
+        public AfterCommit getAfterCommit() {
+            return afterCommit;
+        }
+    }
+
+    /**
+     * The bounded sender threads of after-commit sends: the engine thread that commits only hands a send over, so
+     * a broker that is down never holds an engine thread or database connection.
+     */
+    public static class AfterCommit {
+        /** Number of sender threads, 1 to 256. With more than one, the order of the sends is not defined. */
+        private int threads = AfterCommitDispatcher.DEFAULT_THREADS;
+        /** How many sends may wait for a free thread, 1 to 1,000,000; a full queue is reported to the failure handler. */
+        private int queueCapacity = AfterCommitDispatcher.DEFAULT_QUEUE_CAPACITY;
+        /** How long stopping waits for queued and running sends, at most five minutes; the rest is reported. */
+        private Duration shutdownTimeout = AfterCommitDispatcher.DEFAULT_SHUTDOWN_TIMEOUT;
+
+        public int getThreads() {
+            return threads;
+        }
+
+        public void setThreads(int threads) {
+            this.threads = threads;
+        }
+
+        public int getQueueCapacity() {
+            return queueCapacity;
+        }
+
+        public void setQueueCapacity(int queueCapacity) {
+            this.queueCapacity = queueCapacity;
+        }
+
+        public Duration getShutdownTimeout() {
+            return shutdownTimeout;
+        }
+
+        public void setShutdownTimeout(Duration shutdownTimeout) {
+            this.shutdownTimeout = shutdownTimeout;
         }
     }
 

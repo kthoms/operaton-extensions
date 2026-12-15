@@ -48,6 +48,7 @@ public final class RestClient {
     private final ObjectMapper json;
     private final HttpClient http;
     private final java.time.Duration requestTimeout;
+    private final int maxResponseBytes;
     private final String authorization;
     private final AtomicInteger next = new AtomicInteger();
 
@@ -56,6 +57,13 @@ public final class RestClient {
         this.json = json;
         this.uris = uris(connectionName, p);
         this.requestTimeout = positive(connectionName, "request-timeout", p.getRequestTimeout());
+        long cap = p.getMaxResponseBytes();
+        if (cap < 1 || cap > OpenSearchConnectionProperties.MAX_RESPONSE_BYTES_LIMIT) {
+            throw new OpenSearchConnectorException("Connection '" + connectionName
+                    + "': max-response-bytes must be between 1 and "
+                    + OpenSearchConnectionProperties.MAX_RESPONSE_BYTES_LIMIT + ", but is " + cap);
+        }
+        this.maxResponseBytes = (int) cap;
         HttpClient.Builder builder = HttpClient.newBuilder()
                 // OpenSearch speaks HTTP/1.1; the default would try an h2c upgrade on cleartext connections
                 .version(HttpClient.Version.HTTP_1_1)
@@ -183,10 +191,10 @@ public final class RestClient {
             request.method(method, HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
         }
         String where = method + " " + describe(base, path) + " (connection '" + connectionName + "')";
-        HttpResponse<String> response;
+        HttpResponse<byte[]> response;
         // HttpRequest.timeout() ends at the response headers; the deadline of the future covers the body as well
-        CompletableFuture<HttpResponse<String>> pending =
-                http.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        CompletableFuture<HttpResponse<byte[]>> pending =
+                http.sendAsync(request.build(), CappedBody.handler(maxResponseBytes));
         try {
             response = pending.get(requestTimeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
@@ -213,7 +221,19 @@ public final class RestClient {
             throw new OpenSearchConnectorException(where + " interrupted", e);
         }
         int status = response.statusCode();
-        String text = response.body();
+        if (CappedBody.exceeds(response, maxResponseBytes)) {
+            // the status line arrives before the body: a non-2xx answer keeps its status (the caller classifies
+            // retryability by it); a 2xx answer fails on the cap
+            String excess = " answer " + CappedBody.describeExcess(response, maxResponseBytes)
+                    + " (max-response-bytes); raise max-response-bytes of the connection or ask for less";
+            throw new OpenSearchConnectorException(
+                    status / 100 != 2 && !accepted.contains(status)
+                            ? where + " returned HTTP " + status + " and its" + excess
+                            : where + excess,
+                    status,
+                    null);
+        }
+        String text = new String(response.body(), StandardCharsets.UTF_8);
         JsonNode parsed = null;
         if (text != null && !text.isBlank()) {
             try {

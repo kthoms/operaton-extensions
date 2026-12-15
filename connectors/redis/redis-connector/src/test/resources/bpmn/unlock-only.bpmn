@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://operaton.org/extensions/test">
+  <process id="unlock-only" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="unlock"/>
+    <serviceTask id="unlock" name="Release" operaton:delegateExpression="${redis}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">UNLOCK</operaton:inputParameter>
+          <operaton:inputParameter name="key">${lockKey}</operaton:inputParameter>
+          <operaton:inputParameter name="token">${lockToken}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="unlock" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

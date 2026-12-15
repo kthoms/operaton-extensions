@@ -51,6 +51,27 @@ class SftpConnectorAutoConfigurationTest {
     }
 
     @Test
+    void mapsTheStringVariableLimitWithDefault2000() {
+        runner.withPropertyValues(server())
+                .run(context -> assertThat(
+                                context.getBean(SftpServerRegistry.class).stringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(server())
+                .withPropertyValues(P + "string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(SftpServerRegistry.class).stringVariableLimit())
+                        .isEqualTo(4000));
+        for (String value : new String[] {"0", "-1", "4001"}) {
+            runner.withPropertyValues(server())
+                    .withPropertyValues(P + "string-variable-limit=" + value)
+                    .run(context -> assertThat(context)
+                            .hasFailed()
+                            .getFailure()
+                            .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + value));
+        }
+    }
+
+    @Test
     void buildsAndStartsTheConfiguredPollersAndStopsThem() {
         String[] props = java.util.stream.Stream.concat(
                         java.util.Arrays.stream(server()),
