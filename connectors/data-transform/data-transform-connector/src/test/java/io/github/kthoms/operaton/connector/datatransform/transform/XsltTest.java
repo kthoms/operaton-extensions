@@ -219,10 +219,16 @@ class XsltTest {
                 + "<ms:script language=\"javascript\" implements-prefix=\"u\">function f(){return 'x';}</ms:script>"
                 + "<xsl:output method=\"text\"/><xsl:template match=\"/\"><xsl:value-of select=\"u:f()\"/></xsl:template></xsl:stylesheet>";
 
+        // The JDK's XSLTC refuses the script at compile time on every JDK, with a JDK-specific reason:
+        // JDK 25 reports the disallowed extension function, JDK 21 that no class implements the prefix.
         assertThatThrownBy(() -> run(stylesheet, "<r/>"))
                 .isInstanceOf(DataTransformException.class)
-                .hasMessageStartingWith(
-                        "The stylesheet cannot be compiled: Use of the extension function 'urn:u' is not allowed");
+                .message()
+                .satisfiesAnyOf(
+                        m -> assertThat(m)
+                                .startsWith(
+                                        "The stylesheet cannot be compiled: Use of the extension function 'urn:u' is not allowed"),
+                        m -> assertThat(m).startsWith("The stylesheet cannot be compiled: Cannot find class 'urn:u'"));
     }
 
     @Test
