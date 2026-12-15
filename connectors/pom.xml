@@ -61,6 +61,7 @@
     <module>notion</module>
     <module>hubspot</module>
     <module>pagerduty</module>
+    <module>gitlab</module>
     <!-- extensions:end -->
   </modules>
 </project>

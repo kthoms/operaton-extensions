@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**21 plugins · 45 connectors · 6 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**21 plugins · 46 connectors · 6 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -62,6 +62,7 @@ yet shows its status, "Incubating".
 | [CloudEvents connector](connectors/cloudevents/README.md) | Emits CloudEvents 1.0 over HTTP (binary or structured mode) from BPMN after the engine transaction commits, and starts processes or correlates messages from CloudEvents received over HTTP, matched by event type and subject, with idempotency on the event id. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Elasticsearch connector](connectors/elasticsearch/README.md) | Index, get, update, delete, search and bulk-index documents in Elasticsearch from BPMN service tasks, with query results mapped to process variables. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [GitHub connector](connectors/github/README.md) | Creates and updates GitHub issues, comments, labels and pull requests, reads pull request and commit status, dispatches workflows and creates releases from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [GitLab connector](connectors/gitlab/README.md) | Creates and updates GitLab issues, adds comments, creates merge requests and runs pipelines, optionally waiting for the result, from BPMN processes. | 2.0, 2.1, 2.2 | Incubating |
 | [Google Cloud Pub/Sub connector](connectors/gcp-pubsub/README.md) | Publish to Google Cloud Pub/Sub topics from BPMN after the engine transaction commits, and start processes or correlate messages from pull subscriptions. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Google Workspace connector](connectors/google-workspace/README.md) | Reads and writes Google Sheets, manages Google Drive files and sends Gmail from BPMN service tasks, with a service account. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [HubSpot connector](connectors/hubspot/README.md) | Creates, updates, upserts, reads and searches HubSpot CRM objects (contacts, companies, deals) and associates them from BPMN service tasks, with a private-app access token and rate-limit aware retries. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
