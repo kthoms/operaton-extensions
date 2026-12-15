@@ -13,6 +13,7 @@
 #   go      go mod download        go vet ./... + gofmt -l             go test ./...                go test -tags=integration ./...  (nothing)
 #   cargo   cargo fetch            cargo fmt --check + clippy -D warn  cargo test                   cargo test --features integration  cargo package
 #   dotnet  dotnet restore         dotnet format --verify + build -warnaserror  dotnet test (not Integration)  dotnet test (Integration)  dotnet pack
+#   bash    check tools + bats 1.11.1      shellcheck -x (library, tests, example)  bats tests/unit (+ bash 4.3 container)  bats tests/integration  (nothing)
 #
 # integration expects a running engine: OPERATON_URL (default http://localhost:8080/engine-rest)
 # and OPERATON_VERSION (see operaton-engine.sh).
@@ -28,6 +29,9 @@ export OPERATON_URL="${OPERATON_URL:-http://localhost:8080/engine-rest}"
 cd "$EXT"
 
 run() { echo "+ $*" >&2; "$@"; }
+
+# bash client: the oldest supported bash (library floor 4.3), pinned by digest
+BASH_FLOOR_IMAGE='bash:4.3@sha256:615f6dc422af8140102d4edda74ecc368b0bbde800abd83acbbc20d18f650205'
 
 case "$BUILD:$STAGE" in
   npm:install) run npm ci ;;
@@ -73,6 +77,51 @@ case "$BUILD:$STAGE" in
   dotnet:unit) run dotnet test -c Release --filter "Category!=Integration" ;;
   dotnet:integration) run dotnet test -c Release --filter "Category=Integration" ;;
   dotnet:package) run dotnet pack -c Release -o artifacts/nupkg ;;
+
+  # bash: the tools come from the runner (bash 4.3+, curl, jq, shellcheck); bats-core is pinned here
+  # and unpacked into .bats/ (not a package manager: update BATS_VERSION and BATS_SHA256 by hand,
+  # Dependabot has no ecosystem for it)
+  bash:install)
+    for tool in curl jq pgrep shellcheck; do
+      command -v "$tool" >/dev/null 2>&1 || die "$EXT: '$tool' is not on PATH (bash client: bash 4.3+, curl, jq 1.7+, pgrep and shellcheck are required)"
+    done
+    jq_version="$(jq --version)"
+    [[ "$jq_version" =~ ^jq-(1\.([7-9]|[1-9][0-9])|[2-9])([.-]|$) ]] || die "$EXT: $jq_version is too old, the bash client needs jq 1.7+"
+    if [ "${BASH_VERSINFO[0]}" -lt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -lt 3 ]; }; then
+      die "$EXT: bash ${BASH_VERSION} is too old, the client needs bash 4.3+ (macOS: brew install bash)"
+    fi
+    BATS_VERSION=1.11.1
+    BATS_SHA256=5c57ed9616b78f7fd8c553b9bae3c7c9870119edd727ec17dbd1185c599f79d9
+    if [ -x .bats/bin/bats ] && [ "$(.bats/bin/bats --version 2>/dev/null)" = "Bats $BATS_VERSION" ]; then
+      echo "bats-core $BATS_VERSION already installed in .bats/" >&2
+    else
+      bats_tmp="$(mktemp -d)"
+      trap 'rm -rf "$bats_tmp"' EXIT
+      run curl -fsSL --retry 3 -o "$bats_tmp/bats.tar.gz" "https://github.com/bats-core/bats-core/archive/refs/tags/v$BATS_VERSION.tar.gz"
+      if command -v sha256sum >/dev/null 2>&1; then
+        actual="$(sha256sum "$bats_tmp/bats.tar.gz" | awk '{print $1}')"
+      else
+        actual="$(shasum -a 256 "$bats_tmp/bats.tar.gz" | awk '{print $1}')"
+      fi
+      [ "$actual" = "$BATS_SHA256" ] || die "$EXT: bats-core $BATS_VERSION tarball has sha256 $actual, expected $BATS_SHA256"
+      rm -rf .bats
+      mkdir .bats
+      run tar -xzf "$bats_tmp/bats.tar.gz" -C .bats --strip-components=1
+      [ -x .bats/bin/bats ] || die "$EXT: .bats/bin/bats is missing after unpacking bats-core $BATS_VERSION"
+    fi ;;
+  bash:lint)
+    lint_files=(operaton-etc.sh)
+    while IFS= read -r f; do lint_files+=("$f"); done < <(find tests example -type f \( -name '*.sh' -o -name '*.bash' -o -name '*.bats' \) 2>/dev/null | sort)
+    run shellcheck -x "${lint_files[@]}" ;;
+  # unit tests on this machine's bash, then on the oldest supported bash (4.3, the floor the
+  # library checks) in a pinned container, so that the declared floor is verified, not assumed
+  bash:unit)
+    run .bats/bin/bats tests/unit
+    command -v docker >/dev/null 2>&1 || die "$EXT: docker is needed to verify the unit tests on bash 4.3"
+    run docker run --rm -v "$PWD:/code" -w /code "$BASH_FLOOR_IMAGE" \
+      bash -c 'apk add -q --no-cache jq curl procps >/dev/null && bash --version | head -n 1 && .bats/bin/bats tests/unit' ;;
+  bash:integration) run .bats/bin/bats tests/integration ;;
+  bash:package) echo "bash: nothing to package, the tag is the release (the file operaton-etc.sh is fetched from it)" >&2 ;;
 
   *) die "$EXT: no stage '$STAGE' for build '$BUILD'" ;;
 esac

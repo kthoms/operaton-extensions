@@ -29,8 +29,8 @@
 #     mvnw, mvnw.cmd and .mvn/wrapper/ identical to the root Maven Wrapper
 #   - <name>-<kind>/pom.xml with src/test/java and the package folder
 #     src/main/java/io/github/kthoms/operaton/<kind>/<name-without-dashes>/
-# Clients (clients/<language>; build: npm | python | go | cargo | dotnet):
-#   - the native project file (package.json | pyproject.toml | go.mod | Cargo.toml | *.sln)
+# Clients (clients/<language>; build: npm | python | go | cargo | dotnet | bash):
+#   - the native project file (package.json | pyproject.toml | go.mod | Cargo.toml | *.sln | operaton-etc.sh)
 #   - tests (the language's usual test location)
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -239,7 +239,8 @@ check_client() {
     go) expected_build=go ;;
     rust) expected_build=cargo ;;
     dotnet) expected_build=dotnet ;;
-    *) err "clients/$NAME: the folder must be named after the language (js, python, go, rust, dotnet)" ;;
+    bash) expected_build=bash ;;
+    *) err "clients/$NAME: the folder must be named after the language (js, python, go, rust, dotnet, bash)" ;;
   esac
   [ -z "$expected_build" ] || [ "$BUILD" = "$expected_build" ] || err "extension.yml: build '$BUILD', expected '$expected_build' for clients/$NAME"
   case "$BUILD" in
@@ -248,6 +249,7 @@ check_client() {
     go) native=go.mod ;;
     cargo) native=Cargo.toml ;;
     dotnet) native='*.sln' ;;
+    bash) native=operaton-etc.sh ;;
     *) return ;;
   esac
   if [ -n "$(find "$EXT" -maxdepth 1 -name "$native" -print | head -1)" ]; then ok "$native"; else err "$native is missing (build: $BUILD)"; fi
@@ -270,6 +272,8 @@ check_client() {
       { [ -d "$EXT/tests" ] || grep -rqs '#\[cfg(test)\]' "$EXT/src"; } && tests=1 ;;
     dotnet)
       [ -n "$(find "$EXT" -path "$EXT/example" -prune -o -type f -name '*Tests.cs' -print | head -1)" ] && tests=1 ;;
+    bash)
+      [ -n "$(find "$EXT/tests" -type f -name '*.bats' -print 2>/dev/null | head -1)" ] && tests=1 ;;
   esac
   if [ "$tests" -eq 1 ]; then ok "tests"; else err "no tests found (the language's usual test location)"; fi
 }

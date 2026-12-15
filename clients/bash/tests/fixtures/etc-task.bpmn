@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2026 the Operaton Extensions contributors. SPDX-License-Identifier: Apache-2.0 -->
+<!-- Test process: one external task whose topic comes from the variable "topic", so every test
+     uses its own topic. The BPMN error REJECTED ends in "Rejected", completion in "Done". -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_EtcTask"
+                  targetNamespace="http://operaton.org/extensions/clients/bash/test">
+  <bpmn:process id="etc-task" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="Start"/>
+    <bpmn:sequenceFlow id="F1" sourceRef="Start" targetRef="Work"/>
+    <bpmn:serviceTask id="Work" operaton:type="external" operaton:topic="${topic}"/>
+    <bpmn:sequenceFlow id="F2" sourceRef="Work" targetRef="Done"/>
+    <bpmn:endEvent id="Done"/>
+    <bpmn:boundaryEvent id="RejectedError" attachedToRef="Work">
+      <bpmn:errorEventDefinition errorRef="Error_Rejected"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="F3" sourceRef="RejectedError" targetRef="Rejected"/>
+    <bpmn:endEvent id="Rejected"/>
+  </bpmn:process>
+  <bpmn:error id="Error_Rejected" errorCode="REJECTED"/>
+</bpmn:definitions>
