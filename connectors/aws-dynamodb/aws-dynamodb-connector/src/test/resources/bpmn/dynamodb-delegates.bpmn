@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_dynamodb-delegates" targetNamespace="http://operaton.org/extensions/aws-dynamodb/test">
+  <bpmn:process id="dynamodb-delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="put" name="put" operaton:class="io.github.kthoms.operaton.connector.awsdynamodb.delegate.DynamoDbPutDelegate">
+      <bpmn:extensionElements>
+      <operaton:inputOutput>
+          <operaton:inputParameter name="table">${tracking}</operaton:inputParameter>
+          <operaton:inputParameter name="item">${item}</operaton:inputParameter>
+          <operaton:inputParameter name="returnOldItem">true</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="get" name="get" operaton:class="io.github.kthoms.operaton.connector.awsdynamodb.delegate.DynamoDbGetDelegate">
+      <bpmn:extensionElements>
+      <operaton:inputOutput>
+          <operaton:inputParameter name="table">${tracking}</operaton:inputParameter>
+          <operaton:inputParameter name="key"><operaton:map><operaton:entry key="shipmentId">${shipmentId}</operaton:entry></operaton:map></operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="update" name="update" operaton:class="io.github.kthoms.operaton.connector.awsdynamodb.delegate.DynamoDbUpdateDelegate">
+      <bpmn:extensionElements>
+      <operaton:inputOutput>
+          <operaton:inputParameter name="table">${tracking}</operaton:inputParameter>
+          <operaton:inputParameter name="key"><operaton:map><operaton:entry key="shipmentId">${shipmentId}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="updateExpression">SET #s = :s</operaton:inputParameter>
+          <operaton:inputParameter name="expressionAttributeNames"><operaton:map><operaton:entry key="#s">status</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="expressionAttributeValues"><operaton:map><operaton:entry key=":s">${newStatus}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="returnValues">ALL_OLD</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">upd</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="query" name="query" operaton:class="io.github.kthoms.operaton.connector.awsdynamodb.delegate.DynamoDbQueryDelegate">
+      <bpmn:extensionElements>
+      <operaton:inputOutput>
+          <operaton:inputParameter name="table">${events}</operaton:inputParameter>
+          <operaton:inputParameter name="keyConditionExpression">shipmentId = :id</operaton:inputParameter>
+          <operaton:inputParameter name="expressionAttributeValues"><operaton:map><operaton:entry key=":id">${shipmentId}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="maxItems">2</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="delete" name="delete" operaton:class="io.github.kthoms.operaton.connector.awsdynamodb.delegate.DynamoDbDeleteDelegate">
+      <bpmn:extensionElements>
+      <operaton:inputOutput>
+          <operaton:inputParameter name="table">${tracking}</operaton:inputParameter>
+          <operaton:inputParameter name="key"><operaton:map><operaton:entry key="shipmentId">${shipmentId}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="returnOldItem">true</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="put"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="put" targetRef="get"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="get" targetRef="update"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="update" targetRef="query"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="query" targetRef="delete"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="delete" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>

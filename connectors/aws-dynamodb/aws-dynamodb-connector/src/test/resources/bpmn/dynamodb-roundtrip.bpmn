@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_dynamodb-roundtrip" targetNamespace="http://operaton.org/extensions/aws-dynamodb/test">
+  <bpmn:process id="dynamodb-roundtrip" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="put" name="put">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="table">${tracking}</operaton:inputParameter>
+          <operaton:inputParameter name="item">${item}</operaton:inputParameter>
+          <operaton:inputParameter name="conditionExpression">attribute_not_exists(shipmentId)</operaton:inputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>aws-dynamodb-put</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="get" name="get">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="table">${tracking}</operaton:inputParameter>
+          <operaton:inputParameter name="key"><operaton:map><operaton:entry key="shipmentId">${shipmentId}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="consistentRead">true</operaton:inputParameter>
+          <operaton:outputParameter name="found">${found}</operaton:outputParameter>
+          <operaton:outputParameter name="status">${item.status}</operaton:outputParameter>
+          <operaton:outputParameter name="itemJson">${itemJson}</operaton:outputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>aws-dynamodb-get</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="update" name="update">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="table">${tracking}</operaton:inputParameter>
+          <operaton:inputParameter name="key"><operaton:map><operaton:entry key="shipmentId">${shipmentId}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="updateExpression">SET #s = :s, version = version + :one</operaton:inputParameter>
+          <operaton:inputParameter name="conditionExpression">version = :v</operaton:inputParameter>
+          <operaton:inputParameter name="expressionAttributeNames"><operaton:map><operaton:entry key="#s">status</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="expressionAttributeValues"><operaton:map><operaton:entry key=":s">${newStatus}</operaton:entry><operaton:entry key=":one">${1}</operaton:entry><operaton:entry key=":v">${1}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="returnValues">UPDATED_NEW</operaton:inputParameter>
+          <operaton:outputParameter name="updatedStatus">${attributes.status}</operaton:outputParameter>
+          <operaton:outputParameter name="updatedVersion">${attributes.version}</operaton:outputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>aws-dynamodb-update</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="query" name="query">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="table">${events}</operaton:inputParameter>
+          <operaton:inputParameter name="keyConditionExpression">shipmentId = :id</operaton:inputParameter>
+          <operaton:inputParameter name="expressionAttributeValues"><operaton:map><operaton:entry key=":id">${shipmentId}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="scanIndexForward">false</operaton:inputParameter>
+          <operaton:inputParameter name="maxItems">2</operaton:inputParameter>
+          <operaton:outputParameter name="count">${count}</operaton:outputParameter>
+          <operaton:outputParameter name="truncated">${truncated}</operaton:outputParameter>
+          <operaton:outputParameter name="firstSeq">${items[0].seq}</operaton:outputParameter>
+          <operaton:outputParameter name="nextKeyJson">${nextKeyJson}</operaton:outputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>aws-dynamodb-query</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="delete" name="delete">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="table">${tracking}</operaton:inputParameter>
+          <operaton:inputParameter name="key"><operaton:map><operaton:entry key="shipmentId">${shipmentId}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="returnOldItem">true</operaton:inputParameter>
+          <operaton:outputParameter name="existed">${existed}</operaton:outputParameter>
+          <operaton:outputParameter name="previousStatus">${previousItem.status}</operaton:outputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>aws-dynamodb-delete</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="getAgain" name="get again">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="table">${tracking}</operaton:inputParameter>
+          <operaton:inputParameter name="key"><operaton:map><operaton:entry key="shipmentId">${shipmentId}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:outputParameter name="foundAfterDelete">${found}</operaton:outputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>aws-dynamodb-get</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="put"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="put" targetRef="get"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="get" targetRef="update"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="update" targetRef="query"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="query" targetRef="delete"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="delete" targetRef="getAgain"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="getAgain" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+  </bpmn:process>
+</bpmn:definitions>
