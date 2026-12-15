@@ -1,0 +1,9 @@
+{
+  "priority": 1,
+  "request": { "method": "PUT", "url": "/api/v2/tickets/404.json" },
+  "response": {
+    "status": 404,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "error": "RecordNotFound", "description": "Not found" }
+  }
+}
