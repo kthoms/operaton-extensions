@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      aws-dynamodb:
+        default-connection: shipments
+        connections:
+          shipments:
+            # LocalStack from compose.yaml with throwaway credentials; for AWS remove endpoint, access-key and
+            # secret-key: the credentials then come from the AWS default provider chain
+            endpoint: http://localhost:4566
+            region: us-east-1
+            access-key: test
+            secret-key: test
+            max-items: 100
