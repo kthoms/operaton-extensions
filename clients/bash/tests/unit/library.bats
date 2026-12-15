@@ -5,8 +5,8 @@
 # Unit tests: no engine. etc_http is replaced by a stub that records every call to
 # "$BATS_TEST_TMPDIR/calls" (one JSON line: method, path, body) and answers from $STUB_ANSWER.
 
-# ETC_* variables are read by the sourced library; handler functions are called indirectly.
-# shellcheck disable=SC2034,SC2317,SC2030,SC2031
+# ETC_* variables are read by the sourced library; handler functions are called indirectly (SC2317 up to shellcheck 0.10, SC2329 from 0.11).
+# shellcheck disable=SC2034,SC2317,SC2329,SC2030,SC2031
 
 setup() {
   load ../helpers
