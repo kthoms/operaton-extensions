@@ -22,9 +22,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x mvnw
-docker compose up -d --wait   # PostgreSQL on 5432, LocalStack S3 on 4566 (credentials test/test, bucket "documents")
-../../../mvnw spring-boot:run
+cd connectors/s3                                      # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, LocalStack S3 on 4566 (credentials test/test, bucket "documents")
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; bob/bob reviews, alice/alice submits)
 ```
 
@@ -36,7 +37,7 @@ Start a review from code, for example a REST controller or a test, with `Documen
 2. Rejection: `approved = false`; the object is deleted.
 3. Failure: a process started without the `document` variable fails in "Store document" and shows an incident in Cockpit.
 
-Inspect the bucket with `docker compose exec s3 awslocal s3 ls s3://documents --recursive`.
+Inspect the bucket with `docker compose -f example/compose.yaml exec s3 awslocal s3 ls s3://documents --recursive`.
 
 ## How it works
 
@@ -48,5 +49,5 @@ Inspect the bucket with `docker compose exec s3 awslocal s3 ls s3://documents --
 ## Run the tests
 
 ```bash
-../../../mvnw verify   # DocumentReviewIT: PostgreSQL and LocalStack via Testcontainers, Docker required
+./mvnw verify          # from the extension's root: extension tests and DocumentReviewIT: PostgreSQL and LocalStack via Testcontainers, Docker required
 ```

@@ -6,6 +6,9 @@ package io.github.kthoms.operaton.connector.s3;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Configuration of one named S3 store (a bucket on AWS S3 or an S3-compatible service). A plain
@@ -28,6 +31,8 @@ public class S3StoreConfig {
     /** S3 does not allow presigned URLs that live longer than seven days. */
     public static final Duration MAX_PRESIGN_EXPIRY = Duration.ofDays(7);
 
+    private static final Logger LOG = LoggerFactory.getLogger(S3StoreConfig.class);
+
     private String endpoint;
     private String publicEndpoint;
     private String region;
@@ -41,6 +46,7 @@ public class S3StoreConfig {
     private Duration presignExpiry = Duration.ofMinutes(15);
     private Duration connectTimeout = Duration.ofSeconds(10);
     private Duration socketTimeout = Duration.ofSeconds(60);
+    private boolean allowInsecureHttp;
 
     /** Endpoint override for S3-compatible services (MinIO, Ceph, LocalStack); unset for AWS. */
     public String getEndpoint() {
@@ -154,11 +160,26 @@ public class S3StoreConfig {
         this.socketTimeout = socketTimeout;
     }
 
+    /**
+     * Allows {@code http://} endpoints that are not loopback addresses (SEC-3). Off by default: with it off, the
+     * credentials, signed requests and presigned URLs never travel in clear text to another host, and only
+     * {@code http} and {@code https} endpoints are accepted. Setting it logs a warning at startup.
+     */
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
     /** Checks the configuration; throws {@link S3ConnectorException} naming the store and the problem. */
     void validate(String storeName) {
         String where = "S3 store '" + storeName + "': ";
         checkUri(where, "endpoint", endpoint);
         checkUri(where, "public-endpoint", publicEndpoint);
+        checkTransport(where, "endpoint", endpoint);
+        checkTransport(where, "public-endpoint", publicEndpoint);
         if ((accessKey == null) != (secretKey == null)) {
             throw new S3ConnectorException(where + "access-key and secret-key must be set together");
         }
@@ -208,5 +229,69 @@ public class S3StoreConfig {
     public String toString() {
         return "S3StoreConfig[endpoint=" + endpoint + ", region=" + region + ", bucket=" + bucket + ", profile="
                 + profile + ", credentials=" + (accessKey != null ? "static" : "provider-chain") + "]";
+    }
+
+    /**
+     * Only {@code http} and {@code https}; plain {@code http} only to a loopback host unless
+     * {@code allow-insecure-http} is set, which logs a warning.
+     */
+    private void checkTransport(String where, String property, String value) {
+        if (value == null) {
+            return;
+        }
+        URI uri = URI.create(value);
+        String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
+        if (!scheme.equals("http") && !scheme.equals("https")) {
+            throw new S3ConnectorException(
+                    where + property + " must use http or https, was scheme '" + uri.getScheme() + "'");
+        }
+        if (scheme.equals("https") || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!allowInsecureHttp) {
+            throw new S3ConnectorException(where + property + " (host " + uri.getHost() + ")"
+                    + " uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (credentials and signed requests would travel in clear text)");
+        }
+        LOG.warn(
+                "{}{} uses plain http to a non-loopback host ({}): allow-insecure-http is set, so credentials and"
+                        + " signed requests travel in clear text",
+                where,
+                property,
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        if (host == null) {
+            return false;
+        }
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
+    }
+
+    /**
+     * A copy of every setting. The registry validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    S3StoreConfig copy() {
+        S3StoreConfig copy = new S3StoreConfig();
+        copy.endpoint = endpoint;
+        copy.publicEndpoint = publicEndpoint;
+        copy.region = region;
+        copy.bucket = bucket;
+        copy.pathStyleAccess = pathStyleAccess;
+        copy.accessKey = accessKey;
+        copy.secretKey = secretKey;
+        copy.sessionToken = sessionToken;
+        copy.profile = profile;
+        copy.maxDownloadBytes = maxDownloadBytes;
+        copy.presignExpiry = presignExpiry;
+        copy.connectTimeout = connectTimeout;
+        copy.socketTimeout = socketTimeout;
+        copy.allowInsecureHttp = allowInsecureHttp;
+        return copy;
     }
 }

@@ -115,9 +115,12 @@ public final class S3Store implements AutoCloseable {
         return name;
     }
 
-    /** The store's configuration (read only by convention; never modify it). */
+    /**
+     * A copy of the validated configuration: changing it does not change this store, so a caller can never
+     * bypass validation through it.
+     */
     public S3StoreConfig config() {
-        return config;
+        return config.copy();
     }
 
     /** Uploads {@code content}. {@code metadata} may be {@code null}. */

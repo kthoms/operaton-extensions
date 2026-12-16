@@ -5,7 +5,7 @@
   <parent>
     <groupId>io.github.kthoms.operaton.connector.s3</groupId>
     <artifactId>s3-connector-parent</artifactId>
-    <version>0.1.1-SNAPSHOT</version>
+    <version>0.2.1-SNAPSHOT</version>
   </parent>
 
   <artifactId>s3-connector</artifactId>
@@ -17,7 +17,7 @@
 
   <properties>
     <jackson.test.version>2.23.0</jackson.test.version>
-    <aws-sdk.version>2.60.1</aws-sdk.version>
+    <aws-sdk.version>2.60.2</aws-sdk.version>
   </properties>
 
   <dependencyManagement>
@@ -77,6 +77,17 @@
     <dependency>
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine-plugin-connect</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Spin JSON: the delegates store texts over the string-variable-limit as JSON object values -->
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-spin</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.spin</groupId>
+      <artifactId>operaton-spin-dataformat-json-jackson</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

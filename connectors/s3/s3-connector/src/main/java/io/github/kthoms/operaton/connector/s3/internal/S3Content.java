@@ -9,7 +9,6 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import org.operaton.bpm.engine.variable.value.FileValue;
 
@@ -20,8 +19,8 @@ public record S3Content(byte[] bytes, String contentType, String fileName) {
 
     /**
      * Converts a process or request value: {@code byte[]}, {@code String} (UTF-8), {@link
-     * InputStream} (read fully and closed, as process file variables arrive), {@link FileValue},
-     * {@link Path} or {@link File}.
+     * InputStream} (read fully and closed, as process file variables arrive), {@link FileValue}.
+     * A {@link Path} or {@link File} is refused: it would read a file from the engine host.
      */
     public static S3Content of(String operation, Object value) {
         try {
@@ -48,17 +47,17 @@ public record S3Content(byte[] bytes, String contentType, String fileName) {
                     return new S3Content(stream.readAllBytes(), BINARY, null);
                 }
             }
-            if (value instanceof Path path) {
-                return new S3Content(
-                        Files.readAllBytes(path), BINARY, path.getFileName().toString());
-            }
-            if (value instanceof File file) {
-                return new S3Content(Files.readAllBytes(file.toPath()), BINARY, file.getName());
+            if (value instanceof Path || value instanceof File) {
+                throw new S3ConnectorException(
+                        operation + ": 'content' must be a byte[], String, InputStream or file variable;"
+                                + " a java.io.File or java.nio.file.Path is refused because it would read a file"
+                                + " from the engine host");
             }
         } catch (IOException e) {
             throw new S3ConnectorException(operation + ": cannot read the content to upload: " + e.getMessage(), e);
         }
-        throw new S3ConnectorException(operation + ": 'content' must be a byte[], String, InputStream, file variable, "
-                + "Path or File, was " + value.getClass().getName());
+        throw new S3ConnectorException(
+                operation + ": 'content' must be a byte[], String, InputStream or file variable, was "
+                        + value.getClass().getName());
     }
 }
