@@ -88,19 +88,16 @@ class SshExecActionParametersTest {
     }
 
     @Test
-    void aCallCannotRaiseTheOutputCapAboveTheStringVariableLimit() {
+    void aCallCannotRaiseTheOutputCapAboveTheServersCap() {
         assertThatThrownBy(
-                        () -> SshExecAction.execute(registry, Map.of("command", "true", "maxOutputBytes", 2001), true))
+                        () -> SshExecAction.execute(registry, Map.of("command", "true", "maxOutputBytes", 65537), true))
                 .isInstanceOf(SshConnectorException.class)
-                .hasMessageStartingWith("maxOutputBytes must be at most 2000, the string-variable-limit, was 2001. ")
-                .hasMessageContaining("2000 characters on Oracle");
-        try (SshServerRegistry raised = new SshServerRegistry(Map.of("main", unreachable()), null, 4000)) {
+                .hasMessageContaining("maxOutputBytes 65537 exceeds the max-output-bytes 65536");
+        // 65536 and 4001 pass the check (the cap is no longer bounded by the string-variable-limit) and
+        // fail only at the unreachable host
+        for (int cap : new int[] {65536, 4001}) {
             assertThatThrownBy(() ->
-                            SshExecAction.execute(raised, Map.of("command", "true", "maxOutputBytes", 4001), true))
-                    .hasMessageStartingWith("maxOutputBytes must be at most 4000, the string-variable-limit");
-            // 4000 passes the check and fails only at the unreachable host
-            assertThatThrownBy(() ->
-                            SshExecAction.execute(raised, Map.of("command", "true", "maxOutputBytes", 4000), true))
+                            SshExecAction.execute(registry, Map.of("command", "true", "maxOutputBytes", cap), true))
                     .hasMessageStartingWith("Cannot connect to SSH server 'main'");
         }
     }

@@ -17,6 +17,9 @@ import org.operaton.bpm.engine.runtime.Incident;
 import org.operaton.bpm.engine.runtime.Job;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
+import org.operaton.bpm.engine.variable.type.ValueType;
+import org.operaton.bpm.engine.variable.value.ObjectValue;
+import org.operaton.bpm.engine.variable.value.TypedValue;
 
 /** The connector and the delegate run from BPMN in an embedded engine against a real OpenSSH server. */
 class SshConnectorEngineTest {
@@ -45,7 +48,9 @@ class SshConnectorEngineTest {
             "ssh-error-code-without-mode",
             "ssh-unknown-server",
             "ssh-wrong-host-key",
-            "ssh-delegate"
+            "ssh-delegate",
+            "ssh-delegate-text",
+            "ssh-exec-text"
         }) {
             deployment.addClasspathResource("bpmn/" + name + ".bpmn");
         }
@@ -174,6 +179,59 @@ class SshConnectorEngineTest {
                         .singleResult()
                         .getTaskDefinitionKey())
                 .isEqualTo("investigate");
+    }
+
+    private static String x(int length) {
+        return "x".repeat(length);
+    }
+
+    private static String printX(int length) {
+        return "head -c " + length + " /dev/zero | tr '\\0' x";
+    }
+
+    @Test
+    void delegateOutputOfExactlyTheStringVariableLimitIsAStringVariable() {
+        ProcessInstance instance = start("ssh-delegate-text", Map.of("command", printX(2000)));
+
+        TypedValue stdout = engine.getRuntimeService().getVariableTyped(instance.getId(), "outStdout");
+        assertThat(stdout.getType()).isEqualTo(ValueType.STRING);
+        assertThat(stdout.getValue()).isEqualTo(x(2000));
+    }
+
+    @Test
+    void delegateOutputOfOneCharacterMoreIsAJsonObjectValueThatReadsBackAsTheSameString() {
+        ProcessInstance instance = start("ssh-delegate-text", Map.of("command", printX(2001)));
+
+        ObjectValue stdout = engine.getRuntimeService().getVariableTyped(instance.getId(), "outStdout");
+        assertThat(stdout.getSerializationDataFormat()).isEqualTo("application/json");
+        assertThat(stdout.getValue()).isEqualTo(x(2001));
+        assertThat(engine.getRuntimeService().getVariable(instance.getId(), "outStdout"))
+                .isEqualTo(x(2001));
+    }
+
+    @Test
+    void delegateStderrLongerThanTheLimitIsStoredTheSameWay() {
+        ProcessInstance instance = start("ssh-delegate-text", Map.of("command", printX(3000) + " >&2"));
+
+        ObjectValue stderr = engine.getRuntimeService().getVariableTyped(instance.getId(), "outStderr");
+        assertThat(stderr.getSerializationDataFormat()).isEqualTo("application/json");
+        assertThat(stderr.getValue()).isEqualTo(x(3000));
+        assertThat(engine.getRuntimeService()
+                        .getVariableTyped(instance.getId(), "outStdout")
+                        .getType())
+                .isEqualTo(ValueType.STRING);
+    }
+
+    @Test
+    void theConnectorStaysWithinTheStringVariableLimitBecauseOutputMappingsCannotConvert() {
+        ProcessInstance instance = start("ssh-exec-text", Map.of("command", printX(2000)));
+        assertThat((String) historic(instance, "stdout")).hasSize(2000);
+
+        assertThatThrownBy(() -> start("ssh-exec-text", Map.of("command", printX(2001))))
+                .isInstanceOfSatisfying(
+                        SshOutputTooLargeException.class,
+                        e -> assertThat(e.getLimit()).isEqualTo(2000))
+                .hasMessageContaining("wrote more than 2000 bytes to stdout");
     }
 
     @Test

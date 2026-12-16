@@ -43,8 +43,8 @@ public final class SshServerRegistry implements AutoCloseable {
      * @param defaultServer the server used when a call names none; may be {@code null} when there is
      *     exactly one server
      * @param stringVariableLimit the longest string variable of the engine's database: 2000 on
-     *     Oracle (the default), at most 4000 on the other databases; every server's output cap
-     *     defaults to it and cannot exceed it
+     *     Oracle (the default), at most 4000 on the other databases; the delegate stores output up
+     *     to this length as a string variable and longer output as a JSON object value
      */
     public SshServerRegistry(Map<String, SshServerConfig> configs, String defaultServer, int stringVariableLimit) {
         SshServerConfig.checkStringVariableLimit(stringVariableLimit);

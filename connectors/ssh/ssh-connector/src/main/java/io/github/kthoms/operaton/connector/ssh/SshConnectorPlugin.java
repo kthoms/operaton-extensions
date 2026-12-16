@@ -56,9 +56,9 @@ public class SshConnectorPlugin extends AbstractProcessEnginePlugin implements A
 
     /**
      * The longest string variable of the engine's database: 2000 characters on Oracle (the default),
-     * up to 4000 on the other databases. stdout and stderr become string variables, so every
-     * server's {@code max-output-bytes} defaults to this limit and cannot exceed it. An {@code int},
-     * so {@code bpm-platform.xml} can set it.
+     * up to 4000 on the other databases. The delegate stores stdout and stderr up to this length as
+     * string variables and longer output as a JSON object value (Spin JSON needed). Any other value
+     * stops the engine. An {@code int}, so {@code bpm-platform.xml} can set it.
      */
     public void setStringVariableLimit(int stringVariableLimit) {
         this.stringVariableLimit = stringVariableLimit;

@@ -16,6 +16,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.operaton.bpm.engine.delegate.BpmnError;
+import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * The {@code ssh-exec} operation, shared by the connector and the delegate: request parameters in,
@@ -73,9 +74,10 @@ public final class SshExecAction {
 
     /**
      * The outcome of one call: the response parameters, and the failure to raise when the exit code
-     * is not a success (unless {@code onExitFailure=return}).
+     * is not a success (unless {@code onExitFailure=return}), and the {@code string-variable-limit}
+     * the delegate stores text variables with.
      */
-    public record Outcome(Map<String, Object> result, RuntimeException failure) {
+    public record Outcome(Map<String, Object> result, RuntimeException failure, int stringVariableLimit) {
 
         /** Throws the {@link SshCommandFailedException} or {@link BpmnError} of an unsuccessful exit. */
         public void raiseIfUnsuccessful() {
@@ -97,7 +99,10 @@ public final class SshExecAction {
      *
      * @param strict refuse parameters this operation does not know (the connector, whose request has
      *     only the modelled input parameters); the delegate cannot, a task's local variables include
-     *     for example the multi-instance loop variables
+     *     for example the multi-instance loop variables. The connector's output reaches variables
+     *     only through output mappings, which cannot convert long text, so its output cap is lowered
+     *     to the {@code string-variable-limit}. The delegate converts, and without a JSON serializer
+     *     in the engine it is refused before the command runs when the cap exceeds the limit.
      */
     public static Outcome execute(SshServerRegistry registry, Map<String, Object> parameters, boolean strict) {
         SshParams params = new SshParams(ID, parameters);
@@ -124,6 +129,19 @@ public final class SshExecAction {
                 params.intValue("maxOutputBytes"));
 
         SshServer server = registry.server(params.string("server"));
+        int limit = server.stringVariableLimit();
+        int cap = server.outputCap(sshCommand.maxOutputBytes());
+        if (cap > limit) {
+            if (strict) {
+                sshCommand = new SshCommand(sshCommand.commandLine(), sshCommand.stdin(), sshCommand.timeout(), limit);
+            } else {
+                LongText.requireStorable(
+                        Context.getProcessEngineConfiguration(),
+                        "the output cap is " + cap + " bytes (max-output-bytes), more than the " + limit
+                                + " characters of the string-variable-limit, so stdout or stderr may need to be"
+                                + " stored as a JSON object value");
+            }
+        }
         SshCommandResult r = server.execute(sshCommand);
         boolean success = successExitCodes.contains(r.exitCode());
 
@@ -145,6 +163,6 @@ public final class SshExecAction {
                 case RETURN -> null;
             };
         }
-        return new Outcome(out, failure);
+        return new Outcome(out, failure, limit);
     }
 }

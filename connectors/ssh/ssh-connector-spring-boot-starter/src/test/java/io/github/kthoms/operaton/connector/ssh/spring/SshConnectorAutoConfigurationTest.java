@@ -72,31 +72,25 @@ class SshConnectorAutoConfigurationTest {
     }
 
     @Test
-    void refusesToStartWithAnOutputCapAboveTheStringVariableLimit() {
+    void refusesToStartWithAnOutputCapAbove1MiB() {
         runner.withPropertyValues(server())
-                .withPropertyValues(P + "servers.web.max-output-bytes=65536")
+                .withPropertyValues(P + "servers.web.max-output-bytes=1048577")
                 .run(context -> assertThat(context)
                         .hasFailed()
                         .getFailure()
-                        .hasStackTraceContaining("max-output-bytes must be between 1 and 4000"));
+                        .hasStackTraceContaining("max-output-bytes must be between 1 and 1048576"));
     }
 
     @Test
-    void theStringVariableLimitDefaultsTo2000AndBoundsTheOutputCap() {
+    void theStringVariableLimitDefaultsTo2000AndTheOutputCapTo64KiBIndependentlyOfIt() {
         String[] defaults = java.util.Arrays.stream(server())
                 .filter(p -> !p.contains("max-output-bytes") && !p.contains("string-variable-limit"))
                 .toArray(String[]::new);
         runner.withPropertyValues(defaults).run(context -> {
             var settings = context.getBean(SshServerRegistry.class).server(null).settings();
             assertThat(settings.stringVariableLimit()).isEqualTo(2000);
-            assertThat(settings.maxOutputBytes()).isEqualTo(2000);
+            assertThat(settings.maxOutputBytes()).isEqualTo(65536);
         });
-        runner.withPropertyValues(defaults)
-                .withPropertyValues(P + "servers.web.max-output-bytes=2001")
-                .run(context -> assertThat(context)
-                        .hasFailed()
-                        .getFailure()
-                        .hasStackTraceContaining("max-output-bytes must be between 1 and 2000"));
         runner.withPropertyValues(defaults)
                 .withPropertyValues(P + "string-variable-limit=4001")
                 .run(context -> assertThat(context)
