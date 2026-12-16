@@ -46,7 +46,7 @@ When not to use it:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.vector-store</groupId>
   <artifactId>vector-store-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <!-- Connect, which runs the vector-store-* connectors (not needed for the delegates) -->
 <dependency>
