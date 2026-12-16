@@ -27,6 +27,7 @@ public class ElasticsearchConnectionProperties {
     private Duration connectTimeout = Duration.ofSeconds(5);
     private Duration requestTimeout = Duration.ofSeconds(30);
     private boolean insecureSkipVerify;
+    private boolean allowInsecureHttp;
     private String trustStore;
     private String trustStorePassword;
     private String trustStoreType = "PKCS12";
@@ -127,6 +128,18 @@ public class ElasticsearchConnectionProperties {
         this.requestTimeout = requestTimeout;
     }
 
+    /**
+     * Allows {@code http://} URIs for hosts that are not loopback addresses (SEC-3). Off by default: with it off,
+     * credentials and data never travel in clear text to another host. Setting it logs a warning at startup.
+     */
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
     public boolean isInsecureSkipVerify() {
         return insecureSkipVerify;
     }
@@ -204,6 +217,7 @@ public class ElasticsearchConnectionProperties {
         copy.connectTimeout = connectTimeout;
         copy.requestTimeout = requestTimeout;
         copy.insecureSkipVerify = insecureSkipVerify;
+        copy.allowInsecureHttp = allowInsecureHttp;
         copy.trustStore = trustStore;
         copy.trustStorePassword = trustStorePassword;
         copy.trustStoreType = trustStoreType;

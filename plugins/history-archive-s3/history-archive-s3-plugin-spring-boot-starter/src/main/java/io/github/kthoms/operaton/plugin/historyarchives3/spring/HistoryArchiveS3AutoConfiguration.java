@@ -41,6 +41,7 @@ public class HistoryArchiveS3AutoConfiguration {
         plugin.setBucket(properties.getBucket());
         plugin.setPrefix(properties.getPrefix());
         plugin.setEndpoint(properties.getEndpoint());
+        plugin.setAllowInsecureHttp(properties.isAllowInsecureHttp());
         plugin.setRegion(properties.getRegion());
         plugin.setAccessKey(properties.getAccessKey());
         plugin.setSecretKey(properties.getSecretKey());

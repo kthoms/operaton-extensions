@@ -33,6 +33,7 @@ class BpmPlatformPropertiesTest {
     void everyDocumentedSettingCanBeAppliedLikeTheEngineDoes() {
         Map<String, String> properties = new LinkedHashMap<>();
         properties.put("urisCsv", "http://a:9200, https://b:9200");
+        properties.put("allowInsecureHttp", "true");
         properties.put("username", "ada");
         properties.put("password", "pw");
         properties.put("indexPrefix", "ops");
