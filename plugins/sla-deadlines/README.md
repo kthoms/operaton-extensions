@@ -27,7 +27,7 @@ Plain engine (the artifact is a `ProcessEnginePlugin`, Operaton stays `provided`
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.sla-deadlines</groupId>
   <artifactId>sla-deadlines-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -50,11 +50,11 @@ Spring Boot (auto-configures the plugin from `application.yaml`; the Operaton Sp
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.sla-deadlines</groupId>
   <artifactId>sla-deadlines-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
-Shared engine or distribution: put `sla-deadlines-plugin-VERSION.jar` into the container's `lib/` and add to `bpm-platform.xml`. Only text and booleans can be set there, so the default SLAs are one `key=duration` per line; listeners and the counter need a small subclass of the plugin that calls `addBreachListener` in its constructor, named in `<class>` instead:
+Shared engine or distribution: put `sla-deadlines-plugin-0.1.0.jar` into the container's `lib/` and add to `bpm-platform.xml`. Only text and booleans can be set there, so the default SLAs are one `key=duration` per line; listeners and the counter need a small subclass of the plugin that calls `addBreachListener` in its constructor, named in `<class>` instead:
 
 ```xml
 <plugin>
