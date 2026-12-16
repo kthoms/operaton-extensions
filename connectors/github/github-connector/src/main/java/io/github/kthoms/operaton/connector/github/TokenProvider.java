@@ -56,18 +56,18 @@ final class TokenProvider {
         return key != null;
     }
 
-    synchronized String token() {
+    synchronized String token(CallBudget budget) {
         if (key == null) {
             return cached;
         }
         Instant now = http.clock().instant();
         if (cached == null || expiresAt == null || !now.isBefore(expiresAt.minusSeconds(RENEW_BEFORE_SECONDS))) {
-            request(now);
+            request(now, budget);
         }
         return cached;
     }
 
-    /** Forgets {@code rejected} so that the next {@link #token()} requests a new one; a newer token stays. */
+    /** Forgets {@code rejected} so that the next {@link #token(CallBudget)} requests a new one; a newer token stays. */
     synchronized void invalidate(String rejected) {
         if (key != null && rejected != null && rejected.equals(cached)) {
             cached = null;
@@ -75,7 +75,7 @@ final class TokenProvider {
         }
     }
 
-    private void request(Instant now) {
+    private void request(Instant now, CallBudget budget) {
         String jwt = AppJwt.create(config.getAppId().trim(), key, now);
         String path =
                 "/app/installations/" + Uris.segment(config.getInstallationId().trim()) + "/access_tokens";
@@ -87,7 +87,7 @@ final class TokenProvider {
                 .header("User-Agent", GithubClient.USER_AGENT)
                 .POST(HttpRequest.BodyPublishers.noBody())
                 .build();
-        HttpCaller.Raw raw = http.send(request, false);
+        HttpCaller.Raw raw = http.send(request, false, budget);
         if (!raw.successful()) {
             throw Failures.of("POST /app/installations (installation token)", account, raw, http.clock());
         }

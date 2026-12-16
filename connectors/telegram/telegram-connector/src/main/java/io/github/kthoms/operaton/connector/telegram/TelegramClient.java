@@ -139,6 +139,8 @@ public final class TelegramClient {
 
     private Object invoke(String method, Map<String, Object> fields, TelegramCall.Upload upload, Duration timeout) {
         HttpRequest request = request(method, fields, upload, timeout);
+        long start = System.nanoTime();
+        Duration slept = Duration.ZERO;
         int retries = 0;
         while (true) {
             Answer answer = send(request, method, timeout);
@@ -159,6 +161,18 @@ public final class TelegramClient {
                         answer,
                         "is still rate limited after " + retries + (retries == 1 ? " retry" : " retries"));
             }
+            Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+            if (slept.compareTo(elapsed) > 0) {
+                elapsed = slept; // a sleeper that does not really sleep (tests) still counts
+            }
+            // max-call-duration: the next attempt must be able to finish inside it, whatever it takes
+            if (elapsed.plus(wait).plus(timeout).compareTo(config.getMaxCallDuration()) > 0) {
+                throw rejected(
+                        method,
+                        answer,
+                        "is rate limited and another attempt after " + wait + " could pass max-call-duration "
+                                + config.getMaxCallDuration());
+            }
             retries++;
             LOG.warn(
                     "Telegram bot '{}' answered 429 to {}; retry {}/{} after {}",
@@ -167,6 +181,7 @@ public final class TelegramClient {
                     retries,
                     config.getMaxRetries(),
                     wait);
+            slept = slept.plus(wait);
             try {
                 sleeper.sleep(wait);
             } catch (InterruptedException e) {

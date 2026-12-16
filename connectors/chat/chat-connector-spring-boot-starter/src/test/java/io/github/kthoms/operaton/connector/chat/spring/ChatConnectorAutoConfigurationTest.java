@@ -31,6 +31,7 @@ class ChatConnectorAutoConfigurationTest {
                         "operaton.extensions.connector.chat.channels.ops-slack.default-channel=C1",
                         "operaton.extensions.connector.chat.channels.ops-slack.max-retries=5",
                         "operaton.extensions.connector.chat.channels.ops-slack.request-timeout=PT7S",
+                        "operaton.extensions.connector.chat.channels.ops-slack.max-call-duration=PT45S",
                         "operaton.extensions.connector.chat.channels.mm.provider=mattermost-api",
                         "operaton.extensions.connector.chat.channels.mm.base-url=http://localhost:8065",
                         "operaton.extensions.connector.chat.channels.mm.token=t",
@@ -46,6 +47,11 @@ class ChatConnectorAutoConfigurationTest {
                                     .get("ops-slack")
                                     .getRequestTimeout())
                             .isEqualTo(Duration.ofSeconds(7));
+                    assertThat(context.getBean(ChatConnectorProperties.class)
+                                    .getChannels()
+                                    .get("ops-slack")
+                                    .getMaxCallDuration())
+                            .isEqualTo(Duration.ofSeconds(45));
                 });
     }
 
