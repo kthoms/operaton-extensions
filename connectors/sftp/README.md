@@ -75,6 +75,8 @@ public class PartnerSftpPlugin extends SftpConnectorPlugin {
 
 Every connector takes a `server` (optional with one server or a default) and its own parameters as input parameters. Connection settings and secrets (`host`, `port`, `username`, `password`, `privateKey`, `privateKeyPassphrase`, `knownHosts`, `hostKeyFingerprint`, `strictHostKeyChecking`) are refused on a call.
 
+A call fails on a parameter name the operation does not accept (a typo such as `overwite` does not silently fall back to the default); the error lists the known names. Credential and endpoint names (`token`, `secret`, `url`, `password`, `host`, `privateKey`, ... in any case) are refused on connectors and delegates alike. A delegate reads only the parameters of its operation from its local variables and leaves every other local variable alone, apart from refusing those credential and endpoint names.
+
 | Connector | Input parameters | Response parameters |
 |---|---|---|
 | `sftp-put` | `path`, `content` (file variable, `byte[]`, `String`, `InputStream`; a `java.io.File` or `java.nio.file.Path` is refused, it would read the engine host's disk), `createParents` (false), `atomic` (true), `overwrite` (true), `permissions` (octal, e.g. `640`) | `path`, `size`, `atomic` |
@@ -129,6 +131,8 @@ The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 
 `SftpInboundPoller` watches a directory and, for each new matching file, starts a process or correlates a message; then moves, deletes or marks the file.
 
 - **Stability check**: a file is picked up when size and modification time were identical in `stable-polls` (default 2) consecutive polls, and is re-checked right before it is read. Temporary names (`*.part`, `ignore-suffixes`) and files with the mark/failed suffix are ignored. A writer that pauses longer than the poll interval defeats the check: have such writers upload under a temporary name and rename.
+- **Listing cap**: `max-list-entries` of the server counts only the files the poller can handle (after `glob`, `regex`, `ignore-suffixes`, mark and failed suffixes, the processed and failed directories and claim names), so a directory full of marked or processed files cannot starve new ones. If more files than the cap match, the rest is seen on later polls and a WARN is logged.
+- **Several nodes**: nodes that poll the same directory do not dispatch a file twice. Before it dispatches, a poller claims the file by renaming it atomically to `<name>.claim-<id>` (the id is unique per poller instance); the node whose rename succeeds dispatches it, the others skip it. A failed download or engine call gives the file its name back, so retries and quarantine work as described. Between the engine call and the completion the file keeps its claim name; the claim time is part of the claim name, so if the engine node crashes in that window, any poller (this one after a restart included) renames the file back once `claim-timeout` has passed and the file is dispatched again (at-least-once). Set `claim-timeout` above the longest time a dispatch plus its completion can take. A failed completion is retried while the poller runs.
 - **Mapping**: the business key is group 1 of `business-key-pattern` applied to the file name (without a pattern: the file name). Variables (prefix `sftp`): `sftpServer`, `sftpFileName`, `sftpPath`, `sftpDirectory`, `sftpSize`, `sftpModifiedTime` and, with `content: file`, the file variable `sftpFile`. With `content: metadata` the file is not downloaded.
 - **Engine call**: only `process-definition-key`: start an instance. Only `message-name`: correlate the message by business key to a waiting instance; a file for which no instance waits fails (see the failure handling) and never starts a process through a message start event of the same name (use `process-definition-key` to start). The poller refuses to start on an engine whose correlation builder is not the Operaton implementation class that supports this (`MessageCorrelationBuilderImpl#executionsOnly()`, present in 2.0, 2.1 and 2.2). Both: a file whose business key belongs to a running instance of that process continues it, any other file starts one.
 - **Completion** only after the engine call returned: `move` to `processed-directory` (created; a taken name gets a timestamp, nothing is overwritten), `delete`, or `mark` (rename with `mark-suffix`).
@@ -182,6 +186,7 @@ Spring only: `default-server`, `enabled` (default `true`). Plugin: `defaultServe
 | `depth` | `1` | Directory levels to read |
 | `stable-polls` | `2` | Consecutive polls with unchanged size and time (1 disables the check) |
 | `poll-interval` | `PT30S` | |
+| `claim-timeout` | `PT10M` | How long a claimed file may stay claimed before another poller takes the claim over (see Several nodes) |
 | `batch-size` | `50` | Files per poll |
 | `completion` | `move` | `move`, `delete`, `mark` |
 | `processed-directory` | | Required for `move` |

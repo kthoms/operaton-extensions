@@ -84,6 +84,8 @@ All operations take the optional parameters `store` (name of a configured store;
 
 `content` accepts only these types. A `java.io.File` or `java.nio.file.Path` value is refused, so a variable or expression cannot make the connector read files from the engine host.
 
+A call fails on a parameter name the operation does not accept (a typo such as `versoinId` is not silently ignored); the error lists the known names. Credential and endpoint names (`token`, `secret`, `url`, `password`, `accessKey`, `secretKey`, `sessionToken`, `endpoint`, `region`, ... in any case) are refused on connectors and delegates alike. A delegate reads only the parameters of its operation from its local variables and leaves every other local variable alone, apart from refusing those names.
+
 A file variable reaches the connector as a stream, so its file name and content type are not passed: set `contentType` explicitly.
 
 **Download into a file variable.** A connector output mapping cannot store a typed value directly, so `s3-get` returns a `download` object; pick the form you need:

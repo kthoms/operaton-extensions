@@ -293,7 +293,85 @@ class SftpInboundPollerTest {
         assertThat(poller.pollOnce()).isZero();
         assertThat(instances("order-file")).isEqualTo(1);
         assertThat(poller.failedCount()).isEqualTo(3);
-        assertThat(names(d.in())).containsExactly("x.csv");
+        // the file keeps the name of its claim: no other node and no later poll dispatches it again
+        assertThat(names(d.in()))
+                .singleElement()
+                .satisfies(name -> assertThat(name).matches("x\\.csv\\.claim-[0-9a-f]{8}-\\d+"));
+    }
+
+    @Test
+    void markedProcessedAndPartialFilesDoNotCrowdNewFilesOutOfAFullListing() {
+        Dirs d = dirs();
+        SftpServerConfig config = SftpContainerSupport.demo();
+        config.setMaxListEntries(3);
+        try (SftpServer small = new SftpServer("small", config)) {
+            SftpInboundSettings settings = settings(d).build();
+            // five files the poller ignores sort before the one it must pick up, and there are more of them than
+            // the server's max-list-entries
+            for (int i = 0; i < 4; i++) {
+                upload(d.in() + "/a" + i + ".csv" + settings.markSuffix(), "x");
+            }
+            upload(d.in() + "/a4.csv.part", "x");
+            upload(d.in() + "/z.csv", "x");
+            SftpInboundPoller poller = new SftpInboundPoller(small, settings, runtime());
+
+            assertThat(poller.pollOnce()).isEqualTo(1);
+
+            assertThat(instances("order-file")).isEqualTo(1);
+            assertThat(names(d.archive())).containsExactly("z.csv");
+        }
+    }
+
+    @Test
+    void aStaleClaimIsTakenOverAndAFreshOneIsLeftAlone() {
+        Dirs d = dirs();
+        long hourAgo = System.currentTimeMillis() - 3_600_000;
+        // the claimants crashed: their claim names no longer match the glob, which must not matter
+        upload(d.in() + "/stale.csv.claim-deadbeef-" + hourAgo, "x");
+        String fresh = "fresh.csv.claim-cafebabe-" + System.currentTimeMillis();
+        upload(d.in() + "/" + fresh, "x");
+        SftpInboundPoller poller = poller(settings(d).glob("*.csv").build());
+
+        assertThat(poller.pollOnce()).isZero(); // takes the stale claim over: the file has its name back
+        assertThat(names(d.in())).containsExactlyInAnyOrder("stale.csv", fresh);
+        assertThat(poller.pollOnce()).isEqualTo(1); // and now dispatches it
+        assertThat(instances("order-file")).isEqualTo(1);
+        assertThat(names(d.archive())).containsExactly("stale.csv");
+        assertThat(names(d.in())).containsExactly(fresh);
+    }
+
+    @Test
+    void twoPollersOnTheSameDirectoryDispatchEveryFileOnce() throws Exception {
+        Dirs d = dirs();
+        int files = 12;
+        for (int i = 0; i < files; i++) {
+            upload(d.in() + "/f" + i + ".csv", "x");
+        }
+        SftpInboundPoller first = poller(settings(d).build());
+        SftpInboundPoller second = poller(settings(d).build());
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.CountDownLatch go = new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.Future<Integer> a = pool.submit(() -> {
+                go.await();
+                return first.pollOnce();
+            });
+            java.util.concurrent.Future<Integer> b = pool.submit(() -> {
+                go.await();
+                return second.pollOnce();
+            });
+            go.countDown();
+            int routed =
+                    a.get(60, java.util.concurrent.TimeUnit.SECONDS) + b.get(60, java.util.concurrent.TimeUnit.SECONDS);
+
+            assertThat(routed).isEqualTo(files);
+            assertThat(instances("order-file")).isEqualTo(files);
+            assertThat(names(d.in())).isEmpty();
+            assertThat(names(d.archive())).hasSize(files);
+            assertThat(first.failedCount() + second.failedCount()).isZero();
+        } finally {
+            pool.shutdownNow();
+        }
     }
 
     @Test

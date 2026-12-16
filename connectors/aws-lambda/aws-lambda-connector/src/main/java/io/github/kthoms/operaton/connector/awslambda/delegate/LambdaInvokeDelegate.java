@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.variable.Variables;
@@ -41,6 +42,19 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
  */
 public class LambdaInvokeDelegate implements JavaDelegate {
 
+    /** Local variable names that are never read as input, in lower case: credentials and endpoints are configuration. */
+    private static final Set<String> REFUSED_NAMES = Set.of(
+            "token",
+            "password",
+            "secret",
+            "url",
+            "accesskey",
+            "secretkey",
+            "sessiontoken",
+            "profile",
+            "endpoint",
+            "region");
+
     private final LambdaRegistry registry;
 
     /** Finds the connections through the engine that runs the task. */
@@ -54,6 +68,13 @@ public class LambdaInvokeDelegate implements JavaDelegate {
 
     @Override
     public void execute(DelegateExecution execution) {
+        for (String local : execution.getVariablesLocal().keySet()) {
+            if (REFUSED_NAMES.contains(local.toLowerCase(Locale.ROOT))) {
+                throw new LambdaConnectorException(
+                        LambdaInvokeAction.ID + ": the local variable '" + local
+                                + "' is refused as input: credentials and endpoints are set in the configuration, never per call");
+            }
+        }
         Map<String, Object> parameters = new HashMap<>(execution.getVariablesLocal());
         Object payloadVariable = parameters.get("payloadVariable");
         if (payloadVariable != null && !payloadVariable.toString().isBlank()) {

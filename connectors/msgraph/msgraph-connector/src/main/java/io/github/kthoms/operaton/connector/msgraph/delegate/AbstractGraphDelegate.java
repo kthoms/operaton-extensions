@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
@@ -46,6 +47,27 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
  */
 public abstract class AbstractGraphDelegate implements JavaDelegate {
 
+    /** Local variable names that are never read as input, in lower case: credentials and endpoints are configuration. */
+    private static final Set<String> REFUSED_NAMES = Set.of(
+            "token",
+            "password",
+            "secret",
+            "url",
+            "tenantid",
+            "clientid",
+            "clientsecret",
+            "certificatekeystore",
+            "certificatekeystorepassword",
+            "certificatekeystoretype",
+            "certificatealias",
+            "refreshtoken",
+            "truststore",
+            "truststorepassword",
+            "truststoretype",
+            "authority",
+            "baseurl",
+            "scope");
+
     private final GraphAction action;
     private final GraphAccountRegistry registry;
 
@@ -56,6 +78,13 @@ public abstract class AbstractGraphDelegate implements JavaDelegate {
 
     @Override
     public void execute(DelegateExecution execution) {
+        for (String local : execution.getVariablesLocal().keySet()) {
+            if (REFUSED_NAMES.contains(local.toLowerCase(Locale.ROOT))) {
+                throw new GraphException(
+                        action.id() + ": the local variable '" + local
+                                + "' is refused as input: credentials and endpoints are set in the configuration, never per call");
+            }
+        }
         Map<String, Object> parameters = new HashMap<>(execution.getVariablesLocal());
         String contentVariable = text(parameters.get("contentVariable"));
         if (contentVariable != null) {

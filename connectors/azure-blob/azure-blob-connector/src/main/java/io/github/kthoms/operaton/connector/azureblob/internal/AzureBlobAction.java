@@ -194,6 +194,7 @@ public enum AzureBlobAction {
     /** Runs the action against {@code registry}; the store comes from the {@code store} parameter. */
     public Map<String, Object> execute(AzureBlobStoreRegistry registry, Map<String, Object> parameters) {
         AzureBlobParams params = new AzureBlobParams(id, parameters);
+        params.rejectConnectionSettings();
         return run(registry.store(params.string("store")), params);
     }
 

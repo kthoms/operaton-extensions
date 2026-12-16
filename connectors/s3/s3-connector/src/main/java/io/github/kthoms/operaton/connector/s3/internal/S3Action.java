@@ -20,13 +20,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The six operations, shared by the connectors and the delegates: request parameters in, response
  * parameters out. Not API; the parameters and results are documented in the README.
  */
 public enum S3Action {
-    PUT("s3-put") {
+    PUT("s3-put", "store", "bucket", "key", "content", "contentType", "metadata") {
         @Override
         Map<String, Object> run(S3Store store, S3Params p) {
             S3Content content = S3Content.of(id, p.raw("content"));
@@ -41,7 +42,7 @@ public enum S3Action {
             return out;
         }
     },
-    GET("s3-get") {
+    GET("s3-get", "store", "bucket", "key", "versionId", "maxSize") {
         @Override
         Map<String, Object> run(S3Store store, S3Params p) {
             GetResult r = store.get(
@@ -60,7 +61,7 @@ public enum S3Action {
             return out;
         }
     },
-    LIST("s3-list") {
+    LIST("s3-list", "store", "bucket", "prefix", "maxKeys", "delimiter", "continuationToken") {
         @Override
         Map<String, Object> run(S3Store store, S3Params p) {
             ListResult r = store.list(
@@ -95,7 +96,7 @@ public enum S3Action {
             return out;
         }
     },
-    DELETE("s3-delete") {
+    DELETE("s3-delete", "store", "bucket", "key", "versionId") {
         @Override
         Map<String, Object> run(S3Store store, S3Params p) {
             DeleteResult r = store.delete(p.string("bucket"), p.requiredString("key"), p.string("versionId"));
@@ -107,7 +108,18 @@ public enum S3Action {
             return out;
         }
     },
-    COPY("s3-copy") {
+    COPY(
+            "s3-copy",
+            "store",
+            "bucket",
+            "sourceBucket",
+            "sourceKey",
+            "targetBucket",
+            "targetKey",
+            "sourceVersionId",
+            "move",
+            "contentType",
+            "metadata") {
         @Override
         Map<String, Object> run(S3Store store, S3Params p) {
             CopyResult r = store.copy(
@@ -130,7 +142,7 @@ public enum S3Action {
             return out;
         }
     },
-    PRESIGN("s3-presign") {
+    PRESIGN("s3-presign", "store", "bucket", "key", "method", "expiresIn", "contentType", "fileName") {
         @Override
         Map<String, Object> run(S3Store store, S3Params p) {
             PresignResult r = store.presign(
@@ -152,9 +164,16 @@ public enum S3Action {
     };
 
     final String id;
+    private final Set<String> parameterNames;
 
-    S3Action(String id) {
+    S3Action(String id, String... parameterNames) {
         this.id = id;
+        this.parameterNames = Set.of(parameterNames);
+    }
+
+    /** The parameters this operation accepts; any other name on a call fails it. */
+    public Set<String> parameterNames() {
+        return parameterNames;
     }
 
     /** Whether the operation changes something in S3 (put, copy and delete; presigning only signs a URL). */
@@ -185,6 +204,8 @@ public enum S3Action {
     /** Runs the action against {@code registry}; the store comes from the {@code store} parameter. */
     public Map<String, Object> execute(S3StoreRegistry registry, Map<String, Object> parameters) {
         S3Params params = new S3Params(id, parameters);
+        params.rejectConnectionSettings();
+        params.rejectUnknown(parameterNames);
         return run(registry.store(params.string("store")), params);
     }
 

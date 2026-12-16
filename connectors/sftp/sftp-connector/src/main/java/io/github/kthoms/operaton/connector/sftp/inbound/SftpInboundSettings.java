@@ -57,6 +57,7 @@ public final class SftpInboundSettings {
     private final int depth;
     private final int stablePolls;
     private final Duration pollInterval;
+    private final Duration claimTimeout;
     private final int batchSize;
     private final Completion completion;
     private final String processedDirectory;
@@ -80,6 +81,7 @@ public final class SftpInboundSettings {
         this.depth = b.depth;
         this.stablePolls = b.stablePolls;
         this.pollInterval = b.pollInterval;
+        this.claimTimeout = b.claimTimeout;
         this.batchSize = b.batchSize;
         this.completion = b.completion;
         this.processedDirectory = blankToNull(b.processedDirectory);
@@ -102,6 +104,9 @@ public final class SftpInboundSettings {
         }
         if (processDefinitionKey == null && messageName == null) {
             throw new SftpConnectorException(where + "set 'processDefinitionKey' or 'messageName'");
+        }
+        if (claimTimeout == null || claimTimeout.isZero() || claimTimeout.isNegative()) {
+            throw new SftpConnectorException(where + "'claimTimeout' must be positive");
         }
         if (pollInterval == null || pollInterval.isZero() || pollInterval.isNegative()) {
             throw new SftpConnectorException(where + "'pollInterval' must be positive");
@@ -180,6 +185,11 @@ public final class SftpInboundSettings {
         return stablePolls;
     }
 
+    public Duration claimTimeout() {
+        return claimTimeout;
+    }
+
+    /** How long a claimed file may stay claimed before another poller takes the claim over. */
     public Duration pollInterval() {
         return pollInterval;
     }
@@ -264,6 +274,7 @@ public final class SftpInboundSettings {
         private int depth = 1;
         private int stablePolls = 2;
         private Duration pollInterval = Duration.ofSeconds(30);
+        private Duration claimTimeout = Duration.ofMinutes(10);
         private int batchSize = 50;
         private Completion completion = Completion.MOVE;
         private String processedDirectory;
@@ -305,6 +316,11 @@ public final class SftpInboundSettings {
 
         public Builder stablePolls(int stablePolls) {
             this.stablePolls = stablePolls;
+            return this;
+        }
+
+        public Builder claimTimeout(Duration claimTimeout) {
+            this.claimTimeout = claimTimeout;
             return this;
         }
 

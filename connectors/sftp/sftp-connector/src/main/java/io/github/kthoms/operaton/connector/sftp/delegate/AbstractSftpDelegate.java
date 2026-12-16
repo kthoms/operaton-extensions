@@ -9,6 +9,7 @@ import io.github.kthoms.operaton.connector.sftp.SftpDownload;
 import io.github.kthoms.operaton.connector.sftp.SftpServerRegistry;
 import io.github.kthoms.operaton.connector.sftp.internal.LongText;
 import io.github.kthoms.operaton.connector.sftp.internal.SftpAction;
+import io.github.kthoms.operaton.connector.sftp.internal.SftpParams;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -53,8 +54,17 @@ public abstract class AbstractSftpDelegate implements JavaDelegate {
 
     @Override
     public void execute(DelegateExecution execution) {
-        Map<String, Object> parameters = new HashMap<>(execution.getVariablesLocal());
-        String contentVariable = text(parameters.get("contentVariable"));
+        Map<String, Object> locals = execution.getVariablesLocal();
+        // a delegate reads only the parameters of its operation; other local variables belong to the modeller,
+        // except credentials and endpoints, which are refused by name (case-insensitively)
+        new SftpParams(action.id(), locals).rejectConnectionSettings();
+        Map<String, Object> parameters = new HashMap<>();
+        for (Map.Entry<String, Object> local : locals.entrySet()) {
+            if (action.parameterNames().contains(local.getKey())) {
+                parameters.put(local.getKey(), local.getValue());
+            }
+        }
+        String contentVariable = text(locals.get("contentVariable"));
         if (contentVariable != null) {
             TypedValue typed = execution.getVariableTyped(contentVariable);
             if (typed == null) {
@@ -79,12 +89,12 @@ public abstract class AbstractSftpDelegate implements JavaDelegate {
         }
         Map<String, Object> result = action.execute(servers, parameters);
 
-        String prefix = text(parameters.get("resultPrefix")) != null ? text(parameters.get("resultPrefix")) : "sftp";
+        String prefix = text(locals.get("resultPrefix")) != null ? text(locals.get("resultPrefix")) : "sftp";
         for (Map.Entry<String, Object> entry : result.entrySet()) {
             Object value = entry.getValue();
             if (value instanceof SftpDownload download) {
-                String target = text(parameters.get("targetVariable")) != null
-                        ? text(parameters.get("targetVariable"))
+                String target = text(locals.get("targetVariable")) != null
+                        ? text(locals.get("targetVariable"))
                         : prefix + "Content";
                 execution.setVariable(target, download.getFileValue());
             } else if (value == null

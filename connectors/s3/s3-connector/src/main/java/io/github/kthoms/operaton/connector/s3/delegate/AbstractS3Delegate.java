@@ -9,6 +9,7 @@ import io.github.kthoms.operaton.connector.s3.S3Download;
 import io.github.kthoms.operaton.connector.s3.S3StoreRegistry;
 import io.github.kthoms.operaton.connector.s3.internal.LongText;
 import io.github.kthoms.operaton.connector.s3.internal.S3Action;
+import io.github.kthoms.operaton.connector.s3.internal.S3Params;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -59,8 +60,17 @@ public abstract class AbstractS3Delegate implements JavaDelegate {
 
     @Override
     public void execute(DelegateExecution execution) {
-        Map<String, Object> parameters = new HashMap<>(execution.getVariablesLocal());
-        String contentVariable = text(parameters.get("contentVariable"));
+        Map<String, Object> locals = execution.getVariablesLocal();
+        // a delegate reads only the parameters of its operation; other local variables belong to the modeller,
+        // except credentials and endpoints, which are refused by name (case-insensitively)
+        new S3Params(action.id(), locals).rejectConnectionSettings();
+        Map<String, Object> parameters = new HashMap<>();
+        for (Map.Entry<String, Object> local : locals.entrySet()) {
+            if (action.parameterNames().contains(local.getKey())) {
+                parameters.put(local.getKey(), local.getValue());
+            }
+        }
+        String contentVariable = text(locals.get("contentVariable"));
         if (contentVariable != null) {
             TypedValue typed = execution.getVariableTyped(contentVariable);
             if (typed == null) {
@@ -82,12 +92,12 @@ public abstract class AbstractS3Delegate implements JavaDelegate {
         }
         Map<String, Object> result = action.execute(stores, parameters);
 
-        String prefix = text(parameters.get("resultPrefix")) != null ? text(parameters.get("resultPrefix")) : "s3";
+        String prefix = text(locals.get("resultPrefix")) != null ? text(locals.get("resultPrefix")) : "s3";
         for (Map.Entry<String, Object> entry : result.entrySet()) {
             Object value = entry.getValue();
             if (value instanceof S3Download download) {
-                String target = text(parameters.get("targetVariable")) != null
-                        ? text(parameters.get("targetVariable"))
+                String target = text(locals.get("targetVariable")) != null
+                        ? text(locals.get("targetVariable"))
                         : prefix + "Content";
                 execution.setVariable(target, download.getFileValue());
             } else if (value == null
