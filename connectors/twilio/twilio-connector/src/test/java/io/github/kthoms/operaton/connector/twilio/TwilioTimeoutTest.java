@@ -116,4 +116,68 @@ class TwilioTimeoutTest {
                 .isInstanceOf(TwilioTimeoutException.class);
         assertThat(requests.get()).isEqualTo(1);
     }
+
+    private static final int CAP = 1024 * 1024;
+
+    private static byte[] jsonOfSize(int size) {
+        // {"sid":"MM...","pad":"xxx"} padded to exactly size bytes
+        String head = "{\"sid\":\"" + TwilioStub.MESSAGE_SID + "\",\"status\":\"delivered\",\"pad\":\"";
+        String tail = "\"}";
+        byte[] bytes = new byte[size];
+        java.util.Arrays.fill(bytes, (byte) 'x');
+        byte[] h = head.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] t = tail.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        System.arraycopy(h, 0, bytes, 0, h.length);
+        System.arraycopy(t, 0, bytes, size - t.length, t.length);
+        return bytes;
+    }
+
+    private TwilioAccountRegistry answering(byte[] body) throws IOException {
+        return registryFor(exchange -> {
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+    }
+
+    @Test
+    void anAnswerOfExactlyOneMebibyteIsAccepted() throws IOException {
+        TwilioAccountRegistry registry = answering(jsonOfSize(CAP));
+
+        Map<String, Object> result = TwilioAction.FETCH_MESSAGE.execute(
+                registry, Map.of("messageSid", TwilioStub.MESSAGE_SID), Set.of(), true, name -> null);
+
+        assertThat(result).containsEntry("messageSid", TwilioStub.MESSAGE_SID);
+    }
+
+    @Test
+    void anAnswerOneByteOverTheCapFailsInsteadOfBeingTruncated() throws IOException {
+        TwilioAccountRegistry registry = answering(jsonOfSize(CAP + 1));
+
+        assertThatThrownBy(() -> TwilioAction.FETCH_MESSAGE.execute(
+                        registry, Map.of("messageSid", TwilioStub.MESSAGE_SID), Set.of(), true, name -> null))
+                .isExactlyInstanceOf(TwilioException.class)
+                .hasMessageContaining("larger than the allowed " + CAP + " bytes")
+                .hasMessageContaining("Twilio account 'main'");
+    }
+
+    @Test
+    void anOversizedErrorAnswerStillFailsNamingItsStatus() throws IOException {
+        byte[] body = jsonOfSize(CAP + 1);
+        TwilioAccountRegistry registry = registryFor(exchange -> {
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(500, body.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+
+        assertThatThrownBy(() -> TwilioAction.SEND_MESSAGE.execute(
+                        registry, Map.of("to", TwilioStub.TO, "body", "x"), Set.of(), true, name -> null))
+                .isInstanceOf(TwilioException.class)
+                .hasMessageContaining("500")
+                .hasMessageNotContaining("larger than the allowed");
+    }
 }

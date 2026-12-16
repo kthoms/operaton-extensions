@@ -48,6 +48,7 @@ public class TwilioAccountConfig {
     private int maxRetries = 2;
     private Duration retryDelay = Duration.ofSeconds(1);
     private Duration maxRetryWait = Duration.ofSeconds(20);
+    private Duration maxCallDuration = Duration.ofMinutes(3);
     private boolean frozen;
 
     /** A validated, frozen snapshot: the registry's copy cannot change after the engine started. */
@@ -69,6 +70,7 @@ public class TwilioAccountConfig {
         copy.maxRetries = maxRetries;
         copy.retryDelay = retryDelay;
         copy.maxRetryWait = maxRetryWait;
+        copy.maxCallDuration = maxCallDuration;
         copy.frozen = true;
         return copy;
     }
@@ -236,6 +238,20 @@ public class TwilioAccountConfig {
         this.maxRetryWait = maxRetryWait;
     }
 
+    public Duration getMaxCallDuration() {
+        return maxCallDuration;
+    }
+
+    /**
+     * The longest one call may take across all its attempts, including the waits between them: no retry starts
+     * when it could not finish inside it (the wait plus one {@code request-timeout} must still fit). At least
+     * {@code request-timeout}, at most 1 hour; default 3 minutes, above the worst case of the default retry settings (130 seconds).
+     */
+    public void setMaxCallDuration(Duration maxCallDuration) {
+        mutable();
+        this.maxCallDuration = maxCallDuration;
+    }
+
     /** The secrets of this account, for scrubbing them from text. */
     public java.util.List<String> secrets() {
         java.util.List<String> secrets = new java.util.ArrayList<>();
@@ -247,9 +263,13 @@ public class TwilioAccountConfig {
         return secrets;
     }
 
-    /** The longest time one call can take: every attempt's timeout plus the longest wait before each retry. */
+    /**
+     * The longest time one call can take: every attempt's timeout plus the longest wait before each retry, at most
+     * {@code max-call-duration}.
+     */
     public Duration worstCaseCall() {
-        return requestTimeout.multipliedBy(maxRetries + 1L).plus(maxRetryWait.multipliedBy(maxRetries));
+        Duration formula = requestTimeout.multipliedBy(maxRetries + 1L).plus(maxRetryWait.multipliedBy(maxRetries));
+        return formula.compareTo(maxCallDuration) < 0 ? formula : maxCallDuration;
     }
 
     /**
@@ -318,6 +338,13 @@ public class TwilioAccountConfig {
         }
         if (retryDelay.compareTo(MAX_DURATION) > 0 || maxRetryWait.compareTo(MAX_DURATION) > 0) {
             throw new TwilioException(where + "retry-delay and max-retry-wait must not exceed " + MAX_DURATION);
+        }
+        if (maxCallDuration == null || maxCallDuration.compareTo(requestTimeout) < 0) {
+            throw new TwilioException(
+                    where + "max-call-duration must be at least request-timeout, was " + maxCallDuration);
+        }
+        if (maxCallDuration.compareTo(Duration.ofHours(1)) > 0) {
+            throw new TwilioException(where + "max-call-duration must not exceed PT1H, was " + maxCallDuration);
         }
         if (maxRetries < 0 || maxRetries > 10) {
             throw new TwilioException(where + "max-retries must be between 0 and 10");

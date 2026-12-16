@@ -6,7 +6,7 @@ Sends SMS, MMS and WhatsApp messages (free text and approved content templates),
 
 Use it when a process has to reach a person on their phone: text a delivery notice, send a WhatsApp template message ("your appointment is tomorrow"), confirm a sensitive step with a one-time code (payout release, password reset, sign-off), or look up whether a message was delivered. It authenticates with an account SID plus auth token or an API key and calls the Twilio REST API directly with the JDK HTTP client; there is no Twilio SDK on the classpath.
 
-Not for everything in Twilio: voice calls, Conversations, Lookup, number provisioning and the Verify TOTP, push and passkey factors are not covered (the Verify channels `sms`, `call`, `whatsapp` and `email` are). Inbound traffic (delivery-status callbacks, incoming messages) is not handled here; see "Inbound callbacks" below for what the [webhook connector](../webhook/) can and cannot do.
+Not for everything in Twilio: voice calls, Conversations, Lookup, number provisioning and the Verify TOTP, push and passkey factors are not covered (the Verify channels `sms`, `call`, `whatsapp` and `email` are). Inbound traffic (delivery-status callbacks, incoming messages) is not handled here; see "Inbound callbacks" below for what the [webhook connector](../webhook/) can and cannot do. For SMS whose verified delivery status is correlated back into the sending process instance, use the [SMS connector](../sms/).
 
 Phone numbers are personal data. The connector never writes a number in full to a log or an exception message (it shows `+*********10`), but the numbers you pass in and Twilio's answer (`to`, `from`) become process variables if you map them, and end up in history. Map only what you need and set a short history time to live.
 
@@ -20,7 +20,7 @@ The connectors are registered through the Operaton Connect SPI. The host needs t
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.twilio</groupId>
   <artifactId>twilio-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -36,7 +36,7 @@ Configure at least one account (see Configuration); the application refuses to s
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.twilio</groupId>
   <artifactId>twilio-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -52,7 +52,31 @@ configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
 configuration.getProcessEnginePlugins().add(twilio);
 ```
 
-**Shared engine**: put `twilio-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the `bpm-platform.xml` property mapping (text, numbers, booleans only) cannot set, so a shared engine needs a small subclass of `TwilioConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
+**Shared engine**: put `twilio-connector-0.2.0.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the `bpm-platform.xml` property mapping (text, numbers, booleans only) cannot set, so a shared engine needs a small subclass of `TwilioConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
+
+```java
+public class EnvTwilioConnectorPlugin extends TwilioConnectorPlugin {
+    public EnvTwilioConnectorPlugin() {
+        this(System::getenv);
+    }
+
+    EnvTwilioConnectorPlugin(UnaryOperator<String> env) {
+        TwilioAccountConfig config = new TwilioAccountConfig();
+        config.setAccountSid(env.apply("TWILIO_ACCOUNT_SID"));
+        config.setAuthToken(env.apply("TWILIO_AUTH_TOKEN"));
+        config.setDefaultFrom(env.apply("TWILIO_FROM"));
+        setAccounts(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvTwilioConnectorPlugin</class>
+</plugin>
+```
+
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine (the test `SharedEnginePluginTest` registers exactly this class).
 
 **Twilio side**: create an API key (Console, Account, API keys) rather than using the auth token, buy or verify a sender (a number, a WhatsApp sender or an alphanumeric id) or create a Messaging Service, and for one-time codes create a Verify Service (`VA...`). WhatsApp template messages need a content template approved by WhatsApp (`HX...`).
 
@@ -133,6 +157,7 @@ A WhatsApp template:
 - `bpmnErrorOn` (comma separated) turns selected failures into a BPMN error you catch with an error boundary event. Entries are a status kind (`BAD_REQUEST` 400, `FORBIDDEN` 403, `NOT_FOUND` 404, `CONFLICT` 409) or a Twilio error code (`21211` invalid number, `21610` recipient unsubscribed, `60202` max check attempts). The BPMN error code is `TWILIO_` plus the entry: `TWILIO_NOT_FOUND`, `TWILIO_21610`. A Twilio code beats the status kind when both select the failure. The exact rule: only HTTP 4xx answers can become BPMN errors, and not an authentication failure (401, Twilio code 20003) and not throttling (429 with code 20429 or without a Twilio code); 5xx never can. A 429 with another code is a business result and can (Verify's 60202). A code entry for 20003, 20429 or 20500 to 20599 fails the task at once as a misconfiguration; a selector that matches a failure that may not become a BPMN error simply leaves it an exception and an incident. An entry that is neither a kind nor a number fails the task.
 - Retries inside a call: HTTP 429 with Twilio code 20429 (or no Twilio error body) is repeated after `Retry-After` (else `retry-delay`), up to `max-retries`, and fails at once when Twilio asks for longer than `max-retry-wait`. A read (`twilio-fetch-message`) is also repeated after a 5xx. A send, a verification start or a check is **never** repeated after a server error, a lost connection or a timeout, because Twilio may already have processed it and the recipient would get a second message. Other 429 answers, for example Verify's 60202, are results and fail at once.
 - `request-timeout` bounds the whole exchange, including reading the response body, not only the time until the headers.
+- A response body is read up to 1 MiB (1048576 bytes); a larger answer fails the call with a `TwilioException` naming the operation and the cap, it is never truncated.
 - Use `operaton:asyncBefore` and a bounded `failedJobRetryTimeCycle` on service tasks that send, so a retried job after an incident is a conscious decision. The plugin warns at startup when an account's worst-case call time exceeds the engine's job lock time, because a second node could then run the job again and send twice.
 
 ### Inbound callbacks (delivery status, incoming messages)
@@ -199,6 +224,7 @@ Prefix `operaton.extensions.connector.twilio.` (Spring Boot starter); on a plain
 | `accounts.<name>.max-retries` | `2` | repeats after HTTP 429 (and a 5xx on reads); 0 to 10 |
 | `accounts.<name>.retry-delay` | `1s` | wait between retries when Twilio names none |
 | `accounts.<name>.max-retry-wait` | `20s` | longest accepted `Retry-After` |
+| `accounts.<name>.max-call-duration` | `PT3M` | The longest one call may take across all attempts, including the waits between them: no retry starts when it could not finish inside it (the wait plus one `request-timeout` must still fit). At least `request-timeout`, otherwise the engine refuses to start; at most `PT1H`. The default is above the worst case of the default retry settings (130 s), so it does not shorten a call that ran before this setting existed. |
 
 Redirects are never followed, so the credentials only go to the configured host. Each duration is limited to one hour. The registry copies each account into a frozen snapshot when the engine starts: later changes to the configuration objects have no effect and the snapshot's setters throw. There is no proxy option: the client connects directly.
 
@@ -221,8 +247,9 @@ Operaton 2.2's `Context.getProcessEngineConfiguration()` throws `IllegalStateExc
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/twilio -amd verify
-./mvnw -B -pl connectors/twilio/twilio-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
+cd connectors/twilio   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl twilio-connector -am verify -Doperaton.version=2.0.0   # another Operaton version
 ```
 
 Tests use WireMock; no real Twilio call is made and no real credential appears anywhere (all SIDs and secrets in tests and the example are fake). The call-bounding tests use a local server that never answers and one that stalls the body.

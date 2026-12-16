@@ -22,9 +22,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x mvnw
-docker compose up -d --wait   # PostgreSQL on 5432, WireMock as a fake Twilio on 8089
-../../../mvnw spring-boot:run
+cd connectors/twilio                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, WireMock as a fake Twilio on 8089
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; bob/bob owns the code task, alice/alice requests payouts)
 ```
 
@@ -51,5 +52,5 @@ Start a confirmation from code, for example a REST controller or a test, with `P
 ## Run the tests
 
 ```bash
-../../../mvnw verify   # PayoutConfirmationIT: PostgreSQL via Testcontainers (Docker required) and WireMock as Twilio
+./mvnw verify          # from the extension's root: extension tests and PayoutConfirmationIT: PostgreSQL via Testcontainers (Docker required) and WireMock as Twilio
 ```

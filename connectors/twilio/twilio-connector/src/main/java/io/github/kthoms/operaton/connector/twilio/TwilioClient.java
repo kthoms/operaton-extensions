@@ -146,6 +146,8 @@ public final class TwilioClient {
             request.GET();
         }
         HttpRequest built = request.build();
+        long start = System.nanoTime();
+        Duration slept = Duration.ZERO;
         int retries = 0;
         while (true) {
             Response response = send(operation, built);
@@ -179,6 +181,21 @@ public final class TwilioClient {
                         scrub,
                         "still failing after " + retries + (retries == 1 ? " retry" : " retries"));
             }
+            Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+            if (slept.compareTo(elapsed) > 0) {
+                elapsed = slept; // a sleeper that does not really sleep (tests) still counts
+            }
+            // max-call-duration: the next attempt must be able to finish inside it, whatever it takes
+            if (elapsed.plus(wait).plus(config.getRequestTimeout()).compareTo(config.getMaxCallDuration()) > 0) {
+                throw failure(
+                        operation,
+                        response,
+                        error,
+                        requested,
+                        scrub,
+                        "not retrying: another attempt after " + wait + " could pass max-call-duration "
+                                + config.getMaxCallDuration());
+            }
             retries++;
             LOG.warn(
                     "{}HTTP {} while {}; retry {}/{} after {}",
@@ -188,6 +205,7 @@ public final class TwilioClient {
                     retries,
                     config.getMaxRetries(),
                     wait);
+            slept = slept.plus(wait);
             try {
                 sleeper.sleep(wait);
             } catch (InterruptedException e) {
@@ -210,7 +228,17 @@ public final class TwilioClient {
         CompletableFuture<Response> done = sent.thenApply(response -> {
             stream.set(response.body());
             try (InputStream in = response.body()) {
-                String body = new String(in.readNBytes(MAX_BODY_BYTES), StandardCharsets.UTF_8);
+                byte[] bytes = in.readNBytes(MAX_BODY_BYTES + 1);
+                if (bytes.length > MAX_BODY_BYTES) {
+                    if (response.statusCode() >= 200 && response.statusCode() <= 299) {
+                        throw new TwilioException(where() + "the response while " + operation
+                                + " is larger than the allowed " + MAX_BODY_BYTES + " bytes");
+                    }
+                    // the status line arrives before the body: a non-2xx answer is classified by its status as
+                    // always (retry, BPMN error, failure naming the status); only its oversized body is dropped
+                    return new Response(response.statusCode(), response.headers(), "");
+                }
+                String body = new String(bytes, StandardCharsets.UTF_8);
                 return new Response(response.statusCode(), response.headers(), body);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
@@ -229,6 +257,9 @@ public final class TwilioClient {
             Throwable cause = e.getCause();
             if (cause instanceof HttpTimeoutException) {
                 throw timeout(operation, limit, cause);
+            }
+            if (cause instanceof TwilioException oversize) {
+                throw oversize;
             }
             if (cause instanceof UncheckedIOException unchecked) {
                 cause = unchecked.getCause();

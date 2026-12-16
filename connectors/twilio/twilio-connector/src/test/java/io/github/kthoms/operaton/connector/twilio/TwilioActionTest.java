@@ -27,6 +27,8 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.operaton.bpm.engine.delegate.BpmnError;
 
 /**
@@ -480,6 +482,19 @@ class TwilioActionTest {
     }
 
     @Test
+    void anOversizedThrottleAnswerKeepsItsRetryClassification() {
+        stubSend(429, "x".repeat(1024 * 1024 + 1));
+
+        assertThatThrownBy(() -> run(TwilioAction.SEND_MESSAGE, "to", TwilioStub.TO, "body", "x"))
+                .isInstanceOfSatisfying(TwilioApiException.class, e -> {
+                    assertThat(e.getHttpStatus()).isEqualTo(429);
+                    assertThat(e.getMessage()).contains("still failing after 2 retries");
+                });
+        assertThat(requests(TwilioStub.MESSAGES_PATH)).isEqualTo(3);
+        assertThat(sleeps).containsExactly(Duration.ofMillis(5), Duration.ofMillis(5));
+    }
+
+    @Test
     void aRetryAfterBeyondMaxRetryWaitFailsAtOnce() {
         TwilioStub.SERVER.stubFor(post(urlPathEqualTo(TwilioStub.MESSAGES_PATH))
                 .willReturn(aResponse()
@@ -494,6 +509,64 @@ class TwilioActionTest {
                 });
         assertThat(sleeps).isEmpty();
         assertThat(requests(TwilioStub.MESSAGES_PATH)).isEqualTo(1);
+    }
+
+    @ParameterizedTest(name = "Retry-After {0}s with max-retry-wait 5s: waited out {1}")
+    @CsvSource({"4, true", "5, true", "6, false", "60, false"})
+    void aWaitAtMaxRetryWaitIsServedAndOneSecondAboveFailsAtOnce(int retryAfter, boolean waitedOut) {
+        TwilioStub.SERVER.stubFor(post(urlPathEqualTo(TwilioStub.MESSAGES_PATH))
+                .inScenario("boundary")
+                .whenScenarioStateIs("Started")
+                .willReturn(aResponse()
+                        .withStatus(429)
+                        .withHeader("Retry-After", Integer.toString(retryAfter))
+                        .withBody(TwilioStub.errorJson(20429, "Too many requests", 429)))
+                .willSetStateTo("second"));
+        TwilioStub.SERVER.stubFor(post(urlPathEqualTo(TwilioStub.MESSAGES_PATH))
+                .inScenario("boundary")
+                .whenScenarioStateIs("second")
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withBody(TwilioStub.messageJson("queued", TwilioStub.TO, TwilioStub.FROM))));
+
+        if (waitedOut) {
+            assertThat(run(TwilioAction.SEND_MESSAGE, "to", TwilioStub.TO, "body", "x"))
+                    .containsEntry("status", "queued");
+            assertThat(sleeps).containsExactly(Duration.ofSeconds(retryAfter));
+        } else {
+            assertThatThrownBy(() -> run(TwilioAction.SEND_MESSAGE, "to", TwilioStub.TO, "body", "x"))
+                    .isInstanceOfSatisfying(
+                            TwilioApiException.class,
+                            e -> assertThat(e.getRetryAfter()).isEqualTo(Duration.ofSeconds(retryAfter)));
+            assertThat(sleeps).isEmpty();
+            assertThat(requests(TwilioStub.MESSAGES_PATH)).isEqualTo(1);
+        }
+    }
+
+    @ParameterizedTest(name = "max-call-duration {0}s, request-timeout 5s, Retry-After 6s: {1} wait(s)")
+    @CsvSource({"5, 0", "10, 0", "13, 1", "16, 1", "19, 2"})
+    void aRetryStartsOnlyWhenItCanFinishInsideMaxCallDuration(int maxCallSeconds, int expectedWaits) {
+        TwilioStub.SERVER.stubFor(post(urlPathEqualTo(TwilioStub.MESSAGES_PATH))
+                .willReturn(aResponse()
+                        .withStatus(429)
+                        .withHeader("Retry-After", "6")
+                        .withBody(TwilioStub.errorJson(20429, "Too many requests", 429))));
+        TwilioAccountConfig config = TwilioStub.main();
+        config.setRequestTimeout(Duration.ofSeconds(5));
+        config.setMaxRetryWait(Duration.ofSeconds(30));
+        config.setMaxRetries(10);
+        config.setMaxCallDuration(Duration.ofSeconds(maxCallSeconds));
+        registry = new TwilioAccountRegistry(Map.of("main", config), "main", sleeps::add);
+
+        assertThatThrownBy(() -> run(TwilioAction.SEND_MESSAGE, "to", TwilioStub.TO, "body", "x"))
+                .isInstanceOfSatisfying(
+                        TwilioApiException.class,
+                        e -> assertThat(e.getMessage()).contains("max-call-duration"));
+
+        // each retry adds 6s of waiting and needs one more request-timeout (5s) to be able to finish; the real time of
+        // the attempts (a few ms) is why the limits sit two seconds above the sums 11, 17
+        assertThat(sleeps).hasSize(expectedWaits).allMatch(wait -> wait.equals(Duration.ofSeconds(6)));
+        assertThat(requests(TwilioStub.MESSAGES_PATH)).isEqualTo(expectedWaits + 1);
     }
 
     @Test
