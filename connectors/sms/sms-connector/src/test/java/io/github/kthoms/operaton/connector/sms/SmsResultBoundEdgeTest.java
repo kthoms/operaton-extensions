@@ -126,7 +126,36 @@ class SmsResultBoundEdgeTest {
                 .isEmpty();
     }
 
+    /** JOB mode: nothing is called now, the bound is the 112 characters of the reference (the provider id is shorter). */
+    @ParameterizedTest(name = "connector, JOB through {0}")
+    @CsvSource({"gateway", "twilio", "vonage"})
+    void theConnectorQueuesAtTheJobBoundOf112AndRefusesOneBelow(String config) {
+        long before =
+                engine(112).getRuntimeService().createProcessInstanceQuery().count();
+        runRoundtrip(engine(112), config, "JOB");
+        assertThat(engine(112).getRuntimeService().createProcessInstanceQuery().count())
+                .as("limit = bound queues the send")
+                .isEqualTo(before + 1);
+
+        ProcessEngine below = engine(111);
+        long belowBefore =
+                below.getRuntimeService().createProcessInstanceQuery().count();
+        assertThatThrownBy(() -> runRoundtrip(below, config, "JOB"))
+                .hasStackTraceContaining("Refused connector 'sms-send' before the call")
+                .hasStackTraceContaining("may hold a text of 112 characters")
+                .hasStackTraceContaining("string-variable-limit is only 111");
+        assertThat(below.getRuntimeService().createProcessInstanceQuery().count())
+                .isZero();
+        assertThat(WIREMOCK.getAllServeEvents())
+                .as("JOB never calls the provider now")
+                .isEmpty();
+    }
+
     private static void runRoundtrip(ProcessEngine engine, String config) {
+        runRoundtrip(engine, config, "IMMEDIATE");
+    }
+
+    private static void runRoundtrip(ProcessEngine engine, String config, String mode) {
         Map<String, Object> variables = new HashMap<>();
         for (String name : new String[] {"cfg", "to", "from", "text", "mode"}) {
             variables.put(name, null);
@@ -134,7 +163,7 @@ class SmsResultBoundEdgeTest {
         variables.put("cfg", config);
         variables.put("to", TO);
         variables.put("text", "Hi");
-        variables.put("mode", "IMMEDIATE");
+        variables.put("mode", mode);
         engine.getRuntimeService().startProcessInstanceByKey("sms-roundtrip", variables);
     }
 }

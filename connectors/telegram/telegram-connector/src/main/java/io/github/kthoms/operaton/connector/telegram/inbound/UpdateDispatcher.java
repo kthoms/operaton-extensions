@@ -223,7 +223,10 @@ public final class UpdateDispatcher {
     /**
      * The variables: a text longer than {@code string-variable-limit} is stored whole as an object value in the JSON
      * data format (through {@link LongText}), never cut. That needs the engine's JSON serializer (Spin); without it the
-     * update is refused loudly instead of losing text.
+     * update fails loudly instead of losing text. That is a deployment fault, not a property of the update, so it is a
+     * plain {@link TelegramException} and not an {@link UpdateRejectedException} (which is never retried): the webhook
+     * answers 500 and Telegram redelivers, the poller retries up to {@code max-handling-attempts}, and both succeed once
+     * Spin is added.
      */
     private Map<String, Object> variables(CompiledRoute route, TelegramUpdate update, Matcher matcher) {
         Map<String, Object> values = new LinkedHashMap<>();
@@ -232,7 +235,7 @@ public final class UpdateDispatcher {
             try {
                 values.put(name, LongText.value(value, stringVariableLimit, engineConfiguration));
             } catch (TelegramException e) {
-                throw new UpdateRejectedException(
+                throw new TelegramException(
                         "Route '" + route.id() + "': variable '" + name + "' ('" + ref.source() + "') of update "
                                 + update.updateId() + " cannot be stored: " + e.getMessage(),
                         e);

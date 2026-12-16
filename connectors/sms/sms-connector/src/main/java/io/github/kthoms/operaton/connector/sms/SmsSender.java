@@ -159,6 +159,7 @@ public final class SmsSender {
      * provider answers with. The answer is not checked by the provider classes: a Twilio SID has 34 characters, a
      * Vonage message id is assumed to fit {@value #ASSUMED_VONAGE_ID_LENGTH} (its 17 character example), the id and
      * status of an HTTP gateway, which the operator's gateway defines, {@value #ASSUMED_GATEWAY_TEXT_LENGTH}.
+     * An unknown provider id fails with an {@link IllegalStateException}: no bound is assumed for it.
      * The delegate and the connector refuse a send before the call when this exceeds the string-variable-limit
      * and the result cannot be stored.
      */
@@ -170,9 +171,13 @@ public final class SmsSender {
             longest = Math.max(
                     longest,
                     switch (entry.provider().id()) {
-                        case "twilio" -> TWILIO_SID_LENGTH;
-                        case "vonage" -> ASSUMED_VONAGE_ID_LENGTH;
-                        default -> ASSUMED_GATEWAY_TEXT_LENGTH;
+                        case SmsProviderConfig.TWILIO -> TWILIO_SID_LENGTH;
+                        case SmsProviderConfig.VONAGE -> ASSUMED_VONAGE_ID_LENGTH;
+                        case SmsProviderConfig.HTTP -> ASSUMED_GATEWAY_TEXT_LENGTH;
+                        default ->
+                            throw new IllegalStateException("Unknown SMS provider id '"
+                                    + entry.provider().id() + "' of configuration '" + entry.name()
+                                    + "': its result text bound is not known, add it to SmsSender.longestResultText");
                     });
         }
         return longest;

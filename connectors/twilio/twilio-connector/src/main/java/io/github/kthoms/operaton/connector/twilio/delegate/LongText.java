@@ -22,7 +22,6 @@
  */
 package io.github.kthoms.operaton.connector.twilio.delegate;
 
-import io.github.kthoms.operaton.connector.twilio.TwilioAccountRegistry;
 import io.github.kthoms.operaton.connector.twilio.TwilioException;
 import org.operaton.bpm.engine.ProcessEngineException;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
@@ -43,26 +42,9 @@ import org.operaton.bpm.engine.variable.value.ObjectValue;
  * <p>Copied from the Notion connector of this repository (self-contained extensions share no code), which copied
  * it from the AI LLM connector, which ported it from CIB seven's {@code AgentResponseImpl}.
  */
-public final class LongText {
+final class LongText {
 
     private LongText() {}
-
-    /**
-     * Checks a configured limit (public only so that the registry, in another package, shares the check and its
-     * message with the delegates; not API).
-     *
-     * @return the limit
-     * @throws TwilioException unless it is between 1 and {@value TwilioAccountRegistry#MAX_STRING_VARIABLE_LIMIT}
-     */
-    public static int checkLimit(int limit) {
-        if (limit < 1 || limit > TwilioAccountRegistry.MAX_STRING_VARIABLE_LIMIT) {
-            throw new TwilioException("string-variable-limit must be between 1 and "
-                    + TwilioAccountRegistry.MAX_STRING_VARIABLE_LIMIT + ", was " + limit
-                    + ": the engine stores a string variable in ACT_RU_VARIABLE.TEXT_, 2000 characters on Oracle and "
-                    + "4000 on the other databases; no supported database stores more");
-        }
-        return limit;
-    }
 
     /**
      * A value for a result value: text through {@link #textValue}, everything else (numbers, booleans,

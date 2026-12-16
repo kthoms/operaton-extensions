@@ -29,6 +29,7 @@ import org.slf4j.LoggerFactory;
 public final class SmsSendConnector extends AbstractConnector<SmsRequest, SmsResponse> {
 
     private static final Logger LOG = LoggerFactory.getLogger(SmsSendConnector.class);
+    private static final int MAX_LOGGED_MESSAGE_ID_LENGTH = 200;
 
     /** The connector id used in {@code operaton:connectorId}. */
     public static final String ID = "sms-send";
@@ -114,11 +115,7 @@ public final class SmsSendConnector extends AbstractConnector<SmsRequest, SmsRes
                             + " string-variable-limit of {}; failing the job, whose retry sends the SMS again",
                     dispatch.reference(),
                     dispatch.config(),
-                    dispatch.result().messageId() == null
-                            ? "none"
-                            : dispatch.result().messageId().length() > 200
-                                    ? dispatch.result().messageId().substring(0, 200) + "..."
-                                    : dispatch.result().messageId(),
+                    printable(dispatch.result().messageId(), MAX_LOGGED_MESSAGE_ID_LENGTH),
                     what,
                     value.length(),
                     limit);
@@ -131,6 +128,26 @@ public final class SmsSendConnector extends AbstractConnector<SmsRequest, SmsRes
                     200,
                     null);
         }
+    }
+
+    /** Provider-supplied text for a log line: control and line-separator characters replaced, length capped. */
+    static String printable(String text, int maxLength) {
+        if (text == null) {
+            return "none";
+        }
+        StringBuilder out = new StringBuilder(Math.min(text.length(), maxLength) + 3);
+        for (int i = 0; i < text.length() && i < maxLength; i++) {
+            char c = text.charAt(i);
+            int type = Character.getType(c);
+            boolean unsafe = Character.isISOControl(c)
+                    || type == Character.LINE_SEPARATOR
+                    || type == Character.PARAGRAPH_SEPARATOR;
+            out.append(unsafe ? '?' : c);
+        }
+        if (text.length() > maxLength) {
+            out.append("...");
+        }
+        return out.toString();
     }
 
     private static ExecutionEntity execution() {

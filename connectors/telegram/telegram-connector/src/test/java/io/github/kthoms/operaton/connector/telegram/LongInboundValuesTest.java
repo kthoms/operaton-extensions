@@ -109,20 +109,25 @@ class LongInboundValuesTest {
     }
 
     @Test
-    void withoutAJsonSerializerALongTextVariableRefusesTheUpdateLoudlyAndNothingStarts() {
+    void withoutAJsonSerializerALongTextVariableIsRetriedThenDroppedLoudlyAndNothingStarts() {
         start(false);
 
         api.addUpdate(message(3001, 555, 31, null, "feedback: " + "x".repeat(2500)));
 
         awaitConfirmed();
         await().atMost(Duration.ofSeconds(10))
-                .until(() -> logged(
-                        logs,
-                        Level.ERROR,
-                        "update 3001 cannot be handled and is dropped: Route 'feedback': variable 'feedback'"
-                                + " ('group:text') of update 3001 cannot be stored: Cannot store a text of 2500"
-                                + " characters (more than 2000, the string-variable-limit): the engine has no"
-                                + " serializer for the data format application/json"));
+                .until(() -> logged(logs, Level.ERROR, "update 3001 failed 2 times and is dropped"));
+        assertThat(logs.list)
+                .anyMatch(e -> e.getLevel() == Level.ERROR
+                        && e.getFormattedMessage().contains("update 3001 failed (attempt 1/2)"));
+        assertThat(logs.list)
+                .anyMatch(e -> e.getThrowableProxy() != null
+                        && e.getThrowableProxy()
+                                .getMessage()
+                                .contains("Route 'feedback': variable 'feedback' ('group:text') of update 3001 cannot"
+                                        + " be stored: Cannot store a text of 2500 characters (more than 2000, the"
+                                        + " string-variable-limit): the engine has no serializer for the data format"
+                                        + " application/json"));
         assertThat(count("feedback")).isZero();
         assertThat(logs.list).noneMatch(e -> e.getFormattedMessage().contains("cut"));
     }
