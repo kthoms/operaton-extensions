@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://sla-deadlines.test">
+  <process id="ticket" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="triage"/>
+    <userTask id="triage" name="Triage ticket">
+      <extensionElements>
+        <operaton:properties>
+          <operaton:property name="sla.duration" value="PT4H"/>
+        </operaton:properties>
+      </extensionElements>
+    </userTask>
+    <sequenceFlow id="f2" sourceRef="triage" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+  <process id="plain" isExecutable="true" operaton:historyTimeToLive="1">
+    <startEvent id="plainStart"/>
+    <sequenceFlow id="g1" sourceRef="plainStart" targetRef="plainWork"/>
+    <userTask id="plainWork" name="Do the work"/>
+    <sequenceFlow id="g2" sourceRef="plainWork" targetRef="plainEnd"/>
+    <endEvent id="plainEnd"/>
+  </process>
+</definitions>

@@ -1,0 +1,16 @@
+{
+  "priority": 5,
+  "request": { "method": "PUT", "urlPathPattern": "/api/v2/tickets/(35436|4321)\\.json" },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "ticket": { "id": 35436, "status": "open", "updated_at": "2026-12-05T09:00:00Z" },
+      "audit": {
+        "id": 2,
+        "created_at": "2026-12-05T09:00:00Z",
+        "events": [{ "id": 900, "type": "Comment", "public": true }]
+      }
+    }
+  }
+}

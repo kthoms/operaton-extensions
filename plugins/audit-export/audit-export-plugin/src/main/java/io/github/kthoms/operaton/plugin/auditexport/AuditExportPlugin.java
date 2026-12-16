@@ -68,6 +68,7 @@ public class AuditExportPlugin extends AbstractProcessEnginePlugin implements Au
     private String sinkType = "http";
     private String format = "json";
     private String httpUrl;
+    private boolean allowInsecureHttp;
     private String httpAuthorization;
     private Map<String, String> httpHeaders = new LinkedHashMap<>();
     private int httpTimeoutMillis = 10_000;
@@ -151,6 +152,14 @@ public class AuditExportPlugin extends AbstractProcessEnginePlugin implements Au
     /** Receiver URL for {@code sinkType=http}. */
     public String getHttpUrl() {
         return httpUrl;
+    }
+
+    /**
+     * Allows an {@code http://} URL for a host that is not a loopback address (SEC-3); off by default. Setting it
+     * logs a warning at startup. Only {@code http} and {@code https} are accepted either way.
+     */
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
     }
 
     public void setHttpUrl(String httpUrl) {
@@ -664,16 +673,42 @@ public class AuditExportPlugin extends AbstractProcessEnginePlugin implements Au
         if (uri.getHost() == null || scheme == null || !(scheme.equals("http") || scheme.equals("https"))) {
             throw invalid("httpUrl must be an absolute http(s) URL");
         }
-        if (scheme.equals("http") && !isBlank(httpAuthorization)) {
-            LOG.warn("audit-export: httpUrl uses plain http and an Authorization header is set; the credential and"
-                    + " every audit event travel unencrypted, use https");
-        }
+        checkTransport("httpUrl", uri);
         return new HttpSink(
                 uri,
                 encoder,
                 isBlank(httpAuthorization) ? null : httpAuthorization,
                 httpHeaders,
                 Duration.ofMillis(httpTimeoutMillis));
+    }
+
+    /** Only http and https; plain http only to a loopback host unless {@code allowInsecureHttp} is set (a warning). */
+    private void checkTransport(String property, URI uri) {
+        String scheme = uri.getScheme();
+        if (scheme.equals("https") || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!allowInsecureHttp) {
+            throw invalid(property
+                    + " uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (the audit events and credentials would travel in clear text)");
+        }
+        LOG.warn(
+                "audit-export: {} uses plain http to a non-loopback host ({}): allow-insecure-http is set, so audit events and credentials travel in"
+                        + " clear text",
+                property,
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        if (host == null) {
+            return false;
+        }
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
     }
 
     private AuditSink tcpSink(EventEncoder encoder) {

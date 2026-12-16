@@ -88,6 +88,21 @@ class GraphAccountConfigTest {
                         (Consumer<GraphAccountConfig>) c -> c.setRequestTimeout(Duration.ZERO),
                         "request-timeout must be a positive duration"),
                 Arguments.of(
+                        "max-call-duration below request-timeout",
+                        (Consumer<GraphAccountConfig>) c -> {
+                            c.setRequestTimeout(Duration.ofSeconds(20));
+                            c.setMaxCallDuration(Duration.ofSeconds(19));
+                        },
+                        "max-call-duration must be at least request-timeout"),
+                Arguments.of(
+                        "max-call-duration unset",
+                        (Consumer<GraphAccountConfig>) c -> c.setMaxCallDuration(null),
+                        "max-call-duration must be at least request-timeout"),
+                Arguments.of(
+                        "max-call-duration above one hour",
+                        (Consumer<GraphAccountConfig>) c -> c.setMaxCallDuration(Duration.ofHours(2)),
+                        "max-call-duration must not exceed PT1H"),
+                Arguments.of(
                         "too many retries",
                         (Consumer<GraphAccountConfig>) c -> c.setMaxRetries(11),
                         "max-retries must be between 0 and 10"),

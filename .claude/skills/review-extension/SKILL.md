@@ -1,8 +1,8 @@
 ---
 name: review-extension
-description: Deep review of a pull request that adds or changes an Operaton extension (plugin, connector or client). Walks every requirement ID of docs/conventions/extension-guidelines.md and reports pass, fail or n/a with file:line evidence, compares the extension with the two most similar existing ones for homogeneity, checks whether the PR is safe to approve for workflow runs (first-time contributors), runs or verifies the repository gates (catalog, structure check, compatibility claim vs verified matrix, real-engine tests per minor, no stubs or silent errors, licensing, no secrets, no version changes), and ends with a verdict and a numbered fix list an AI agent can execute. It never comments on, approves or merges the PR unless you ask.
+description: Deep review of a pull request that adds or changes an Operaton extension (plugin, connector or client). Walks every requirement ID of docs/conventions/extension-guidelines.md and reports pass, fail or n/a with file:line evidence, compares the extension with the two most similar existing ones for homogeneity, checks whether the PR is safe to approve for workflow runs (first-time contributors), runs or verifies the repository gates (catalog, structure check, compatibility claim vs verified matrix, real-engine tests per minor, no stubs or silent errors, licensing, no secrets, no version changes), and ends with a verdict and a numbered fix list an AI agent can execute. With --branch it reviews a local branch before a PR exists (the author's fresh-context round). It never comments on, approves or merges the PR unless you ask.
 user-invocable: true
-allowed-tools: Bash(gh pr view *), Bash(gh pr diff *), Bash(gh pr checks *), Bash(gh run view *), Bash(gh issue view *), Bash(git rev-parse *), Bash(git merge-base *), Bash(git show *), Bash(git grep *), Bash(git ls-tree *), Bash(git diff *), Bash(git log *), Bash(git status *), Bash(bash .github/scripts/check-structure.sh *), Bash(python3 tools/generate-catalog.py --check), Bash(python3 .github/scripts/ext.py manifest *), Bash(python3 .github/scripts/ext.py manifest-check *), Bash(python3 .github/scripts/ext.py compat-version *), Read, Glob, Grep
+allowed-tools: Bash(gh pr view *), Bash(gh pr diff *), Bash(gh pr checks *), Bash(gh run view *), Bash(gh issue view *), Bash(git rev-parse *), Bash(git merge-base *), Bash(git show *), Bash(git grep *), Bash(git ls-tree *), Bash(git diff *), Bash(git log *), Bash(git status *), Bash(git update-ref refs/review-extension/*), Bash(git update-ref -d refs/review-extension/*), Bash(bash .github/scripts/check-structure.sh *), Bash(python3 tools/generate-catalog.py --check), Bash(python3 .github/scripts/ext.py manifest *), Bash(python3 .github/scripts/ext.py manifest-check *), Bash(python3 .github/scripts/ext.py compat-version *), Read, Glob, Grep
 ---
 
 # /review-extension: a requirement-by-requirement review of an extension PR
@@ -19,6 +19,7 @@ skill never satisfies a ship skill's review gate; run `review-code` on your own 
 
 ```
 /review-extension <PR-number>
+/review-extension --branch [<branch>] [--round <r>] [--body <file>]   # before a PR exists: the author's fresh-context round (PR-7)
 ```
 
 ---
@@ -57,6 +58,47 @@ GUIDELINES=docs/conventions/extension-guidelines.md
 # Files whose change needs a person's approval (read from the PR's base; a pointer, never a copy).
 PROTECTED_FILES=see .claude/protected-files.txt
 ```
+
+---
+
+## Branch mode: before a PR exists
+
+`/review-extension --branch [<branch>] [--round <r>] [--body <file>]` reviews a local branch (default: the current
+one) against `<PR_REMOTE>/<BASE_BRANCH>`. It is the author's round of `PR-7`: run it in a context that has not seen the
+authoring work (a new session, or a subagent whose prompt is only the skill call), so the review is not anchored on the
+author's own reasoning. A fresh context cannot know how many rounds ran before, so the caller passes `--round`
+(default 1). Run every command in the branch's worktree (`cd <worktree> && ...`): the working-tree gates read it.
+
+The context is fresh, not independent: it reads the author's commit messages, README and `--body`. Judge a
+justification in `## Development` on its merits, never accept it because it exists. The verdict line is a record of the
+round, not a proof: the maintainer's `/review-extension <PR>` is the check.
+
+Every step runs as in PR mode, with these substitutions (`<bref>` = `refs/review-extension/branch/<branch>`):
+
+| PR mode | Branch mode |
+|---|---|
+| Step 1 `gh pr view` | none. The issue comes from the branch name (`<issue>-<slug>`) or `Closes #n` in the `--body` file. |
+| Step 2 fetch | `git fetch <PR_REMOTE> <BASE_BRANCH>` (skip it when the caller already fetched, and say so), then `git update-ref <bref>/head <branch>` and `git update-ref <bref>/base <PR_REMOTE>/<BASE_BRANCH>`. One pair per branch: refs are shared by every worktree of the repository, so a fixed name would collide with a run in another worktree. Use `branch/<branch>` wherever the steps say `<N>`. Uncommitted changes are not reviewed: with a dirty working tree, say so and review the committed tip. |
+| `gh pr diff <N>` (Steps 1, 2) | `git diff <bref>/base...<bref>/head` and `git diff --name-only <bref>/base...<bref>/head` |
+| `headRefOid` | the branch tip SHA; read it again before the verdict, a moved tip restarts the review |
+| Step 2a | `Workflow runs: n/a (no PR yet)` |
+| Step 3 `PR-*`, Step 5 `DOD-12`, `DOD-13` | `PR-1`: the branch name; `git merge-base <bref>/base <bref>/head` succeeds (the branch shares history with `<BASE_BRANCH>`; it need not contain the latest tip); `git log --merges --format=%s <bref>/base..<bref>/head` shows no merge of `main` or `release`. The PR's target is checked on the PR. `PR-2`, `PR-3`, `DOD-13`: against the `--body` file when given, else `n/a (branch mode: checked on the PR)`. `PR-6`: the local Definition-of-Done gates; `build-result` is `n/a (branch mode: no PR yet)`. `PR-7`, `DOD-12`: `n/a (branch mode: this round is part of PR-7)`. These `n/a (branch mode: ...)` results are allowed in branch mode only, and never blocking. |
+| Step 5 CI matrix, "Declared minors really verified", "Hygiene" | `gh pr checks` is `n/a (branch mode: no PR yet)`; the per-minor loop of `DOD-5` (`DOD-6` for clients) is the evidence: run it, or read its recorded output, and say which. Hygiene reads the `--body` file when given. |
+| Step 6 header and verdict | `## Extension review: branch <branch>, round <r>`. The verdict is **Round <r>: no blocking finding** or **Round <r>: <b> blocking, <m> non-blocking**, never "Ready to merge". |
+| Step 6 fix list footer | Blocking findings, round < 3: `After the fixes: commit, re-run <commands>, then /review-extension --branch <branch> --round <r+1> in a NEW session or subagent (at most 3 rounds).` No blocking finding: `Fix each non-blocking finding or justify it in the README's ## Development, then open the PR with the verdict line and the finding titles below.` Round 3 with a blocking finding: `Stop: open the PR and name the open findings in its ## Requirement review for the maintainer.` |
+| Step 7 | there is no PR to comment on; the verdict stays in the conversation |
+
+The working-tree gates run when the working tree is the branch, at its tip, and clean; Step 2's condition on Step 2a does not apply (there is no PR to approve). Delete the two
+refs when done: `git update-ref -d <bref>/head`, then `git update-ref -d <bref>/base`.
+
+The verdict ends with what the author pastes into the PR body's `## Requirement review` (`PR-3`): the line
+
+```
+/review-extension --branch, round <r>, at <short SHA>: <n> IDs, <n> rows, <b> blocking, <m> non-blocking.
+```
+
+followed by the numbered titles of the round's findings (ID and title, one per line), so the maintainer can check that
+the commits after `<short SHA>` only address them.
 
 ---
 
@@ -224,7 +266,7 @@ Rules for the table:
 - **Sev** of a failed row comes from the ID: `B` is a blocking finding, `N` non-blocking.
 - **Applies**: `n/a` only when the ID's `Applies` column excludes this extension's kind (for example `CODE-6` on a
   connector, `K` IDs on a Java extension), or, for a change to an existing extension, when no changed file can
-  influence it.
+  influence it. In branch mode also the `n/a (branch mode: ...)` results the Branch mode table names.
 - Use the ID's own `Verify` column: `tool:` means run or reproduce that command; `review:` means read the code.
 - The table must contain every ID of the extracted list exactly once: count the extracted IDs and the rows and say
   both numbers ("<n> IDs, <n> rows").

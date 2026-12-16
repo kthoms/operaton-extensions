@@ -22,6 +22,8 @@ import java.time.Instant;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * Transport behaviour against the stubbed API: headers, error mapping, redirects and the bounded retries
@@ -272,6 +274,47 @@ class GithubClientTest {
                     assertThat(e.getRetryAfter()).isEqualTo(Duration.ofSeconds(60));
                     assertThat(e.getResetAt()).isEqualTo(NOW.plusSeconds(60));
                 });
+    }
+
+    @ParameterizedTest(name = "retry-after {0}s with max-retry-wait 5s: waited out {1}")
+    @CsvSource({"4, true", "5, true", "6, false", "60, false"})
+    void aWaitAtMaxRetryWaitIsServedAndOneSecondAboveFailsAtOnce(int retryAfter, boolean waitedOut) {
+        sequence(
+                "boundary",
+                aResponse().withStatus(429).withHeader("retry-after", Integer.toString(retryAfter)),
+                aResponse().withStatus(200).withBody("{\"number\":7}"));
+        GithubAccountConfig config = GithubStub.token();
+        config.setMaxRetryWait(Duration.ofSeconds(5));
+
+        if (waitedOut) {
+            assertThat(client(config).get(PATH, Map.of()).status()).isEqualTo(200);
+            assertThat(sleeper.waits).containsExactly(Duration.ofSeconds(retryAfter));
+        } else {
+            assertThatThrownBy(() -> client(config).get(PATH, Map.of()))
+                    .isInstanceOfSatisfying(
+                            GithubRateLimitedException.class,
+                            e -> assertThat(e.getRetryAfter()).isEqualTo(Duration.ofSeconds(retryAfter)));
+            assertThat(sleeper.waits).isEmpty();
+            GithubStub.SERVER.verify(1, getRequestedFor(urlEqualTo(PATH)));
+        }
+    }
+
+    @ParameterizedTest(name = "max-call-duration {0}s, request-timeout 5s, retry-after 6s: {1} wait(s)")
+    @CsvSource({"5, 0", "10, 0", "13, 1", "16, 1", "19, 2"})
+    void aRetryStartsOnlyWhenItCanFinishInsideMaxCallDuration(int maxCallSeconds, int expectedWaits) {
+        GithubStub.SERVER.stubFor(
+                get(urlEqualTo(PATH)).willReturn(aResponse().withStatus(429).withHeader("retry-after", "6")));
+        GithubAccountConfig config = GithubStub.token();
+        config.setRequestTimeout(Duration.ofSeconds(5));
+        config.setMaxRetries(10);
+        config.setMaxCallDuration(Duration.ofSeconds(maxCallSeconds));
+
+        assertThatThrownBy(() -> client(config).get(PATH, Map.of())).isInstanceOf(GithubRateLimitedException.class);
+
+        // each retry adds 6s of waiting and needs one more request-timeout (5s) to be able to finish; the real time of
+        // the attempts (a few ms) is why the limits sit two seconds above the sums 11, 17
+        assertThat(sleeper.waits).hasSize(expectedWaits).allMatch(wait -> wait.equals(Duration.ofSeconds(6)));
+        GithubStub.SERVER.verify(expectedWaits + 1, getRequestedFor(urlEqualTo(PATH)));
     }
 
     @Test

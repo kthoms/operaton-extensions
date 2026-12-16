@@ -13,13 +13,17 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 /** Typed, fail-loud access to the parameters of one SSH call. Not API. */
 public final class SshParams {
 
-    /** Connection settings and secrets that only the server configuration may define. */
+    /**
+     * Connection settings, endpoints and secrets that only the server configuration may define, in lower case: a
+     * name is compared case-insensitively.
+     */
     private static final Set<String> CONNECTION_SETTINGS = Set.of(
             "host",
             "port",
@@ -27,11 +31,14 @@ public final class SshParams {
             "user",
             "password",
             "passphrase",
-            "privateKey",
-            "privateKeyPassphrase",
-            "knownHosts",
-            "hostKeyFingerprint",
-            "strictHostKeyChecking");
+            "privatekey",
+            "privatekeypassphrase",
+            "knownhosts",
+            "hostkeyfingerprint",
+            "stricthostkeychecking",
+            "token",
+            "secret",
+            "url");
 
     private final String operation;
     private final Map<String, Object> values;
@@ -46,8 +53,8 @@ public final class SshParams {
      * configuration, where they are validated and never logged.
      */
     public void rejectConnectionSettings() {
-        for (String name : CONNECTION_SETTINGS) {
-            if (values.containsKey(name)) {
+        for (String name : values.keySet()) {
+            if (name != null && CONNECTION_SETTINGS.contains(name.toLowerCase(Locale.ROOT))) {
                 throw new SshConnectorException(operation + ": parameter '" + name
                         + "' is not accepted on a call; connection settings and secrets are configured per server "
                         + "(operaton.extensions.connector.ssh.servers.<name>) and selected with 'server'");

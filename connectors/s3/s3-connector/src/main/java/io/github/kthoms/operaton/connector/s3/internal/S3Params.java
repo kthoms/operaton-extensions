@@ -8,7 +8,10 @@ import io.github.kthoms.operaton.connector.s3.S3ConnectorException;
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /** Typed, fail-loud access to the parameters of one S3 call. Not API. */
 public final class S3Params {
@@ -19,6 +22,50 @@ public final class S3Params {
     public S3Params(String operation, Map<String, Object> values) {
         this.operation = operation;
         this.values = values;
+    }
+
+    /**
+     * Connection settings, endpoints and secrets that only the store configuration may define, in lower case: a
+     * name is compared case-insensitively.
+     */
+    private static final Set<String> CONNECTION_SETTINGS = Set.of(
+            "token",
+            "password",
+            "secret",
+            "url",
+            "accesskey",
+            "secretkey",
+            "sessiontoken",
+            "profile",
+            "endpoint",
+            "publicendpoint",
+            "region",
+            "pathstyleaccess");
+
+    /**
+     * Refuses credentials and endpoints given on the call, whatever their case: they belong to the store
+     * configuration. The message names the parameter, never its value.
+     */
+    public void rejectConnectionSettings() {
+        for (String name : values.keySet()) {
+            if (name != null && CONNECTION_SETTINGS.contains(name.toLowerCase(Locale.ROOT))) {
+                throw new S3ConnectorException(operation + ": parameter '" + name
+                        + "' is not accepted on a call; credentials and endpoints are configured per store "
+                        + "(operaton.extensions.connector.s3.stores.<name>) and selected with 'store'");
+            }
+        }
+    }
+
+    /** Refuses every parameter that is not in {@code known}, so a misspelt name fails instead of being ignored. */
+    public void rejectUnknown(Set<String> known) {
+        List<String> unknown = values.keySet().stream()
+                .filter(name -> !known.contains(name))
+                .sorted()
+                .toList();
+        if (!unknown.isEmpty()) {
+            throw new S3ConnectorException(operation + ": unknown parameter(s) " + unknown + "; known: "
+                    + known.stream().sorted().toList());
+        }
     }
 
     public Object raw(String name) {

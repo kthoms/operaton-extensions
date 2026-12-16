@@ -41,7 +41,7 @@ class ChatChannelConfigCopyTest {
         ChatChannelConfig copy = original.copy();
 
         assertThat(copy).isNotSameAs(original);
-        assertThat(fields).isEqualTo(15);
+        assertThat(fields).isEqualTo(17);
         for (Field field : ChatChannelConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
                 field.setAccessible(true);

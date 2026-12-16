@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_support-ticket" targetNamespace="http://operaton.org/extensions/sla-deadlines">
+  <bpmn:process id="support-ticket" name="Support ticket" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:extensionElements>
+      <operaton:properties>
+        <operaton:property name="sla.name" value="resolution" />
+        <operaton:property name="sla.duration" value="PT24H" />
+      </operaton:properties>
+    </bpmn:extensionElements>
+    <bpmn:startEvent id="ticketReceived" name="Ticket received">
+      <bpmn:outgoing>toTriage</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:userTask id="triageTicket" name="Triage ticket" operaton:candidateGroups="support">
+      <bpmn:extensionElements>
+        <operaton:properties>
+          <operaton:property name="sla.name" value="first-response" />
+          <operaton:property name="sla.duration" value="PT4H" />
+        </operaton:properties>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toTriage</bpmn:incoming>
+      <bpmn:outgoing>toResolve</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="resolveTicket" name="Resolve ticket" operaton:candidateGroups="support">
+      <bpmn:incoming>toResolve</bpmn:incoming>
+      <bpmn:outgoing>toClosed</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="ticketClosed" name="Ticket closed">
+      <bpmn:incoming>toClosed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="toTriage" sourceRef="ticketReceived" targetRef="triageTicket" />
+    <bpmn:sequenceFlow id="toResolve" sourceRef="triageTicket" targetRef="resolveTicket" />
+    <bpmn:sequenceFlow id="toClosed" sourceRef="resolveTicket" targetRef="ticketClosed" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="support-ticket">
+      <bpmndi:BPMNShape id="ticketReceived_di" bpmnElement="ticketReceived">
+        <dc:Bounds x="152" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="133" y="145" width="75" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="triageTicket_di" bpmnElement="triageTicket">
+        <dc:Bounds x="240" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="resolveTicket_di" bpmnElement="resolveTicket">
+        <dc:Bounds x="390" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ticketClosed_di" bpmnElement="ticketClosed">
+        <dc:Bounds x="542" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="526" y="145" width="68" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toTriage_di" bpmnElement="toTriage">
+        <di:waypoint x="188" y="120" /><di:waypoint x="240" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toResolve_di" bpmnElement="toResolve">
+        <di:waypoint x="340" y="120" /><di:waypoint x="390" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toClosed_di" bpmnElement="toClosed">
+        <di:waypoint x="490" y="120" /><di:waypoint x="542" y="120" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

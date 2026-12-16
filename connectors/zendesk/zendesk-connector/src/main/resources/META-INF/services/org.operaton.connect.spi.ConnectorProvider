@@ -1,0 +1,5 @@
+io.github.kthoms.operaton.connector.zendesk.connector.CreateTicketConnectorProvider
+io.github.kthoms.operaton.connector.zendesk.connector.GetTicketConnectorProvider
+io.github.kthoms.operaton.connector.zendesk.connector.UpdateTicketConnectorProvider
+io.github.kthoms.operaton.connector.zendesk.connector.SearchTicketsConnectorProvider
+io.github.kthoms.operaton.connector.zendesk.connector.AddCommentConnectorProvider

@@ -148,4 +148,30 @@ class SshExecActionParametersTest {
         assertThat(params.bytes("stdin")).isEqualTo("grüß".getBytes(StandardCharsets.UTF_8));
         assertThat(params.bytes("absent")).isEmpty();
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(
+            strings = {
+                "password",
+                "Password",
+                "PASSWORD",
+                "token",
+                "Token",
+                "secret",
+                "SECRET",
+                "url",
+                "Url",
+                "privateKey",
+                "PRIVATEKEY"
+            })
+    void aCredentialOrEndpointNameIsRefusedWhateverItsCaseAndNeverEchoesItsValue(String name) {
+        Map<String, Object> parameters = new HashMap<>(Map.of("command", "true", name, "do-not-leak-xyz"));
+        // strict (connector) and not strict (delegate) alike
+        for (boolean strict : new boolean[] {true, false}) {
+            assertThatThrownBy(() -> SshExecAction.execute(registry, parameters, strict))
+                    .isInstanceOf(SshConnectorException.class)
+                    .hasMessageContaining("parameter '" + name + "' is not accepted on a call")
+                    .hasMessageNotContaining("do-not-leak-xyz");
+        }
+    }
 }

@@ -80,6 +80,7 @@ public class IncidentNotifierPlugin extends AbstractProcessEnginePlugin implemen
     private boolean mailSsl = false;
     private int mailTimeoutMillis = 10_000;
     private String webhookUrl;
+    private boolean allowInsecureHttp;
     private String slackWebhookUrl;
     private String teamsWebhookUrl;
     private int webhookTimeoutMillis = 10_000;
@@ -330,6 +331,14 @@ public class IncidentNotifierPlugin extends AbstractProcessEnginePlugin implemen
     }
 
     /** URL of a generic JSON webhook; setting it enables that channel. */
+    /**
+     * Allows an {@code http://} URL for a host that is not a loopback address (SEC-3); off by default. Setting it
+     * logs a warning at startup. Only {@code http} and {@code https} are accepted either way.
+     */
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
     public String getWebhookUrl() {
         return webhookUrl;
     }
@@ -474,14 +483,14 @@ public class IncidentNotifierPlugin extends AbstractProcessEnginePlugin implemen
         }
         HttpJsonPoster poster = new HttpJsonPoster(Duration.ofMillis(webhookTimeoutMillis));
         if (!isBlank(webhookUrl)) {
-            result.add(
-                    WebhookChannel.generic(requireHttpUrl("webhookUrl", webhookUrl), webhookHeaders, poster, renderer));
+            result.add(WebhookChannel.generic(
+                    requireWebhookUrl("webhookUrl", webhookUrl), webhookHeaders, poster, renderer));
         }
         if (!isBlank(slackWebhookUrl)) {
-            result.add(WebhookChannel.slack(requireHttpUrl("slackWebhookUrl", slackWebhookUrl), poster, renderer));
+            result.add(WebhookChannel.slack(requireWebhookUrl("slackWebhookUrl", slackWebhookUrl), poster, renderer));
         }
         if (!isBlank(teamsWebhookUrl)) {
-            result.add(WebhookChannel.teams(requireHttpUrl("teamsWebhookUrl", teamsWebhookUrl), poster, renderer));
+            result.add(WebhookChannel.teams(requireWebhookUrl("teamsWebhookUrl", teamsWebhookUrl), poster, renderer));
         }
         result.addAll(additionalChannels);
         return List.copyOf(result);
@@ -523,6 +532,41 @@ public class IncidentNotifierPlugin extends AbstractProcessEnginePlugin implemen
         } catch (IllegalArgumentException e) {
             throw invalid(property + " is not a valid URL", e);
         }
+    }
+
+    private URI requireWebhookUrl(String property, String value) {
+        URI uri = requireHttpUrl(property, value);
+        checkTransport(property, uri);
+        return uri;
+    }
+
+    /** Only http and https; plain http only to a loopback host unless {@code allowInsecureHttp} is set (a warning). */
+    private void checkTransport(String property, URI uri) {
+        String scheme = uri.getScheme();
+        if (scheme.equals("https") || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!allowInsecureHttp) {
+            throw invalid(property
+                    + " uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (the incident details and webhook secrets would travel in clear text)");
+        }
+        LOG.warn(
+                "incident-notifier: {} uses plain http to a non-loopback host ({}): allow-insecure-http is set, so incident details and webhook secrets travel in"
+                        + " clear text",
+                property,
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        if (host == null) {
+            return false;
+        }
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
     }
 
     private static boolean isBlank(String value) {

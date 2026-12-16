@@ -32,6 +32,7 @@ public class HistoryOpenSearchAutoConfiguration {
     public HistoryOpenSearchPlugin historyOpenSearchPlugin(HistoryOpenSearchProperties properties) {
         HistoryOpenSearchPlugin plugin = new HistoryOpenSearchPlugin();
         plugin.setUris(properties.getUris());
+        plugin.setAllowInsecureHttp(properties.isAllowInsecureHttp());
         plugin.setUsername(properties.getUsername());
         plugin.setPassword(properties.getPassword());
         plugin.setApiKey(properties.getApiKey());

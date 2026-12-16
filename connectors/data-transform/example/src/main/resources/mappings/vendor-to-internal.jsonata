@@ -1,0 +1,17 @@
+/* Maps the order of a webshop vendor to the internal order schema. */
+(
+  $lines := lines.{
+    "sku": sku,
+    "quantity": qty,
+    "unitPrice": price,
+    "amount": qty * price
+  };
+  {
+    "orderId": orderId,
+    "buyer": customer.name,
+    "country": customer.country,
+    "currency": currency,
+    "lines": [$lines],
+    "total": $sum($lines.amount)
+  }
+)
