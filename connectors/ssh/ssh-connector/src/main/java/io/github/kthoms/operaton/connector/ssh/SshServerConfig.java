@@ -50,6 +50,8 @@ public class SshServerConfig {
     private Duration connectTimeout = Duration.ofSeconds(10);
     private Duration authTimeout = Duration.ofSeconds(15);
     private Duration commandTimeout = Duration.ofMinutes(5);
+    private Duration heartbeatInterval = Duration.ofSeconds(15);
+    private int heartbeatMaxMissed = 3;
     private Integer maxOutputBytes;
 
     /** Host name or address of the server. */
@@ -164,6 +166,31 @@ public class SshServerConfig {
     }
 
     /**
+     * How often an SSH keepalive request ({@code keepalive@openssh.com}) is sent on a connection while a
+     * command runs; {@code PT15S} by default, {@code PT0S} switches the heartbeat off. It is how a silent network
+     * partition (the connection never closes, nothing arrives) is found before the command timeout.
+     */
+    public Duration getHeartbeatInterval() {
+        return heartbeatInterval;
+    }
+
+    public void setHeartbeatInterval(Duration heartbeatInterval) {
+        this.heartbeatInterval = heartbeatInterval;
+    }
+
+    /**
+     * How many keepalive requests may stay unanswered before the connection is closed and the command fails;
+     * 3 by default. The partition is found after about {@code heartbeat-interval * (heartbeat-max-missed + 1)}.
+     */
+    public int getHeartbeatMaxMissed() {
+        return heartbeatMaxMissed;
+    }
+
+    public void setHeartbeatMaxMissed(int heartbeatMaxMissed) {
+        this.heartbeatMaxMissed = heartbeatMaxMissed;
+    }
+
+    /**
      * Largest stdout, and largest stderr, a command may write, in bytes; more fails the call. {@code
      * null} (the default) means the {@code string-variable-limit} of the plugin, which is also the
      * largest allowed value. A call's {@code maxOutputBytes} can only lower it.
@@ -223,6 +250,17 @@ public class SshServerConfig {
         checkPositive(where, "connect-timeout", getConnectTimeout());
         checkPositive(where, "auth-timeout", getAuthTimeout());
         checkPositive(where, "command-timeout", getCommandTimeout());
+        Duration heartbeat = getHeartbeatInterval();
+        if (heartbeat == null
+                || heartbeat.isNegative()
+                || (!heartbeat.isZero() && heartbeat.compareTo(Duration.ofMillis(1)) < 0)) {
+            throw new SshConnectorException(
+                    where + "heartbeat-interval must be zero (heartbeat off) or at least 1 ms, was " + heartbeat);
+        }
+        if (!heartbeat.isZero() && getHeartbeatMaxMissed() < 1) {
+            throw new SshConnectorException(
+                    where + "heartbeat-max-missed must be at least 1, was " + getHeartbeatMaxMissed());
+        }
     }
 
     /** A copy with the same values, so the caller's object can change without affecting a server. */
@@ -240,6 +278,8 @@ public class SshServerConfig {
         copy.setConnectTimeout(getConnectTimeout());
         copy.setAuthTimeout(getAuthTimeout());
         copy.setCommandTimeout(getCommandTimeout());
+        copy.setHeartbeatInterval(getHeartbeatInterval());
+        copy.setHeartbeatMaxMissed(getHeartbeatMaxMissed());
         copy.setMaxOutputBytes(getMaxOutputBytes());
         return copy;
     }

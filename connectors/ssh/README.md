@@ -18,7 +18,7 @@ Plain engine or any application that registers engine plugins:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ssh</groupId>
   <artifactId>ssh-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -41,7 +41,7 @@ Spring Boot (auto-configuration and the delegate bean `sshExecDelegate`). The co
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ssh</groupId>
   <artifactId>ssh-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -86,7 +86,7 @@ Shared engine / distribution: put `ssh-connector` with its dependencies (`sshd-c
 | `durationMillis` | Long | From opening the channel until the server closed it |
 | `server` | String | The server the command ran on |
 
-Connection settings and secrets (`host`, `port`, `username`, `password`, `privateKey`, `privateKeyPassphrase`, `knownHosts`, `hostKeyFingerprint`, `strictHostKeyChecking`) are refused on a call, and so is every parameter the connector does not know (a misspelt `onExitFailure` fails instead of being ignored).
+Connection settings and secrets (`host`, `port`, `username`, `password`, `privateKey`, `privateKeyPassphrase`, `knownHosts`, `hostKeyFingerprint`, `strictHostKeyChecking`, plus `token`, `secret` and `url`, in any case) are refused on a call, and so is every parameter the connector does not know (a misspelt `onExitFailure` fails instead of being ignored).
 
 ```xml
 <bpmn:serviceTask id="flushCache" name="Flush cache">
@@ -116,6 +116,7 @@ Connection settings and secrets (`host`, `port`, `username`, `password`, `privat
 - **Exit code outside `successExitCodes`**: `fail` throws `SshCommandFailedException` (message: exit code and the last 1000 characters of stderr); `bpmn-error` throws a `BpmnError` with that message, available through `operaton:errorMessageVariable`; `return` hands the decision to the model (`${success}`, `${exitCode}`).
 - **No exit code** (the command was killed by a signal): always `SshCommandFailedException`, whatever `onExitFailure` says.
 - **Timeout**: a command that has not finished within its timeout fails the call with `SshCommandTimeoutException`; the channel and the connection are closed. The remote process gets end-of-file and a hang-up and may keep running if it ignores both: wrap such commands in `timeout` on the remote side.
+- **Network partition**: a silent partition, where the connection never closes and nothing arrives, would otherwise end only at the command timeout. The connector sends a keepalive request every `heartbeat-interval` (default 15 s) that asks for a reply; after `heartbeat-max-missed` (default 3) unanswered ones it closes the connection and the call fails with `SshCommandFailedException` (no exit code, message "the connection ... was lost before the command ended"), after about 60 s with the defaults. The job retries as for any other failure, so the command may run again: the remote process of a lost connection may still be running (it gets a hang-up only when the server notices the broken connection), make commands idempotent or guard them on the remote side. A closed connection (reset, server restart) fails at once without waiting for the heartbeat. A server that never answers keepalive requests (OpenSSH always does, with a failure reply, which counts) is cut after the same time: set `PT0S` for it. `PT0S` switches the heartbeat off, then only the command timeout ends a partition.
 - **Output cap**: when stdout or stderr exceeds the cap, the channel is closed at once and the call fails with `SshOutputTooLargeException`. Nothing is truncated. stdout and stderr become string variables, and Operaton stores a string variable in at most 2000 characters on Oracle (`NVARCHAR2(2000)`) and 4000 on the other databases (`varchar(4000)`); a longer value would only fail later, when the engine writes the variable after the command ran, and a job retry would run the command again. So the cap is bounded by `string-variable-limit` (default 2000; raise it to at most 4000 when the engine does not run on Oracle), `max-output-bytes` defaults to that limit, and a larger `max-output-bytes` or `maxOutputBytes` is refused. For more output, write it to a file on the host and fetch it with the [SFTP connector](../sftp/README.md).
 - **Retries**: the connection is retried up to three times on a transport failure; a rejected host key or credential is not retried, and the command itself is never retried by the connector. A failed job retries the whole task, so a command that is not idempotent should be guarded on the remote side.
 - **Security**: values from process variables belong in `arguments`, never spliced into `command` with an expression, or a variable such as `1.0; rm -rf ~` is run as shell code. Quoting makes an argument one word, but a word that starts with `-` is still an option to the command: end the options with `--` in `command` before variable arguments of a command that parses options (`rm --`, `grep -e PATTERN --`). Neither the command line nor stdin is logged.
@@ -136,6 +137,8 @@ Connection settings and secrets (`host`, `port`, `username`, `password`, `privat
 | `connect-timeout` | `PT10S` | TCP and SSH transport |
 | `auth-timeout` | `PT15S` | Authentication |
 | `command-timeout` | `PT5M` | Longest run time of a command; a call's `timeout` can only shorten it |
+| `heartbeat-interval` | `PT15S` | Interval of SSH keepalive requests (`keepalive@openssh.com`, with a reply requested) while a command runs; `PT0S` switches the heartbeat off. See "Network partition" under [Exit codes, timeouts and output](#exit-codes-timeouts-and-output) |
+| `heartbeat-max-missed` | `3` | Unanswered keepalive requests after which the connection is closed and the call fails; the partition is found after about `heartbeat-interval * (heartbeat-max-missed + 1)` (60 s by default). At least 1 |
 | `max-output-bytes` | `string-variable-limit` | Cap of stdout and of stderr, each, between 1 and `string-variable-limit`; a call's `maxOutputBytes` can only lower it |
 
 Connector-wide: `string-variable-limit` (plugin `stringVariableLimit`, an `int`, so `bpm-platform.xml` can set it), default `2000`, between 1 and 4000: the longest string variable of the engine's database, 2000 characters on Oracle and 4000 on the other databases; non-Oracle engines may raise it to 4000. Spring only: `default-server`, `enabled` (default `true`). Plugin: `defaultServer`. Every server needs `known-hosts` or `host-key-fingerprint`: there is no setting that accepts any host key. All settings are validated at startup and the engine or application refuses to start on invalid values. The host key is verified before any credential is sent. Nothing of the engine's OS user is used: not `~/.ssh/config` (its `HostName`, `Port`, `User`, `IdentityFile` or `ProxyJump` do not apply), not the default keys `~/.ssh/id_*` and not an SSH agent (`SSH_AUTH_SOCK`). The client offers no CBC ciphers and no SHA-1 signatures (`ssh-rsa`, `ssh-dss`): RSA keys sign with `rsa-sha2-256` or `rsa-sha2-512`, so a server that supports only the legacy algorithms is refused. Secrets are never logged and never in exception messages or `toString()`; every setting of a server, the secrets included, is read once through the getters of `SshServerConfig` when the server is created (a subclass that overrides a getter, for example to read the password from a vault, is honoured; later changes have no effect), and `SshServer.settings()` shows them without the secrets.
@@ -152,13 +155,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): a release deployment with approval. The process checks the free disk space on the target host over SSH, asks the operations group to approve, runs the deployment script with the release as a quoted argument, and routes a refused release to an investigation task with the script's exit code and stderr. `docker compose up -d --wait`, `../../../mvnw spring-boot:run`, `../../../mvnw verify` (Docker needed).
+[`example/`](example/): a release deployment with approval. The process checks the free disk space on the target host over SSH, asks the operations group to approve, runs the deployment script with the release as a quoted argument, and routes a refused release to an investigation task with the script's exit code and stderr. From `connectors/ssh`: `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify` (Docker needed).
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/ssh -amd verify
-./mvnw -B -pl connectors/ssh/ssh-connector -am verify -Doperaton.version=<x.y.z>   # one Operaton version
+cd connectors/ssh   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl ssh-connector -am verify -Doperaton.version=<x.y.z>   # one Operaton version
 ```
 
 Docker is required for the tests: a real OpenSSH server (`lscr.io/linuxserver/openssh-server`, with a login shell) via Testcontainers on a random port, no mocks. On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The tests give the server one generated ECDSA host key (cross-checked against the server's `ssh-keygen -lf`), create client keys with the server's own `ssh-keygen` (ed25519 plain and passphrase-protected, RSA and ECDSA in the OpenSSH format, RSA and ECDSA in PKCS#8) and a hashed known_hosts entry with `ssh-keygen -H`. The connection retries are counted against a local socket, the isolation from `~/.ssh` is tested in a separate JVM with a prepared `user.home`, and the refused legacy algorithms against an in-process MINA server.
@@ -170,6 +174,6 @@ Design decisions and guesses (fresh implementation, no ported code):
 - **Host key verification is mandatory**: unlike the SFTP connector there is no `strict-host-key-checking=false`. A server without `known-hosts` or `host-key-fingerprint` stops the engine at startup; an unknown host in `known-hosts` is refused, never added.
 - **Exit codes**: `fail` is the default so that a broken command is never silent; `bpmn-error` and `return` are opt-in per call. `successExitCodes` covers commands such as `grep` whose 1 is not an error. A command killed by a signal is always a failure.
 - **Arguments are quoted, the command is not**: `command` is the modeller's shell code; `arguments` carries data from variables safely. Quoting assumes a POSIX shell on the remote side.
-- **Timeouts and output are bounded**: `command-timeout` (default 5 minutes) and `max-output-bytes` (default and maximum `string-variable-limit`, 2000 bytes per stream unless raised to at most 4000 on a database other than Oracle, whose string variables hold 2000 characters) are server limits a call can only lower; exceeding either fails the call instead of hanging or truncating. The SSH transport's idle and read timeouts are set to the command timeout plus one minute so a silent command is ended by the command timeout, not by the transport.
+- **Timeouts and output are bounded**: `command-timeout` (default 5 minutes) and `max-output-bytes` (default and maximum `string-variable-limit`, 2000 bytes per stream unless raised to at most 4000 on a database other than Oracle, whose string variables hold 2000 characters) are server limits a call can only lower; exceeding either fails the call instead of hanging or truncating. The SSH transport's idle and read timeouts are set to the command timeout plus one minute so a silent command is ended by the command timeout, not by the transport; the heartbeat (`heartbeat-interval`) ends a silent network partition earlier.
 - **No PTY, no environment variables, no agent forwarding**: OpenSSH refuses most environment variables by default (`AcceptEnv`), and a PTY merges stderr into stdout.
 - Limits: the remote process may outlive a timeout if it ignores hang-up; output is held in memory up to the cap; the compose example commits a throwaway host key (`example/ssh/`), never use it elsewhere.
