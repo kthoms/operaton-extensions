@@ -18,7 +18,7 @@ The connector is registered through the Operaton Connect SPI (`META-INF/services
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.aws-lambda</groupId>
   <artifactId>aws-lambda-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -34,7 +34,7 @@ Configure at least one connection (see Configuration); the application refuses t
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.aws-lambda</groupId>
   <artifactId>aws-lambda-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -48,7 +48,7 @@ configuration.getProcessEnginePlugins().add(plugin);
 // after the engine is closed: plugin.close();
 ```
 
-**Shared engine / distribution**: put `aws-lambda-connector-0.1.0.jar` and the AWS SDK jars it depends on into the engine's `lib/` and add `io.github.kthoms.operaton.connector.awslambda.AwsLambdaConnectorPlugin` with its `connections` to the process engine plugins in `bpm-platform.xml`.
+**Shared engine / distribution**: put `aws-lambda-connector-0.2.0.jar` and the AWS SDK jars it depends on into the engine's `lib/` and add `io.github.kthoms.operaton.connector.awslambda.AwsLambdaConnectorPlugin` with its `connections` to the process engine plugins in `bpm-platform.xml`.
 
 **IAM and scoping.** The IAM identity needs `lambda:InvokeFunction` on the functions it calls. Scope the permission to the specific function ARNs (and qualifiers) the processes use, never `*`: `functionName` is a process parameter, so whoever can influence the variable behind it can run any function the identity may invoke, with that function's role, and a full ARN may even name another account's function. Never take `functionName` from user input. As a second guard the connection can list the functions it may call: `allowed-functions` (see Configuration) refuses every other function before the call.
 
@@ -163,6 +163,7 @@ Spring Boot prefix `operaton.extensions.connector.aws-lambda.`; on a plain engin
 | `default-connection` | | Connection used when a call names none; optional when exactly one is configured. |
 | `string-variable-limit` | `2000` | Length that `payload`, `logTail`, `errorType`, `errorMessage` and BPMN error messages are cut to, 1 to 4000. 2000 is the text column on Oracle; on other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup. |
 | `connections.<name>.endpoint` | | Endpoint override for LocalStack and other emulators; unset for AWS. |
+| `connections.<name>.allow-insecure-http` | `false` | Allows an `http://` endpoint for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only (LocalStack on the same machine), so credentials and signed requests do not travel in clear text. Only `http` and `https` endpoints are accepted either way Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `connections.<name>.region` | AWS chain; `us-east-1` with an endpoint | AWS region. |
 | `connections.<name>.access-key`, `secret-key`, `session-token` | | Static credentials; `access-key` and `secret-key` go together, `session-token` needs them. |
 | `connections.<name>.profile` | | Profile of the shared AWS config files; excludes `access-key`. Without either, the AWS default credential chain is used. |
@@ -192,8 +193,9 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/aws-lambda -amd verify                                              # whole extension incl. the example (Docker needed)
-./mvnw -B -pl connectors/aws-lambda/aws-lambda-connector -am verify -Doperaton.version=2.1.6 # another Operaton version
+cd connectors/aws-lambda   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                              # whole extension incl. the example (Docker needed)
+./mvnw -B -pl aws-lambda-connector -am verify -Doperaton.version=2.1.6 # another Operaton version
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests: unit tests (configuration table, payload limits at the exact boundary against an unreachable endpoint, payload conversion), protocol tests against a local server that speaks the Lambda Invoke wire format (throttling and retries, `Handled` errors, timeouts, multibyte text, credentials absent from logs and exceptions, with the connector's loggers captured at TRACE; payload writer limits: reference cycles, exponential repetition of shared objects, value and size caps; the SDK client's `apiCallTimeout` equal to the worst case), a credential chain test against a local STS stub, engine tests with `ProcessEngineExtension` (H2) from BPMN against a real Lambda implementation (LocalStack 3.8 via Testcontainers, Python 3.12 functions, including one that raises and one that returns an error document, both answered as `Unhandled`; LocalStack starts the function runtimes as containers through the Docker socket).

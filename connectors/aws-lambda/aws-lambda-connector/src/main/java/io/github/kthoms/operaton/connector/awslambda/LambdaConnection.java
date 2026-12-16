@@ -109,9 +109,12 @@ public final class LambdaConnection implements AutoCloseable {
         return name;
     }
 
-    /** The connection's configuration (read only by convention; never modify it). */
+    /**
+     * A copy of the validated configuration: changing it does not change this connection, so a caller can never
+     * bypass validation through it.
+     */
     public LambdaConfig config() {
-        return config;
+        return config.copy();
     }
 
     /** The limit on the request payload of the given invocation type, in bytes. */

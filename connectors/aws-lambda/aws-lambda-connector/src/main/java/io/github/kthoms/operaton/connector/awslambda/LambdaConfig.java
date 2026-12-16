@@ -8,6 +8,9 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Configuration of one named connection to the Lambda service (one account and region, or an
@@ -35,6 +38,8 @@ public class LambdaConfig {
      */
     public static final Duration DEFAULT_SOCKET_TIMEOUT = Duration.ofMinutes(4);
 
+    private static final Logger LOG = LoggerFactory.getLogger(LambdaConfig.class);
+
     private String endpoint;
     private String region;
     private String accessKey;
@@ -47,6 +52,7 @@ public class LambdaConfig {
     private Duration socketTimeout = DEFAULT_SOCKET_TIMEOUT;
     private int maxAttempts = 1;
     private List<String> allowedFunctions = new ArrayList<>();
+    private boolean allowInsecureHttp;
 
     /** Endpoint override (LocalStack and other emulators); unset for AWS. */
     public String getEndpoint() {
@@ -174,6 +180,19 @@ public class LambdaConfig {
         return connectTimeout.plus(socketTimeout).multipliedBy(maxAttempts);
     }
 
+    /**
+     * Allows {@code http://} endpoints that are not loopback addresses (SEC-3). Off by default: with it off, the
+     * credentials and signed requests never travel in clear text to another host, and only {@code http} and
+     * {@code https} endpoints are accepted. Setting it logs a warning at startup.
+     */
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
     /** Checks the configuration; throws {@link LambdaConnectorException} naming the connection and the problem. */
     void validate(String name) {
         String where = "Lambda connection '" + name + "': ";
@@ -186,6 +205,7 @@ public class LambdaConfig {
             } catch (IllegalArgumentException e) {
                 throw new LambdaConnectorException(where + "endpoint is not a valid URL: " + endpoint, e);
             }
+            checkTransport(where, "endpoint", endpoint);
         }
         if ((accessKey == null) != (secretKey == null)) {
             throw new LambdaConnectorException(where + "access-key and secret-key must be set together");
@@ -231,5 +251,65 @@ public class LambdaConfig {
     public String toString() {
         return "LambdaConfig[endpoint=" + endpoint + ", region=" + region + ", profile=" + profile + ", credentials="
                 + (accessKey != null ? "static" : "provider-chain") + ", allowedFunctions=" + allowedFunctions + "]";
+    }
+
+    /**
+     * Only {@code http} and {@code https}; plain {@code http} only to a loopback host unless
+     * {@code allow-insecure-http} is set, which logs a warning.
+     */
+    private void checkTransport(String where, String property, String value) {
+        URI uri = URI.create(value);
+        String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
+        if (!scheme.equals("http") && !scheme.equals("https")) {
+            throw new LambdaConnectorException(
+                    where + property + " must use http or https, was scheme '" + uri.getScheme() + "'");
+        }
+        if (scheme.equals("https") || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!allowInsecureHttp) {
+            throw new LambdaConnectorException(where + property + " (host " + uri.getHost() + ")"
+                    + " uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (credentials and signed requests would travel in clear text)");
+        }
+        LOG.warn(
+                "{}{} uses plain http to a non-loopback host ({}): allow-insecure-http is set, so"
+                        + " credentials and signed requests travel in clear text",
+                where,
+                property,
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        if (host == null) {
+            return false;
+        }
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
+    }
+
+    /**
+     * A copy of every setting. The registry validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    LambdaConfig copy() {
+        LambdaConfig copy = new LambdaConfig();
+        copy.endpoint = endpoint;
+        copy.region = region;
+        copy.accessKey = accessKey;
+        copy.secretKey = secretKey;
+        copy.sessionToken = sessionToken;
+        copy.profile = profile;
+        copy.maxSyncPayloadBytes = maxSyncPayloadBytes;
+        copy.maxAsyncPayloadBytes = maxAsyncPayloadBytes;
+        copy.connectTimeout = connectTimeout;
+        copy.socketTimeout = socketTimeout;
+        copy.maxAttempts = maxAttempts;
+        copy.allowedFunctions = new ArrayList<>(allowedFunctions);
+        copy.allowInsecureHttp = allowInsecureHttp;
+        return copy;
     }
 }

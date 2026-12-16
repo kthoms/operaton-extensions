@@ -23,9 +23,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x mvnw
-docker compose up -d --wait   # PostgreSQL on 5432, LocalStack Lambda on 127.0.0.1:4566 (loopback only, credentials test/test), both functions deployed
-../../../mvnw spring-boot:run
+cd connectors/aws-lambda                              # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, LocalStack Lambda on 127.0.0.1:4566 (loopback only, credentials test/test), both functions deployed
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit: http://localhost:8080 (demo / demo)
 ```
 
@@ -35,7 +36,7 @@ LocalStack starts the function runtimes as containers, so `compose.yaml` mounts 
 
 Start an order from code, for example a REST controller or a test, with `OrderService.submit("order-1001", "ACME", 250)`.
 
-1. Happy path: `credit-check` approves (`creditDecision` holds `{"approved": true, "orderId": "order-1001", "remainingCredit": 750}`), "Notify warehouse" completes at once with `warehouseRequestId`, and the instance ends in "Order accepted". The warehouse function logs `PICK order=order-1001 customer=ACME` a moment later: `docker compose exec lambda awslocal logs filter-log-events --log-group-name /aws/lambda/notify-warehouse`.
+1. Happy path: `credit-check` approves (`creditDecision` holds `{"approved": true, "orderId": "order-1001", "remainingCredit": 750}`), "Notify warehouse" completes at once with `warehouseRequestId`, and the instance ends in "Order accepted". The warehouse function logs `PICK order=order-1001 customer=ACME` a moment later: `docker compose -f example/compose.yaml exec lambda awslocal logs filter-log-events --log-group-name /aws/lambda/notify-warehouse`.
 2. Rejection: `OrderService.submit("order-1002", "ACME", 5000)` exceeds the limit of 1000; the function raises `CreditRejected`, the boundary event catches it, `rejectionReason` holds the function's message and the instance ends in "Order rejected".
 3. Bug in the function: `OrderService.submit("order-1003", "UNKNOWN", 100)`; the function has no credit limit for an unknown customer and fails with a `KeyError`. That is not a rejection: the catch-all boundary event routes it, `failureCode` is `KeyError`, `failureReason` names the customer and the instance ends in "Credit check failed". Remove the catch-all boundary event and set `onFunctionError` back to its default to see the other option: the job fails, retries and ends in an incident that Cockpit shows.
 
@@ -49,5 +50,5 @@ Start an order from code, for example a REST controller or a test, with `OrderSe
 ## Run the tests
 
 ```bash
-../../../mvnw verify   # OrderCreditCheckIT: PostgreSQL and LocalStack via Testcontainers, Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; OrderCreditCheckIT: PostgreSQL and LocalStack via Testcontainers, Docker required
 ```
