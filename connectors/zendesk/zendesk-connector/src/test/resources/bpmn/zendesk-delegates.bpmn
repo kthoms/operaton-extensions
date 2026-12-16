@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_zendesk-delegates" targetNamespace="http://operaton.org/extensions/zendesk/test">
+  <bpmn:process id="zendesk-delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="create" name="create-ticket" operaton:class="io.github.kthoms.operaton.connector.zendesk.delegate.CreateTicketDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="subject">${subject}</operaton:inputParameter>
+            <operaton:inputParameter name="comment">${description}</operaton:inputParameter>
+            <operaton:inputParameter name="requesterEmail">${requester}</operaton:inputParameter>
+            <operaton:inputParameter name="priority">high</operaton:inputParameter>
+            <operaton:inputParameter name="tags">${tags}</operaton:inputParameter>
+            <operaton:inputParameter name="customFields">${customFields}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="get" name="get-ticket" operaton:class="io.github.kthoms.operaton.connector.zendesk.delegate.GetTicketDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="ticketId">${zendeskTicketId}</operaton:inputParameter>
+            <operaton:inputParameter name="resultPrefix">got</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="comment" name="add-comment" operaton:class="io.github.kthoms.operaton.connector.zendesk.delegate.AddCommentDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="ticketId">${zendeskTicketId}</operaton:inputParameter>
+            <operaton:inputParameter name="comment">Looked at ticket ${zendeskTicketId}</operaton:inputParameter>
+            <operaton:inputParameter name="public">false</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="update" name="update-ticket" operaton:class="io.github.kthoms.operaton.connector.zendesk.delegate.UpdateTicketDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="ticketId">${zendeskTicketId}</operaton:inputParameter>
+            <operaton:inputParameter name="status">solved</operaton:inputParameter>
+            <operaton:inputParameter name="assigneeId">${assigneeId}</operaton:inputParameter>
+            <operaton:inputParameter name="addTags">solved-by-process</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="search" name="search-tickets" operaton:class="io.github.kthoms.operaton.connector.zendesk.delegate.SearchTicketsDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="query">status:solved tags:${tag}</operaton:inputParameter>
+            <operaton:inputParameter name="maxResults">10</operaton:inputParameter>
+            <operaton:inputParameter name="sortBy">updated_at</operaton:inputParameter>
+            <operaton:inputParameter name="sortOrder">desc</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="create"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="create" targetRef="get"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="get" targetRef="comment"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="comment" targetRef="update"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="update" targetRef="search"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="search" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

@@ -1,0 +1,23 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      zendesk:
+        default-instance: support
+        instances:
+          support:
+            # WireMock from compose.yaml plays Zendesk. In a real setup remove base-url, set the subdomain of your
+            # account and use the email of an agent and an API token (Admin Center, Apps and integrations, APIs).
+            base-url: ${ZENDESK_BASE_URL:http://localhost:8089}
+            email: ${ZENDESK_EMAIL:bot@example.test}
+            api-token: ${ZENDESK_API_TOKEN:demo-api-token}
