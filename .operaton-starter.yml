@@ -57,6 +57,7 @@ extensions:
   - include: connectors/salesforce/extension.yml
   - include: connectors/servicenow/extension.yml
   - include: connectors/sftp/extension.yml
+  - include: connectors/smb/extension.yml
   - include: connectors/sms/extension.yml
   - include: connectors/spreadsheet/extension.yml
   - include: connectors/ssh/extension.yml
