@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import ch.qos.logback.classic.Level;
 import io.github.kthoms.operaton.connector.cloudevents.LogCapture;
 import io.github.kthoms.operaton.connector.cloudevents.inbound.idempotency.InMemoryIdempotencyStore;
+import io.github.kthoms.operaton.connector.cloudevents.internal.LongText;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -18,6 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.test.Deployment;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
 
@@ -41,6 +43,8 @@ class HandlerHardeningTest {
         return CloudEventsHandler.builder(runtime, engine.getProcessEngine().getRepositoryService())
                 .route(route)
                 .idempotencyStore(new InMemoryIdempotencyStore())
+                .engineConfiguration((ProcessEngineConfigurationImpl)
+                        engine.getProcessEngine().getProcessEngineConfiguration())
                 .verifier(TokenVerifier.builder().token(Events.TOKEN).build())
                 .allowedOrigins(List.of("trusted.example.com"));
     }
@@ -101,7 +105,7 @@ class HandlerHardeningTest {
         // the premise of the 4000 maximum: the engine's text column (H2 here; PostgreSQL, MySQL, MariaDB, SQL Server
         // and DB2 alike, Oracle 2000) holds 4000 characters and not one more. Pinned on every Operaton minor of the
         // matrix, so a minor that changes the column is noticed.
-        String atLimit = "x".repeat(CloudEventsHandler.MAX_VARIABLE_LENGTH_LIMIT);
+        String atLimit = "x".repeat(LongText.MAX_STRING_VARIABLE_LIMIT);
         assertThat(runtime.startProcessInstanceByKey("starter", java.util.Map.of("text", atLimit))
                         .getId())
                 .isNotNull();
@@ -117,12 +121,13 @@ class HandlerHardeningTest {
                 .build();
     }
 
-    @ParameterizedTest(name = "maxVariableLength {0}: data of {1} characters answers {2}")
+    @ParameterizedTest(name = "string-variable-limit {0}: data of {1} characters answers {2}")
     @CsvSource({"default, 2000, 202", "default, 2001, 422", "4000, 4000, 202", "4000, 4001, 422"})
-    void dataUpToTheLimitIsStoredAsIsAndLongerDataIsRefusedUpFront(String limit, int length, int status) {
+    void dataUpToTheLimitIsStoredAsIsAndLongerDataNeedsAJsonSerializerThisEngineLacks(
+            String limit, int length, int status) {
         CloudEventsHandler.Builder builder = builder(placed().build());
         if (!"default".equals(limit)) {
-            builder.maxVariableLength(Integer.parseInt(limit));
+            builder.stringVariableLimit(Integer.parseInt(limit));
         }
         int expectedLimit = "default".equals(limit) ? 2000 : Integer.parseInt(limit);
 
@@ -133,10 +138,12 @@ class HandlerHardeningTest {
             assertThat((String) runtime.getVariable(r.processInstanceId(), "cloudEventData"))
                     .hasSize(length);
         } else {
-            // refused with a 422 that names the variable and the lengths, never the value
+            // the engine has no JSON serializer: refused with a 422 that names the variable and the lengths, never the
+            // value
             assertThat(r.code()).isEqualTo("unmappable_event");
             assertThat(r.message())
                     .contains("'cloudEventData'")
+                    .contains("cannot be stored")
                     .contains(String.valueOf(length))
                     .contains(String.valueOf(expectedLimit))
                     .doesNotContain("xxxxx");
@@ -147,10 +154,10 @@ class HandlerHardeningTest {
     @ParameterizedTest
     @ValueSource(ints = {0, -1, 4001})
     void aLimitOutsideOneTo4000IsRefused(int limit) {
-        assertThatThrownBy(
-                        () -> builder(placed().build()).maxVariableLength(limit).build())
+        assertThatThrownBy(() ->
+                        builder(placed().build()).stringVariableLimit(limit).build())
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("maxVariableLength must be between 1 and 4000, was " + limit)
+                .hasMessageContaining("string-variable-limit must be between 1 and 4000, was " + limit)
                 .hasMessageContaining("2000 characters on Oracle");
     }
 

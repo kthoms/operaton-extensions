@@ -14,6 +14,7 @@ import io.github.kthoms.operaton.connector.cloudevents.inbound.idempotency.Idemp
 import io.github.kthoms.operaton.connector.cloudevents.inbound.idempotency.InMemoryIdempotencyStore;
 import io.github.kthoms.operaton.connector.cloudevents.inbound.server.CloudEventsHttpServer;
 import io.github.kthoms.operaton.connector.cloudevents.internal.ConnectorWiring;
+import io.github.kthoms.operaton.connector.cloudevents.internal.LongText;
 import io.github.kthoms.operaton.connector.cloudevents.outbound.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.cloudevents.outbound.CloudEventTarget;
 import io.github.kthoms.operaton.connector.cloudevents.outbound.CloudEventTargets;
@@ -87,7 +88,7 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
     private Duration processingTimeout = CloudEventsHandler.DEFAULT_PROCESSING_TIMEOUT;
     private DuplicateResponse onDuplicate = DuplicateResponse.OK;
     private long maxBodySize = CloudEventsHandler.DEFAULT_MAX_BODY_SIZE;
-    private int maxVariableLength = CloudEventsHandler.DEFAULT_MAX_VARIABLE_LENGTH;
+    private int stringVariableLimit = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
     private List<String> allowedOrigins = List.of();
     private boolean serverEnabled;
     private String serverHost = "127.0.0.1";
@@ -204,13 +205,18 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
     }
 
     /**
-     * The longest string a mapped process variable may have, 1 to 4000; default 2000, the width of the engine's text
-     * column ACT_RU_VARIABLE.TEXT_ on Oracle (on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 it holds 4000). A
-     * longer value is refused with 422 because the engine cannot store it; a value outside 1 to 4000 stops the
-     * engine at startup.
+     * The longest text stored as a string variable, 1 to 4000; default 2000, the width of the engine's text column
+     * ACT_RU_VARIABLE.TEXT_ on Oracle (on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 it holds 4000). A longer
+     * text (a mapped inbound value, the id, type or source the delegate writes) is stored as a JSON object value, which
+     * needs Spin JSON; a value outside 1 to 4000 stops the engine at startup.
      */
-    public void setMaxVariableLength(int maxVariableLength) {
-        this.maxVariableLength = maxVariableLength;
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+    }
+
+    /** The {@code string-variable-limit} set on the plugin, default 2000. */
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /** The origins that may pass the webhook validation handshake; without any, every origin may (a WARN says so). */
@@ -273,13 +279,14 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
     /** The delegate for {@code operaton:delegateExpression}; see {@link CloudEventsDelegate}. */
     public synchronized CloudEventsDelegate getDelegate() {
         if (delegate == null) {
-            delegate = new CloudEventsDelegate(getTargets());
+            delegate = new CloudEventsDelegate(getTargets(), LongText.checkLimit(stringVariableLimit));
         }
         return delegate;
     }
 
     @Override
     public void preInit(ProcessEngineConfigurationImpl configuration) {
+        LongText.checkLimit(stringVariableLimit);
         if (targetConfigs.isEmpty() && routes.isEmpty()) {
             throw new IllegalStateException(
                     "the CloudEvents plugin has nothing to do: configure targets (to send) and/or routes (to receive)");
@@ -331,7 +338,11 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
                 .idempotencyStore(store)
                 .allowUnauthenticated(allowUnauthenticated)
                 .maxBodySize(maxBodySize)
-                .maxVariableLength(maxVariableLength)
+                .stringVariableLimit(stringVariableLimit)
+                .engineConfiguration(
+                        processEngine.getProcessEngineConfiguration() instanceof ProcessEngineConfigurationImpl impl
+                                ? impl
+                                : null)
                 .processingTimeout(processingTimeout)
                 .idempotencyTtl(idempotencyTtl)
                 .onDuplicate(onDuplicate)

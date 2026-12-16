@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.cloudevents.connector;
 
+import io.github.kthoms.operaton.connector.cloudevents.internal.LongText;
 import io.github.kthoms.operaton.connector.cloudevents.outbound.CloudEventTargets;
 import io.github.kthoms.operaton.connector.cloudevents.outbound.EmitAction;
 import java.util.HashMap;
@@ -11,6 +12,8 @@ import java.util.Map;
 import java.util.Objects;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * Service task delegate that emits a CloudEvent; the alternative to the {@code cloudevents} connector with the same
@@ -28,15 +31,29 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
  * }</pre>
  *
  * Every output becomes a local variable of the activity named {@code cloudevents} plus the capitalized output name:
- * {@code cloudeventsId}, {@code cloudeventsStatus}, ... See {@link EmitAction} for the parameters. Thread-safe.
+ * {@code cloudeventsId}, {@code cloudeventsStatus}, ... A text longer than the {@code string-variable-limit} is stored
+ * as a JSON object value (see {@link LongText}). See {@link EmitAction} for the parameters. Thread-safe.
  */
 public class CloudEventsDelegate implements JavaDelegate {
 
     private final CloudEventTargets targets;
+    private final int stringVariableLimit;
 
-    /** Creates the delegate. */
+    /** Creates the delegate with the default {@code string-variable-limit} (2000). */
     public CloudEventsDelegate(CloudEventTargets targets) {
+        this(targets, LongText.DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * Creates the delegate.
+     *
+     * @param stringVariableLimit the longest text stored as a string variable, 1 to 4000; a longer one becomes a JSON
+     *     object value (needs Spin JSON)
+     * @throws IllegalArgumentException when the limit is outside 1 to 4000
+     */
+    public CloudEventsDelegate(CloudEventTargets targets, int stringVariableLimit) {
         this.targets = Objects.requireNonNull(targets, "targets");
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
     }
 
     @Override
@@ -47,8 +64,35 @@ public class CloudEventsDelegate implements JavaDelegate {
                 parameters.put(name, execution.getVariableLocal(name));
             }
         }
-        Map<String, Object> outputs = EmitAction.execute(targets, parameters, execution);
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        Map<String, Object> outputs =
+                EmitAction.execute(targets, parameters, execution, known -> refuseUnstorable(known, configuration));
         outputs.forEach((name, value) -> execution.setVariableLocal(
-                "cloudevents" + Character.toUpperCase(name.charAt(0)) + name.substring(1), value));
+                "cloudevents" + Character.toUpperCase(name.charAt(0)) + name.substring(1),
+                LongText.value(value, stringVariableLimit, configuration)));
+    }
+
+    /**
+     * The text outputs are known before the send (the id, type and source of the event, the target name). A send must
+     * not fail while storing its result: with an {@code IMMEDIATE} delivery the job would run again and send the event a
+     * second time. So when one of them is longer than the {@code string-variable-limit} and the engine cannot store a
+     * JSON object value, the send is refused before it; outputs that fit are never refused.
+     */
+    private Map<String, Object> refuseUnstorable(
+            Map<String, Object> known, ProcessEngineConfigurationImpl configuration) {
+        int longest = known.values().stream()
+                .filter(String.class::isInstance)
+                .mapToInt(value -> ((String) value).length())
+                .max()
+                .orElse(0);
+        if (longest > stringVariableLimit) {
+            LongText.requireStorable(
+                    configuration,
+                    "emit",
+                    "an output has " + longest + " characters and the string-variable-limit is only "
+                            + stringVariableLimit,
+                    longest);
+        }
+        return known;
     }
 }

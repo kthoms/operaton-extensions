@@ -206,23 +206,34 @@ class CloudEventsStarterTest {
     }
 
     @Test
-    void maxVariableLengthDefaultsTo2000() {
-        assertThat(new CloudEventsConnectorProperties().getInbound().getMaxVariableLength())
+    void stringVariableLimitDefaultsTo2000AndIsBound() {
+        assertThat(new CloudEventsConnectorProperties().getStringVariableLimit())
                 .isEqualTo(2000);
         inbound()
-                .withPropertyValues(PREFIX + "inbound.max-variable-length=4000")
+                .withPropertyValues(PREFIX + "string-variable-limit=4000")
                 .run(context -> assertThat(context).hasNotFailed());
     }
 
     @ParameterizedTest
     @ValueSource(ints = {0, 4001})
-    void aMaxVariableLengthOutsideOneTo4000PreventsStartup(int limit) {
+    void aStringVariableLimitOutsideOneTo4000PreventsStartup(int limit) {
         inbound()
-                .withPropertyValues(PREFIX + "inbound.max-variable-length=" + limit)
+                .withPropertyValues(PREFIX + "string-variable-limit=" + limit)
                 .run(context -> assertThat(context)
                         .hasFailed()
                         .getFailure()
-                        .hasStackTraceContaining("maxVariableLength must be between 1 and 4000, was " + limit));
+                        .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + limit));
+    }
+
+    @Test
+    void theRetiredInboundMaxVariableLengthIsRefusedNotIgnored() {
+        inbound()
+                .withPropertyValues(PREFIX + "inbound.max-variable-length=4000")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("inbound.max-variable-length was replaced")
+                        .hasStackTraceContaining("string-variable-limit"));
     }
 
     @Test

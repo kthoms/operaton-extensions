@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import javax.sql.DataSource;
 import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -56,6 +57,7 @@ public class CloudEventsConnectorAutoConfiguration {
             properties.getTargets().forEach((name, target) -> targets.add(target.toTarget(name)));
             plugin.setTargets(targets);
             plugin.setDefaultTarget(properties.getDefaultTarget());
+            plugin.setStringVariableLimit(properties.getStringVariableLimit());
             plugin.setDeliveryFailureMode(properties.getDelivery().getFailureMode());
             plugin.setAfterCommitThreads(properties.getDelivery().getThreads());
             plugin.setAfterCommitQueueCapacity(properties.getDelivery().getQueueCapacity());
@@ -135,7 +137,11 @@ public class CloudEventsConnectorAutoConfiguration {
                     .idempotencyStore(store)
                     .allowUnauthenticated(inbound.isAllowUnauthenticated())
                     .maxBodySize(inbound.getMaxBodySize().toBytes())
-                    .maxVariableLength(inbound.getMaxVariableLength())
+                    .stringVariableLimit(properties.getStringVariableLimit())
+                    .engineConfiguration(
+                            processEngine.getProcessEngineConfiguration() instanceof ProcessEngineConfigurationImpl impl
+                                    ? impl
+                                    : null)
                     .processingTimeout(inbound.getIdempotency().getProcessingTimeout())
                     .idempotencyTtl(inbound.getIdempotency().getTtl())
                     .onDuplicate(inbound.getOnDuplicate())

@@ -16,6 +16,7 @@ import io.github.kthoms.operaton.connector.cloudevents.inbound.idempotency.Idemp
 import io.github.kthoms.operaton.connector.cloudevents.inbound.idempotency.IdempotencyStore;
 import io.github.kthoms.operaton.connector.cloudevents.inbound.idempotency.IdempotencyStoreException;
 import io.github.kthoms.operaton.connector.cloudevents.internal.JsonErrors;
+import io.github.kthoms.operaton.connector.cloudevents.internal.LongText;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -27,6 +28,7 @@ import java.sql.SQLTransientException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,6 +43,7 @@ import org.operaton.bpm.engine.RepositoryService;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.exception.NotFoundException;
 import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.repository.ProcessDefinitionQuery;
 import org.operaton.bpm.engine.runtime.ExecutionQuery;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
@@ -59,8 +62,8 @@ import org.slf4j.LoggerFactory;
  * structured JSON events; batches are not supported) and answers the HTTP webhook validation handshake of the
  * CloudEvents specification ({@code OPTIONS} with {@code WebHook-Request-Origin}). For one event the handler, in this
  * order: accepts only {@code POST} (405), enforces the body limit (413), checks the token (401, 403), reads the event
- * (400, 415; only specversion 1.0), finds the first route that matches type and subject (404), maps it (422, also when a mapped string is longer than the
- * engine can store), claims
+ * (400, 415; only specversion 1.0), finds the first route that matches type and subject (404), maps it (422, also when a mapped text is longer than the
+ * string-variable-limit and the engine has no JSON serializer to store it whole), claims
  * the idempotency key {@code source + id} (a duplicate whose first delivery has finished: 200 or 409; one whose first
  * delivery is still in flight: 503 with {@code Retry-After}, so that the sender retries), and starts the process (202) or correlates the
  * message (200). Engine failures are 500, or 503 when a retry may succeed (optimistic locking, a transient database
@@ -83,19 +86,6 @@ public final class CloudEventsHandler {
     /** The default time an event id is remembered after a successful delivery: 24 hours. */
     public static final Duration DEFAULT_IDEMPOTENCY_TTL = Duration.ofHours(24);
 
-    /**
-     * The default longest string variable: 2000 characters, the width of the engine's text column
-     * ACT_RU_VARIABLE.TEXT_ on Oracle (NVARCHAR2(2000)). A longer string is not stored by the engine there, it
-     * fails the command.
-     */
-    public static final int DEFAULT_MAX_VARIABLE_LENGTH = 2000;
-
-    /**
-     * The largest allowed {@code maxVariableLength}: 4000 characters, the width of the text column on PostgreSQL,
-     * MySQL, MariaDB, SQL Server, DB2 and H2. No supported database stores a longer string variable.
-     */
-    public static final int MAX_VARIABLE_LENGTH_LIMIT = 4000;
-
     /** The longest business key: the width of the engine's business key column. */
     static final int MAX_BUSINESS_KEY_LENGTH = 255;
 
@@ -110,7 +100,8 @@ public final class CloudEventsHandler {
     private final IdempotencyStore store;
     private final TokenVerifier verifier;
     private final long maxBodySize;
-    private final int maxVariableLength;
+    private final int stringVariableLimit;
+    private final ProcessEngineConfigurationImpl engineConfiguration;
     private final Duration processingTimeout;
     private final Duration idempotencyTtl;
     private final DuplicateResponse onDuplicate;
@@ -143,13 +134,8 @@ public final class CloudEventsHandler {
             throw new IllegalArgumentException("maxBodySize must be between 1 byte and 256 MiB");
         }
         this.maxBodySize = b.maxBodySize;
-        if (b.maxVariableLength < 1 || b.maxVariableLength > MAX_VARIABLE_LENGTH_LIMIT) {
-            throw new IllegalArgumentException("maxVariableLength must be between 1 and " + MAX_VARIABLE_LENGTH_LIMIT
-                    + ", was " + b.maxVariableLength + ": the engine stores a string variable in "
-                    + "ACT_RU_VARIABLE.TEXT_, 2000 characters on Oracle and 4000 on the other databases; "
-                    + "no supported database stores more");
-        }
-        this.maxVariableLength = b.maxVariableLength;
+        this.stringVariableLimit = LongText.checkLimit(b.stringVariableLimit);
+        this.engineConfiguration = b.engineConfiguration;
         this.processingTimeout = positive(b.processingTimeout, "processingTimeout");
         this.idempotencyTtl = positive(b.idempotencyTtl, "idempotencyTtl");
         this.onDuplicate = Objects.requireNonNull(b.onDuplicate, "onDuplicate");
@@ -249,8 +235,7 @@ public final class CloudEventsHandler {
                                                 ? ""
                                                 : " with subject '" + sanitize(event.getSubject()) + "'")));
         ReceivedEvent received = new ReceivedEvent(event);
-        MappedEvent mapped = route.map(received);
-        enforceStorableLengths(route, mapped);
+        MappedEvent mapped = storable(route, route.map(received));
 
         String key = idempotencyKey(event);
         IdempotencyClaim claim = claim(route, key);
@@ -285,23 +270,28 @@ public final class CloudEventsHandler {
     }
 
     /**
-     * The engine stores a string variable in a column of limited width and a business key in a column of 255
-     * characters; a longer value fails the whole command inside the engine, and the sender would retry it forever.
-     * Refused here with a 422 that names the variable and the lengths (never the value).
+     * The engine stores a business key in a column of 255 characters, and a string variable in a column of limited
+     * width: a longer business key fails the whole command inside the engine, and the sender would retry it forever, so
+     * it is refused here with a 422 that names the lengths (never the value). A mapped text longer than the
+     * {@code string-variable-limit} is turned into a JSON object value (the one chokepoint, {@link LongText}); an engine
+     * that cannot store one makes the event a 422 as well, because a retry cannot help.
      */
-    private void enforceStorableLengths(CloudEventRoute route, MappedEvent mapped) {
+    private MappedEvent storable(CloudEventRoute route, MappedEvent mapped) {
         if (mapped.businessKey() != null && mapped.businessKey().length() > MAX_BUSINESS_KEY_LENGTH) {
             throw RequestRejectedException.unmappable(
                     "the business key is %d characters long, the engine stores at most %d"
                             .formatted(mapped.businessKey().length(), MAX_BUSINESS_KEY_LENGTH));
         }
+        Map<String, Object> variables = new HashMap<>();
         mapped.variables().forEach((name, value) -> {
-            if (value instanceof String text && text.length() > maxVariableLength) {
+            try {
+                variables.put(name, LongText.value(value, stringVariableLimit, engineConfiguration));
+            } catch (IllegalStateException e) {
                 throw RequestRejectedException.unmappable(
-                        "variable '%s' of route '%s' would be %d characters long, the engine stores string variables of at most %d characters: map a smaller part of the event"
-                                .formatted(name, route.id(), text.length(), maxVariableLength));
+                        "variable '%s' of route '%s' cannot be stored: %s".formatted(name, route.id(), e.getMessage()));
             }
         });
+        return new MappedEvent(mapped.businessKey(), mapped.correlationKeys(), variables);
     }
 
     private DeliveryResponse handshake(DeliveryRequest request) {
@@ -743,7 +733,8 @@ public final class CloudEventsHandler {
         private TokenVerifier verifier;
         private boolean allowUnauthenticated;
         private long maxBodySize = DEFAULT_MAX_BODY_SIZE;
-        private int maxVariableLength = DEFAULT_MAX_VARIABLE_LENGTH;
+        private int stringVariableLimit = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+        private ProcessEngineConfigurationImpl engineConfiguration;
         private Duration processingTimeout = DEFAULT_PROCESSING_TIMEOUT;
         private Duration idempotencyTtl = DEFAULT_IDEMPOTENCY_TTL;
         private DuplicateResponse onDuplicate = DuplicateResponse.OK;
@@ -791,12 +782,22 @@ public final class CloudEventsHandler {
         }
 
         /**
-         * The longest string a mapped variable may have, 1 to {@value CloudEventsHandler#MAX_VARIABLE_LENGTH_LIMIT};
-         * default {@value CloudEventsHandler#DEFAULT_MAX_VARIABLE_LENGTH}, the text column on Oracle (4000 fits the
-         * other databases). A longer value is a 422: the engine cannot store it.
+         * The longest mapped text stored as a string variable, 1 to 4000; default 2000, the text column on Oracle (4000
+         * fits the other databases). A longer text becomes a JSON object value, which needs Spin JSON in the engine
+         * ({@link #engineConfiguration}); without it the event is a 422. A value outside 1 to 4000 is refused when the
+         * handler is built.
          */
-        public Builder maxVariableLength(int characters) {
-            this.maxVariableLength = characters;
+        public Builder stringVariableLimit(int characters) {
+            this.stringVariableLimit = characters;
+            return this;
+        }
+
+        /**
+         * The configuration of the engine, which says whether it can store a JSON object value. Without it a text over
+         * the limit is a 422.
+         */
+        public Builder engineConfiguration(ProcessEngineConfigurationImpl engineConfiguration) {
+            this.engineConfiguration = engineConfiguration;
             return this;
         }
 
