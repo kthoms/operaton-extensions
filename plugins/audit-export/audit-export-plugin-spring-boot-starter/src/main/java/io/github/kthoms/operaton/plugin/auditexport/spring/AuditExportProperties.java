@@ -55,6 +55,8 @@ public class AuditExportProperties {
     public static class Http {
         /** Receiver URL. */
         private String url;
+        /** Allows an http:// receiver URL on a non-loopback host (SEC-3); logs a warning at startup. Off by default. */
+        private boolean allowInsecureHttp;
         /** Complete value of the Authorization header, for example "Bearer token". */
         private String authorization;
         /** Extra headers. */
@@ -68,6 +70,14 @@ public class AuditExportProperties {
 
         public void setUrl(String url) {
             this.url = url;
+        }
+
+        public boolean isAllowInsecureHttp() {
+            return allowInsecureHttp;
+        }
+
+        public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+            this.allowInsecureHttp = allowInsecureHttp;
         }
 
         public String getAuthorization() {

@@ -28,6 +28,8 @@ public class HistoryArchiveS3Properties {
     private String prefix = "history/";
     /** Endpoint override for S3-compatible services (MinIO, Ceph, LocalStack); unset for AWS S3. */
     private String endpoint;
+    /** Allows an http:// endpoint for a non-loopback host (SEC-3); logs a warning at startup. Off by default. */
+    private boolean allowInsecureHttp;
     /** AWS region; defaults to us-east-1 with an endpoint override, else the AWS provider chain. */
     private String region;
     /** Static access key; unset: the AWS default credentials provider chain. */
@@ -111,6 +113,14 @@ public class HistoryArchiveS3Properties {
 
     public void setEndpoint(String endpoint) {
         this.endpoint = endpoint;
+    }
+
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
     }
 
     public String getRegion() {
