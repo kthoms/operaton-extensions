@@ -139,7 +139,7 @@ body:
     id: acceptance
     attributes:
       label: Acceptance criteria
-      description: The prefilled criteria are the Definition of Done of the guidelines. Add criteria specific to this extension below them; do not remove any.
+      description: The prefilled criteria are the Definition of Done of the guidelines. Add criteria specific to this extension below them; do not remove any. Leave the boxes unticked here; they are met in the pull request, with evidence in its body.
       value: |
         - [ ] The extension meets every blocking requirement of `docs/conventions/extension-guidelines.md` and its Definition of Done (DOD-1 to DOD-13) is satisfied.
         - [ ] `bash .github/scripts/check-structure.sh <kinds>/<name>` and `python3 tools/generate-catalog.py --check` exit 0.
