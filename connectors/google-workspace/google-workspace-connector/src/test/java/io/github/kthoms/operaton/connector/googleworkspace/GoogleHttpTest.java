@@ -26,6 +26,8 @@ import java.util.Base64;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * Token handling, retries and error mapping of the HTTP layer, against WireMock. Payloads follow
@@ -251,6 +253,104 @@ class GoogleHttpTest {
         for (int retry = 0; retry < 40; retry++) {
             assertThat(http.backoff(retry)).isBetween(Duration.ofSeconds(4), Duration.ofSeconds(5));
         }
+    }
+
+    @ParameterizedTest(name = "Retry-After {0}s with max-retry-wait 5s: waited out {1}")
+    @CsvSource({"4, true", "5, true", "6, false", "60, false"})
+    void aWaitAtMaxRetryWaitIsServedAndOneSecondAboveFailsAtOnce(int retryAfter, boolean waitedOut) {
+        Fixture.stubToken(wm);
+        wm.stubFor(get(urlPathEqualTo(VALUES))
+                .inScenario("boundary")
+                .whenScenarioStateIs(STARTED)
+                .willReturn(aResponse().withStatus(429).withHeader("Retry-After", Integer.toString(retryAfter)))
+                .willSetStateTo("ok"));
+        wm.stubFor(get(urlPathEqualTo(VALUES))
+                .inScenario("boundary")
+                .whenScenarioStateIs("ok")
+                .willReturn(aResponse().withBody(READ_BODY)));
+        GoogleAccountConfig config = Fixture.account(wm.baseUrl()); // max-retry-wait 5s
+
+        if (waitedOut) {
+            client(config).execute(read(), true);
+            assertThat(sleeper.waits()).containsExactly(Duration.ofSeconds(retryAfter));
+        } else {
+            assertThatThrownBy(() -> client(config).execute(read(), true))
+                    .isInstanceOf(GoogleApiException.class)
+                    .hasMessageContaining("more than max-retry-wait PT5S");
+            assertThat(sleeper.waits()).isEmpty();
+            wm.verify(1, getRequestedFor(urlPathEqualTo(VALUES)));
+        }
+    }
+
+    @ParameterizedTest(name = "max-call-duration {0}s, request-timeout 5s, Retry-After 6s: {1} wait(s)")
+    @CsvSource({"10, 0", "13, 1", "16, 1", "19, 2"})
+    void aRetryStartsOnlyWhenItCanFinishInsideMaxCallDuration(int maxCallSeconds, int expectedWaits) {
+        Fixture.stubToken(wm);
+        wm.stubFor(get(urlPathEqualTo(VALUES))
+                .willReturn(aResponse().withStatus(429).withHeader("Retry-After", "6")));
+        GoogleAccountConfig config = Fixture.account(wm.baseUrl());
+        config.setRequestTimeout(Duration.ofSeconds(5));
+        config.setMaxRetryWait(Duration.ofSeconds(30));
+        config.setMaxRetries(10);
+        config.setMaxCallDuration(Duration.ofSeconds(maxCallSeconds));
+
+        assertThatThrownBy(() -> client(config).execute(read(), true))
+                .isInstanceOf(GoogleApiException.class)
+                .hasMessageContaining("max-call-duration");
+
+        // each retry adds 6s of waiting and needs one more request-timeout (5s) to be able to finish; the real time of
+        // the attempts (a few ms) is why the limits sit two seconds above the sums 11, 17
+        assertThat(sleeper.waits()).hasSize(expectedWaits).allMatch(wait -> wait.equals(Duration.ofSeconds(6)));
+        wm.verify(expectedWaits + 1, getRequestedFor(urlPathEqualTo(VALUES)));
+    }
+
+    @ParameterizedTest(name = "max-call-duration {0}s, token endpoint 503: {1} wait(s)")
+    @CsvSource({"5, 0", "13, 1", "19, 2"})
+    void theTokenRequestIsBoundedByMaxCallDurationToo(int maxCallSeconds, int expectedWaits) {
+        wm.stubFor(post("/token").willReturn(aResponse().withStatus(503).withHeader("Retry-After", "6")));
+        GoogleAccountConfig config = Fixture.account(wm.baseUrl());
+        config.setRequestTimeout(Duration.ofSeconds(5));
+        config.setMaxRetryWait(Duration.ofSeconds(30));
+        config.setMaxRetries(10);
+        config.setMaxCallDuration(Duration.ofSeconds(maxCallSeconds));
+
+        assertThatThrownBy(() -> client(config).execute(read(), true))
+                .isInstanceOf(GoogleWorkspaceException.class)
+                .hasMessageContaining("Cannot obtain an access token");
+
+        assertThat(sleeper.waits()).hasSize(expectedWaits).allMatch(wait -> wait.equals(Duration.ofSeconds(6)));
+        wm.verify(expectedWaits + 1, postRequestedFor(urlPathEqualTo("/token")));
+    }
+
+    @Test
+    void theTokenRequestSharesTheMaxCallDurationOfTheCall() {
+        // the token request answers 503 once (Retry-After 6 s), then succeeds; the API request is limited as well.
+        // The call has 12 s and request-timeout is 5 s: after the 6 s spent on the token no further wait fits
+        wm.stubFor(post("/token")
+                .inScenario("token")
+                .whenScenarioStateIs(STARTED)
+                .willReturn(aResponse().withStatus(503).withHeader("Retry-After", "6"))
+                .willSetStateTo("up"));
+        wm.stubFor(post("/token")
+                .inScenario("token")
+                .whenScenarioStateIs("up")
+                .willReturn(aResponse()
+                        .withBody("{\"access_token\":\"" + Fixture.ACCESS_TOKEN
+                                + "\",\"expires_in\":3599,\"token_type\":\"Bearer\"}")));
+        wm.stubFor(get(urlPathEqualTo(VALUES))
+                .willReturn(aResponse().withStatus(429).withHeader("Retry-After", "6")));
+        GoogleAccountConfig config = Fixture.account(wm.baseUrl());
+        config.setRequestTimeout(Duration.ofSeconds(5));
+        config.setMaxRetryWait(Duration.ofSeconds(30));
+        config.setMaxRetries(10);
+        config.setMaxCallDuration(Duration.ofSeconds(13));
+
+        assertThatThrownBy(() -> client(config).execute(read(), true))
+                .isInstanceOf(GoogleApiException.class)
+                .hasMessageContaining("max-call-duration");
+
+        assertThat(sleeper.waits()).containsExactly(Duration.ofSeconds(6)); // the token's wait only
+        wm.verify(1, getRequestedFor(urlPathEqualTo(VALUES)));
     }
 
     @Test

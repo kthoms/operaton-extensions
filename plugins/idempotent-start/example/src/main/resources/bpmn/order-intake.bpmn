@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_order_intake" targetNamespace="http://operaton.org/extensions/idempotent-start/example">
+  <bpmn:process id="order-intake" name="Order intake" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="orderReceived" name="Order received">
+      <bpmn:outgoing>toReview</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="toReview" sourceRef="orderReceived" targetRef="reviewOrder"/>
+    <bpmn:userTask id="reviewOrder" name="Review order" operaton:candidateUsers="alice,bob">
+      <bpmn:incoming>toReview</bpmn:incoming>
+      <bpmn:outgoing>toAccepted</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="toAccepted" sourceRef="reviewOrder" targetRef="orderAccepted"/>
+    <bpmn:endEvent id="orderAccepted" name="Order accepted">
+      <bpmn:incoming>toAccepted</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_order_intake">
+    <bpmndi:BPMNPlane id="BPMNPlane_order_intake" bpmnElement="order-intake">
+      <bpmndi:BPMNShape id="orderReceived_di" bpmnElement="orderReceived">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="134" y="145" width="73" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reviewOrder_di" bpmnElement="reviewOrder">
+        <dc:Bounds x="250" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="orderAccepted_di" bpmnElement="orderAccepted">
+        <dc:Bounds x="412" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="393" y="145" width="75" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toReview_di" bpmnElement="toReview">
+        <di:waypoint x="188" y="120"/>
+        <di:waypoint x="250" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toAccepted_di" bpmnElement="toAccepted">
+        <di:waypoint x="350" y="120"/>
+        <di:waypoint x="412" y="120"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

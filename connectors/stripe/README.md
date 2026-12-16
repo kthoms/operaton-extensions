@@ -49,6 +49,28 @@ configuration.getProcessEnginePlugins().add(stripe);
 
 **Shared engine / distribution**: put `stripe-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `StripeConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
 
+```java
+public class EnvStripeConnectorPlugin extends StripeConnectorPlugin {
+    public EnvStripeConnectorPlugin() {
+        this(System::getenv);
+    }
+
+    EnvStripeConnectorPlugin(UnaryOperator<String> env) {
+        StripeAccountConfig config = new StripeAccountConfig();
+        config.setApiKey(env.apply("STRIPE_API_KEY"));
+        setAccounts(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvStripeConnectorPlugin</class>
+</plugin>
+```
+
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine (the test `SharedEnginePluginTest` registers exactly this class).
+
 **Stripe side**: create a restricted key (`rk_...`) in the Dashboard with write access to exactly the resources you use (customers, PaymentIntents, refunds, checkout sessions) and read access to charges and invoices. Use `sk_test_...` keys until you go live.
 
 ## Usage
@@ -151,10 +173,11 @@ Properties of the Spring Boot starter under `operaton.extensions.connector.strip
 | `accounts.<name>.max-retries` | `2` | Retries after a throttled, conflicting, failed or interrupted attempt, 0 to 10 |
 | `accounts.<name>.retry-delay` | `PT0.5S` | First wait before a retry, doubled each time |
 | `accounts.<name>.max-retry-wait` | `PT5S` | Longest single wait; a longer one ends the retries |
+| `accounts.<name>.max-call-duration` | `PT2M` | The longest one call may take across all attempts, including the waits between them: no retry starts when it could not finish inside it (the wait plus one `request-timeout` must still fit). At least `request-timeout`, otherwise the engine refuses to start; at most `PT1H`. The default is above the worst case of the default retry settings (100 s), so it does not shorten a call that ran before this setting existed. |
 | `accounts.<name>.max-response-bytes` | `1048576` | Largest answer body read, at most 64 MiB |
 | `enabled` | `true` | Switches the auto-configuration off |
 
-Invalid values stop the application at startup. The engine logs a warning when an account's worst-case call time (`request-timeout` times attempts plus the longest waits) is longer than the job lock time: another node could then run the job again while the first still waits. The idempotency key makes that repeat harmless for Stripe.
+Invalid values stop the application at startup. The engine logs a warning when an account's worst-case call time (`request-timeout` times attempts plus the longest waits, at most `max-call-duration`) is longer than the job lock time: another node could then run the job again while the first still waits. The idempotency key makes that repeat harmless for Stripe.
 
 ## Compatibility
 

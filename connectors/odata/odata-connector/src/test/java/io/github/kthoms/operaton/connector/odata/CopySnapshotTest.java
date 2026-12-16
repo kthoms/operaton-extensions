@@ -42,7 +42,7 @@ class CopySnapshotTest {
         ODataServiceConfig copy = original.copy();
 
         assertThat(copy).isNotSameAs(original);
-        assertThat(fields).isEqualTo(21);
+        assertThat(fields).isEqualTo(23);
         for (Field field : ODataServiceConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
                 field.setAccessible(true);

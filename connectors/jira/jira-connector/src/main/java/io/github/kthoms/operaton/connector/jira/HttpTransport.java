@@ -110,8 +110,8 @@ final class HttpTransport {
                 if (wait.toNanos() >= remainingAfter) {
                     throw new JiraRateLimitedException(
                             describe(method, resource) + " is rate limited and asks to wait " + wait
-                                    + ", which does not fit into the rest of the operation-timeout "
-                                    + config.getOperationTimeout(),
+                                    + ", which does not fit into the rest of the max-call-duration "
+                                    + config.getMaxCallDuration(),
                             requested);
                 }
                 retries++;
@@ -139,7 +139,7 @@ final class HttpTransport {
     /**
      * One exchange under a single deadline that covers connecting, the headers and the whole body
      * ({@link HttpRequest#timeout} alone stops at the headers): {@code request-timeout}, or what is
-     * left of the operation's {@code operation-timeout} when that is less. On expiry the exchange is
+     * left of the operation's {@code max-call-duration} when that is less. On expiry the exchange is
      * cancelled.
      */
     private Response send(HttpRequest request, String method, String resource, long remainingNanos) {
@@ -156,8 +156,8 @@ final class HttpTransport {
             exchange.cancel(true);
             if (operationLimited) {
                 throw new JiraException(
-                        describe(method, resource) + " did not complete within the operation-timeout "
-                                + config.getOperationTimeout() + " of the operation it belongs to",
+                        describe(method, resource) + " did not complete within the max-call-duration "
+                                + config.getMaxCallDuration() + " of the operation it belongs to",
                         e);
             }
             throw new JiraException(
@@ -191,8 +191,8 @@ final class HttpTransport {
     }
 
     private JiraException operationExpired(String method, String resource) {
-        return new JiraException(describe(method, resource) + " was not started: the operation-timeout "
-                + config.getOperationTimeout() + " of the operation it belongs to has expired");
+        return new JiraException(describe(method, resource) + " was not started: the max-call-duration "
+                + config.getMaxCallDuration() + " of the operation it belongs to has expired");
     }
 
     /** Collects the body up to a limit and then fails instead of truncating. */
