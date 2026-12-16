@@ -41,6 +41,7 @@ public class StripeAccountConfig {
     private int maxRetries = 2;
     private Duration retryDelay = Duration.ofMillis(500);
     private Duration maxRetryWait = Duration.ofSeconds(5);
+    private Duration maxCallDuration = Duration.ofMinutes(2);
     private long maxResponseBytes = 1024 * 1024;
 
     /** The secret ({@code sk_...}) or restricted ({@code rk_...}) API key. Required; never logged. */
@@ -133,6 +134,19 @@ public class StripeAccountConfig {
         this.maxRetryWait = maxRetryWait;
     }
 
+    /**
+     * The longest one call may take across all its attempts, including the waits between them: no retry starts
+     * when it could not finish inside it (the wait plus one {@code request-timeout} must still fit). At least
+     * {@code request-timeout}, at most 1 hour; default 2 minutes.
+     */
+    public Duration getMaxCallDuration() {
+        return maxCallDuration;
+    }
+
+    public void setMaxCallDuration(Duration maxCallDuration) {
+        this.maxCallDuration = maxCallDuration;
+    }
+
     /** Largest response body read, in bytes; a larger body fails the call. Default 1 MiB, at most 64 MiB. */
     public long getMaxResponseBytes() {
         return maxResponseBytes;
@@ -158,16 +172,18 @@ public class StripeAccountConfig {
         copy.maxRetries = maxRetries;
         copy.retryDelay = retryDelay;
         copy.maxRetryWait = maxRetryWait;
+        copy.maxCallDuration = maxCallDuration;
         copy.maxResponseBytes = maxResponseBytes;
         return copy;
     }
 
     /**
      * The longest time a call can take: every attempt at its full request timeout plus every wait at its
-     * longest.
+     * longest, at most {@code max-call-duration}.
      */
     public Duration worstCaseCall() {
-        return requestTimeout.multipliedBy(maxRetries + 1L).plus(maxRetryWait.multipliedBy(maxRetries));
+        Duration formula = requestTimeout.multipliedBy(maxRetries + 1L).plus(maxRetryWait.multipliedBy(maxRetries));
+        return formula.compareTo(maxCallDuration) < 0 ? formula : maxCallDuration;
     }
 
     /**
@@ -203,6 +219,13 @@ public class StripeAccountConfig {
         positive(where, "request-timeout", requestTimeout);
         positive(where, "retry-delay", retryDelay);
         positive(where, "max-retry-wait", maxRetryWait);
+        if (maxCallDuration == null || maxCallDuration.compareTo(requestTimeout) < 0) {
+            throw new StripeException(
+                    where + "max-call-duration must be at least request-timeout, was " + maxCallDuration);
+        }
+        if (maxCallDuration.compareTo(Duration.ofHours(1)) > 0) {
+            throw new StripeException(where + "max-call-duration must not exceed PT1H, was " + maxCallDuration);
+        }
         if (maxRetries < 0 || maxRetries > 10) {
             throw new StripeException(where + "max-retries must be between 0 and 10, was " + maxRetries);
         }

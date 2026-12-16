@@ -37,7 +37,7 @@ import org.slf4j.LoggerFactory;
  * requests (GET), because a POST may have been executed. The wait is {@code retry-after}, else the
  * time until {@code x-ratelimit-reset}, else, for an unannounced secondary limit, the minute GitHub
  * documents; for a transient failure {@code retry-delay} doubled per retry. A wait above {@code
- * max-retry-wait} ends the retries, and the last answer becomes a {@link GithubRateLimitedException}
+ * max-retry-wait} or a retry that could not finish inside {@code max-call-duration} ends the retries, and the last answer becomes a {@link GithubRateLimitedException}
  * naming the reset time.
  * https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api
  *
@@ -101,7 +101,11 @@ final class HttpCaller {
      * @return the last answer, successful or not
      * @throws GithubException for an I/O failure that is not retried or persisted
      */
-    Raw send(HttpRequest request, boolean idempotent) {
+    Raw send(HttpRequest request, boolean idempotent, CallBudget budget) {
+        if (!budget.mayStartRequest()) {
+            throw new GithubException("Cannot call " + description + ": the max-call-duration " + budget.max()
+                    + " of the call is used up by earlier requests of the same call");
+        }
         int retries = 0;
         while (true) {
             Raw raw = null;
@@ -127,7 +131,17 @@ final class HttpCaller {
             } else {
                 wait = retryDelay.multipliedBy(1L << Math.min(retries, 20));
             }
-            if (retries >= maxRetries || wait.compareTo(maxRetryWait) > 0) {
+            // max-call-duration: the next attempt must be able to finish inside it, whatever it takes
+            boolean overBudget = budget.cannotAfford(wait);
+            if (retries >= maxRetries || wait.compareTo(maxRetryWait) > 0 || overBudget) {
+                if (overBudget && retries < maxRetries && wait.compareTo(maxRetryWait) <= 0) {
+                    LOG.warn(
+                            "{} answered {}; not retrying: another attempt after {} could pass max-call-duration {}",
+                            description,
+                            raw == null ? "with an I/O failure" : "HTTP " + raw.status(),
+                            wait,
+                            budget.max());
+                }
                 if (raw != null) {
                     return raw;
                 }
@@ -141,6 +155,7 @@ final class HttpCaller {
                     retries,
                     maxRetries,
                     wait);
+            budget.slept(wait);
             try {
                 sleeper.sleep(wait);
             } catch (InterruptedException e) {

@@ -57,7 +57,7 @@ class ODataAutoConfigurationTest {
                     assertThat(erp.getMaxPageSize()).isEqualTo(200);
                     assertThat(erp.getMaxResults()).isEqualTo(5000);
                     assertThat(erp.getMaxRetries()).isEqualTo(2);
-                    assertThat(erp.getOperationTimeout()).isEqualTo(Duration.ofMinutes(2));
+                    assertThat(erp.getMaxCallDuration()).isEqualTo(Duration.ofMinutes(2));
                     assertThat(erp.getStringVariableLimit()).isEqualTo(4000);
                     assertThat(erp.toString()).doesNotContain("s3cr3t");
                     assertThat(registry.service("crm").stringVariableLimit()).isEqualTo(2000);

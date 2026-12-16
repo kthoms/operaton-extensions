@@ -14,7 +14,12 @@
       <bpmn:extensionElements>
         <operaton:connector>
           <operaton:inputOutput>
-            <operaton:inputParameter name="jql">project = OPS AND labels = "incident-${incidentId}" AND statusCategory != Done</operaton:inputParameter>
+            <operaton:inputParameter name="jql">project = OPS AND labels = {{label}} AND statusCategory != Done</operaton:inputParameter>
+            <operaton:inputParameter name="jqlParameters">
+              <operaton:map>
+                <operaton:entry key="label">incident-${incidentId}</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
             <operaton:inputParameter name="maxResults">1</operaton:inputParameter>
             <operaton:outputParameter name="existingCount">${count}</operaton:outputParameter>
             <operaton:outputParameter name="existingKey">${count &gt; 0 ? keys[0] : null}</operaton:outputParameter>

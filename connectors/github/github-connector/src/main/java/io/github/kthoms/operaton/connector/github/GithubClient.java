@@ -132,12 +132,13 @@ public final class GithubClient {
     }
 
     private Response exchange(String method, URI uri, byte[] body, boolean idempotent) {
-        String token = tokens.token();
-        HttpCaller.Raw raw = http.send(build(method, uri, body, token), idempotent);
+        CallBudget budget = new CallBudget(config.getMaxCallDuration(), config.getRequestTimeout());
+        String token = tokens.token(budget);
+        HttpCaller.Raw raw = http.send(build(method, uri, body, token), idempotent, budget);
         if (raw.status() == 401 && tokens.renewable()) {
             tokens.invalidate(token);
-            token = tokens.token();
-            raw = http.send(build(method, uri, body, token), idempotent);
+            token = tokens.token(budget);
+            raw = http.send(build(method, uri, body, token), idempotent, budget);
         }
         if (!raw.successful()) {
             throw Failures.of(method + " " + resource(uri), account, raw, http.clock());

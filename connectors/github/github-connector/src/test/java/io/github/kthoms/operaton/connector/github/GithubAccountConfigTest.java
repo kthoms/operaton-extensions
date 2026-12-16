@@ -118,6 +118,38 @@ class GithubAccountConfigTest {
     }
 
     @Test
+    void maxCallDurationIsBoundedByTheRequestTimeoutAndOneHour() {
+        rejects(c -> c.setMaxCallDuration(null), "max-call-duration must be at least request-timeout");
+        rejects(
+                c -> {
+                    c.setRequestTimeout(Duration.ofSeconds(20));
+                    c.setMaxCallDuration(Duration.ofSeconds(19));
+                },
+                "max-call-duration must be at least request-timeout");
+        rejects(c -> c.setMaxCallDuration(Duration.ofHours(2)), "max-call-duration must not exceed PT1H");
+        GithubAccountConfig boundary = token();
+        boundary.setRequestTimeout(Duration.ofSeconds(20));
+        boundary.setMaxCallDuration(Duration.ofSeconds(20));
+        new GithubAccountRegistry(Map.of("acme", boundary), null);
+        boundary.setMaxCallDuration(Duration.ofHours(1));
+        new GithubAccountRegistry(Map.of("acme", boundary), null);
+    }
+
+    @Test
+    void theDefaultMaxCallDurationIsFifteenMinutesAndNeverShortensADefaultCall() {
+        GithubAccountConfig config = token();
+        assertThat(config.getMaxCallDuration()).isEqualTo(Duration.ofMinutes(15));
+        // (3 + 1) x 30s + 3 x 30s = 210s; a GitHub App account makes up to four exchanges: 840s, below the default
+        assertThat(config.worstCaseExchange()).isEqualTo(Duration.ofSeconds(210));
+        assertThat(config.worstCaseCall()).isEqualTo(Duration.ofSeconds(210));
+        assertThat(GithubStub.app().worstCaseCall()).isEqualTo(Duration.ofSeconds(840));
+        config.setMaxCallDuration(Duration.ofMinutes(2));
+        assertThat(config.worstCaseCall()).isEqualTo(Duration.ofMinutes(2));
+        config.setMaxRetries(0);
+        assertThat(config.worstCaseCall()).isEqualTo(Duration.ofSeconds(30));
+    }
+
+    @Test
     void refusesBadLimits() {
         rejects(c -> c.setRequestTimeout(Duration.ZERO), "request-timeout");
         rejects(c -> c.setConnectTimeout(Duration.ofSeconds(-1)), "connect-timeout");
