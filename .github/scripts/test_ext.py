@@ -436,6 +436,11 @@ class BuildSelectionTest(unittest.TestCase):
     def setUpClass(cls):
         cls.dir = Path(tempfile.mkdtemp())
         subprocess.run(["git", "clone", "-q", "--no-hardlinks", str(ROOT), str(cls.dir)], check=True)
+        # The clone carries the repository's real release tags, which grow with every release (connectors/s3/v0.2.0
+        # once collided with a tag a test sets). The tests set the tags they need themselves, so none is kept.
+        tags = cls.git("tag", "--list").split()
+        if tags:
+            cls.git("tag", "-d", *tags)
         shutil.copytree(ROOT / ".github" / "scripts", cls.dir / ".github" / "scripts", dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("__pycache__"))
         cls.git("add", "-A")
@@ -450,6 +455,10 @@ class BuildSelectionTest(unittest.TestCase):
     def git(cls, *args):
         return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
                               cwd=cls.dir, check=True, capture_output=True, text=True).stdout
+
+    def test_the_clone_carries_no_release_tags(self):
+        # every test starts from the same tag-free state, whatever the repository has released so far
+        self.assertEqual(self.git("tag", "--list").split(), [])
 
     def tearDown(self):
         self.git("reset", "-q", "--hard", self.base)
