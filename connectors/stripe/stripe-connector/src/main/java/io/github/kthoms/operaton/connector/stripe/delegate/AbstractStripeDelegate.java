@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.core.variable.mapping.InputParameter;
 import org.operaton.bpm.engine.impl.core.variable.mapping.IoMapping;
 import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
@@ -31,9 +33,11 @@ import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
  * includeClientSecret} (default {@code false}), which stores the {@code client_secret} of a payment intent, a
  * credential for the customer's browser, as {@code <prefix>ClientSecret} instead of leaving it out. Only text,
  * number and boolean results become variables. A text longer than the registry's string-variable-limit (default
- * 2000 characters) fails the task with an explanation, because the engine could not store it as a string variable.
- * That failure comes after Stripe carried the call out; the job's retry sends the same idempotency key, so Stripe
- * answers the repeat from the first result and nothing is done twice.
+ * 2000 characters) is stored as an object value in the JSON data format that reads back as the same string; that
+ * needs Spin JSON in the engine. A write whose result may need it (the whole answer with {@code
+ * includeResponseJson}, a long echoed text, a Checkout Session URL) is refused before the call when the engine has
+ * no JSON serializer, because a failure to store the result after Stripe carried the call out would make the job
+ * retry repeat the call (with the same idempotency key, which makes Stripe answer from the first result).
  *
  * <p>Stateless and therefore safe as a singleton bean or when instantiated per class name. The no-argument
  * constructor finds the accounts through the engine that runs the task. A failure that {@code bpmnErrorOn}
@@ -56,9 +60,27 @@ public abstract class AbstractStripeDelegate implements JavaDelegate {
     public void execute(DelegateExecution execution) {
         Map<String, Object> parameters = inputParameters(execution);
         StripeAccountRegistry accounts = registry != null ? registry : StripeAccountRegistry.current();
+        int limit = accounts.stringVariableLimit();
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        if (action.changesStripe()) {
+            // find out that the engine cannot store the result now, not after Stripe carried out the call
+            boolean wholeAnswer = flag(parameters, "includeResponseJson");
+            int resultLength = wholeAnswer ? Integer.MAX_VALUE : action.longestResultText(parameters);
+            if (resultLength > limit) {
+                LongText.requireStorable(
+                        configuration,
+                        action.id(),
+                        wholeAnswer
+                                ? "the whole answer (includeResponseJson) has no known length and the"
+                                        + " string-variable-limit is only " + limit
+                                : "the result may hold a text of " + resultLength
+                                        + " characters and the string-variable-limit is only " + limit,
+                        resultLength);
+            }
+        }
         Map<String, Object> result =
                 action.execute(accounts, parameters, true, DELEGATE_ONLY, CallContext.of(execution));
-        writeResults(execution, parameters, result, accounts.stringVariableLimit());
+        writeResults(execution, parameters, result, limit, configuration);
     }
 
     /**
@@ -85,7 +107,11 @@ public abstract class AbstractStripeDelegate implements JavaDelegate {
      * stored leaves no partial result.
      */
     private void writeResults(
-            DelegateExecution execution, Map<String, Object> parameters, Map<String, Object> result, int limit) {
+            DelegateExecution execution,
+            Map<String, Object> parameters,
+            Map<String, Object> result,
+            int limit,
+            ProcessEngineConfigurationImpl configuration) {
         String prefix = text(parameters.get("resultPrefix")) != null ? text(parameters.get("resultPrefix")) : "stripe";
         boolean includeJson = flag(parameters, "includeResponseJson");
         boolean includeSecret = flag(parameters, "includeClientSecret");
@@ -98,18 +124,8 @@ public abstract class AbstractStripeDelegate implements JavaDelegate {
             if (key.equals("clientSecret") && !includeSecret) {
                 continue;
             }
-            Object value = entry.getValue();
             String name = prefix + key.substring(0, 1).toUpperCase(Locale.ROOT) + key.substring(1);
-            if (value instanceof String string && string.length() > limit) {
-                throw new StripeException(action.id() + ": the result '" + key + "' has " + string.length()
-                        + " characters, more than the string-variable-limit of " + limit
-                        + ", so the engine cannot store"
-                        + " it as the variable '" + name + "'. Raise string-variable-limit (at most 4000), do not set"
-                        + " includeResponseJson, or use the connector and map only the results you need. The job's"
-                        + " retry repeats the call with the same idempotency key and does not change anything at"
-                        + " Stripe.");
-            }
-            variables.put(name, value);
+            variables.put(name, LongText.value(entry.getValue(), limit, configuration));
         }
         variables.forEach(execution::setVariable);
     }

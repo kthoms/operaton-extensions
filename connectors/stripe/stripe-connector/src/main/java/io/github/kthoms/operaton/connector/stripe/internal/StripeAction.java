@@ -102,6 +102,8 @@ public enum StripeAction {
 
     private static final Pattern RESOURCE_ID = Pattern.compile("[A-Za-z0-9_\\-]{1,255}");
     private static final String CLIENT_SECRET = "client_secret";
+    private static final int GENERATED_ID_LENGTH = 255;
+    private static final int GENERATED_URL_LENGTH = 1024;
     private static final Pattern IDEMPOTENCY_KEY = Pattern.compile("[\\x21-\\x7E]{1,255}");
 
     private enum Type {
@@ -147,6 +149,31 @@ public enum StripeAction {
     /** The connector id used in {@code operaton:connectorId}. */
     public String id() {
         return id;
+    }
+
+    /** Whether the action changes something at Stripe (a write); a repeat of a failed job then repeats the call. */
+    public boolean changesStripe() {
+        return method.equals("POST");
+    }
+
+    /**
+     * The length of the longest text that the result of this write can hold when the whole answer
+     * ({@code responseJson}) is not stored: the texts Stripe echoes from the call (every text parameter, whose
+     * length is known) and the texts Stripe makes up (an object id is at most {@value #GENERATED_ID_LENGTH}
+     * characters; the URL of a Checkout Session, which Stripe documents without a maximum, is assumed to fit
+     * {@value #GENERATED_URL_LENGTH}, its documented example has about 600).
+     *
+     * @param raw the parameters of the call
+     */
+    public int longestResultText(Map<String, Object> raw) {
+        int longest = this == CHECKOUT_SESSION_CREATE ? GENERATED_URL_LENGTH : GENERATED_ID_LENGTH;
+        for (Field field : fields) {
+            Object value = raw.get(field.name());
+            if (field.type() == Type.STRING && value != null) {
+                longest = Math.max(longest, value.toString().length());
+            }
+        }
+        return longest;
     }
 
     /** The names of all parameters of this action, common ones included. */
