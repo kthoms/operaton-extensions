@@ -30,6 +30,7 @@ extensions:
   - include: connectors/data-transform/extension.yml
   - include: connectors/elasticsearch/extension.yml
   - include: connectors/gcp-pubsub/extension.yml
+  - include: connectors/gcs/extension.yml
   - include: connectors/github/extension.yml
   - include: connectors/gitlab/extension.yml
   - include: connectors/google-workspace/extension.yml
