@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    filter:
+      create: All tasks
+  extensions:
+    plugin:
+      idempotent-start:
+        rules:
+          # one order process per order number: while it runs, and for 24 hours after it was accepted
+          - pattern: order-intake
+            mode: reject
+            finished-window: PT24H
