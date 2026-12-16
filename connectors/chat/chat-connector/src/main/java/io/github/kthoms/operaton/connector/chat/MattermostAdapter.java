@@ -23,7 +23,8 @@ import java.util.stream.Collectors;
  */
 final class MattermostAdapter implements ChatAdapter {
 
-    private static final Pattern CHANNEL_ID = Pattern.compile("[a-z0-9]{26}");
+    private static final int ID_LENGTH = 26;
+    private static final Pattern CHANNEL_ID = Pattern.compile("[a-z0-9]{" + ID_LENGTH + "}");
 
     private final ChatChannelConfig config;
     private final ChatProvider provider;
@@ -63,7 +64,7 @@ final class MattermostAdapter implements ChatAdapter {
         }
         Map<String, String> auth = Map.of("Authorization", "Bearer " + config.getToken());
         String channelId = resolveChannelId(channel, auth);
-        String body = Json.write(renderApi(message, channelId));
+        String body = apiBody(message, channelId);
         HttpTransport.Response response = transport.post(URI.create(config.getBaseUrl() + "/api/v4/posts"), auth, body);
         if (!response.successful()) {
             throw apiFailure("post a message", response);
@@ -91,6 +92,24 @@ final class MattermostAdapter implements ChatAdapter {
                 response.status(),
                 provider.id(),
                 ChatAdapter.bodyOrEmpty(response.body()));
+    }
+
+    /**
+     * The length of the body of {@code POST /api/v4/posts}. A channel given by name is resolved to its id by a request
+     * before the post, so the id is not known yet: a Mattermost id is {@value #ID_LENGTH} characters (the form this
+     * adapter accepts as an id), which stands in for it.
+     */
+    @Override
+    public int requestBodyLength(ChatMessage message, String channel) {
+        if (provider != ChatProvider.MATTERMOST_API) {
+            return ChatAdapter.super.requestBodyLength(message, channel);
+        }
+        String channelId = channel != null && CHANNEL_ID.matcher(channel).matches() ? channel : "x".repeat(ID_LENGTH);
+        return apiBody(message, channelId).length();
+    }
+
+    private static String apiBody(ChatMessage message, String channelId) {
+        return Json.write(renderApi(message, channelId));
     }
 
     private String resolveChannelId(String channel, Map<String, String> auth) {

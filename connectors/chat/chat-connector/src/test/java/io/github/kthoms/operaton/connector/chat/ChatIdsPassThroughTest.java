@@ -25,8 +25,9 @@ import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguratio
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
 
 /**
- * The channel and the thread id are process-supplied: the delegate stores them unconverted and refuses, before the
- * request, an id longer than 255 characters or than the string-variable-limit (CFG-9).
+ * The channel and the thread id are process-supplied: the delegate refuses, before the request, an id longer than 255
+ * characters or than the string-variable-limit (CFG-9), and stores a result equal to the input unconverted. Provider
+ * values and the default channel are converted: see {@link ChatProviderIdsTest}.
  */
 class ChatIdsPassThroughTest {
 
@@ -123,7 +124,8 @@ class ChatIdsPassThroughTest {
     @ParameterizedTest(name = "{0} of 255 characters sends and is stored as it is")
     @CsvSource({"channel", "threadId"})
     void anIdAtTheBoundIsSentAndTheResultIsStoredUnconverted(String input) {
-        // no Spin: a converted text over the limit would be refused; the ids are not converted at all
+        // no Spin: the thread id handed back is stored as it is; the answered channel (11 characters) is converted and
+        // fits
         ProcessEngine engine = engine("slack-api", 4000);
         Map<String, Object> variables = input.equals("channel") ? vars(ids(255), null) : vars("C0123456789", ids(255));
 

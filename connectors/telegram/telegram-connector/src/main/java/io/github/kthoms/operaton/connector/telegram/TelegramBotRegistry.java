@@ -32,7 +32,7 @@ public final class TelegramBotRegistry implements AutoCloseable {
     /**
      * The widest string variable column of the supported databases.
      *
-     * @deprecated public in 0.1.0, kept for compatibility; use {@link LongText#MAX_STRING_VARIABLE_LIMIT}
+     * @deprecated public in 0.1.0, kept for compatibility; no replacement API (the registry checks the limit itself)
      */
     @Deprecated(forRemoval = false)
     public static final int MAX_STRING_VARIABLE_LIMIT = LongText.MAX_STRING_VARIABLE_LIMIT;
@@ -79,7 +79,7 @@ public final class TelegramBotRegistry implements AutoCloseable {
     /**
      * Checks that a limit is within 1 to 4000; returns it.
      *
-     * @deprecated public in 0.1.0, kept for compatibility; it delegates to {@link LongText#checkLimit(int)}
+     * @deprecated public in 0.1.0, kept for compatibility; no replacement API (the limit is checked by the registry)
      * @throws TelegramException unless the limit is between 1 and 4000
      */
     @Deprecated(forRemoval = false)

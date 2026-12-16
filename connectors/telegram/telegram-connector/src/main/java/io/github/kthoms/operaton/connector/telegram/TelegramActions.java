@@ -105,15 +105,37 @@ public final class TelegramActions {
         }
         if (message.get("chat") instanceof Map<?, ?> chat && chat.get("id") instanceof Number chatId) {
             out.put("chatId", chatId.longValue());
+        } else {
+            warnUnreadable(call, "chat.id", "chatId");
         }
         if (message.get("date") instanceof Number date) {
             out.put("date", date.longValue());
+        } else {
+            warnUnreadable(call, "date", "date");
         }
-        String fileId = fileId(operation, message);
-        if (fileId != null) {
-            out.put("fileId", fileId);
+        if (operation == TelegramOperation.SEND_DOCUMENT || operation == TelegramOperation.SEND_PHOTO) {
+            String fileId = fileId(operation, message);
+            if (fileId != null) {
+                out.put("fileId", fileId);
+            } else {
+                warnUnreadable(
+                        call,
+                        operation == TelegramOperation.SEND_PHOTO ? "photo[].file_id" : "document.file_id",
+                        "fileId");
+            }
         }
         return out;
+    }
+
+    /** ERR-9: the call is confirmed, a field that is missing or not of the documented type leaves its variable unset. */
+    private static void warnUnreadable(TelegramCall call, String field, String variable) {
+        LOG.warn(
+                "Telegram {} to chat {} was confirmed (ok:true) but the answer has no usable '{}' (missing or not of the"
+                        + " documented type): leaving {} unset.",
+                call.operation().method(),
+                sanitise(call.fields().get("chat_id")),
+                field,
+                variable);
     }
 
     /** An external id for a log line: control characters replaced, cut to {@value #MAX_LOGGED_ID_LENGTH} characters. */

@@ -88,7 +88,7 @@ class TwilioConnectorAutoConfigurationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {0, 4001})
+    @ValueSource(ints = {-1, 0, 4001})
     void refusesToStartWithAStringVariableLimitOutsideOneTo4000(int limit) {
         runner.withPropertyValues(
                         P + "accounts.sms.account-sid=" + ACCOUNT_SID,

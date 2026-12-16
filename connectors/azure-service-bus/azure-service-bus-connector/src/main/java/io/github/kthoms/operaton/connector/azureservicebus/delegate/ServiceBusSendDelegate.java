@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.azureservicebus.delegate;
 
 import io.github.kthoms.operaton.connector.azureservicebus.AzureConnectionRegistry;
 import io.github.kthoms.operaton.connector.azureservicebus.internal.LongText;
+import io.github.kthoms.operaton.connector.azureservicebus.internal.Values;
 import io.github.kthoms.operaton.connector.azureservicebus.outbound.OutboundMessage;
 import io.github.kthoms.operaton.connector.azureservicebus.outbound.SendOutcome;
 import io.github.kthoms.operaton.connector.azureservicebus.outbound.ServiceBusSendAction;
@@ -75,7 +76,9 @@ public class ServiceBusSendDelegate implements JavaDelegate {
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
         int limit = connections.stringVariableLimit();
         Object given = parameters.get(ServiceBusSendAction.MESSAGE_ID);
-        boolean generated = given == null || given.toString().isBlank();
+        // the rule of ServiceBusSendAction (Params#text): null or blank after Values.toText generates an id
+        String givenText = Values.toText(given);
+        boolean generated = givenText == null || givenText.isBlank();
         SendOutcome outcome = ServiceBusSendAction.execute(connections, parameters, execution, false, message -> {
             if (generated) {
                 refuseUnstorableMessageId(message, limit, configuration);

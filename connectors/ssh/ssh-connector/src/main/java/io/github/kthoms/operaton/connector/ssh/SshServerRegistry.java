@@ -25,6 +25,7 @@ public final class SshServerRegistry implements AutoCloseable {
 
     private final Map<String, SshServer> servers = new LinkedHashMap<>();
     private final String defaultServer;
+    private final int stringVariableLimit;
     private volatile boolean closed;
 
     /**
@@ -48,6 +49,7 @@ public final class SshServerRegistry implements AutoCloseable {
      */
     public SshServerRegistry(Map<String, SshServerConfig> configs, String defaultServer, int stringVariableLimit) {
         SshServerConfig.checkStringVariableLimit(stringVariableLimit);
+        this.stringVariableLimit = stringVariableLimit;
         if (configs == null || configs.isEmpty()) {
             throw new SshConnectorException(
                     "No SSH server configured: define at least one server under operaton.extensions.connector.ssh.servers");
@@ -71,6 +73,11 @@ public final class SshServerRegistry implements AutoCloseable {
             throw e;
         }
         this.defaultServer = defaultServer == null || defaultServer.isBlank() ? null : defaultServer;
+    }
+
+    /** The longest string variable of the engine's database, as given to this registry. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /**

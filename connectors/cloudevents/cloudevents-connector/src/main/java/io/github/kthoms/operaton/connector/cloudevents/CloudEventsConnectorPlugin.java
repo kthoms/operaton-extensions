@@ -214,6 +214,22 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
         this.stringVariableLimit = stringVariableLimit;
     }
 
+    /**
+     * Retired in 0.3.0: a mapped text over the limit is no longer a 422 but stored as a JSON object value. Refuses the
+     * old property so that a {@code bpm-platform.xml} that still sets it does not start with the setting ignored
+     * silently.
+     *
+     * @param maxVariableLength ignored
+     * @throws IllegalArgumentException always
+     * @deprecated replaced by {@link #setStringVariableLimit(int)}
+     */
+    @Deprecated(forRemoval = true)
+    public void setMaxVariableLength(int maxVariableLength) {
+        throw new IllegalArgumentException("maxVariableLength was replaced by the plugin property stringVariableLimit"
+                + " (1 to 4000, default 2000): a longer text is no longer a 422 but stored as a JSON object value,"
+                + " which needs Spin JSON; remove maxVariableLength");
+    }
+
     /** The {@code string-variable-limit} set on the plugin, default 2000. */
     public int getStringVariableLimit() {
         return stringVariableLimit;
@@ -339,10 +355,7 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
                 .allowUnauthenticated(allowUnauthenticated)
                 .maxBodySize(maxBodySize)
                 .stringVariableLimit(stringVariableLimit)
-                .engineConfiguration(
-                        processEngine.getProcessEngineConfiguration() instanceof ProcessEngineConfigurationImpl impl
-                                ? impl
-                                : null)
+                .engineConfiguration(engineConfiguration(processEngine))
                 .processingTimeout(processingTimeout)
                 .idempotencyTtl(idempotencyTtl)
                 .onDuplicate(onDuplicate)
@@ -375,6 +388,20 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
             }
             server.start();
         }
+    }
+
+    /**
+     * The engine's configuration, which says whether the engine can store a JSON object value (CFG-9). Another kind of
+     * configuration is refused at startup: every event with a text over the limit would otherwise answer 500.
+     */
+    private static ProcessEngineConfigurationImpl engineConfiguration(ProcessEngine processEngine) {
+        if (processEngine.getProcessEngineConfiguration() instanceof ProcessEngineConfigurationImpl impl) {
+            return impl;
+        }
+        throw new IllegalStateException("The engine's configuration is a "
+                + processEngine.getProcessEngineConfiguration().getClass().getName()
+                + ", not a ProcessEngineConfigurationImpl: the CloudEvents endpoint cannot tell whether the engine can"
+                + " store a text over the string-variable-limit as a JSON object value");
     }
 
     /** The inbound handler, available once the engine is built. */

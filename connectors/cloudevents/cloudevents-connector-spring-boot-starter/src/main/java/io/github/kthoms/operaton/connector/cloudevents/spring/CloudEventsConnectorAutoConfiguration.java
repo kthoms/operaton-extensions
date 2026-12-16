@@ -138,10 +138,7 @@ public class CloudEventsConnectorAutoConfiguration {
                     .allowUnauthenticated(inbound.isAllowUnauthenticated())
                     .maxBodySize(inbound.getMaxBodySize().toBytes())
                     .stringVariableLimit(properties.getStringVariableLimit())
-                    .engineConfiguration(
-                            processEngine.getProcessEngineConfiguration() instanceof ProcessEngineConfigurationImpl impl
-                                    ? impl
-                                    : null)
+                    .engineConfiguration(engineConfiguration(processEngine))
                     .processingTimeout(inbound.getIdempotency().getProcessingTimeout())
                     .idempotencyTtl(inbound.getIdempotency().getTtl())
                     .onDuplicate(inbound.getOnDuplicate())
@@ -155,6 +152,21 @@ public class CloudEventsConnectorAutoConfiguration {
                 builder.verifier(verifier.build());
             }
             return builder.build();
+        }
+
+        /**
+         * The engine's configuration, which says whether the engine can store a JSON object value (CFG-9). Another kind
+         * of configuration stops the application at startup: every event with a text over the limit would otherwise
+         * answer 500.
+         */
+        private static ProcessEngineConfigurationImpl engineConfiguration(ProcessEngine processEngine) {
+            if (processEngine.getProcessEngineConfiguration() instanceof ProcessEngineConfigurationImpl impl) {
+                return impl;
+            }
+            throw new IllegalStateException("The engine's configuration is a "
+                    + processEngine.getProcessEngineConfiguration().getClass().getName()
+                    + ", not a ProcessEngineConfigurationImpl: the CloudEvents endpoint cannot tell whether the engine"
+                    + " can store a text over the string-variable-limit as a JSON object value");
         }
 
         @Bean

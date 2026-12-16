@@ -128,8 +128,8 @@ class TwilioEngineWithoutJsonSerializerTest {
         assertThat(TwilioStub.SERVER.getAllServeEvents()).isEmpty();
         assertRolledBack(tiny);
 
-        // at the assumed bound the same operation runs without Spin
-        ProcessEngine atBound = engine("twilio-no-spin-verify-" + process.hashCode(), 512);
+        // at the bound of the results these operations can store (an email address, 254) the same operation runs
+        ProcessEngine atBound = engine("twilio-no-spin-verify-" + process.hashCode(), 254);
         try {
             atBound.getRuntimeService()
                     .startProcessInstanceByKey(process, Map.of("account", "main", "phone", TwilioStub.TO));
@@ -271,5 +271,132 @@ class TwilioEngineWithoutJsonSerializerTest {
         } finally {
             edge.close();
         }
+    }
+
+    /**
+     * CFG-9: the bound is per operation. A verification stores no errorMessage, so its bound is the 254 characters of
+     * an email address, not 512: it runs at limit 300 without Spin, and is refused at 253 with no request.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"twilio-verify-start-delegate-wait", "twilio-verify-check-delegate-wait"})
+    void aVerificationUsesItsOwnBoundNotTheMessageBound(String process) {
+        ProcessEngine above = engine("twilio-no-spin-v300-" + process.hashCode(), 300);
+        ProcessEngine below = engine("twilio-no-spin-v253-" + process.hashCode(), 253);
+        try {
+            above.getRuntimeService()
+                    .startProcessInstanceByKey(process, Map.of("account", "main", "phone", TwilioStub.TO));
+            assertThat(TwilioStub.SERVER.getAllServeEvents())
+                    .as("call made at 300")
+                    .hasSize(1);
+
+            TwilioStub.SERVER.resetRequests();
+            assertThatThrownBy(() -> below.getRuntimeService()
+                            .startProcessInstanceByKey(process, Map.of("account", "main", "phone", TwilioStub.TO)))
+                    .hasStackTraceContaining("before the call")
+                    .hasStackTraceContaining("string-variable-limit is only 253")
+                    .hasStackTraceContaining("may hold a text of 254 characters");
+            assertThat(TwilioStub.SERVER.getAllServeEvents())
+                    .as("no request at 253")
+                    .isEmpty();
+        } finally {
+            above.close();
+            below.close();
+        }
+    }
+
+    /**
+     * CFG-9: omitResults=errorMessage no longer disables the refusal: the message SID (34 characters) still has to
+     * fit the limit without Spin. Limit 33 is refused with no request, 34 sends.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {34, 33})
+    void aSendThatOmitsTheErrorMessageStillNeedsTheSidToFit(int limit) {
+        ProcessEngine edge = engine("twilio-no-spin-omit-edge-" + limit, limit);
+        try {
+            Map<String, Object> variables = Map.of("account", "main", "phone", TwilioStub.TO);
+            if (limit >= 34) {
+                edge.getRuntimeService().startProcessInstanceByKey("twilio-send-delegate-omit", variables);
+                assertThat(TwilioStub.SERVER.getAllServeEvents()).hasSize(1);
+            } else {
+                assertThatThrownBy(() -> edge.getRuntimeService()
+                                .startProcessInstanceByKey("twilio-send-delegate-omit", variables))
+                        .hasStackTraceContaining("Refused the Twilio operation 'twilio-send-message' before the call")
+                        .hasStackTraceContaining("string-variable-limit is only 33")
+                        .hasStackTraceContaining("may hold a text of 34 characters");
+                assertThat(TwilioStub.SERVER.getAllServeEvents()).isEmpty();
+                assertRolledBack(edge);
+            }
+        } finally {
+            edge.close();
+        }
+    }
+
+    /**
+     * ERR-9: after Twilio confirmed a send, a result that is an object or a list (status, price) is logged at WARN
+     * and left unset; the others are set and exactly one request was made.
+     */
+    @Test
+    void aConfirmedSendWithANonScalarResultCompletesWithThatVariableUnsetAndAWarning() {
+        TwilioStub.SERVER.stubFor(post(urlPathEqualTo(TwilioStub.MESSAGES_PATH))
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withBody(TwilioStub.messageJson("queued", TwilioStub.TO, TwilioStub.FROM)
+                                .replace("\"status\":\"queued\"", "\"status\":{\"nested\":\"object-secret\"}")
+                                .replace("\"price\":null", "\"price\":[\"list-secret\"]"))));
+        Logger logger = (Logger)
+                LoggerFactory.getLogger("io.github.kthoms.operaton.connector.twilio.delegate.AbstractTwilioDelegate");
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            send(standard);
+
+            assertThat(TwilioStub.SERVER.getAllServeEvents()).hasSize(1);
+            Map<String, Object> variables = new java.util.HashMap<>();
+            standard.getRuntimeService()
+                    .createVariableInstanceQuery()
+                    .list()
+                    .forEach(v -> variables.put(v.getName(), v.getValue()));
+            assertThat(variables)
+                    .containsEntry("twilioMessageSid", TwilioStub.MESSAGE_SID)
+                    .doesNotContainKeys("twilioStatus", "twilioPrice");
+            assertThat(appender.list)
+                    .filteredOn(e -> e.getLevel() == Level.WARN)
+                    .hasSize(2)
+                    .allSatisfy(e -> assertThat(e.getFormattedMessage())
+                            .contains("twilio-send-message")
+                            .contains(TwilioStub.MESSAGE_SID)
+                            .doesNotContain("secret"))
+                    .anySatisfy(e -> assertThat(e.getFormattedMessage()).contains("'status'"))
+                    .anySatisfy(e -> assertThat(e.getFormattedMessage()).contains("'price'"));
+        } finally {
+            logger.detachAppender(appender);
+            standard.getRuntimeService()
+                    .createProcessInstanceQuery()
+                    .list()
+                    .forEach(i -> standard.getRuntimeService().deleteProcessInstance(i.getId(), "cleanup"));
+        }
+    }
+
+    /** ERR-9 for the verification start: an object in {@code channel} after the code was sent leaves it unset. */
+    @Test
+    void aConfirmedVerificationStartWithANonScalarResultCompletesWithThatVariableUnset() {
+        TwilioStub.SERVER.stubFor(post(urlPathEqualTo(TwilioStub.VERIFICATIONS_PATH))
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withBody(TwilioStub.verificationJson("pending", "sms")
+                                .replace("\"channel\":\"sms\"", "\"channel\":{\"x\":1}"))));
+
+        standard.getRuntimeService()
+                .startProcessInstanceByKey(
+                        "twilio-verify-start-delegate-wait", Map.of("account", "main", "phone", TwilioStub.TO));
+
+        assertThat(TwilioStub.SERVER.getAllServeEvents()).hasSize(1);
+        Map<String, Object> variables = new java.util.HashMap<>();
+        standard.getRuntimeService()
+                .createVariableInstanceQuery()
+                .list()
+                .forEach(v -> variables.put(v.getName(), v.getValue()));
+        assertThat(variables).containsKey("twilioVerificationSid").doesNotContainKey("twilioChannel");
     }
 }

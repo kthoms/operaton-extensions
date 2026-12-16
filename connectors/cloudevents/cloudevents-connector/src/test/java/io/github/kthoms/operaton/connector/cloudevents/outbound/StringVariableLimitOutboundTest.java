@@ -21,6 +21,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
@@ -39,6 +40,9 @@ import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
  * refused before anything is sent (the receiver sees no request); the limit is validated (1 to 4000).
  */
 class StringVariableLimitOutboundTest {
+
+    /** The configured defaultSource: 16 characters. */
+    private static final String DEFAULT_SOURCE = "/operaton/orders";
 
     private final WireMockServer receiver =
             new WireMockServer(WireMockConfiguration.options().dynamicPort());
@@ -63,12 +67,16 @@ class StringVariableLimitOutboundTest {
     }
 
     private StandaloneInMemProcessEngineConfiguration configuration(String name, boolean spin) {
+        return configuration(name, spin, "main");
+    }
+
+    private StandaloneInMemProcessEngineConfiguration configuration(String name, boolean spin, String targetName) {
         plugin = new CloudEventsConnectorPlugin();
-        plugin.setTargets(List.of(CloudEventTarget.builder("main")
+        plugin.setTargets(List.of(CloudEventTarget.builder(targetName)
                 .url("http://localhost:" + receiver.port() + "/events")
-                .defaultSource("/operaton/orders")
+                .defaultSource(DEFAULT_SOURCE)
                 .build()));
-        plugin.setDefaultTarget("main");
+        plugin.setDefaultTarget(targetName);
         StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
         configuration.setProcessEngineName(name);
         configuration.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000");
@@ -86,8 +94,12 @@ class StringVariableLimitOutboundTest {
     }
 
     private void start(boolean spin, Integer limit) {
+        start(spin, limit, "main");
+    }
+
+    private void start(boolean spin, Integer limit, String targetName) {
         StandaloneInMemProcessEngineConfiguration configuration =
-                configuration("ce-outbound-limit-" + System.nanoTime(), spin);
+                configuration("ce-outbound-limit-" + System.nanoTime(), spin, targetName);
         if (limit != null) {
             plugin.setStringVariableLimit(limit);
         }
@@ -99,18 +111,26 @@ class StringVariableLimitOutboundTest {
     }
 
     private ProcessInstance emit(String id) {
-        Map<String, Object> variables = new HashMap<>();
-        variables.put("type", "t.x");
+        return emit(id, Map.of());
+    }
+
+    private ProcessInstance emit(String id, Map<String, Object> more) {
+        Map<String, Object> variables = new HashMap<>(more);
+        variables.putIfAbsent("type", "t.x");
         variables.put("id", id);
         variables.put("deliveryMode", "IMMEDIATE");
         return engine.getRuntimeService().startProcessInstanceByKey("emit-delegate", variables);
     }
 
     private TypedValue stored(ProcessInstance instance) {
+        return stored(instance, "cloudeventsId");
+    }
+
+    private TypedValue stored(ProcessInstance instance, String variable) {
         return engine.getHistoryService()
                 .createHistoricVariableInstanceQuery()
                 .processInstanceId(instance.getId())
-                .variableName("cloudeventsId")
+                .variableName(variable)
                 .singleResult()
                 .getTypedValue();
     }
@@ -130,21 +150,105 @@ class StringVariableLimitOutboundTest {
         assertThat(value.getValue()).isEqualTo(id);
     }
 
+    /** CFG-9: a type, source and target the process passed in are its own input handed back, at any length. */
     @Test
-    void typeSourceAndTargetAreStoredUnconvertedEvenWhenLongerThanTheLimit() {
+    void aTypeSourceAndTargetTheProcessSuppliedAreStoredUnconvertedEvenWhenLongerThanTheLimit() {
         start(false, 3);
+
+        ProcessInstance instance = emit("abc", Map.of("type", "t.x", "source", "/supplied/source", "target", "main"));
+
+        assertThat(receiver.getAllServeEvents()).hasSize(1);
+        for (String name : new String[] {"cloudeventsType", "cloudeventsSource", "cloudeventsTarget"}) {
+            assertThat(stored(instance, name)).as(name).isInstanceOf(StringValue.class);
+        }
+        assertThat(stored(instance, "cloudeventsSource").getValue()).isEqualTo("/supplied/source");
+    }
+
+    /**
+     * The source of the target's defaultSource is the connector's text, not the process's: LongText, a JSON object value
+     * over the limit with Spin, a refusal before the request without it. The source has 16 characters.
+     */
+    @Test
+    void aDefaultSourceLongerThanTheLimitIsAJsonObjectValueThatReadsBackTheSame() {
+        start(true, 10);
 
         ProcessInstance instance = emit("abc");
 
         assertThat(receiver.getAllServeEvents()).hasSize(1);
-        for (String name : new String[] {"cloudeventsType", "cloudeventsSource", "cloudeventsTarget"}) {
-            TypedValue value = engine.getHistoryService()
-                    .createHistoricVariableInstanceQuery()
-                    .processInstanceId(instance.getId())
-                    .variableName(name)
-                    .singleResult()
-                    .getTypedValue();
-            assertThat(value).as(name).isInstanceOf(StringValue.class);
+        TypedValue source = stored(instance, "cloudeventsSource");
+        assertThat(source).isInstanceOf(ObjectValue.class);
+        assertThat(((ObjectValue) source).getSerializationDataFormat()).isEqualTo("application/json");
+        assertThat(source.getValue()).isEqualTo(DEFAULT_SOURCE);
+        assertThat(stored(instance, "cloudeventsTarget")).isInstanceOf(StringValue.class);
+    }
+
+    @ParameterizedTest(name = "limit {0}: {1}")
+    @CsvSource({"16, sent", "15, refused"})
+    void withoutAJsonSerializerADefaultSourceLongerThanTheLimitIsRefusedBeforeTheRequest(int limit, String outcome) {
+        start(false, limit);
+
+        if (outcome.equals("sent")) {
+            ProcessInstance instance = emit("abc");
+            assertThat(receiver.getAllServeEvents()).hasSize(1);
+            assertThat(stored(instance, "cloudeventsSource")).isInstanceOf(StringValue.class);
+        } else {
+            assertThatThrownBy(() -> emit("abc"))
+                    .hasStackTraceContaining("Refused the CloudEvents operation 'emit' before the call")
+                    .hasStackTraceContaining("the source (the target's defaultSource) has 16 characters"
+                            + " and the string-variable-limit is only 15");
+            assertThat(receiver.getAllServeEvents()).as("no request").isEmpty();
+            assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
+                    .isZero();
+        }
+    }
+
+    @ParameterizedTest(name = "default target name of 18 characters, limit {0}: {1}")
+    @CsvSource({"18, sent", "17, refused"})
+    void aDefaultTargetNameLongerThanTheLimitIsRefusedBeforeTheRequestWithoutSpin(int limit, String outcome) {
+        start(false, limit, "a-long-target-name");
+
+        if (outcome.equals("sent")) {
+            ProcessInstance instance = emit("abc", Map.of("source", "/s"));
+            assertThat(receiver.getAllServeEvents()).hasSize(1);
+            assertThat(stored(instance, "cloudeventsTarget")).isInstanceOf(StringValue.class);
+        } else {
+            assertThatThrownBy(() -> emit("abc", Map.of("source", "/s")))
+                    .hasStackTraceContaining("the target name (the default target) has 18 characters"
+                            + " and the string-variable-limit is only 17");
+            assertThat(receiver.getAllServeEvents()).as("no request").isEmpty();
+        }
+    }
+
+    /** TEST-9: a generated id is a UUID of 36 characters: the boundary is 36 (fits) and 35 (does not). */
+    @ParameterizedTest(name = "generated id with the limit {0}: with Spin a {1}")
+    @CsvSource({"36, StringValue", "35, ObjectValue"})
+    void aGeneratedIdAtTheBoundaryIsAStringAtThirtySixAndAJsonObjectValueAtThirtyFive(int limit, String type) {
+        start(true, limit);
+
+        ProcessInstance instance = emit(null, Map.of("source", "/s"));
+
+        assertThat(receiver.getAllServeEvents()).hasSize(1);
+        TypedValue value = stored(instance);
+        assertThat((String) value.getValue()).hasSize(36);
+        assertThat(value.getClass().getInterfaces())
+                .anyMatch(i -> i.getSimpleName().equals(type));
+    }
+
+    @ParameterizedTest(name = "generated id with the limit {0}, no Spin: {1}")
+    @CsvSource({"36, sent", "35, refused"})
+    void withoutAJsonSerializerAGeneratedIdIsSentAtLimit36AndRefusedBeforeTheRequestAtLimit35(
+            int limit, String outcome) {
+        start(false, limit);
+
+        if (outcome.equals("sent")) {
+            ProcessInstance instance = emit(null, Map.of("source", "/s"));
+            assertThat(receiver.getAllServeEvents()).hasSize(1);
+            assertThat(stored(instance)).isInstanceOf(StringValue.class);
+        } else {
+            assertThatThrownBy(() -> emit(null, Map.of("source", "/s")))
+                    .hasStackTraceContaining(
+                            "the generated event id has 36 characters and the string-variable-limit is only 35");
+            assertThat(receiver.getAllServeEvents()).as("no request").isEmpty();
         }
     }
 
@@ -183,7 +287,7 @@ class StringVariableLimitOutboundTest {
     void withoutAJsonSerializerAnEventWithASuppliedIdLongerThanTheLimitIsSent() {
         start(false, 10);
 
-        ProcessInstance instance = emit("j".repeat(11));
+        ProcessInstance instance = emit("j".repeat(11), Map.of("source", "/s"));
 
         assertThat(receiver.getAllServeEvents()).hasSize(1);
         assertThat(stored(instance)).isInstanceOf(StringValue.class);

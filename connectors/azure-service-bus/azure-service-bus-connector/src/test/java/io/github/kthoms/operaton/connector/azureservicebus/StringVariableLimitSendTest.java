@@ -72,7 +72,7 @@ class StringVariableLimitSendTest {
         }
     }
 
-    private ProcessInstance send(String messageId) {
+    private ProcessInstance send(Object messageId) {
         return engine.getRuntimeService()
                 .startProcessInstanceByKey(
                         "servicebus-send-message-id",
@@ -178,5 +178,49 @@ class StringVariableLimitSendTest {
             assertThat(stored(instance).getValue()).isEqualTo(message.getMessageId());
         });
         assertThat(stored(instance)).isInstanceOf(StringValue.class);
+    }
+
+    /** TEST-9: a UUID is 36 characters; without Spin the generated id fits at limit 36 and is refused at 35. */
+    @ParameterizedTest(name = "a generated id of 36 characters with the limit {0} and no JSON serializer")
+    @ValueSource(ints = {36, 35})
+    void theGeneratedIdBoundaryIsTheUuidLength(int limit) {
+        start(false, limit);
+
+        if (limit >= 36) {
+            ProcessInstance instance = send(null);
+
+            assertThat(EmulatorSupport.receiveFromQueue("send-delegate", 1, Duration.ofSeconds(30)))
+                    .singleElement()
+                    .satisfies(message -> {
+                        assertThat(message.getMessageId()).hasSize(36);
+                        assertThat(stored(instance)).isInstanceOf(StringValue.class);
+                        assertThat(stored(instance).getValue()).isEqualTo(message.getMessageId());
+                    });
+        } else {
+            assertThatThrownBy(() -> send(null))
+                    .hasStackTraceContaining("before the call")
+                    .hasStackTraceContaining(
+                            "the message id has 36 characters and the string-variable-limit is only 35");
+            assertThat(EmulatorSupport.queueStaysEmpty("send-delegate", Duration.ofSeconds(5)))
+                    .as("Service Bus saw no message")
+                    .isTrue();
+            assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
+                    .isZero();
+        }
+    }
+
+    /**
+     * A blank {@code byte[]} id is "not supplied" for the send action (it generates one), so the delegate must treat
+     * the generated id as the connector's text too: refused before the send when it does not fit and there is no Spin.
+     */
+    @Test
+    void aBlankByteArrayMessageIdIsGeneratedAndBoundLikeAnyGeneratedId() {
+        start(false, 10);
+
+        assertThatThrownBy(() -> send("   ".getBytes(java.nio.charset.StandardCharsets.UTF_8)))
+                .hasStackTraceContaining("the message id has 36 characters and the string-variable-limit is only 10");
+        assertThat(EmulatorSupport.queueStaysEmpty("send-delegate", Duration.ofSeconds(5)))
+                .as("Service Bus saw no message")
+                .isTrue();
     }
 }

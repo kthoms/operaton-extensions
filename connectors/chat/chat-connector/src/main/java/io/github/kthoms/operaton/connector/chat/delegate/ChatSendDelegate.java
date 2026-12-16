@@ -7,16 +7,14 @@ package io.github.kthoms.operaton.connector.chat.delegate;
 import io.github.kthoms.operaton.connector.chat.ChatChannelRegistry;
 import io.github.kthoms.operaton.connector.chat.ChatClient;
 import io.github.kthoms.operaton.connector.chat.ChatException;
-import io.github.kthoms.operaton.connector.chat.ChatField;
-import io.github.kthoms.operaton.connector.chat.ChatLink;
 import io.github.kthoms.operaton.connector.chat.ChatMessage;
-import io.github.kthoms.operaton.connector.chat.ChatProvider;
 import io.github.kthoms.operaton.connector.chat.ChatResult;
 import io.github.kthoms.operaton.connector.chat.internal.ChatParams;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
@@ -50,9 +48,6 @@ public class ChatSendDelegate implements JavaDelegate {
 
     private static final int ASSUMED_WEBHOOK_ANSWER = 255;
     private static final int MAX_ID_LENGTH = 255;
-    /** Results the process supplied (the channel, the thread) and the delegate hands back as they are, CFG-9. */
-    private static final Set<String> PASS_THROUGH = Set.of("channel", "threadId");
-
     private static final int ASSUMED_API_OVERHEAD = 1024;
 
     /** The most characters a JSON string needs for one character of text: a {@code &#92;uXXXX} escape. */
@@ -77,11 +72,12 @@ public class ChatSendDelegate implements JavaDelegate {
         ChatChannelRegistry channels = registry != null ? registry : ChatChannelRegistry.current();
         ChatClient client = channels.channel(message.config());
         int limit = client.stringVariableLimit();
-        // channel and threadId are stored unconverted (the process supplied them, CFG-9): they must fit as they are
+        // a channel or thread id the process supplied is stored unconverted when the result hands it back (CFG-9):
+        // it must fit as it is
         requireShort("channel", message.channel(), limit);
         requireShort("threadId", message.threadId(), limit);
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
-        int resultLength = longestResultText(client.provider(), message);
+        int resultLength = longestResultText(client, message);
         if (resultLength > limit) {
             // posting changes the chat: find out that the engine cannot store the result now, not after the post,
             // because the job retry would post the message again
@@ -107,7 +103,7 @@ public class ChatSendDelegate implements JavaDelegate {
             try {
                 variables.put(
                         name,
-                        PASS_THROUGH.contains(entry.getKey())
+                        handedBack(entry.getKey(), entry.getValue(), message)
                                 ? entry.getValue()
                                 : LongText.value(entry.getValue(), limit, configuration));
             } catch (LongText.MissingSerializerException e) {
@@ -127,42 +123,58 @@ public class ChatSendDelegate implements JavaDelegate {
     }
 
     /**
-     * The length of the longest result text of this post, known before the call. The message id and the provider id are
-     * assumed to fit 255 characters (the channel and the thread id are stored unconverted and checked before the call). The answer ({@code responseBody}) of a Slack, Teams or Mattermost webhook is
+     * Whether a result is the value the process passed in, handed back as it is: the {@code channel} result equal to
+     * the {@code channel} input, the {@code threadId} result equal to the {@code threadId} input (CFG-9: such values
+     * are not converted). Every other value is the provider's (the Slack {@code ts} or answered channel, the
+     * Mattermost post id or {@code root_id}) or the configured {@code default-channel}, and goes through
+     * {@link LongText}.
+     */
+    private static boolean handedBack(String result, Object value, ChatMessage message) {
+        return switch (result) {
+            case "channel" -> Objects.equals(value, message.channel());
+            case "threadId" -> Objects.equals(value, message.threadId());
+            default -> false;
+        };
+    }
+
+    /**
+     * The length of the longest result text of this post, known before the call. The message id, the thread id and the
+     * channel the provider answers (Slack {@code ts} and channel, Mattermost post id, {@code root_id} and
+     * {@code channel_id}) are assumed to fit {@value #MAX_ID_LENGTH} characters (neither Slack nor Mattermost documents
+     * a maximum; the Slack {@code ts} is documented as a timestamp such as {@code 1405894322.002768}, a Mattermost id
+     * as 26 characters); the configured {@code default-channel} is counted by its own length when the post uses it,
+     * because it is stored as the {@code channel} result and is not checked anywhere else. A channel or thread id the
+     * process passed in and the result hands back unchanged is not counted (it is stored as it is, and checked
+     * against the limit before the call). The answer ({@code responseBody}) of a Slack, Teams or Mattermost webhook is
      * documented as {@code ok} or {@code 1}, assumed to fit {@value #ASSUMED_WEBHOOK_ANSWER}. The answer of the Slack
      * and Mattermost APIs echoes the posted message as JSON (Slack: <a
      * href="https://docs.slack.dev/reference/methods/chat.postMessage">chat.postMessage</a>, Mattermost: <a
      * href="https://api.mattermost.com/#tag/posts/operation/CreatePost">create a post</a>; neither documents a
      * maximum for the answer), so it is bounded by {@value #ASSUMED_API_OVERHEAD} characters of metadata (assumed)
-     * plus {@value #MAX_JSON_ESCAPE_LENGTH} times the characters sent (text, title, fields, links and mentions), the
-     * most a character can take in a JSON string once escaped as {@code &#92;uXXXX}. The answer of a generic webhook is
-     * whatever the relay returns, so it has no known bound.
+     * plus {@value #MAX_JSON_ESCAPE_LENGTH} times the characters of the request body the adapter sends (the echo
+     * repeats text in the fallback and the blocks, and a character takes at most {@value #MAX_JSON_ESCAPE_LENGTH}
+     * characters in a JSON string, a {@code &#92;uXXXX} escape). The answer of a generic webhook is whatever the relay
+     * returns, so it has no known bound.
      */
-    private static int longestResultText(ChatProvider provider, ChatMessage message) {
-        return switch (provider) {
-            case SLACK_WEBHOOK, TEAMS_WEBHOOK, MATTERMOST_WEBHOOK -> ASSUMED_WEBHOOK_ANSWER;
-            case SLACK_API, MATTERMOST_API -> apiAnswer(message);
+    private static int longestResultText(ChatClient client, ChatMessage message) {
+        long ids = MAX_ID_LENGTH;
+        String defaultChannel = client.defaultChannel();
+        if (message.channel() == null && defaultChannel != null) {
+            ids = Math.max(ids, defaultChannel.length());
+        }
+        return switch (client.provider()) {
+            case SLACK_WEBHOOK, TEAMS_WEBHOOK, MATTERMOST_WEBHOOK -> capped(Math.max(ids, ASSUMED_WEBHOOK_ANSWER));
+            case SLACK_API, MATTERMOST_API -> capped(Math.max(ids, apiAnswer(client, message)));
             case GENERIC_WEBHOOK -> Integer.MAX_VALUE;
         };
     }
 
-    private static int apiAnswer(ChatMessage message) {
-        long bound = ASSUMED_API_OVERHEAD + (long) MAX_JSON_ESCAPE_LENGTH * sent(message);
-        return (int) Math.min(Math.max(ASSUMED_WEBHOOK_ANSWER, bound), Integer.MAX_VALUE - 1);
+    private static int capped(long bound) {
+        return (int) Math.min(bound, Integer.MAX_VALUE - 1);
     }
 
-    private static long sent(ChatMessage message) {
-        long size = length(message.text()) + length(message.title());
-        for (ChatField field : message.fields()) {
-            size += length(field.title()) + length(field.value());
-        }
-        for (ChatLink link : message.links()) {
-            size += length(link.label()) + length(link.url());
-        }
-        for (String mention : message.mentions()) {
-            size += length(mention);
-        }
-        return size;
+    private static long apiAnswer(ChatClient client, ChatMessage message) {
+        return ASSUMED_API_OVERHEAD + (long) MAX_JSON_ESCAPE_LENGTH * client.requestBodyLength(message);
     }
 
     private static void requireShort(String input, String value, int limit) {
@@ -181,9 +193,5 @@ public class ChatSendDelegate implements JavaDelegate {
         }
         String clean = id.replaceAll("\\p{Cntrl}", "_");
         return clean.length() <= MAX_LOGGED_ID_LENGTH ? clean : clean.substring(0, MAX_LOGGED_ID_LENGTH);
-    }
-
-    private static int length(String text) {
-        return text == null ? 0 : text.length();
     }
 }

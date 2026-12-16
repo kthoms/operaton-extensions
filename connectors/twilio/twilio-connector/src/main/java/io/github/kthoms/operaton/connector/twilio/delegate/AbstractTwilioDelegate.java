@@ -32,7 +32,8 @@ import org.slf4j.LoggerFactory;
  * (default 2000 characters) is stored as an object value in the JSON data format that reads back as the same
  * string; that needs Spin JSON in the engine. An operation that changes something at Twilio (a message or a
  * verification is sent, a code is checked) whose result may need it (Twilio's {@code errorMessage}, assumed to fit
- * 512 characters) is refused before the call when the engine has no JSON serializer, because a failure to store
+ * 512 characters; the bound is computed per operation over the results the call does not omit) is refused before
+ * the call when the engine has no JSON serializer, because a failure to store
  * the result after the call would make the job retry send the message again. After Twilio confirmed such an
  * operation nothing fails the job any more: a result text that cannot be stored because the engine has no JSON
  * serializer is logged at WARN (operation, account, Twilio SID) and its variable is left unset, the others are set.
@@ -72,15 +73,14 @@ public abstract class AbstractTwilioDelegate implements JavaDelegate {
         TwilioAccountRegistry accounts = registry != null ? registry : TwilioAccountRegistry.current();
         int limit = accounts.stringVariableLimit();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
-        int resultLength = action.longestResultText();
-        if (action.changesTwilio() && resultLength > limit && !omitted.contains("errorMessage")) {
-            // (errorMessage, the only long text, is not stored when the call omits it)
+        int resultLength = action.longestResultText(omitted);
+        if (action.changesTwilio() && resultLength > limit) {
             // find out that the engine cannot store the result now, not after Twilio acted: the job retry would
-            // send the message again
+            // send the message again. The bound is that of the results this call stores (omitResults leaves some out)
             LongText.requireStorable(
                     configuration,
                     action.id(),
-                    "the result may hold a text of " + resultLength
+                    "the result '" + action.longestResultName(omitted) + "' may hold a text of " + resultLength
                             + " characters and the string-variable-limit is only " + limit,
                     resultLength);
         }
@@ -95,6 +95,27 @@ public abstract class AbstractTwilioDelegate implements JavaDelegate {
         Map<String, Object> variables = new LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : result.entrySet()) {
             if (omitted.contains(entry.getKey())) {
+                continue;
+            }
+            Object raw = entry.getValue();
+            if (raw != null && !(raw instanceof CharSequence || raw instanceof Number || raw instanceof Boolean)) {
+                if (!action.changesTwilio()) {
+                    throw new TwilioException(action.id() + ": Twilio answered an object or a list for the result '"
+                            + entry.getKey() + "', which is not a value a process variable can hold (type "
+                            + raw.getClass().getSimpleName() + ")");
+                }
+                // ERR-9: Twilio confirmed the change; only this variable is left unset
+                LOG.warn(
+                        "Twilio operation '{}' (account '{}') was confirmed (external id: {}) but its result '{}' is"
+                                + " not a scalar ({}): leaving the variable '{}{}' unset",
+                        action.id(),
+                        parameters.get("account") == null ? "default" : printable(parameters.get("account")),
+                        printable(externalId(result)),
+                        entry.getKey(),
+                        raw.getClass().getSimpleName(),
+                        prefix,
+                        entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
+                                + entry.getKey().substring(1));
                 continue;
             }
             String name = prefix

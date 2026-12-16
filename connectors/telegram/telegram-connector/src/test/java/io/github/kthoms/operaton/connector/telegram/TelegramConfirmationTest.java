@@ -80,4 +80,71 @@ class TelegramConfirmationTest {
         assertThat(InboundSupport.logged(logs, Level.WARN, "answer is not a message"))
                 .isTrue();
     }
+
+    @Test
+    void aConfirmationWithoutChatIdAndDateLeavesThemUnsetAndWarnsPerField() {
+        api.script("sendMessage", 200, "{\"ok\":true,\"result\":{\"message_id\":7}}");
+
+        Map<String, Object> out = send();
+
+        assertThat(api.calls("sendMessage")).hasSize(1);
+        assertThat(out).containsEntry("ok", true).containsEntry("messageId", 7L);
+        assertThat(out).doesNotContainKeys("chatId", "date");
+        assertThat(InboundSupport.logged(logs, Level.WARN, "no usable 'chat.id'"))
+                .isTrue();
+        assertThat(InboundSupport.logged(logs, Level.WARN, "no usable 'date'")).isTrue();
+        assertThat(InboundSupport.logged(logs, Level.WARN, "leaving chatId unset"))
+                .isTrue();
+        assertThat(InboundSupport.logged(logs, Level.WARN, "leaving date unset"))
+                .isTrue();
+    }
+
+    @Test
+    void aConfirmationWithAnObjectInChatIdAndDateLeavesThemUnsetWithoutLoggingTheValue() {
+        api.script(
+                "sendMessage",
+                200,
+                "{\"ok\":true,\"result\":{\"message_id\":7,\"chat\":{\"id\":{\"secret\":\"CHAT-OBJECT\"}},"
+                        + "\"date\":{\"secret\":\"DATE-OBJECT\"}}}");
+
+        Map<String, Object> out = send();
+
+        assertThat(out).containsEntry("ok", true).containsEntry("messageId", 7L);
+        assertThat(out).doesNotContainKeys("chatId", "date");
+        assertThat(InboundSupport.logged(logs, Level.WARN, "no usable 'chat.id'"))
+                .isTrue();
+        assertThat(InboundSupport.logged(logs, Level.WARN, "no usable 'date'")).isTrue();
+        assertThat(InboundSupport.logged(logs, Level.WARN, "OBJECT"))
+                .as("never the value")
+                .isFalse();
+    }
+
+    @Test
+    void aSendDocumentConfirmationWithoutFileIdLeavesItUnsetAndWarns() {
+        api.script("sendDocument", 200, "{\"ok\":true,\"result\":{\"message_id\":7,\"chat\":{\"id\":42},\"date\":1}}");
+
+        Map<String, Object> out = TelegramActions.execute(
+                registry, Map.of("method", "sendDocument", "chatId", 42, "document", "AgACfile"), true, Set.of());
+
+        assertThat(api.calls("sendDocument")).hasSize(1);
+        assertThat(out).containsEntry("ok", true).containsEntry("messageId", 7L).containsEntry("chatId", 42L);
+        assertThat(out).doesNotContainKey("fileId");
+        assertThat(InboundSupport.logged(logs, Level.WARN, "no usable 'document.file_id'"))
+                .isTrue();
+    }
+
+    @Test
+    void aSendPhotoConfirmationWithAnObjectInsteadOfTheSizesLeavesFileIdUnset() {
+        api.script(
+                "sendPhoto",
+                200,
+                "{\"ok\":true,\"result\":{\"message_id\":7,\"chat\":{\"id\":42},\"date\":1,\"photo\":{\"x\":1}}}");
+
+        Map<String, Object> out = TelegramActions.execute(
+                registry, Map.of("method", "sendPhoto", "chatId", 42, "photo", "AgACfile"), true, Set.of());
+
+        assertThat(out).containsEntry("ok", true).doesNotContainKey("fileId");
+        assertThat(InboundSupport.logged(logs, Level.WARN, "no usable 'photo[].file_id'"))
+                .isTrue();
+    }
 }

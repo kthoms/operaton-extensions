@@ -63,6 +63,7 @@ class SmsResultBoundEdgeTest {
             built.getRepositoryService()
                     .createDeployment()
                     .addClasspathResource("bpmn/sms-delegate.bpmn")
+                    .addClasspathResource("bpmn/sms-delegate-config.bpmn")
                     .addClasspathResource("bpmn/sms-roundtrip.bpmn")
                     .deploy();
             return built;
@@ -130,6 +131,29 @@ class SmsResultBoundEdgeTest {
         assertThat(WIREMOCK.getAllServeEvents())
                 .as("limit = bound - 1: no request")
                 .isEmpty();
+    }
+
+    /** TEST-9: the delegate through Twilio and Vonage, whose longest result text is the 112 characters of the reference. */
+    @ParameterizedTest(name = "delegate through {0}: bound {1}")
+    @CsvSource({"twilio,112", "vonage,112"})
+    void theDelegateSendsAtTheBoundOf112AndRefusesOneBelowWithoutARequestForTwilioAndVonage(String config, int bound) {
+        engine(bound)
+                .getRuntimeService()
+                .startProcessInstanceByKey("sms-delegate-config", Map.of("to", TO, "cfg", config));
+        assertThat(WIREMOCK.getAllServeEvents()).as("limit = bound sends").hasSize(1);
+
+        WIREMOCK.resetRequests();
+        ProcessEngine below = engine(bound - 1);
+        assertThatThrownBy(() -> below.getRuntimeService()
+                        .startProcessInstanceByKey("sms-delegate-config", Map.of("to", TO, "cfg", config)))
+                .hasStackTraceContaining("Refused the SMS operation 'sms-send' before the call")
+                .hasStackTraceContaining("may hold a text of " + bound + " characters")
+                .hasStackTraceContaining("string-variable-limit is only " + (bound - 1));
+        assertThat(WIREMOCK.getAllServeEvents())
+                .as("limit = bound - 1: no request")
+                .isEmpty();
+        assertThat(below.getRuntimeService().createProcessInstanceQuery().count())
+                .isZero();
     }
 
     /** JOB mode: nothing is called now, the bound is the 112 characters of the reference (the provider id is shorter). */

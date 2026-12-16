@@ -17,12 +17,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.github.kthoms.operaton.connector.cloudevents.CloudEventsConnectorPlugin;
 import io.github.kthoms.operaton.connector.cloudevents.connector.CloudEventsDelegate;
 import io.github.kthoms.operaton.connector.cloudevents.outbound.CloudEventTargets;
+import java.lang.reflect.Proxy;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.ProcessEngineConfiguration;
+import org.operaton.bpm.engine.RepositoryService;
+import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
@@ -79,6 +83,48 @@ class CloudEventsStarterTest {
                 PREFIX + "inbound.routes.placed.process-definition-key=starter",
                 PREFIX + "inbound.routes.placed.business-key=$.orderId",
                 PREFIX + "inbound.routes.placed.variables.customer=$.customer.name");
+    }
+
+    @Test
+    void anEngineConfigurationThatIsNotAnImplementationStopsTheApplicationAtStartup() {
+        ProcessEngineConfiguration foreign = new ProcessEngineConfiguration() {
+            @Override
+            public ProcessEngine buildProcessEngine() {
+                throw new UnsupportedOperationException("not needed by the test");
+            }
+        };
+        ProcessEngine engine = (ProcessEngine) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[] {ProcessEngine.class}, (proxy, method, args) -> {
+                    return switch (method.getName()) {
+                        case "getProcessEngineConfiguration" -> foreign;
+                        case "getRuntimeService" ->
+                            Proxy.newProxyInstance(
+                                    getClass().getClassLoader(), new Class<?>[] {RuntimeService.class}, (p, m, a) -> {
+                                        throw new UnsupportedOperationException(m.getName());
+                                    });
+                        case "getRepositoryService" ->
+                            Proxy.newProxyInstance(
+                                    getClass().getClassLoader(),
+                                    new Class<?>[] {RepositoryService.class},
+                                    (p, m, a) -> {
+                                        throw new UnsupportedOperationException(m.getName());
+                                    });
+                        default -> throw new UnsupportedOperationException(method.getName());
+                    };
+                });
+
+        new WebApplicationContextRunner()
+                .withBean(ProcessEngine.class, () -> engine)
+                .withConfiguration(AutoConfigurations.of(CloudEventsConnectorAutoConfiguration.class))
+                .withPropertyValues(
+                        PREFIX + "inbound.enabled=true",
+                        PREFIX + "inbound.token=tok-secret-value",
+                        PREFIX + "inbound.routes.placed.type=com.acme.order.*",
+                        PREFIX + "inbound.routes.placed.process-definition-key=starter")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("not a ProcessEngineConfigurationImpl"));
     }
 
     @Test

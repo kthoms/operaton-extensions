@@ -102,6 +102,25 @@ public final class ChatClient {
         return provider;
     }
 
+    private String resolveChannel(ChatMessage message) {
+        return message.channel() != null ? message.channel() : config.getDefaultChannel();
+    }
+
+    /** The configured {@code default-channel}, or {@code null}: the channel of a post that names none. */
+    public String defaultChannel() {
+        return config.getDefaultChannel();
+    }
+
+    /**
+     * The number of characters of the JSON request body that {@link #send} posts for the message. The answer of the
+     * Slack and Mattermost APIs echoes the post, so this bounds its size.
+     *
+     * @throws UnsupportedOperationException for a provider other than {@code slack-api} and {@code mattermost-api}
+     */
+    public int requestBodyLength(ChatMessage message) {
+        return adapter.requestBodyLength(message, resolveChannel(message));
+    }
+
     /**
      * Posts the message.
      *
@@ -111,7 +130,7 @@ public final class ChatClient {
      * @throws ChatException for a message the provider cannot express, or a transport failure
      */
     public ChatResult send(ChatMessage message) {
-        String channel = message.channel() != null ? message.channel() : config.getDefaultChannel();
+        String channel = resolveChannel(message);
         ChatResult result = adapter.send(message, channel);
         LOG.debug("Posted a message through chat channel '{}' ({}): HTTP {}", name, provider.id(), result.status());
         return result;

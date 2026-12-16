@@ -67,7 +67,7 @@ One connector, `lambda-invoke`, and its delegate `LambdaInvokeDelegate` (bean `l
 | `connection` | Name of a configured connection; the default connection when absent. |
 | `onFunctionError` | What a function error does: `default` (absent), `bpmnError`, `fail` or `result`, see below. |
 | `clientContext` | Client context as JSON text, at most 3,583 bytes (`RequestResponse` only). |
-| `logTail` | `true` returns the last 4 KB of the execution log as `logTail` (`RequestResponse` only); **The log tail is stored as a process variable** (whole, the delegate applies no cut), so it lands in the runtime and history tables (and Cockpit): do not enable it for functions that log secrets or personal data. |
+| `logTail` | `true` returns the last 4 KB of the execution log as `logTail` (`RequestResponse` only); **the log tail is stored as a process variable** (whole, the delegate applies no cut), so it lands in the runtime and history tables (and Cockpit): do not enable it for functions that log secrets or personal data. |
 
 Response parameters (a connector maps them with `operaton:outputParameter`):
 
@@ -78,7 +78,7 @@ Response parameters (a connector maps them with `operaton:outputParameter`):
 | `payloadLength` | Size of the response in bytes. |
 | `payloadBytes` | The response body as `byte[]`, always complete (not stored as a variable by the delegate). |
 | `statusCode` | 200 for a synchronous call, 202 for an asynchronous one. |
-| `requestId`, `executedVersion` | The AWS request id and the version that ran (synchronous only). |
+| `requestId`, `executedVersion` | The AWS request id and the version that ran (set for both invocation types when the answer carries them). |
 | `functionError`, `errorType`, `errorMessage` | Set when the function failed and `onFunctionError` is `result`; `errorType` and `errorMessage` are not cut. |
 | `logTail` | The decoded log tail when requested, whole (at most 4 KB). |
 
@@ -153,7 +153,7 @@ An invocation must not fail while storing its result, because the job would run 
 
 The connector (`lambda-invoke`) returns the texts as they are and cannot check where you map them: a long response mapped with `${payload}` into a variable fails at flush; map it with `${S(payload)}` (a JSON response) or reduce it in the function.
 
-Behaviour change from 0.1.0: on an engine without Spin JSON every synchronous delegate invocation is now refused before the call (the rule above: a synchronous response can be larger than any limit); in 0.1.0 it ran and a long payload was left out. `payload` is no longer left out when it is longer than `string-variable-limit`. The variables `payloadOverflow` (connector response) and `<resultPrefix>PayloadOverflow` and `<resultPrefix>PayloadFile` (delegate) no longer exist; the delegate stores the complete text as a JSON object value in `<resultPrefix>Payload` instead, and `logTail`, `errorType` and `errorMessage` are no longer cut to the limit. Messages of thrown errors (incident and BPMN error messages) and an `errorType` longer than the limit as BPMN error code are still cut or replaced, because they are not result variables.
+Behaviour change from 0.1.x and 0.2.x (both behave the same here; checked against the v0.2.0 README): on an engine without Spin JSON every synchronous delegate invocation is now refused before the call (the rule above: a synchronous response can be larger than any limit); in 0.1.x and 0.2.x it ran and a long payload was left out. `payload` is no longer left out when it is longer than `string-variable-limit`. The variables `payloadOverflow` (connector response) and `<resultPrefix>PayloadOverflow` and `<resultPrefix>PayloadFile` (delegate) no longer exist; the delegate stores the complete text as a JSON object value in `<resultPrefix>Payload` instead, and `logTail`, `errorType` and `errorMessage` are no longer cut to the limit. Messages of thrown errors (incident and BPMN error messages) and an `errorType` longer than the limit as BPMN error code are still cut or replaced, because they are not result variables.
 
 ### Retries
 

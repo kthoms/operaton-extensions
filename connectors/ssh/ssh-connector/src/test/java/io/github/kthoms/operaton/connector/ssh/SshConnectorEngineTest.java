@@ -50,7 +50,8 @@ class SshConnectorEngineTest {
             "ssh-wrong-host-key",
             "ssh-delegate",
             "ssh-delegate-text",
-            "ssh-exec-text"
+            "ssh-exec-text",
+            "ssh-exec-max-output"
         }) {
             deployment.addClasspathResource("bpmn/" + name + ".bpmn");
         }
@@ -234,6 +235,28 @@ class SshConnectorEngineTest {
                 .hasMessageContaining("wrote more than 2000 bytes to stdout")
                 .hasMessageContaining("The connector caps its output at the string-variable-limit (2000)")
                 .hasMessageContaining("use the delegate (sshExecDelegate), which stores more");
+    }
+
+    /** TEST-4: a connector call whose maxOutputBytes exceeds the limit is refused before the command runs. */
+    @Test
+    void theConnectorRefusesAMaxOutputBytesAboveTheLimitBeforeTheCommandRuns() throws Exception {
+        String marker = "/tmp/cfg9-connector-ran-" + System.nanoTime();
+
+        assertThatThrownBy(() ->
+                        start("ssh-exec-max-output", Map.of("command", "touch " + marker, "maxOutputBytes", 2001)))
+                .isInstanceOf(SshConnectorException.class)
+                .hasMessageContaining("parameter 'maxOutputBytes' is 2001")
+                .hasMessageContaining("string-variable-limit of 2000")
+                .hasMessageContaining("sshExecDelegate");
+        assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
+                .as("no process instance")
+                .isZero();
+        assertThat(SshContainerSupport.exec("sh", "-c", "test -e " + marker + " && echo ran || echo absent"))
+                .as("the server saw no command")
+                .isEqualTo("absent\n");
+        // the edge that still works: maxOutputBytes equal to the limit
+        ProcessInstance instance = start("ssh-exec-max-output", Map.of("command", "echo hi", "maxOutputBytes", 2000));
+        assertThat(historic(instance, "stdout")).isEqualTo("hi\n");
     }
 
     @Test
