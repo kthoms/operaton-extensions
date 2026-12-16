@@ -93,6 +93,7 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
     private String bucket;
     private String prefix = "history/";
     private String endpoint;
+    private boolean allowInsecureHttp;
     private String region;
     private String accessKey;
     private String secretKey;
@@ -139,6 +140,15 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
     /** Endpoint override for S3-compatible services (MinIO, Ceph, LocalStack); unset for AWS S3. */
     public void setEndpoint(String endpoint) {
         this.endpoint = endpoint;
+    }
+
+    /**
+     * Allows an {@code http://} endpoint for a host that is not a loopback address (SEC-3); off by default, so the
+     * credentials and signed requests never travel in clear text to another host. Setting it logs a warning at
+     * startup. Only {@code http} and {@code https} endpoints are accepted either way.
+     */
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
     }
 
     /** AWS region; defaults to {@code us-east-1} with an endpoint override, else the AWS provider chain. */
@@ -291,6 +301,7 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
             throw new IllegalArgumentException("History Archive S3: bucket is required");
         }
         checkUri("endpoint", endpoint);
+        checkTransport("endpoint", endpoint, allowInsecureHttp);
         if ((accessKey == null || accessKey.isBlank()) != (secretKey == null || secretKey.isBlank())) {
             throw new IllegalArgumentException("History Archive S3: access-key and secret-key must be set together");
         }
@@ -637,6 +648,43 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("History Archive S3: " + property + " is not a valid URL: " + value, e);
         }
+    }
+
+    /** Only http and https; plain http only to a loopback host unless {@code allow-insecure-http} is set (a warning). */
+    static void checkTransport(String property, String value, boolean allowInsecureHttp) {
+        if (value == null || value.isBlank()) {
+            return;
+        }
+        URI uri = URI.create(value.trim());
+        String scheme = uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+        if (!scheme.equals("http") && !scheme.equals("https")) {
+            throw new IllegalArgumentException("History Archive S3: " + property
+                    + " must use http or https, was scheme '" + uri.getScheme() + "'");
+        }
+        if (scheme.equals("https") || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!allowInsecureHttp) {
+            throw new IllegalArgumentException("History Archive S3: " + property + " (host " + uri.getHost() + ")"
+                    + " uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (credentials and signed requests would travel in clear text)");
+        }
+        LOG.warn(
+                "History Archive S3: {} uses plain http to a non-loopback host ({}): allow-insecure-http is set, so"
+                        + " credentials and signed requests travel in clear text",
+                property,
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        if (host == null) {
+            return false;
+        }
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
     }
 
     private static String blankToNull(String value) {

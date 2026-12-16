@@ -129,7 +129,7 @@ class ElasticsearchClientRegistryTest {
         ElasticsearchConnectionProperties copy = original.copy();
 
         // a new field must be added to copy(): this count fails first and points here
-        assertThat(fields).isEqualTo(17);
+        assertThat(fields).isEqualTo(18);
         assertThat(copy).isNotSameAs(original);
         for (Field field : ElasticsearchConnectionProperties.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {

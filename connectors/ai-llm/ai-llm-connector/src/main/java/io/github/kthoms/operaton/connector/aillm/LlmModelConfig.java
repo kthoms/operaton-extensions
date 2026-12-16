@@ -4,7 +4,11 @@
  */
 package io.github.kthoms.operaton.connector.aillm;
 
+import java.net.URI;
 import java.time.Duration;
+import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * One named model: which provider, endpoint and model to call and with which defaults. A JavaBean,
@@ -26,7 +30,10 @@ public class LlmModelConfig {
     /** Default number of HTTP retries LangChain4j makes for a failed provider call. */
     public static final int DEFAULT_MAX_RETRIES = 2;
 
+    private static final Logger LOG = LoggerFactory.getLogger(LlmModelConfig.class);
+
     private String provider;
+    private boolean allowInsecureHttp;
     private String baseUrl;
     private String model;
     private String apiKey;
@@ -49,6 +56,7 @@ public class LlmModelConfig {
         this.maxTokens = other.maxTokens;
         this.maxRetries = other.maxRetries;
         this.structuredOutput = other.structuredOutput;
+        this.allowInsecureHttp = other.allowInsecureHttp;
     }
 
     /**
@@ -76,6 +84,9 @@ public class LlmModelConfig {
         }
         if (baseUrl != null && !baseUrl.isBlank() && !baseUrl.matches("(?i)https?://.+")) {
             throw new AiLlmException(prefix + "base-url must be an http(s) URL, was '" + baseUrl + "'");
+        }
+        if (baseUrl != null && !baseUrl.isBlank()) {
+            checkTransport(prefix, "base-url", baseUrl);
         }
         if (temperature != null && (temperature < 0.0 || temperature > 2.0)) {
             throw new AiLlmException(prefix + "temperature must be between 0.0 and 2.0, was " + temperature);
@@ -207,6 +218,62 @@ public class LlmModelConfig {
     /** {@code prompt}, {@code json-object} or {@code json-schema}, see {@link StructuredOutputMode}. */
     public void setStructuredOutput(String structuredOutput) {
         this.structuredOutput = structuredOutput;
+    }
+
+    /**
+     * Allows {@code http://} URLs that are not loopback addresses (SEC-3). Off by default: with it off, the
+     * credentials never travel in clear text to another host, and only {@code http} and {@code https} are
+     * accepted. Setting it logs a warning at startup.
+     */
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
+    /**
+     * Only {@code http} and {@code https}; plain {@code http} only to a loopback host unless
+     * {@code allow-insecure-http} is set, which logs a warning.
+     */
+    private void checkTransport(String where, String property, String value) {
+        URI uri;
+        try {
+            uri = URI.create(value.trim());
+        } catch (IllegalArgumentException e) {
+            // the value may carry a key or secret: do not echo it
+            throw new AiLlmException(where + property + " is not a valid URL");
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if (!scheme.equals("http") && !scheme.equals("https")) {
+            throw new AiLlmException(where + property + " must use http or https");
+        }
+        if (scheme.equals("https") || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!allowInsecureHttp) {
+            throw new AiLlmException(where + property
+                    + " uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (credentials would travel in clear text)");
+        }
+        LOG.warn(
+                "{}{} uses plain http to a non-loopback host ({}): allow-insecure-http is set, so"
+                        + " credentials travel in clear text",
+                where,
+                property,
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        if (host == null) {
+            return false;
+        }
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
     }
 
     @Override

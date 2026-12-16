@@ -240,6 +240,7 @@ boolean: durations are ISO 8601 (`PT15M`), lists comma-separated (`TASKS,VARIABL
 | `bucket` | none, required | The bucket the archives are written to. |
 | `prefix` | `history/` | Key prefix; a trailing `/` is added. Keys are `<prefix><processInstanceId>.json.gz`. |
 | `endpoint` | none | Endpoint override for S3-compatible services; unset for AWS S3. |
+| `allow-insecure-http` | `false` | Allows an `http://` `endpoint` for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so credentials and signed requests do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `region` | `us-east-1` with an endpoint, else the AWS chain | AWS region. |
 | `access-key`, `secret-key`, `session-token` | none | Static credentials (together); unset: the AWS default provider chain. Never logged. |
 | `path-style-access` | `true` with an endpoint, else `false` | Path-style addressing. |

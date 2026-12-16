@@ -26,6 +26,7 @@ class IncidentNotifierAutoConfigurationTest {
                         "operaton.extensions.plugin.incident-notifier.email.port=2525",
                         "operaton.extensions.plugin.incident-notifier.email.from=ops@example.org",
                         "operaton.extensions.plugin.incident-notifier.email.to=team@example.org",
+                        "operaton.extensions.plugin.incident-notifier.allow-insecure-http=true",
                         "operaton.extensions.plugin.incident-notifier.webhook.url=http://hooks.example.org/x",
                         "operaton.extensions.plugin.incident-notifier.webhook.headers.Authorization=Bearer t")
                 .run(context -> {
