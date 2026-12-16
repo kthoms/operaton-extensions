@@ -37,6 +37,7 @@ public class SftpInboundPollers implements SmartLifecycle {
                     .depth(in.getDepth())
                     .stablePolls(in.getStablePolls())
                     .pollInterval(in.getPollInterval())
+                    .claimTimeout(in.getClaimTimeout())
                     .batchSize(in.getBatchSize())
                     .completion(in.getCompletion())
                     .processedDirectory(in.getProcessedDirectory())
