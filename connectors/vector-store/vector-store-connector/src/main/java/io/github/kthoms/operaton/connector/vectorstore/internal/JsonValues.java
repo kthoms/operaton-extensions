@@ -13,7 +13,8 @@ import org.operaton.bpm.engine.variable.value.ObjectValue;
 /**
  * Turns search matches into a variable value the engine can store. A list of maps stored as a plain
  * Java object needs Java serialization, which the engine disables by default, and its text can be
- * longer than a string variable (4000 characters) holds. Matches are therefore stored as an object
+ * longer than a string variable holds (ACT_RU_VARIABLE.TEXT_: 2000 characters on Oracle, 4000 on the
+ * other databases). Matches are therefore always stored as an object
  * value in the JSON data format, which needs a JSON serializer in the engine (Spin JSON,
  * {@code operaton-engine-plugin-spin} with {@code operaton-spin-dataformat-json-jackson}); without one
  * the call fails with an explanation instead of a serialization error at flush time. Stateless.

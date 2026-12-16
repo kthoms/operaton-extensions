@@ -46,7 +46,7 @@ When not to use it:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.vector-store</groupId>
   <artifactId>vector-store-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <!-- Connect, which runs the vector-store-* connectors (not needed for the delegates) -->
 <dependency>
@@ -302,10 +302,11 @@ database fails the task, not the start.
 |---|---|---|
 | `provider` | `openai` | `openai` (OpenAI and compatible endpoints) or `azure-openai`. |
 | `base-url` | OpenAI's | API base URL, e.g. `http://localhost:11434/v1` for Ollama; required for Azure. |
+| `allow-insecure-http` | `false` | Allows an `http://` base URL for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so the API key and the texts to embed do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `model` | | Embedding model (deployment name for Azure). Required. |
 | `api-key` | | Optional for `openai` (local servers need none), required for Azure. Never logged, never accepted as process data. |
 | `dimensions` | model's own | Shorten the vectors, for models that support it (OpenAI `text-embedding-3`). |
-| `timeout` | `60s` | Timeout of one embedding request. |
+| `timeout` | `60s` | Timeout of one embedding request. With the JDK HTTP client of langchain4j (always when `tls` is configured) it bounds the wait for the response headers only: langchain4j sets it as `HttpRequest.timeout` and sends with a blocking `send`, and its builder offers no hook to wrap that call, so a server that sends the headers and then stalls the body blocks the calling thread (a job-executor thread) until the connection drops. Put a gateway with a response-body timeout in front of the embedding server if it can stall. |
 | `max-retries` | 2 | HTTP retries of a failed request (0 to 10). |
 | `batch-size` | 64 | Chunks per request (1 to 2048). |
 | `tls.ca-certificate` | JVM default trust | PEM file with the CA(s) to trust for an https endpoint. |
@@ -377,14 +378,16 @@ Java 17.
 [`example/`](example/): a support desk imports its help articles into pgvector and every ticket
 looks up the closest articles before an agent answers; with Ollama for the embeddings, an
 end-to-end integration test against pgvector (Testcontainers), and the error path of an embedding
-outage. Run it with `docker compose up -d --wait` and `../../../mvnw spring-boot:run`, test it with
-`../../../mvnw verify` (see its README).
+outage. Run it from `connectors/vector-store` with `docker compose -f example/compose.yaml up -d --wait`,
+`./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`, test it with
+`./mvnw verify` (see its README).
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/vector-store -amd verify          # all modules; Docker is required
-./mvnw -B -pl connectors/vector-store/vector-store-connector -am verify -Doperaton.version=2.0.0
+cd connectors/vector-store   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify          # all modules; Docker is required
+./mvnw -B -pl vector-store-connector -am verify -Doperaton.version=2.0.0
 ```
 
 The second form builds one module against another Operaton version (the pins are in

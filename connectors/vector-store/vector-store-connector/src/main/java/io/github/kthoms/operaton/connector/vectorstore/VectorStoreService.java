@@ -130,8 +130,10 @@ public final class VectorStoreService {
             if (config == null) {
                 throw new VectorStoreException("Embedding model '" + name + "' has no configuration");
             }
-            config.validate(name);
-            models.put(name, EmbeddingModels.create(name, config));
+            // snapshot first: a later change of the caller's bean must not bypass validation
+            EmbeddingModelConfig snapshot = new EmbeddingModelConfig(config);
+            snapshot.validate(name);
+            models.put(name, EmbeddingModels.create(name, snapshot));
         });
         Map<String, StoreHandle> handles = new LinkedHashMap<>();
         storeConfigs.forEach((name, config) -> {
@@ -141,13 +143,14 @@ public final class VectorStoreService {
             if (config == null) {
                 throw new VectorStoreException("Store '" + name + "' has no configuration");
             }
-            config.validate(name);
-            EmbeddingModel model = models.get(config.getEmbeddingModel());
+            StoreConfig snapshot = new StoreConfig(config);
+            snapshot.validate(name);
+            EmbeddingModel model = models.get(snapshot.getEmbeddingModel());
             if (model == null) {
-                throw new VectorStoreException("Store '" + name + "': embedding-model '" + config.getEmbeddingModel()
+                throw new VectorStoreException("Store '" + name + "': embedding-model '" + snapshot.getEmbeddingModel()
                         + "' is not configured; configured: " + models.keySet());
             }
-            handles.put(name, new StoreHandle(name, new StoreConfig(config), config.getEmbeddingModel(), model));
+            handles.put(name, new StoreHandle(name, snapshot, snapshot.getEmbeddingModel(), model));
         });
         if (handles.isEmpty()) {
             throw new VectorStoreException("No vector store is configured; configure at least one store");
