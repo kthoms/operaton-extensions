@@ -17,7 +17,7 @@ public class AwsLambdaConnectorProperties {
     /** Connection used when a call names none; optional when exactly one connection is configured. */
     private String defaultConnection;
 
-    /** Length that text results and error messages are cut to, 1 to 4000. */
+    /** Longest text stored as a String variable (a longer one becomes a JSON object value), 1 to 4000. */
     private int stringVariableLimit = LambdaRegistry.DEFAULT_STRING_VARIABLE_LIMIT;
 
     /** The named connections. */

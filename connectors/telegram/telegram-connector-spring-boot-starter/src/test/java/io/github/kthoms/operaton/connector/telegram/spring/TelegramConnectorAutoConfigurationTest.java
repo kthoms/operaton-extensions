@@ -14,6 +14,8 @@ import io.github.kthoms.operaton.connector.telegram.TelegramConnectorPlugin;
 import io.github.kthoms.operaton.connector.telegram.delegate.TelegramDelegate;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.springframework.beans.factory.ObjectProvider;
@@ -88,7 +90,12 @@ class TelegramConnectorAutoConfigurationTest {
                         .hasFailed()
                         .getFailure()
                         .hasStackTraceContaining("Telegram bot 'a': token is required"));
-        runner.withPropertyValues(P + "bots.a.token=1:x", P + "string-variable-limit=4001")
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, 4001})
+    void refusesToStartWithAStringVariableLimitOutsideOneTo4000(int limit) {
+        runner.withPropertyValues(P + "bots.a.token=1:x", P + "string-variable-limit=" + limit)
                 .run(context -> assertThat(context)
                         .hasFailed()
                         .getFailure()

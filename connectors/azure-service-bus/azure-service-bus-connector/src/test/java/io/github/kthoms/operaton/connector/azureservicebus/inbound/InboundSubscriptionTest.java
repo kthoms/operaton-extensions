@@ -32,7 +32,6 @@ class InboundSubscriptionTest {
         assertThat(s.prefetchCount()).isZero();
         assertThat(s.maxLockRenewal()).isEqualTo(Duration.ofMinutes(5));
         assertThat(s.sessions()).isFalse();
-        assertThat(s.maxVariableLength()).isEqualTo(2000);
         assertThat(s.retryBackoff()).isEqualTo(Duration.ofSeconds(5));
         assertThat(s.variables()).containsOnlyKeys("payload");
         assertThat(s.entity()).isEqualTo("q");
@@ -156,9 +155,8 @@ class InboundSubscriptionTest {
         invalid(b -> b.maxLockRenewal(Duration.ofHours(25)), "maxLockRenewal");
         invalid(b -> b.maxConcurrentSessions(2), "needs sessions=true");
         invalid(b -> b.maxConcurrentSessions(0), "maxConcurrentSessions must be at least 1");
-        invalid(b -> b.maxVariableLength(0), "maxVariableLength");
-        invalid(b -> b.maxVariableLength(4001), "maxVariableLength");
-        assertThat(valid().maxVariableLength(4000).build().maxVariableLength()).isEqualTo(4000);
+        invalid(b -> b.maxBodyBytes(0), "maxBodyBytes must be at least 1");
+        assertThat(valid().build().maxBodyBytes()).isEqualTo(10L * 1024 * 1024);
         assertThat(valid().maxLockRenewal(Duration.ZERO)
                         .retryBackoff(Duration.ZERO)
                         .build()

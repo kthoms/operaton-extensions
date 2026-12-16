@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_customer-retrieve-delegate" targetNamespace="http://operaton.org/extensions/stripe/test">
+  <!-- A read through the delegate, then a wait so that the stored variables can be read as typed values -->
+  <bpmn:process id="customer-retrieve-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="retrieveCustomer" name="Retrieve customer" operaton:asyncBefore="true"
+                      operaton:class="io.github.kthoms.operaton.connector.stripe.delegate.CustomerRetrieveDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="account">${account}</operaton:inputParameter>
+          <operaton:inputParameter name="customerId">cus_42</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">cu</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="retrieveCustomer"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="retrieveCustomer" targetRef="wait"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="wait" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

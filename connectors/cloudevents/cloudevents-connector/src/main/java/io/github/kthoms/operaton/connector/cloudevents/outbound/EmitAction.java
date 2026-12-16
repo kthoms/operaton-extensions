@@ -25,6 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.impl.context.Context;
@@ -140,6 +141,22 @@ public final class EmitAction {
      */
     public static Map<String, Object> execute(
             CloudEventTargets targets, Map<String, Object> parameters, DelegateExecution execution) {
+        return execute(targets, parameters, execution, outputs -> outputs);
+    }
+
+    /**
+     * Like {@link #execute(CloudEventTargets, Map, DelegateExecution)}, but passes the outputs known before the send
+     * ({@code id}, {@code type}, {@code source}, {@code target}, {@code mode}, {@code deliveryMode}) through
+     * {@code beforeSend} first, and returns what it returns (plus {@code status}). The hook runs before anything is
+     * sent, so it can refuse an event whose outputs could not be stored.
+     *
+     * @param beforeSend maps the outputs; an exception it throws stops the send
+     */
+    public static Map<String, Object> execute(
+            CloudEventTargets targets,
+            Map<String, Object> parameters,
+            DelegateExecution execution,
+            UnaryOperator<Map<String, Object>> beforeSend) {
         for (String name : parameters.keySet()) {
             if (!PARAMETERS.contains(name)) {
                 throw new IllegalArgumentException("Unknown parameter '%s' for CloudEvents; known: %s"
@@ -159,6 +176,7 @@ public final class EmitAction {
         outputs.put("target", target.name());
         outputs.put("mode", mode.name());
         outputs.put("deliveryMode", deliveryMode.name());
+        outputs = new LinkedHashMap<>(beforeSend.apply(outputs));
         if (deliveryMode == DeliveryMode.IMMEDIATE) {
             outputs.put("status", sender.send(event, mode));
         } else {

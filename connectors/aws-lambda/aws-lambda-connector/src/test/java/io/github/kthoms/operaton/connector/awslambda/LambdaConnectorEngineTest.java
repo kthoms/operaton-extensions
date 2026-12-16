@@ -34,7 +34,6 @@ class LambdaConnectorEngineTest extends AbstractLambdaEngineTest {
         assertThat(historic(instance, "executedVersion")).isEqualTo("$LATEST");
         assertThat((String) historic(instance, "requestId")).isNotBlank();
         assertThat(historic(instance, "functionError")).isNull();
-        assertThat(historic(instance, "payloadOverflow")).isEqualTo(false);
     }
 
     @Test
@@ -225,12 +224,11 @@ class LambdaConnectorEngineTest extends AbstractLambdaEngineTest {
     }
 
     @Test
-    void responseTooLongForAStringVariableIsNotStoredAsOne() {
-        ProcessInstance instance = start("lambda-invoke", variables(Map.of("mode", "big")));
+    void aResponseLongerThanTheLimitIsReturnedWholeAndMappedAsJsonWithS() {
+        ProcessInstance instance = start("lambda-invoke-json", variables(Map.of("mode", "big")));
 
-        assertThat(historic(instance, "payloadOverflow")).isEqualTo(true);
-        assertThat(historic(instance, "reply")).isNull();
         assertThat((Integer) historic(instance, "payloadLength")).isGreaterThan(5000);
+        assertThat(historic(instance, "reply").toString()).contains("\"data\"").contains("xxxxxxxxxx");
     }
 
     @Test

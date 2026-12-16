@@ -147,6 +147,21 @@ class InboundWebhookTest {
     }
 
     @Test
+    void withoutAJsonSerializerALongTextIsAnsweredWith500SoTelegramResendsAndNothingStarts() {
+        start(null);
+
+        assertThat(post(SECRET, message(3001, 555, 31, null, "feedback: " + "x".repeat(2500))))
+                .isEqualTo(new TelegramWebhookHandler.Response(500, "update failed"));
+
+        assertThat(count("feedback")).isZero();
+        assertThat(logs.list)
+                .anyMatch(e -> e.getLevel() == Level.ERROR
+                        && e.getFormattedMessage().contains("webhook update failed")
+                        && e.getThrowableProxy() != null
+                        && e.getThrowableProxy().getMessage().contains("the engine has no serializer"));
+    }
+
+    @Test
     void aButtonPressByWebhookCorrelatesAndIsAnswered() {
         start(null);
         engine.getRuntimeService().startProcessInstanceByKey("order-approval", Map.of("orderId", "4711"));

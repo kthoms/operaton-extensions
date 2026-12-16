@@ -22,8 +22,15 @@ import org.operaton.bpm.engine.impl.context.Context;
  */
 public final class TwilioAccountRegistry {
 
+    /** Default longest text a delegate stores as a string variable: the width of the text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = 2000;
+
+    /** Largest allowed string variable limit: the width of the text column on every other supported database. */
+    public static final int MAX_STRING_VARIABLE_LIMIT = 4000;
+
     private final Map<String, TwilioClient> clients = new LinkedHashMap<>();
     private final String defaultAccount;
+    private final int stringVariableLimit;
 
     /**
      * @param configs the accounts by name; at least one
@@ -32,10 +39,31 @@ public final class TwilioAccountRegistry {
      * @throws TwilioException for an empty or invalid configuration
      */
     public TwilioAccountRegistry(Map<String, TwilioAccountConfig> configs, String defaultAccount) {
-        this(configs, defaultAccount, Sleeper.real());
+        this(configs, defaultAccount, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param stringVariableLimit longest text a delegate stores as a string variable, 1 to 4000
+     * @throws TwilioException for an invalid configuration or a limit outside 1 to 4000
+     */
+    public TwilioAccountRegistry(
+            Map<String, TwilioAccountConfig> configs, String defaultAccount, int stringVariableLimit) {
+        this(configs, defaultAccount, stringVariableLimit, Sleeper.real());
     }
 
     TwilioAccountRegistry(Map<String, TwilioAccountConfig> configs, String defaultAccount, Sleeper sleeper) {
+        this(configs, defaultAccount, DEFAULT_STRING_VARIABLE_LIMIT, sleeper);
+    }
+
+    TwilioAccountRegistry(
+            Map<String, TwilioAccountConfig> configs, String defaultAccount, int stringVariableLimit, Sleeper sleeper) {
+        if (stringVariableLimit < 1 || stringVariableLimit > MAX_STRING_VARIABLE_LIMIT) {
+            throw new TwilioException("string-variable-limit must be between 1 and " + MAX_STRING_VARIABLE_LIMIT
+                    + ", was " + stringVariableLimit
+                    + ": the engine stores a string variable in ACT_RU_VARIABLE.TEXT_, 2000 characters on Oracle and "
+                    + "4000 on the other databases; no supported database stores more");
+        }
+        this.stringVariableLimit = stringVariableLimit;
         if (configs == null || configs.isEmpty()) {
             throw new TwilioException("No Twilio account configured: define at least one account under "
                     + "operaton.extensions.connector.twilio.accounts");
@@ -54,6 +82,11 @@ public final class TwilioAccountRegistry {
                     + "' is not configured; configured: " + clients.keySet());
         }
         this.defaultAccount = defaultAccount == null || defaultAccount.isBlank() ? null : defaultAccount;
+    }
+
+    /** Longest text a delegate stores as a string variable. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /** The accounts whose {@link TwilioAccountConfig#worstCaseCall()} is longer than {@code lockTimeMillis}. */

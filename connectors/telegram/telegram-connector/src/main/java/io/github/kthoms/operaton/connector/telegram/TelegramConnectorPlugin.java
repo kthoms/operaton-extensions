@@ -101,6 +101,11 @@ public class TelegramConnectorPlugin extends AbstractProcessEnginePlugin impleme
         this.stringVariableLimitSet = true;
     }
 
+    /** The {@code string-variable-limit} set on the plugin, default 2000. */
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
     /** The inbound routes; see {@link InboundRoute}. */
     public void setRoutes(List<InboundRoute> routes) {
         this.routes = new ArrayList<>(routes);

@@ -43,8 +43,8 @@ public final class ChatChannelRegistry implements AutoCloseable {
      * @param configs the channels by name; at least one
      * @param defaultChannel the channel used when a call names none; may be {@code null} when there
      *     is exactly one channel
-     * @param stringVariableLimit length the {@code responseBody} result is cut to, 1 to 4000, so it fits a
-     *     string variable
+     * @param stringVariableLimit longest text the delegate stores as a string variable, 1 to 4000 (a longer
+     *     {@code responseBody} becomes a JSON object value; the connector returns it whole)
      * @throws ChatException for an empty or invalid configuration or a limit outside 1 to 4000
      */
     public ChatChannelRegistry(Map<String, ChatChannelConfig> configs, String defaultChannel, int stringVariableLimit) {
@@ -145,7 +145,7 @@ public final class ChatChannelRegistry implements AutoCloseable {
         return clients.computeIfAbsent(resolved, n -> new ChatClient(n, config, stringVariableLimit));
     }
 
-    /** The length the {@code responseBody} result is cut to. */
+    /** The longest text the delegate stores as a string variable; the delegate converts a longer {@code responseBody}, the connector returns it whole. */
     public int stringVariableLimit() {
         return stringVariableLimit;
     }

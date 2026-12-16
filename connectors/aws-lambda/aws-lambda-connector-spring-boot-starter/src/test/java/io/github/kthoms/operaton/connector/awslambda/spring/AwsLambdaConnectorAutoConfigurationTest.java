@@ -11,6 +11,8 @@ import io.github.kthoms.operaton.connector.awslambda.LambdaRegistry;
 import io.github.kthoms.operaton.connector.awslambda.delegate.LambdaInvokeDelegate;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -67,9 +69,10 @@ class AwsLambdaConnectorAutoConfigurationTest {
                         .hasStackTraceContaining("access-key and secret-key must be set together"));
     }
 
-    @Test
-    void refusesToStartWithStringVariableLimitAbove4000() {
-        runner.withPropertyValues(P + "string-variable-limit=4001", P + "connections.main.region=eu-west-1")
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, 4001})
+    void refusesToStartWithStringVariableLimitOutsideOneTo4000(int limit) {
+        runner.withPropertyValues(P + "string-variable-limit=" + limit, P + "connections.main.region=eu-west-1")
                 .run(context -> assertThat(context)
                         .hasFailed()
                         .getFailure()
