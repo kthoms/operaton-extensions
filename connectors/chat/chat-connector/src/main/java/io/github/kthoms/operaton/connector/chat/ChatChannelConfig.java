@@ -10,7 +10,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Configuration of one named chat channel: which provider, where it lives and with which
@@ -25,7 +28,10 @@ public class ChatChannelConfig {
     /** Default for {@link #getMaxRetries()}. */
     public static final int DEFAULT_MAX_RETRIES = 3;
 
+    private static final Logger LOG = LoggerFactory.getLogger(ChatChannelConfig.class);
+
     private String provider;
+    private boolean allowInsecureHttp;
     private String webhookUrl;
     private String token;
     private String baseUrl;
@@ -215,6 +221,7 @@ public class ChatChannelConfig {
         if (type.isWebhook()) {
             require(where, "webhook-url", webhookUrl, type);
             checkUrl(where, "webhook-url", webhookUrl);
+            checkTransport(where, "webhook-url", webhookUrl);
             forbid(where, "base-url", baseUrl, type);
             forbid(where, "team", team, type);
             if (type != ChatProvider.GENERIC_WEBHOOK) {
@@ -230,6 +237,7 @@ public class ChatChannelConfig {
             }
             if (baseUrl != null) {
                 checkUrl(where, "base-url", baseUrl);
+                checkTransport(where, "base-url", baseUrl);
             }
         }
         if (type != ChatProvider.GENERIC_WEBHOOK && !headers.isEmpty()) {
@@ -303,11 +311,67 @@ public class ChatChannelConfig {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    /**
+     * Allows {@code http://} URLs that are not loopback addresses (SEC-3). Off by default: with it off, the
+     * credentials never travel in clear text to another host, and only {@code http} and {@code https} are
+     * accepted. Setting it logs a warning at startup.
+     */
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
     @Override
     public String toString() {
         return "ChatChannelConfig[provider=" + provider + ", baseUrl=" + baseUrl + ", defaultChannel="
                 + defaultChannel + ", webhookUrl=" + (webhookUrl != null ? "***" : "none") + ", token="
                 + (token != null ? "***" : "none") + "]";
+    }
+
+    /**
+     * Only {@code http} and {@code https}; plain {@code http} only to a loopback host unless
+     * {@code allow-insecure-http} is set, which logs a warning.
+     */
+    private void checkTransport(String where, String property, String value) {
+        URI uri;
+        try {
+            uri = URI.create(value.trim());
+        } catch (IllegalArgumentException e) {
+            // the value may carry a key or secret: do not echo it
+            throw new ChatException(where + property + " is not a valid URL");
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if (!scheme.equals("http") && !scheme.equals("https")) {
+            throw new ChatException(where + property + " must use http or https");
+        }
+        if (scheme.equals("https") || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!allowInsecureHttp) {
+            throw new ChatException(where + property
+                    + " uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (credentials would travel in clear text)");
+        }
+        LOG.warn(
+                "{}{} uses plain http to a non-loopback host ({}): allow-insecure-http is set, so"
+                        + " credentials travel in clear text",
+                where,
+                property,
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        if (host == null) {
+            return false;
+        }
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
     }
 
     /**
@@ -331,6 +395,7 @@ public class ChatChannelConfig {
         copy.maxRetries = maxRetries;
         copy.maxRetryWait = maxRetryWait;
         copy.retryDelay = retryDelay;
+        copy.allowInsecureHttp = allowInsecureHttp;
         return copy;
     }
 }

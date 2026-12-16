@@ -9,6 +9,8 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The configuration of one bot: the token and endpoint of the outbound calls, and how updates arrive. A plain bean so
@@ -16,6 +18,8 @@ import java.util.regex.Pattern;
  * #validate(String)}; not changed afterwards.
  */
 public class TelegramBotConfig {
+
+    private static final Logger LOG = LoggerFactory.getLogger(TelegramBotConfig.class);
 
     /** The public Bot API server. */
     public static final String DEFAULT_BASE_URL = "https://api.telegram.org";
@@ -320,6 +324,13 @@ public class TelegramBotConfig {
         if ("http".equals(uri.getScheme()) && !allowInsecureHttp && !isLoopback(uri.getHost())) {
             throw new TelegramException(where + "base-url must be an https URL (http only for a loopback host, or with"
                     + " allow-insecure-http), because every request carries the bot token");
+        }
+        if ("http".equals(uri.getScheme()) && allowInsecureHttp && !isLoopback(uri.getHost())) {
+            LOG.warn(
+                    "{}base-url uses plain http to a non-loopback host ({}): allow-insecure-http is set, so the bot"
+                            + " token travels in clear text",
+                    where,
+                    uri.getHost());
         }
         positive(where, "connect-timeout", connectTimeout);
         positive(where, "request-timeout", requestTimeout);

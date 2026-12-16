@@ -233,7 +233,8 @@ start with a message that names the setting and never the value.
 | `enabled` | `true` | Register the plugin (Spring Boot only). |
 | `sink` | `http` | `http`, `syslog-tcp` or `syslog-udp`. |
 | `format` | `json` | `json`, `cef` or `rfc5424`. |
-| `http.url` | none, required for `http` | Receiver URL (`http` or `https`; the JVM trust store applies). Plain `http` with `http.authorization` logs a `WARN`. |
+| `http.url` | none, required for `http` | Receiver URL (`http` or `https`; the JVM trust store applies). Plain `http` to a non-loopback host needs `http.allow-insecure-http`. |
+| `http.allow-insecure-http` | `false` | Allows an `http://` `http.url` for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so the audit events and credentials do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `http.authorization` | none | Complete `Authorization` header value, e.g. `Bearer <token>` or `Splunk <token>`. Never logged. |
 | `http.headers.*` | empty | Extra headers. |
 | `http.timeout` | `10s` | Connect and request timeout. |

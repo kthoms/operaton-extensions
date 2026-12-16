@@ -51,6 +51,7 @@ public class AuditExportAutoConfiguration {
         plugin.setCefDeviceVersion(p.getCefDeviceVersion());
         AuditExportProperties.Http http = p.getHttp();
         plugin.setHttpUrl(http.getUrl());
+        plugin.setAllowInsecureHttp(http.isAllowInsecureHttp());
         plugin.setHttpAuthorization(http.getAuthorization());
         plugin.setHttpHeaders(Map.copyOf(http.getHeaders()));
         plugin.setHttpTimeoutMillis((int) http.getTimeout().toMillis());

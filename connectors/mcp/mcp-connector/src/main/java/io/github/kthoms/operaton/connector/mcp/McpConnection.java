@@ -9,6 +9,8 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * A named connection to a remote MCP server: the server's URL, the transport and the credentials to call
@@ -17,6 +19,8 @@ import java.util.Map;
  * other origin (an SSE message endpoint a server names, say) is refused before it is sent.
  */
 public class McpConnection {
+
+    private static final Logger LOG = LoggerFactory.getLogger(McpConnection.class);
 
     /** The MCP HTTP transports the connector supports. */
     public enum Transport {
@@ -263,12 +267,19 @@ public class McpConnection {
     }
 
     static void requireSecureTransport(URI uri, boolean allowInsecureHttp, String where) {
-        if (!"http".equalsIgnoreCase(uri.getScheme()) || allowInsecureHttp) {
+        if (!"http".equalsIgnoreCase(uri.getScheme())) {
             return;
         }
         String host = uri.getHost().toLowerCase(Locale.ROOT);
         boolean loopback = host.equals("localhost") || host.equals("127.0.0.1") || host.equals("[::1]");
-        if (!loopback) {
+        if (!loopback && allowInsecureHttp) {
+            LOG.warn(
+                    "{}plain http to a non-loopback host ({}): allow-insecure-http is set, so credentials travel in"
+                            + " clear text",
+                    where,
+                    uri.getHost());
+        }
+        if (!loopback && !allowInsecureHttp) {
             throw new McpException(where + "credentials would be sent over plain http to " + uri.getHost()
                     + "; use https, or set allow-insecure-http for a trusted network");
         }

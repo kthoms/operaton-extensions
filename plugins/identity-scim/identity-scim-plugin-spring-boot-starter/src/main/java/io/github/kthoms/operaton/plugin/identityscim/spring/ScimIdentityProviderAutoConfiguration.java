@@ -28,6 +28,7 @@ public class ScimIdentityProviderAutoConfiguration {
     public ScimIdentityProviderPlugin scimIdentityProviderPlugin(ScimIdentityProviderProperties properties) {
         ScimIdentityProviderPlugin plugin = new ScimIdentityProviderPlugin();
         plugin.setBaseUrl(properties.getBaseUrl());
+        plugin.setAllowInsecureHttp(properties.isAllowInsecureHttp());
         plugin.setUsersEndpoint(properties.getUsersEndpoint());
         plugin.setGroupsEndpoint(properties.getGroupsEndpoint());
         plugin.setAuthenticationType(name(properties.getAuthenticationType()));

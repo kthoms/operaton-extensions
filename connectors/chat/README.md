@@ -140,6 +140,7 @@ Spring Boot prefix `operaton.extensions.connector.chat.`; on a plain engine the 
 | `channels.<name>.webhook-url` | | Webhook providers: the complete URL (a secret). |
 | `channels.<name>.token` | | API providers (required): bot or access token; `generic-webhook`: optional bearer token. A secret. |
 | `channels.<name>.base-url` | `https://slack.com` for `slack-api` | Server URL; required for `mattermost-api`. |
+| `channels.<name>.allow-insecure-http` | `false` | Allows an `http://` `webhook-url` or `base-url` for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so the webhook secret, the token and the messages do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `channels.<name>.default-channel` | | Room used when a call names none (not for Teams). |
 | `channels.<name>.team` | | Mattermost team name: lets calls name channels by URL name (looked up once, cached). |
 | `channels.<name>.username`, `icon-emoji`, `icon-url` | | Sender appearance (Slack, Mattermost webhook). |

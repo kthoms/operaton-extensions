@@ -45,10 +45,11 @@ class ChatChannelConfigTest {
                 .validate("a");
         config("teams-webhook", c -> c.setWebhookUrl("https://x.webhook.office.com/webhookb2/abc"))
                 .validate("a");
-        config("mattermost-webhook", c -> c.setWebhookUrl("http://mm:8065/hooks/abc"))
+        config("mattermost-webhook", c -> c.setWebhookUrl("https://mm:8065/hooks/abc"))
                 .validate("a");
         config("mattermost-api", c -> {
                     c.setBaseUrl("http://mm:8065");
+                    c.setAllowInsecureHttp(true);
                     c.setToken("t");
                     c.setTeam("demo");
                 })
