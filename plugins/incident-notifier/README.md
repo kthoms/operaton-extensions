@@ -27,7 +27,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.incident-notifier</groupId>
   <artifactId>incident-notifier-plugin</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -53,7 +53,7 @@ Spring Boot (the Operaton starter picks up the plugin bean):
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.incident-notifier</groupId>
   <artifactId>incident-notifier-plugin-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -126,10 +126,13 @@ Plugin property (Java / `bpm-platform.xml`) and Spring Boot property (prefix `op
 | `mailSsl` | `email.ssl` | `false` | Implicit TLS (SMTPS). |
 | `mailTimeoutMillis` | `email.timeout` | 10 s | Connect/read/write timeout. |
 | `webhookUrl` | `webhook.url` | none | Generic webhook; enables the channel. |
+| `allowInsecureHttp` | `allow-insecure-http` | `false` | Allows `http://` webhook URLs (`webhookUrl`, `slackWebhookUrl`, `teamsWebhookUrl`) for hosts that are not loopback addresses, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so the incident details and webhook secrets do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `webhookHeaders` (Map; `webhookHeadersLines` in `bpm-platform.xml`: one `Name=value` per line, blank and `#` lines ignored) | `webhook.headers.<name>` | none | Extra headers, e.g. `Authorization`. |
-| `webhookTimeoutMillis` | `webhook.timeout` | 10 s | Timeout of all webhook channels (Spring Boot: `webhook.timeout`). |
+| `webhookTimeoutMillis` | `webhook.timeout` | 10 s | Timeout of all webhook channels, covering the whole exchange: the response headers and the complete body (Spring Boot: `webhook.timeout`). |
 | `slackWebhookUrl` | `slack.url` | none | Slack incoming webhook. |
 | `teamsWebhookUrl` | `teams.url` | none | Teams webhook. |
+
+Webhook answers are read size-bounded: at most 64 KiB (`HttpJsonPoster.MAX_ANSWER_BYTES`, a constant, not a property). The status decides first: a 2xx answer is a delivered notification whatever its size (a warning is logged when it is over the cap); a non-2xx answer over the cap, announced by `Content-Length` or read, fails the post with the status and the cap in the message and without quoting the body; an error answer within the cap is quoted up to 200 characters.
 
 Secrets (SMTP password, webhook URLs and headers) are never logged; failures log the scheme, host and port only.
 
@@ -145,13 +148,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): a payment process whose "Charge payment" service task fails for large amounts; the resulting incident is mailed to a Mailpit inbox and posted to a webhook. `docker compose up -d --wait`, `./mvnw spring-boot:run`, `./mvnw verify` (see its README).
+[`example/`](example/): a payment process whose "Charge payment" service task fails for large amounts; the resulting incident is mailed to a Mailpit inbox and posted to a webhook. From the extension's root: `cd plugins/incident-notifier`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify` (see its README).
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/incident-notifier -amd verify
-./mvnw -B -pl plugins/incident-notifier/incident-notifier-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/incident-notifier   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl incident-notifier-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 Tests: unit tests (renderer, JSON, dispatcher, configuration validation), embedded-engine tests with `ProcessEngineExtension` and H2 (failed job and external task incidents, rollback, failing channel), GreenMail for SMTP, a JDK `HttpServer` for the webhooks; the example runs the full scenario with PostgreSQL and Mailpit via Testcontainers.
@@ -159,9 +163,10 @@ Tests: unit tests (renderer, JSON, dispatcher, configuration validation), embedd
 ### Design notes and decisions
 
 - The handlers are decorated in `postInit` (after the engine built its handler map), so default, composite and user-registered handlers keep their behaviour.
-- Notification data is collected inside the command (no engine access later) and handed over in a `COMMITTED` transaction listener. Collecting is the only place that catches and counts exceptions inside the engine; delivery runs on daemon threads.
+- Notification data is collected inside the command (no engine access later) and handed over in a `COMMITTED` transaction listener. The engine fires `COMMITTED` *before* it closes the command's database connection, so the listener only queues the incident for the notifier's own threads (the design of the [cloudevents connector](../../connectors/cloudevents/README.md)); mail, webhook and chat calls never run on the committing thread or hold a pooled connection, however slow or down the destination is. Collecting and the hand-over are the only places that catch and count exceptions inside the engine: a failure is logged at `ERROR` with the incident id and counted as dropped (`incidentsDropped`), and deliberately not rethrown, because an exception from a `COMMITTED` listener cannot undo the commit and would make the engine skip the remaining `COMMITTED` listeners of the command (other plugins' after-commit work). There is no throwing failure mode. Delivery runs on daemon threads.
 - Throttle key is the process definition key (all versions together). Windows, buffers and the sender queue are bounded; overflow is counted as dropped and mentioned in the digest.
 - The engine has no shutdown hook for plugins: close the plugin (the starter registers it as a bean `close()`), otherwise the daemon threads end with the JVM and buffered digests are lost.
+- On `close()` the notifier delivers what is buffered and waits up to 10 seconds for running and queued deliveries. Digests still undelivered after that are abandoned loudly: an `ERROR` line per digest with its process definition and incident ids (never the message text), counted in `incidentsDropped`; an interrupted running delivery is counted as a failed digest of its channel.
 - JSON is written by a small internal writer so the artifact has no JSON library dependency (the starter works with Jackson 2 and 3 alike).
 - Guesses: Teams uses the Adaptive Card message format of Workflows webhooks (the retired Office 365 connector cards are not produced); mail is plain text; default STARTTLS is opportunistic, set `mailStartTlsRequired` to enforce it; webhook headers are set from `bpm-platform.xml` with `webhookHeadersLines`.
 - Known limitations: no retry of failed deliveries, no persistence of pending digests, one plugin instance per engine, the starter is built against the parent's Spring Boot version and only the artifact module is verified on each Operaton minor.

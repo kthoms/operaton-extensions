@@ -31,7 +31,7 @@ class PluginConfigurationTest {
     @Test
     void negativeThrottleFails() {
         assertThatThrownBy(() -> preInit(p -> {
-                    p.setWebhookUrl("http://h.example/x");
+                    p.setWebhookUrl("https://h.example/x");
                     p.setThrottleMillis(-1);
                 }))
                 .hasMessageContaining("throttleMillis");
@@ -50,7 +50,7 @@ class PluginConfigurationTest {
         assertThatThrownBy(() -> preInit(p -> p.setMailHost("smtp.example.org")))
                 .hasMessageContaining("mailFrom and mailTo");
         assertThatThrownBy(() -> preInit(p -> {
-                    p.setWebhookUrl("http://h.example/x");
+                    p.setWebhookUrl("https://h.example/x");
                     p.setMailTo("a@example.org");
                 }))
                 .hasMessageContaining("mailHost");
@@ -59,7 +59,7 @@ class PluginConfigurationTest {
     @Test
     void unknownPlaceholderFails() {
         assertThatThrownBy(() -> preInit(p -> {
-                    p.setWebhookUrl("http://h.example/x");
+                    p.setWebhookUrl("https://h.example/x");
                     p.setSubject("Hello @WHO");
                 }))
                 .hasMessageContaining("@WHO");
@@ -68,7 +68,7 @@ class PluginConfigurationTest {
     @Test
     void badTimeZoneFails() {
         assertThatThrownBy(() -> preInit(p -> {
-                    p.setWebhookUrl("http://h.example/x");
+                    p.setWebhookUrl("https://h.example/x");
                     p.setTimeZone("Mars/Base");
                 }))
                 .hasMessageContaining("timeZone");
@@ -77,7 +77,7 @@ class PluginConfigurationTest {
     @Test
     void unknownIncidentTypeFailsWhenTheEngineIsInitialised() {
         IncidentNotifierPlugin plugin = new IncidentNotifierPlugin();
-        plugin.setWebhookUrl("http://h.example/x");
+        plugin.setWebhookUrl("https://h.example/x");
         plugin.setIncidentTypes("doesNotExist");
         ProcessEngineConfigurationImpl cfg = new StandaloneInMemProcessEngineConfiguration();
         cfg.setJdbcUrl("jdbc:h2:mem:cfg-test-" + System.nanoTime());
@@ -89,7 +89,7 @@ class PluginConfigurationTest {
     @Test
     void aPluginInstanceServesOneEngineOnly() {
         IncidentNotifierPlugin plugin = new IncidentNotifierPlugin();
-        plugin.setWebhookUrl("http://h.example/x");
+        plugin.setWebhookUrl("https://h.example/x");
         plugin.preInit(new StandaloneInMemProcessEngineConfiguration());
 
         assertThatThrownBy(() -> plugin.preInit(new StandaloneInMemProcessEngineConfiguration()))

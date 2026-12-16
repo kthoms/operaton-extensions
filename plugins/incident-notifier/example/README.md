@@ -20,8 +20,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-docker compose up -d --wait        # PostgreSQL :5432 (operaton/operaton), Mailpit SMTP :1025, UI :8025
-../../../mvnw spring-boot:run
+cd plugins/incident-notifier                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait        # PostgreSQL :5432 (operaton/operaton), Mailpit SMTP :1025, UI :8025
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo), mail inbox: http://localhost:8025
 ```
 
@@ -41,5 +43,6 @@ Error path: start it with `amount=5000`; after the single attempt fails an incid
 ## Run the tests
 
 ```bash
-../../../mvnw verify               # Testcontainers (PostgreSQL, Mailpit); on Colima export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify               # Testcontainers (PostgreSQL, Mailpit); on Colima export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock
 ```

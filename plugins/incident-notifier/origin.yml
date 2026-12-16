@@ -1,0 +1,8 @@
+# Upstream source of this port; read by tools/backport/backport_check.py.
+# See docs/conventions/licensing-and-attribution.md#ports-and-direct-copies.
+repo: camunda-community-hub/email-incident-notification-plugin
+license: Apache-2.0
+track: commits
+ported: 65fcaeb401ac06dcc2b4b779a19ec02ba1f1f086
+reviewed: 65fcaeb401ac06dcc2b4b779a19ec02ba1f1f086
+archived: false
