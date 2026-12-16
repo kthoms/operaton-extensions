@@ -11,6 +11,7 @@ import java.util.Map;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
+import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
 
 public final class EngineSupport {
 
@@ -26,11 +27,19 @@ public final class EngineSupport {
     }
 
     public static ProcessEngineExtension engine(AzureServiceBusConnectorPlugin plugin) {
+        return engine(plugin, false);
+    }
+
+    /** An engine with the Connect plugin and, if {@code spin}, Spin's JSON serializer (long texts become JSON values). */
+    public static ProcessEngineExtension engine(AzureServiceBusConnectorPlugin plugin, boolean spin) {
         return ProcessEngineExtension.builder()
                 .closeEngineAfterAllTests()
                 .configurator(configuration -> {
                     List<ProcessEnginePlugin> plugins = new ArrayList<>();
                     plugins.add(new ConnectProcessEnginePlugin());
+                    if (spin) {
+                        plugins.add(new SpinProcessEnginePlugin());
+                    }
                     plugins.add(plugin);
                     configuration.setProcessEnginePlugins(plugins);
                     configuration.setBeans(new HashMap<>());

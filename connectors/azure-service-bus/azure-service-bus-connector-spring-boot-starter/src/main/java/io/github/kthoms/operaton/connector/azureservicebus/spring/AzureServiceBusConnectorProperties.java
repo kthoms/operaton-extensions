@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.azureservicebus.spring;
 
 import io.github.kthoms.operaton.connector.azureservicebus.AzureConnectionConfig;
+import io.github.kthoms.operaton.connector.azureservicebus.AzureConnectionRegistry;
 import io.github.kthoms.operaton.connector.azureservicebus.inbound.BodyFormat;
 import io.github.kthoms.operaton.connector.azureservicebus.inbound.InboundAction;
 import io.github.kthoms.operaton.connector.azureservicebus.inbound.InboundSubscription;
@@ -29,6 +30,13 @@ public class AzureServiceBusConnectorProperties {
     /** The named Azure Service Bus connections (namespace, credentials, timeouts). */
     private Map<String, AzureConnectionConfig> connections = new LinkedHashMap<>();
 
+    /**
+     * Longest text stored as a string variable, 1 to 4000; a longer text (a mapped inbound value, the message id the
+     * delegate writes) is stored as a JSON object value, which needs Spin JSON. 2000 is the text column on Oracle; on
+     * the other databases you may raise it to 4000.
+     */
+    private int stringVariableLimit = AzureConnectionRegistry.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private final Consumer consumer = new Consumer();
 
     /** Inbound subscriptions: Service Bus messages that start processes or correlate messages. */
@@ -48,6 +56,14 @@ public class AzureServiceBusConnectorProperties {
 
     public void setDefaultConnection(String defaultConnection) {
         this.defaultConnection = defaultConnection;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public Map<String, AzureConnectionConfig> getConnections() {
@@ -126,8 +142,6 @@ public class AzureServiceBusConnectorProperties {
         private int maxConcurrentSessions = 1;
         /** DEAD_LETTER, DROP or ABANDON. */
         private PoisonHandling onPoison = PoisonHandling.DEAD_LETTER;
-        /** Longest string of a mapped variable, 1 to 4000; a longer value makes the message poison. */
-        private int maxVariableLength = InboundSubscription.DEFAULT_MAX_VARIABLE_LENGTH;
 
         public String getName() {
             return name;
@@ -289,12 +303,17 @@ public class AzureServiceBusConnectorProperties {
             this.onPoison = onPoison;
         }
 
-        public int getMaxVariableLength() {
-            return maxVariableLength;
-        }
-
+        /**
+         * Retired: a mapped text over the limit is no longer poison but stored as a JSON object value. Refuses the old
+         * property so that it is not ignored silently.
+         *
+         * @throws IllegalArgumentException always
+         */
         public void setMaxVariableLength(int maxVariableLength) {
-            this.maxVariableLength = maxVariableLength;
+            throw new IllegalArgumentException("subscriptions[].max-variable-length was replaced by the setting"
+                    + " operaton.extensions.connector.azure-service-bus.string-variable-limit (1 to 4000, default"
+                    + " 2000): a longer text is no longer poison but stored as a JSON object value, which needs Spin"
+                    + " JSON; remove max-variable-length from subscription '" + name + "'");
         }
 
         /**
@@ -321,7 +340,6 @@ public class AzureServiceBusConnectorProperties {
                     .sessions(sessions)
                     .maxConcurrentSessions(maxConcurrentSessions)
                     .onPoison(onPoison)
-                    .maxVariableLength(maxVariableLength)
                     .build();
         }
     }

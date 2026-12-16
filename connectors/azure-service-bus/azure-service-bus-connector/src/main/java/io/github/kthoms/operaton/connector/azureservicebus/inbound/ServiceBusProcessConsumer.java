@@ -15,6 +15,7 @@ import com.azure.messaging.servicebus.models.ServiceBusReceiveMode;
 import io.github.kthoms.operaton.connector.azureservicebus.AzureConnection;
 import io.github.kthoms.operaton.connector.azureservicebus.AzureServiceBusException;
 import io.github.kthoms.operaton.connector.azureservicebus.internal.Failures;
+import io.github.kthoms.operaton.connector.azureservicebus.internal.LongText;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import org.operaton.bpm.engine.RuntimeService;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -115,7 +117,9 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
     }
 
     /**
-     * Creates the consumer; nothing is started yet.
+     * Creates the consumer with the default {@code string-variable-limit} (2000) and no engine configuration: a text
+     * over the limit is then poison, because without the configuration the consumer cannot tell whether the engine could
+     * store a JSON object value. Use the overload with the limit and the configuration.
      *
      * @param subscription the subscription
      * @param connection the Azure Service Bus connection the subscription receives through
@@ -128,11 +132,44 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
             AzureConnection connection,
             RuntimeService runtimeService,
             Duration shutdownTimeout) {
+        return create(
+                subscription,
+                connection,
+                runtimeService,
+                LongText.DEFAULT_STRING_VARIABLE_LIMIT,
+                null,
+                shutdownTimeout);
+    }
+
+    /**
+     * Creates the consumer; nothing is started yet.
+     *
+     * @param subscription the subscription
+     * @param connection the Azure Service Bus connection the subscription receives through
+     * @param runtimeService the engine's runtime service
+     * @param stringVariableLimit the longest mapped text stored as a string variable, 1 to 4000; a longer one becomes a
+     *     JSON object value
+     * @param engineConfiguration the configuration of that engine, which says whether it can store such a value
+     * @param shutdownTimeout how long {@link #close()} waits for the handlers
+     * @return the consumer
+     * @throws AzureServiceBusException when the limit is outside 1 to 4000
+     */
+    public static ServiceBusProcessConsumer create(
+            InboundSubscription subscription,
+            AzureConnection connection,
+            RuntimeService runtimeService,
+            int stringVariableLimit,
+            ProcessEngineConfigurationImpl engineConfiguration,
+            Duration shutdownTimeout) {
         Objects.requireNonNull(subscription, "subscription");
         Objects.requireNonNull(connection, "connection");
         Objects.requireNonNull(runtimeService, "runtimeService");
         Objects.requireNonNull(shutdownTimeout, "shutdownTimeout");
-        return create(subscription, connection, new MessageHandler(subscription, runtimeService), shutdownTimeout);
+        return create(
+                subscription,
+                connection,
+                new MessageHandler(subscription, runtimeService, stringVariableLimit, engineConfiguration),
+                shutdownTimeout);
     }
 
     /** For tests: the same with another handler. */

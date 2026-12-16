@@ -38,7 +38,10 @@ public class AzureServiceBusConnectorAutoConfiguration {
     @ConditionalOnMissingBean
     AzureConnectionRegistry azureConnectionRegistry(AzureServiceBusConnectorProperties properties) {
         return new AzureConnectionRegistry(
-                properties.getConnections(), properties.getDefaultConnection(), DeliveryFailureHandler.logging());
+                properties.getConnections(),
+                properties.getDefaultConnection(),
+                DeliveryFailureHandler.logging(),
+                properties.getStringVariableLimit());
     }
 
     /** The registry is owned (and closed) by its own bean; the plugin only closes what it started. */

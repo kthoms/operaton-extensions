@@ -5,6 +5,8 @@
 package io.github.kthoms.operaton.connector.azureservicebus.delegate;
 
 import io.github.kthoms.operaton.connector.azureservicebus.AzureConnectionRegistry;
+import io.github.kthoms.operaton.connector.azureservicebus.internal.LongText;
+import io.github.kthoms.operaton.connector.azureservicebus.outbound.OutboundMessage;
 import io.github.kthoms.operaton.connector.azureservicebus.outbound.SendOutcome;
 import io.github.kthoms.operaton.connector.azureservicebus.outbound.ServiceBusSendAction;
 import java.util.ArrayList;
@@ -13,13 +15,16 @@ import java.util.List;
 import java.util.Map;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * Sends a message to a Service Bus queue or topic ({@code servicebus-send}); use as {@code
  * operaton:delegateExpression="${serviceBusSend}"} or {@code operaton:class}. It is the {@link JavaDelegate}
  * alternative to the connector and takes the same parameters, read from the service task's <em>input parameters</em>
  * ({@code operaton:inputOutput}, which are local variables of the activity); other local variables are ignored. The
- * id the message carries is written as the process variable {@code <resultPrefix>MessageId}; the prefix is the
+ * id the message carries is written as the process variable {@code <resultPrefix>MessageId} (a longer text than the
+ * {@code string-variable-limit} as a JSON object value, see {@link LongText}); the prefix is the
  * parameter {@code resultPrefix}, default {@code serviceBus}.
  * Parameters: see {@link ServiceBusSendAction}.
  *
@@ -66,10 +71,35 @@ public class ServiceBusSendDelegate implements JavaDelegate {
                 parameters.put(name, execution.getVariableLocal(name));
             }
         }
+        AzureConnectionRegistry connections = registry != null ? registry : AzureConnectionRegistry.current();
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        int limit = connections.stringVariableLimit();
         SendOutcome outcome = ServiceBusSendAction.execute(
-                registry != null ? registry : AzureConnectionRegistry.current(), parameters, execution, false);
+                connections,
+                parameters,
+                execution,
+                false,
+                message -> refuseUnstorableMessageId(message, limit, configuration));
         Object custom = execution.getVariableLocal(RESULT_PREFIX);
         String prefix = custom == null || custom.toString().isBlank() ? DEFAULT_PREFIX : custom.toString();
-        execution.setVariable(prefix + "MessageId", outcome.messageId());
+        execution.setVariable(prefix + "MessageId", LongText.textValue(outcome.messageId(), limit, configuration));
+    }
+
+    /**
+     * The message id is the one text the delegate stores, and it is known before the send (the parameter or a UUID, at
+     * most {@value OutboundMessage#MAX_ID_LENGTH} characters). A send must not fail while storing its result: the job
+     * would run again and send the message a second time. So when the id is longer than the {@code
+     * string-variable-limit} and the engine cannot store a JSON object value, the send is refused before it.
+     */
+    private static void refuseUnstorableMessageId(
+            OutboundMessage message, int limit, ProcessEngineConfigurationImpl configuration) {
+        if (message.messageId().length() > limit) {
+            LongText.requireStorable(
+                    configuration,
+                    "servicebus-send",
+                    "the message id has " + message.messageId().length() + " characters and the string-variable-limit"
+                            + " is only " + limit,
+                    message.messageId().length());
+        }
     }
 }

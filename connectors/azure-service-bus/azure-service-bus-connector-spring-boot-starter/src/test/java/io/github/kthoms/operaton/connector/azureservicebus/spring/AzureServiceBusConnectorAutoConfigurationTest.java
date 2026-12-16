@@ -14,6 +14,8 @@ import io.github.kthoms.operaton.connector.azureservicebus.inbound.InboundSubscr
 import io.github.kthoms.operaton.connector.azureservicebus.inbound.PoisonHandling;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -71,6 +73,49 @@ class AzureServiceBusConnectorAutoConfigurationTest {
     }
 
     @Test
+    void theStringVariableLimitDefaultsTo2000AndIsBoundToTheRegistry() {
+        runner.withPropertyValues(
+                        P + "connections.main.connection-string=" + CONNECTION_STRING,
+                        P + "connections.main.emulator=true")
+                .run(context -> assertThat(
+                                context.getBean(AzureConnectionRegistry.class).stringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(
+                        P + "connections.main.connection-string=" + CONNECTION_STRING,
+                        P + "connections.main.emulator=true",
+                        P + "string-variable-limit=3000")
+                .run(context -> assertThat(
+                                context.getBean(AzureConnectionRegistry.class).stringVariableLimit())
+                        .isEqualTo(3000));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "-1", "4001"})
+    void aStringVariableLimitOutsideOneTo4000StopsTheApplicationAtStartup(String limit) {
+        runner.withPropertyValues(
+                        P + "connections.main.connection-string=" + CONNECTION_STRING,
+                        P + "connections.main.emulator=true",
+                        P + "string-variable-limit=" + limit)
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + limit));
+    }
+
+    @Test
+    void theRetiredMaxVariableLengthOfASubscriptionIsRefusedNotIgnored() {
+        runner.withPropertyValues(
+                        P + "connections.main.connection-string=" + CONNECTION_STRING,
+                        P + "connections.main.emulator=true",
+                        P + "subscriptions[0].name=orders",
+                        P + "subscriptions[0].queue=order-placed",
+                        P + "subscriptions[0].action=start-process",
+                        P + "subscriptions[0].process-definition-key=order-process",
+                        P + "subscriptions[0].max-variable-length=3000")
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasStackTraceContaining("max-variable-length was replaced")
+                        .hasStackTraceContaining("string-variable-limit"));
+    }
+
+    @Test
     void noConnectionStopsTheApplicationAtStartup() {
         runner.run(
                 context -> assertThat(context.getStartupFailure())
@@ -111,7 +156,6 @@ class AzureServiceBusConnectorAutoConfigurationTest {
                         P + "subscriptions[0].concurrency=4",
                         P + "subscriptions[0].max-lock-renewal=2m",
                         P + "subscriptions[0].retry-backoff=20s",
-                        P + "subscriptions[0].max-variable-length=3000",
                         P + "subscriptions[1].name=payments",
                         P + "subscriptions[1].topic=payments",
                         P + "subscriptions[1].subscription=engine",
@@ -129,7 +173,6 @@ class AzureServiceBusConnectorAutoConfigurationTest {
                     assertThat(s.concurrency()).isEqualTo(4);
                     assertThat(s.maxLockRenewal()).isEqualTo(Duration.ofMinutes(2));
                     assertThat(s.retryBackoff()).isEqualTo(Duration.ofSeconds(20));
-                    assertThat(s.maxVariableLength()).isEqualTo(3000);
                     assertThat(s.variables()).containsOnlyKeys("amount");
                     InboundSubscription p = properties.getSubscriptions().get(1).toSubscription();
                     assertThat(p.entity()).isEqualTo("payments/engine");

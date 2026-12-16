@@ -30,12 +30,6 @@ import java.util.Objects;
  */
 public final class InboundSubscription {
 
-    /** The default of {@link #maxVariableLength()}: the width of the engine's text column on Oracle. */
-    public static final int DEFAULT_MAX_VARIABLE_LENGTH = 2000;
-
-    /** The largest {@link #maxVariableLength()}: the width of the engine's text column elsewhere. */
-    public static final int MAX_MAX_VARIABLE_LENGTH = 4000;
-
     /** The longest business key: the width of the engine's business key column. */
     public static final int MAX_BUSINESS_KEY_LENGTH = 255;
 
@@ -62,7 +56,6 @@ public final class InboundSubscription {
     private final boolean sessions;
     private final int maxConcurrentSessions;
     private final PoisonHandling onPoison;
-    private final int maxVariableLength;
 
     private InboundSubscription(Builder b) {
         this.name = requireText(b.name, "name");
@@ -162,13 +155,6 @@ public final class InboundSubscription {
         }
         this.maxConcurrentSessions = b.maxConcurrentSessions;
         this.onPoison = Objects.requireNonNull(b.onPoison, "onPoison");
-        if (b.maxVariableLength < 1 || b.maxVariableLength > MAX_MAX_VARIABLE_LENGTH) {
-            throw invalid(
-                    name,
-                    "maxVariableLength must be between 1 and %d (the engine's text column holds 2000 characters on Oracle, 4000 elsewhere), was %d"
-                            .formatted(MAX_MAX_VARIABLE_LENGTH, b.maxVariableLength));
-        }
-        this.maxVariableLength = b.maxVariableLength;
     }
 
     public static Builder builder(String name) {
@@ -315,14 +301,9 @@ public final class InboundSubscription {
         return onPoison;
     }
 
-    /** The longest string a mapped variable may have; a longer value makes the message poison. */
-    public int maxVariableLength() {
-        return maxVariableLength;
-    }
-
     /**
      * Builder; not thread-safe. Defaults: JSON bodies, concurrency 1, no prefetch, lock renewal for up to 5 minutes, a
-     * retry backoff of 5 seconds, no sessions, poison messages dead-lettered, variables of at most 2000 characters.
+     * retry backoff of 5 seconds, no sessions, poison messages dead-lettered.
      */
     public static final class Builder {
         private final String name;
@@ -345,7 +326,6 @@ public final class InboundSubscription {
         private boolean sessions;
         private int maxConcurrentSessions = 1;
         private PoisonHandling onPoison = PoisonHandling.DEAD_LETTER;
-        private int maxVariableLength = DEFAULT_MAX_VARIABLE_LENGTH;
 
         private Builder(String name) {
             this.name = name;
@@ -495,12 +475,6 @@ public final class InboundSubscription {
 
         public Builder onPoison(PoisonHandling onPoison) {
             this.onPoison = Objects.requireNonNull(onPoison, "onPoison");
-            return this;
-        }
-
-        /** Longest string of a mapped variable, 1 to 4000; default 2000. */
-        public Builder maxVariableLength(int maxVariableLength) {
-            this.maxVariableLength = maxVariableLength;
             return this;
         }
 
