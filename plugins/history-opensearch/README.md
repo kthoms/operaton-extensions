@@ -59,7 +59,7 @@ decision instances and identity links are not indexed (they are logs, not curren
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.history-opensearch</groupId>
   <artifactId>history-opensearch-plugin-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 

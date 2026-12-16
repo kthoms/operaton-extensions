@@ -18,7 +18,7 @@ The connector is registered through the Operaton Connect SPI (`META-INF/services
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.aws-lambda</groupId>
   <artifactId>aws-lambda-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -34,7 +34,7 @@ Configure at least one connection (see Configuration); the application refuses t
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.aws-lambda</groupId>
   <artifactId>aws-lambda-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -48,7 +48,7 @@ configuration.getProcessEnginePlugins().add(plugin);
 // after the engine is closed: plugin.close();
 ```
 
-**Shared engine / distribution**: put `aws-lambda-connector-0.1.0.jar` and the AWS SDK jars it depends on into the engine's `lib/` and add `io.github.kthoms.operaton.connector.awslambda.AwsLambdaConnectorPlugin` to the process engine plugins in `bpm-platform.xml`. `bpm-platform.xml` converts plugin properties only to text, `int`, `long`, `float` and `boolean`, so the plugin's `connections` (a map of objects) cannot be set there: add a small subclass of `AwsLambdaConnectorPlugin` whose constructor calls `setConnections` (and `setDefaultConnection`), with secrets from environment variables for example, and name that subclass in `bpm-platform.xml`; `stringVariableLimit` can stay a plugin property there.
+**Shared engine / distribution**: put `aws-lambda-connector-0.2.0.jar` and the AWS SDK jars it depends on into the engine's `lib/` and add `io.github.kthoms.operaton.connector.awslambda.AwsLambdaConnectorPlugin` to the process engine plugins in `bpm-platform.xml`. `bpm-platform.xml` converts plugin properties only to text, `int`, `long`, `float` and `boolean`, so the plugin's `connections` (a map of objects) cannot be set there: add a small subclass of `AwsLambdaConnectorPlugin` whose constructor calls `setConnections` (and `setDefaultConnection`), with secrets from environment variables for example, and name that subclass in `bpm-platform.xml`; `stringVariableLimit` can stay a plugin property there.
 
 **IAM and scoping.** The IAM identity needs `lambda:InvokeFunction` on the functions it calls. Scope the permission to the specific function ARNs (and qualifiers) the processes use, never `*`: `functionName` is a process parameter, so whoever can influence the variable behind it can run any function the identity may invoke, with that function's role, and a full ARN may even name another account's function. Never take `functionName` from user input. As a second guard the connection can list the functions it may call: `allowed-functions` (see Configuration) refuses every other function before the call.
 

@@ -2,6 +2,28 @@
 
 All notable changes to this extension. Generated at release time from Conventional Commits; do not edit by hand.
 
+## [0.2.0](https://github.com/kthoms/operaton-extensions/compare/plugins/history-opensearch/v0.1.0...plugins/history-opensearch/v0.2.0) (2026-12-16)
+
+### ⚠ Breaking Changes
+
+- **extensions:** refuse plain http to non-loopback hosts unless opted in (SEC-3) (#306) ([788412e](https://github.com/kthoms/operaton-extensions/commit/788412ed546da64644783b0c9828c34f9076cc76))
+- **plugin-history-opensearch:** send history events outside the COMMITTED listener ([81c64cc](https://github.com/kthoms/operaton-extensions/commit/81c64cc62eb97d7a23c2894b33f6b9ff4f2b6b37))
+
+### Features
+
+- give every Java extension its own Maven Wrapper (#212) ([6a4eacf](https://github.com/kthoms/operaton-extensions/commit/6a4eacf5cad7aa08d3c9ae25a4fa0368c393b0f8))
+
+### Bug Fixes
+
+- **extensions:** refuse plain http to non-loopback hosts unless opted in (SEC-3) (#306) ([788412e](https://github.com/kthoms/operaton-extensions/commit/788412ed546da64644783b0c9828c34f9076cc76))
+- **extensions:** bound the size of answers read from external systems (#287) ([9b42eaf](https://github.com/kthoms/operaton-extensions/commit/9b42eaf849e4fcbbc3ba271b16e8fb826767b20d))
+- **plugin-history-opensearch:** close() returns only after the interrupted sends reported their outcome ([3a7a13e](https://github.com/kthoms/operaton-extensions/commit/3a7a13e2655e9570567b2d308f0c3db3b94ba8ff))
+- **plugin-history-opensearch:** send history events outside the COMMITTED listener ([81c64cc](https://github.com/kthoms/operaton-extensions/commit/81c64cc62eb97d7a23c2894b33f6b9ff4f2b6b37))
+- **examples:** add the REST starter where the walkthrough calls /engine-rest (#237) ([3ef0537](https://github.com/kthoms/operaton-extensions/commit/3ef053782394cb08e8bf3db3a6576874a3f52c49))
+- **examples:** publish example ports on the loopback interface only (#222) ([18aaf3b](https://github.com/kthoms/operaton-extensions/commit/18aaf3b6f518adbeccbc64b1c237c1909be2c4b5))
+- bound the whole HTTP exchange, response body included, by the request timeout (#171) ([97d4b35](https://github.com/kthoms/operaton-extensions/commit/97d4b357fda2b9b6c92bf0e86205039c5893d320))
+- **connectors:** fall back to the shared registry outside a command on Operaton 2.2 (#163) ([c7f8e08](https://github.com/kthoms/operaton-extensions/commit/c7f8e08b8073dd9adb6fb1d1218d0759875bacd9))
+
 ## [0.1.0](https://github.com/kthoms/operaton-extensions/tree/plugins/history-opensearch/v0.1.0/plugins/history-opensearch) (2026-12-06)
 
 ### Features

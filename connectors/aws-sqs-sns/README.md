@@ -25,7 +25,7 @@ Plain engine or any JVM application:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.aws-sqs-sns</groupId>
   <artifactId>aws-sqs-sns-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -48,7 +48,7 @@ Spring Boot:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.aws-sqs-sns</groupId>
   <artifactId>aws-sqs-sns-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
