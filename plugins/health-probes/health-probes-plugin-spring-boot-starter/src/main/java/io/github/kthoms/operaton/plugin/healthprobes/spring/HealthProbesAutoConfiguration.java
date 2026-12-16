@@ -6,8 +6,6 @@ package io.github.kthoms.operaton.plugin.healthprobes.spring;
 
 import io.github.kthoms.operaton.plugin.healthprobes.HealthChecks;
 import io.github.kthoms.operaton.plugin.healthprobes.HealthProbesPlugin;
-import java.util.LinkedHashSet;
-import java.util.Set;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -50,46 +48,45 @@ public class HealthProbesAutoConfiguration {
     }
 
     @Bean
-    public HealthIndicator operatonJobExecutorHealthIndicator(
-            HealthProbesPlugin plugin, HealthProbesProperties properties) {
-        return indicator(plugin, properties, HealthChecks.JOB_EXECUTOR);
+    public HealthIndicator operatonJobExecutorHealthIndicator(HealthProbesPlugin plugin) {
+        return new OperatonHealthIndicator(plugin, HealthChecks.JOB_EXECUTOR);
     }
 
     @Bean
-    public HealthIndicator operatonDatabaseHealthIndicator(
-            HealthProbesPlugin plugin, HealthProbesProperties properties) {
-        return indicator(plugin, properties, HealthChecks.DATABASE);
+    public HealthIndicator operatonDatabaseHealthIndicator(HealthProbesPlugin plugin) {
+        return new OperatonHealthIndicator(plugin, HealthChecks.DATABASE);
     }
 
     @Bean
-    public HealthIndicator operatonDeploymentsHealthIndicator(
-            HealthProbesPlugin plugin, HealthProbesProperties properties) {
-        return indicator(plugin, properties, HealthChecks.DEPLOYMENTS);
+    public HealthIndicator operatonDeploymentsHealthIndicator(HealthProbesPlugin plugin) {
+        return new OperatonHealthIndicator(plugin, HealthChecks.DEPLOYMENTS);
     }
 
     @Bean
-    public HealthIndicator operatonFailedJobsHealthIndicator(
-            HealthProbesPlugin plugin, HealthProbesProperties properties) {
-        return indicator(plugin, properties, HealthChecks.FAILED_JOBS);
+    public HealthIndicator operatonFailedJobsHealthIndicator(HealthProbesPlugin plugin) {
+        return new OperatonHealthIndicator(plugin, HealthChecks.FAILED_JOBS);
     }
 
-    /**
-     * The indicator starts all checks of the groups the check belongs to at once, so a group whose members the Actuator
-     * evaluates one after another takes as long as its slowest check, not the sum.
-     */
-    private static HealthIndicator indicator(
-            HealthProbesPlugin plugin, HealthProbesProperties properties, String check) {
-        Set<String> group = new LinkedHashSet<>();
-        group.add(check);
-        if (properties.isConfigureHealthGroups()) {
-            if (properties.getLivenessChecks().contains(check)) {
-                group.addAll(properties.getLivenessChecks());
-            }
-            if (properties.getReadinessChecks().contains(check)) {
-                group.addAll(properties.getReadinessChecks());
-            }
-        }
-        return new OperatonHealthIndicator(plugin, check, group);
+    /** The checks of the {@code liveness} group as one indicator; see {@link OperatonGroupHealthIndicator}. */
+    @Bean
+    @ConditionalOnProperty(
+            prefix = HealthProbesProperties.PREFIX,
+            name = "configure-health-groups",
+            matchIfMissing = true)
+    public HealthIndicator operatonLivenessHealthIndicator(
+            HealthProbesPlugin plugin, HealthProbesProperties properties) {
+        return new OperatonGroupHealthIndicator(plugin, properties.getLivenessChecks());
+    }
+
+    /** The checks of the {@code readiness} group as one indicator; see {@link OperatonGroupHealthIndicator}. */
+    @Bean
+    @ConditionalOnProperty(
+            prefix = HealthProbesProperties.PREFIX,
+            name = "configure-health-groups",
+            matchIfMissing = true)
+    public HealthIndicator operatonReadinessHealthIndicator(
+            HealthProbesPlugin plugin, HealthProbesProperties properties) {
+        return new OperatonGroupHealthIndicator(plugin, properties.getReadinessChecks());
     }
 
     private static long millis(String property, java.time.Duration value, long minimumMillis) {

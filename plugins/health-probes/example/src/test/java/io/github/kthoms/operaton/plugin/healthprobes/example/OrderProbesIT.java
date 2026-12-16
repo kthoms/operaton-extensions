@@ -102,14 +102,9 @@ class OrderProbesIT {
         Probe readiness = probe("readiness");
 
         assertThat(liveness.status()).isEqualTo(200);
-        assertThat(liveness.body()).contains("\"operatonJobExecutor\"").doesNotContain("operatonDatabase");
+        assertThat(liveness.body()).contains("\"jobExecutor\"").doesNotContain("database");
         assertThat(readiness.status()).isEqualTo(200);
-        assertThat(readiness.body())
-                .contains(
-                        "\"operatonJobExecutor\"",
-                        "\"operatonDatabase\"",
-                        "\"operatonDeployments\"",
-                        "\"operatonFailedJobs\"");
+        assertThat(readiness.body()).contains("\"jobExecutor\"", "\"database\"", "\"deployments\"", "\"failedJobs\"");
     }
 
     @Test

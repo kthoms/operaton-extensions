@@ -26,7 +26,9 @@ class HealthProbesAutoConfigurationTest {
                             "operatonJobExecutorHealthIndicator",
                             "operatonDatabaseHealthIndicator",
                             "operatonDeploymentsHealthIndicator",
-                            "operatonFailedJobsHealthIndicator");
+                            "operatonFailedJobsHealthIndicator",
+                            "operatonLivenessHealthIndicator",
+                            "operatonReadinessHealthIndicator");
         });
     }
 
@@ -113,5 +115,16 @@ class HealthProbesAutoConfigurationTest {
                         .hasStackTraceContaining("operaton.extensions.plugin.health-probes.cache-ttl"));
         runner.withPropertyValues("operaton.extensions.plugin.health-probes.cache-ttl=0s")
                 .run(ctx -> assertThat(ctx).hasNotFailed());
+    }
+
+    @Test
+    void theGroupIndicatorsAreNotRegisteredWhenTheGroupsAreNotConfigured() {
+        runner.withPropertyValues("operaton.extensions.plugin.health-probes.configure-health-groups=false")
+                .run(ctx -> assertThat(ctx.getBeansOfType(HealthIndicator.class))
+                        .containsOnlyKeys(
+                                "operatonJobExecutorHealthIndicator",
+                                "operatonDatabaseHealthIndicator",
+                                "operatonDeploymentsHealthIndicator",
+                                "operatonFailedJobsHealthIndicator"));
     }
 }

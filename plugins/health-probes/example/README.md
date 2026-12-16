@@ -40,8 +40,8 @@ Throwaway credentials: PostgreSQL `operaton`/`operaton`, Cockpit `demo`/`demo`.
 
 ## Walkthrough
 
-1. Both probes answer `200` with `"status":"UP"`; the readiness answer lists `operatonJobExecutor`, `operatonDatabase`,
-   `operatonDeployments` and `operatonFailedJobs`.
+1. Both probes answer `200` with `"status":"UP"`; the readiness answer lists the checks `jobExecutor`, `database`,
+   `deployments` and `failedJobs` with their status and detail.
 2. Happy path: start an order with the REST API or Tasklist (`order-fulfillment`, variable `sku` = `SKU-1`); it ends at
    "Order shipped".
 3. Error path: start three orders with `sku` = `UNKNOWN`. Each fails "Validate order" without retries. After the third,
