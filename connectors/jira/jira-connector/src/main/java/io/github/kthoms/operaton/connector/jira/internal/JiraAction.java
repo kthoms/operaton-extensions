@@ -108,10 +108,10 @@ public enum JiraAction {
             return out;
         }
     },
-    SEARCH_ISSUES("jira-search-issues", Set.of("jql", "maxResults", "fields")) {
+    SEARCH_ISSUES("jira-search-issues", Set.of("jql", "jqlParameters", "maxResults", "fields")) {
         @Override
         Map<String, Object> run(JiraClient client, JiraParams p) {
-            String jql = p.requiredString("jql");
+            String jql = Jql.bind(p.requiredString("jql"), p.map("jqlParameters"));
             Integer requestedMax = p.intValue("maxResults");
             int max = requestedMax == null ? DEFAULT_MAX_RESULTS : requestedMax;
             if (max < 1 || max > MAX_RESULTS_LIMIT) {
@@ -333,6 +333,11 @@ public enum JiraAction {
     /** The connector id, for example {@code jira-create-issue}. */
     public String id() {
         return id;
+    }
+
+    /** Whether the operation changes something in Jira (everything except reading an issue and searching). */
+    public boolean changesJira() {
+        return this != GET_ISSUE && this != SEARCH_ISSUES;
     }
 
     /** The parameter names this operation accepts (its own and the common ones). */
