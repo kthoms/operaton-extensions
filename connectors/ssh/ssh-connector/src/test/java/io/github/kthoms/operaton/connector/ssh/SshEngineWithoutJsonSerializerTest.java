@@ -34,7 +34,9 @@ class SshEngineWithoutJsonSerializerTest {
         SshServerConfig fitting = TestServers.main();
         fitting.setMaxOutputBytes(2000);
         plugin = new SshConnectorPlugin();
-        plugin.setServers(Map.of("main", TestServers.main(), "fitting", fitting));
+        SshServerConfig oneOver = TestServers.main();
+        oneOver.setMaxOutputBytes(2001);
+        plugin.setServers(Map.of("main", TestServers.main(), "fitting", fitting, "oneOver", oneOver));
         plugin.setDefaultServer("main");
         StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
         configuration.setProcessEngineName("ssh-no-spin");
@@ -47,6 +49,7 @@ class SshEngineWithoutJsonSerializerTest {
         engine.getRepositoryService()
                 .createDeployment()
                 .addClasspathResource("bpmn/ssh-delegate-text-no-spin.bpmn")
+                .addClasspathResource("bpmn/ssh-delegate-text-no-spin-cap.bpmn")
                 .addClasspathResource("bpmn/ssh-delegate-text.bpmn")
                 .deploy();
     }
@@ -88,5 +91,45 @@ class SshEngineWithoutJsonSerializerTest {
                         .singleResult()
                         .getValue())
                 .isEqualTo("hi\n");
+    }
+
+    @Test
+    void aCapOneAboveTheLimitIsRefusedBeforeTheCommandRuns() throws Exception {
+        // the edge: limit 2000, the server's cap 2001
+        String marker = "/tmp/cfg9-ran-edge-" + System.nanoTime();
+
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey(
+                                "ssh-delegate-text-no-spin", Map.of("command", "touch " + marker, "server", "oneOver")))
+                .hasStackTraceContaining("Refused the SSH command before it ran")
+                .hasStackTraceContaining("the output cap is 2001 bytes (max-output-bytes)");
+        assertThat(SshContainerSupport.exec("sh", "-c", "test -e " + marker + " && echo ran || echo absent"))
+                .as("the server saw no command")
+                .isEqualTo("absent\n");
+    }
+
+    @Test
+    void aCallThatLowersTheCapToTheLimitRunsWithoutSpinOnAServerWithTheDefaultCap() {
+        // the server "main" has the 65536 default, the call sets maxOutputBytes=2000 (the limit)
+        var instance = engine.getRuntimeService()
+                .startProcessInstanceByKey(
+                        "ssh-delegate-text-no-spin-cap",
+                        Map.of("command", "echo hi", "server", "main", "maxOutputBytes", 2000));
+        assertThat(engine.getHistoryService()
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .variableName("outStdout")
+                        .singleResult()
+                        .getValue())
+                .isEqualTo("hi\n");
+    }
+
+    @Test
+    void aCallCapOneAboveTheLimitIsRefusedWithoutSpin() {
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey(
+                                "ssh-delegate-text-no-spin-cap",
+                                Map.of("command", "echo hi", "server", "main", "maxOutputBytes", 2001)))
+                .hasStackTraceContaining("the output cap is 2001 bytes (max-output-bytes)");
     }
 }

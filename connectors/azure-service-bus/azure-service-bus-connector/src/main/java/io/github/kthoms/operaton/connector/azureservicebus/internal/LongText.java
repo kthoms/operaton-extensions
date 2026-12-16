@@ -40,8 +40,8 @@ import org.operaton.bpm.engine.variable.value.ObjectValue;
  * {@code operaton-spin-dataformat-json-jackson}); without one the call fails with an explanation instead of the
  * database error. Stateless.
  *
- * <p>Copied from the AI LLM connector of this repository (self-contained extensions share no code), which
- * ported it from CIB seven's {@code AgentResponseImpl}.
+ * <p>Copied from the AWS DynamoDB connector of this repository (self-contained extensions share no code), which
+ * copied it from the AI LLM connector, which ported it from CIB seven's {@code AgentResponseImpl}.
  */
 public final class LongText {
 

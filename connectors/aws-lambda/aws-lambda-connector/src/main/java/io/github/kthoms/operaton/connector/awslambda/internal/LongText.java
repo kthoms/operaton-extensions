@@ -16,7 +16,8 @@
  *
  * Ported from https://github.com/cibseven/cibseven/blob/main/connect/ai-agent/src/main/java/org/cibseven/connect/ai/agent/impl/AgentResponseImpl.java (Apache-2.0)
  * Copied from connectors/aws-dynamodb (internal/LongText.java) of this repository, which copied it from connectors/ai-llm.
- * Changes: package, the Lambda exception and messages, the unused value(Object, ...) method dropped.
+ * Changes: package, the Lambda exception and messages, the unused value(Object, ...) method dropped,
+ * MissingSerializerException added (ERR-9).
  */
 package io.github.kthoms.operaton.connector.awslambda.internal;
 
@@ -50,6 +51,22 @@ public final class LongText {
     public static final int MAX_STRING_VARIABLE_LIMIT = 4000;
 
     private LongText() {}
+
+    /**
+     * The engine has no serializer for the JSON data format. A subtype so that a caller that already got the
+     * confirmation of the remote system (ERR-9) can tell this failure from every other one.
+     */
+    public static final class MissingSerializerException extends LambdaConnectorException {
+        private static final long serialVersionUID = 1L;
+
+        MissingSerializerException(String message) {
+            super(message);
+        }
+
+        MissingSerializerException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
 
     /**
      * Checks a configured limit.
@@ -129,10 +146,10 @@ public final class LongText {
         }
         try {
             if (configuration.getVariableSerializers().findSerializerForValue(value) == null) {
-                throw new LambdaConnectorException(missingSerializer(what));
+                throw new MissingSerializerException(missingSerializer(what));
             }
         } catch (ProcessEngineException e) {
-            throw new LambdaConnectorException(missingSerializer(what), e);
+            throw new MissingSerializerException(missingSerializer(what), e);
         }
     }
 

@@ -31,8 +31,9 @@ import org.operaton.bpm.engine.impl.context.Context;
  * }</pre>
  *
  * Every output becomes a local variable of the activity named {@code cloudevents} plus the capitalized output name:
- * {@code cloudeventsId}, {@code cloudeventsStatus}, ... A text longer than the {@code string-variable-limit} is stored
- * as a JSON object value (see {@link LongText}). See {@link EmitAction} for the parameters. Thread-safe.
+ * {@code cloudeventsId}, {@code cloudeventsStatus}, ... A generated event id longer than the {@code
+ * string-variable-limit} is stored as a JSON object value (see {@link LongText}); the other outputs are the process's
+ * own inputs and are stored as they are. See {@link EmitAction} for the parameters. Thread-safe.
  */
 public class CloudEventsDelegate implements JavaDelegate {
 
@@ -65,33 +66,35 @@ public class CloudEventsDelegate implements JavaDelegate {
             }
         }
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
-        Map<String, Object> outputs =
-                EmitAction.execute(targets, parameters, execution, known -> refuseUnstorable(known, configuration));
+        Object given = parameters.get(EmitAction.ID);
+        boolean idGenerated = given == null || given.toString().isBlank();
+        Map<String, Object> outputs = EmitAction.execute(
+                targets, parameters, execution, known -> refuseUnstorable(known, idGenerated, configuration));
         outputs.forEach((name, value) -> execution.setVariableLocal(
                 "cloudevents" + Character.toUpperCase(name.charAt(0)) + name.substring(1),
-                LongText.value(value, stringVariableLimit, configuration)));
+                // CFG-9: type, source, target and the enum names are values the process (or the configuration)
+                // supplied, handed back as they are; only an id the connector generated is converted
+                idGenerated && "id".equals(name) ? LongText.value(value, stringVariableLimit, configuration) : value));
     }
 
     /**
-     * The text outputs are known before the send (the id, type and source of the event, the target name). A send must
-     * not fail while storing its result: with an {@code IMMEDIATE} delivery the job would run again and send the event a
-     * second time. So when one of them is longer than the {@code string-variable-limit} and the engine cannot store a
-     * JSON object value, the send is refused before it; outputs that fit are never refused.
+     * The one text output the connector builds is the generated id (a UUID of 36 characters), known before the send;
+     * the other outputs are the process's own input handed back and are stored as they are. A send must not fail while
+     * storing its result: with an {@code IMMEDIATE} delivery the job would run again and send the event a second time.
+     * So when a generated id is longer than the {@code string-variable-limit} and the engine cannot store a JSON
+     * object value, the send is refused before it; an id that fits is never refused.
      */
     private Map<String, Object> refuseUnstorable(
-            Map<String, Object> known, ProcessEngineConfigurationImpl configuration) {
-        int longest = known.values().stream()
-                .filter(String.class::isInstance)
-                .mapToInt(value -> ((String) value).length())
-                .max()
-                .orElse(0);
-        if (longest > stringVariableLimit) {
+            Map<String, Object> known, boolean idGenerated, ProcessEngineConfigurationImpl configuration) {
+        Object id = known.get("id");
+        int length = id instanceof String text ? text.length() : 0;
+        if (idGenerated && length > stringVariableLimit) {
             LongText.requireStorable(
                     configuration,
                     "emit",
-                    "an output has " + longest + " characters and the string-variable-limit is only "
+                    "the generated event id has " + length + " characters and the string-variable-limit is only "
                             + stringVariableLimit,
-                    longest);
+                    length);
         }
         return known;
     }

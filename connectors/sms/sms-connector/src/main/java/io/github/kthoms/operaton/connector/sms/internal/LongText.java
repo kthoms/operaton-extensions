@@ -17,8 +17,9 @@
  * Ported from https://github.com/cibseven/cibseven/blob/main/connect/ai-agent/src/main/java/org/cibseven/connect/ai/agent/impl/AgentResponseImpl.java (Apache-2.0)
  * Copied from connectors/notion (delegate/LongText.java) of this repository, which copied it from connectors/ai-llm.
  * Changes: Operaton packages, the SMS exception and messages, public for the delegate and the callback handler;
- * requireStorable() takes the length of the longest result text (to say how far the limit can be raised); the
- * map and list handling and jsonValue() left out (the connector stores no maps or lists).
+ * requireStorable() takes the length of the longest result text (to say how far the limit can be raised);
+ * printable() added (a log-safe, cut text for log lines and error messages); the map and list handling and
+ * jsonValue() left out (the connector stores no maps or lists).
  */
 package io.github.kthoms.operaton.connector.sms.internal;
 

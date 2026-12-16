@@ -22,7 +22,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 /**
  * The class: every provider's {@link ChatResult#responseBody()} is the whole answer, whatever the
  * string-variable limit (default 2000, the engine's text column on Oracle; at most 4000, the column elsewhere):
- * the delegate stores a longer text as a JSON object value, the connector cuts it with {@link ChatClient#cut}.
+ * the delegate stores a longer text as a JSON object value, the connector returns it whole.
  */
 class ResponseBodyLimitTest {
 

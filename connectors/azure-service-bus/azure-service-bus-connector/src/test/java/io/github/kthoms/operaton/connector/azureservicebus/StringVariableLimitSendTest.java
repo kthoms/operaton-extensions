@@ -27,10 +27,10 @@ import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
 import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
 
 /**
- * CFG-9 for the delegate, against the Service Bus emulator: the message id is the one text it stores. With a small
- * {@code string-variable-limit} (10) an id of exactly 10 characters is a string variable and one of 11 a JSON object
- * value that reads back as the same string; without a JSON serializer a send whose id does not fit is refused before
- * anything is sent.
+ * CFG-9 for the delegate, against the Service Bus emulator: the message id is the one text it stores. An id the process
+ * supplied is stored as it is. An id the connector generated (36 characters) goes through LongText: with a small
+ * {@code string-variable-limit} (10) it is a JSON object value that reads back as the same string, and without a JSON
+ * serializer a send whose generated id does not fit is refused before anything is sent.
  */
 class StringVariableLimitSendTest {
 
@@ -88,9 +88,10 @@ class StringVariableLimitSendTest {
                 .getTypedValue();
     }
 
-    @ParameterizedTest(name = "a message id of {0} characters with the limit 10")
+    /** CFG-9: an id the process supplied is its own input handed back: a string at any length, whatever the limit. */
+    @ParameterizedTest(name = "a supplied message id of {0} characters with the limit 10")
     @ValueSource(ints = {9, 10, 11, 60})
-    void aMessageIdUpToTheLimitIsAStringAndALongerOneAJsonObjectValueThatReadsBackTheSame(int length) {
+    void aSuppliedMessageIdIsStoredUnconverted(int length) {
         start(true, 10);
         String id = "i".repeat(length);
 
@@ -102,22 +103,35 @@ class StringVariableLimitSendTest {
                 .singleElement()
                 .satisfies(message -> assertThat(message.getMessageId()).isEqualTo(id));
         TypedValue value = stored(instance);
-        if (length <= 10) {
-            assertThat(value).isInstanceOf(StringValue.class);
-        } else {
-            assertThat(value).isInstanceOf(ObjectValue.class);
-            assertThat(((ObjectValue) value).getSerializationDataFormat()).isEqualTo("application/json");
-        }
+        assertThat(value).isInstanceOf(StringValue.class);
         assertThat(value.getValue()).isEqualTo(id);
     }
 
+    /** The generated id (a UUID of 36 characters) is the connector's text: LongText, a JSON object value over the limit. */
     @Test
-    void withoutAJsonSerializerASendWhoseMessageIdDoesNotFitIsRefusedBeforeAnythingIsSent() {
+    void aGeneratedMessageIdOverTheLimitIsAJsonObjectValueThatReadsBackTheSame() {
+        start(true, 10);
+
+        ProcessInstance instance = send(null);
+
+        List<ServiceBusReceivedMessage> sent =
+                EmulatorSupport.receiveFromQueue("send-delegate", 1, Duration.ofSeconds(30));
+        assertThat(sent).singleElement().satisfies(message -> {
+            assertThat(message.getMessageId()).hasSize(36);
+            TypedValue value = stored(instance);
+            assertThat(value).isInstanceOf(ObjectValue.class);
+            assertThat(((ObjectValue) value).getSerializationDataFormat()).isEqualTo("application/json");
+            assertThat(value.getValue()).isEqualTo(message.getMessageId());
+        });
+    }
+
+    @Test
+    void withoutAJsonSerializerASendWhoseGeneratedMessageIdDoesNotFitIsRefusedBeforeAnythingIsSent() {
         start(false, 10);
 
-        assertThatThrownBy(() -> send("j".repeat(11)))
+        assertThatThrownBy(() -> send(null))
                 .hasStackTraceContaining("Refused the Azure Service Bus operation 'servicebus-send' before the call")
-                .hasStackTraceContaining("the message id has 11 characters and the string-variable-limit is only 10")
+                .hasStackTraceContaining("the message id has 36 characters and the string-variable-limit is only 10")
                 .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
         assertThat(EmulatorSupport.queueStaysEmpty("send-delegate", Duration.ofSeconds(5)))
                 .as("Service Bus saw no message")
@@ -125,6 +139,18 @@ class StringVariableLimitSendTest {
         assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
                 .as("the refused send leaves no process instance")
                 .isZero();
+    }
+
+    @Test
+    void withoutAJsonSerializerASuppliedMessageIdLongerThanTheLimitIsSentAndStoredAsAString() {
+        start(false, 10);
+
+        ProcessInstance instance = send("j".repeat(11));
+
+        assertThat(EmulatorSupport.receiveFromQueue("send-delegate", 1, Duration.ofSeconds(30)))
+                .singleElement()
+                .satisfies(message -> assertThat(message.getMessageId()).isEqualTo("j".repeat(11)));
+        assertThat(stored(instance)).isInstanceOf(StringValue.class);
     }
 
     @Test

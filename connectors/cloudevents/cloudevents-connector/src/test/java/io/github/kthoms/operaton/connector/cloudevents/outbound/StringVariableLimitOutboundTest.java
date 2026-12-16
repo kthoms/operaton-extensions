@@ -115,9 +115,10 @@ class StringVariableLimitOutboundTest {
                 .getTypedValue();
     }
 
-    @ParameterizedTest(name = "an id of {0} characters with the limit 10")
+    /** CFG-9: an id, type and source the process supplied are its own input handed back: strings at any length. */
+    @ParameterizedTest(name = "a supplied id of {0} characters with the limit 10")
     @ValueSource(ints = {9, 10, 11, 80})
-    void anIdUpToTheLimitIsAStringAndALongerOneAJsonObjectValueThatReadsBackTheSame(int length) {
+    void aSuppliedIdIsStoredUnconverted(int length) {
         start(true, 10);
         String id = "i".repeat(length);
 
@@ -125,22 +126,50 @@ class StringVariableLimitOutboundTest {
 
         assertThat(receiver.getAllServeEvents()).hasSize(1);
         TypedValue value = stored(instance);
-        if (length <= 10) {
-            assertThat(value).isInstanceOf(StringValue.class);
-        } else {
-            assertThat(value).isInstanceOf(ObjectValue.class);
-            assertThat(((ObjectValue) value).getSerializationDataFormat()).isEqualTo("application/json");
-        }
+        assertThat(value).isInstanceOf(StringValue.class);
         assertThat(value.getValue()).isEqualTo(id);
     }
 
     @Test
-    void withoutAJsonSerializerAnEventWhoseOutputDoesNotFitIsRefusedBeforeTheRequest() {
+    void typeSourceAndTargetAreStoredUnconvertedEvenWhenLongerThanTheLimit() {
+        start(false, 3);
+
+        ProcessInstance instance = emit("abc");
+
+        assertThat(receiver.getAllServeEvents()).hasSize(1);
+        for (String name : new String[] {"cloudeventsType", "cloudeventsSource", "cloudeventsTarget"}) {
+            TypedValue value = engine.getHistoryService()
+                    .createHistoricVariableInstanceQuery()
+                    .processInstanceId(instance.getId())
+                    .variableName(name)
+                    .singleResult()
+                    .getTypedValue();
+            assertThat(value).as(name).isInstanceOf(StringValue.class);
+        }
+    }
+
+    /** The generated id (a UUID of 36 characters) is the connector's text: LongText, a JSON object value over the limit. */
+    @Test
+    void aGeneratedIdOverTheLimitIsAJsonObjectValueThatReadsBackTheSame() {
+        start(true, 10);
+
+        ProcessInstance instance = emit(null);
+
+        assertThat(receiver.getAllServeEvents()).hasSize(1);
+        TypedValue value = stored(instance);
+        assertThat(value).isInstanceOf(ObjectValue.class);
+        assertThat(((ObjectValue) value).getSerializationDataFormat()).isEqualTo("application/json");
+        assertThat((String) value.getValue()).hasSize(36);
+    }
+
+    @Test
+    void withoutAJsonSerializerAnEventWhoseGeneratedIdDoesNotFitIsRefusedBeforeTheRequest() {
         start(false, 10);
 
-        assertThatThrownBy(() -> emit("j".repeat(11)))
+        assertThatThrownBy(() -> emit(null))
                 .hasStackTraceContaining("Refused the CloudEvents operation 'emit' before the call")
-                .hasStackTraceContaining("the string-variable-limit is only 10")
+                .hasStackTraceContaining(
+                        "the generated event id has 36 characters and the string-variable-limit is only 10")
                 .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
         assertThat(receiver.getAllServeEvents())
                 .as("the receiver saw no request")
@@ -151,11 +180,20 @@ class StringVariableLimitOutboundTest {
     }
 
     @Test
-    void withoutAJsonSerializerAnEventWhoseOutputsFitIsSent() {
-        start(false, 20);
+    void withoutAJsonSerializerAnEventWithASuppliedIdLongerThanTheLimitIsSent() {
+        start(false, 10);
 
-        // outputs: id 5, type "t.x", source "/operaton/orders" (16), target "main", enums
-        ProcessInstance instance = emit("ok-id");
+        ProcessInstance instance = emit("j".repeat(11));
+
+        assertThat(receiver.getAllServeEvents()).hasSize(1);
+        assertThat(stored(instance)).isInstanceOf(StringValue.class);
+    }
+
+    @Test
+    void withoutAJsonSerializerAnEventWhoseGeneratedIdFitsIsSent() {
+        start(false, 36);
+
+        ProcessInstance instance = emit(null);
 
         assertThat(receiver.getAllServeEvents()).hasSize(1);
         assertThat(stored(instance)).isInstanceOf(StringValue.class);

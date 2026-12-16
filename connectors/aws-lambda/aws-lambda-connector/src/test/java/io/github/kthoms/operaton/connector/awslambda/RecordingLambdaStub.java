@@ -24,6 +24,12 @@ final class RecordingLambdaStub {
     /** The response body of every Invoke; a test that changes it resets it to {@code {}} afterwards. */
     static volatile String body = "{}";
 
+    /** The body of an Event answer (202); empty unless a test sets another and resets it afterwards. */
+    static volatile String eventBody = "";
+
+    /** The {@code X-Amz-Executed-Version} header of an Event answer; none unless a test sets it and resets it. */
+    static volatile String eventExecutedVersion = null;
+
     static {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -32,11 +38,14 @@ final class RecordingLambdaStub {
                 exchange.getRequestHeaders().forEach((k, v) -> headers.put(k.toLowerCase(), v.get(0)));
                 exchange.getRequestBody().readAllBytes();
                 REQUESTS.add(headers);
-                // an Event invocation is accepted with 202 and no body
+                // an Event invocation is accepted with 202 and, normally, no body
                 boolean event = "Event".equals(headers.get("x-amz-invocation-type"));
-                byte[] answer = event ? new byte[0] : body.getBytes(StandardCharsets.UTF_8);
+                byte[] answer = (event ? eventBody : body).getBytes(StandardCharsets.UTF_8);
+                if (event && eventExecutedVersion != null) {
+                    exchange.getResponseHeaders().add("X-Amz-Executed-Version", eventExecutedVersion);
+                }
                 exchange.getResponseHeaders().add("Content-Type", "application/json");
-                exchange.sendResponseHeaders(event ? 202 : 200, event ? -1 : answer.length);
+                exchange.sendResponseHeaders(event ? 202 : 200, answer.length == 0 ? -1 : answer.length);
                 if (answer.length > 0) {
                     exchange.getResponseBody().write(answer);
                 }

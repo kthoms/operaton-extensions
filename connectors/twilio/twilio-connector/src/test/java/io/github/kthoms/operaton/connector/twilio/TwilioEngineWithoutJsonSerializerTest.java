@@ -61,6 +61,7 @@ class TwilioEngineWithoutJsonSerializerTest {
         built.getRepositoryService()
                 .createDeployment()
                 .addClasspathResource("bpmn/twilio-send-delegate-wait.bpmn")
+                .addClasspathResource("bpmn/twilio-send-delegate-omit.bpmn")
                 .addClasspathResource("bpmn/twilio-fetch-delegate-wait.bpmn")
                 .addClasspathResource("bpmn/twilio-verify-start-delegate-wait.bpmn")
                 .addClasspathResource("bpmn/twilio-verify-check-delegate-wait.bpmn")
@@ -186,6 +187,34 @@ class TwilioEngineWithoutJsonSerializerTest {
         } finally {
             logger.detachAppender(appender);
             edge.close();
+        }
+    }
+
+    /**
+     * CFG-9: the only long text is errorMessage; a call that omits it stores nothing that may exceed the limit, so
+     * the refusal before the call does not apply (limit 40 holds a SID and a date, not the assumed 512 characters).
+     */
+    @Test
+    void aSendThatOmitsTheErrorMessageIsNotRefusedBeforeTheCallWithoutSpin() {
+        ProcessEngine small = engine("twilio-no-spin-omit", 40);
+        try {
+            assertThatThrownBy(() -> small.getRuntimeService()
+                            .startProcessInstanceByKey(
+                                    "twilio-send-delegate-wait", Map.of("account", "main", "phone", TwilioStub.TO)))
+                    .hasStackTraceContaining("Refused the Twilio operation 'twilio-send-message' before the call");
+            assertThat(TwilioStub.SERVER.getAllServeEvents()).isEmpty();
+
+            var instance = small.getRuntimeService()
+                    .startProcessInstanceByKey(
+                            "twilio-send-delegate-omit", Map.of("account", "main", "phone", TwilioStub.TO));
+
+            assertThat(TwilioStub.SERVER.getAllServeEvents()).hasSize(1);
+            assertThat(small.getRuntimeService().getVariable(instance.getId(), "twilioMessageSid"))
+                    .isEqualTo(TwilioStub.MESSAGE_SID);
+            assertThat(small.getRuntimeService().getVariable(instance.getId(), "twilioErrorMessage"))
+                    .isNull();
+        } finally {
+            small.close();
         }
     }
 

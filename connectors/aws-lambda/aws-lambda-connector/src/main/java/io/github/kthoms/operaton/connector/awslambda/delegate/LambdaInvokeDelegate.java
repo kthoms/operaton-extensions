@@ -21,6 +21,8 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.variable.value.FileValue;
 import org.operaton.bpm.engine.variable.value.TypedValue;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Invokes a Lambda function from a service task, the {@link JavaDelegate} alternative to the
@@ -30,7 +32,7 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
  * {@code lambdaPayload}, {@code lambdaStatusCode}, ...). A function error is thrown as a {@code
  * BpmnError}, as in the connector.
  *
- * <p>Every text of the response passes through {@link LongText}: a text longer than the registry's
+ * <p>Every text of the response (not the echoes {@code functionName} and {@code invocationType}) passes through {@link LongText}: a text longer than the registry's
  * {@code string-variable-limit} is stored as an object value in the JSON data format, which reads back as the same
  * string and needs Spin JSON in the engine. Without it an invocation is refused before the call, see {@link
  * LambdaInvokeAction#executeForVariables}.
@@ -59,6 +61,16 @@ public class LambdaInvokeDelegate implements JavaDelegate {
             "profile",
             "endpoint",
             "region");
+
+    private static final Logger LOG = LoggerFactory.getLogger(LambdaInvokeDelegate.class);
+
+    private static final int MAX_LOGGED_ID_LENGTH = 200;
+
+    /**
+     * Result keys stored unconverted (CFG-9): {@code functionName} is the process's own input echoed back and {@code
+     * invocationType} is one of two short constants; neither is a text of the external system.
+     */
+    private static final Set<String> PASS_THROUGH = Set.of("functionName", "invocationType");
 
     private final LambdaRegistry registry;
 
@@ -116,13 +128,39 @@ public class LambdaInvokeDelegate implements JavaDelegate {
                 : configuredPrefix.toString();
         for (Map.Entry<String, Object> entry : result.entrySet()) {
             Object value = entry.getValue();
+            String name = prefix + capitalize(entry.getKey());
             if (value instanceof CharSequence text) {
-                value = LongText.textValue(text.toString(), limit, configuration);
+                if (!PASS_THROUGH.contains(entry.getKey())) {
+                    try {
+                        value = LongText.textValue(text.toString(), limit, configuration);
+                    } catch (LongText.MissingSerializerException e) {
+                        // ERR-9: the function was invoked (a synchronous call is refused before the call without the
+                        // serializer, so this is an Event invocation whose answer carried a longer text than
+                        // expected); a failure now would make the job retry invoke it again, so this one variable
+                        // stays unset and the others are still set
+                        LOG.warn(
+                                "lambda-invoke invoked function '{}' ({} invocation, request id '{}') but cannot store"
+                                        + " the result variable '{}' ({} characters): {} Leaving it unset.",
+                                sanitise(String.valueOf(result.get("functionName"))),
+                                result.get("invocationType"),
+                                sanitise(String.valueOf(result.get("requestId"))),
+                                name,
+                                text.length(),
+                                e.getMessage());
+                        continue;
+                    }
+                }
             } else if (value != null && !(value instanceof Number) && !(value instanceof Boolean)) {
                 continue; // payloadBytes: the raw response is not a process variable
             }
-            execution.setVariable(prefix + capitalize(entry.getKey()), value);
+            execution.setVariable(name, value);
         }
+    }
+
+    /** A value for a log line: control characters replaced, cut to {@value #MAX_LOGGED_ID_LENGTH} characters. */
+    private static String sanitise(String id) {
+        String clean = id.replaceAll("\\p{Cntrl}", "_");
+        return clean.length() <= MAX_LOGGED_ID_LENGTH ? clean : clean.substring(0, MAX_LOGGED_ID_LENGTH);
     }
 
     private static String capitalize(String name) {

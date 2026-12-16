@@ -52,7 +52,7 @@ public enum TwilioAction {
             if (!SID.matcher(sid).matches()) {
                 throw p.invalid("messageSid", "a Twilio SID (two capital letters and 32 hex digits)");
             }
-            return messageResult(client.fetchMessage(sid));
+            return messageResult(client.fetchMessage(sid), false);
         }
     },
     VERIFY_START("twilio-verify-start", Set.of("to", "channel", "verifyServiceSid", "locale")) {
@@ -314,7 +314,7 @@ public enum TwilioAction {
         }
 
         Map<String, Object> answer = client.sendMessage(form);
-        Map<String, Object> result = messageResult(answer);
+        Map<String, Object> result = messageResult(answer, true);
         LOG.debug("{} sent message {} to {}", p.operation(), result.get("messageSid"), Phones.mask(to));
         return result;
     }
@@ -458,7 +458,12 @@ public enum TwilioAction {
 
     // --- results ---------------------------------------------------------------------------------
 
-    private static Map<String, Object> messageResult(Map<String, Object> m) {
+    /**
+     * @param confirmedWrite whether Twilio has confirmed a send that a retry would repeat: a counter it answers with a
+     *     non-numeric value is then logged at WARN and left out of the result (ERR-9) instead of failing the call; a
+     *     fetch reads only and fails loudly
+     */
+    private static Map<String, Object> messageResult(Map<String, Object> m, boolean confirmedWrite) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("messageSid", m.get("sid"));
         result.put("status", m.get("status"));
@@ -466,9 +471,9 @@ public enum TwilioAction {
         result.put("from", m.get("from"));
         result.put("messagingServiceSid", m.get("messaging_service_sid"));
         result.put("direction", m.get("direction"));
-        result.put("numSegments", number(m.get("num_segments"), "num_segments"));
-        result.put("numMedia", number(m.get("num_media"), "num_media"));
-        result.put("errorCode", number(m.get("error_code"), "error_code"));
+        putNumber(result, "numSegments", m, "num_segments", confirmedWrite);
+        putNumber(result, "numMedia", m, "num_media", confirmedWrite);
+        putNumber(result, "errorCode", m, "error_code", confirmedWrite);
         result.put("errorMessage", m.get("error_message"));
         result.put("dateCreated", m.get("date_created"));
         result.put("dateSent", m.get("date_sent"));
@@ -488,6 +493,34 @@ public enum TwilioAction {
             result.put("approved", "approved".equals(m.get("status")));
         }
         return result;
+    }
+
+    private static void putNumber(
+            Map<String, Object> result, String name, Map<String, Object> m, String field, boolean confirmedWrite) {
+        try {
+            result.put(name, number(m.get(field), field));
+        } catch (TwilioException e) {
+            if (!confirmedWrite) {
+                throw e;
+            }
+            // ERR-9: Twilio has accepted the message, a failure now would make the job retry send it again
+            LOG.warn(
+                    "Twilio accepted message {} (status {}) but answered a non-numeric '{}': leaving the result"
+                            + " variable '{}' unset.",
+                    sanitise(m.get("sid")),
+                    sanitise(m.get("status")),
+                    field,
+                    name);
+        }
+    }
+
+    /** An external value for a log line: control characters replaced, cut to 200 characters. */
+    private static String sanitise(Object value) {
+        if (value == null) {
+            return "";
+        }
+        String clean = value.toString().replaceAll("\\p{Cntrl}", "_");
+        return clean.length() <= 200 ? clean : clean.substring(0, 200);
     }
 
     /** Twilio sends some counters as JSON numbers and some as text; both become a long, absent stays absent. */

@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.chat.delegate;
 
 import io.github.kthoms.operaton.connector.chat.ChatChannelRegistry;
 import io.github.kthoms.operaton.connector.chat.ChatClient;
+import io.github.kthoms.operaton.connector.chat.ChatException;
 import io.github.kthoms.operaton.connector.chat.ChatField;
 import io.github.kthoms.operaton.connector.chat.ChatLink;
 import io.github.kthoms.operaton.connector.chat.ChatMessage;
@@ -48,6 +49,10 @@ public class ChatSendDelegate implements JavaDelegate {
     public static final String RESULT_PREFIX = "resultPrefix";
 
     private static final int ASSUMED_WEBHOOK_ANSWER = 255;
+    private static final int MAX_ID_LENGTH = 255;
+    /** Results the process supplied (the channel, the thread) and the delegate hands back as they are, CFG-9. */
+    private static final Set<String> PASS_THROUGH = Set.of("channel", "threadId");
+
     private static final int ASSUMED_API_OVERHEAD = 1024;
 
     /** The most characters a JSON string needs for one character of text: a {@code &#92;uXXXX} escape. */
@@ -72,6 +77,9 @@ public class ChatSendDelegate implements JavaDelegate {
         ChatChannelRegistry channels = registry != null ? registry : ChatChannelRegistry.current();
         ChatClient client = channels.channel(message.config());
         int limit = client.stringVariableLimit();
+        // channel and threadId are stored unconverted (the process supplied them, CFG-9): they must fit as they are
+        requireShort("channel", message.channel(), limit);
+        requireShort("threadId", message.threadId(), limit);
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
         int resultLength = longestResultText(client.provider(), message);
         if (resultLength > limit) {
@@ -97,7 +105,11 @@ public class ChatSendDelegate implements JavaDelegate {
                     + entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
                     + entry.getKey().substring(1);
             try {
-                variables.put(name, LongText.value(entry.getValue(), limit, configuration));
+                variables.put(
+                        name,
+                        PASS_THROUGH.contains(entry.getKey())
+                                ? entry.getValue()
+                                : LongText.value(entry.getValue(), limit, configuration));
             } catch (LongText.MissingSerializerException e) {
                 // ERR-9: the post is confirmed, a failure now would make the job retry post the message again, so
                 // this one variable stays unset (the other results are still set)
@@ -115,8 +127,8 @@ public class ChatSendDelegate implements JavaDelegate {
     }
 
     /**
-     * The length of the longest result text of this post, known before the call. Ids, channel names and the provider
-     * id are at most 255 characters. The answer ({@code responseBody}) of a Slack, Teams or Mattermost webhook is
+     * The length of the longest result text of this post, known before the call. The message id and the provider id are
+     * assumed to fit 255 characters (the channel and the thread id are stored unconverted and checked before the call). The answer ({@code responseBody}) of a Slack, Teams or Mattermost webhook is
      * documented as {@code ok} or {@code 1}, assumed to fit {@value #ASSUMED_WEBHOOK_ANSWER}. The answer of the Slack
      * and Mattermost APIs echoes the posted message as JSON (Slack: <a
      * href="https://docs.slack.dev/reference/methods/chat.postMessage">chat.postMessage</a>, Mattermost: <a
@@ -151,6 +163,15 @@ public class ChatSendDelegate implements JavaDelegate {
             size += length(mention);
         }
         return size;
+    }
+
+    private static void requireShort(String input, String value, int limit) {
+        int allowed = Math.min(MAX_ID_LENGTH, limit);
+        if (value != null && value.length() > allowed) {
+            throw new ChatException("chat-send: '" + input + "' has " + value.length() + " characters, more than the "
+                    + allowed + " a channel or thread id may have (at most " + MAX_ID_LENGTH
+                    + ", and the string-variable-limit " + limit + ": the result stores it unchanged)");
+        }
     }
 
     /** An external id for a log line: control characters replaced, cut to {@value #MAX_LOGGED_ID_LENGTH} characters. */

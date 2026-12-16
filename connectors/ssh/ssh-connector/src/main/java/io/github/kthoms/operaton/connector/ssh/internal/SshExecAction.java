@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.ssh.SshCommand;
 import io.github.kthoms.operaton.connector.ssh.SshCommandFailedException;
 import io.github.kthoms.operaton.connector.ssh.SshCommandResult;
 import io.github.kthoms.operaton.connector.ssh.SshConnectorException;
+import io.github.kthoms.operaton.connector.ssh.SshOutputTooLargeException;
 import io.github.kthoms.operaton.connector.ssh.SshServer;
 import io.github.kthoms.operaton.connector.ssh.SshServerRegistry;
 import java.util.LinkedHashMap;
@@ -131,9 +132,20 @@ public final class SshExecAction {
         SshServer server = registry.server(params.string("server"));
         int limit = server.stringVariableLimit();
         int cap = server.outputCap(sshCommand.maxOutputBytes());
+        boolean loweredToLimit = false;
         if (cap > limit) {
             if (strict) {
+                if (sshCommand.maxOutputBytes() != null) {
+                    // the call asked for this cap itself: lowering it silently would answer a different question
+                    throw new SshConnectorException(ID + ": parameter 'maxOutputBytes' is " + cap
+                            + ", more than the string-variable-limit of " + limit
+                            + ": the connector's output reaches variables only through output mappings, which cannot"
+                            + " store a longer text, so it caps its output at the limit. Use the delegate"
+                            + " (sshExecDelegate) for more output, or lower maxOutputBytes to at most " + limit);
+                }
+                // only the server's default cap is lowered, as the README documents
                 sshCommand = new SshCommand(sshCommand.commandLine(), sshCommand.stdin(), sshCommand.timeout(), limit);
+                loweredToLimit = true;
             } else {
                 LongText.requireStorable(
                         Context.getProcessEngineConfiguration(),
@@ -142,7 +154,22 @@ public final class SshExecAction {
                                 + " stored as a JSON object value");
             }
         }
-        SshCommandResult r = server.execute(sshCommand);
+        SshCommandResult r;
+        try {
+            r = server.execute(sshCommand);
+        } catch (SshOutputTooLargeException e) {
+            if (!loweredToLimit) {
+                throw e;
+            }
+            throw new SshOutputTooLargeException(
+                    "The command on SSH server '" + server.name() + "' wrote more than " + e.getLimit() + " bytes to "
+                            + e.getStream() + "; the channel was closed. The connector caps its output at the"
+                            + " string-variable-limit (" + limit + "), because output mappings cannot store a longer"
+                            + " text: use the delegate (sshExecDelegate), which stores more, or make the command"
+                            + " print less",
+                    e.getStream(),
+                    e.getLimit());
+        }
         boolean success = successExitCodes.contains(r.exitCode());
 
         Map<String, Object> out = new LinkedHashMap<>();

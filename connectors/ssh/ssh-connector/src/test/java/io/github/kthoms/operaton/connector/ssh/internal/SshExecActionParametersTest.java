@@ -93,13 +93,23 @@ class SshExecActionParametersTest {
                         () -> SshExecAction.execute(registry, Map.of("command", "true", "maxOutputBytes", 65537), true))
                 .isInstanceOf(SshConnectorException.class)
                 .hasMessageContaining("maxOutputBytes 65537 exceeds the max-output-bytes 65536");
-        // 65536 and 4001 pass the check (the cap is no longer bounded by the string-variable-limit) and
-        // fail only at the unreachable host
-        for (int cap : new int[] {65536, 4001}) {
+        // the connector's output reaches variables only through output mappings: an explicit cap above the
+        // string-variable-limit (2000) is refused before the command runs, never lowered silently (ERR-3, ERR-6)
+        for (int cap : new int[] {65536, 4001, 2001}) {
             assertThatThrownBy(() ->
                             SshExecAction.execute(registry, Map.of("command", "true", "maxOutputBytes", cap), true))
-                    .hasMessageStartingWith("Cannot connect to SSH server 'main'");
+                    .isInstanceOf(SshConnectorException.class)
+                    .hasMessageContaining("parameter 'maxOutputBytes' is " + cap)
+                    .hasMessageContaining("string-variable-limit of 2000")
+                    .hasMessageContaining("Use the delegate (sshExecDelegate)");
         }
+        // the limit itself passes the check and fails only at the unreachable host
+        assertThatThrownBy(
+                        () -> SshExecAction.execute(registry, Map.of("command", "true", "maxOutputBytes", 2000), true))
+                .hasMessageStartingWith("Cannot connect to SSH server 'main'");
+        // without a call cap the server's default is lowered silently (documented) and the call proceeds
+        assertThatThrownBy(() -> SshExecAction.execute(registry, Map.of("command", "true"), true))
+                .hasMessageStartingWith("Cannot connect to SSH server 'main'");
     }
 
     @Test

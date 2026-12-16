@@ -74,22 +74,27 @@ public class ServiceBusSendDelegate implements JavaDelegate {
         AzureConnectionRegistry connections = registry != null ? registry : AzureConnectionRegistry.current();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
         int limit = connections.stringVariableLimit();
-        SendOutcome outcome = ServiceBusSendAction.execute(
-                connections,
-                parameters,
-                execution,
-                false,
-                message -> refuseUnstorableMessageId(message, limit, configuration));
+        Object given = parameters.get(ServiceBusSendAction.MESSAGE_ID);
+        boolean generated = given == null || given.toString().isBlank();
+        SendOutcome outcome = ServiceBusSendAction.execute(connections, parameters, execution, false, message -> {
+            if (generated) {
+                refuseUnstorableMessageId(message, limit, configuration);
+            }
+        });
         Object custom = execution.getVariableLocal(RESULT_PREFIX);
         String prefix = custom == null || custom.toString().isBlank() ? DEFAULT_PREFIX : custom.toString();
-        execution.setVariable(prefix + "MessageId", LongText.textValue(outcome.messageId(), limit, configuration));
+        // CFG-9: an id the process supplied is its own input handed back, stored as it is (at most 128 characters, far
+        // below the 4000 of a string variable); only an id the connector generated goes through LongText
+        Object stored = generated ? LongText.textValue(outcome.messageId(), limit, configuration) : outcome.messageId();
+        execution.setVariable(prefix + "MessageId", stored);
     }
 
     /**
-     * The message id is the one text the delegate stores, and it is known before the send (the parameter or a UUID, at
-     * most {@value OutboundMessage#MAX_ID_LENGTH} characters). A send must not fail while storing its result: the job
-     * would run again and send the message a second time. So when the id is longer than the {@code
-     * string-variable-limit} and the engine cannot store a JSON object value, the send is refused before it.
+     * The message id is the one text the delegate stores. An id the process supplied is stored as it is (CFG-9). An id
+     * the connector generated (a UUID of 36 characters) is known before the send and goes through {@link LongText}. A
+     * send must not fail while storing its result: the job would run again and send the message a second time. So
+     * when a generated id is longer than the {@code string-variable-limit} and the engine cannot store a JSON object
+     * value, the send is refused before it.
      */
     private static void refuseUnstorableMessageId(
             OutboundMessage message, int limit, ProcessEngineConfigurationImpl configuration) {

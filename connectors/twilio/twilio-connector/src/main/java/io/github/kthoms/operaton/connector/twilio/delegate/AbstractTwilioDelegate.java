@@ -73,7 +73,8 @@ public abstract class AbstractTwilioDelegate implements JavaDelegate {
         int limit = accounts.stringVariableLimit();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
         int resultLength = action.longestResultText();
-        if (action.changesTwilio() && resultLength > limit) {
+        if (action.changesTwilio() && resultLength > limit && !omitted.contains("errorMessage")) {
+            // (errorMessage, the only long text, is not stored when the call omits it)
             // find out that the engine cannot store the result now, not after Twilio acted: the job retry would
             // send the message again
             LongText.requireStorable(

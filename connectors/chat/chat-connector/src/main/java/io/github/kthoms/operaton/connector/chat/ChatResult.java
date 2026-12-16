@@ -18,7 +18,7 @@ package io.github.kthoms.operaton.connector.chat;
  * @param provider the provider id, for example {@code slack-api}
  * @param responseBody the provider's answer, whole (the transport reads at most 1 MiB); may be empty. The
  *     delegate stores it with the other results, as a JSON object value when it is longer than the
- *     string-variable-limit; the connector's result carries it cut to that limit
+ *     string-variable-limit; the connector's result carries it whole
  */
 public record ChatResult(
         boolean ok,

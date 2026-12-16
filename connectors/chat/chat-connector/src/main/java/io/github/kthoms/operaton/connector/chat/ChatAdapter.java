@@ -16,8 +16,8 @@ interface ChatAdapter {
     ChatResult send(ChatMessage message, String channel);
 
     /**
-     * The response body for {@link ChatResult#responseBody()}: empty for none. {@link ChatClient} cuts it
-     * to its string-variable limit.
+     * The response body for {@link ChatResult#responseBody()}: empty for none. {@link ChatClient} returns it
+     * whole; the delegate converts it for storage.
      */
     static String bodyOrEmpty(String body) {
         return body == null ? "" : body;

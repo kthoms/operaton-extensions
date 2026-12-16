@@ -231,7 +231,9 @@ class SshConnectorEngineTest {
                 .isInstanceOfSatisfying(
                         SshOutputTooLargeException.class,
                         e -> assertThat(e.getLimit()).isEqualTo(2000))
-                .hasMessageContaining("wrote more than 2000 bytes to stdout");
+                .hasMessageContaining("wrote more than 2000 bytes to stdout")
+                .hasMessageContaining("The connector caps its output at the string-variable-limit (2000)")
+                .hasMessageContaining("use the delegate (sshExecDelegate), which stores more");
     }
 
     @Test
