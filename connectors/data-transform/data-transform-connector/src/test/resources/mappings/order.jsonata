@@ -1,0 +1,7 @@
+{
+  "id": orderId,
+  "buyer": customer.name,
+  "items": lines.{ "sku": sku, "quantity": qty, "amount": qty * price },
+  "total": $sum(lines.(qty * price)),
+  "currency": currency
+}

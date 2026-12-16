@@ -1,0 +1,5 @@
+io.github.kthoms.operaton.connector.awsdynamodb.connector.DynamoDbGetConnectorProvider
+io.github.kthoms.operaton.connector.awsdynamodb.connector.DynamoDbPutConnectorProvider
+io.github.kthoms.operaton.connector.awsdynamodb.connector.DynamoDbUpdateConnectorProvider
+io.github.kthoms.operaton.connector.awsdynamodb.connector.DynamoDbQueryConnectorProvider
+io.github.kthoms.operaton.connector.awsdynamodb.connector.DynamoDbDeleteConnectorProvider
