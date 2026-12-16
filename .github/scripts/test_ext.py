@@ -436,6 +436,11 @@ class BuildSelectionTest(unittest.TestCase):
     def setUpClass(cls):
         cls.dir = Path(tempfile.mkdtemp())
         subprocess.run(["git", "clone", "-q", "--no-hardlinks", str(ROOT), str(cls.dir)], check=True)
+        # the clone carries the repository's release tags; the tests create the tags they rely on, and a real
+        # release tag (connectors/s3/v0.2.0) would collide with a fixture tag or change "the last x.y.0 tag"
+        tags = cls.git("tag", "--list").split()
+        if tags:
+            cls.git("tag", "--delete", *tags)
         shutil.copytree(ROOT / ".github" / "scripts", cls.dir / ".github" / "scripts", dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("__pycache__"))
         cls.git("add", "-A")
