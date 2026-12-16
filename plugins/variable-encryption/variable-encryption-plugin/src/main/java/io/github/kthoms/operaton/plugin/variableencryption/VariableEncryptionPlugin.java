@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.plugin.variableencryption;
 
 import io.github.kthoms.operaton.plugin.variableencryption.internal.EnvelopeCipher;
+import io.github.kthoms.operaton.plugin.variableencryption.internal.InstallationGuardInterceptor;
 import io.github.kthoms.operaton.plugin.variableencryption.internal.VariableEncryptor;
 import io.github.kthoms.operaton.plugin.variableencryption.internal.VariableNamePolicy;
 import java.nio.file.Path;
@@ -16,6 +17,8 @@ import java.util.Map;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.interceptor.CommandInterceptor;
 
 /**
  * Process engine plugin that encrypts selected process variables at rest (AES-256-GCM) and
@@ -34,8 +37,10 @@ import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
  * {@link #setKeyStorePassword(String) keyStorePassword} and {@code activeKeyId}. Invalid
  * configuration fails engine startup with a {@link VariableEncryptionException}.
  *
- * <p>The plugin installs itself after the engine is built, so it also wraps serializers registered
- * by other plugins (Spin). One plugin instance serves one engine at a time. Thread-safety:
+ * <p>The plugin installs itself in {@code postInit}, before the job executor can run a job, and replaces the
+ * serializer registry by one that wraps every serializer added to it, so serializers registered by other plugins
+ * (Spin) are wrapped on arrival. An internal installer is appended to the top-level plugin list, so the installation runs after the
+ * {@code postInit} of every other plugin, whether this plugin is listed at top level or inside a composite. One plugin instance serves one engine at a time. Thread-safety:
  * configure before the engine is built; afterwards the instance is safe for concurrent use.
  */
 public class VariableEncryptionPlugin extends AbstractProcessEnginePlugin {
@@ -191,19 +196,88 @@ public class VariableEncryptionPlugin extends AbstractProcessEnginePlugin {
         return configured;
     }
 
+    /**
+     * Builds the encryptor, appends an internal installer plugin to the engine's top-level plugin list and puts a
+     * guard in front of every command. The installer's {@code postInit} runs after the {@code postInit} of every other
+     * plugin, also when this plugin sits inside a composite plugin (Spring Boot registers its plugin beans that way)
+     * whose own list cannot be changed while it runs. The engine iterates the old list while this runs;
+     * {@code postInit} iterates the new one. The guard fails any command (a job at engine start included) once the
+     * registry or the fallback factory is replaced after the installer.
+     */
     @Override
     public void preInit(ProcessEngineConfigurationImpl processEngineConfiguration) {
         Built built = build();
         this.encryptor = built.encryptor;
+        List<ProcessEnginePlugin> plugins = new ArrayList<>(processEngineConfiguration.getProcessEnginePlugins());
+        plugins.removeIf(plugin -> plugin instanceof Installer installer && installer.owner == this);
+        plugins.add(new Installer(this, built.encryptor));
+        processEngineConfiguration.setProcessEnginePlugins(plugins);
+        processEngineConfiguration.setCustomPreCommandInterceptorsTxRequired(withGuard(
+                processEngineConfiguration.getCustomPreCommandInterceptorsTxRequired(),
+                built.encryptor,
+                processEngineConfiguration));
+        processEngineConfiguration.setCustomPreCommandInterceptorsTxRequiresNew(withGuard(
+                processEngineConfiguration.getCustomPreCommandInterceptorsTxRequiresNew(),
+                built.encryptor,
+                processEngineConfiguration));
     }
 
+    private List<CommandInterceptor> withGuard(
+            List<CommandInterceptor> existing, VariableEncryptor current, ProcessEngineConfigurationImpl cfg) {
+        List<CommandInterceptor> updated = existing == null ? new ArrayList<>() : new ArrayList<>(existing);
+        updated.add(0, new InstallationGuardInterceptor(current, cfg));
+        return updated;
+    }
+
+    /**
+     * Verifies that the encryption is in place after all plugins ran. The job executor may have started already (the
+     * {@code ProcessEngineImpl} constructor starts it before this runs), but the guard interceptor made every command
+     * fail while the check was open, so no variable was stored unencrypted. On a failed check the engine is closed
+     * (the job executor stops, the engine is unregistered) before the exception is thrown.
+     */
     @Override
     public void postProcessEngineBuild(ProcessEngine processEngine) {
+        VariableEncryptor current = encryptor();
+        try {
+            current.verifyInstalled((ProcessEngineConfigurationImpl) processEngine.getProcessEngineConfiguration());
+        } catch (VariableEncryptionException e) {
+            current.disarm();
+            try {
+                processEngine.close();
+            } catch (RuntimeException closing) {
+                e.addSuppressed(closing);
+            }
+            throw e;
+        }
+    }
+
+    /**
+     * Installs the encryption in {@code postInit}: the engine's {@code init()} ends with it, and only afterwards does
+     * the {@code ProcessEngineImpl} constructor register the engine with the job executor, which starts executing
+     * jobs ({@code postProcessEngineBuild} runs after that, too late to cover a job that runs at once). The
+     * installer is the last top-level plugin, so it sees what the other plugins set in their {@code postInit}.
+     */
+    private static final class Installer extends AbstractProcessEnginePlugin {
+        private final VariableEncryptionPlugin owner;
+        private final VariableEncryptor encryptor;
+
+        Installer(VariableEncryptionPlugin owner, VariableEncryptor encryptor) {
+            this.owner = owner;
+            this.encryptor = encryptor;
+        }
+
+        @Override
+        public void postInit(ProcessEngineConfigurationImpl processEngineConfiguration) {
+            encryptor.install(processEngineConfiguration);
+        }
+    }
+
+    private VariableEncryptor encryptor() {
         VariableEncryptor current = encryptor;
         if (current == null) {
             throw new VariableEncryptionException("The plugin was not initialized: preInit did not run");
         }
-        current.install((ProcessEngineConfigurationImpl) processEngine.getProcessEngineConfiguration());
+        return current;
     }
 
     private record Built(KeyProvider keyProvider, VariableEncryptor encryptor) {}

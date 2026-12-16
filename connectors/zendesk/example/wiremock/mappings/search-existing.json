@@ -1,0 +1,29 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "GET",
+    "urlPath": "/api/v2/search.json",
+    "queryParameters": { "query": { "contains": "complaint-dup-1" } }
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "results": [
+        {
+          "id": 4321,
+          "subject": "Complaint DUP-1: Parcel arrived damaged",
+          "status": "open",
+          "priority": "normal",
+          "assignee_id": 1001,
+          "requester_id": 20978392,
+          "updated_at": "2026-12-05T08:00:00Z",
+          "result_type": "ticket"
+        }
+      ],
+      "count": 1,
+      "next_page": null,
+      "previous_page": null
+    }
+  }
+}

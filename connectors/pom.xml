@@ -64,6 +64,7 @@
     <module>aws-dynamodb</module>
     <module>data-transform</module>
     <module>gitlab</module>
+    <module>zendesk</module>
     <!-- extensions:end -->
   </modules>
 </project>

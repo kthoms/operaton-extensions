@@ -1,0 +1,19 @@
+{
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "url": "/api/v2/tickets.json",
+    "bodyPatterns": [{ "contains": "blocked@example.test" }]
+  },
+  "response": {
+    "status": 422,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "error": "RecordInvalid",
+      "description": "Record validation errors",
+      "details": {
+        "requester": [{ "description": "Requester: blocked@example.test is not allowed", "error": "InvalidValue" }]
+      }
+    }
+  }
+}

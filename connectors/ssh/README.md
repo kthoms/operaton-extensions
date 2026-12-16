@@ -86,7 +86,7 @@ Shared engine / distribution: put `ssh-connector` with its dependencies (`sshd-c
 | `durationMillis` | Long | From opening the channel until the server closed it |
 | `server` | String | The server the command ran on |
 
-Connection settings and secrets (`host`, `port`, `username`, `password`, `privateKey`, `privateKeyPassphrase`, `knownHosts`, `hostKeyFingerprint`, `strictHostKeyChecking`) are refused on a call, and so is every parameter the connector does not know (a misspelt `onExitFailure` fails instead of being ignored).
+Connection settings and secrets (`host`, `port`, `username`, `password`, `privateKey`, `privateKeyPassphrase`, `knownHosts`, `hostKeyFingerprint`, `strictHostKeyChecking`, plus `token`, `secret` and `url`, in any case) are refused on a call, and so is every parameter the connector does not know (a misspelt `onExitFailure` fails instead of being ignored).
 
 ```xml
 <bpmn:serviceTask id="flushCache" name="Flush cache">
