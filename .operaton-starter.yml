@@ -88,5 +88,6 @@ extensions:
   - include: plugins/process-migration/extension.yml
   - include: plugins/process-test-coverage/extension.yml
   - include: plugins/scenario-testing/extension.yml
+  - include: plugins/secrets-provider/extension.yml
   - include: plugins/typed-variables/extension.yml
   - include: plugins/variable-encryption/extension.yml
