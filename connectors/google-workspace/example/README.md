@@ -23,10 +23,11 @@ JDK 21, Docker, openssl and python3 (for the demo key).
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw wiremock/generate-demo-key.sh
-wiremock/generate-demo-key.sh        # demo-service-account.json: a throwaway key, accepted by the fake Google only
-docker compose up -d --wait         # PostgreSQL 5432, fake Google (WireMock) 8089
-../../../mvnw spring-boot:run
+cd connectors/google-workspace                       # the extension's root, with its own Maven Wrapper
+example/wiremock/generate-demo-key.sh                # example/demo-service-account.json: a throwaway key, accepted by the fake Google only
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432, fake Google (WireMock) 8089
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; users alice/alice and bob/bob)
 ```
 
@@ -53,6 +54,6 @@ The roster row is written with the default `valueInputOption=RAW` (set explicitl
 ## Run the tests
 
 ```bash
-../../../mvnw verify
+./mvnw verify   # from the extension's root: its tests and the example's integration tests
 # OnboardingIT: PostgreSQL via Testcontainers, WireMock as Google
 ```

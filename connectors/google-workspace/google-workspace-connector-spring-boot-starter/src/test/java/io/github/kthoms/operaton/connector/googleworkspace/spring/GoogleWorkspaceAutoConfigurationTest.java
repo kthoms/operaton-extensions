@@ -17,6 +17,8 @@ import java.time.Duration;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -89,6 +91,33 @@ class GoogleWorkspaceAutoConfigurationTest {
                         .hasFailed()
                         .getFailure()
                         .hasStackTraceContaining("exactly one of service-account-key-path"));
+    }
+
+    @Test
+    void theStringVariableLimitDefaultsTo2000AndCanBeRaisedTo4000(@TempDir Path dir) throws Exception {
+        String key = keyFile(dir);
+        runner.withPropertyValues(PREFIX + "accounts.hr.service-account-key-path=" + key)
+                .run(context -> assertThat(
+                                context.getBean(GoogleWorkspaceRegistry.class).stringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(
+                        PREFIX + "accounts.hr.service-account-key-path=" + key, PREFIX + "string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(GoogleWorkspaceRegistry.class).stringVariableLimit())
+                        .isEqualTo(4000));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 4001})
+    void refusesToStartWithAStringVariableLimitOutsideOneTo4000(int limit, @TempDir Path dir) throws Exception {
+        String key = keyFile(dir);
+        runner.withPropertyValues(
+                        PREFIX + "accounts.hr.service-account-key-path=" + key,
+                        PREFIX + "string-variable-limit=" + limit)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + limit));
     }
 
     @Test

@@ -5,7 +5,7 @@
   <parent>
     <groupId>io.github.kthoms.operaton.connector.google-workspace</groupId>
     <artifactId>google-workspace-connector-parent</artifactId>
-    <version>0.1.1-SNAPSHOT</version>
+    <version>0.2.1-SNAPSHOT</version>
   </parent>
 
   <artifactId>google-workspace-connector</artifactId>
@@ -40,6 +40,17 @@
     <dependency>
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine-plugin-connect</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Spin JSON: results over 4000 characters are stored as JSON object values (LongTextEngineTest) -->
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-spin</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.spin</groupId>
+      <artifactId>operaton-spin-dataformat-json-jackson</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

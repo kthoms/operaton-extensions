@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.googleworkspace;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
+import static com.github.tomakehurst.wiremock.client.WireMock.anyRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -14,6 +15,7 @@ import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.put;
 import static com.github.tomakehurst.wiremock.client.WireMock.putRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlPathMatching;
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -140,6 +142,37 @@ class SheetsOperationsTest {
         wm.verify(1, getRequestedFor(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/'My%20Sheet'!A1:B2")));
     }
 
+    /** Class guard: the range is the only free-form path segment; every Sheets operation that sends it is covered. */
+    @Test
+    void aDotSegmentRangeIsRefusedForEveryOperationAndADottedRangeIsStillSent() {
+        String[] operations = {"sheets.read", "sheets.append", "sheets.update"};
+        for (String operation : operations) {
+            for (String range : new String[] {".", "..", ""}) {
+                assertThatThrownBy(() -> client.execute(sheetsParams(operation, range), true))
+                        .as("%s %s", operation, range)
+                        .hasMessageContaining(operation)
+                        .hasMessageContaining(
+                                range.isEmpty()
+                                        ? "parameter 'range' is required"
+                                        : "parameter 'range' must not be empty, '.' or '..'");
+            }
+        }
+        wm.verify(0, anyRequestedFor(urlPathMatching("/v4/.*")));
+
+        wm.stubFor(get(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/a.b"))
+                .willReturn(aResponse().withBody("{}")));
+        wm.stubFor(post(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/a.b:append"))
+                .willReturn(aResponse().withBody("{}")));
+        wm.stubFor(put(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/a.b"))
+                .willReturn(aResponse().withBody("{}")));
+        for (String operation : operations) {
+            client.execute(sheetsParams(operation, "a.b"), true);
+        }
+        wm.verify(1, getRequestedFor(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/a.b")));
+        wm.verify(1, postRequestedFor(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/a.b:append")));
+        wm.verify(1, putRequestedFor(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/a.b")));
+    }
+
     @Test
     void readFailsLoudlyOnBadHeaderRowsWithoutEchoingCells() {
         wm.stubFor(get(urlPathEqualTo("/v4/spreadsheets/SHEET1/values/A1:B3"))
@@ -156,6 +189,20 @@ class SheetsOperationsTest {
         assertThatThrownBy(() -> read("A1:D3"))
                 .hasMessageContaining("row 2 has 3 cells but the header names only 2 columns")
                 .hasMessageNotContaining("SECRET");
+    }
+
+    private static Map<String, Object> sheetsParams(String operation, String range) {
+        return operation.equals("sheets.read")
+                ? Fixture.params("operation", operation, "spreadsheetId", "SHEET1", "range", range)
+                : Fixture.params(
+                        "operation",
+                        operation,
+                        "spreadsheetId",
+                        "SHEET1",
+                        "range",
+                        range,
+                        "values",
+                        List.of(List.of("x")));
     }
 
     private Map<String, Object> read(String range) {

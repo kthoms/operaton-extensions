@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_gw-no-spin" targetNamespace="http://operaton.org/extensions/google-workspace/test">
+  <bpmn:process id="gw-no-spin" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <!-- no input mapping: the delegate reads the process variables the test starts the instance with -->
+    <bpmn:serviceTask id="run" name="Run operation" operaton:class="io.github.kthoms.operaton.connector.googleworkspace.delegate.GoogleWorkspaceDelegate"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="run"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="run" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

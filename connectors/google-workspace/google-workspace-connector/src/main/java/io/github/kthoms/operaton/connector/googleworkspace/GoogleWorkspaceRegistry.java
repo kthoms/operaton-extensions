@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.googleworkspace;
 
+import io.github.kthoms.operaton.connector.googleworkspace.internal.LongText;
 import java.time.Clock;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -26,6 +27,7 @@ public final class GoogleWorkspaceRegistry implements AutoCloseable {
 
     private final Map<String, GoogleWorkspaceClient> clients = new LinkedHashMap<>();
     private final String defaultAccount;
+    private final int stringVariableLimit;
     private volatile boolean closed;
 
     /**
@@ -35,11 +37,31 @@ public final class GoogleWorkspaceRegistry implements AutoCloseable {
      * @throws GoogleWorkspaceException for an empty or invalid configuration
      */
     public GoogleWorkspaceRegistry(Map<String, GoogleAccountConfig> configs, String defaultAccount) {
-        this(configs, defaultAccount, Sleeper.real(), Clock.systemUTC());
+        this(configs, defaultAccount, LongText.DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param stringVariableLimit longest text result the delegate stores as a string variable, 1 to 4000;
+     *     longer text is stored as a JSON object value
+     * @throws GoogleWorkspaceException for an empty or invalid configuration or a limit outside 1 to 4000
+     */
+    public GoogleWorkspaceRegistry(
+            Map<String, GoogleAccountConfig> configs, String defaultAccount, int stringVariableLimit) {
+        this(configs, defaultAccount, stringVariableLimit, Sleeper.real(), Clock.systemUTC());
     }
 
     GoogleWorkspaceRegistry(
             Map<String, GoogleAccountConfig> configs, String defaultAccount, Sleeper sleeper, Clock clock) {
+        this(configs, defaultAccount, LongText.DEFAULT_STRING_VARIABLE_LIMIT, sleeper, clock);
+    }
+
+    GoogleWorkspaceRegistry(
+            Map<String, GoogleAccountConfig> configs,
+            String defaultAccount,
+            int stringVariableLimit,
+            Sleeper sleeper,
+            Clock clock) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         if (configs == null || configs.isEmpty()) {
             throw new GoogleWorkspaceException("No Google account configured: define at least one under"
                     + " operaton.extensions.connector.google-workspace.accounts");
@@ -51,14 +73,21 @@ public final class GoogleWorkspaceRegistry implements AutoCloseable {
             if (config == null) {
                 throw new GoogleWorkspaceException("Google account '" + name + "' has no configuration");
             }
-            config.validate(name);
-            clients.put(name, new GoogleWorkspaceClient(name, config, sleeper, clock));
+            // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+            GoogleAccountConfig snapshot = config.copy();
+            snapshot.validate(name);
+            clients.put(name, new GoogleWorkspaceClient(name, snapshot, sleeper, clock));
         });
         if (defaultAccount != null && !defaultAccount.isBlank() && !clients.containsKey(defaultAccount)) {
             throw new GoogleWorkspaceException("The default Google account '" + defaultAccount
                     + "' is not configured; configured: " + clients.keySet());
         }
         this.defaultAccount = defaultAccount == null || defaultAccount.isBlank() ? null : defaultAccount;
+    }
+
+    /** Longest text result the delegate stores as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /**

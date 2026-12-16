@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_gw-long-text" targetNamespace="http://operaton.org/extensions/google-workspace/test">
+  <bpmn:process id="gw-long-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="call" name="call" operaton:class="io.github.kthoms.operaton.connector.googleworkspace.delegate.GoogleWorkspaceDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+            <operaton:inputParameter name="operation">${operation}</operaton:inputParameter>
+            <operaton:inputParameter name="spreadsheetId">S1</operaton:inputParameter>
+            <operaton:inputParameter name="range">A1:B200</operaton:inputParameter>
+            <operaton:inputParameter name="header">true</operaton:inputParameter>
+            <operaton:inputParameter name="folderId">F1</operaton:inputParameter>
+            <operaton:inputParameter name="resultPrefix">gw</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="call"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="call" targetRef="end"/>
+  </bpmn:process>
+  <bpmn:process id="gw-long-connector-plain" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start3"/>
+    <bpmn:serviceTask id="call3" name="call">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">sheets.read</operaton:inputParameter>
+            <operaton:inputParameter name="spreadsheetId">S1</operaton:inputParameter>
+            <operaton:inputParameter name="range">A1:B200</operaton:inputParameter>
+            <operaton:outputParameter name="values">${valuesJson}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>google-workspace</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end3"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="start3" targetRef="call3"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="call3" targetRef="end3"/>
+  </bpmn:process>
+</bpmn:definitions>

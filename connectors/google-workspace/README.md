@@ -30,7 +30,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.google-workspace</groupId>
   <artifactId>google-workspace-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -59,11 +59,34 @@ Spring Boot: add the starter instead; it registers the plugin and the delegate b
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.google-workspace</groupId>
   <artifactId>google-workspace-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
 Shared engine / distribution: put the jar into the engine's `lib/`. The plugin's `accounts` is a map of beans, which the `processEnginePlugins` property mechanism of `bpm-platform.xml` cannot set (it converts only int, long, float and boolean properties); register the plugin in a Spring-based engine configuration or from a small subclass that builds its accounts in code.
+
+```java
+public class EnvGoogleWorkspacePlugin extends GoogleWorkspacePlugin {
+    public EnvGoogleWorkspacePlugin() {
+        this(System::getenv);
+    }
+
+    EnvGoogleWorkspacePlugin(UnaryOperator<String> env) {
+        GoogleAccountConfig config = new GoogleAccountConfig();
+        config.setServiceAccountKeyJson(env.apply("GOOGLE_SERVICE_ACCOUNT_KEY"));
+        config.setSubject(env.apply("GOOGLE_SUBJECT"));
+        setAccounts(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvGoogleWorkspacePlugin</class>
+</plugin>
+```
+
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine (the test `SharedEnginePluginTest` registers exactly this class).
 
 ### Google side
 
@@ -157,6 +180,10 @@ All operations return `ok` (`true`), `operation` and `status` (the HTTP status o
 
 Process variables cannot hold lists and maps unless a serialization format such as Spin JSON is set up (Java serialization is disabled in the engine by default). Map the `...Json` strings (`valuesJson`, `rowsJson`, `filesJson`) to variables, or consume the lists inside the same output mapping. The delegate therefore stores scalars and the `...Json` strings only, plus `file` as the file variable `<prefix>File` (not additionally `content`). In the connector's output mapping a file value turns into plain bytes (the name and MIME type are lost): map `content`, `name` and `mimeType` separately, or use the delegate for a file variable.
 
+Long texts: the engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`, which is `NVARCHAR2(2000)` on Oracle and 4000 characters wide on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 (the engine's create scripts `org/operaton/bpm/engine/db/create/activiti.<database>.create.engine.sql` in `operaton-engine`). The delegate stores a text result longer than `string-variable-limit` (default 2000, safe on every database; on a database other than Oracle you may raise it up to 4000) (in practice `valuesJson`, `rowsJson` or `filesJson` of a large range or folder) as an object value in the JSON data format, which reads back as the same string in expressions and delegates (`${googleValuesJson}`); texts up to the limit stay string variables. That needs a JSON serializer in the engine, Spin JSON (`operaton-engine-plugin-spin` and `operaton-spin-dataformat-json-jackson`; the Operaton Spring Boot starter registers the plugin when both are on the class path). Without one the task fails with "Cannot store the variable '...' of N characters ..." instead of storing the result. The connector's response parameters are plain values: an output mapping of a text longer than the column (`${valuesJson}`; 2000 characters on Oracle, 4000 elsewhere) fails with a database error when the variable is stored, the transaction rolls back and the job retries the call. For results that can grow past that, use the delegate, or narrow the call (a smaller `range`, a lower `maxResults`) and map the parts you need.
+
+Writes without Spin: the delegate refuses a changing operation (`sheets.append`, `sheets.update`, `drive.upload`, `drive.create-folder`, `drive.share`, `gmail.send`) before the call when its result may hold a text over the limit and the engine has no JSON serializer, because a failure to store the result after Google applied the change would make the job retry repeat it (a second mail, a second row). That is the case for a `string-variable-limit` below 256 (the ids and links Google generates), for a `name`, `mimeType`, `emailAddress` or `domain` longer than the limit that the result echoes, for a `range` that names a sheet and counts at twice its length plus 34 (Google quotes the sheet title and appends cells; at the default limit that is a `range` of about 980 characters), and for a Sheets write whose `range` names no sheet (`A1:D5` instead of `Sheet1!A1:D5`): Google then answers with a sheet title of its own choosing, whose length is not known before the call. The refusal names the remedy: add Spin JSON, or, when the result is at most 4000 characters, raise `string-variable-limit` to that length (at most 4000; on Oracle the column is only 2000 wide). Short writes at the default limit need no Spin; reads are not refused.
+
 ### Errors
 
 Every failure reaches the engine as an exception, so the task fails, retries with the engine's retry settings and then shows an incident. Messages name the call, the HTTP status and Google's machine-readable reason and status (for example `failed with HTTP 404 (NOT_FOUND)`); they never contain Google's error text or any parameter value (ranges, sheet names, cell values, file names, ids, addresses, account names, keys or tokens), because incident messages are stored in the engine database. What can appear: the operation id, parameter names, limits and counts, the method and path of the failed Google call (the path holds the spreadsheet, file or folder id of that call, never a range, a sheet name or a name) and the name of the configured account the call ran on. The `GoogleApiException` carries status, reason and Google status for code that catches it.
@@ -174,7 +201,7 @@ It is opt-in because a BPMN error without a catching boundary event ends the exe
 
 HTTP 429 and HTTP 403 with the reasons `rateLimitExceeded`, `userRateLimitExceeded` or `sharingRateLimitExceeded` (the request was refused) are retried for every operation. HTTP 500, 502, 503 and 504 are retried for the idempotent operations only (`sheets.read`, `sheets.update`, `drive.download`, `drive.list`): Google may have applied an append, upload, folder creation, share or send before it failed, so a retry could duplicate it. Set `retry-unsafe-operations: true` to retry those too and accept duplicates.
 
-The wait is `retry-delay` doubled per retry, plus up to 25 % jitter, never more than `max-retry-wait`; a `Retry-After` header is honoured exactly, and a request to wait longer than `max-retry-wait` fails the call at once. After `max-retries` retries the last error is thrown. Note that the engine's own job retries repeat a failed service task: `drive.upload`, `sheets.append`, `drive.share` and `gmail.send` repeated by the engine duplicate their effect unless the process guards against it (`drive.create-folder` has `reuseExisting`).
+The wait is `retry-delay` doubled per retry, plus up to 25 % jitter, never more than `max-retry-wait`; a `Retry-After` header is honoured exactly, and a request to wait longer than `max-retry-wait` fails the call at once. After `max-retries` retries the last error is thrown; no retry starts when it could not finish inside `max-call-duration`. Note that the engine's own job retries repeat a failed service task: `drive.upload`, `sheets.append`, `drive.share` and `gmail.send` repeated by the engine duplicate their effect unless the process guards against it (`drive.create-folder` has `reuseExisting`).
 
 ## Configuration
 
@@ -184,6 +211,7 @@ Spring Boot properties under `operaton.extensions.connector.google-workspace.` (
 |---|---|---|
 | `enabled` | `true` | Switches the starter off |
 | `default-account` | | Account used when a call names none; optional with exactly one account |
+| `string-variable-limit` | `2000` | Longest text result the delegate stores as a string variable, 1 to 4000; longer text is stored as a JSON object value (see "Long texts" under [Results](#results)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup, since no supported database stores more. Plain engine: `GoogleWorkspacePlugin.setStringVariableLimit`, or the `GoogleWorkspaceRegistry` constructor when you pass a registry. Upgrading from 0.1.x: the default was 4000; set 4000 on a database other than Oracle to keep the old behaviour. |
 | `accounts.<name>.service-account-key-path` | | Path of the service account JSON key; exactly one of path and json |
 | `accounts.<name>.service-account-key-json` | | The key's JSON content (secret) |
 | `accounts.<name>.subject` | | User to impersonate (domain-wide delegation); required (checked at startup) when `scopes` contains a Gmail scope |
@@ -194,10 +222,11 @@ Spring Boot properties under `operaton.extensions.connector.google-workspace.` (
 | `accounts.<name>.token-uri` | key's `token_uri` | Overrides the OAuth token endpoint. The effective token URI (this or the key's) must be an absolute `https` URI, `http` only for `localhost`, `127.0.0.1` and `[::1]`; checked at startup |
 | `accounts.<name>.allow-public-edit-share` | `false` | Allows `drive.share` with `type=anyone` and a role that can change the file |
 | `accounts.<name>.connect-timeout` | `10s` | Connect timeout |
-| `accounts.<name>.request-timeout` | `60s` | Timeout per request |
+| `accounts.<name>.request-timeout` | `60s` | Timeout per request, covering the whole exchange: the response headers and the complete body (a stalled body fails the call when it expires) |
 | `accounts.<name>.max-retries` | `4` | Retries of a retryable answer, 0 to 10 |
 | `accounts.<name>.retry-delay` | `500ms` | First backoff, doubles per retry |
 | `accounts.<name>.max-retry-wait` | `30s` | Longest single wait; longer `Retry-After` fails at once |
+| `accounts.<name>.max-call-duration` | `30m` | The longest one connector call may take in all: the access token request, the API request and its repeat after a rejected token, with the waits between all attempts. No retry or request starts when it could not finish inside it (the wait plus one `request-timeout` must still fit). At least `request-timeout`, otherwise the engine refuses to start; at most `1h`. The default is above the worst case of the default retry settings (a token request and an API request of 7 minutes each, and both again after a 401), so it does not shorten a call that ran before this setting existed. |
 | `accounts.<name>.retry-unsafe-operations` | `false` | Also retry 5xx for append, upload, create-folder, share, send |
 | `accounts.<name>.max-upload-size` | `26214400` | Largest upload in bytes (25 MiB); larger content fails the call |
 | `accounts.<name>.max-download-size` | `26214400` | Largest download in bytes; larger files fail the call |
@@ -224,9 +253,10 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/google-workspace -amd verify
+cd connectors/google-workspace   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
 ```
 
-Tests: unit tests of the key, the HTTP layer (token cache, retries, error mapping) and every operation against WireMock, with payloads from the official API references (the documentation URLs are in the test comments); engine tests with an embedded engine (H2) that run the connector and the delegate from BPMN; a TLS test with a private CA; a class-level test that feeds a marker through every message-building site (messages must carry no process data); the starter's auto-configuration test; and the example's end-to-end IT with PostgreSQL via Testcontainers.
+Tests: unit tests of the key, the HTTP layer (token cache, retries, error mapping) and every operation against WireMock, with payloads from the official API references (the documentation URLs are in the test comments); engine tests with an embedded engine (H2) that run the connector and the delegate from BPMN, among them a class-level test that every text result over the string-variable limit (default 2000, raised 4000) is stored as a JSON object value (`LongTextEngineTest`); a TLS test with a private CA; a class-level test that feeds a marker through every message-building site (messages must carry no process data); the starter's auto-configuration test; and the example's end-to-end IT with PostgreSQL via Testcontainers.
 
-Design decisions, guesses and known limitations: [docs/design-decisions.md](docs/design-decisions.md). No code is ported from another project; the n8n Google nodes were an idea source only.
+Design decisions, guesses and known limitations: [docs/design-decisions.md](docs/design-decisions.md). The n8n Google nodes were an idea source only. One file is ported: `internal/LongText.java` (texts over the string-variable limit stored as JSON object values), copied from the AI LLM connector, which ported it from CIB seven `connect/ai-agent` (`AgentResponseImpl`, Apache-2.0); see [NOTICE](NOTICE).
