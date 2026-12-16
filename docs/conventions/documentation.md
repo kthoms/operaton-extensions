@@ -59,8 +59,8 @@ Variants for Java extensions:
 
 ### Compatibility
 
-The table is generated from the `compatibility` list in `extension.yml` (`requires` and
-`operatonVersion` must agree with it), never written from
+The table is generated from the `compatibility` list in `extension.yml` (`operatonVersion` must
+agree with it), never written from
 memory. Format:
 
 | Operaton | Verified with |

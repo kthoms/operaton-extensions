@@ -37,7 +37,9 @@ compatibility: [2.0, 2.1, 2.2]
 since: 2.2
 status: incubating
 operatonVersion: "2.2"
-requires: "Operaton 2.0, 2.1, 2.2"
+technologies:
+  - {{ name: "Demo Service" }}
+  - {{ name: "Demo client", version: "3.9", property: demo-client.version }}
 tags:
   - {{ label: "Java", category: runtime }}
   - {{ label: "Incubating", category: concept }}
@@ -68,6 +70,8 @@ README = f"""\
 Put `demo-connector-VERSION.jar` into `lib/`.
 """
 POM = "<project><artifactId>{}</artifactId><packaging>jar</packaging></project>"
+CLIENT_POM = ("<project><artifactId>demo-connector</artifactId><packaging>jar</packaging>"
+              "<properties><demo-client.version>3.9.1</demo-client.version></properties></project>")
 
 
 class Repo:
@@ -79,7 +83,7 @@ class Repo:
         demo = self.dir / "connectors" / "demo"
         for module in ("demo-connector", "demo-connector-spring-boot-starter"):
             (demo / module).mkdir(parents=True)
-            (demo / module / "pom.xml").write_text(POM.format(module))
+            (demo / module / "pom.xml").write_text(CLIENT_POM if module == "demo-connector" else POM.format(module))
         (demo / "extension.yml").write_text(MANIFEST, encoding="utf-8")
         (demo / "README.md").write_text(README, encoding="utf-8")
         (demo / "CHANGELOG.md").write_text("<version>0.0.1</version> demo-connector-0.0.1.jar\n")
@@ -148,7 +152,15 @@ class ManifestCheckTest(unittest.TestCase):
 
     def test_inconsistent_and_wrong_values(self):
         cases = [
-            ('requires: "Operaton 2.0, 2.1, 2.2"', 'requires: "Operaton 2.2"', "requires"),
+            ('operatonVersion: "2.2"\n', 'operatonVersion: "2.2"\nrequires: "Operaton 2.0, 2.1, 2.2"\n',
+             "'requires' is no longer part of the manifest"),
+            ('version: "3.9", property', 'version: "3.8", property', "version '3.8' must be '3.9'"),
+            ('version: "3.9", property', 'version: "3.9.1", property', "is not major.minor"),
+            ("property: demo-client.version", "property: other.version", "'other.version' is not set"),
+            (', property: demo-client.version }', ' }', "version and property go together"),
+            ('{ name: "Demo Service" }', '{ name: "Demo Service", vendor: "x" }', "unknown keys vendor"),
+            ('{ name: "Demo Service" }', '{ label: "Demo Service" }', "needs a name"),
+            ('  - { name: "Demo Service" }\n', '  - plain\n', "technologies entry 1 must be"),
             ('operatonVersion: "2.2"', 'operatonVersion: "2.1"', "operatonVersion"),
             ('  - { label: "Incubating", category: concept }\n', "", "Incubating"),
             ("artifactId: demo-connector }", "artifactId: other-connector }", "artifactId must be"),
@@ -169,7 +181,7 @@ class ManifestCheckTest(unittest.TestCase):
                 self.assert_error(old, new, fragment)
 
     def test_every_required_key(self):
-        for key in ext.REQUIRED_KEYS:
+        for key in ext.REQUIRED_KEYS + ext.CONNECTOR_KEYS:
             with self.subTest(key=key), Repo() as repo:
                 path = repo.path("extension.yml")
                 lines = path.read_text(encoding="utf-8").split("\n")
@@ -181,6 +193,28 @@ class ManifestCheckTest(unittest.TestCase):
                         out.append(line)
                 path.write_text("\n".join(out), encoding="utf-8")
                 self.assertIn(f"'{key}' is missing", "\n".join(ext.manifest_errors("connectors/demo")))
+
+    def test_technology_property_must_agree_across_poms_but_example_is_ignored(self):
+        with Repo() as repo:
+            example = repo.path("example")
+            example.mkdir()
+            (example / "pom.xml").write_text("<project><properties><demo-client.version>9.9.9"
+                                             "</demo-client.version></properties></project>")
+            self.assertEqual(ext.manifest_errors("connectors/demo"), [])
+            starter = repo.path("demo-connector-spring-boot-starter") / "pom.xml"
+            starter.write_text(starter.read_text().replace(
+                "<packaging>jar</packaging>",
+                "<packaging>jar</packaging><properties><demo-client.version>4.0.0</demo-client.version></properties>"))
+            self.assertIn("'demo-client.version' has different values", "\n".join(ext.manifest_errors("connectors/demo")))
+
+    def test_technology_version_from_the_aggregator_pom_and_release_suffix(self):
+        with Repo() as repo:
+            module = repo.path("demo-connector") / "pom.xml"
+            module.write_text(POM.format("demo-connector"))
+            repo.path("pom.xml").write_text("<project><packaging>pom</packaging><properties>"
+                                            "<demo-client.version>3.9.0.RELEASE</demo-client.version>"
+                                            "</properties></project>")
+            self.assertEqual(ext.manifest_errors("connectors/demo"), [])
 
     def test_published_module_without_coordinate(self):
         with Repo() as repo:
@@ -448,9 +482,8 @@ class BuildSelectionTest(unittest.TestCase):
         manifest = cls.dir / "connectors/s3/extension.yml"
         text = manifest.read_text(encoding="utf-8")
         pinned = re.sub(r"(?m)^compatibility: \[[^\]]*\]$", "compatibility: [2.0, 2.1, 2.2]", text, count=1)
-        pinned = re.sub(r'(?m)^requires: "Operaton [^"]*"$', 'requires: "Operaton 2.0, 2.1, 2.2"', pinned, count=1)
-        if "compatibility: [2.0, 2.1, 2.2]" not in pinned or 'requires: "Operaton 2.0, 2.1, 2.2"' not in pinned:
-            raise AssertionError("connectors/s3/extension.yml has no compatibility or requires line to pin")
+        if "compatibility: [2.0, 2.1, 2.2]" not in pinned:
+            raise AssertionError("connectors/s3/extension.yml has no compatibility line to pin")
         manifest.write_text(pinned, encoding="utf-8")
         for minor in ("2.0", "2.1", "2.2"):
             if not (cls.dir / f"compatibility/operaton-{minor}/pom.xml").is_file():

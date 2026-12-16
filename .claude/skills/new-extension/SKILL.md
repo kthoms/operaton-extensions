@@ -32,7 +32,7 @@ the rules.
    written from scratch has none. Ideas from n8n or Camunda 8 connectors: reimplement, copy nothing.
 4. **Scaffold.** `tools/new-extension.sh <kind> <name> "<Title>"`. Fill `extension.yml`
    (shortDescription, compatibility — start with the minors you will actually verify — and
-   `requires`, `operatonVersion`, `coordinates`, `tags`, `authors`; schema in
+   `operatonVersion`, `technologies` (connector: what it adapts; `MAN-12`), `coordinates`, `tags`, `authors`; schema in
    `docs/conventions/repository-design.md#the-manifest-extensionyml`; no coordinate `version`, the
    release adds it).
 5. **Design in best guess.** Decide the API (BPMN usage: connector id / delegate / external task

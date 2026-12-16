@@ -8,7 +8,9 @@ compatibility: [2.0, 2.1, 2.2]
 since: 2.2
 status: incubating
 operatonVersion: "2.2"
-requires: "Operaton 2.0, 2.1, 2.2"
+technologies:
+  - { name: "Azure Blob Storage" }
+  - { name: "Azure SDK for Java BOM", version: "1.3", property: azure-sdk.version }
 tags:
   - { label: "Java", category: runtime }
   - { label: "Incubating", category: concept }
