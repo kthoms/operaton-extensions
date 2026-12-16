@@ -45,6 +45,13 @@ class GraphAccountConfigTest {
         return Stream.of(
                 Arguments.of(
                         "no tenant", (Consumer<GraphAccountConfig>) c -> c.setTenantId(" "), "tenant-id is required"),
+                Arguments.of("tenant dot", (Consumer<GraphAccountConfig>) c -> c.setTenantId("."), "tenant-id must be"),
+                Arguments.of(
+                        "tenant dot dot", (Consumer<GraphAccountConfig>) c -> c.setTenantId(".."), "tenant-id must be"),
+                Arguments.of(
+                        "tenant with slash",
+                        (Consumer<GraphAccountConfig>) c -> c.setTenantId("a/../b"),
+                        "tenant-id must be"),
                 Arguments.of(
                         "no client", (Consumer<GraphAccountConfig>) c -> c.setClientId(null), "client-id is required"),
                 Arguments.of(
@@ -80,6 +87,21 @@ class GraphAccountConfigTest {
                         "zero timeout",
                         (Consumer<GraphAccountConfig>) c -> c.setRequestTimeout(Duration.ZERO),
                         "request-timeout must be a positive duration"),
+                Arguments.of(
+                        "max-call-duration below request-timeout",
+                        (Consumer<GraphAccountConfig>) c -> {
+                            c.setRequestTimeout(Duration.ofSeconds(20));
+                            c.setMaxCallDuration(Duration.ofSeconds(19));
+                        },
+                        "max-call-duration must be at least request-timeout"),
+                Arguments.of(
+                        "max-call-duration unset",
+                        (Consumer<GraphAccountConfig>) c -> c.setMaxCallDuration(null),
+                        "max-call-duration must be at least request-timeout"),
+                Arguments.of(
+                        "max-call-duration above one hour",
+                        (Consumer<GraphAccountConfig>) c -> c.setMaxCallDuration(Duration.ofHours(2)),
+                        "max-call-duration must not exceed PT1H"),
                 Arguments.of(
                         "too many retries",
                         (Consumer<GraphAccountConfig>) c -> c.setMaxRetries(11),
@@ -128,5 +150,29 @@ class GraphAccountConfigTest {
                         .account(null)
                         .account())
                 .isEqualTo("only");
+    }
+
+    @Test
+    void aLimitSetOnThePluginThatDiffersFromTheGivenRegistryStopsTheEngine() {
+        GraphAccountRegistry registryA =
+                new GraphAccountRegistry(Map.of("a", valid()), null, new InMemoryRefreshTokenStore());
+        GraphConnectorPlugin pluginA = new GraphConnectorPlugin(registryA);
+        pluginA.setStringVariableLimit(4000);
+
+        assertThatThrownBy(() -> pluginA.preInit(null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("string-variable-limit 4000 was set on the plugin")
+                .hasMessageContaining("a ready registry with string-variable-limit 2000");
+
+        GraphAccountRegistry registryB =
+                new GraphAccountRegistry(Map.of("a", valid()), null, new InMemoryRefreshTokenStore(), 4000);
+        GraphConnectorPlugin pluginB = new GraphConnectorPlugin(registryB);
+        pluginB.setStringVariableLimit(4000);
+        pluginB.preInit(null);
+        assertThat(pluginB.getRegistry()).isSameAs(registryB);
+
+        GraphConnectorPlugin pluginC = new GraphConnectorPlugin(registryA);
+        pluginC.preInit(null);
+        assertThat(pluginC.getRegistry().stringVariableLimit()).isEqualTo(2000);
     }
 }

@@ -63,6 +63,36 @@ public record GraphContent(byte[] bytes, String fileName, String contentType) {
                         + value.getClass().getName());
     }
 
+    /**
+     * The file name {@link #of} would resolve for {@code value}, without reading any bytes (an
+     * {@link InputStream} stays open and unread): a file variable's name, a map's {@code name} or else the file
+     * name of its {@code content}; {@code null} for {@code byte[]}, text and an {@link InputStream}.
+     *
+     * @throws GraphException for a missing value, an empty file variable or another type, as {@link #of}
+     */
+    public static String fileName(String operation, String what, Object value) {
+        if (value == null) {
+            throw new GraphException(operation + ": " + what + " is required");
+        }
+        if (value instanceof FileValue file) {
+            if (file.getValue() == null) {
+                throw new GraphException(operation + ": " + what + " is an empty file variable");
+            }
+            return file.getFilename();
+        }
+        if (value instanceof byte[] || value instanceof CharSequence || value instanceof InputStream) {
+            return null;
+        }
+        if (value instanceof Map<?, ?> map) {
+            return map.get("name") == null
+                    ? fileName(operation, what, map.get("content"))
+                    : map.get("name").toString();
+        }
+        throw new GraphException(
+                operation + ": " + what + " must be a file variable, byte[], String or InputStream, was "
+                        + value.getClass().getName());
+    }
+
     private static byte[] read(String operation, String what, InputStream in, long maxBytes) {
         try (in) {
             byte[] bytes = Limits.readCapped(in, maxBytes);

@@ -34,7 +34,24 @@ import org.operaton.bpm.engine.delegate.BpmnError;
 public enum GraphAction {
 
     /** https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0 */
-    MAIL_SEND("msgraph-mail-send") {
+    MAIL_SEND(
+            "msgraph-mail-send",
+            "account",
+            "bpmnErrorOn",
+            "user",
+            "to",
+            "cc",
+            "bcc",
+            "replyTo",
+            "subject",
+            "body",
+            "contentType",
+            "importance",
+            "saveToSentItems",
+            "attachment",
+            "attachmentName",
+            "attachmentContentType",
+            "attachments") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
             GraphAccountConfig config = client.config();
@@ -78,7 +95,7 @@ public enum GraphAction {
             if (!p.bool("saveToSentItems", true)) {
                 request.put("saveToSentItems", false);
             }
-            GraphClient.Response response = client.post("/users/" + Uris.segment(user) + "/sendMail", request);
+            GraphClient.Response response = client.post("/users/" + Uris.segment("user", user) + "/sendMail", request);
             Map<String, Object> out = new HashMap<>();
             out.put("user", user);
             out.put("accepted", true);
@@ -90,20 +107,23 @@ public enum GraphAction {
     },
 
     /** https://learn.microsoft.com/en-us/graph/api/driveitem-put-content?view=graph-rest-1.0 */
-    DRIVE_UPLOAD("msgraph-drive-upload") {
+    DRIVE_UPLOAD(
+            "msgraph-drive-upload",
+            "account",
+            "bpmnErrorOn",
+            "driveId",
+            "siteId",
+            "user",
+            "path",
+            "content",
+            "contentType",
+            "conflictBehavior") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
             GraphAccountConfig config = client.config();
             GraphContent content =
                     GraphContent.of(id, "parameter 'content'", p.raw("content"), config.getMaxUploadBytes());
-            String path = p.requiredString("path");
-            if (path.endsWith("/")) {
-                if (content.fileName() == null) {
-                    throw new GraphException(id + ": 'path' ends with '/' (a folder) but the content has no file name;"
-                            + " name the file in 'path' or upload a file variable");
-                }
-                path = path + content.fileName();
-            }
+            String path = uploadPath(p.requiredString("path"), content.fileName());
             String contentType = p.string("contentType") != null
                     ? p.string("contentType")
                     : content.contentType() != null ? content.contentType() : "application/octet-stream";
@@ -122,7 +142,16 @@ public enum GraphAction {
     },
 
     /** https://learn.microsoft.com/en-us/graph/api/driveitem-get-content?view=graph-rest-1.0 */
-    DRIVE_DOWNLOAD("msgraph-drive-download") {
+    DRIVE_DOWNLOAD(
+            "msgraph-drive-download",
+            "account",
+            "bpmnErrorOn",
+            "driveId",
+            "siteId",
+            "user",
+            "path",
+            "itemId",
+            "maxSize") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
             GraphAccountConfig config = client.config();
@@ -157,7 +186,8 @@ public enum GraphAction {
     },
 
     /** https://learn.microsoft.com/en-us/graph/api/driveitem-list-children?view=graph-rest-1.0 */
-    DRIVE_LIST("msgraph-drive-list") {
+    DRIVE_LIST(
+            "msgraph-drive-list", "account", "bpmnErrorOn", "driveId", "siteId", "user", "path", "itemId", "maxItems") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
             GraphAccountConfig config = client.config();
@@ -201,13 +231,23 @@ public enum GraphAction {
     },
 
     /** https://learn.microsoft.com/en-us/graph/api/chatmessage-post?view=graph-rest-1.0 */
-    TEAMS_POST_MESSAGE("msgraph-teams-post-message") {
+    TEAMS_POST_MESSAGE(
+            "msgraph-teams-post-message",
+            "account",
+            "bpmnErrorOn",
+            "teamId",
+            "channelId",
+            "content",
+            "contentType",
+            "subject",
+            "importance",
+            "replyToId") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
-            String path = "/teams/" + Uris.segment(p.requiredString("teamId")) + "/channels/"
-                    + Uris.segment(p.requiredString("channelId")) + "/messages";
+            String path = "/teams/" + Uris.segment("teamId", p.requiredString("teamId")) + "/channels/"
+                    + Uris.segment("channelId", p.requiredString("channelId")) + "/messages";
             if (p.string("replyToId") != null) {
-                path += "/" + Uris.segment(p.string("replyToId")) + "/replies";
+                path += "/" + Uris.segment("replyToId", p.string("replyToId")) + "/replies";
             }
             Map<String, Object> message = new LinkedHashMap<>();
             Map<String, Object> body = new LinkedHashMap<>();
@@ -235,7 +275,16 @@ public enum GraphAction {
     },
 
     /** https://learn.microsoft.com/en-us/graph/api/planner-post-tasks?view=graph-rest-1.0 */
-    PLANNER_CREATE_TASK("msgraph-planner-create-task") {
+    PLANNER_CREATE_TASK(
+            "msgraph-planner-create-task",
+            "account",
+            "bpmnErrorOn",
+            "planId",
+            "title",
+            "bucketId",
+            "dueDateTime",
+            "startDateTime",
+            "assignees") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
             Map<String, Object> task = new LinkedHashMap<>();
@@ -273,7 +322,18 @@ public enum GraphAction {
     },
 
     /** https://learn.microsoft.com/en-us/graph/api/todotasklist-post-tasks?view=graph-rest-1.0 */
-    TODO_CREATE_TASK("msgraph-todo-create-task") {
+    TODO_CREATE_TASK(
+            "msgraph-todo-create-task",
+            "account",
+            "bpmnErrorOn",
+            "user",
+            "listId",
+            "title",
+            "body",
+            "contentType",
+            "dueDateTime",
+            "importance",
+            "timeZone") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
             String user = user(client.config(), p);
@@ -298,8 +358,8 @@ public enum GraphAction {
                 due.put("timeZone", p.string("timeZone") == null ? "UTC" : p.string("timeZone"));
                 task.put("dueDateTime", due);
             }
-            String path = "/users/" + Uris.segment(user) + "/todo/lists/" + Uris.segment(p.requiredString("listId"))
-                    + "/tasks";
+            String path = "/users/" + Uris.segment("user", user) + "/todo/lists/"
+                    + Uris.segment("listId", p.requiredString("listId")) + "/tasks";
             Map<String, Object> created = client.post(path, task).created(id + ": the created task");
             Map<String, Object> out = new HashMap<>();
             out.put("taskId", created.get("id"));
@@ -321,9 +381,125 @@ public enum GraphAction {
     private static final Set<String> BPMN_ERROR_KINDS = Set.of("BAD_REQUEST", "FORBIDDEN", "NOT_FOUND", "CONFLICT");
 
     final String id;
+    private final Set<String> parameterNames;
 
-    GraphAction(String id) {
+    GraphAction(String id, String... parameterNames) {
         this.id = id;
+        this.parameterNames = Set.of(parameterNames);
+    }
+
+    /** The parameters this operation accepts; any other name on a call fails it. */
+    public Set<String> parameterNames() {
+        return parameterNames;
+    }
+
+    /** The entries of {@code parameters} that are parameters of this operation; the others are left alone. */
+    public Map<String, Object> accepted(Map<String, Object> parameters) {
+        Map<String, Object> accepted = new HashMap<>();
+        for (Map.Entry<String, Object> parameter : parameters.entrySet()) {
+            if (parameterNames.contains(parameter.getKey())) {
+                accepted.put(parameter.getKey(), parameter.getValue());
+            }
+        }
+        return accepted;
+    }
+
+    /**
+     * Longest text of a server-generated value in the result of a write that is assumed when the result is
+     * checked before the call: the To Do task id (a base64 Graph object id, well over 100 characters), the
+     * Teams message {@code webUrl} (a Teams deep link with the percent-encoded thread id, group id, tenant id and
+     * time stamps, several hundred characters), the Planner {@code @odata.etag}, drive item ids, eTags and
+     * driveIds, and the {@code request-id} GUID. Microsoft documents none of these lengths (the pages cited per
+     * action show shortened examples), so the value is a deliberately generous 1024: a multiple of the longest
+     * value seen. It is below the default string-variable-limit (2000), so a write whose caller values are short
+     * needs no Spin JSON at the default; it is above a limit below 1024, where a write is refused without
+     * Spin because its result may not fit.
+     */
+    public static final int SERVER_TEXT_FLOOR = 1024;
+
+    /** False for the two actions that only read from Graph (drive download and list), true for every write. */
+    public boolean writes() {
+        return this != DRIVE_DOWNLOAD && this != DRIVE_LIST;
+    }
+
+    /**
+     * The length of the longest text the result of this action may hold, for a write; 0 for a read. A
+     * delegate compares it with the string-variable-limit <em>before</em> the call: a write whose result may not
+     * be storable without a JSON serializer must not run, because the failure to store the result comes after
+     * Microsoft Graph applied the write and the job retry would repeat it.
+     *
+     * <p>It is the larger of {@link #SERVER_TEXT_FLOOR} (the server-generated values) and the longest text of the
+     * caller that the result echoes: mail-send {@code user}; drive-upload {@code name} and {@code webUrl}, which
+     * hold the path (the web URL percent-encoded, counted as such, the file name of the content added when the
+     * path is a folder) on top of the server-generated prefix; planner-create-task {@code title}, {@code planId}
+     * and {@code bucketId}; todo-create-task {@code title}; teams-post-message echoes nothing of the caller.
+     *
+     * @throws GraphException when the parameters are invalid in a way that the call would reject anyway
+     */
+    public int writeResultLength(GraphAccountConfig config, Map<String, Object> parameters) {
+        if (!writes()) {
+            return 0;
+        }
+        GraphParams p = new GraphParams(id, parameters);
+        int echoed = switch (this) {
+            case MAIL_SEND -> length(user(config, p));
+            case DRIVE_UPLOAD ->
+                (int) Math.min(Integer.MAX_VALUE, (long) SERVER_TEXT_FLOOR + encodedLength(uploadedPath(p)));
+            case PLANNER_CREATE_TASK ->
+                Math.max(length(p.string("title")), Math.max(length(p.string("planId")), length(p.string("bucketId"))));
+            case TODO_CREATE_TASK -> length(p.string("title"));
+            case TEAMS_POST_MESSAGE -> 0;
+            case DRIVE_DOWNLOAD, DRIVE_LIST -> throw new IllegalStateException("a read: " + id);
+        };
+        return Math.max(SERVER_TEXT_FLOOR, echoed);
+    }
+
+    /** The upload path as {@code run} computes it, the file name taken without reading the content. */
+    private String uploadedPath(GraphParams p) {
+        String path = p.requiredString("path");
+        return uploadPath(
+                path, path.endsWith("/") ? GraphContent.fileName(id, "parameter 'content'", p.raw("content")) : null);
+    }
+
+    /** The path of an upload: a path ending in '/' is a folder and gets the file name of the content. */
+    String uploadPath(String path, String fileName) {
+        if (!path.endsWith("/")) {
+            return path;
+        }
+        if (fileName == null) {
+            throw new GraphException(id + ": 'path' ends with '/' (a folder) but the content has no file name;"
+                    + " name the file in 'path' or upload a file variable");
+        }
+        return path + fileName;
+    }
+
+    private static int length(String text) {
+        return text == null ? 0 : text.length();
+    }
+
+    /**
+     * The length of {@code text} percent-encoded as UTF-8, every character but an RFC 3986 unreserved one as %XX,
+     * capped at {@link Integer#MAX_VALUE}.
+     */
+    public static int encodedLength(String text) {
+        long length = 0;
+        for (int i = 0; i < text.length(); ) {
+            int codePoint = text.codePointAt(i);
+            i += Character.charCount(codePoint);
+            boolean unreserved = codePoint < 128
+                    && (Character.isLetterOrDigit(codePoint)
+                            || codePoint == '-'
+                            || codePoint == '.'
+                            || codePoint == '_'
+                            || codePoint == '~');
+            length += unreserved
+                    ? 1
+                    : 3L
+                            * new String(Character.toChars(codePoint))
+                                    .getBytes(java.nio.charset.StandardCharsets.UTF_8)
+                                    .length;
+        }
+        return (int) Math.min(Integer.MAX_VALUE, length);
     }
 
     /** The connector id, for example {@code msgraph-mail-send}. */
@@ -344,6 +520,7 @@ public enum GraphAction {
      */
     public Map<String, Object> execute(GraphAccountRegistry registry, Map<String, Object> parameters) {
         GraphParams params = new GraphParams(id, parameters);
+        params.rejectUnknown(parameterNames);
         Set<String> bpmnErrorOn = bpmnErrorOn(params);
         GraphClient client = registry.account(params.string("account"));
         try {
@@ -384,22 +561,22 @@ public enum GraphAction {
     /** The drive a call works in: driveId, else siteId, else user, else the account's defaults. */
     String drive(GraphAccountConfig config, GraphParams p) {
         if (p.string("driveId") != null) {
-            return "/drives/" + Uris.segment(p.string("driveId"));
+            return "/drives/" + Uris.segment("driveId", p.string("driveId"));
         }
         if (p.string("siteId") != null) {
-            return "/sites/" + Uris.segment(p.string("siteId")) + "/drive";
+            return "/sites/" + Uris.segment("siteId", p.string("siteId")) + "/drive";
         }
         if (p.string("user") != null) {
-            return "/users/" + Uris.segment(p.string("user")) + "/drive";
+            return "/users/" + Uris.segment("user", p.string("user")) + "/drive";
         }
         if (config.getDefaultDriveId() != null) {
-            return "/drives/" + Uris.segment(config.getDefaultDriveId());
+            return "/drives/" + Uris.segment("default-drive-id", config.getDefaultDriveId());
         }
         if (config.getDefaultSiteId() != null) {
-            return "/sites/" + Uris.segment(config.getDefaultSiteId()) + "/drive";
+            return "/sites/" + Uris.segment("default-site-id", config.getDefaultSiteId()) + "/drive";
         }
         if (config.getDefaultUser() != null) {
-            return "/users/" + Uris.segment(config.getDefaultUser()) + "/drive";
+            return "/users/" + Uris.segment("default-user", config.getDefaultUser()) + "/drive";
         }
         throw new GraphException(id + ": no drive: give 'driveId', 'siteId' or 'user', or configure default-drive-id,"
                 + " default-site-id or default-user for the account");
@@ -409,7 +586,7 @@ public enum GraphAction {
     String itemRef(GraphAccountConfig config, GraphParams p) {
         String drive = drive(config, p);
         if (p.string("itemId") != null) {
-            return drive + "/items/" + Uris.segment(p.string("itemId"));
+            return drive + "/items/" + Uris.segment("itemId", p.string("itemId"));
         }
         if (p.string("path") != null) {
             return drive + "/root:/" + itemPath(p.string("path")) + ":";
@@ -435,7 +612,7 @@ public enum GraphAction {
                     throw new GraphException(id + ": the path contains a control character");
                 }
             }
-            segments.add(Uris.segment(segment));
+            segments.add(Uris.segment("path", segment));
         }
         if (segments.isEmpty()) {
             throw new GraphException(id + ": the path names no file or folder");

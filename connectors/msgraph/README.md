@@ -20,7 +20,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.msgraph</groupId>
   <artifactId>msgraph-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -36,7 +36,7 @@ Configure at least one account (see Configuration); the application refuses to s
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.msgraph</groupId>
   <artifactId>msgraph-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -52,7 +52,31 @@ configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
 configuration.getProcessEnginePlugins().add(graph);
 ```
 
-**Shared engine / distribution**: put `msgraph-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the engine's `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `GraphConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
+**Shared engine / distribution**: put `msgraph-connector-0.2.0.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the engine's `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `GraphConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
+
+```java
+public class EnvGraphConnectorPlugin extends GraphConnectorPlugin {
+    public EnvGraphConnectorPlugin() {
+        this(System::getenv);
+    }
+
+    EnvGraphConnectorPlugin(UnaryOperator<String> env) {
+        GraphAccountConfig config = new GraphAccountConfig();
+        config.setTenantId(env.apply("MSGRAPH_TENANT_ID"));
+        config.setClientId(env.apply("MSGRAPH_CLIENT_ID"));
+        config.setClientSecret(env.apply("MSGRAPH_CLIENT_SECRET"));
+        setAccounts(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvGraphConnectorPlugin</class>
+</plugin>
+```
+
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine (the test `SharedEnginePluginTest` registers exactly this class).
 
 **Azure side**: register an app in Entra ID, add a client secret (or upload a certificate), and grant admin consent for the application permissions you use: `Mail.Send`, `Files.ReadWrite.All` (or `Sites.ReadWrite.All`; `Files.Read.All` suffices for download and list), `Tasks.ReadWrite.All` (Planner). Limit mail to chosen mailboxes with an [application access policy](https://learn.microsoft.com/en-us/graph/auth-limit-mailbox-access), and prefer `Sites.Selected` (granted per site) over `Files.ReadWrite.All` / `Sites.ReadWrite.All`: with application permissions the `user`, `driveId` and `siteId` parameters, which come from process data, can address any mailbox or drive the app is allowed to reach. For the delegated account add the delegated permissions `ChannelMessage.Send` and `Tasks.ReadWrite` plus `offline_access`.
 
@@ -122,6 +146,8 @@ Download first reads the item (`$select=id,name,size,webUrl,eTag,file,parentRefe
 
 **Lists.** Lists and maps are not storable as variables unless Java serialization is enabled, so `msgraph-drive-list` also returns `itemsJson` as JSON text (use Spin, `${S(itemsJson)}`, to iterate); `items` is available to expressions. Each entry has `id`, `name`, `size`, `folder` (boolean), `mimeType`, `webUrl`, `lastModified`, `eTag`. Paging follows `@odata.nextLink` until `maxItems`; `truncated` is `true` when `maxItems` entries were collected and Graph announced a further page (`@odata.nextLink`); that page is **not** fetched, so it can turn out to be empty. `false` means Graph announced no further page.
 
+**Long texts.** The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`, which is `NVARCHAR2(2000)` on Oracle and 4000 characters wide on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 (the engine's create scripts `org/operaton/bpm/engine/db/create/activiti.<database>.create.engine.sql` in `operaton-engine`). A delegate stores a text result longer than `string-variable-limit` (default 2000, safe on every database; on a database other than Oracle you may raise it up to 4000) (in practice `itemsJson` of a folder with a few dozen entries) as an object value in the JSON data format, which reads back as the same string in expressions and delegates (`${msgraphItemsJson}`); texts up to the limit stay string variables. That needs a JSON serializer in the engine, Spin JSON (`operaton-engine-plugin-spin` and `operaton-spin-dataformat-json-jackson`; the Operaton Spring Boot starter registers the plugin when both are on the class path). Without one the task fails with "Cannot store the variable '...' of N characters ..." instead of storing the result. A delegate that **writes** (mail-send, drive-upload, teams-post-message, planner and todo create-task) must not fail after Graph applied the write, because the job retry would repeat it (a second mail, a second task). It therefore checks before the call whether its result may exceed `string-variable-limit`: it assumes 1024 characters for the ids, URLs and eTags that Graph generates, plus the longest value it echoes from your parameters (the `user` of mail-send, or the account's default user when none is given; the `path` of drive-upload counted percent-encoded because `webUrl` holds it, with the content's file name added when the path is a folder ending in `/`; the `title`, `planId` and `bucketId` of planner, the `title` of to-do). Over the limit and without Spin JSON the call is refused with "Refused the Microsoft Graph action '...' before the call" and no request, not even the token request, is made; that is the case for a limit below 1024 or a very long path or title. The refusal names the remedy: add Spin JSON, or raise `string-variable-limit` to at least the length it names (at most 4000). Drive download and list only read and are not refused. The connectors' response parameters are plain values: an output mapping of a text longer than the column (`${itemsJson}`; 2000 characters on Oracle, 4000 elsewhere) fails with a database error when the variable is stored, the transaction rolls back and the job retries the call. For `msgraph-drive-list` on folders that can hold more than a few dozen entries, use `DriveListDelegate`, or lower `maxItems` and map `count` or what you need from `items` in the same output mapping.
+
 **Delegates.** `MailSendDelegate`, `DriveUploadDelegate`, `DriveDownloadDelegate`, `DriveListDelegate`, `TeamsPostMessageDelegate`, `PlannerCreateTaskDelegate` and `TodoCreateTaskDelegate` (package `io.github.kthoms.operaton.connector.msgraph.delegate`) take the same parameters from the service task's input parameters and write the responses as process variables `<resultPrefix><Name>` (default prefix `msgraph`: `msgraphItemId`, `msgraphWebUrl`, ...; only text, number and boolean results). Extra parameters: `resultPrefix`; `contentVariable` (upload: name of the variable to upload; a file variable keeps its file name and content type); `attachmentVariables` (mail: names of file variables to attach, separated by `,` or `;`); `targetVariable` (download: file variable that receives the file, default `<resultPrefix>Content`). Use `operaton:class="io.github.kthoms.operaton.connector.msgraph.delegate.DriveUploadDelegate"` or, with the starter, `operaton:delegateExpression="${driveUploadDelegate}"` (`mailSendDelegate`, `driveDownloadDelegate`, ...). A delegate reads **all variables local to the execution** as parameters and ignores the ones it does not know, so declare the parameters as input parameters (`operaton:inputOutput`); without it every variable of the scope is a candidate parameter (the same convention as the s3, sftp and chat delegates). **Warning:** a process variable that happens to carry one of the names below is picked up silently, for example a business variable `bcc`, `account`, `user`, `driveId` or `path` on a task without input parameters redirects mail, files or the credentials used. Always declare the input parameters of a delegate task, and avoid these names for business variables when the scope is the whole process. The names each delegate reads (all also read `account`, `bpmnErrorOn` and `resultPrefix`):
 
 | Delegate | Local variable names read |
@@ -160,6 +186,7 @@ Accounts are configured by name; a call selects one with `account`. Properties o
 |---|---|---|
 | `enabled` (starter) | `true` | Switches the auto-configuration off |
 | `default-account` | the only account | Account used when a call names none |
+| `string-variable-limit` | `2000` | Longest text result a delegate stores as a string variable, 1 to 4000; longer text is stored as a JSON object value (see **Long texts** under [Usage](#usage)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup, since no supported database stores more. Plain engine: `GraphConnectorPlugin.setStringVariableLimit`, or the `GraphAccountRegistry` constructor when you pass a registry. Upgrading from 0.1.x: the default was 4000; set 4000 on a database other than Oracle to keep the old behaviour. |
 | `accounts.<name>.tenant-id` | required | Entra tenant id or verified domain |
 | `accounts.<name>.client-id` | required | Application (client) id of the app registration |
 | `accounts.<name>.client-secret` | none | Client secret (client credentials grant) |
@@ -175,10 +202,11 @@ Accounts are configured by name; a call selects one with `account`. Properties o
 | `accounts.<name>.default-drive-id` | none | Drive for calls without a drive location |
 | `accounts.<name>.default-site-id` | none | SharePoint site (its default library) for calls without a drive location |
 | `accounts.<name>.connect-timeout` | `PT10S` | HTTP connect timeout |
-| `accounts.<name>.request-timeout` | `PT30S` | Timeout of one HTTP request |
+| `accounts.<name>.request-timeout` | `PT30S` | Timeout of one HTTP request, covering the whole exchange: the response headers and the complete body (a stalled body fails the attempt when it expires) |
 | `accounts.<name>.max-retries` | `2` | Retries of throttled and transient failures (0-10) |
 | `accounts.<name>.retry-delay` | `PT1S` | First retry wait when the service names none; doubles |
 | `accounts.<name>.max-retry-wait` | `PT20S` | A longer wait (for example a larger `Retry-After`) fails instead of waiting |
+| `accounts.<name>.max-call-duration` | `PT4M` | The longest one connector call may take in all: waiting for the access token, the token request, the Graph request, its repeat after a rejected token and the download of a redirect, with the waits between all attempts. No retry or request starts when it could not finish inside it (the wait plus one `request-timeout` must still fit). At least `request-timeout`, otherwise the engine refuses to start; at most `PT1H`. The default is above the worst case of the default retry settings (230 s), so it does not shorten a call that ran before this setting existed. |
 | `accounts.<name>.max-download-bytes` | `10485760` | Largest accepted download; a call's `maxSize` can only lower it. At most 2147483638 |
 | `accounts.<name>.max-upload-bytes` | `10485760` | Largest accepted upload. At most 2147483638 |
 | `accounts.<name>.max-attachment-bytes` | `3145728` | Largest accepted mail attachment. At most 2147483638 |
@@ -201,7 +229,7 @@ The store entry carries a SHA-256 fingerprint of the configured `refresh-token` 
 
 ### Call duration and the job lock time
 
-One call can take: the wait for another job's token request (`request-timeout`), the token request (two attempts of `request-timeout`, at most 10 s of waiting) and the Graph request with `max-retries` retries, each waiting up to `max-retry-wait`. Worst case = `request-timeout` + (2 × `request-timeout` + 10 s) + ((`max-retries` + 1) × `request-timeout` + `max-retries` × `max-retry-wait`). With the defaults (30 s, 2 retries, 20 s) that is 30 + 70 + 130 = 230 s, below the job executor's default lock time of 5 minutes. Raising the values (for example 60 s, 3 retries, 60 s gives 610 s) can exceed it: a job that holds its lock for longer can be picked up again by **another node** while the first one is still waiting for Graph, which sends a second mail or creates a second task. At startup the plugin logs a WARN per account whose worst case exceeds the engine's `lockTimeInMillis` (when the job executor is configured); lower `request-timeout`, `max-retries` or `max-retry-wait`, or raise `lockTimeInMillis`. Typical calls take far less; the figure is the worst case. A `Retry-After` above `max-retry-wait` still fails the call immediately, loudly.
+One call can take: the wait for another job's token request (`request-timeout`), the token request (two attempts of `request-timeout`, at most 10 s of waiting) and the Graph request with `max-retries` retries, each waiting up to `max-retry-wait`. Worst case = min(`max-call-duration`, `request-timeout` + (2 × `request-timeout` + 10 s) + ((`max-retries` + 1) × `request-timeout` + `max-retries` × `max-retry-wait`)). With the defaults (30 s, 2 retries, 20 s, 4 minutes) that is 30 + 70 + 130 = 230 s, below the job executor's default lock time of 5 minutes. Raising the values (for example 60 s, 3 retries, 60 s and a `max-call-duration` of 11 minutes gives 610 s) can exceed it: a job that holds its lock for longer can be picked up again by **another node** while the first one is still waiting for Graph, which sends a second mail or creates a second task. At startup the plugin logs a WARN per account whose worst case exceeds the engine's `lockTimeInMillis` (when the job executor is configured); lower `request-timeout`, `max-retries`, `max-retry-wait` or `max-call-duration`, or raise `lockTimeInMillis`. Typical calls take far less; the figure is the worst case. A `Retry-After` above `max-retry-wait` still fails the call immediately, loudly.
 
 ## Compatibility
 
@@ -220,15 +248,16 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/msgraph -amd verify                                      # whole extension incl. the example (Docker needed)
-./mvnw -B -pl connectors/msgraph/msgraph-connector -am verify -Doperaton.version=2.1.6   # another Operaton version
+cd connectors/msgraph   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                      # whole extension incl. the example (Docker needed)
+./mvnw -B -pl msgraph-connector -am verify -Doperaton.version=2.1.6   # another Operaton version
 ```
 
-On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests: unit tests, engine tests with `ProcessEngineExtension` (H2) and the whole client against WireMock servers that stand in for the token endpoint and Graph (a TLS server for the trust store). Request and response payloads in the tests are the examples of the Graph REST reference and the Entra ID protocol pages, cited in the test comments. There is no test against the real service: that needs a tenant and real credentials.
+On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests: unit tests, engine tests with `ProcessEngineExtension` (H2), a class-level engine test that every delegate text result over the string-variable limit (default 2000, raised 4000) is stored as a JSON object value (`LongTextEngineTest`, with and without Spin JSON) and the whole client against WireMock servers that stand in for the token endpoint and Graph (a TLS server for the trust store). Request and response payloads in the tests are the examples of the Graph REST reference and the Entra ID protocol pages, cited in the test comments. There is no test against the real service: that needs a tenant and real credentials.
 
 Design notes and best-guess decisions:
 
-- Fresh implementation; no code is ported. The Microsoft Graph SDK for Java (MIT) and Azure Identity / MSAL (MIT) are not used: together they pull in dozens of jars (Kiota, OkHttp, Jackson and more) for the seven requests made here, and every extra dependency is a version conflict in somebody else's engine. The token endpoint and the REST calls are plain HTTP over the JDK `HttpClient`, JSON is read and written by a small reader inside the connector (copied from the sibling `chat` connector of this repository). The price: no MSAL features such as managed identity, interactive or device-code flows, workload identity federation or a persistent token cache.
+- Fresh implementation; one file is ported: `internal/LongText.java` (texts over the string-variable limit stored as JSON object values), copied from the AI LLM connector, which ported it from CIB seven `connect/ai-agent` (`AgentResponseImpl`, Apache-2.0); see [NOTICE](NOTICE). The Microsoft Graph SDK for Java (MIT) and Azure Identity / MSAL (MIT) are not used: together they pull in dozens of jars (Kiota, OkHttp, Jackson and more) for the seven requests made here, and every extra dependency is a version conflict in somebody else's engine. The token endpoint and the REST calls are plain HTTP over the JDK `HttpClient`, JSON is read and written by a small reader inside the connector (copied from the sibling `chat` connector of this repository). The price: no MSAL features such as managed identity, interactive or device-code flows, workload identity federation or a persistent token cache.
 - Client credentials grant with a secret or a signed assertion, plus the refresh token grant for the two operations that Graph does not offer to applications. Writing the assertion needs only the JDK (`SHA256withRSA`); the keystore must hold an RSA key.
 - The Connect SPI instantiates connectors through `ServiceLoader` without configuration, so a connector finds its accounts through the engine that runs the command (`Context.getProcessEngineConfiguration()`, then the registered `GraphConnectorPlugin`, also inside Spring Boot's composite plugin). There is no static state; two engines in one JVM have independent accounts and tokens.
 - BPMN errors are opt-in per task (`bpmnErrorOn`), because an unhandled BPMN error would end the execution silently; the default is the incident.

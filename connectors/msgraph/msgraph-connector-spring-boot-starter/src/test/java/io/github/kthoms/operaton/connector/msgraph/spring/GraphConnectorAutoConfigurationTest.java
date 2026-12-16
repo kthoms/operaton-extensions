@@ -12,6 +12,8 @@ import io.github.kthoms.operaton.connector.msgraph.delegate.DriveUploadDelegate;
 import io.github.kthoms.operaton.connector.msgraph.delegate.TeamsPostMessageDelegate;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -21,6 +23,36 @@ class GraphConnectorAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(GraphConnectorAutoConfiguration.class));
+
+    private static final String[] ACCOUNT = {
+        P + "accounts.m365.tenant-id=contoso.onmicrosoft.com",
+        P + "accounts.m365.client-id=client",
+        P + "accounts.m365.client-secret=secret"
+    };
+
+    @Test
+    void theStringVariableLimitDefaultsTo2000AndCanBeRaisedTo4000() {
+        runner.withPropertyValues(ACCOUNT)
+                .run(context -> assertThat(
+                                context.getBean(GraphAccountRegistry.class).stringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(ACCOUNT)
+                .withPropertyValues(P + "string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(GraphAccountRegistry.class).stringVariableLimit())
+                        .isEqualTo(4000));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 4001})
+    void refusesToStartWithAStringVariableLimitOutsideOneTo4000(int limit) {
+        runner.withPropertyValues(ACCOUNT)
+                .withPropertyValues(P + "string-variable-limit=" + limit)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + limit));
+    }
 
     @Test
     void bindsAccountsAndRegistersPluginAndDelegates() {

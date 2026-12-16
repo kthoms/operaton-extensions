@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.msgraph.internal;
 
+import io.github.kthoms.operaton.connector.msgraph.GraphException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -16,8 +17,19 @@ public final class Uris {
 
     private Uris() {}
 
-    /** One path segment; {@code /} and {@code :} are encoded, because Graph's path syntax uses them. */
-    public static String segment(String value) {
+    /**
+     * One path segment; {@code /} and {@code :} are encoded, because Graph's path syntax uses them. A value of
+     * {@code .} or {@code ..} is refused, because the encoding keeps the dot and proxies and servers would normalise
+     * the segment away (RFC 3986 section 5.2.4), addressing a parent resource.
+     *
+     * @param parameter the name of the parameter the value comes from, for the error message
+     * @throws GraphException when the value is empty, {@code .} or {@code ..}
+     */
+    public static String segment(String parameter, String value) {
+        if (value.isEmpty() || value.equals(".") || value.equals("..")) {
+            throw new GraphException(
+                    "The parameter '" + parameter + "' must not be empty, '.' or '..': it becomes a path segment");
+        }
         return encode(value, SEGMENT_SAFE);
     }
 

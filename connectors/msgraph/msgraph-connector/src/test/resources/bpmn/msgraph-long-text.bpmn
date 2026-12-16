@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_msgraph-long-text" targetNamespace="http://operaton.org/extensions/msgraph/test">
+  <bpmn:process id="msgraph-long-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="list" name="list" operaton:class="io.github.kthoms.operaton.connector.msgraph.delegate.DriveListDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="path">Contracts</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">files</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="list"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="list" targetRef="end"/>
+  </bpmn:process>
+  <bpmn:process id="msgraph-long-connector" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start2"/>
+    <bpmn:serviceTask id="list2" name="list">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="path">Contracts</operaton:inputParameter>
+            <operaton:outputParameter name="listJson">${itemsJson}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>msgraph-drive-list</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end2"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="start2" targetRef="list2"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="list2" targetRef="end2"/>
+  </bpmn:process>
+</bpmn:definitions>
