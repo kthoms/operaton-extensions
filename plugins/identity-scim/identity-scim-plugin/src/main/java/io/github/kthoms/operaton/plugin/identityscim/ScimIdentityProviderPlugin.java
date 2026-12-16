@@ -71,6 +71,7 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
     public static final long MAX_RESPONSE_BYTES_LIMIT = Integer.MAX_VALUE - 9L;
 
     private String baseUrl;
+    private boolean allowInsecureHttp;
     private String usersEndpoint = "/Users";
     private String groupsEndpoint = "/Groups";
 
@@ -113,6 +114,15 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
     private final AtomicReference<ScimDirectory> directory = new AtomicReference<>();
 
     /** Base URL of the SCIM service, for example {@code https://scim.example.com/v2}. Required. */
+    /**
+     * Allows {@code http://} URLs (base URL and token URLs) for hosts that are not loopback addresses (SEC-3); off by
+     * default, so credentials and directory data never travel in clear text to another host. Setting it logs a
+     * warning at startup.
+     */
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
     public void setBaseUrl(String baseUrl) {
         this.baseUrl = baseUrl;
     }
@@ -460,7 +470,7 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
         }
     }
 
-    private static String validUrl(String name, String value, List<String> problems) {
+    private String validUrl(String name, String value, List<String> problems) {
         if (value == null || value.isBlank()) {
             problems.add(name + " is required");
             return null;
@@ -484,7 +494,28 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
             problems.add(name + " must not contain a query or fragment, was '" + trimmed + "'");
             return null;
         }
+        if (!uri.getScheme().equalsIgnoreCase("https") && !isLoopback(uri.getHost())) {
+            if (!allowInsecureHttp) {
+                problems.add(name + " " + trimmed + " uses plain http for a host that is not a loopback address; use"
+                        + " https or set allow-insecure-http (credentials and directory data would travel in clear"
+                        + " text)");
+                return null;
+            }
+            LOG.warn(
+                    "identity-scim: {} uses plain http to a non-loopback host ({}): allow-insecure-http is set, so"
+                            + " credentials and directory data travel in clear text",
+                    name,
+                    uri.getHost());
+        }
         return trimmed;
+    }
+
+    private static boolean isLoopback(String host) {
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
     }
 
     private static String endpoint(String name, String value, List<String> problems) {

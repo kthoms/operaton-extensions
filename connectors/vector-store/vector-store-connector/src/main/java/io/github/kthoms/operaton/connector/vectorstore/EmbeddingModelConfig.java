@@ -4,8 +4,11 @@
  */
 package io.github.kthoms.operaton.connector.vectorstore;
 
+import java.net.URI;
 import java.time.Duration;
 import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * One named embedding model: which OpenAI-compatible endpoint and model turns text into vectors. A
@@ -60,7 +63,10 @@ public class EmbeddingModelConfig {
         }
     }
 
+    private static final Logger LOG = LoggerFactory.getLogger(EmbeddingModelConfig.class);
+
     private String provider = Provider.OPENAI.id();
+    private boolean allowInsecureHttp;
     private String baseUrl;
     private String model;
     private String apiKey;
@@ -83,6 +89,7 @@ public class EmbeddingModelConfig {
         this.maxRetries = other.maxRetries;
         this.batchSize = other.batchSize;
         this.tls = other.tls == null ? null : new TlsConfig(other.tls);
+        this.allowInsecureHttp = other.allowInsecureHttp;
     }
 
     /**
@@ -110,6 +117,9 @@ public class EmbeddingModelConfig {
         }
         if (baseUrl != null && !baseUrl.isBlank() && !baseUrl.matches("(?i)https?://.+")) {
             throw new VectorStoreException(prefix + "base-url must be an http(s) URL");
+        }
+        if (baseUrl != null && !baseUrl.isBlank()) {
+            checkTransport(prefix, "base-url", baseUrl);
         }
         if (dimensions != null && dimensions < 1) {
             throw new VectorStoreException(prefix + "dimensions must be at least 1, was " + dimensions);
@@ -221,6 +231,62 @@ public class EmbeddingModelConfig {
     /** TLS settings of an https endpoint. */
     public void setTls(TlsConfig tls) {
         this.tls = tls;
+    }
+
+    /**
+     * Allows {@code http://} URLs that are not loopback addresses (SEC-3). Off by default: with it off, the
+     * credentials never travel in clear text to another host, and only {@code http} and {@code https} are
+     * accepted. Setting it logs a warning at startup.
+     */
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
+    /**
+     * Only {@code http} and {@code https}; plain {@code http} only to a loopback host unless
+     * {@code allow-insecure-http} is set, which logs a warning.
+     */
+    private void checkTransport(String where, String property, String value) {
+        URI uri;
+        try {
+            uri = URI.create(value.trim());
+        } catch (IllegalArgumentException e) {
+            // the value may carry a key or secret: do not echo it
+            throw new VectorStoreException(where + property + " is not a valid URL");
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if (!scheme.equals("http") && !scheme.equals("https")) {
+            throw new VectorStoreException(where + property + " must use http or https");
+        }
+        if (scheme.equals("https") || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!allowInsecureHttp) {
+            throw new VectorStoreException(where + property
+                    + " uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (credentials would travel in clear text)");
+        }
+        LOG.warn(
+                "{}{} uses plain http to a non-loopback host ({}): allow-insecure-http is set, so"
+                        + " credentials travel in clear text",
+                where,
+                property,
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        if (host == null) {
+            return false;
+        }
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
     }
 
     @Override
