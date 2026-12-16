@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_gitlab-connectors" targetNamespace="http://operaton.org/extensions/gitlab/test">
+  <bpmn:process id="gitlab-connectors" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="create" name="create">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="title">Release ${version} blocked</operaton:inputParameter>
+          <operaton:inputParameter name="labels">release,blocked</operaton:inputParameter>
+          <operaton:inputParameter name="assigneeIds">5</operaton:inputParameter>
+          <operaton:outputParameter name="issueIid">${iid}</operaton:outputParameter>
+          <operaton:outputParameter name="issueUrl">${webUrl}</operaton:outputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>gitlab-issue-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="comment" name="comment">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="targetType">issue</operaton:inputParameter>
+          <operaton:inputParameter name="targetIid">${issueIid}</operaton:inputParameter>
+          <operaton:inputParameter name="body">Checks are red for ${version}</operaton:inputParameter>
+          <operaton:outputParameter name="noteId">${noteId}</operaton:outputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>gitlab-comment-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="update" name="update">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="issueIid">${issueIid}</operaton:inputParameter>
+          <operaton:inputParameter name="stateEvent">close</operaton:inputParameter>
+          <operaton:outputParameter name="issueState">${state}</operaton:outputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>gitlab-issue-update</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="mr" name="mr">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="sourceBranch">release-${version}</operaton:inputParameter>
+          <operaton:inputParameter name="targetBranch">main</operaton:inputParameter>
+          <operaton:inputParameter name="title">Bump to ${version}</operaton:inputParameter>
+          <operaton:inputParameter name="draft">true</operaton:inputParameter>
+          <operaton:outputParameter name="mrIid">${iid}</operaton:outputParameter>
+          <operaton:outputParameter name="mrDraft">${draft}</operaton:outputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>gitlab-mr-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="run" name="run">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="ref">main</operaton:inputParameter>
+          <operaton:inputParameter name="variables">${variables}</operaton:inputParameter>
+          <operaton:outputParameter name="pipelineId">${pipelineId}</operaton:outputParameter>
+          <operaton:outputParameter name="pipelineStatus">${status}</operaton:outputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>gitlab-pipeline-run</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="get" name="get">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="pipelineId">${pipelineId}</operaton:inputParameter>
+          <operaton:outputParameter name="finalStatus">${status}</operaton:outputParameter>
+          <operaton:outputParameter name="pipelineFinished">${finished}</operaton:outputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>gitlab-pipeline-get</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="create"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="create" targetRef="comment"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="comment" targetRef="update"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="update" targetRef="mr"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="mr" targetRef="run"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="run" targetRef="get"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="get" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

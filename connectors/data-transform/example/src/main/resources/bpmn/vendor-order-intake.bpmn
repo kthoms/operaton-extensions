@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_vendor_order_intake" targetNamespace="http://operaton.org/extensions/data-transform-example">
+  <bpmn:message id="Message_shipmentNotified" name="shipment-notified"/>
+  <bpmn:process id="vendor-order-intake" name="Vendor order intake" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="vendorOrderReceived" name="Vendor order received">
+      <bpmn:outgoing>flowToMap</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="flowToMap" sourceRef="vendorOrderReceived" targetRef="mapOrder"/>
+    <bpmn:serviceTask id="mapOrder" name="Map order to internal schema">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">JSONATA</operaton:inputParameter>
+            <operaton:inputParameter name="inputVariable">vendorOrder</operaton:inputParameter>
+            <operaton:inputParameter name="expressionResource">mappings/vendor-to-internal.jsonata</operaton:inputParameter>
+            <operaton:outputParameter name="order">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>data-transform</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToMap</bpmn:incoming>
+      <bpmn:outgoing>flowToValidate</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToValidate" sourceRef="mapOrder" targetRef="validateOrder"/>
+    <bpmn:serviceTask id="validateOrder" name="Validate order" operaton:delegateExpression="${orderValidator}">
+      <bpmn:incoming>flowToValidate</bpmn:incoming>
+      <bpmn:outgoing>flowToGateway</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToGateway" sourceRef="validateOrder" targetRef="orderValid"/>
+    <bpmn:exclusiveGateway id="orderValid" name="Order valid?" default="flowInvalid">
+      <bpmn:incoming>flowToGateway</bpmn:incoming>
+      <bpmn:outgoing>flowValid</bpmn:outgoing>
+      <bpmn:outgoing>flowInvalid</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="flowValid" name="yes" sourceRef="orderValid" targetRef="shipmentNotified">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${orderValid}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flowInvalid" name="no" sourceRef="orderValid" targetRef="correctVendorOrder"/>
+    <bpmn:userTask id="correctVendorOrder" name="Correct vendor order" operaton:candidateGroups="sales">
+      <bpmn:incoming>flowInvalid</bpmn:incoming>
+      <bpmn:outgoing>flowToCorrected</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="flowToCorrected" sourceRef="correctVendorOrder" targetRef="orderRejected"/>
+    <bpmn:endEvent id="orderRejected" name="Order sent back">
+      <bpmn:incoming>flowToCorrected</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:intermediateCatchEvent id="shipmentNotified" name="Shipment notified">
+      <bpmn:incoming>flowValid</bpmn:incoming>
+      <bpmn:outgoing>flowToTracking</bpmn:outgoing>
+      <bpmn:messageEventDefinition messageRef="Message_shipmentNotified"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:sequenceFlow id="flowToTracking" sourceRef="shipmentNotified" targetRef="readTrackingNumber"/>
+    <bpmn:serviceTask id="readTrackingNumber" name="Read tracking number">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">XPATH</operaton:inputParameter>
+            <operaton:inputParameter name="inputVariable">shipmentNotice</operaton:inputParameter>
+            <operaton:inputParameter name="expression">/c:ShipmentNotice/c:Tracking/c:Number</operaton:inputParameter>
+            <operaton:inputParameter name="namespaces">
+              <operaton:map>
+                <operaton:entry key="c">http://example.org/carrier</operaton:entry>
+              </operaton:map>
+            </operaton:inputParameter>
+            <operaton:outputParameter name="trackingNumber">${result}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>data-transform</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToTracking</bpmn:incoming>
+      <bpmn:outgoing>flowToMessage</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToMessage" sourceRef="readTrackingNumber" targetRef="writeCustomerMessage"/>
+    <bpmn:serviceTask id="writeCustomerMessage" name="Write customer message" operaton:delegateExpression="${dataTransform}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">XSLT</operaton:inputParameter>
+          <operaton:inputParameter name="inputVariable">shipmentNotice</operaton:inputParameter>
+          <operaton:inputParameter name="expressionResource">mappings/shipment-notice.xsl</operaton:inputParameter>
+          <operaton:inputParameter name="bindings">
+            <operaton:map>
+              <operaton:entry key="customerName">${order.buyer}</operaton:entry>
+            </operaton:map>
+          </operaton:inputParameter>
+          <operaton:outputParameter name="customerMessage">${dataTransformResult}</operaton:outputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToMessage</bpmn:incoming>
+      <bpmn:outgoing>flowToEnd</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToEnd" sourceRef="writeCustomerMessage" targetRef="customerNotified"/>
+    <bpmn:endEvent id="customerNotified" name="Customer notified">
+      <bpmn:incoming>flowToEnd</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_vendor_order_intake">
+    <bpmndi:BPMNPlane id="Plane_vendor_order_intake" bpmnElement="vendor-order-intake">
+      <bpmndi:BPMNShape id="Shape_vendorOrderReceived" bpmnElement="vendorOrderReceived">
+        <dc:Bounds x="152" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="135" y="185" width="70" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_mapOrder" bpmnElement="mapOrder">
+        <dc:Bounds x="240" y="120" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_validateOrder" bpmnElement="validateOrder">
+        <dc:Bounds x="390" y="120" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_orderValid" bpmnElement="orderValid" isMarkerVisible="true">
+        <dc:Bounds x="545" y="135" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="540" y="105" width="60" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_shipmentNotified" bpmnElement="shipmentNotified">
+        <dc:Bounds x="660" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="640" y="185" width="76" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_readTrackingNumber" bpmnElement="readTrackingNumber">
+        <dc:Bounds x="740" y="120" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_writeCustomerMessage" bpmnElement="writeCustomerMessage">
+        <dc:Bounds x="890" y="120" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_customerNotified" bpmnElement="customerNotified">
+        <dc:Bounds x="1042" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1020" y="185" width="80" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_correctVendorOrder" bpmnElement="correctVendorOrder">
+        <dc:Bounds x="520" y="260" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_orderRejected" bpmnElement="orderRejected">
+        <dc:Bounds x="682" y="282" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="665" y="325" width="70" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_flowToMap" bpmnElement="flowToMap">
+        <di:waypoint x="188" y="160"/><di:waypoint x="240" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToValidate" bpmnElement="flowToValidate">
+        <di:waypoint x="340" y="160"/><di:waypoint x="390" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToGateway" bpmnElement="flowToGateway">
+        <di:waypoint x="490" y="160"/><di:waypoint x="545" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowValid" bpmnElement="flowValid">
+        <di:waypoint x="595" y="160"/><di:waypoint x="660" y="160"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="618" y="142" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowInvalid" bpmnElement="flowInvalid">
+        <di:waypoint x="570" y="185"/><di:waypoint x="570" y="260"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="577" y="215" width="14" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToCorrected" bpmnElement="flowToCorrected">
+        <di:waypoint x="620" y="300"/><di:waypoint x="682" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToTracking" bpmnElement="flowToTracking">
+        <di:waypoint x="696" y="160"/><di:waypoint x="740" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToMessage" bpmnElement="flowToMessage">
+        <di:waypoint x="840" y="160"/><di:waypoint x="890" y="160"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToEnd" bpmnElement="flowToEnd">
+        <di:waypoint x="990" y="160"/><di:waypoint x="1042" y="160"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

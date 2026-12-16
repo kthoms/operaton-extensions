@@ -23,6 +23,8 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** HTTP 429: bounded retry honouring Retry-After, then a loud failure. */
 class RateLimitTest {
@@ -123,6 +125,43 @@ class RateLimitTest {
 
         assertThat(waits).isEmpty();
         wm.verify(1, postRequestedFor(urlEqualTo(PATH)));
+    }
+
+    @ParameterizedTest(name = "Retry-After {0}s with max-retry-wait 5s: waited out {1}")
+    @CsvSource({"4, true", "5, true", "6, false", "60, false"})
+    void aWaitAtMaxRetryWaitIsServedAndOneSecondAboveFailsAtOnce(int retryAfter, boolean waitedOut) {
+        limitedOnce(Integer.toString(retryAfter));
+        ChatChannelConfig config = Channels.slackApi(wm);
+        config.setMaxRetryWait(Duration.ofSeconds(5));
+
+        if (waitedOut) {
+            assertThat(client(config).send(message()).messageId()).isEqualTo("1700000000.000100");
+            assertThat(waits).containsExactly(Duration.ofSeconds(retryAfter));
+        } else {
+            assertThatThrownBy(() -> client(config).send(message()))
+                    .isInstanceOf(ChatRateLimitedException.class)
+                    .hasMessageContaining("max-retry-wait PT5S");
+            assertThat(waits).isEmpty();
+            wm.verify(1, postRequestedFor(urlEqualTo(PATH)));
+        }
+    }
+
+    @ParameterizedTest(name = "max-call-duration {0}s, request-timeout 5s, Retry-After 6s: {1} wait(s)")
+    @CsvSource({"5, 0", "10, 0", "13, 1", "16, 1", "19, 2"})
+    void aRetryStartsOnlyWhenItCanFinishInsideMaxCallDuration(int maxCallSeconds, int expectedWaits) {
+        wm.stubFor(post(PATH).willReturn(aResponse().withStatus(429).withHeader("Retry-After", "6")));
+        ChatChannelConfig config = Channels.slackApi(wm);
+        config.setMaxRetries(10);
+        config.setMaxCallDuration(Duration.ofSeconds(maxCallSeconds));
+
+        assertThatThrownBy(() -> client(config).send(message()))
+                .isInstanceOf(ChatRateLimitedException.class)
+                .hasMessageContaining("max-call-duration");
+
+        // each retry adds 6s of waiting and needs one more request-timeout (5s) to be able to finish; the real time of
+        // the attempts (a few ms) is why the limits sit two seconds above the sums 11, 17
+        assertThat(waits).hasSize(expectedWaits).allMatch(wait -> wait.equals(Duration.ofSeconds(6)));
+        wm.verify(expectedWaits + 1, postRequestedFor(urlEqualTo(PATH)));
     }
 
     @Test

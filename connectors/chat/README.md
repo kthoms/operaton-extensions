@@ -53,6 +53,29 @@ Spring Boot: the starter registers the plugin, the registry and the delegate bea
 
 Shared engine / distribution: put `chat-connector.jar` into the engine's `lib/` and add the plugin to the engine configuration as above.
 
+```java
+public class EnvChatConnectorPlugin extends ChatConnectorPlugin {
+    public EnvChatConnectorPlugin() {
+        this(System::getenv);
+    }
+
+    EnvChatConnectorPlugin(UnaryOperator<String> env) {
+        ChatChannelConfig config = new ChatChannelConfig();
+        config.setProvider("slack-webhook");
+        config.setWebhookUrl(env.apply("CHAT_WEBHOOK_URL"));
+        setChannels(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvChatConnectorPlugin</class>
+</plugin>
+```
+
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine (the test `SharedEnginePluginTest` registers exactly this class).
+
 ## Usage
 
 Connector in BPMN (`operaton:connectorId` is `chat-send`; parameters are input parameters):
@@ -146,6 +169,7 @@ Spring Boot prefix `operaton.extensions.connector.chat.`; on a plain engine the 
 | `channels.<name>.webhook-url` | | Webhook providers: the complete URL (a secret). |
 | `channels.<name>.token` | | API providers (required): bot or access token; `generic-webhook`: optional bearer token. A secret. |
 | `channels.<name>.base-url` | `https://slack.com` for `slack-api` | Server URL; required for `mattermost-api`. |
+| `channels.<name>.allow-insecure-http` | `false` | Allows an `http://` `webhook-url` or `base-url` for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so the webhook secret, the token and the messages do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `channels.<name>.default-channel` | | Room used when a call names none (not for Teams). |
 | `channels.<name>.team` | | Mattermost team name: lets calls name channels by URL name (looked up once, cached). |
 | `channels.<name>.username`, `icon-emoji`, `icon-url` | | Sender appearance (Slack, Mattermost webhook). |
@@ -155,6 +179,7 @@ Spring Boot prefix `operaton.extensions.connector.chat.`; on a plain engine the 
 | `channels.<name>.max-retries` | `3` | Retries on HTTP 429 (0 to 10). |
 | `channels.<name>.max-retry-wait` | `PT30S` | Longest `Retry-After` that is waited for. |
 | `channels.<name>.retry-delay` | `PT1S` | Wait after a 429 without `Retry-After`. |
+| `channels.<name>.max-call-duration` | `PT4M` | The longest one call may take across all attempts, including the waits between them: no retry starts when it could not finish inside it (the wait plus one `request-timeout` must still fit). At least `request-timeout`, otherwise the engine refuses to start; at most `PT1H`. The default is above the worst case of the default retry settings (210 s), so it does not shorten a call that ran before this setting existed. |
 
 Configuration is validated at startup; an unused or contradictory setting (a token on a webhook, `team` on Slack, a Teams `default-channel`) stops the start. Keep secrets in the environment or a secret store, for example `token: ${SLACK_BOT_TOKEN}`.
 

@@ -17,6 +17,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.operaton.bpm.engine.delegate.BpmnError;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.variable.value.FileValue;
@@ -50,6 +51,17 @@ public final class LambdaInvokeAction {
      * calls, but the result copies whatever header an asynchronous answer carries, so it counts for both types.
      */
     static final int EXECUTED_VERSION_BOUND = 1024;
+
+    /** The parameters of the operation; any other name on a call fails it. */
+    public static final Set<String> PARAMETER_NAMES = Set.of(
+            "connection",
+            "functionName",
+            "qualifier",
+            "invocationType",
+            "payload",
+            "clientContext",
+            "logTail",
+            "onFunctionError");
 
     private LambdaInvokeAction() {}
 
@@ -98,6 +110,7 @@ public final class LambdaInvokeAction {
     private static Map<String, Object> run(
             LambdaRegistry registry, Map<String, Object> parameters, ProcessEngineConfigurationImpl configuration) {
         Params p = new Params(ID, parameters);
+        p.rejectUnknown(PARAMETER_NAMES);
         LambdaConnection connection = registry.connection(p.string("connection"));
         String functionName = p.requiredString("functionName");
         InvocationType type = p.string("invocationType") != null

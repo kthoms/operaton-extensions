@@ -4,10 +4,11 @@
  */
 package io.github.kthoms.operaton.plugin.variableencryption.internal;
 
+import io.github.kthoms.operaton.plugin.variableencryption.VariableEncryptionException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.List;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.variable.serializer.DefaultVariableSerializers;
 import org.operaton.bpm.engine.impl.variable.serializer.NullValueSerializer;
 import org.operaton.bpm.engine.impl.variable.serializer.TypedValueSerializer;
 import org.operaton.bpm.engine.impl.variable.serializer.VariableSerializerFactory;
@@ -29,6 +30,7 @@ public final class VariableEncryptor {
     private final boolean encryptMarkedValues;
     private final boolean allowPlaintextRead;
     private final ValueMemo memo = new ValueMemo();
+    private volatile boolean armed;
 
     /**
      * Creates the encryptor.
@@ -75,34 +77,85 @@ public final class VariableEncryptor {
     }
 
     /**
-     * Replaces every serializer of the engine by an encrypting wrapper of the same name and type
-     * (the stored serializer name does not change, existing plaintext rows stay readable), and
-     * wraps the fallback factory. Call after all plugins have registered their serializers.
+     * Replaces the engine's serializer registry by one that wraps every serializer added to it in an encrypting
+     * wrapper of the same name and type (the stored serializer name does not change, existing plaintext rows stay
+     * readable), re-adds the serializers registered so far in the same order, and wraps the fallback factory.
+     * Call from {@code postInit}: that is before the {@code ProcessEngineImpl} constructor registers the engine
+     * with the job executor, which can start executing jobs. Serializers added afterwards are wrapped on arrival.
      *
-     * @param configuration the engine configuration
+     * @param configuration the engine configuration, during its {@code init()}
      */
     public void install(ProcessEngineConfigurationImpl configuration) {
-        VariableSerializers serializers = configuration.getVariableSerializers();
-        List<TypedValueSerializer<?>> current = serializers.getSerializers();
-        int wrapped = 0;
-        for (int index = 0; index < current.size(); index++) {
-            TypedValueSerializer<?> serializer = current.get(index);
-            if (serializer instanceof EncryptingSerializer<?> || serializer instanceof NullValueSerializer) {
-                continue;
+        VariableSerializers existing = configuration.getVariableSerializers();
+        if (existing instanceof EncryptingVariableSerializers installed) {
+            requireThisEncryptor(installed.encryptor());
+        } else {
+            if (existing.getClass() != DefaultVariableSerializers.class) {
+                throw new VariableEncryptionException("The engine uses its own serializer registry ("
+                        + existing.getClass().getName() + "); the variable encryption plugin can only wrap the"
+                        + " engine's DefaultVariableSerializers, copying a custom registry would lose its behavior");
             }
-            serializers.removeSerializer(serializer);
-            serializers.addSerializer(wrap(serializer), index);
-            wrapped++;
+            EncryptingVariableSerializers serializers = new EncryptingVariableSerializers(this);
+            int wrapped = 0;
+            for (TypedValueSerializer<?> serializer : existing.getSerializers()) {
+                serializers.addSerializer(serializer);
+                if (!(serializer instanceof NullValueSerializer)) {
+                    wrapped++;
+                }
+            }
+            configuration.setVariableTypes(serializers);
+            LOG.info(
+                    "Variable encryption active: {} serializers wrapped, active key '{}', designated name patterns {}",
+                    wrapped,
+                    cipher.activeKeyId(),
+                    policy.patterns());
         }
         VariableSerializerFactory fallback = configuration.getFallbackSerializerFactory();
-        if (fallback != null && !(fallback instanceof EncryptingSerializerFactory)) {
+        if (fallback instanceof EncryptingSerializerFactory installed) {
+            requireThisEncryptor(installed.encryptor());
+        } else if (fallback != null) {
             configuration.setFallbackSerializerFactory(new EncryptingSerializerFactory(fallback, this));
         }
-        LOG.info(
-                "Variable encryption active: {} serializers wrapped, active key '{}', designated name patterns {}",
-                wrapped,
-                cipher.activeKeyId(),
-                policy.patterns());
+        armed = true;
+    }
+
+    private void requireThisEncryptor(VariableEncryptor installed) {
+        if (installed != this) {
+            throw new VariableEncryptionException("The engine configuration already carries the encryption of another"
+                    + " variable encryption plugin instance (two instances on one engine, or a configuration that is"
+                    + " built twice); only one instance per engine is supported");
+        }
+    }
+
+    /**
+     * Checks that the registry and the fallback factory of the engine are the encrypting ones of this encryptor.
+     *
+     * @param configuration the engine configuration
+     * @throws VariableEncryptionException if something replaced them after {@link #install}
+     */
+    public void verifyInstalled(ProcessEngineConfigurationImpl configuration) {
+        if (!(configuration.getVariableSerializers() instanceof EncryptingVariableSerializers serializers)
+                || serializers.encryptor() != this) {
+            throw new VariableEncryptionException("The variable serializer registry was replaced after the variable"
+                    + " encryption plugin installed itself; variables would be stored unencrypted");
+        }
+        VariableSerializerFactory fallback = configuration.getFallbackSerializerFactory();
+        if (fallback != null
+                && !(fallback instanceof EncryptingSerializerFactory factory && factory.encryptor() == this)) {
+            throw new VariableEncryptionException("The fallback serializer factory ("
+                    + fallback.getClass().getName() + ") was set after the variable encryption plugin installed"
+                    + " itself; its variables would be stored unencrypted");
+        }
+    }
+
+    /** Whether {@link #install} ran and the guard has not been disarmed. */
+    boolean armed() {
+        return armed;
+    }
+
+    /** Stops the command guard, so that the engine can be closed after a failed verification. */
+    public void disarm() {
+        armed = false;
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

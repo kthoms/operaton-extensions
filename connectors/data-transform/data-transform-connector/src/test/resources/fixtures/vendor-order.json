@@ -1,0 +1,9 @@
+{
+  "orderId": "V-1001",
+  "currency": "EUR",
+  "customer": { "name": "Ada Lovelace", "email": "ada@example.org" },
+  "lines": [
+    { "sku": "A-1", "qty": 2, "price": 9.5 },
+    { "sku": "B-7", "qty": 1, "price": 24.5, "note": null }
+  ]
+}

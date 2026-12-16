@@ -27,9 +27,12 @@ extensions:
   - include: connectors/camel/extension.yml
   - include: connectors/chat/extension.yml
   - include: connectors/cloudevents/extension.yml
+  - include: connectors/data-transform/extension.yml
   - include: connectors/elasticsearch/extension.yml
   - include: connectors/gcp-pubsub/extension.yml
+  - include: connectors/gcs/extension.yml
   - include: connectors/github/extension.yml
+  - include: connectors/gitlab/extension.yml
   - include: connectors/google-workspace/extension.yml
   - include: connectors/hubspot/extension.yml
   - include: connectors/jdbc/extension.yml
@@ -54,6 +57,7 @@ extensions:
   - include: connectors/salesforce/extension.yml
   - include: connectors/servicenow/extension.yml
   - include: connectors/sftp/extension.yml
+  - include: connectors/smb/extension.yml
   - include: connectors/sms/extension.yml
   - include: connectors/spreadsheet/extension.yml
   - include: connectors/ssh/extension.yml
@@ -62,6 +66,7 @@ extensions:
   - include: connectors/twilio/extension.yml
   - include: connectors/vector-store/extension.yml
   - include: connectors/webhook/extension.yml
+  - include: connectors/zendesk/extension.yml
   - include: plugins/audit-export/extension.yml
   - include: plugins/bpmn-lint/extension.yml
   - include: plugins/business-calendar/extension.yml
@@ -70,9 +75,11 @@ extensions:
   - include: plugins/dmn-xlsx/extension.yml
   - include: plugins/graphql-api/extension.yml
   - include: plugins/grpc-external-tasks/extension.yml
+  - include: plugins/health-probes/extension.yml
   - include: plugins/history-archive-s3/extension.yml
   - include: plugins/history-kafka/extension.yml
   - include: plugins/history-opensearch/extension.yml
+  - include: plugins/idempotent-start/extension.yml
   - include: plugins/identity-scim/extension.yml
   - include: plugins/incident-notifier/extension.yml
   - include: plugins/micrometer-metrics/extension.yml
@@ -81,5 +88,7 @@ extensions:
   - include: plugins/process-migration/extension.yml
   - include: plugins/process-test-coverage/extension.yml
   - include: plugins/scenario-testing/extension.yml
+  - include: plugins/secrets-provider/extension.yml
+  - include: plugins/sla-deadlines/extension.yml
   - include: plugins/typed-variables/extension.yml
   - include: plugins/variable-encryption/extension.yml

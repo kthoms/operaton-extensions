@@ -90,7 +90,9 @@ class VariableEncryptionEngineTest {
     }
 
     private static void assertEncryptedRow(Map<String, Object> row, RawRows raw) {
-        assertThat((String) row.get("TEXT_")).startsWith(EncryptedMarker.TEXT_PREFIX);
+        assertThat((String) row.get("TEXT_"))
+                .as("variable %s (row %s)", row.get("NAME_"), row.get("TYPE_"))
+                .startsWith(EncryptedMarker.TEXT_PREFIX);
         assertThat(row.get("TEXT2_")).isNull();
         assertThat(row.get("LONG_")).isNull();
         assertThat(row.get("DOUBLE_")).isNull();

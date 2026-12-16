@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_payroll-payment" targetNamespace="http://operaton.org/extensions/smb/example">
+  <bpmn:message id="Message_bank-acknowledgement" name="bank-acknowledgement"/>
+  <bpmn:process id="payroll-payment" name="Payroll payment" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Payroll approved" operaton:asyncBefore="true"/>
+    <bpmn:serviceTask id="exportPayroll" name="Export payroll" operaton:delegateExpression="${payrollExporter}"/>
+    <bpmn:serviceTask id="uploadExport" name="Upload payroll export">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="path">/outbox/payroll-${period}.csv</operaton:inputParameter>
+            <operaton:inputParameter name="content">${execution.getVariableTyped('export')}</operaton:inputParameter>
+            <operaton:inputParameter name="createParents">true</operaton:inputParameter>
+            <operaton:outputParameter name="exportPath">${path}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>smb-put</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:intermediateCatchEvent id="waitAcknowledgement" name="Receive bank reply">
+      <bpmn:messageEventDefinition messageRef="Message_bank-acknowledgement"/>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="evaluateAcknowledgement" name="Evaluate bank reply" operaton:asyncBefore="true" operaton:delegateExpression="${acknowledgementEvaluator}"/>
+    <bpmn:exclusiveGateway id="accepted" name="Bank accepted?"/>
+    <bpmn:serviceTask id="archiveExport" name="Archive payroll export">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="source">/outbox/payroll-${period}.csv</operaton:inputParameter>
+            <operaton:inputParameter name="target">/archive/payroll-${period}.csv</operaton:inputParameter>
+            <operaton:inputParameter name="createParents">true</operaton:inputParameter>
+            <operaton:inputParameter name="overwrite">true</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>smb-move</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="withdrawExport" name="Withdraw payroll export">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="path">/outbox/payroll-${period}.csv</operaton:inputParameter>
+            <operaton:inputParameter name="ignoreMissing">true</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>smb-delete</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="paid" name="Payroll paid"/>
+    <bpmn:endEvent id="rejected" name="Payroll rejected"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="exportPayroll"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="exportPayroll" targetRef="uploadExport"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="uploadExport" targetRef="waitAcknowledgement"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="waitAcknowledgement" targetRef="evaluateAcknowledgement"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="evaluateAcknowledgement" targetRef="accepted"/>
+    <bpmn:sequenceFlow id="fYes" name="yes" sourceRef="accepted" targetRef="archiveExport">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${accepted}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fNo" name="no" sourceRef="accepted" targetRef="withdrawExport">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${!accepted}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f6" sourceRef="archiveExport" targetRef="paid"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="withdrawExport" targetRef="rejected"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_1">
+    <bpmndi:BPMNPlane id="Plane_1" bpmnElement="payroll-payment">
+      <bpmndi:BPMNShape id="start_di" bpmnElement="start"><dc:Bounds x="152" y="102" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="130" y="145" width="80" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="exportPayroll_di" bpmnElement="exportPayroll"><dc:Bounds x="240" y="80" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="uploadExport_di" bpmnElement="uploadExport"><dc:Bounds x="390" y="80" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="waitAcknowledgement_di" bpmnElement="waitAcknowledgement"><dc:Bounds x="542" y="102" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="520" y="145" width="80" height="40"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="evaluateAcknowledgement_di" bpmnElement="evaluateAcknowledgement"><dc:Bounds x="630" y="80" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="accepted_di" bpmnElement="accepted" isMarkerVisible="true"><dc:Bounds x="780" y="95" width="50" height="50"/><bpmndi:BPMNLabel><dc:Bounds x="767" y="65" width="76" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="archiveExport_di" bpmnElement="archiveExport"><dc:Bounds x="890" y="80" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="withdrawExport_di" bpmnElement="withdrawExport"><dc:Bounds x="890" y="220" width="100" height="80"/></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="paid_di" bpmnElement="paid"><dc:Bounds x="1042" y="102" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1028" y="145" width="64" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="rejected_di" bpmnElement="rejected"><dc:Bounds x="1042" y="242" width="36" height="36"/><bpmndi:BPMNLabel><dc:Bounds x="1019" y="285" width="82" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1"><di:waypoint x="188" y="120"/><di:waypoint x="240" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2"><di:waypoint x="340" y="120"/><di:waypoint x="390" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3"><di:waypoint x="490" y="120"/><di:waypoint x="542" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4"><di:waypoint x="578" y="120"/><di:waypoint x="630" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5"><di:waypoint x="730" y="120"/><di:waypoint x="780" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fYes_di" bpmnElement="fYes"><di:waypoint x="830" y="120"/><di:waypoint x="890" y="120"/><bpmndi:BPMNLabel><dc:Bounds x="851" y="102" width="18" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="fNo_di" bpmnElement="fNo"><di:waypoint x="805" y="145"/><di:waypoint x="805" y="260"/><di:waypoint x="890" y="260"/><bpmndi:BPMNLabel><dc:Bounds x="813" y="196" width="15" height="14"/></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6"><di:waypoint x="990" y="120"/><di:waypoint x="1042" y="120"/></bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7"><di:waypoint x="990" y="260"/><di:waypoint x="1042" y="260"/></bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

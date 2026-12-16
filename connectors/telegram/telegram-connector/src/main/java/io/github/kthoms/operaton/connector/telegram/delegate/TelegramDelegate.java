@@ -38,6 +38,10 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
  */
 public class TelegramDelegate implements JavaDelegate {
 
+    /** Local variable names that are never read as input, in lower case: credentials and endpoints are configuration. */
+    private static final Set<String> REFUSED_NAMES =
+            Set.of("token", "password", "secret", "url", "baseurl", "webhooksecrettoken", "webhookurl");
+
     /** The delegate-only parameter naming the prefix of the result variables. */
     public static final String RESULT_PREFIX = "resultPrefix";
 
@@ -68,6 +72,13 @@ public class TelegramDelegate implements JavaDelegate {
 
     @Override
     public void execute(DelegateExecution execution) {
+        for (String local : execution.getVariablesLocal().keySet()) {
+            if (REFUSED_NAMES.contains(local.toLowerCase(Locale.ROOT))) {
+                throw new TelegramException(
+                        "telegram" + ": the local variable '" + local
+                                + "' is refused as input: credentials and endpoints are set in the configuration, never per call");
+            }
+        }
         Map<String, Object> parameters = new HashMap<>();
         VariableMap local = execution.getVariablesLocalTyped();
         for (String name : local.keySet()) {

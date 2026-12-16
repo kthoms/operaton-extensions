@@ -41,7 +41,7 @@ class S3StoreConfigCopyTest {
         S3StoreConfig copy = original.copy();
 
         assertThat(copy).isNotSameAs(original);
-        assertThat(fields).isEqualTo(13);
+        assertThat(fields).isEqualTo(14);
         for (Field field : S3StoreConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
                 field.setAccessible(true);

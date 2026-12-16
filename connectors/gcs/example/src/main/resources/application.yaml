@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      gcs:
+        default-store: documents
+        stores:
+          documents:
+            # fake-gcs-server from compose.yaml: it checks no credentials. In production use a service account
+            # (credentials-file, or leave the credentials unset for Application Default Credentials / workload
+            # identity) and drop endpoint and anonymous; a service account signs the URLs by itself.
+            endpoint: http://127.0.0.1:4443
+            anonymous: true
+            bucket: documents
+            max-download-bytes: 10485760
+            signed-url-expiry: PT1H
+            # the demo signing key is generated at startup, see DemoSigningKey

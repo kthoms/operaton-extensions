@@ -1,0 +1,6 @@
+io.github.kthoms.operaton.connector.gcs.connector.GcsPutConnectorProvider
+io.github.kthoms.operaton.connector.gcs.connector.GcsGetConnectorProvider
+io.github.kthoms.operaton.connector.gcs.connector.GcsListConnectorProvider
+io.github.kthoms.operaton.connector.gcs.connector.GcsDeleteConnectorProvider
+io.github.kthoms.operaton.connector.gcs.connector.GcsCopyConnectorProvider
+io.github.kthoms.operaton.connector.gcs.connector.GcsSignedUrlConnectorProvider

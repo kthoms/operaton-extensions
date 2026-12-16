@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_gitlab-delegates" targetNamespace="http://operaton.org/extensions/gitlab/test">
+  <bpmn:process id="gitlab-delegates" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="create" name="create" operaton:class="io.github.kthoms.operaton.connector.gitlab.delegate.IssueCreateDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="title">Release ${version} blocked</operaton:inputParameter>
+          <operaton:inputParameter name="labels">release,blocked</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">create</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="comment" name="comment" operaton:class="io.github.kthoms.operaton.connector.gitlab.delegate.CommentCreateDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="targetType">issue</operaton:inputParameter>
+          <operaton:inputParameter name="targetIid">${createIid}</operaton:inputParameter>
+          <operaton:inputParameter name="body">Checks are red for ${version}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">comment</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="update" name="update" operaton:class="io.github.kthoms.operaton.connector.gitlab.delegate.IssueUpdateDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="issueIid">${createIid}</operaton:inputParameter>
+          <operaton:inputParameter name="stateEvent">close</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">update</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="mr" name="mr" operaton:class="io.github.kthoms.operaton.connector.gitlab.delegate.MrCreateDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="sourceBranch">release-${version}</operaton:inputParameter>
+          <operaton:inputParameter name="targetBranch">main</operaton:inputParameter>
+          <operaton:inputParameter name="title">Bump to ${version}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">mr</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="run" name="run" operaton:class="io.github.kthoms.operaton.connector.gitlab.delegate.PipelineRunDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="ref">main</operaton:inputParameter>
+          <operaton:inputParameter name="waitTimeout">PT10S</operaton:inputParameter>
+          <operaton:inputParameter name="pollInterval">PT1S</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">run</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="get" name="get" operaton:class="io.github.kthoms.operaton.connector.gitlab.delegate.PipelineGetDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="pipelineId">${runPipelineId}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">get</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="create"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="create" targetRef="comment"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="comment" targetRef="update"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="update" targetRef="mr"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="mr" targetRef="run"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="run" targetRef="get"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="get" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

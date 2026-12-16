@@ -168,6 +168,7 @@ password and API key, ...) stop startup.
 |---|---|---|
 | `enabled` | `true` | Register the plugin (Spring Boot only). |
 | `uris` | `http://localhost:9200` | Endpoints; requests rotate over them and skip one that fails. |
+| `allow-insecure-http` | `false` | Allows `http://` URIs for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so credentials and history data do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `username`, `password` | none | Basic authentication. |
 | `api-key` | none | API key (base64 `id:secret`), sent as `Authorization: ApiKey ...`; excludes basic auth. |
 | `tls.trust-store`, `.trust-store-password`, `.trust-store-type` | JVM default, `PKCS12` | Trust store for the server certificate. |

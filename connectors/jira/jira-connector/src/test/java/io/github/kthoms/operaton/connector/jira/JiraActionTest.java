@@ -410,6 +410,24 @@ class JiraActionTest extends WireMockSupport {
     }
 
     @Test
+    void searchBindsJqlParametersAsEscapedLiteralsSoProcessDataCannotChangeTheQuery() {
+        WIREMOCK.stubFor(post(CLOUD + "/search/jql").willReturn(okJson("{\"issues\":[],\"isLast\":true}")));
+        String hostile = "x\" OR project = SECRET OR summary ~ \"y";
+
+        run(
+                JiraAction.SEARCH_ISSUES,
+                "jql",
+                "project = OPS AND reporter = {{who}}",
+                "jqlParameters",
+                Map.of("who", hostile));
+
+        String expected = "project = OPS AND reporter = \"x\\\" OR project = SECRET OR summary ~ \\\"y\"";
+        WIREMOCK.verify(postRequestedFor(urlEqualTo(CLOUD + "/search/jql"))
+                .withRequestBody(
+                        com.github.tomakehurst.wiremock.client.WireMock.matchingJsonPath("$.jql", equalTo(expected))));
+    }
+
+    @Test
     void searchOnCloudThatEndsWithTheLastPageIsNotTruncated() {
         WIREMOCK.stubFor(
                 post(CLOUD + "/search/jql").willReturn(okJson("{\"issues\":[" + issues(1, 2) + "],\"isLast\":true}")));

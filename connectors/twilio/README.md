@@ -54,6 +54,30 @@ configuration.getProcessEnginePlugins().add(twilio);
 
 **Shared engine**: put `twilio-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the `bpm-platform.xml` property mapping (text, numbers, booleans only) cannot set, so a shared engine needs a small subclass of `TwilioConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
 
+```java
+public class EnvTwilioConnectorPlugin extends TwilioConnectorPlugin {
+    public EnvTwilioConnectorPlugin() {
+        this(System::getenv);
+    }
+
+    EnvTwilioConnectorPlugin(UnaryOperator<String> env) {
+        TwilioAccountConfig config = new TwilioAccountConfig();
+        config.setAccountSid(env.apply("TWILIO_ACCOUNT_SID"));
+        config.setAuthToken(env.apply("TWILIO_AUTH_TOKEN"));
+        config.setDefaultFrom(env.apply("TWILIO_FROM"));
+        setAccounts(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvTwilioConnectorPlugin</class>
+</plugin>
+```
+
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine (the test `SharedEnginePluginTest` registers exactly this class).
+
 **Twilio side**: create an API key (Console, Account, API keys) rather than using the auth token, buy or verify a sender (a number, a WhatsApp sender or an alphanumeric id) or create a Messaging Service, and for one-time codes create a Verify Service (`VA...`). WhatsApp template messages need a content template approved by WhatsApp (`HX...`).
 
 ## Usage
@@ -207,6 +231,7 @@ Prefix `operaton.extensions.connector.twilio.` (Spring Boot starter); on a plain
 | `accounts.<name>.max-retries` | `2` | repeats after HTTP 429 (and a 5xx on reads); 0 to 10 |
 | `accounts.<name>.retry-delay` | `1s` | wait between retries when Twilio names none |
 | `accounts.<name>.max-retry-wait` | `20s` | longest accepted `Retry-After` |
+| `accounts.<name>.max-call-duration` | `PT3M` | The longest one call may take across all attempts, including the waits between them: no retry starts when it could not finish inside it (the wait plus one `request-timeout` must still fit). At least `request-timeout`, otherwise the engine refuses to start; at most `PT1H`. The default is above the worst case of the default retry settings (130 s), so it does not shorten a call that ran before this setting existed. |
 
 Redirects are never followed, so the credentials only go to the configured host. Each duration is limited to one hour. The registry copies each account into a frozen snapshot when the engine starts: later changes to the configuration objects have no effect and the snapshot's setters throw. There is no proxy option: the client connects directly.
 
