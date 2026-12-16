@@ -15,7 +15,7 @@ lower-case kebab-case, starting with a letter (`kafka`, `history-cleanup-metrics
 | groupId of the shared parent, the root aggregator and the compatibility pins | `io.github.kthoms.operaton.extensions` (pins: `.compatibility`) | `io.github.kthoms.operaton.extensions:operaton-extensions-parent` |
 | Aggregator artifactId | `<name>-<kind>-parent` | `kafka-connector-parent` |
 | Artifact (released) | `<name>-<kind>` | `kafka-connector` |
-| Starter (optional, released) | `<name>-<kind>-spring-boot-starter` | `kafka-connector-spring-boot-starter` |
+| Starter (released, `STRUCT-7`) | `<name>-<kind>-spring-boot-starter` | `kafka-connector-spring-boot-starter` |
 | Module folder | the artifactId | `connectors/kafka/kafka-connector/` |
 | Java package | `io.github.kthoms.operaton.<kind>.<name without dashes>` | `io.github.kthoms.operaton.connector.kafka` |
 | Package for `history-cleanup-metrics` | | `io.github.kthoms.operaton.plugin.historycleanupmetrics` |
@@ -27,7 +27,7 @@ Sub-packages (`...kafka.internal`, `...kafka.config`) are free. Types in a packa
 
 ## Clients
 
-A client lives in `clients/<language>/` (`js`, `python`, `go`, `rust`, `dotnet`), is not part of the Maven
+A client lives in `clients/<language>/` (`js`, `python`, `go`, `rust`, `dotnet`, `bash`), is not part of the Maven
 reactor, and has the manifest `kind: client-sdk`. Its native project and package names:
 
 | Language | Project | Published as |
@@ -37,9 +37,10 @@ reactor, and has the manifest `kind: client-sdk`. Its native project and package
 | `go` | `go.mod` | module `github.com/kthoms/operaton-extensions/clients/go` |
 | `rust` | `Cargo.toml` | crates.io `operaton-external-task-client` |
 | `dotnet` | `Kthoms.Operaton.ExternalTaskClient.sln`, C# | NuGet `Kthoms.Operaton.ExternalTaskClient` (namespace `Kthoms.Operaton.ExternalTaskClient`) |
+| `bash` | `operaton-etc.sh` (a sourced library), Bash | no registry: the file `operaton-etc.sh` of the tag `clients/bash/v<version>` |
 
 Per-language rules: [clients.md](clients.md). Self-containment, `example/` and the README shape
-apply as for Java extensions; the version lives in the language's project file (Go: the tag).
+apply as for Java extensions; the version lives in the language's project file (Go: the tag; Bash: the line `ETC_VERSION="<version>"` of `operaton-etc.sh`).
 
 ## Modules of a Java extension
 
@@ -47,11 +48,13 @@ apply as for Java extensions; the version lives in the language's project file (
 |---|---|---|
 | `<kinds>/<name>/` (aggregator) | no | version, compatibility, metadata, module list |
 | `<name>-<kind>` | yes | the plugin or connector, usable with a plain engine |
-| `<name>-<kind>-spring-boot-starter` | yes, optional | auto-configuration and property binding only; no logic |
+| `<name>-<kind>-spring-boot-starter` | yes | auto-configuration and property binding only; no logic |
 | `example/` | no | runnable Spring Boot application, see [examples.md](examples.md) |
 
-Add a starter only when auto-configuration adds value over registering the plugin by hand. The
-starter depends on the artifact; the artifact never depends on Spring Boot.
+Every connector, and every plugin that registers a plugin class in an application's engine, has a
+starter (`STRUCT-7` in [extension-guidelines.md](extension-guidelines.md#structure-struct)); a library
+called from code or a test helper has none, and its README says why. The starter depends on the artifact; the artifact never depends on
+Spring Boot.
 
 ## Maven Wrapper
 
@@ -87,7 +90,7 @@ on the extension's own artifact and nothing else from this repository.
 
 ## What is released
 
-Released: the artifact modules (artifact and optional starter), flattened, with sources and
+Released: the artifact modules (the artifact and its starter), flattened, with sources and
 Javadoc jars; for a client, its package on its registry. Not released: the root and parent POMs, aggregators, `compatibility/`,
 `example/`, `docs/`, `tools/`. These carry `maven.deploy.skip` where they are Maven modules.
 `CHANGELOG.md` is generated at release time and never edited by hand.

@@ -1,0 +1,31 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      gitlab:
+        default-account: releases
+        accounts:
+          releases:
+            # without GITLAB_URL and GITLAB_TOKEN the example talks to the WireMock stub of compose.yaml;
+            # for a real project use https://gitlab.com (or the URL of your self-managed instance)
+            base-url: ${GITLAB_URL:http://localhost:8089}
+            token: ${GITLAB_TOKEN:stub-token-not-real}
+            default-project: ${GITLAB_PROJECT:acme/platform}
+            max-pipeline-wait: PT1M
+release:
+  # how long "Run release pipeline" waits for the pipeline inside the call
+  pipeline-wait: PT20S
+  # how long the process waits before it reads the pipeline again while it is still running
+  pipeline-poll-interval: PT30S
+  # after this many readings of a pipeline that keeps running the process hands over to a release manager
+  max-pipeline-checks: 20

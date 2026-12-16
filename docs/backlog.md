@@ -5,7 +5,17 @@ This page holds the ideas that are not built yet.
 
 Ideas waiting for an owner. Each line says where the idea comes from and whether code can be
 reused (see [licensing-and-attribution.md](conventions/licensing-and-attribution.md)). An agent or
-contributor picks one, opens an issue, and removes it here with the PR that adds it to the catalog.
+contributor picks one, makes sure it has an issue (below), and removes it here with the PR that adds it to the catalog.
+
+**Every backlog item is an issue.** The issue is created with the form
+[`new-extension.yml`](../.github/ISSUE_TEMPLATE/new-extension.yml) ("Extension request"), which asks
+for kind, name, purpose, target system, BPMN scenario, operations, configuration, prior art and
+license, and the Operaton minors, and carries the acceptance criteria of the
+[extension guidelines](conventions/extension-guidelines.md#definition-of-done). The table below is
+the ranked shortlist; a row that becomes work gets an issue first, the PR links it (`Closes #<n>`)
+and removes the row. The extension is built to
+[extension-guidelines.md](conventions/extension-guidelines.md) and reviewed with
+[`/review-extension`](../.claude/skills/review-extension/SKILL.md).
 
 ### Next candidates
 
@@ -13,8 +23,6 @@ Ordered by priority, highest first.
 
 | Kind | Extension | What and why | Source / reuse | Test approach |
 |---|---|---|---|---|
-| connector | transform | Transform data in service tasks with XSLT, XPath, JSONata and JSON Pointer, without a script task. | Fresh (Saxon-HE MPL-2.0, JSONata4Java Apache-2.0) | Embedded engine with fixture documents |
-| connector | dynamodb | Get, put, update (with condition expressions), delete, query and transact items in Amazon DynamoDB from service tasks; conditional writes give idempotent steps. | Fresh (AWS SDK for Java v2, Apache-2.0) | Testcontainers LocalStack or DynamoDB Local |
 | plugin | template-engines | JSR 223 template engines Mustache, Velocity and Thymeleaf for script tasks, input/output mappings and connectors (core ships only FreeMarker). | Port of camunda-community-hub/camunda-7-template-engines-jsr223 (Apache-2.0, attribution) | Embedded engine, one script task per engine |
 | client | java-rest | Typed Java client for the Operaton REST API (start, correlate, query, complete tasks) for applications that run beside a remote engine. Guess: lives in the Maven reactor under clients/java-rest, to be confirmed in the scaffold PR. | Port of camunda-community-hub/camunda-platform-7-rest-client-java (Apache-2.0, attribution) | Testcontainers Operaton engine per supported minor |
 | connector | kubernetes-job | Run a Kubernetes Job from a service task and continue the process when it finishes (asynchronous completion with success/failure mapping, logs into a variable). | Fresh (fabric8 kubernetes-client, Apache-2.0) | Testcontainers k3s |

@@ -21,7 +21,7 @@ version="${BPMN_TO_IMAGE_VERSION:-0.10.0}"
 files=()
 while IFS= read -r f; do
   if [ -z "$pattern" ] || [[ "$f" == *"$pattern"* ]]; then files+=("${f#"$root/"}"); fi
-done < <(find "$root/plugins" "$root/connectors" -path '*/example/*' -name '*.bpmn' \
+done < <(find "$root/plugins" "$root/connectors" "$root/clients" -path '*/example/*' -name '*.bpmn' \
   -not -path '*/target/*' -not -path '*/node_modules/*' | sort)
 if [ "${#files[@]}" -eq 0 ]; then
   echo "ERROR: no example .bpmn file matches '${pattern}'" >&2

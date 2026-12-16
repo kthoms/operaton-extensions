@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_deployment-incident" targetNamespace="http://operaton.org/extensions/pagerduty/example">
+  <bpmn:process id="deployment-incident" name="Deployment incident" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Deployment failed">
+      <bpmn:outgoing>flow-1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="page-engineer" name="Page on-call engineer">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">trigger</operaton:inputParameter>
+            <operaton:inputParameter name="summary">${summary}</operaton:inputParameter>
+            <operaton:inputParameter name="source">operaton-deployment</operaton:inputParameter>
+            <operaton:inputParameter name="severity">critical</operaton:inputParameter>
+            <operaton:inputParameter name="dedupKey">${deploymentId}</operaton:inputParameter>
+            <operaton:inputParameter name="customDetails"><operaton:map><operaton:entry key="deploymentId">${deploymentId}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:outputParameter name="pageStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>pagerduty</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow-1</bpmn:incoming>
+      <bpmn:outgoing>flow-2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="investigate" name="Investigate the failed deployment">
+      <bpmn:incoming>flow-2</bpmn:incoming>
+      <bpmn:outgoing>flow-3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="resolve-incident" name="Resolve the incident" operaton:class="io.github.kthoms.operaton.connector.pagerduty.delegate.PagerDutyDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="operation">resolve</operaton:inputParameter>
+          <operaton:inputParameter name="dedupKey">${deploymentId}</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">resolve</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow-3</bpmn:incoming>
+      <bpmn:outgoing>flow-4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end" name="Incident resolved">
+      <bpmn:incoming>flow-4</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flow-1" sourceRef="start" targetRef="page-engineer"/>
+    <bpmn:sequenceFlow id="flow-2" sourceRef="page-engineer" targetRef="investigate"/>
+    <bpmn:sequenceFlow id="flow-3" sourceRef="investigate" targetRef="resolve-incident"/>
+    <bpmn:sequenceFlow id="flow-4" sourceRef="resolve-incident" targetRef="end"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" id="Diagram_deployment-incident">
+    <bpmndi:BPMNPlane bpmnElement="deployment-incident" id="Plane_deployment-incident">
+      <bpmndi:BPMNShape bpmnElement="start" id="Shape_start">
+        <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="100" y="160" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="page-engineer" id="Shape_page-engineer">
+        <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="180" y="138" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="investigate" id="Shape_investigate">
+        <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="330" y="138" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="resolve-incident" id="Shape_resolve-incident">
+        <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="480" y="138" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="end" id="Shape_end">
+        <dc:Bounds xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" x="630" y="160" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge bpmnElement="flow-1" id="Edge_flow-1">
+        <di:waypoint xmlns:di="http://www.omg.org/spec/DD/20100524/DI" x="136" y="178"/>
+        <di:waypoint xmlns:di="http://www.omg.org/spec/DD/20100524/DI" x="180" y="178"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow-2" id="Edge_flow-2">
+        <di:waypoint xmlns:di="http://www.omg.org/spec/DD/20100524/DI" x="280" y="178"/>
+        <di:waypoint xmlns:di="http://www.omg.org/spec/DD/20100524/DI" x="330" y="178"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow-3" id="Edge_flow-3">
+        <di:waypoint xmlns:di="http://www.omg.org/spec/DD/20100524/DI" x="430" y="178"/>
+        <di:waypoint xmlns:di="http://www.omg.org/spec/DD/20100524/DI" x="480" y="178"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow-4" id="Edge_flow-4">
+        <di:waypoint xmlns:di="http://www.omg.org/spec/DD/20100524/DI" x="580" y="178"/>
+        <di:waypoint xmlns:di="http://www.omg.org/spec/DD/20100524/DI" x="630" y="178"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

@@ -1,0 +1,20 @@
+{
+  "request": {
+    "method": "GET",
+    "urlPathPattern": "/api/v4/projects/acme(%2F|/)platform/pipelines/10/jobs"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": [
+      {
+        "id": 501,
+        "name": "integration-tests",
+        "stage": "test",
+        "status": "failed"
+      }
+    ]
+  }
+}

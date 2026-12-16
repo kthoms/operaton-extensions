@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_gitlab-not-found-delegate" targetNamespace="http://operaton.org/extensions/gitlab/test">
+  <bpmn:error id="Err" name="GITLAB_NOT_FOUND" errorCode="GITLAB_NOT_FOUND"/>
+  <bpmn:process id="gitlab-not-found-delegate" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="call" name="call" operaton:class="io.github.kthoms.operaton.connector.gitlab.delegate.PipelineGetDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="pipelineId">9</operaton:inputParameter>
+          <operaton:inputParameter name="bpmnErrorOn">NOT_FOUND</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:boundaryEvent id="boundary" attachedToRef="call">
+      <bpmn:errorEventDefinition errorRef="Err" operaton:errorMessageVariable="problem"/>
+    </bpmn:boundaryEvent>
+    <bpmn:endEvent id="handled"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="call"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="call" targetRef="end"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="boundary" targetRef="handled"/>
+  </bpmn:process>
+</bpmn:definitions>

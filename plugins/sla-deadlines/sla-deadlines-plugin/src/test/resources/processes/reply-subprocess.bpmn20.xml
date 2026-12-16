@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://sla-deadlines.test">
+  <message id="replyMessage" name="reply"/>
+  <process id="reply-subprocess" isExecutable="true" operaton:historyTimeToLive="1">
+    <extensionElements>
+      <operaton:properties>
+        <operaton:property name="sla.duration" value="PT8H"/>
+      </operaton:properties>
+    </extensionElements>
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="work"/>
+    <userTask id="work" name="Do the work">
+      <extensionElements>
+        <operaton:properties>
+          <operaton:property name="sla.duration" value="PT2H"/>
+        </operaton:properties>
+      </extensionElements>
+    </userTask>
+    <sequenceFlow id="f2" sourceRef="work" targetRef="end"/>
+    <endEvent id="end"/>
+    <subProcess id="replyHandling" triggeredByEvent="true">
+      <startEvent id="replyStart" isInterrupting="false">
+        <messageEventDefinition messageRef="replyMessage"/>
+      </startEvent>
+      <sequenceFlow id="g1" sourceRef="replyStart" targetRef="handleReply"/>
+      <userTask id="handleReply" name="Handle reply"/>
+      <sequenceFlow id="g2" sourceRef="handleReply" targetRef="replyEnd"/>
+      <endEvent id="replyEnd"/>
+    </subProcess>
+  </process>
+</definitions>

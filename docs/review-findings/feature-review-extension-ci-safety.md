@@ -1,0 +1,8 @@
+## 2026-12-13 — feature/review-extension-ci-safety — review-extension Step 2a: is a contributor PR safe to approve for workflow runs
+- Mode: isolated — Verdict: APPROVE-CONVERGENCE — Reviewers completed: 2/2 (security-reviewer, zero-context)
+- BLOCK: 1 | REQUEST_CHANGES: 11 (8 security, 3 zero-context) + 5 in passes 2 and 3 | SUGGEST: ~10 | NOTE: ~5 — Fixed: every BLOCK and REQUEST_CHANGES | Deferred: 0
+- BLOCK (fixed): Step 5's working-tree gates run the PR's own copy of `check-structure.sh`, `generate-catalog.py` and `ext.py`; they now wait for a Safe to approve result and no change under `.github/` or `tools/`.
+- REQUEST_CHANGES (fixed): `pull_request` runs the head's workflow files, privileged triggers run the default branch's (read where they run, head, base and `develop` listed); fork tokens are read-only whatever `permissions:` says (no longer a criterion); missing privileged triggers (`issue_comment`, review triggers, `workflow_run` artifacts); overlapping results (now decided in order); fork check via `isCrossRepository`; zizmor named for the user; blob-id wrapper compare; grep with ref and path, `https?://` under `-E`; more execution vectors (argLine, javaagent, annotation processors, BPMN scripts, npm/pip/cargo/Go/.NET build and registries, new dependencies, Dockerfile images).
+- Second and third pass (security-reviewer): pass 2 found 2 new and 2 remaining; pass 3 found 1 (which ref privileged workflows are read at), fixed in place; pass cap 3 reached.
+- Top patterns: GitHub trigger semantics (which ref's workflow file runs), local gates executing PR code.
+- Gates: docs-only diff (skill markdown), no quality gate configured; unit tests: NONE EXIST; E2E: EXEMPT (no critical paths configured); second opinion: NOT_RUN (not configured).

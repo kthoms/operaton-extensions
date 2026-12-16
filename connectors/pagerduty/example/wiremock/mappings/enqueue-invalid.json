@@ -1,0 +1,20 @@
+{
+  "name": "Events API v2: an event with the dedup key deploy-rejected is invalid (HTTP 400)",
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "urlPath": "/v2/enqueue",
+    "bodyPatterns": [
+      { "matchesJsonPath": { "expression": "$.dedup_key", "equalTo": "deploy-rejected" } }
+    ]
+  },
+  "response": {
+    "status": 400,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": {
+      "status": "invalid event",
+      "message": "Event object is invalid",
+      "errors": ["Length of 'payload.summary' is incorrect (should be 1 <= 1024)"]
+    }
+  }
+}

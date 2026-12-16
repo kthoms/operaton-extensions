@@ -1,0 +1,6 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
+#
+# shellcheck configuration of the Bash client: follow sourced files relative to each script.
+source-path=SCRIPTDIR
+external-sources=true

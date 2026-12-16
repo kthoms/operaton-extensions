@@ -2,7 +2,8 @@
 #
 # - develop: Maven (minor and patch) for parent/, every Java extension and its example, one pull
 #   request per library across all of them; npm, pip,
-#   gomod, cargo and nuget for the clients and their examples; GitHub Actions.
+#   gomod, cargo and nuget for the clients and their examples (the bash client has no ecosystem: its
+#   bats-core pin in .github/scripts/client-build.sh is updated by hand); GitHub Actions.
 # - compatibility/*: patch updates of the pinned Operaton version only, so each folder always
 #   names the newest patch of its minor (new minors come from compatibility-new-minor.yml).
 # - release (the single branch carrying the patch releases of every released extension): Maven,
@@ -38,6 +39,12 @@ updates:
       # operaton.version follows the newest supported minor; a new minor is a deliberate change
       # (compatibility-new-minor.yml + the extensions' manifests), so only patches here.
       - dependency-name: "org.operaton.bpm:*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The engine's own Jackson modules (for example the Scala module) pin the databind minor
+      # they accept ("requires Jackson Databind >= 2.21.0 and < 2.22.0"). A minor bump of the BOM
+      # breaks every extension test on the older Operaton minors (PR #197), so only patches here;
+      # a new Jackson minor follows the supported Operaton matrix deliberately.
+      - dependency-name: "com.fasterxml.jackson:jackson-bom"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
     # One pull request per library across all extensions, examples and the parent (group-by
     # dependency-name): without it Dependabot opens one pull request per library per folder.

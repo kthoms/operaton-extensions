@@ -340,6 +340,46 @@ class DotnetVersionTest(unittest.TestCase):
             ext.set_version(dest, "0.1.0")
 
 
+class BashVersionTest(unittest.TestCase):
+    """The bash build keeps its version in the line ETC_VERSION="<version>" (column 0) of
+    operaton-etc.sh; set-version rewrites exactly that line and fails loudly when there is not
+    exactly one, and project_version reads it back."""
+
+    LIB = '#!/usr/bin/env bash\n# ETC_VERSION="9.9.9" in a comment is not the version line\nETC_VERSION="0.1.0-SNAPSHOT"\nETC_OTHER="0.1.0-SNAPSHOT"\n  ETC_VERSION="indented"\n'
+
+    def make(self, lib):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        dest = tmp / "clients" / "bash"
+        dest.mkdir(parents=True)
+        shutil.copy(ROOT / "clients" / "bash" / "extension.yml", dest / "extension.yml")
+        (dest / "operaton-etc.sh").write_text(lib, encoding="utf-8")
+        return dest
+
+    def test_set_version_rewrites_only_the_version_line(self):
+        dest = self.make(self.LIB)
+        self.assertEqual(ext.project_version(dest), "0.1.0-SNAPSHOT")
+        ext.set_version(dest, "0.1.0")
+        text = (dest / "operaton-etc.sh").read_text(encoding="utf-8")
+        self.assertIn('\nETC_VERSION="0.1.0"\n', text)
+        self.assertIn('# ETC_VERSION="9.9.9" in a comment', text)
+        self.assertIn('ETC_OTHER="0.1.0-SNAPSHOT"', text)
+        self.assertIn('  ETC_VERSION="indented"', text)
+        self.assertEqual(ext.project_version(dest), "0.1.0")
+
+    def test_missing_version_line_fails_loudly(self):
+        dest = self.make("#!/usr/bin/env bash\n")
+        self.assertIsNone(ext.project_version(dest))
+        with self.assertRaises(SystemExit):
+            ext.set_version(dest, "0.1.0")
+
+    def test_two_version_lines_fail_loudly(self):
+        dest = self.make('ETC_VERSION="0.1.0-SNAPSHOT"\nETC_VERSION="0.2.0"\n')
+        with self.assertRaises(SystemExit):
+            ext.set_version(dest, "0.1.0")
+        self.assertIn('ETC_VERSION="0.1.0-SNAPSHOT"', (dest / "operaton-etc.sh").read_text(encoding="utf-8"))
+
+
 class MvnRetryTest(unittest.TestCase):
     """mvn-retry.sh retries a failed download of the Maven distribution (the wrapper's own fetch),
     and its mirror attempts point the wrapper at the mirror too."""
