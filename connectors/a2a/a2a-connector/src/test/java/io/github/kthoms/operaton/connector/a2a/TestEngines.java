@@ -17,6 +17,10 @@ final class TestEngines {
     private TestEngines() {}
 
     static ProcessEngine build(String name, A2aPlugin plugin) {
+        return build(name, plugin, List.of());
+    }
+
+    static ProcessEngine build(String name, A2aPlugin plugin, List<ProcessEnginePlugin> more) {
         StandaloneInMemProcessEngineConfiguration configuration = new StandaloneInMemProcessEngineConfiguration();
         configuration.setProcessEngineName(name);
         configuration.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000");
@@ -26,6 +30,7 @@ final class TestEngines {
         List<ProcessEnginePlugin> plugins = new ArrayList<>();
         plugins.add(new ConnectProcessEnginePlugin());
         plugins.add(plugin);
+        plugins.addAll(more);
         configuration.setProcessEnginePlugins(plugins);
         return configuration.buildProcessEngine();
     }

@@ -29,17 +29,23 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 public class A2aServerController {
 
     private final A2aServer server;
-    private final A2aConnectorProperties.Server config;
+    private final String path;
+    private final int maxRequestBytes;
 
+    /**
+     * Reads the path and the request size bound once: the auto-configuration validated them at startup, and a later
+     * change of the bound properties bean must not lift the bound.
+     */
     A2aServerController(A2aServer server, A2aConnectorProperties.Server config) {
         this.server = server;
-        this.config = config;
+        this.path = config.getPath();
+        this.maxRequestBytes = config.getMaxRequestBytes();
     }
 
     @GetMapping(value = "/.well-known/agent-card.json")
     ResponseEntity<String> agentCard(HttpServletRequest http) {
         String endpoint = ServletUriComponentsBuilder.fromContextPath(http)
-                .path(config.getPath())
+                .path(path)
                 .build()
                 .toUriString();
         return respond(server.agentCard(endpoint));
@@ -47,13 +53,13 @@ public class A2aServerController {
 
     @PostMapping("${operaton.extensions.connector.a2a.server.path:/a2a}")
     ResponseEntity<String> rpc(HttpServletRequest http) throws IOException {
-        byte[] body = http.getInputStream().readNBytes(config.getMaxRequestBytes() + 1);
-        if (body.length > config.getMaxRequestBytes()) {
+        byte[] body = http.getInputStream().readNBytes(maxRequestBytes + 1);
+        if (body.length > maxRequestBytes) {
             return ResponseEntity.status(413)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(
                             "{\"error\":{\"code\":413,\"status\":\"INVALID_ARGUMENT\",\"message\":\"The request is larger than "
-                                    + config.getMaxRequestBytes() + " bytes\"}}");
+                                    + maxRequestBytes + " bytes\"}}");
         }
         Map<String, List<String>> headers = new LinkedHashMap<>();
         for (String name : Collections.list(http.getHeaderNames())) {

@@ -361,6 +361,34 @@ class A2aOutboundEngineTest {
         assertThat(AGENT.cardRequests()).isEmpty();
     }
 
+    /** Class guard: every spelling of a path escape against an allowed path prefix; a legal dotted path still passes. */
+    @Test
+    void encodedDotSegmentsAndSlashesAreRefusedAgainstAnAllowedPathPrefix() {
+        A2aService pathed = service(List.of(AGENT.baseUrl() + "/agents"), Map.of());
+        Object[][] table = {
+            {"/agents/../secret", "is not covered by allowed-urls"},
+            {"/agents/%2e%2e/secret", "encoded '.' or '..' segment"},
+            {"/agents/%2E%2e/secret", "encoded '.' or '..' segment"},
+            {"/agents/%2e%2E/secret", "encoded '.' or '..' segment"},
+            {"/agents/%2e/x", "encoded '.' or '..' segment"},
+            {"/agents/..%2fsecret", "encoded slash"},
+            {"/agents/a%2Fb", "encoded slash"},
+            {"/agents/a%5cb", "encoded slash"},
+        };
+        for (Object[] row : table) {
+            assertThatThrownBy(() -> A2aOperation.SEND.execute(
+                            Map.of("url", AGENT.baseUrl() + row[0], "message", "x"), pathed, null))
+                    .as("%s", row[0])
+                    .hasMessageContaining((String) row[1]);
+        }
+        assertThat(AGENT.cardRequests()).isEmpty();
+        // a legal dotted segment is covered: the refusal then comes from the card fetch, not from allowed-urls
+        assertThatThrownBy(() -> A2aOperation.SEND.execute(
+                        Map.of("url", AGENT.baseUrl() + "/agents/a.b", "message", "x"), pathed, null))
+                .hasMessageNotContaining("allowed-urls")
+                .hasMessageNotContaining("encoded");
+    }
+
     @Test
     void aDirectUrlOutsideTheAllowedUrlsIsRefused() {
         A2aService other = service(

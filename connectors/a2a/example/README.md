@@ -36,9 +36,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton)
-../../../mvnw spring-boot:run
+cd connectors/a2a                                     # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton/operaton)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; alice approves expenses, bob reviews briefs, password = user id)
 ```
 
@@ -77,5 +78,5 @@ reports as failed or rejected would instead follow the boundary event to "Resear
 ## Test it
 
 ```bash
-../../../mvnw verify          # PostgreSQL via Testcontainers, real HTTP between connector and endpoint; Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; PostgreSQL via Testcontainers, real HTTP between connector and endpoint; Docker required
 ```

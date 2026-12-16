@@ -11,6 +11,7 @@ import io.github.kthoms.operaton.connector.a2a.A2aException;
 import io.github.kthoms.operaton.connector.a2a.A2aService;
 import io.github.kthoms.operaton.connector.a2a.A2aTaskState;
 import io.github.kthoms.operaton.connector.a2a.internal.Json;
+import io.github.kthoms.operaton.connector.a2a.internal.LongText;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;
@@ -26,7 +27,9 @@ import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.history.HistoricProcessInstance;
 import org.operaton.bpm.engine.history.HistoricVariableInstance;
+import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -58,8 +61,9 @@ public final class A2aServer {
     /** Process variable with the id of the skill the instance was started for. */
     public static final String VAR_SKILL_ID = "a2aSkillId";
     /**
-     * Process variable with the caller that started the task: {@code client-<n>} for the n-th configured
-     * bearer token (counted from 0), {@code anonymous} when the server serves callers without credentials.
+     * Process variable with the caller that started the task: the name of a configured client, else
+     * {@code client-<first 12 hex digits of the token's SHA-256>} for a bare bearer token (independent of the
+     * other tokens), {@code anonymous} when the server serves callers without credentials.
      * A task is visible only to the caller that started it.
      */
     public static final String VAR_CLIENT = "a2aClient";
@@ -113,8 +117,12 @@ public final class A2aServer {
     private final RuntimeService runtime;
     private final HistoryService history;
     private final A2aServerConfig config;
+    private final ProcessEngineConfigurationImpl engineConfiguration;
     private final Clock clock;
-    private final List<byte[]> tokenDigests = new ArrayList<>();
+    /** One accepted token: its SHA-256 digest and the client it identifies. */
+    private record Credential(byte[] digest, String client) {}
+
+    private final List<Credential> credentials = new ArrayList<>();
     private final Object[] startLocks = new Object[STRIPES];
     /** Tasks whose missing output variable was already logged at WARN (bounded, least recently added dropped). */
     private final java.util.Set<String> reportedTasks = java.util.Collections.newSetFromMap(
@@ -134,12 +142,13 @@ public final class A2aServer {
 
     /**
      * @param engine the engine that runs the skills' processes
-     * @param config the validated configuration is copied by reference; do not change it afterwards
+     * @param config validated and snapshotted; later changes to this object have no effect
      * @param clock time source for the task timestamps
      * @throws A2aException if the configuration is invalid or the engine's history level is too low
      */
     public A2aServer(ProcessEngine engine, A2aServerConfig config, Clock clock) {
-        config.validate();
+        A2aServerConfig snapshot = config.copy();
+        snapshot.validate();
         if (!(engine.getProcessEngineConfiguration() instanceof ProcessEngineConfigurationImpl impl)) {
             throw new A2aException("The A2A server needs an engine with a ProcessEngineConfigurationImpl");
         }
@@ -148,16 +157,50 @@ public final class A2aServer {
             throw new A2aException("The A2A server reads the results of finished process instances from the "
                     + "history; the engine's history level is '" + level + "', it must be audit or full");
         }
+        this.engineConfiguration = impl;
         this.runtime = engine.getRuntimeService();
         this.history = engine.getHistoryService();
-        this.config = config;
+        this.config = snapshot;
+        verifyEngine();
         this.clock = clock;
-        for (String token : config.getBearerTokens()) {
-            tokenDigests.add(sha256(token));
+        for (String token : snapshot.getBearerTokens()) {
+            byte[] digest = sha256(token);
+            credentials.add(new Credential(digest, "client-" + hex(digest, 6)));
         }
+        snapshot.getClients()
+                .forEach((name, client) -> credentials.add(new Credential(sha256(client.getToken()), name)));
+        requireDistinctClientIds(credentials.stream().map(Credential::client).toList());
         for (int i = 0; i < STRIPES; i++) {
             startLocks[i] = new Object();
         }
+    }
+
+    /**
+     * Fails loudly, when the server is built, if the engine's correlation builder cannot be restricted to waiting
+     * executions: otherwise every follow-up message to a task would fail with a reason that hides the cause. Builds a
+     * correlation builder without executing it.
+     *
+     * @throws A2aException when a skill takes input and the engine's builder is not the expected class
+     */
+    private void verifyEngine() {
+        config.getSkills().values().stream()
+                .map(A2aServerConfig.Skill::getInputMessageName)
+                .filter(java.util.Objects::nonNull)
+                .findFirst()
+                .ifPresent(name -> executionsOnly(runtime.createMessageCorrelation(name)));
+    }
+
+    /**
+     * Restricts the correlation to waiting executions. The public builder interface has no such switch; the
+     * implementation class has it on every supported minor (2.0, 2.1, 2.2, covered by the tests of each).
+     */
+    private static void executionsOnly(MessageCorrelationBuilder builder) {
+        if (!(builder instanceof MessageCorrelationBuilderImpl impl)) {
+            throw new A2aException(
+                    "the engine's message correlation builder is a %s: only %s can be restricted to waiting executions, which follow-up messages to a task need"
+                            .formatted(builder.getClass().getName(), MessageCorrelationBuilderImpl.class.getName()));
+        }
+        impl.executionsOnly();
     }
 
     // ---------------------------------------------------------------- Agent Card
@@ -192,7 +235,7 @@ public final class A2aServer {
         capabilities.put("streaming", false);
         capabilities.put("pushNotifications", false);
         capabilities.put("extendedAgentCard", false);
-        if (!tokenDigests.isEmpty()) {
+        if (!credentials.isEmpty()) {
             card.putObject("securitySchemes")
                     .putObject("bearer")
                     .putObject("httpAuthSecurityScheme")
@@ -384,6 +427,7 @@ public final class A2aServer {
                 VAR_CONTEXT_ID,
                 contextId == null || contextId.isBlank() ? UUID.randomUUID().toString() : contextId);
         variables.put(VAR_SKILL_ID, skillId);
+        storable(variables);
         String id = runtime.startProcessInstanceByKey(key, messageId, variables).getProcessInstanceId();
         LOG.debug("A2A SendMessage started process instance {} of skill {}", id, skillId);
         return id;
@@ -434,10 +478,15 @@ public final class A2aServer {
                     null);
         }
         try {
-            runtime.createMessageCorrelation(messageName)
-                    .processInstanceId(taskId)
-                    .setVariables(messageVariables(message, messageId))
-                    .correlate();
+            MessageCorrelationBuilder builder =
+                    runtime.createMessageCorrelation(messageName).processInstanceId(taskId);
+            // A follow-up must only ever reach the waiting task. Without this the engine falls back to a message START
+            // event of the same name when the task stopped waiting meanwhile (even with a process instance id), and
+            // the follow-up would start a new process.
+            executionsOnly(builder);
+            Map<String, Object> variables = messageVariables(message, messageId);
+            storable(variables);
+            builder.setVariables(variables).correlate();
         } catch (org.operaton.bpm.engine.MismatchingMessageCorrelationException e) {
             throw new RpcError(
                     UNSUPPORTED_OPERATION,
@@ -447,6 +496,19 @@ public final class A2aServer {
                     null);
         }
         return taskId;
+    }
+
+    /**
+     * Replaces every text longer than the {@code string-variable-limit} by a JSON object value, which the engine
+     * stores in a byte array row and which reads back as the same {@code String}: a message is never refused for its
+     * length, and never reaches the database as a string variable it cannot hold. Runs before anything is started or
+     * correlated.
+     *
+     * @throws A2aException when such a value is needed and the engine has no JSON serializer
+     */
+    private void storable(Map<String, Object> variables) {
+        int limit = config.getStringVariableLimit();
+        variables.replaceAll((name, value) -> LongText.value(value, limit, engineConfiguration));
     }
 
     private static Map<String, Object> messageVariables(JsonNode message, String messageId) {
@@ -689,7 +751,7 @@ public final class A2aServer {
 
     /** The caller key of the request ({@link #VAR_CLIENT}), or null when the credentials are missing or wrong. */
     private String authenticate(Map<String, List<String>> headers) {
-        if (tokenDigests.isEmpty()) {
+        if (credentials.isEmpty()) {
             return ANONYMOUS;
         }
         String authorization = header(headers, "Authorization");
@@ -697,13 +759,14 @@ public final class A2aServer {
             return null;
         }
         byte[] presented = sha256(authorization.substring(7).trim());
-        int match = -1;
-        for (int i = 0; i < tokenDigests.size(); i++) {
-            if (MessageDigest.isEqual(tokenDigests.get(i), presented)) {
-                match = i;
+        String client = null;
+        // compare against every token (no early exit) so the time does not tell which one matched
+        for (Credential credential : credentials) {
+            if (MessageDigest.isEqual(credential.digest(), presented)) {
+                client = credential.client();
             }
         }
-        return match < 0 ? null : "client-" + match;
+        return client;
     }
 
     private static void requireSupportedVersion(Map<String, List<String>> headers) {
@@ -734,6 +797,25 @@ public final class A2aServer {
             }
         }
         return null;
+    }
+
+    /** Two tokens that share a client id would share their tasks: refuse to start. */
+    static void requireDistinctClientIds(List<String> clientIds) {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String id : clientIds) {
+            if (!seen.add(id)) {
+                throw new A2aException("A2A server: two tokens derive the same client id '" + id
+                        + "' and would share their tasks; replace one of the tokens or configure it as a named client");
+            }
+        }
+    }
+
+    private static String hex(byte[] bytes, int count) {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            text.append(String.format("%02x", bytes[i]));
+        }
+        return text.toString();
     }
 
     private static byte[] sha256(String value) {

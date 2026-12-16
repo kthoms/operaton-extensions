@@ -35,6 +35,13 @@ public class A2aConnectorProperties {
     /** Largest text one output (text, artifacts, task) may have. */
     private int maxResultChars = A2aPlugin.DEFAULT_MAX_RESULT_CHARS;
 
+    /**
+     * The longest text the delegate and the error variables store as a string variable, 1 to 4000; a longer text
+     * becomes a JSON object value (needs Spin JSON). 2000 is the width of the text column on Oracle, 4000 on the other
+     * databases.
+     */
+    private int stringVariableLimit = A2aPlugin.DEFAULT_STRING_VARIABLE_LIMIT;
+
     /** URL prefixes the url input may call (empty: only named connections); also bounds trust-agent-card-endpoint. */
     private List<String> allowedUrls = new ArrayList<>();
 
@@ -93,6 +100,14 @@ public class A2aConnectorProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public Duration getDefaultWaitTimeout() {
