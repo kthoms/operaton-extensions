@@ -30,3 +30,6 @@ clients/bash/.bats/
 .env.local
 # Claude Code local settings
 .claude/settings.local.json
+
+# review-code findings logs stay local
+docs/review-findings/
