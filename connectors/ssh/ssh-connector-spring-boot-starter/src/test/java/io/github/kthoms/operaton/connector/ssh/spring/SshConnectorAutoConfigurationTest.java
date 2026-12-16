@@ -11,6 +11,8 @@ import io.github.kthoms.operaton.connector.ssh.SshServerRegistry;
 import io.github.kthoms.operaton.connector.ssh.delegate.SshExecDelegate;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -91,8 +93,16 @@ class SshConnectorAutoConfigurationTest {
             assertThat(settings.stringVariableLimit()).isEqualTo(2000);
             assertThat(settings.maxOutputBytes()).isEqualTo(65536);
         });
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, 4001})
+    void aStringVariableLimitOutsideOneTo4000StopsTheApplication(int limit) {
+        String[] defaults = java.util.Arrays.stream(server())
+                .filter(p -> !p.contains("string-variable-limit"))
+                .toArray(String[]::new);
         runner.withPropertyValues(defaults)
-                .withPropertyValues(P + "string-variable-limit=4001")
+                .withPropertyValues(P + "string-variable-limit=" + limit)
                 .run(context -> assertThat(context)
                         .hasFailed()
                         .getFailure()

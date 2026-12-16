@@ -20,6 +20,8 @@ import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.core.variable.mapping.InputParameter;
 import org.operaton.bpm.engine.impl.core.variable.mapping.IoMapping;
 import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Base of the Stripe delegates, the {@link JavaDelegate} alternative to the connectors. They take the same
@@ -44,6 +46,9 @@ import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
  * selects is thrown as a {@link org.operaton.bpm.engine.delegate.BpmnError}.
  */
 public abstract class AbstractStripeDelegate implements JavaDelegate {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AbstractStripeDelegate.class);
+    private static final int ID_LOG_LENGTH = 200;
 
     private static final Set<String> DELEGATE_ONLY =
             Set.of("resultPrefix", "includeResponseJson", "includeClientSecret");
@@ -105,8 +110,11 @@ public abstract class AbstractStripeDelegate implements JavaDelegate {
     }
 
     /**
-     * Converts every result to a storable variable value first and only then writes them, so a text that cannot be
-     * stored leaves no partial result.
+     * Converts every result to a storable variable value first and only then writes them. After a write Stripe has
+     * confirmed (ERR-9), a text that cannot be stored because the engine has no JSON serializer must not fail the
+     * job (a retry would repeat the call): that one variable is left unset, a WARN names the operation, the Stripe
+     * object type and id, and the other variables are still set. A read keeps failing loudly (harmless to repeat),
+     * and so does every other failure.
      */
     private void writeResults(
             DelegateExecution execution,
@@ -127,7 +135,21 @@ public abstract class AbstractStripeDelegate implements JavaDelegate {
                 continue;
             }
             String name = prefix + key.substring(0, 1).toUpperCase(Locale.ROOT) + key.substring(1);
-            variables.put(name, LongText.value(entry.getValue(), limit, configuration));
+            try {
+                variables.put(name, LongText.value(entry.getValue(), limit, configuration));
+            } catch (LongText.MissingSerializerException e) {
+                if (!action.changesStripe()) {
+                    throw e;
+                }
+                LOG.warn(
+                        "Stripe operation '{}' (Stripe object {}, id {}) was confirmed, but the result variable '{}'"
+                                + " is left unset: {}",
+                        action.id(),
+                        text(result.get("object")) != null ? sanitise(text(result.get("object"))) : "unknown",
+                        sanitise(text(result.get("id"))),
+                        name,
+                        e.getMessage());
+            }
         }
         variables.forEach(execution::setVariable);
     }
@@ -147,6 +169,15 @@ public abstract class AbstractStripeDelegate implements JavaDelegate {
             return false;
         }
         throw new StripeException(action.id() + ": parameter '" + name + "' must be a boolean");
+    }
+
+    /** Control characters out and cut to 200 characters, so an answer of Stripe cannot forge or flood a log line. */
+    private static String sanitise(String value) {
+        if (value == null) {
+            return "unknown";
+        }
+        String clean = value.replaceAll("\\p{Cntrl}", "_");
+        return clean.length() > ID_LOG_LENGTH ? clean.substring(0, ID_LOG_LENGTH) : clean;
     }
 
     private static String text(Object value) {

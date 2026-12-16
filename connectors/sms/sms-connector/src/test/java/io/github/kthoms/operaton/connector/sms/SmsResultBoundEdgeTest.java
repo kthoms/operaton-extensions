@@ -11,17 +11,23 @@ import static io.github.kthoms.operaton.connector.sms.AbstractSmsEngineTest.WIRE
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
+import org.slf4j.LoggerFactory;
 
 /**
  * The edge of the "refuse before the call" bound of {@link SmsSender#longestResultText}, on an engine without the
@@ -151,11 +157,103 @@ class SmsResultBoundEdgeTest {
                 .isEmpty();
     }
 
+    private static void gatewayAnswersWithAMessageIdOfOneOverTheBound() {
+        WIREMOCK.stubFor(post(urlEqualTo("/gateway/sms"))
+                .willReturn(aResponse()
+                        .withStatus(202)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{\"messageId\":\"" + "i".repeat(256) + "\",\"status\":\"queued\"}")));
+    }
+
+    private static Map<String, Object> variables(ProcessEngine engine, String processInstanceId) {
+        Map<String, Object> variables = new HashMap<>();
+        engine.getRuntimeService()
+                .createVariableInstanceQuery()
+                .processInstanceIdIn(processInstanceId)
+                .list()
+                .forEach(v -> variables.put(v.getName(), v.getValue()));
+        return variables;
+    }
+
+    /** Runs {@code action} and returns the WARN lines the logger of {@code source} wrote meanwhile. */
+    private static List<String> warnings(Class<?> source, Runnable action) {
+        Logger logger = (Logger) LoggerFactory.getLogger(source);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            action.run();
+            return appender.list.stream()
+                    .filter(e -> e.getLevel() == Level.WARN)
+                    .map(ILoggingEvent::getFormattedMessage)
+                    .toList();
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    /**
+     * ERR-9, delegate: the gateway accepted the message and its id is one character over the limit (the assumed
+     * bound); without Spin that one variable is left unset and logged, the others are set, one request was made.
+     */
+    @Test
+    void aConfirmedSendWhoseMessageIdCannotBeStoredLeavesThatVariableUnsetAndWarns() {
+        gatewayAnswersWithAMessageIdOfOneOverTheBound();
+        ProcessEngine edge = engine(255);
+
+        String[] instance = new String[1];
+        List<String> warnings = warnings(
+                io.github.kthoms.operaton.connector.sms.delegate.SmsSendDelegate.class,
+                () -> instance[0] = edge.getRuntimeService()
+                        .startProcessInstanceByKey("sms-delegate", Map.of("to", TO))
+                        .getId());
+
+        assertThat(WIREMOCK.getAllServeEvents()).as("exactly one request").hasSize(1);
+        assertThat(variables(edge, instance[0]))
+                .as("the other results are set")
+                .containsKeys("reminderReference", "reminderProvider", "reminderConfig", "reminderProviderStatus")
+                .containsEntry("reminderProviderStatus", "queued")
+                .as("the unstorable result is unset")
+                .doesNotContainKey("reminderMessageId");
+        assertThat(warnings)
+                .singleElement()
+                .satisfies(w -> assertThat(w)
+                        .contains("'gateway'")
+                        .contains("reminderMessageId")
+                        .contains("256 characters")
+                        .contains("i".repeat(200) + "...")
+                        .doesNotContain("i".repeat(201)));
+    }
+
+    /** ERR-9, connector: the same answer; the response carries null for the one text, the mapping of the others works. */
+    @Test
+    void aConfirmedSendWhoseMessageIdExceedsTheLimitIsNullInTheConnectorResponseAndWarns() {
+        gatewayAnswersWithAMessageIdOfOneOverTheBound();
+        ProcessEngine edge = engine(255);
+
+        String[] instance = new String[1];
+        List<String> warnings = warnings(
+                io.github.kthoms.operaton.connector.sms.connector.SmsSendConnector.class,
+                () -> instance[0] = runRoundtrip(edge, "gateway", "IMMEDIATE"));
+
+        assertThat(WIREMOCK.getAllServeEvents()).as("exactly one request").hasSize(1);
+        assertThat(variables(edge, instance[0]))
+                .containsKeys("smsReference", "sentProvider", "sentDeliveryMode")
+                .containsEntry("sentMessageId", null);
+        assertThat(warnings)
+                .singleElement()
+                .satisfies(w -> assertThat(w)
+                        .contains("'gateway'")
+                        .contains("256 characters")
+                        .contains("'messageId'")
+                        .doesNotContain("i".repeat(201)));
+    }
+
     private static void runRoundtrip(ProcessEngine engine, String config) {
         runRoundtrip(engine, config, "IMMEDIATE");
     }
 
-    private static void runRoundtrip(ProcessEngine engine, String config, String mode) {
+    private static String runRoundtrip(ProcessEngine engine, String config, String mode) {
         Map<String, Object> variables = new HashMap<>();
         for (String name : new String[] {"cfg", "to", "from", "text", "mode"}) {
             variables.put(name, null);
@@ -164,6 +262,8 @@ class SmsResultBoundEdgeTest {
         variables.put("to", TO);
         variables.put("text", "Hi");
         variables.put("mode", mode);
-        engine.getRuntimeService().startProcessInstanceByKey("sms-roundtrip", variables);
+        return engine.getRuntimeService()
+                .startProcessInstanceByKey("sms-roundtrip", variables)
+                .getId();
     }
 }

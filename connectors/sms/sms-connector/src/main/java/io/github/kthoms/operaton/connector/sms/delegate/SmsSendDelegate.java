@@ -19,6 +19,8 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The {@link JavaDelegate} alternative to the {@code sms-send} connector. It reads the same
@@ -33,12 +35,19 @@ import org.operaton.bpm.engine.impl.context.Context;
  * JSON serializer: a failure to store the result after the provider accepted the message would make the job retry
  * send it again.
  *
+ * <p>After the provider accepted the message nothing fails the job any more: a result text that cannot be stored
+ * because the engine has no JSON serializer is logged at WARN (the SMS reference, the configuration and the provider
+ * message id) and its variable is left unset, the other variables are still set.
+ *
  * <p>Stateless, so safe as a singleton bean or when instantiated per class name.
  */
 public class SmsSendDelegate implements JavaDelegate {
 
     /** The delegate-only parameter naming the prefix of the result variables. */
     public static final String RESULT_PREFIX = "resultPrefix";
+
+    private static final Logger LOG = LoggerFactory.getLogger(SmsSendDelegate.class);
+    private static final int MAX_LOGGED_ID_LENGTH = 200;
 
     private final SmsProviderRegistry registry;
 
@@ -80,11 +89,30 @@ public class SmsSendDelegate implements JavaDelegate {
                 : configured.toString().trim();
         Map<String, Object> variables = new LinkedHashMap<>();
         for (Map.Entry<String, Object> result : dispatch.toMap().entrySet()) {
-            variables.put(
-                    prefix
-                            + result.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
-                            + result.getKey().substring(1),
-                    LongText.value(result.getValue(), limit, configuration));
+            String name = prefix
+                    + result.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
+                    + result.getKey().substring(1);
+            try {
+                variables.put(name, LongText.value(result.getValue(), limit, configuration));
+            } catch (LongText.MissingSerializerException e) {
+                // ERR-9: the provider accepted the message, a failure now would make the job retry send it again;
+                // only this variable is left unset, every other failure still fails loudly
+                LOG.warn(
+                        "SMS {} was accepted by '{}' (provider message id: {}) but the engine cannot store its result"
+                                + " '{}' as variable '{}' ({} characters, more than the string-variable-limit of {}):"
+                                + " no JSON serializer (Spin); leaving the variable unset",
+                        dispatch.reference(),
+                        dispatch.config(),
+                        LongText.printable(
+                                dispatch.result() == null
+                                        ? null
+                                        : dispatch.result().messageId(),
+                                MAX_LOGGED_ID_LENGTH),
+                        result.getKey(),
+                        name,
+                        ((String) result.getValue()).length(),
+                        limit);
+            }
         }
         variables.forEach(execution::setVariable);
     }

@@ -249,17 +249,23 @@ class SmsCallbackBindingTest extends AbstractSmsEngineTest {
     }
 
     @Test
-    void immediateSendAnswerOverTheLimitFailsTheTaskInsteadOfTheVariableWrite() {
+    void immediateSendAnswerOverTheLimitDoesNotFailTheJobAfterTheProviderAcceptedTheMessage() {
         WIREMOCK.stubFor(post(urlEqualTo("/gateway/sms"))
                 .willReturn(aResponse()
                         .withStatus(202)
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"messageId\":\"" + "g".repeat(2001) + "\",\"status\":\"queued\"}")));
 
-        assertThatThrownBy(() -> start("sms-roundtrip", "cfg", "gateway", "to", TO, "text", "Hi", "mode", "IMMEDIATE"))
-                .isInstanceOf(SmsSendException.class)
-                .hasMessageContaining("message id of 2001 characters")
-                .hasMessageContaining("string-variable-limit of 2000");
+        // ERR-9: the connector cannot store the long id (its output mapping would fail at flush), and the job's retry
+        // would send the SMS again, so the task completes with that one result null and a WARN
+        ProcessInstance instance =
+                start("sms-roundtrip", "cfg", "gateway", "to", TO, "text", "Hi", "mode", "IMMEDIATE");
+
+        assertThat(waitsAt(instance, "awaitStatus")).isTrue();
+        assertThat(WIREMOCK.getAllServeEvents()).hasSize(1);
+        assertThat(historic(instance, "smsReference")).isNotNull();
+        assertThat(historic(instance, "sentProvider")).isEqualTo("http");
+        assertThat(historic(instance, "sentMessageId")).isNull();
     }
 
     @Test

@@ -10,6 +10,9 @@ import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import java.util.HashMap;
 import java.util.List;
@@ -25,6 +28,7 @@ import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguratio
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.runtime.VariableInstance;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
+import org.slf4j.LoggerFactory;
 
 /**
  * The class "a remote side effect first, the conversion of the result after it": on an engine without the Spin JSON
@@ -82,12 +86,16 @@ class StripeEngineWithoutJsonSerializerTest {
     }
 
     private static void pay(ProcessEngine engine, boolean includeJson) {
+        pay(engine, includeJson, false, "Order 1");
+    }
+
+    private static void pay(ProcessEngine engine, boolean includeJson, boolean includeSecret, String description) {
         Map<String, Object> variables = new HashMap<>();
         variables.put("account", "wm");
         variables.put("amount", 1500);
         variables.put("currency", "eur");
-        variables.put("description", "Order 1");
-        variables.put("includeSecret", false);
+        variables.put("description", description);
+        variables.put("includeSecret", includeSecret);
         variables.put("includeJson", includeJson);
         ProcessInstance instance =
                 engine.getRuntimeService().startProcessInstanceByKey("payment-intent-delegate", variables);
@@ -212,5 +220,87 @@ class StripeEngineWithoutJsonSerializerTest {
         } finally {
             edge.close();
         }
+    }
+
+    /** The edge of the client_secret bound: limit = 512 sends, 511 is refused with no request. */
+    @ParameterizedTest
+    @ValueSource(ints = {512, 511})
+    void aClientSecretRunsAtItsBoundAndIsRefusedWithoutAnyRequestOneBelow(int limit) {
+        ProcessEngine edge = engine("stripe-no-spin-secret-" + limit, limit);
+        try {
+            if (limit >= 512) {
+                pay(edge, false, true, "Order 1");
+                assertThat(WIREMOCK.getAllServeEvents()).hasSize(1);
+            } else {
+                assertThatThrownBy(() -> pay(edge, false, true, "Order 1"))
+                        .hasStackTraceContaining("raise the string-variable-limit to at least 512");
+                assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+                assertNoResultCommitted(edge);
+            }
+        } finally {
+            edge.close();
+        }
+    }
+
+    @Test
+    void aTextParameterLongerThanTheLimitIsRefusedBeforeTheCallWithoutSpin() {
+        ProcessEngine edge = engine("stripe-no-spin-param", 300);
+        try {
+            assertThatThrownBy(() -> pay(edge, false, false, "d".repeat(301)))
+                    .hasStackTraceContaining(
+                            "Refused the Stripe operation 'stripe-payment-intent-create' before the call")
+                    .hasStackTraceContaining("raise the string-variable-limit to at least 301");
+            assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+            assertNoResultCommitted(edge);
+        } finally {
+            edge.close();
+        }
+    }
+
+    /**
+     * ERR-9: the limit is at the assumed bound (255), Stripe confirms the write and answers one character more
+     * than that in one field. The step completes, that variable is absent, the others are set, there was exactly one
+     * request, and a WARN names the operation and the Stripe object, not the value.
+     */
+    @Test
+    void aConfirmedWriteWhoseAnswerHasAnUnstorableTextLeavesOnlyThatVariableUnsetAndWarns() {
+        String tooLong = "e".repeat(256);
+        WIREMOCK.stubFor(post("/v1/payment_intents")
+                .willReturn(aResponse()
+                        .withBody("{\"id\":\"pi_9\",\"object\":\"payment_intent\",\"status\":\"ok\","
+                                + "\"description\":\"" + tooLong + "\"}")));
+        ProcessEngine edge = engine("stripe-no-spin-err9", 255);
+        Logger logger = (Logger) LoggerFactory.getLogger(AbstractStripeDelegateLogHolder.NAME);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            pay(edge, false);
+
+            assertThat(WIREMOCK.getAllServeEvents()).hasSize(1);
+            // the process ends after the task, so the variables are read from the history
+            assertThat(edge.getHistoryService()
+                            .createHistoricVariableInstanceQuery()
+                            .list())
+                    .extracting(org.operaton.bpm.engine.history.HistoricVariableInstance::getName)
+                    .contains("piId", "piStatus", "piObject")
+                    .doesNotContain("piDescription");
+            assertThat(appender.list)
+                    .filteredOn(event -> event.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .singleElement()
+                    .satisfies(event -> assertThat(event.getFormattedMessage())
+                            .contains("stripe-payment-intent-create")
+                            .contains("payment_intent")
+                            .contains("pi_9")
+                            .contains("piDescription")
+                            .doesNotContain(tooLong));
+        } finally {
+            logger.detachAppender(appender);
+            edge.close();
+        }
+    }
+
+    private static final class AbstractStripeDelegateLogHolder {
+        static final String NAME = "io.github.kthoms.operaton.connector.stripe.delegate.AbstractStripeDelegate";
     }
 }

@@ -60,7 +60,9 @@ public class SshExecDelegate implements JavaDelegate {
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
         for (Map.Entry<String, Object> entry : outcome.result().entrySet()) {
             Object value = entry.getValue();
-            if (value instanceof String text) {
+            // the server name is configuration the process only named: handed through as it is (CFG-9), never
+            // converted; a name is checked against the registry's, so it is no external text
+            if (value instanceof String text && !"server".equals(entry.getKey())) {
                 value = LongText.textValue(text, outcome.stringVariableLimit(), configuration);
             }
             execution.setVariable(variableName(prefix, entry.getKey()), value);

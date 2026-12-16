@@ -44,7 +44,24 @@ import org.operaton.bpm.engine.variable.value.ObjectValue;
  */
 final class LongText {
 
+    /** The widest TEXT_ column of a supported database (the limit's upper bound). */
+    static final int MAX = 4000;
+
     private LongText() {}
+
+    /** The engine has no JSON serializer, so a text over the limit cannot be stored (the one failure of ERR-9). */
+    static final class MissingSerializerException extends StripeException {
+
+        private static final long serialVersionUID = 1L;
+
+        MissingSerializerException(String message) {
+            super(message);
+        }
+
+        MissingSerializerException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
 
     /**
      * A value for a result value: text through {@link #textValue}, everything else (numbers, booleans,
@@ -97,8 +114,8 @@ final class LongText {
                 + ", and a failure to store the result after the remote system changed something would make every"
                 + " retry repeat the change, so this operation needs the Spin JSON serializer in the engine. Add"
                 + " operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson"
-                + (resultLength <= 4000
-                        ? ", or raise the string-variable-limit to at least " + resultLength + " (at most 4000)"
+                + (resultLength <= MAX
+                        ? ", or raise the string-variable-limit to at least " + resultLength + " (at most " + MAX + ")"
                         : "")
                 + ".";
         if (configuration == null) {
@@ -120,16 +137,16 @@ final class LongText {
         }
         try {
             if (configuration.getVariableSerializers().findSerializerForValue(value) == null) {
-                throw new StripeException(missingSerializer(what));
+                throw new MissingSerializerException(missingSerializer(what));
             }
         } catch (ProcessEngineException e) {
-            throw new StripeException(missingSerializer(what), e);
+            throw new MissingSerializerException(missingSerializer(what), e);
         }
     }
 
     private static String missingSerializer(String what) {
         return "Cannot store " + what + ": the engine has no serializer for the data format application/json. "
                 + "Add operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson, "
-                + "or raise the string-variable-limit (at most 4000).";
+                + "or raise the string-variable-limit (at most " + MAX + ").";
     }
 }

@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.telegram;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
@@ -156,14 +157,51 @@ class StringVariableLimitTest {
         assertThat(stored(instance).getValue()).isEqualTo("BQACdoc");
     }
 
+    /** ERR-9: Telegram confirmed the send; a file id one character over the assumed bound cannot be stored. */
     @Test
-    void withoutAJsonSerializerAnAnswerLongerThanTheDefaultLimitFailsLoudlyOnStoring() {
+    void withoutAJsonSerializerAnAnswerOverTheLimitAfterTheConfirmedSendLeavesOnlyThatVariableUnset() {
+        start(false, 512);
+        api.script("sendDocument", 200, DOCUMENT.formatted("f".repeat(513)));
+        ProcessInstance instance;
+        var logs = InboundSupport.capture();
+        try {
+            instance = sendDocument();
+
+            assertThat(logs.list)
+                    .filteredOn(e -> e.getLevel() == Level.WARN)
+                    .singleElement()
+                    .satisfies(e -> assertThat(e.getFormattedMessage())
+                            .contains("sendDocument")
+                            .contains("'tgFileId'")
+                            .contains("Leaving it unset")
+                            .doesNotContain("f".repeat(513)));
+        } finally {
+            InboundSupport.release(logs);
+        }
+
+        assertThat(api.calls("sendDocument")).as("exactly one request").hasSize(1);
+        var variables = engine.getHistoryService()
+                .createHistoricVariableInstanceQuery()
+                .processInstanceId(instance.getId())
+                .list();
+        assertThat(variables).extracting("name").doesNotContain("tgFileId");
+        assertThat(variables).extracting("name").contains("tgOk", "tgMessageId", "tgChatId", "tgDate");
+    }
+
+    @Test
+    void withoutAJsonSerializerAnAnswerLongerThanTheDefaultLimitDoesNotFailTheConfirmedSend() {
         start(false, null);
         api.script("sendDocument", 200, DOCUMENT.formatted("f".repeat(2001)));
 
-        assertThatThrownBy(this::sendDocument)
-                .hasStackTraceContaining("Cannot store a text of 2001 characters (more than 2000")
-                .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
+        ProcessInstance instance = sendDocument();
+
+        assertThat(api.calls("sendDocument")).hasSize(1);
+        assertThat(engine.getHistoryService()
+                        .createHistoricVariableInstanceQuery()
+                        .processInstanceId(instance.getId())
+                        .variableName("tgFileId")
+                        .count())
+                .isZero();
     }
 
     @ParameterizedTest

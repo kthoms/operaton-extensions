@@ -8,9 +8,10 @@ import io.github.kthoms.operaton.connector.sms.DeliveryMode;
 import io.github.kthoms.operaton.connector.sms.SmsException;
 import io.github.kthoms.operaton.connector.sms.SmsMessage;
 import io.github.kthoms.operaton.connector.sms.SmsProviderRegistry;
-import io.github.kthoms.operaton.connector.sms.SmsSendException;
 import io.github.kthoms.operaton.connector.sms.SmsSender;
+import io.github.kthoms.operaton.connector.sms.internal.LongText;
 import io.github.kthoms.operaton.connector.sms.internal.SmsParams;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import org.operaton.bpm.engine.impl.context.BpmnExecutionContext;
@@ -55,8 +56,7 @@ public final class SmsSendConnector extends AbstractConnector<SmsRequest, SmsRes
                         DeliveryMode mode = SmsParams.deliveryMode(parameters);
                         requireMappableBeforeSending(registry, message, mode);
                         SmsSender.Dispatch dispatch = new SmsSender(registry).send(message, mode, execution());
-                        requireMappable(dispatch, registry.stringVariableLimit());
-                        return dispatch.toMap();
+                        return withoutUnmappableTexts(dispatch, registry.stringVariableLimit());
                     }
                 };
         try {
@@ -96,58 +96,45 @@ public final class SmsSendConnector extends AbstractConnector<SmsRequest, SmsRes
 
     /**
      * The connector stores nothing itself: the response reaches variables through the modeller's output mapping,
-     * where a text longer than the string-variable-limit would fail the database write after the provider accepted
-     * the message. Say so here, loudly, instead; a delegate stores such a text as a JSON object value.
+     * which cannot store a text longer than the string-variable-limit. A text of the provider's answer over the
+     * limit (the pre-call bound was exceeded by the provider) after the provider accepted the message must not
+     * fail the job, whose retry would send the SMS again (ERR-9): its entry stays in the response with the value
+     * {@code null} (the same as a result that does not exist yet, for example the message id of a {@code JOB} send;
+     * a key that is absent would make an output mapping such as {@code ${messageId}} fail with an unknown
+     * identifier), with a WARN naming the SMS, the configuration and the provider message id; the other results are
+     * returned as they are.
      */
-    private static void requireMappable(SmsSender.Dispatch dispatch, int limit) {
-        if (dispatch.result() == null) {
-            return;
-        }
-        requireMappable(dispatch, dispatch.result().messageId(), "message id", limit);
-        requireMappable(dispatch, dispatch.result().providerStatus(), "status", limit);
-    }
-
-    private static void requireMappable(SmsSender.Dispatch dispatch, String value, String what, int limit) {
-        if (value != null && value.length() > limit) {
-            // the provider accepted the message: the only trace of it is this line
-            LOG.error(
-                    "SMS {} was accepted by '{}' (provider message id: {}) but its {} has {} characters, more than the"
-                            + " string-variable-limit of {}; failing the job, whose retry sends the SMS again",
-                    dispatch.reference(),
-                    dispatch.config(),
-                    printable(dispatch.result().messageId(), MAX_LOGGED_MESSAGE_ID_LENGTH),
-                    what,
-                    value.length(),
-                    limit);
-            throw new SmsSendException(
-                    "'" + dispatch.config() + "' accepted SMS " + dispatch.reference() + " but answered with a " + what
-                            + " of " + value.length() + " characters, more than the string-variable-limit of " + limit
-                            + ": the connector leaves storing to the output mapping, which cannot store it; use the"
-                            + " delegate, which stores a longer text as a JSON object value",
-                    dispatch.provider(),
-                    200,
-                    null);
-        }
+    private static Map<String, Object> withoutUnmappableTexts(SmsSender.Dispatch dispatch, int limit) {
+        Map<String, Object> result = new LinkedHashMap<>(dispatch.toMap());
+        result.replaceAll((name, value) -> {
+            if (value instanceof String text && text.length() > limit) {
+                // the provider accepted the message: the only trace of the omission is this line
+                LOG.warn(
+                        "SMS {} was accepted by '{}' (provider message id: {}) but its result '{}' has {} characters,"
+                                + " more than the string-variable-limit of {} that the output mapping can store;"
+                                + " giving '{}' the value null in the response (the job is not failed, its retry would send the"
+                                + " SMS again); use the delegate, which stores a longer text as a JSON object value",
+                        dispatch.reference(),
+                        dispatch.config(),
+                        printable(
+                                dispatch.result() == null
+                                        ? null
+                                        : dispatch.result().messageId(),
+                                MAX_LOGGED_MESSAGE_ID_LENGTH),
+                        name,
+                        text.length(),
+                        limit,
+                        name);
+                return null;
+            }
+            return value;
+        });
+        return result;
     }
 
     /** Provider-supplied text for a log line: control and line-separator characters replaced, length capped. */
     static String printable(String text, int maxLength) {
-        if (text == null) {
-            return "none";
-        }
-        StringBuilder out = new StringBuilder(Math.min(text.length(), maxLength) + 3);
-        for (int i = 0; i < text.length() && i < maxLength; i++) {
-            char c = text.charAt(i);
-            int type = Character.getType(c);
-            boolean unsafe = Character.isISOControl(c)
-                    || type == Character.LINE_SEPARATOR
-                    || type == Character.PARAGRAPH_SEPARATOR;
-            out.append(unsafe ? '?' : c);
-        }
-        if (text.length() > maxLength) {
-            out.append("...");
-        }
-        return out.toString();
+        return LongText.printable(text, maxLength);
     }
 
     private static ExecutionEntity execution() {

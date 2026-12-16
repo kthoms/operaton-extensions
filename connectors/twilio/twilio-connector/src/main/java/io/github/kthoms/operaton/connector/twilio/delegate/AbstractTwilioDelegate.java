@@ -17,6 +17,8 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Base of the Twilio delegates, the {@link JavaDelegate} alternative to the connectors. They take the same
@@ -31,7 +33,9 @@ import org.operaton.bpm.engine.impl.context.Context;
  * string; that needs Spin JSON in the engine. An operation that changes something at Twilio (a message or a
  * verification is sent, a code is checked) whose result may need it (Twilio's {@code errorMessage}, assumed to fit
  * 512 characters) is refused before the call when the engine has no JSON serializer, because a failure to store
- * the result after the call would make the job retry send the message again.
+ * the result after the call would make the job retry send the message again. After Twilio confirmed such an
+ * operation nothing fails the job any more: a result text that cannot be stored because the engine has no JSON
+ * serializer is logged at WARN (operation, account, Twilio SID) and its variable is left unset, the others are set.
  *
  * <p>Stateless and therefore safe as a singleton bean or when instantiated per class name. The no-argument
  * constructor finds the accounts through the engine that runs the task. A failure that {@code bpmnErrorOn}
@@ -48,6 +52,8 @@ public abstract class AbstractTwilioDelegate implements JavaDelegate {
      */
     public static final String OMIT_RESULTS = "omitResults";
 
+    private static final Logger LOG = LoggerFactory.getLogger(AbstractTwilioDelegate.class);
+    private static final int MAX_LOGGED_LENGTH = 200;
     private static final Set<String> EXTRA = Set.of(RESULT_PREFIX, OMIT_RESULTS);
 
     private final TwilioAction action;
@@ -90,13 +96,58 @@ public abstract class AbstractTwilioDelegate implements JavaDelegate {
             if (omitted.contains(entry.getKey())) {
                 continue;
             }
-            variables.put(
-                    prefix
-                            + entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
-                            + entry.getKey().substring(1),
-                    LongText.value(entry.getValue(), limit, configuration));
+            String name = prefix
+                    + entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
+                    + entry.getKey().substring(1);
+            try {
+                variables.put(name, LongText.value(entry.getValue(), limit, configuration));
+            } catch (LongText.MissingSerializerException e) {
+                if (!action.changesTwilio()) {
+                    throw e; // a read confirmed nothing a retry would repeat: fail loudly
+                }
+                // ERR-9: Twilio confirmed the change, a failure now would make the job retry repeat it; only this
+                // variable is left unset, every other failure still fails loudly
+                LOG.warn(
+                        "Twilio operation '{}' (account '{}') was confirmed (external id: {}) but its result '{}' cannot"
+                                + " be stored as variable '{}' ({} characters, more than the string-variable-limit of"
+                                + " {}): the engine has no JSON serializer (Spin); leaving the variable unset",
+                        action.id(),
+                        parameters.get("account") == null ? "default" : printable(parameters.get("account")),
+                        printable(externalId(result)),
+                        entry.getKey(),
+                        name,
+                        ((String) entry.getValue()).length(),
+                        limit);
+            }
         }
         variables.forEach(execution::setVariable);
+    }
+
+    /** The Twilio SID of the result (message or verification), for the log. */
+    private static String externalId(Map<String, Object> result) {
+        Object sid = result.get("messageSid") != null ? result.get("messageSid") : result.get("verificationSid");
+        return sid == null ? null : sid.toString();
+    }
+
+    /** Text from outside for a log line: control characters replaced, cut to 200 characters. */
+    private static String printable(Object value) {
+        if (value == null) {
+            return "none";
+        }
+        String text = value.toString();
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < text.length() && i < MAX_LOGGED_LENGTH; i++) {
+            char c = text.charAt(i);
+            int type = Character.getType(c);
+            boolean unsafe = Character.isISOControl(c)
+                    || type == Character.LINE_SEPARATOR
+                    || type == Character.PARAGRAPH_SEPARATOR;
+            out.append(unsafe ? '?' : c);
+        }
+        if (text.length() > MAX_LOGGED_LENGTH) {
+            out.append("...");
+        }
+        return out.toString();
     }
 
     private Set<String> omittedResults(Map<String, Object> parameters) {

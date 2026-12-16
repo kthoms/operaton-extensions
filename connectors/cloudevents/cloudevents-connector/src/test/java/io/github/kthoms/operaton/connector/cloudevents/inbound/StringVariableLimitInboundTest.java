@@ -27,7 +27,7 @@ import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
 /**
  * CFG-9 for the receiver, through a real embedded engine (H2) with and without Spin JSON: a mapped text of exactly
  * {@code string-variable-limit} characters is a string variable, one more a JSON object value that reads back as the
- * same string; without a JSON serializer the event is a 422 that says why, and nothing is started.
+ * same string; without a JSON serializer the event is a 500 internal_error (the explanation is in the log under the errorId), and nothing is started.
  */
 class StringVariableLimitInboundTest {
 

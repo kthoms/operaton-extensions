@@ -11,6 +11,10 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
@@ -22,6 +26,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
+import org.slf4j.LoggerFactory;
 
 /**
  * The class "a remote side effect first, the conversion of the result after it": on an engine without the Spin JSON
@@ -57,6 +62,8 @@ class TwilioEngineWithoutJsonSerializerTest {
                 .createDeployment()
                 .addClasspathResource("bpmn/twilio-send-delegate-wait.bpmn")
                 .addClasspathResource("bpmn/twilio-fetch-delegate-wait.bpmn")
+                .addClasspathResource("bpmn/twilio-verify-start-delegate-wait.bpmn")
+                .addClasspathResource("bpmn/twilio-verify-check-delegate-wait.bpmn")
                 .deploy();
         return built;
     }
@@ -74,6 +81,10 @@ class TwilioEngineWithoutJsonSerializerTest {
                 .willReturn(aResponse()
                         .withStatus(201)
                         .withBody(TwilioStub.messageJson("queued", TwilioStub.TO, TwilioStub.FROM))));
+        TwilioStub.SERVER.stubFor(post(urlPathEqualTo(TwilioStub.VERIFICATIONS_PATH))
+                .willReturn(aResponse().withStatus(201).withBody(TwilioStub.verificationJson("pending", "sms"))));
+        TwilioStub.SERVER.stubFor(post(urlPathEqualTo(TwilioStub.CHECK_PATH))
+                .willReturn(aResponse().withBody(TwilioStub.verificationJson("approved", "sms"))));
         TwilioStub.SERVER.stubFor(get(urlPathEqualTo(TwilioStub.MESSAGE_PATH))
                 .willReturn(aResponse().withBody(TwilioStub.messageJson("delivered", TwilioStub.TO, TwilioStub.FROM))));
     }
@@ -100,6 +111,82 @@ class TwilioEngineWithoutJsonSerializerTest {
         assertThat(TwilioStub.SERVER.getAllServeEvents()).isEmpty();
         assertThat(tiny.getRuntimeService().createProcessInstanceQuery().count())
                 .isZero();
+    }
+
+    /** The verification operations change something at Twilio too: refused before the call like a send. */
+    @ParameterizedTest
+    @ValueSource(strings = {"twilio-verify-start-delegate-wait", "twilio-verify-check-delegate-wait"})
+    void aVerificationStartAndACodeCheckAreRefusedBeforeTheCallWithoutSpin(String process) {
+        String operation = process.contains("start") ? "twilio-verify-start" : "twilio-verify-check";
+
+        assertThatThrownBy(() -> tiny.getRuntimeService()
+                        .startProcessInstanceByKey(process, Map.of("account", "main", "phone", TwilioStub.TO)))
+                .hasStackTraceContaining("Refused the Twilio operation '" + operation + "' before the call")
+                .hasStackTraceContaining("string-variable-limit is only 10")
+                .hasStackTraceContaining("operaton-spin-dataformat-json-jackson");
+        assertThat(TwilioStub.SERVER.getAllServeEvents()).isEmpty();
+        assertRolledBack(tiny);
+
+        // at the assumed bound the same operation runs without Spin
+        ProcessEngine atBound = engine("twilio-no-spin-verify-" + process.hashCode(), 512);
+        try {
+            atBound.getRuntimeService()
+                    .startProcessInstanceByKey(process, Map.of("account", "main", "phone", TwilioStub.TO));
+            assertThat(TwilioStub.SERVER.getAllServeEvents()).hasSize(1);
+        } finally {
+            atBound.close();
+        }
+    }
+
+    /**
+     * ERR-9: Twilio confirmed the send, and its errorMessage is one character over the limit (the assumed bound);
+     * without Spin that one variable is left unset and logged, every other variable is set, one request was made.
+     */
+    @Test
+    void aConfirmedSendWhoseErrorMessageCannotBeStoredCompletesWithThatVariableUnsetAndAWarning() {
+        TwilioStub.SERVER.stubFor(post(urlPathEqualTo(TwilioStub.MESSAGES_PATH))
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withBody(TwilioStub.messageJson("queued", TwilioStub.TO, TwilioStub.FROM)
+                                .replace("\"error_message\":null", "\"error_message\":\"" + "e".repeat(513) + "\""))));
+        ProcessEngine edge = engine("twilio-no-spin-err9", 512);
+        Logger logger = (Logger)
+                LoggerFactory.getLogger("io.github.kthoms.operaton.connector.twilio.delegate.AbstractTwilioDelegate");
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            edge.getRuntimeService()
+                    .startProcessInstanceByKey(
+                            "twilio-send-delegate-wait", Map.of("account", "main", "phone", TwilioStub.TO));
+
+            assertThat(TwilioStub.SERVER.getAllServeEvents())
+                    .as("exactly one request")
+                    .hasSize(1);
+            Map<String, Object> variables = new java.util.HashMap<>();
+            edge.getRuntimeService()
+                    .createVariableInstanceQuery()
+                    .list()
+                    .forEach(v -> variables.put(v.getName(), v.getValue()));
+            assertThat(variables)
+                    .as("the other results are set")
+                    .containsEntry("twilioMessageSid", TwilioStub.MESSAGE_SID)
+                    .containsEntry("twilioStatus", "queued");
+            assertThat(variables).as("the unstorable result is unset").doesNotContainKey("twilioErrorMessage");
+            assertThat(appender.list)
+                    .filteredOn(e -> e.getLevel() == Level.WARN)
+                    .singleElement()
+                    .satisfies(e -> assertThat(e.getFormattedMessage())
+                            .contains("twilio-send-message")
+                            .contains("'main'")
+                            .contains(TwilioStub.MESSAGE_SID)
+                            .contains("twilioErrorMessage")
+                            .contains("513 characters")
+                            .doesNotContain("eeeee"));
+        } finally {
+            logger.detachAppender(appender);
+            edge.close();
+        }
     }
 
     @Test

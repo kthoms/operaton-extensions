@@ -106,19 +106,6 @@ class ResponseBodyLimitTest {
         assertThat(result.responseBody()).isEqualTo(body);
     }
 
-    @ParameterizedTest(name = "limit {0}")
-    @ValueSource(ints = {2000, 4000})
-    void theCutNeverSplitsASurrogatePair(int limit) {
-        // an emoji (two chars) whose high surrogate is the last char the limit would keep
-        String body = "g".repeat(limit - 1) + "\uD83D\uDE00" + "tail";
-
-        assertThat(ChatClient.cut(body, limit)).isEqualTo("g".repeat(limit - 1));
-        // the emoji fits whole when the limit leaves room for both chars
-        assertThat(ChatClient.cut(body, limit + 1)).isEqualTo("g".repeat(limit - 1) + "\uD83D\uDE00");
-        assertThat(ChatClient.cut("\uD83D\uDE00", 1)).isEmpty();
-        assertThat(ChatClient.cut("short", limit)).isEqualTo("short");
-    }
-
     @ParameterizedTest
     @ValueSource(ints = {0, -1, 4001})
     void aLimitOutsideOneTo4000IsRefused(int limit) {

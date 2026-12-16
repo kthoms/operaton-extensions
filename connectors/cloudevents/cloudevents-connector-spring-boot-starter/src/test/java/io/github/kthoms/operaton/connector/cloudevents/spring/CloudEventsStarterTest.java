@@ -210,8 +210,35 @@ class CloudEventsStarterTest {
         assertThat(new CloudEventsConnectorProperties().getStringVariableLimit())
                 .isEqualTo(2000);
         inbound()
-                .withPropertyValues(PREFIX + "string-variable-limit=4000")
-                .run(context -> assertThat(context).hasNotFailed());
+                .withPropertyValues(
+                        PREFIX + "string-variable-limit=4000",
+                        PREFIX + "targets.crm.url=https://crm.example.com/events")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(CloudEventsConnectorPlugin.class).getStringVariableLimit())
+                            .isEqualTo(4000);
+                });
+        // the bound value reaches the plugin and the receiver: with a limit of 5 and an engine without Spin, a
+        // mapped text of 6 characters is a deployment fault (500), one of 5 characters is stored
+        inbound()
+                .withPropertyValues(
+                        PREFIX + "string-variable-limit=5", PREFIX + "targets.crm.url=https://crm.example.com/events")
+                .run(context -> {
+                    assertThat(context.getBean(CloudEventsConnectorPlugin.class).getStringVariableLimit())
+                            .isEqualTo(5);
+                    MockMvc mvc = mvc(context);
+                    mvc.perform(post("/operaton-cloudevents")
+                                    .contentType("application/cloudevents+json")
+                                    .header("Authorization", "Bearer tok-secret-value")
+                                    .content(EVENT.formatted("l-1", "o-l1").replace("Ada", "Ada12")))
+                            .andExpect(status().isAccepted());
+                    mvc.perform(post("/operaton-cloudevents")
+                                    .contentType("application/cloudevents+json")
+                                    .header("Authorization", "Bearer tok-secret-value")
+                                    .content(EVENT.formatted("l-2", "o-l2").replace("Ada", "Ada123")))
+                            .andExpect(status().is(500))
+                            .andExpect(jsonPath("$.error").value("internal_error"));
+                });
     }
 
     @ParameterizedTest

@@ -21,6 +21,8 @@ import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.context.Context;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The {@link JavaDelegate} alternative to the {@code chat-send} connector. It takes the same
@@ -37,6 +39,10 @@ import org.operaton.bpm.engine.impl.context.Context;
  * no-argument constructor finds the channels through the engine that runs the task.
  */
 public class ChatSendDelegate implements JavaDelegate {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ChatSendDelegate.class);
+
+    private static final int MAX_LOGGED_ID_LENGTH = 200;
 
     /** The delegate-only parameter naming the prefix of the result variables. */
     public static final String RESULT_PREFIX = "resultPrefix";
@@ -87,11 +93,23 @@ public class ChatSendDelegate implements JavaDelegate {
                 : configured.toString().trim();
         Map<String, Object> variables = new LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : ChatParams.resultMap(result).entrySet()) {
-            variables.put(
-                    prefix
-                            + entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
-                            + entry.getKey().substring(1),
-                    LongText.value(entry.getValue(), limit, configuration));
+            String name = prefix
+                    + entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
+                    + entry.getKey().substring(1);
+            try {
+                variables.put(name, LongText.value(entry.getValue(), limit, configuration));
+            } catch (LongText.MissingSerializerException e) {
+                // ERR-9: the post is confirmed, a failure now would make the job retry post the message again, so
+                // this one variable stays unset (the other results are still set)
+                LOG.warn(
+                        "chat-send posted to channel '{}' ({}, message id '{}') but cannot store the result variable"
+                                + " '{}': {} Leaving it unset.",
+                        sanitise(result.channel()),
+                        result.provider(),
+                        sanitise(result.messageId()),
+                        name,
+                        e.getMessage());
+            }
         }
         variables.forEach(execution::setVariable);
     }
@@ -133,6 +151,15 @@ public class ChatSendDelegate implements JavaDelegate {
             size += length(mention);
         }
         return size;
+    }
+
+    /** An external id for a log line: control characters replaced, cut to {@value #MAX_LOGGED_ID_LENGTH} characters. */
+    private static String sanitise(String id) {
+        if (id == null) {
+            return "";
+        }
+        String clean = id.replaceAll("\\p{Cntrl}", "_");
+        return clean.length() <= MAX_LOGGED_ID_LENGTH ? clean : clean.substring(0, MAX_LOGGED_ID_LENGTH);
     }
 
     private static int length(String text) {

@@ -44,7 +44,26 @@ import org.operaton.bpm.engine.variable.value.ObjectValue;
  */
 final class LongText {
 
+    /** Largest allowed limit: the width of the text column on every other supported database. */
+    static final int MAX_STRING_VARIABLE_LIMIT = 4000;
+
     private LongText() {}
+
+    /**
+     * The engine has no serializer for the JSON data format. A subtype so that a caller that already got the
+     * confirmation of the remote system (ERR-9) can tell this failure from every other one.
+     */
+    static final class MissingSerializerException extends ChatException {
+        private static final long serialVersionUID = 1L;
+
+        MissingSerializerException(String message) {
+            super(message);
+        }
+
+        MissingSerializerException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
 
     /**
      * A value for a result value: text through {@link #textValue}, everything else (numbers, booleans,
@@ -86,7 +105,7 @@ final class LongText {
      * @param operation what is refused, for the message
      * @param reason why the result may not fit a string variable, for the message
      * @param resultLength the length of the longest result text; the limit can be raised to it when it is at
-     *     most 4000
+     *     most {@value #MAX_STRING_VARIABLE_LIMIT}
      */
     static void requireStorable(
             ProcessEngineConfigurationImpl configuration, String operation, String reason, int resultLength) {
@@ -97,8 +116,9 @@ final class LongText {
                 + ", and a failure to store the result after the remote system changed something would make every"
                 + " retry repeat the change, so this operation needs the Spin JSON serializer in the engine. Add"
                 + " operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson"
-                + (resultLength <= 4000
-                        ? ", or raise the string-variable-limit to at least " + resultLength + " (at most 4000)"
+                + (resultLength <= MAX_STRING_VARIABLE_LIMIT
+                        ? ", or raise the string-variable-limit to at least " + resultLength + " (at most "
+                                + MAX_STRING_VARIABLE_LIMIT + ")"
                         : "")
                 + ".";
         if (configuration == null) {
@@ -120,16 +140,16 @@ final class LongText {
         }
         try {
             if (configuration.getVariableSerializers().findSerializerForValue(value) == null) {
-                throw new ChatException(missingSerializer(what));
+                throw new MissingSerializerException(missingSerializer(what));
             }
         } catch (ProcessEngineException e) {
-            throw new ChatException(missingSerializer(what), e);
+            throw new MissingSerializerException(missingSerializer(what), e);
         }
     }
 
     private static String missingSerializer(String what) {
         return "Cannot store " + what + ": the engine has no serializer for the data format application/json. "
                 + "Add operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson, "
-                + "or raise the string-variable-limit (at most 4000).";
+                + "or raise the string-variable-limit (at most " + MAX_STRING_VARIABLE_LIMIT + ").";
     }
 }

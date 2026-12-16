@@ -62,8 +62,8 @@ import org.slf4j.LoggerFactory;
  * structured JSON events; batches are not supported) and answers the HTTP webhook validation handshake of the
  * CloudEvents specification ({@code OPTIONS} with {@code WebHook-Request-Origin}). For one event the handler, in this
  * order: accepts only {@code POST} (405), enforces the body limit (413), checks the token (401, 403), reads the event
- * (400, 415; only specversion 1.0), finds the first route that matches type and subject (404), maps it (422, also when a mapped text is longer than the
- * string-variable-limit and the engine has no JSON serializer to store it whole), claims
+ * (400, 415; only specversion 1.0), finds the first route that matches type and subject (404), maps it (422; a mapped text longer than the
+ * string-variable-limit on an engine without a JSON serializer is a deployment fault, 500 internal_error), claims
  * the idempotency key {@code source + id} (a duplicate whose first delivery has finished: 200 or 409; one whose first
  * delivery is still in flight: 503 with {@code Retry-After}, so that the sender retries), and starts the process (202) or correlates the
  * message (200). Engine failures are 500, or 503 when a retry may succeed (optimistic locking, a transient database
@@ -811,7 +811,7 @@ public final class CloudEventsHandler {
         /**
          * The longest mapped text stored as a string variable, 1 to 4000; default 2000, the text column on Oracle (4000
          * fits the other databases). A longer text becomes a JSON object value, which needs Spin JSON in the engine
-         * ({@link #engineConfiguration}); without it the event is a 422. A value outside 1 to 4000 is refused when the
+         * ({@link #engineConfiguration}); without it the event is a 500 {@code internal_error}. A value outside 1 to 4000 is refused when the
          * handler is built.
          */
         public Builder stringVariableLimit(int characters) {
@@ -821,7 +821,7 @@ public final class CloudEventsHandler {
 
         /**
          * The configuration of the engine, which says whether it can store a JSON object value. Without it a text over
-         * the limit is a 422.
+         * the limit is a 500 {@code internal_error}.
          */
         public Builder engineConfiguration(ProcessEngineConfigurationImpl engineConfiguration) {
             this.engineConfiguration = engineConfiguration;

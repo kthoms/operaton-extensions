@@ -21,6 +21,8 @@ import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.variable.VariableMap;
 import org.operaton.bpm.engine.variable.value.FileValue;
 import org.operaton.bpm.engine.variable.value.TypedValue;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The {@link JavaDelegate} alternative to the {@code telegram} connector. It takes the same parameters, read from the
@@ -37,6 +39,10 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
  * a JSON object value (needs Spin JSON), see the README.
  */
 public class TelegramDelegate implements JavaDelegate {
+
+    private static final Logger LOG = LoggerFactory.getLogger(TelegramDelegate.class);
+
+    private static final int MAX_LOGGED_ID_LENGTH = 200;
 
     /** Local variable names that are never read as input, in lower case: credentials and endpoints are configuration. */
     private static final Set<String> REFUSED_NAMES =
@@ -90,24 +96,48 @@ public class TelegramDelegate implements JavaDelegate {
         TelegramBotRegistry bots = registry != null ? registry : TelegramBotRegistry.current();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
         int limit = bots.stringVariableLimit();
+        String[] operation = {"telegram"};
         Map<String, Object> result = TelegramActions.execute(
-                bots,
-                parameters,
-                false,
-                Set.of(RESULT_PREFIX, DOCUMENT_VARIABLE, PHOTO_VARIABLE),
-                call -> refuseUnstorableFileId(call, limit, configuration));
+                bots, parameters, false, Set.of(RESULT_PREFIX, DOCUMENT_VARIABLE, PHOTO_VARIABLE), call -> {
+                    operation[0] = call.operation().method();
+                    refuseUnstorableFileId(call, limit, configuration);
+                });
 
         Object configured = parameters.get(RESULT_PREFIX);
         String prefix = configured == null || configured.toString().isBlank()
                 ? "telegram"
                 : configured.toString().trim();
         for (Map.Entry<String, Object> entry : result.entrySet()) {
-            execution.setVariable(
-                    prefix
-                            + entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
-                            + entry.getKey().substring(1),
-                    LongText.value(entry.getValue(), limit, configuration));
+            String name = prefix
+                    + entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
+                    + entry.getKey().substring(1);
+            Object value;
+            try {
+                value = LongText.value(entry.getValue(), limit, configuration);
+            } catch (LongText.MissingSerializerException e) {
+                // ERR-9: Telegram confirmed the send, a failure now would make the job retry send the file again, so
+                // this one variable stays unset (the other results are still set)
+                LOG.warn(
+                        "Telegram '{}' to chat {} succeeded (message id {}) but the result variable '{}' cannot be"
+                                + " stored: {} Leaving it unset.",
+                        operation[0],
+                        sanitise(result.get("chatId")),
+                        sanitise(result.get("messageId")),
+                        name,
+                        e.getMessage());
+                continue;
+            }
+            execution.setVariable(name, value);
         }
+    }
+
+    /** An external id for a log line: control characters replaced, cut to {@value #MAX_LOGGED_ID_LENGTH} characters. */
+    private static String sanitise(Object id) {
+        if (id == null) {
+            return "";
+        }
+        String clean = id.toString().replaceAll("\\p{Cntrl}", "_");
+        return clean.length() <= MAX_LOGGED_ID_LENGTH ? clean : clean.substring(0, MAX_LOGGED_ID_LENGTH);
     }
 
     /**

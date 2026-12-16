@@ -19,7 +19,7 @@ public final class ChatClient {
 
     private static final Logger LOG = LoggerFactory.getLogger(ChatClient.class);
 
-    /** Default length the response body is cut to: 2000, the width of the engine's text column on Oracle. */
+    /** Default string-variable-limit: 2000, the width of the engine's text column on Oracle. */
     public static final int DEFAULT_STRING_VARIABLE_LIMIT = 2000;
 
     /** Largest allowed limit: 4000, the width of the text column on every other supported database. */
@@ -43,8 +43,8 @@ public final class ChatClient {
     /**
      * @param name the channel name, used in log and error messages
      * @param config the validated configuration
-     * @param stringVariableLimit longest text a delegate stores as a string variable, 1 to 4000; a connector cuts
-     *     {@link ChatResult#responseBody()} to it (see {@link #cut})
+     * @param stringVariableLimit longest text a delegate stores as a string variable, 1 to 4000; the delegate stores a longer
+     *     {@link ChatResult#responseBody()} as a JSON object value
      * @throws ChatException when the configuration is invalid or the limit is outside 1 to 4000
      */
     public ChatClient(String name, ChatChannelConfig config, int stringVariableLimit) {
@@ -77,7 +77,7 @@ public final class ChatClient {
         return name;
     }
 
-    /** The length {@link ChatResult#responseBody()} is cut to. */
+    /** The longest text the delegate stores as a string variable. */
     public int stringVariableLimit() {
         return stringVariableLimit;
     }
@@ -95,19 +95,6 @@ public final class ChatClient {
                     + "2000 characters on Oracle and 4000 on the other databases; no supported database stores more");
         }
         return limit;
-    }
-
-    /**
-     * The first {@code limit} characters of {@code text}, one fewer when the last of them is a high surrogate: the
-     * result never ends in half a surrogate pair. The connector cuts its {@code responseBody} with it, because the output
-     * mapping stores the value; the delegate stores the whole answer instead.
-     */
-    public static String cut(String text, int limit) {
-        if (text.length() <= limit) {
-            return text;
-        }
-        int end = Character.isHighSurrogate(text.charAt(limit - 1)) ? limit - 1 : limit;
-        return text.substring(0, end);
     }
 
     /** The provider of this channel. */

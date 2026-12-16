@@ -42,11 +42,9 @@ public final class ChatSendConnector extends AbstractConnector<ChatRequest, Chat
                         ChatMessage message = ChatParams.message(request.getRequestParameters(), true, Set.of());
                         ChatClient client = ChatChannelRegistry.current().channel(message.config());
                         ChatResult result = client.send(message);
-                        // the connector stores nothing itself: the output mapping does, so the answer is cut to what
-                        // a string variable holds; the delegate stores it whole
-                        Map<String, Object> mapped = ChatParams.resultMap(result);
-                        mapped.put("responseBody", ChatClient.cut(result.responseBody(), client.stringVariableLimit()));
-                        return mapped;
+                        // the connector stores nothing itself: the output mapping does, so the whole answer is
+                        // returned and the modeller decides how to map it (${S(responseBody)} for a long one)
+                        return ChatParams.resultMap(result);
                     }
                 };
         try {

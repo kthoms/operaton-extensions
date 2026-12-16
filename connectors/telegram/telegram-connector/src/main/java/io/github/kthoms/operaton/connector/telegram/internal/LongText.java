@@ -54,6 +54,22 @@ public final class LongText {
     private LongText() {}
 
     /**
+     * The engine has no serializer for the JSON data format. A subtype so that a caller that already got the
+     * confirmation of the remote system (ERR-9) can tell this failure from every other one.
+     */
+    public static final class MissingSerializerException extends TelegramException {
+        private static final long serialVersionUID = 1L;
+
+        MissingSerializerException(String message) {
+            super(message);
+        }
+
+        MissingSerializerException(String message, Throwable cause) {
+            super(message, cause);
+        }
+    }
+
+    /**
      * Checks a configured limit.
      *
      * @return the limit
@@ -143,16 +159,16 @@ public final class LongText {
         }
         try {
             if (configuration.getVariableSerializers().findSerializerForValue(value) == null) {
-                throw new TelegramException(missingSerializer(what));
+                throw new MissingSerializerException(missingSerializer(what));
             }
         } catch (ProcessEngineException e) {
-            throw new TelegramException(missingSerializer(what), e);
+            throw new MissingSerializerException(missingSerializer(what), e);
         }
     }
 
     private static String missingSerializer(String what) {
         return "Cannot store " + what + ": the engine has no serializer for the data format application/json. "
-                + "Add operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson, "
-                + "or narrow the result.";
+                + "Raise the string-variable-limit (at most " + MAX_STRING_VARIABLE_LIMIT + ") or add Spin JSON "
+                + "(operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson).";
     }
 }

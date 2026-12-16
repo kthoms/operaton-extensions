@@ -10,16 +10,22 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMoc
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
+import org.slf4j.LoggerFactory;
 
 /**
  * The class "a remote side effect first, the conversion of the result after it": on an engine without the Spin JSON
@@ -76,6 +82,20 @@ class ChatEngineWithoutJsonSerializerTest {
         AT_BOUND.close();
         BELOW_BOUND.close();
         WIREMOCK.stop();
+    }
+
+    private ListAppender<ILoggingEvent> logs;
+
+    private Logger delegateLogger() {
+        return (Logger) LoggerFactory.getLogger("io.github.kthoms.operaton.connector.chat.delegate.ChatSendDelegate");
+    }
+
+    @AfterEach
+    void detachLogs() {
+        if (logs != null) {
+            delegateLogger().detachAppender(logs);
+            logs.stop();
+        }
     }
 
     @BeforeEach
@@ -135,5 +155,36 @@ class ChatEngineWithoutJsonSerializerTest {
                 .hasStackTraceContaining("unknown length")
                 .hasStackTraceContaining("operaton-engine-plugin-spin");
         assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+    }
+
+    @Test
+    void anAnswerThatCannotBeStoredAfterTheConfirmedPostLeavesOnlyThatVariableUnsetAndWarns() {
+        // ERR-9: limit = the assumed webhook bound (255), the relay's answer is one character over it
+        logs = new ListAppender<>();
+        logs.start();
+        delegateLogger().addAppender(logs);
+        WIREMOCK.stubFor(post("/relay/messages")
+                .willReturn(aResponse().withStatus(200).withBody("a".repeat(WEBHOOK_BOUND + 1))));
+
+        var instance = AT_BOUND.getRuntimeService().startProcessInstanceByKey("chat-generic-delegate");
+
+        assertThat(WIREMOCK.getAllServeEvents()).as("exactly one post").hasSize(1);
+        Map<String, Object> variables = AT_BOUND.getRuntimeService().getVariables(instance.getId());
+        assertThat(variables).doesNotContainKey("chatResponseBody");
+        assertThat(variables)
+                .containsEntry("chatOk", true)
+                .containsEntry("chatStatus", 200)
+                .containsEntry("chatProvider", "slack-webhook")
+                .containsKeys("chatChannel");
+        assertThat(logs.list)
+                .filteredOn(e -> e.getLevel() == Level.WARN)
+                .singleElement()
+                .satisfies(e -> {
+                    assertThat(e.getFormattedMessage())
+                            .contains("chat-send posted to channel")
+                            .contains("'chatResponseBody'")
+                            .contains("Leaving it unset");
+                    assertThat(e.getFormattedMessage()).doesNotContain("a".repeat(WEBHOOK_BOUND + 1));
+                });
     }
 }
