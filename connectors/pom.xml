@@ -61,6 +61,8 @@
     <module>notion</module>
     <module>hubspot</module>
     <module>pagerduty</module>
+    <module>aws-dynamodb</module>
+    <module>data-transform</module>
     <!-- extensions:end -->
   </modules>
 </project>

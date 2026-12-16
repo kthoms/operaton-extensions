@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_dynamodb-conditional" targetNamespace="http://operaton.org/extensions/aws-dynamodb/test">
+  <bpmn:process id="dynamodb-conditional" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="put" name="put">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="table">${tracking}</operaton:inputParameter>
+          <operaton:inputParameter name="item">${item}</operaton:inputParameter>
+          <operaton:inputParameter name="conditionExpression">attribute_not_exists(shipmentId)</operaton:inputParameter>
+          <operaton:inputParameter name="conditionFailedErrorCode">AlreadyTracked</operaton:inputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>aws-dynamodb-put</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="update" name="update">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="table">${tracking}</operaton:inputParameter>
+          <operaton:inputParameter name="key"><operaton:map><operaton:entry key="shipmentId">${shipmentId}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="updateExpression">SET version = version + :one</operaton:inputParameter>
+          <operaton:inputParameter name="conditionExpression">version = :expected</operaton:inputParameter>
+          <operaton:inputParameter name="expressionAttributeValues"><operaton:map><operaton:entry key=":one">${1}</operaton:entry><operaton:entry key=":expected">${expectedVersion}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="conditionFailedErrorCode">VersionConflict</operaton:inputParameter>
+          <operaton:inputParameter name="returnValues">NONE</operaton:inputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>aws-dynamodb-update</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="delete" name="delete">
+      <bpmn:extensionElements>
+        <operaton:connector>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="table">${tracking}</operaton:inputParameter>
+          <operaton:inputParameter name="key"><operaton:map><operaton:entry key="shipmentId">${shipmentId}</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="conditionExpression">#s = :s</operaton:inputParameter>
+          <operaton:inputParameter name="expressionAttributeNames"><operaton:map><operaton:entry key="#s">status</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="expressionAttributeValues"><operaton:map><operaton:entry key=":s">DELIVERED</operaton:entry></operaton:map></operaton:inputParameter>
+          <operaton:inputParameter name="conditionFailedErrorCode">NotDelivered</operaton:inputParameter>
+        </operaton:inputOutput>
+          <operaton:connectorId>aws-dynamodb-delete</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="put"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="put" targetRef="update"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="update" targetRef="delete"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="delete" targetRef="end"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:boundaryEvent id="b0" attachedToRef="put"><bpmn:errorEventDefinition errorRef="err_AlreadyTracked"/></bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="e0" sourceRef="b0" targetRef="duplicate"/>
+    <bpmn:endEvent id="duplicate"/>
+    <bpmn:boundaryEvent id="b1" attachedToRef="update"><bpmn:errorEventDefinition errorRef="err_VersionConflict"/></bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="e1" sourceRef="b1" targetRef="conflict"/>
+    <bpmn:endEvent id="conflict"/>
+    <bpmn:boundaryEvent id="b2" attachedToRef="delete"><bpmn:errorEventDefinition errorRef="err_NotDelivered"/></bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="e2" sourceRef="b2" targetRef="notDelivered"/>
+    <bpmn:endEvent id="notDelivered"/>
+  </bpmn:process>
+  <bpmn:error id="err_AlreadyTracked" name="AlreadyTracked" errorCode="AlreadyTracked"/>
+  <bpmn:error id="err_NotDelivered" name="NotDelivered" errorCode="NotDelivered"/>
+  <bpmn:error id="err_VersionConflict" name="VersionConflict" errorCode="VersionConflict"/>
+</bpmn:definitions>
