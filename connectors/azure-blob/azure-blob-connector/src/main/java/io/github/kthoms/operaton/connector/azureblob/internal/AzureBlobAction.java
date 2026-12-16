@@ -21,13 +21,14 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The six operations, shared by the connectors and the delegates: request parameters in, response
  * parameters out. Not API; the parameters and results are documented in the README.
  */
 public enum AzureBlobAction {
-    PUT("azure-blob-put") {
+    PUT("azure-blob-put", "store", "container", "key", "content", "contentType", "metadata") {
         @Override
         Map<String, Object> run(AzureBlobStore store, AzureBlobParams p) {
             AzureBlobContent content = AzureBlobContent.of(id, p.raw("content"));
@@ -47,7 +48,7 @@ public enum AzureBlobAction {
             return out;
         }
     },
-    GET("azure-blob-get") {
+    GET("azure-blob-get", "store", "container", "key", "versionId", "maxSize") {
         @Override
         Map<String, Object> run(AzureBlobStore store, AzureBlobParams p) {
             GetResult r = store.get(
@@ -66,7 +67,7 @@ public enum AzureBlobAction {
             return out;
         }
     },
-    LIST("azure-blob-list") {
+    LIST("azure-blob-list", "store", "container", "prefix", "maxKeys", "delimiter", "continuationToken") {
         @Override
         Map<String, Object> run(AzureBlobStore store, AzureBlobParams p) {
             ListResult r = store.list(
@@ -102,7 +103,7 @@ public enum AzureBlobAction {
             return out;
         }
     },
-    DELETE("azure-blob-delete") {
+    DELETE("azure-blob-delete", "store", "container", "key", "versionId") {
         @Override
         Map<String, Object> run(AzureBlobStore store, AzureBlobParams p) {
             DeleteResult r = store.delete(p.string("container"), p.requiredString("key"), p.string("versionId"));
@@ -114,7 +115,18 @@ public enum AzureBlobAction {
             return out;
         }
     },
-    COPY("azure-blob-copy") {
+    COPY(
+            "azure-blob-copy",
+            "store",
+            "container",
+            "sourceContainer",
+            "sourceKey",
+            "targetContainer",
+            "targetKey",
+            "sourceVersionId",
+            "move",
+            "contentType",
+            "metadata") {
         @Override
         Map<String, Object> run(AzureBlobStore store, AzureBlobParams p) {
             CopyResult r = store.copy(
@@ -137,7 +149,7 @@ public enum AzureBlobAction {
             return out;
         }
     },
-    SAS("azure-blob-sas") {
+    SAS("azure-blob-sas", "store", "container", "key", "method", "expiresIn", "contentType", "fileName") {
         @Override
         Map<String, Object> run(AzureBlobStore store, AzureBlobParams p) {
             SasResult r = store.sas(
@@ -161,9 +173,37 @@ public enum AzureBlobAction {
     };
 
     final String id;
+    private final Set<String> parameterNames;
 
-    AzureBlobAction(String id) {
+    AzureBlobAction(String id, String... parameterNames) {
         this.id = id;
+        this.parameterNames = Set.of(parameterNames);
+    }
+
+    /** The parameters this operation accepts; any other name on a call fails it. */
+    public Set<String> parameterNames() {
+        return parameterNames;
+    }
+
+    /**
+     * The parameters of a delegate call, taken from the local variables of its scope: a local variable named like a
+     * credential or an endpoint is refused, every other local variable that is not a parameter of this operation is
+     * left alone (it belongs to the modeller).
+     */
+    public Map<String, Object> delegateParameters(Map<String, Object> locals) {
+        new AzureBlobParams(id, locals).rejectConnectionSettings();
+        Map<String, Object> parameters = new HashMap<>();
+        for (Map.Entry<String, Object> local : locals.entrySet()) {
+            if (parameterNames.contains(local.getKey())) {
+                parameters.put(local.getKey(), local.getValue());
+            }
+        }
+        return parameters;
+    }
+
+    /** Whether the operation changes something in Azure Blob Storage (put, copy and delete; SAS only signs a URL). */
+    public boolean changesBlobs() {
+        return this == PUT || this == COPY || this == DELETE;
     }
 
     /** The connector id, for example {@code azure-blob-put}. */
@@ -189,6 +229,8 @@ public enum AzureBlobAction {
     /** Runs the action against {@code registry}; the store comes from the {@code store} parameter. */
     public Map<String, Object> execute(AzureBlobStoreRegistry registry, Map<String, Object> parameters) {
         AzureBlobParams params = new AzureBlobParams(id, parameters);
+        params.rejectConnectionSettings();
+        params.rejectUnknown(parameterNames);
         return run(registry.store(params.string("store")), params);
     }
 

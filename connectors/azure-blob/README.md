@@ -20,7 +20,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.azure-blob</groupId>
   <artifactId>azure-blob-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -36,7 +36,7 @@ Configure at least one store (see Configuration); the application refuses to sta
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.azure-blob</groupId>
   <artifactId>azure-blob-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -51,7 +51,7 @@ configuration.getProcessEnginePlugins().add(blob);
 // after the engine is closed: blob.close();
 ```
 
-**Shared engine / distribution**: put `azure-blob-connector-0.1.0.jar` and the jars it depends on (Azure SDK for Java, Jackson, MSAL) into the engine's `lib/` and add `io.github.kthoms.operaton.connector.azureblob.AzureBlobConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`. The dependencies bring the JDK HTTP client of the Azure SDK, not Netty, so no Netty version has to match the host.
+**Shared engine / distribution**: put `azure-blob-connector-0.2.0.jar` and the jars it depends on (Azure SDK for Java, `jackson-datatype-jsr310`, MSAL; the other Jackson jars are the engine's, which the connector uses) into the engine's `lib/` and add `io.github.kthoms.operaton.connector.azureblob.AzureBlobConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`. The dependencies bring the JDK HTTP client of the Azure SDK, not Netty, so no Netty version has to match the host.
 
 ## Usage
 
@@ -110,6 +110,8 @@ A `GET` SAS grants read access, a `PUT` SAS grants create and write access to th
 
 **Copy and move.** Copies are server side and stay inside the storage account (`sourceContainer` and `targetContainer` may differ). With a SAS-token store the source is read through the store's own token, so that token needs read permission on the source, and the synchronous copy-from-URL operation it uses accepts smaller sources than Copy Blob (large sources fail with a service error). A connection string of the form `UseDevelopmentStorage=true` carries no explicit account key and is not supported for SAS URLs; use the explicit Azurite connection string. A move deletes the source after the copy succeeded. Passing `contentType` or `metadata` replaces the source's value; without them the blob keeps what it had.
 
+**Long texts and the string variable limit.** The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 characters on Oracle (`NVARCHAR2(2000)`), 4000 on the other databases (`activiti.<db>.create.engine.sql` in `operaton-engine`). A longer string fails the task when the transaction ends, and a job retry repeats the Azure call. `keysJson`, `blobsJson`, `commonPrefixesJson`, `metadataJson`, `requiredHeadersJson`, a SAS `url` and a `nextContinuationToken` can be that long. **Delegates** store every text longer than `string-variable-limit` (default 2000, 1 to 4000, anything else stops the start) as an object value in the JSON data format, which reads back as the same `String`; that needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`), and without it the call fails with an explanation instead of the database error. A delegate that changes blobs (put, copy, delete) is refused before the call when its result might exceed the limit (a blob name has up to 1024 characters, so a limit below 1024) and the engine has no JSON serializer, because a failure to store the result after Azure applied the change would make every retry repeat it. On a database other than Oracle you may raise the limit up to 4000. **Connectors** cannot do this conversion: an output mapping such as `${keysJson}` unwraps the value to a plain `String`. Map JSON results through Spin, `<operaton:outputParameter name="keys">${S(keysJson)}</operaton:outputParameter>` (a JSON variable without a length limit; `S(blobsJson)`, `S(commonPrefixesJson)`, `S(metadataJson)` and `S(requiredHeadersJson)` likewise), or narrow the listing (`prefix`, `delimiter`, a smaller `maxKeys`) so that it stays below the limit of your database. A long `url` or `nextContinuationToken` is plain text, not JSON: use the delegate for them.
+
 **Delegates.** `AzureBlobPutDelegate`, `AzureBlobGetDelegate`, `AzureBlobListDelegate`, `AzureBlobCopyDelegate`, `AzureBlobDeleteDelegate` and `AzureBlobSasDelegate` (package `io.github.kthoms.operaton.connector.azureblob.delegate`) take the same parameters from the service task's input parameters and write the responses as process variables `<resultPrefix><Name>` (default prefix `azureBlob`: `azureBlobEtag`, `azureBlobKeysJson`, ...; only text, number and boolean results). Extra parameters: `resultPrefix`; `contentVariable` (put: name of the variable to upload; a file variable keeps its file name and content type); `targetVariable` (get: file variable that receives the blob, default `azureBlobContent`). Use `operaton:class="io.github.kthoms.operaton.connector.azureblob.delegate.AzureBlobPutDelegate"` or, with the starter, `operaton:delegateExpression="${azureBlobPutDelegate}"`. Declare the parameters as input parameters; without `operaton:inputOutput` the delegate would read all variables of the scope.
 
 **Errors.** Every failure is an exception that reaches the engine (job retries and incident, or the caller of a synchronous start); the connector deliberately throws no BPMN error, as the S3 connector does, so a process that has to branch on a missing blob puts an error boundary or its own check around the task: `AzureBlobNotFoundException`, `AzureBlobTooLargeException`, `AzureBlobConnectorException` (unknown store, missing parameter, storage error with container, blob, error code and HTTP status). Nothing is turned into an empty result. Messages and the cause chain never contain account keys, SAS tokens or SAS signatures: the connector replaces the SDK's exception by a copy with the same class name and stack trace and a redacted message (so `instanceof` checks on SDK exception types do not work on the cause).
@@ -122,10 +124,13 @@ A `GET` SAS grants read access, a `PUT` SAS grants create and write access to th
 
 Stores are configured by name; a call selects one with `store`. Properties of the starter are under `operaton.extensions.connector.azure-blob.` and map one to one onto `AzureBlobConnectorPlugin` / `AzureBlobStoreConfig` setters.
 
+Credential and endpoint names (`token`, `secret`, `url`, `password`, `accountKey`, `sasToken`, `connectionString`, `clientSecret`, `endpoint`, ... in any case) are refused as call parameters, on connectors and delegates alike.
+
 | Property | Default | Meaning |
 |---|---|---|
 | `enabled` (starter) | `true` | Switches the auto-configuration off |
 | `default-store` | the only store | Store used when a call names none |
+| `string-variable-limit` | `2000` | Longest text a delegate stores as a string variable; longer texts become a JSON object value (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases, where you may raise it; anything else stops the start. Plugin setter `setStringVariableLimit`; with an `AzureBlobStoreRegistry` passed to the plugin, the third constructor argument. See [Usage](#usage). |
 | `stores.<name>.endpoint` | `https://<account-name>.blob.core.windows.net` | Blob endpoint; for Azurite `http://127.0.0.1:10000/devstoreaccount1`; no query |
 | `stores.<name>.public-endpoint` | `endpoint` | Endpoint written into SAS URLs when clients reach the store under another address (same path structure as `endpoint`) |
 | `stores.<name>.container` | none | Default container; a call may override it |
@@ -158,20 +163,21 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): a document review process. An uploaded document is stored in Azure Blob Storage, a reviewer user task gets a SAS download link, approved documents are moved to an `archive/` prefix with new metadata and rejected ones are deleted. `compose.yaml` starts PostgreSQL and Azurite; `./mvnw verify` runs the process end to end with Testcontainers.
+[`example/`](example/): a document review process. An uploaded document is stored in Azure Blob Storage, a reviewer user task gets a SAS download link, approved documents are moved to an `archive/` prefix with new metadata and rejected ones are deleted. `example/compose.yaml` starts PostgreSQL and Azurite (from `connectors/azure-blob`: `docker compose -f example/compose.yaml up -d --wait`, then `./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`); `./mvnw verify` runs the process end to end with Testcontainers.
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/azure-blob -amd verify                                          # whole extension incl. the example (Docker needed)
-./mvnw -B -pl connectors/azure-blob/azure-blob-connector,connectors/azure-blob/azure-blob-connector-spring-boot-starter -am verify -Doperaton.version=2.1.6   # another Operaton version (connector and starter)
+cd connectors/azure-blob   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                          # whole extension incl. the example (Docker needed)
+./mvnw -B -pl azure-blob-connector,connectors/azure-blob/azure-blob-connector-spring-boot-starter -am verify -Doperaton.version=2.1.6   # another Operaton version (connector and starter)
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests: unit tests, engine tests with `ProcessEngineExtension` (H2) and the store tests run against a real blob service implementation (Azurite 3.38, blob service only, via Testcontainers).
 
 Design notes and best-guess decisions:
 
-- Fresh implementation; no code is ported. Azure SDK for Java (`azure-storage-blob`, `azure-identity`, both MIT; versions from `azure-sdk-bom`) with the JDK HTTP client (`azure-core-http-jdk-httpclient`, MIT) instead of the default Netty client: the extension runs inside other teams' engines, and a Netty that differs from the host's would break either side.
+- Fresh implementation; the only ported code is `internal/LongText.java` (CIB seven, Apache-2.0, via the AI LLM connector of this repository, see `NOTICE`): text over the `string-variable-limit` becomes a JSON object value in the delegates. Azure SDK for Java (`azure-storage-blob`, `azure-identity`, both MIT; versions from `azure-sdk-bom`) with the JDK HTTP client (`azure-core-http-jdk-httpclient`, MIT) instead of the default Netty client: the extension runs inside other teams' engines, and a Netty that differs from the host's would break either side.
 - The structure follows the S3 connector (store registry, engine plugin, connectors plus delegates, starter). The Connect SPI instantiates connectors through `ServiceLoader` without configuration, so a connector finds its stores through the engine that runs the command: `Context.getProcessEngineConfiguration()` is caught for `IllegalStateException` (Operaton 2.2 throws outside a command, 2.0 and 2.1 return `null`; both end in the same "must run inside a process engine command" error), then the registered `AzureBlobConnectorPlugin` is looked up, also inside Spring Boot's composite plugin. There is no static state; two engines in one JVM have independent stores.
 - Names: `container` for `bucket`, `azure-blob-sas` for `s3-presign`; `key` stays the name of the blob so processes can be moved between the connectors.
 - Delete of a missing blob succeeds (`deleted=false`), as `s3-delete` does; a blob is deleted together with its snapshots.

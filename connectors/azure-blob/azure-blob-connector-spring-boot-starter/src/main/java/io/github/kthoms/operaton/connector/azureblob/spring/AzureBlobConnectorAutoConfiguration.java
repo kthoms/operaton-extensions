@@ -36,7 +36,8 @@ public class AzureBlobConnectorAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
     public AzureBlobStoreRegistry azureBlobStoreRegistry(AzureBlobConnectorProperties properties) {
-        return new AzureBlobStoreRegistry(properties.getStores(), properties.getDefaultStore());
+        return new AzureBlobStoreRegistry(
+                properties.getStores(), properties.getDefaultStore(), properties.getStringVariableLimit());
     }
 
     @Bean
