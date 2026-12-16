@@ -33,6 +33,7 @@ class BpmPlatformPropertiesTest {
     void everyDocumentedSettingCanBeAppliedLikeTheEngineDoes() {
         Map<String, String> properties = new LinkedHashMap<>();
         properties.put("urisCsv", "http://a:9200, https://b:9200");
+        properties.put("allowInsecureHttp", "true");
         properties.put("username", "ada");
         properties.put("password", "pw");
         properties.put("indexPrefix", "ops");
@@ -44,6 +45,7 @@ class BpmPlatformPropertiesTest {
         properties.put("failurePolicyName", "log-and-count");
         properties.put("sendModeName", "SYNC");
         properties.put("batchSize", "10");
+        properties.put("maxResponseBytes", "4096");
         properties.put("flushIntervalMillis", "250");
         properties.put("sendTimeoutMillis", "4000");
         properties.put("includeVariableValues", "true");
@@ -63,6 +65,7 @@ class BpmPlatformPropertiesTest {
         assertThat(options.failurePolicy()).isEqualTo(FailurePolicy.LOG_AND_COUNT);
         assertThat(options.sendMode()).isEqualTo(SendMode.SYNC);
         assertThat(options.batchSize()).isEqualTo(10);
+        assertThat(options.connection().maxResponseBytes()).isEqualTo(4096L);
         assertThat(options.flushInterval()).hasMillis(250);
         assertThat(options.sendTimeout()).hasMillis(4000);
         assertThat(options.includeVariableValues()).isTrue();

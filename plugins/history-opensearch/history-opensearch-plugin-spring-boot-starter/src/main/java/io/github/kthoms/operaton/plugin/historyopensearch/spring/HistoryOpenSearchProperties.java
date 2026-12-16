@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.plugin.historyopensearch.spring;
 
 import io.github.kthoms.operaton.plugin.historyopensearch.FailurePolicy;
+import io.github.kthoms.operaton.plugin.historyopensearch.OpenSearchConnection;
 import io.github.kthoms.operaton.plugin.historyopensearch.SendMode;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -20,6 +21,8 @@ public class HistoryOpenSearchProperties {
     private boolean enabled = true;
     /** OpenSearch endpoints, tried round-robin. */
     private List<String> uris = new ArrayList<>(List.of("http://localhost:9200"));
+    /** Allows http:// URIs on non-loopback hosts (SEC-3); logs a warning at startup. Off by default. */
+    private boolean allowInsecureHttp;
     /** User name for basic authentication. */
     private String username;
     /** Password for basic authentication. */
@@ -33,6 +36,8 @@ public class HistoryOpenSearchProperties {
     private Duration connectTimeout = Duration.ofSeconds(5);
     /** Timeout of one HTTP request. */
     private Duration requestTimeout = Duration.ofSeconds(30);
+    /** Most bytes read from one OpenSearch answer (1 to 2147483638); a larger answer fails the call. */
+    private long maxResponseBytes = OpenSearchConnection.DEFAULT_MAX_RESPONSE_BYTES;
     /** First part of the index names. */
     private String indexPrefix = "operaton";
     /** DateTimeFormatter pattern (UTC) of the date part of the index names; empty for none. */
@@ -154,6 +159,14 @@ public class HistoryOpenSearchProperties {
         this.enabled = enabled;
     }
 
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
     public List<String> getUris() {
         return uris;
     }
@@ -268,6 +281,14 @@ public class HistoryOpenSearchProperties {
 
     public void setSendMode(SendMode sendMode) {
         this.sendMode = sendMode;
+    }
+
+    public long getMaxResponseBytes() {
+        return maxResponseBytes;
+    }
+
+    public void setMaxResponseBytes(long maxResponseBytes) {
+        this.maxResponseBytes = maxResponseBytes;
     }
 
     public int getBatchSize() {

@@ -32,6 +32,7 @@ public class HistoryOpenSearchAutoConfiguration {
     public HistoryOpenSearchPlugin historyOpenSearchPlugin(HistoryOpenSearchProperties properties) {
         HistoryOpenSearchPlugin plugin = new HistoryOpenSearchPlugin();
         plugin.setUris(properties.getUris());
+        plugin.setAllowInsecureHttp(properties.isAllowInsecureHttp());
         plugin.setUsername(properties.getUsername());
         plugin.setPassword(properties.getPassword());
         plugin.setApiKey(properties.getApiKey());
@@ -45,6 +46,7 @@ public class HistoryOpenSearchAutoConfiguration {
         plugin.setInsecureSkipVerify(tls.isInsecureSkipVerify());
         plugin.setConnectTimeoutMillis(properties.getConnectTimeout().toMillis());
         plugin.setRequestTimeoutMillis(properties.getRequestTimeout().toMillis());
+        plugin.setMaxResponseBytes(properties.getMaxResponseBytes());
         plugin.setIndexPrefix(properties.getIndexPrefix());
         plugin.setIndexDatePattern(properties.getIndexDatePattern());
         plugin.setNumberOfShards(properties.getNumberOfShards());

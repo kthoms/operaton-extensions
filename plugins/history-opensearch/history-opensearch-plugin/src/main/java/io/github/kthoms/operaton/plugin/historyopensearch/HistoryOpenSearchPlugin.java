@@ -42,6 +42,7 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
     private static final Logger LOG = LoggerFactory.getLogger(HistoryOpenSearchPlugin.class);
 
     private List<String> uris = List.of("http://localhost:9200");
+    private boolean allowInsecureHttp;
     private String username;
     private String password;
     private String apiKey;
@@ -54,6 +55,7 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
     private boolean insecureSkipVerify;
     private long connectTimeoutMillis = 5_000;
     private long requestTimeoutMillis = 30_000;
+    private long maxResponseBytes = OpenSearchConnection.DEFAULT_MAX_RESPONSE_BYTES;
     private String indexPrefix = "operaton";
     private String indexDatePattern = "yyyy.MM";
     private Integer numberOfShards;
@@ -78,6 +80,15 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
     private final AtomicBoolean closed = new AtomicBoolean();
 
     /** OpenSearch endpoints, {@code http://host:9200} or {@code https://host:9200}; default {@code http://localhost:9200}. */
+    /**
+     * Allows {@code http://} URIs for hosts that are not loopback addresses (SEC-3); off by default, so credentials and
+     * history data never travel in clear text to another host. Setting it logs a warning at startup. Only {@code http}
+     * and {@code https} URIs are accepted either way.
+     */
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
     public void setUris(Collection<String> uris) {
         this.uris = uris == null ? List.of() : List.copyOf(uris);
     }
@@ -143,6 +154,14 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
     /** Connection timeout in milliseconds, default 5000. */
     public void setConnectTimeoutMillis(long connectTimeoutMillis) {
         this.connectTimeoutMillis = connectTimeoutMillis;
+    }
+
+    /**
+     * The most bytes read from one OpenSearch answer, default 16 MiB (16777216), valid from 1 to 2147483638. A
+     * larger answer fails the call; a large {@code batchSize} may need a higher value.
+     */
+    public void setMaxResponseBytes(long maxResponseBytes) {
+        this.maxResponseBytes = maxResponseBytes;
     }
 
     /** Timeout of one HTTP request in milliseconds, default 30000. */
@@ -232,7 +251,11 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
         this.flushIntervalMillis = flushIntervalMillis;
     }
 
-    /** Documents the queue holds before committing threads wait, default 10000. */
+    /**
+     * Documents the background queue holds (in synchronous mode: committed transactions waiting for the sender
+     * thread), default 10000. When it is full the next documents are rejected at once; the committing thread never
+     * waits.
+     */
     public void setQueueCapacity(int queueCapacity) {
         this.queueCapacity = queueCapacity;
     }
@@ -253,8 +276,8 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
     }
 
     /**
-     * Longest wait for the documents of one transaction (synchronous mode), for a free queue slot
-     * (background mode) and for the queue to drain on shutdown, in milliseconds, default 30000.
+     * Longest wait on shutdown for the queued documents to be written, in milliseconds, default 30000; what is still
+     * queued after that is logged at ERROR and counted as failed. The committing thread never waits.
      */
     public void setSendTimeoutMillis(long sendTimeoutMillis) {
         this.sendTimeoutMillis = sendTimeoutMillis;
@@ -280,6 +303,38 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
         this.lookupCacheSize = lookupCacheSize;
     }
 
+    /** Only http and https; plain http only to a loopback host unless {@code allowInsecureHttp} is set (a warning). */
+    private void checkTransport(URI uri) {
+        if (uri.getScheme() == null || uri.getHost() == null) {
+            return; // the connection record rejects it with its own message
+        }
+        String scheme = uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+        if (!scheme.equals("http") && !scheme.equals("https")) {
+            throw new IllegalArgumentException("history-opensearch: invalid OpenSearch URI scheme '" + uri.getScheme()
+                    + "': must use http or https");
+        }
+        if (scheme.equals("https") || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!allowInsecureHttp) {
+            throw new IllegalArgumentException("history-opensearch: OpenSearch URI (host " + uri.getHost() + ")"
+                    + " uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (credentials and history data would travel in clear text)");
+        }
+        LOG.warn(
+                "history-opensearch: OpenSearch URI uses plain http to a non-loopback host ({}): allow-insecure-http is"
+                        + " set, so credentials and history data travel in clear text",
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
+    }
+
     /** Validates the configuration; called by {@code preInit} and usable for fail-fast startup checks. */
     public HistoryOpenSearchOptions validate() {
         List<URI> parsed = new ArrayList<>();
@@ -289,6 +344,9 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException("history-opensearch: invalid OpenSearch URI '" + uri + "'", e);
             }
+        }
+        for (URI uri : parsed) {
+            checkTransport(uri);
         }
         OpenSearchConnection connection = new OpenSearchConnection(
                 parsed,
@@ -304,7 +362,8 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
                         keyStoreType,
                         insecureSkipVerify),
                 Duration.ofMillis(connectTimeoutMillis),
-                Duration.ofMillis(requestTimeoutMillis));
+                Duration.ofMillis(requestTimeoutMillis),
+                maxResponseBytes);
         return new HistoryOpenSearchOptions(
                 connection,
                 indexPrefix,
@@ -381,7 +440,10 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
         return current;
     }
 
-    /** Writes what is queued and stops the writer. Idempotent; called automatically when the engine closes. */
+    /**
+     * Writes what is queued (at most {@code sendTimeoutMillis}), reports the rest as failed and stops the writer
+     * threads. Idempotent; called automatically when the engine closes.
+     */
     @Override
     public void close() {
         OpenSearchHistoryEventHandler current = handler;

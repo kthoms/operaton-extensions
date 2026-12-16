@@ -43,6 +43,7 @@ class HistoryOpenSearchPluginConfigurationTest {
         assertThat(options.manageTemplates()).isTrue();
         assertThat(options.eventTypes()).isEmpty();
         assertThat(options.batchSize()).isEqualTo(500);
+        assertThat(options.connection().maxResponseBytes()).isEqualTo(16_777_216L);
         assertThat(options.flushInterval()).isEqualTo(Duration.ofSeconds(1));
         assertThat(options.numberOfShards()).isNull();
     }
@@ -64,6 +65,17 @@ class HistoryOpenSearchPluginConfigurationTest {
         assertInvalid(p -> p.setPassword("p"), "'username' is not");
         assertInvalid(p -> p.setConnectTimeoutMillis(0), "connectTimeout");
         assertInvalid(p -> p.setRequestTimeoutMillis(-1), "requestTimeout");
+        assertInvalid(p -> p.setMaxResponseBytes(0), "maxResponseBytes must be between 1 and 2147483638, was 0");
+        assertInvalid(p -> p.setMaxResponseBytes(-1), "maxResponseBytes must be between 1 and 2147483638, was -1");
+        assertInvalid(
+                p -> p.setMaxResponseBytes(2_147_483_639L),
+                "maxResponseBytes must be between 1 and 2147483638, was 2147483639");
+        assertThat(validate(p -> p.setMaxResponseBytes(1)).connection().maxResponseBytes())
+                .isEqualTo(1L);
+        assertThat(validate(p -> p.setMaxResponseBytes(2_147_483_638L))
+                        .connection()
+                        .maxResponseBytes())
+                .isEqualTo(2_147_483_638L);
     }
 
     @Test
@@ -154,6 +166,18 @@ class HistoryOpenSearchPluginConfigurationTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("one plugin per engine");
         plugin.close();
+    }
+
+    @Test
+    void anOutOfRangeMaxResponseBytesRefusesToStartTheEngineNamingTheProperty() {
+        for (long bad : new long[] {0L, -1L, 2_147_483_639L}) {
+            HistoryOpenSearchPlugin plugin = new HistoryOpenSearchPlugin();
+            plugin.setMaxResponseBytes(bad);
+
+            assertThatThrownBy(() -> plugin.preInit(config("bounds")))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("maxResponseBytes must be between 1 and 2147483638, was " + bad);
+        }
     }
 
     @Test

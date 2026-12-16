@@ -7,11 +7,11 @@ package io.github.kthoms.operaton.plugin.historyopensearch;
 /** What happens when history documents cannot be written to OpenSearch after the transaction committed. */
 public enum FailurePolicy {
     /**
-     * Throw a {@link HistoryOpenSearchException} from the after-commit hook (after logging it with
-     * context). The engine transaction is already committed and is <em>not</em> rolled back; the
-     * exception reaches the caller of the engine command. This is the default. In {@link
-     * SendMode#ASYNC} only the hand-over to the background writer can fail this way (queue full,
-     * plugin closed); write errors happen later and are logged and counted.
+     * Log at {@code ERROR} and count like {@link #LOG_AND_COUNT}, and in addition throw a {@link
+     * HistoryOpenSearchException} to the caller of the engine command when the documents of the transaction cannot
+     * be queued (the queue is full or the plugin is closed). The engine transaction is already committed and is
+     * <em>not</em> rolled back, and the engine skips the remaining {@code COMMITTED} listeners of that command.
+     * Write errors happen later, on the writer thread, and are logged and counted. This is the default.
      */
     FAIL,
     /** Log the failure at {@code ERROR} and count it ({@code getFailedCount()}); do not throw. */
