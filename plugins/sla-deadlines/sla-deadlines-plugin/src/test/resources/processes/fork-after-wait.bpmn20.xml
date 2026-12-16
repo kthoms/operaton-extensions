@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://sla-deadlines.test">
+  <process id="fork-after-wait" isExecutable="true" operaton:historyTimeToLive="1">
+    <extensionElements>
+      <operaton:properties>
+        <operaton:property name="sla.duration" value="PT8H"/>
+      </operaton:properties>
+    </extensionElements>
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="intake"/>
+    <userTask id="intake" name="Take in"/>
+    <sequenceFlow id="f2" sourceRef="intake" targetRef="fork"/>
+    <parallelGateway id="fork"/>
+    <sequenceFlow id="f3" sourceRef="fork" targetRef="left"/>
+    <sequenceFlow id="f4" sourceRef="fork" targetRef="right"/>
+    <userTask id="left" name="Left branch">
+      <extensionElements>
+        <operaton:properties>
+          <operaton:property name="sla.duration" value="PT2H"/>
+          <operaton:property name="sla.name" value="left-sla"/>
+        </operaton:properties>
+      </extensionElements>
+    </userTask>
+    <userTask id="right" name="Right branch">
+      <extensionElements>
+        <operaton:properties>
+          <operaton:property name="sla.duration" value="PT3H"/>
+          <operaton:property name="sla.name" value="right-sla"/>
+        </operaton:properties>
+      </extensionElements>
+    </userTask>
+    <sequenceFlow id="f5" sourceRef="left" targetRef="join"/>
+    <sequenceFlow id="f6" sourceRef="right" targetRef="join"/>
+    <parallelGateway id="join"/>
+    <sequenceFlow id="f7" sourceRef="join" targetRef="after"/>
+    <userTask id="after" name="After the join"/>
+    <sequenceFlow id="f8" sourceRef="after" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

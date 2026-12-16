@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**21 plugins · 45 connectors · 6 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**22 plugins · 45 connectors · 6 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -120,6 +120,7 @@ yet shows its status, "Incubating".
 | [Process Migration Plugin](plugins/process-migration/README.md) | Plans, validates and runs process instance migrations between process definition versions, with variable conversion and a dry-run report. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Process Test Coverage](plugins/process-test-coverage/README.md) | Measures which BPMN flow nodes and sequence flows your process tests execute, asserts a minimum coverage and writes an HTML and JSON report. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Scenario Testing](plugins/scenario-testing/README.md) | Runs a process from start to end against scenarios that define how each wait state behaves, then asserts the path taken, including deferred actions and time jumps. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [SLA Deadlines](plugins/sla-deadlines/README.md) | Declares SLAs on processes and user tasks as extension properties and reports breaches as log events, listener callbacks and Micrometer counters. | 2.0, 2.1, 2.2 | Incubating |
 | [Typed Variables](plugins/typed-variables/README.md) | Declares process variable names and types once and gives delegates, listeners, external task workers and tests type-safe access to them. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Variable Encryption Plugin](plugins/variable-encryption/README.md) | Encrypts selected process variables at rest with AES-256-GCM, transparently to the engine API, including their history. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 <!-- catalog:plugins:end -->

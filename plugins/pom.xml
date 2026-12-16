@@ -37,6 +37,7 @@
     <module>business-calendar</module>
     <module>process-migration</module>
     <module>audit-export</module>
+    <module>sla-deadlines</module>
     <!-- extensions:end -->
   </modules>
 </project>
