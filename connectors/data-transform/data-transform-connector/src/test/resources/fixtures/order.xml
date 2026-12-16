@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<order xmlns="http://example.org/orders" id="O-7">
+  <customer>Ada Lovelace</customer>
+  <line sku="A-1" qty="2"><price>9.50</price></line>
+  <line sku="B-7" qty="1"><price>24.50</price></line>
+</order>
