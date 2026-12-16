@@ -364,6 +364,19 @@ public enum GithubAction {
         return execute(GithubAccountRegistry.current(), parameters);
     }
 
+    /**
+     * Whether the operation creates something on GitHub that a repeated call would create again: an issue, a
+     * comment, a pull request, a release, a workflow run. Updates and closing an issue, adding labels and
+     * setting a commit status leave the same state when repeated, and reads change nothing.
+     */
+    public boolean createsOnGithub() {
+        return this == ISSUE_CREATE
+                || this == ISSUE_COMMENT
+                || this == PR_CREATE
+                || this == RELEASE_CREATE
+                || this == WORKFLOW_DISPATCH;
+    }
+
     /** Like {@link #execute(Map)} for delegates: unknown parameter names are tolerated. */
     public Map<String, Object> executeLenient(Map<String, Object> parameters) {
         return executeLenient(GithubAccountRegistry.current(), parameters);
