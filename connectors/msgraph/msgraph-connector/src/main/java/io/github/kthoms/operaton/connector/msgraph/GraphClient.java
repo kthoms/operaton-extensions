@@ -167,12 +167,13 @@ public final class GraphClient {
             boolean idempotent,
             long maxBytes,
             boolean followDownload) {
-        String token = tokens.token();
-        HttpCaller.Raw raw = http.send(build(method, uri, body, contentType, token), idempotent, maxBytes);
+        CallBudget budget = http.newBudget();
+        String token = tokens.token(budget);
+        HttpCaller.Raw raw = http.send(build(method, uri, body, contentType, token), idempotent, maxBytes, budget);
         if (raw.status() == 401) {
             tokens.invalidate(token);
-            token = tokens.token();
-            raw = http.send(build(method, uri, body, contentType, token), idempotent, maxBytes);
+            token = tokens.token(budget);
+            raw = http.send(build(method, uri, body, contentType, token), idempotent, maxBytes, budget);
         }
         if (followDownload) {
             URI current = uri;
@@ -187,7 +188,7 @@ public final class GraphClient {
                         .timeout(config.getRequestTimeout())
                         .GET()
                         .build();
-                raw = http.send(download, true, maxBytes);
+                raw = http.send(download, true, maxBytes, budget);
             }
         }
         if (!raw.successful()) {

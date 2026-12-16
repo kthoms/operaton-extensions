@@ -31,7 +31,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * The HTTP calls of one channel: timeouts, the bounded retry on HTTP 429 and error messages that
+ * The HTTP calls of one channel: timeouts, the bounded retry on HTTP 429 (within {@code max-call-duration}) and error messages that
  * never contain a secret. Thread-safe: the {@link HttpClient} is, and this class holds no other
  * mutable state.
  */
@@ -85,6 +85,8 @@ final class HttpTransport {
     }
 
     private Response execute(HttpRequest request) {
+        long start = System.nanoTime();
+        Duration slept = Duration.ZERO;
         int retries = 0;
         while (true) {
             Response response = send(request);
@@ -105,8 +107,20 @@ final class HttpTransport {
                                 + (retries == 1 ? "retry" : "retries"),
                         requested);
             }
+            Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+            if (slept.compareTo(elapsed) > 0) {
+                elapsed = slept; // a sleeper that does not really sleep (tests) still counts
+            }
+            // max-call-duration: the next attempt must be able to finish inside it, whatever it takes
+            if (elapsed.plus(wait).plus(config.getRequestTimeout()).compareTo(config.getMaxCallDuration()) > 0) {
+                throw new ChatRateLimitedException(
+                        describe() + " is rate limited (HTTP 429) and another attempt after " + wait
+                                + " could pass max-call-duration " + config.getMaxCallDuration(),
+                        requested);
+            }
             retries++;
             LOG.warn("{} answered HTTP 429; retry {}/{} after {}", describe(), retries, config.getMaxRetries(), wait);
+            slept = slept.plus(wait);
             try {
                 sleeper.sleep(wait);
             } catch (InterruptedException e) {

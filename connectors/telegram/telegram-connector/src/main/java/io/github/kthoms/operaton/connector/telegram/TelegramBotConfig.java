@@ -44,6 +44,7 @@ public class TelegramBotConfig {
     private int maxRetries = 2;
     private Duration retryDelay = Duration.ofSeconds(1);
     private Duration maxRetryWait = Duration.ofSeconds(30);
+    private Duration maxCallDuration = Duration.ofMinutes(5);
     private String defaultChatId;
     private String defaultParseMode;
     private long maxUploadBytes = 50L * 1024 * 1024;
@@ -130,6 +131,21 @@ public class TelegramBotConfig {
     /** The longest wait the connector accepts for one retry, default 30 s; a longer request fails the call. */
     public void setMaxRetryWait(Duration maxRetryWait) {
         this.maxRetryWait = maxRetryWait;
+    }
+
+    public Duration getMaxCallDuration() {
+        return maxCallDuration;
+    }
+
+    /**
+     * The longest one call may take across all its attempts, including the waits between them: no retry starts
+     * when it could not finish inside it (the wait plus one attempt must still fit; an attempt is
+     * {@code request-timeout}, a long poll adds {@code poll-timeout}). At least {@code request-timeout}, and with
+     * {@code inbound-mode} polling at least {@code request-timeout + poll-timeout}, so that one long poll fits; at
+     * most 1 hour. Default 5 minutes, above the worst case of the default settings (240 seconds for a long poll).
+     */
+    public void setMaxCallDuration(Duration maxCallDuration) {
+        this.maxCallDuration = maxCallDuration;
     }
 
     public String getDefaultChatId() {
@@ -277,6 +293,7 @@ public class TelegramBotConfig {
         copy.maxRetries = maxRetries;
         copy.retryDelay = retryDelay;
         copy.maxRetryWait = maxRetryWait;
+        copy.maxCallDuration = maxCallDuration;
         copy.defaultChatId = defaultChatId;
         copy.defaultParseMode = defaultParseMode;
         copy.maxUploadBytes = maxUploadBytes;
@@ -336,6 +353,20 @@ public class TelegramBotConfig {
         positive(where, "request-timeout", requestTimeout);
         positive(where, "retry-delay", retryDelay);
         positive(where, "max-retry-wait", maxRetryWait);
+        if (maxCallDuration == null || maxCallDuration.compareTo(requestTimeout) < 0) {
+            throw new TelegramException(
+                    where + "max-call-duration must be at least request-timeout, was " + maxCallDuration);
+        }
+        if (inboundMode == InboundMode.POLLING
+                && pollTimeout != null
+                && maxCallDuration.compareTo(requestTimeout.plus(pollTimeout)) < 0) {
+            throw new TelegramException(where + "max-call-duration must be at least request-timeout + poll-timeout ("
+                    + requestTimeout.plus(pollTimeout) + ") when inbound-mode is polling, so that one long poll fits;"
+                    + " was " + maxCallDuration);
+        }
+        if (maxCallDuration.compareTo(Duration.ofHours(1)) > 0) {
+            throw new TelegramException(where + "max-call-duration must not exceed PT1H, was " + maxCallDuration);
+        }
         positive(where, "retry-backoff", retryBackoff);
         positive(where, "max-retry-backoff", maxRetryBackoff);
         if (maxRetries < 0) {

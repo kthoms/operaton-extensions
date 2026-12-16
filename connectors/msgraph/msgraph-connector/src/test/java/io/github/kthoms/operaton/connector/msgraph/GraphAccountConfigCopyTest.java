@@ -41,7 +41,7 @@ class GraphAccountConfigCopyTest {
         GraphAccountConfig copy = original.copy();
 
         assertThat(copy).isNotSameAs(original);
-        assertThat(fields).isEqualTo(25);
+        assertThat(fields).isEqualTo(26);
         for (Field field : GraphAccountConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
                 field.setAccessible(true);

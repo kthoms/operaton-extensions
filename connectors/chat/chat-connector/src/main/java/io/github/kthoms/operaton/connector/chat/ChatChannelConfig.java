@@ -46,6 +46,7 @@ public class ChatChannelConfig {
     private int maxRetries = DEFAULT_MAX_RETRIES;
     private Duration maxRetryWait = Duration.ofSeconds(30);
     private Duration retryDelay = Duration.ofSeconds(1);
+    private Duration maxCallDuration = Duration.ofMinutes(4);
 
     /** The provider id: {@code slack-webhook}, {@code slack-api}, {@code teams-webhook}, {@code mattermost-webhook}, {@code mattermost-api} or {@code generic-webhook}. */
     public String getProvider() {
@@ -183,6 +184,19 @@ public class ChatChannelConfig {
         this.retryDelay = retryDelay;
     }
 
+    /**
+     * The longest one call may take across all its attempts, including the waits between them: no retry starts
+     * when it could not finish inside it (the wait plus one {@code request-timeout} must still fit). At least
+     * {@code request-timeout}, at most 1 hour; default 4 minutes, above the worst case of the default retry settings (210 seconds).
+     */
+    public Duration getMaxCallDuration() {
+        return maxCallDuration;
+    }
+
+    public void setMaxCallDuration(Duration maxCallDuration) {
+        this.maxCallDuration = maxCallDuration;
+    }
+
     /** The provider, parsed from {@link #getProvider()}. */
     ChatProvider providerType() {
         if (provider == null) {
@@ -269,6 +283,13 @@ public class ChatChannelConfig {
         }
         checkNotNegative(where, "max-retry-wait", maxRetryWait);
         checkNotNegative(where, "retry-delay", retryDelay);
+        if (maxCallDuration == null || maxCallDuration.compareTo(requestTimeout) < 0) {
+            throw new ChatException(
+                    where + "max-call-duration must be at least request-timeout, was " + maxCallDuration);
+        }
+        if (maxCallDuration.compareTo(Duration.ofHours(1)) > 0) {
+            throw new ChatException(where + "max-call-duration must not exceed PT1H, was " + maxCallDuration);
+        }
     }
 
     private static void require(String where, String property, String value, ChatProvider type) {
@@ -396,6 +417,7 @@ public class ChatChannelConfig {
         copy.maxRetryWait = maxRetryWait;
         copy.retryDelay = retryDelay;
         copy.allowInsecureHttp = allowInsecureHttp;
+        copy.maxCallDuration = maxCallDuration;
         return copy;
     }
 }

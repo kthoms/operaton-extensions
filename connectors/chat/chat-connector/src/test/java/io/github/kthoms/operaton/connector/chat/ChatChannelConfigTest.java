@@ -162,6 +162,28 @@ class ChatChannelConfigTest {
     }
 
     @Test
+    void maxCallDurationIsBoundedByTheRequestTimeoutAndOneHour() {
+        ChatChannelConfig missing = config("slack-api", c -> c.setToken("t"));
+        missing.setMaxCallDuration(null);
+        assertInvalid(missing, "max-call-duration must be at least request-timeout");
+        ChatChannelConfig below = config("slack-api", c -> c.setToken("t"));
+        below.setRequestTimeout(Duration.ofSeconds(20));
+        below.setMaxCallDuration(Duration.ofSeconds(19));
+        assertInvalid(below, "max-call-duration must be at least request-timeout");
+        ChatChannelConfig above = config("slack-api", c -> c.setToken("t"));
+        above.setMaxCallDuration(Duration.ofHours(2));
+        assertInvalid(above, "max-call-duration must not exceed PT1H");
+        ChatChannelConfig lower = config("slack-api", c -> c.setToken("t"));
+        lower.setRequestTimeout(Duration.ofSeconds(20));
+        lower.setMaxCallDuration(Duration.ofSeconds(20));
+        lower.validate("ops");
+        ChatChannelConfig upper = config("slack-api", c -> c.setToken("t"));
+        upper.setMaxCallDuration(Duration.ofHours(1));
+        upper.validate("ops");
+        assertThat(new ChatChannelConfig().getMaxCallDuration()).isEqualTo(Duration.ofMinutes(4));
+    }
+
+    @Test
     void blankValuesCountAsUnsetAndBaseUrlLosesItsTrailingSlash() {
         ChatChannelConfig config = config("slack-api", c -> {
             c.setToken(" t ");

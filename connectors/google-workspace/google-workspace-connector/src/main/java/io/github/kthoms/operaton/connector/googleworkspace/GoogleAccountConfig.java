@@ -45,6 +45,7 @@ public class GoogleAccountConfig {
     private int maxRetries = DEFAULT_MAX_RETRIES;
     private Duration retryDelay = Duration.ofMillis(500);
     private Duration maxRetryWait = Duration.ofSeconds(30);
+    private Duration maxCallDuration = Duration.ofMinutes(30);
     private boolean retryUnsafeOperations;
     private boolean allowPublicEditShare;
     private long maxUploadSize = DEFAULT_MAX_CONTENT_SIZE;
@@ -187,6 +188,21 @@ public class GoogleAccountConfig {
     }
 
     /**
+     * The longest one connector call may take in all: the access token request, the API request and its repeat
+     * after a rejected token, with the waits between all attempts. No retry or request starts when it could not
+     * finish inside it (the wait plus one {@code request-timeout} must still fit). At least
+     * {@code request-timeout}, at most 1 hour; default 30 minutes, above the worst case of the default retry
+     * settings (a token request and an API request of 7 minutes each, and both again after a 401).
+     */
+    public Duration getMaxCallDuration() {
+        return maxCallDuration;
+    }
+
+    public void setMaxCallDuration(Duration maxCallDuration) {
+        this.maxCallDuration = maxCallDuration;
+    }
+
+    /**
      * Whether HTTP 5xx is also retried for operations that are not idempotent (append, upload,
      * create folder, share, send): Google may have applied the change before it failed, so a retry
      * can duplicate it. Default {@code false}; HTTP 429 is always retried, the request was refused.
@@ -298,6 +314,7 @@ public class GoogleAccountConfig {
         copy.maxRetries = maxRetries;
         copy.retryDelay = retryDelay;
         copy.maxRetryWait = maxRetryWait;
+        copy.maxCallDuration = maxCallDuration;
         copy.retryUnsafeOperations = retryUnsafeOperations;
         copy.allowPublicEditShare = allowPublicEditShare;
         copy.maxUploadSize = maxUploadSize;
@@ -340,6 +357,14 @@ public class GoogleAccountConfig {
         }
         checkPositive(where, "retry-delay", retryDelay);
         checkPositive(where, "max-retry-wait", maxRetryWait);
+        if (maxCallDuration == null || maxCallDuration.compareTo(requestTimeout) < 0) {
+            throw new GoogleWorkspaceException(
+                    where + "max-call-duration must be at least request-timeout, was " + maxCallDuration);
+        }
+        if (maxCallDuration.compareTo(Duration.ofHours(1)) > 0) {
+            throw new GoogleWorkspaceException(
+                    where + "max-call-duration must not exceed PT1H, was " + maxCallDuration);
+        }
         if (trustStore != null && caCertificate != null) {
             throw new GoogleWorkspaceException(where + "set either trust-store or ca-certificate, not both");
         }
