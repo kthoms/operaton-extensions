@@ -2,6 +2,29 @@
 
 All notable changes to this extension. Generated at release time from Conventional Commits; do not edit by hand.
 
+## [0.2.0](https://github.com/kthoms/operaton-extensions/compare/plugins/identity-scim/v0.1.0...plugins/identity-scim/v0.2.0) (2026-12-16)
+
+### ⚠ Breaking Changes
+
+- **extensions:** refuse plain http to non-loopback hosts unless opted in (SEC-3) (#306) ([788412e](https://github.com/kthoms/operaton-extensions/commit/788412ed546da64644783b0c9828c34f9076cc76))
+
+### Features
+
+- give every Java extension its own Maven Wrapper (#212) ([6a4eacf](https://github.com/kthoms/operaton-extensions/commit/6a4eacf5cad7aa08d3c9ae25a4fa0368c393b0f8))
+- **backport:** agent that brings upstream changes into ported extensions (#204) ([3c92ce5](https://github.com/kthoms/operaton-extensions/commit/3c92ce5e69a8cb31a08a706e98954f9de0f888fa))
+
+### Bug Fixes
+
+- **extensions:** refuse plain http to non-loopback hosts unless opted in (SEC-3) (#306) ([788412e](https://github.com/kthoms/operaton-extensions/commit/788412ed546da64644783b0c9828c34f9076cc76))
+- **extensions:** bound the size of answers read from external systems (#287) ([9b42eaf](https://github.com/kthoms/operaton-extensions/commit/9b42eaf849e4fcbbc3ba271b16e8fb826767b20d))
+- **examples:** publish example ports on the loopback interface only (#222) ([18aaf3b](https://github.com/kthoms/operaton-extensions/commit/18aaf3b6f518adbeccbc64b1c237c1909be2c4b5))
+- **connectors:** refuse dot segments in URL paths built from process input (#166) ([9875639](https://github.com/kthoms/operaton-extensions/commit/9875639b383079a313b5c076be289b9d5ea277fe))
+- bound the whole HTTP exchange, response body included, by the request timeout (#171) ([97d4b35](https://github.com/kthoms/operaton-extensions/commit/97d4b357fda2b9b6c92bf0e86205039c5893d320))
+
+### Tests
+
+- **plugin-identity-scim:** read a real resource id in the body-timeout test (#180) ([9c33e3c](https://github.com/kthoms/operaton-extensions/commit/9c33e3c9dd82deedf0c67f3bded68d0119812c40))
+
 ## [0.1.0](https://github.com/kthoms/operaton-extensions/tree/plugins/identity-scim/v0.1.0/plugins/identity-scim) (2026-12-06)
 
 ### Features
