@@ -9,6 +9,7 @@ import io.github.kthoms.operaton.plugin.sladeadlines.internal.LoggingSlaBreachLi
 import io.github.kthoms.operaton.plugin.sladeadlines.internal.SlaBpmnParseFactory;
 import io.github.kthoms.operaton.plugin.sladeadlines.internal.SlaBreachJobHandler;
 import io.github.kthoms.operaton.plugin.sladeadlines.internal.SlaDispatcher;
+import io.github.kthoms.operaton.plugin.sladeadlines.internal.SlaJobLogIndexCheck;
 import io.github.kthoms.operaton.plugin.sladeadlines.internal.SlaParseListener;
 import io.github.kthoms.operaton.plugin.sladeadlines.internal.SlaTimers;
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
+import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.bpmn.parser.BpmnParseListener;
 import org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin;
 import org.operaton.bpm.engine.impl.cfg.BpmnParseFactory;
@@ -166,6 +168,11 @@ public class SlaDeadlinesPlugin extends AbstractProcessEnginePlugin {
                 defaultCount,
                 listeners.size(),
                 logBreaches ? "on" : "off");
+    }
+
+    @Override
+    public void postProcessEngineBuild(ProcessEngine processEngine) {
+        SlaJobLogIndexCheck.check((ProcessEngineConfigurationImpl) processEngine.getProcessEngineConfiguration());
     }
 
     private static void registerJobHandler(ProcessEngineConfigurationImpl configuration, JobHandler<?> handler) {

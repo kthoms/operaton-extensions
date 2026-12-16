@@ -136,8 +136,35 @@ class JobLogCleanupTest {
                 .as("the rows document the failure while the incident is open")
                 .isGreaterThan(1);
 
+        assertThat(engine.getHistoryService().createHistoricIncidentQuery().count())
+                .isEqualTo(1);
+
         engine.getManagementService().deleteJob(job.getId());
 
         assertThat(logRows(job.getId())).isZero();
+        assertThat(engine.getHistoryService().createHistoricIncidentQuery().count())
+                .as("no historic incident is left that points at a deleted stack trace")
+                .isZero();
+    }
+
+    @Test
+    void anInstanceThatEndsWithAnOpenIncidentTakesTheJobLogAndTheHistoricIncidentAlong() {
+        Job job = startAndGetJob("L-6");
+        failures.set(100);
+        EngineFixtures.clockAt(T0.plus(Duration.ofHours(1)));
+        for (int attempt = 0; attempt < 3; attempt++) {
+            assertThatThrownBy(() -> engine.getManagementService().executeJob(job.getId()))
+                    .hasStackTraceContaining("pager is down");
+        }
+        assertThat(engine.getHistoryService().createHistoricIncidentQuery().count())
+                .isEqualTo(1);
+
+        engine.getTaskService()
+                .complete(
+                        engine.getTaskService().createTaskQuery().singleResult().getId());
+
+        assertThat(logRows(job.getId())).isZero();
+        assertThat(engine.getHistoryService().createHistoricIncidentQuery().count())
+                .isZero();
     }
 }
