@@ -1,0 +1,349 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_release_pipeline" targetNamespace="http://operaton.org/extensions/connector/gitlab/example">
+  <bpmn:error id="Error_forbidden" name="Not allowed" errorCode="GITLAB_FORBIDDEN"/>
+  <bpmn:process id="release-pipeline" name="Release pipeline" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="start" name="Blocking defect found">
+      <bpmn:outgoing>f1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="createIssue" name="Open defect issue" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="title">${defectTitle}</operaton:inputParameter>
+            <operaton:inputParameter name="description">Blocks release ${version}.</operaton:inputParameter>
+            <operaton:inputParameter name="labels">release-blocker</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">FORBIDDEN</operaton:inputParameter>
+            <operaton:outputParameter name="issueIid">${iid}</operaton:outputParameter>
+            <operaton:outputParameter name="issueUrl">${webUrl}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>gitlab-issue-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f1</bpmn:incoming>
+      <bpmn:outgoing>f2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="issueForbidden" name="Not allowed" attachedToRef="createIssue">
+      <bpmn:outgoing>fForbidden</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrorEventDefinition_forbidden" errorRef="Error_forbidden" operaton:errorMessageVariable="issueProblem"/>
+    </bpmn:boundaryEvent>
+    <bpmn:userTask id="openByHand" name="Open defect issue by hand" operaton:candidateGroups="releaseManagers">
+      <bpmn:documentation>GitLab refused to create the defect issue for release ${version}: ${issueProblem}</bpmn:documentation>
+      <bpmn:incoming>fForbidden</bpmn:incoming>
+      <bpmn:outgoing>fByHand</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="handedIssue" name="Handed to release manager (no issue)">
+      <bpmn:incoming>fByHand</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="approve" name="Approve release" operaton:candidateGroups="releaseManagers">
+      <bpmn:documentation>Release ${version} from ${ref} is blocked by ${issueUrl}. Approve to run the release pipeline.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="approved" label="Approve the release?" type="boolean"/>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f2</bpmn:incoming>
+      <bpmn:outgoing>f3</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="decision" name="Approved?" default="fNo">
+      <bpmn:incoming>f3</bpmn:incoming>
+      <bpmn:outgoing>fYes</bpmn:outgoing>
+      <bpmn:outgoing>fNo</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="declineNote" name="Comment: release declined" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="targetType">issue</operaton:inputParameter>
+            <operaton:inputParameter name="targetIid">${issueIid}</operaton:inputParameter>
+            <operaton:inputParameter name="body">Release ${version} was declined.</operaton:inputParameter>
+            <operaton:outputParameter name="declineNoteId">${noteId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>gitlab-comment-create</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>fNo</bpmn:incoming>
+      <bpmn:outgoing>fDeclined</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="declined" name="Release declined">
+      <bpmn:incoming>fDeclined</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="runPipeline" name="Run release pipeline" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="ref">${ref}</operaton:inputParameter>
+            <operaton:inputParameter name="variables">${releaseService.pipelineVariables(version)}</operaton:inputParameter>
+            <operaton:inputParameter name="waitTimeout">${pipelineWait}</operaton:inputParameter>
+            <operaton:inputParameter name="pollInterval">PT1S</operaton:inputParameter>
+            <operaton:outputParameter name="pipelineId">${pipelineId}</operaton:outputParameter>
+            <operaton:outputParameter name="pipelineUrl">${webUrl}</operaton:outputParameter>
+            <operaton:outputParameter name="pipelineFinished">${finished}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>gitlab-pipeline-run</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>fYes</bpmn:incoming>
+      <bpmn:outgoing>f4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="finished" name="Pipeline finished?" default="fWait">
+      <bpmn:incoming>f4</bpmn:incoming>
+      <bpmn:incoming>fChecked</bpmn:incoming>
+      <bpmn:outgoing>fFinished</bpmn:outgoing>
+      <bpmn:outgoing>fStuck</bpmn:outgoing>
+      <bpmn:outgoing>fWait</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:intermediateCatchEvent id="waitPipeline" name="Wait for pipeline">
+      <bpmn:incoming>fWait</bpmn:incoming>
+      <bpmn:outgoing>fPoll</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerEventDefinition_waitPipeline">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">${pipelinePollInterval}</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:serviceTask id="readPipeline" name="Read pipeline status" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:executionListener event="start" expression="${execution.setVariable('pipelineChecks', pipelineChecks + 1)}"/>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="pipelineId">${pipelineId}</operaton:inputParameter>
+            <operaton:outputParameter name="pipelineFinished">${finished}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>gitlab-pipeline-get</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>fPoll</bpmn:incoming>
+      <bpmn:outgoing>fChecked</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="reviewPipeline" name="Review unfinished pipeline" operaton:candidateGroups="releaseManagers">
+      <bpmn:documentation>Pipeline ${pipelineId} (${pipelineUrl}) of release ${version} is still not finished after ${pipelineChecks} status checks. Decide how to proceed outside this process.</bpmn:documentation>
+      <bpmn:incoming>fStuck</bpmn:incoming>
+      <bpmn:outgoing>fReviewed</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="handedPipeline" name="Handed to release manager (pipeline unfinished)">
+      <bpmn:incoming>fReviewed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:serviceTask id="verifyPipeline" name="Verify pipeline result" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="pipelineId">${pipelineId}</operaton:inputParameter>
+            <operaton:inputParameter name="failOnFailure">true</operaton:inputParameter>
+            <operaton:outputParameter name="pipelineStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>gitlab-pipeline-get</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>fFinished</bpmn:incoming>
+      <bpmn:outgoing>f5</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="announce" name="Comment: release pipeline passed" operaton:delegateExpression="${commentCreateDelegate}" operaton:asyncBefore="true">
+      <bpmn:extensionElements>
+        <operaton:failedJobRetryTimeCycle>R1/PT1S</operaton:failedJobRetryTimeCycle>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="targetType">issue</operaton:inputParameter>
+          <operaton:inputParameter name="targetIid">${issueIid}</operaton:inputParameter>
+          <operaton:inputParameter name="body">The release pipeline of ${version} passed: ${pipelineUrl}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>f5</bpmn:incoming>
+      <bpmn:outgoing>f6</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="released" name="Release pipeline passed">
+      <bpmn:incoming>f6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="createIssue"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="createIssue" targetRef="approve"/>
+    <bpmn:sequenceFlow id="fForbidden" sourceRef="issueForbidden" targetRef="openByHand"/>
+    <bpmn:sequenceFlow id="fByHand" sourceRef="openByHand" targetRef="handedIssue"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="approve" targetRef="decision"/>
+    <bpmn:sequenceFlow id="fYes" name="Approved" sourceRef="decision" targetRef="runPipeline">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fNo" name="Declined" sourceRef="decision" targetRef="declineNote"/>
+    <bpmn:sequenceFlow id="fDeclined" sourceRef="declineNote" targetRef="declined"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="runPipeline" targetRef="finished"/>
+    <bpmn:sequenceFlow id="fFinished" name="Yes" sourceRef="finished" targetRef="verifyPipeline">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${pipelineFinished}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fStuck" name="Checked too often" sourceRef="finished" targetRef="reviewPipeline">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${pipelineChecks >= maxPipelineChecks}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="fWait" name="No" sourceRef="finished" targetRef="waitPipeline"/>
+    <bpmn:sequenceFlow id="fPoll" sourceRef="waitPipeline" targetRef="readPipeline"/>
+    <bpmn:sequenceFlow id="fChecked" sourceRef="readPipeline" targetRef="finished"/>
+    <bpmn:sequenceFlow id="fReviewed" sourceRef="reviewPipeline" targetRef="handedPipeline"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="verifyPipeline" targetRef="announce"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="announce" targetRef="released"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_release_pipeline">
+    <bpmndi:BPMNPlane id="BPMNPlane_release_pipeline" bpmnElement="release-pipeline">
+      <bpmndi:BPMNShape id="Shape_start" bpmnElement="start">
+        <dc:Bounds x="152" y="282" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="120" y="322" width="100" height="28"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_createIssue" bpmnElement="createIssue">
+        <dc:Bounds x="240" y="260" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_issueForbidden" bpmnElement="issueForbidden">
+        <dc:Bounds x="272" y="322" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="318" y="356" width="60" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_openByHand" bpmnElement="openByHand">
+        <dc:Bounds x="240" y="420" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_handedIssue" bpmnElement="handedIssue">
+        <dc:Bounds x="400" y="442" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="370" y="482" width="100" height="28"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_approve" bpmnElement="approve">
+        <dc:Bounds x="400" y="260" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_decision" bpmnElement="decision" isMarkerVisible="true">
+        <dc:Bounds x="560" y="275" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="555" y="253" width="60" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_declineNote" bpmnElement="declineNote">
+        <dc:Bounds x="660" y="120" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_declined" bpmnElement="declined">
+        <dc:Bounds x="790" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="765" y="182" width="86" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_runPipeline" bpmnElement="runPipeline">
+        <dc:Bounds x="660" y="260" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_finished" bpmnElement="finished" isMarkerVisible="true">
+        <dc:Bounds x="820" y="275" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="790" y="253" width="110" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_verifyPipeline" bpmnElement="verifyPipeline">
+        <dc:Bounds x="930" y="260" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_announce" bpmnElement="announce">
+        <dc:Bounds x="1090" y="260" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_released" bpmnElement="released">
+        <dc:Bounds x="1250" y="282" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1225" y="322" width="86" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_waitPipeline" bpmnElement="waitPipeline">
+        <dc:Bounds x="827" y="412" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="800" y="454" width="90" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_readPipeline" bpmnElement="readPipeline">
+        <dc:Bounds x="660" y="390" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_reviewPipeline" bpmnElement="reviewPipeline">
+        <dc:Bounds x="930" y="120" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_handedPipeline" bpmnElement="handedPipeline">
+        <dc:Bounds x="1090" y="142" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1050" y="182" width="116" height="40"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_f1" bpmnElement="f1">
+        <di:waypoint x="188" y="300"/>
+        <di:waypoint x="240" y="300"/>
+
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_f2" bpmnElement="f2">
+        <di:waypoint x="340" y="300"/>
+        <di:waypoint x="400" y="300"/>
+
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fForbidden" bpmnElement="fForbidden">
+        <di:waypoint x="290" y="358"/>
+        <di:waypoint x="290" y="420"/>
+
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fByHand" bpmnElement="fByHand">
+        <di:waypoint x="340" y="460"/>
+        <di:waypoint x="400" y="460"/>
+
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_f3" bpmnElement="f3">
+        <di:waypoint x="500" y="300"/>
+        <di:waypoint x="560" y="300"/>
+
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fYes" bpmnElement="fYes">
+        <di:waypoint x="610" y="300"/>
+        <di:waypoint x="660" y="300"/>
+
+        <bpmndi:BPMNLabel><dc:Bounds x="610" y="262" width="52" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fNo" bpmnElement="fNo">
+        <di:waypoint x="585" y="275"/>
+        <di:waypoint x="585" y="160"/>
+        <di:waypoint x="660" y="160"/>
+
+        <bpmndi:BPMNLabel><dc:Bounds x="590" y="200" width="50" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fDeclined" bpmnElement="fDeclined">
+        <di:waypoint x="760" y="160"/>
+        <di:waypoint x="790" y="160"/>
+
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_f4" bpmnElement="f4">
+        <di:waypoint x="760" y="300"/>
+        <di:waypoint x="820" y="300"/>
+
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fFinished" bpmnElement="fFinished">
+        <di:waypoint x="870" y="300"/>
+        <di:waypoint x="930" y="300"/>
+
+        <bpmndi:BPMNLabel><dc:Bounds x="872" y="282" width="22" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fStuck" bpmnElement="fStuck">
+        <di:waypoint x="845" y="275"/>
+        <di:waypoint x="845" y="160"/>
+        <di:waypoint x="930" y="160"/>
+
+        <bpmndi:BPMNLabel><dc:Bounds x="850" y="200" width="100" height="28"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fWait" bpmnElement="fWait">
+        <di:waypoint x="845" y="325"/>
+        <di:waypoint x="845" y="412"/>
+
+        <bpmndi:BPMNLabel><dc:Bounds x="850" y="360" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fPoll" bpmnElement="fPoll">
+        <di:waypoint x="827" y="430"/>
+        <di:waypoint x="760" y="430"/>
+
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fChecked" bpmnElement="fChecked">
+        <di:waypoint x="710" y="390"/>
+        <di:waypoint x="710" y="365"/>
+        <di:waypoint x="833" y="365"/>
+        <di:waypoint x="833" y="313"/>
+
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_fReviewed" bpmnElement="fReviewed">
+        <di:waypoint x="1030" y="160"/>
+        <di:waypoint x="1090" y="160"/>
+
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_f5" bpmnElement="f5">
+        <di:waypoint x="1030" y="300"/>
+        <di:waypoint x="1090" y="300"/>
+
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_f6" bpmnElement="f6">
+        <di:waypoint x="1190" y="300"/>
+        <di:waypoint x="1250" y="300"/>
+
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

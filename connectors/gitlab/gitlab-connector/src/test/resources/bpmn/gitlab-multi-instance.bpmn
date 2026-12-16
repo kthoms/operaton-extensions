@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_gitlab-multi-instance" targetNamespace="http://operaton.org/extensions/gitlab/test">
+  <bpmn:process id="gitlab-multi-instance" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="call" name="call" operaton:class="io.github.kthoms.operaton.connector.gitlab.delegate.CommentCreateDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="targetType">issue</operaton:inputParameter>
+          <operaton:inputParameter name="targetIid">42</operaton:inputParameter>
+          <operaton:inputParameter name="body">Comment on 42</operaton:inputParameter>
+          <operaton:inputParameter name="resultPrefix">c</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:multiInstanceLoopCharacteristics operaton:collection="${iids}" operaton:elementVariable="iid"/>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="call"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="call" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
