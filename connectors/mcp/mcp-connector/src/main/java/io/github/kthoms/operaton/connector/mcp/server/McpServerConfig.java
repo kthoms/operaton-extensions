@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.mcp.server;
 
 import io.github.kthoms.operaton.connector.mcp.McpException;
+import io.github.kthoms.operaton.connector.mcp.internal.LongText;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -74,6 +75,14 @@ public class McpServerConfig {
         public void setRequired(boolean required) {
             this.required = required;
         }
+
+        Input copy() {
+            Input copy = new Input();
+            copy.type = type;
+            copy.description = description;
+            copy.required = required;
+            return copy;
+        }
     }
 
     /** One named client: its bearer token and, optionally, the tools it may call. */
@@ -101,6 +110,13 @@ public class McpServerConfig {
          */
         public void setTools(List<String> tools) {
             this.tools = tools == null ? new ArrayList<>() : new ArrayList<>(tools);
+        }
+
+        Client copy() {
+            Client copy = new Client();
+            copy.token = token;
+            copy.tools = new ArrayList<>(tools);
+            return copy;
         }
     }
 
@@ -163,6 +179,17 @@ public class McpServerConfig {
         public void setOutputVariables(List<String> outputVariables) {
             this.outputVariables = outputVariables == null ? new ArrayList<>() : new ArrayList<>(outputVariables);
         }
+
+        Tool copy() {
+            Tool copy = new Tool();
+            copy.processDefinitionKey = processDefinitionKey;
+            copy.title = title;
+            copy.description = description;
+            copy.inputs = new LinkedHashMap<>();
+            inputs.forEach((inputName, input) -> copy.inputs.put(inputName, input == null ? null : input.copy()));
+            copy.outputVariables = new ArrayList<>(outputVariables);
+            return copy;
+        }
     }
 
     private String name;
@@ -177,6 +204,7 @@ public class McpServerConfig {
     private boolean allowAnonymous;
     private Duration blockingTimeout = DEFAULT_BLOCKING_TIMEOUT;
     private Duration pollInterval = DEFAULT_POLL_INTERVAL;
+    private int stringVariableLimit = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
 
     public String getName() {
         return name;
@@ -308,9 +336,53 @@ public class McpServerConfig {
         this.pollInterval = pollInterval;
     }
 
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    /**
+     * The longest text of a tool argument that is stored as a string variable of the started process, 1 to 4000;
+     * a longer argument is stored as a JSON object value that reads back as the same {@code String} (needs Spin
+     * JSON in the engine). Default 2000, the width of the engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; the
+     * other supported databases hold 4000. A value outside 1 to 4000 stops the server from starting.
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+    }
+
+    /**
+     * A deep copy of every setting. {@link McpProcessServer} validates and keeps a copy, so a later change of the
+     * bound bean (a property refresh, a setter call) can never bypass {@link #validate()}. A {@code null} tool,
+     * input or client stays {@code null}, so that {@link #validate()} reports it.
+     */
+    McpServerConfig copy() {
+        McpServerConfig copy = new McpServerConfig();
+        copy.name = name;
+        copy.version = version;
+        copy.instructions = instructions;
+        copy.tools = new LinkedHashMap<>();
+        tools.forEach((toolName, tool) -> copy.tools.put(toolName, tool == null ? null : tool.copy()));
+        copy.statusTool = statusTool;
+        copy.bearerTokens = new ArrayList<>(bearerTokens);
+        copy.clients = new LinkedHashMap<>();
+        clients.forEach((clientName, client) -> copy.clients.put(clientName, client == null ? null : client.copy()));
+        copy.allowedOrigins = new ArrayList<>(allowedOrigins);
+        copy.allowedHosts = new ArrayList<>(allowedHosts);
+        copy.allowAnonymous = allowAnonymous;
+        copy.blockingTimeout = blockingTimeout;
+        copy.pollInterval = pollInterval;
+        copy.stringVariableLimit = stringVariableLimit;
+        return copy;
+    }
+
     /** @throws McpException if the configuration is incomplete or inconsistent */
     public void validate() {
         String where = "MCP server: ";
+        try {
+            LongText.checkLimit(stringVariableLimit);
+        } catch (McpException e) {
+            throw new McpException(where + "server." + e.getMessage(), e);
+        }
         if (isBlank(name)) {
             throw new McpException(where + "name is required");
         }

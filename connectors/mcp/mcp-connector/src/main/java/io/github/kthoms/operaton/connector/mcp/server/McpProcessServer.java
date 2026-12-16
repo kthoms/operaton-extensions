@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.connector.mcp.server;
 
 import io.github.kthoms.operaton.connector.mcp.McpException;
 import io.github.kthoms.operaton.connector.mcp.internal.Json;
+import io.github.kthoms.operaton.connector.mcp.internal.LongText;
 import io.modelcontextprotocol.common.McpTransportContext;
 import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpStatelessSyncServer;
@@ -63,6 +64,7 @@ public final class McpProcessServer {
     private final RuntimeService runtime;
     private final HistoryService history;
     private final McpServerConfig config;
+    private final ProcessEngineConfigurationImpl engineConfiguration;
     /** One accepted token: its SHA-256 digest, the client it identifies and the tools it may call (null: all). */
     private record Credential(byte[] digest, String client, java.util.Set<String> tools) {}
 
@@ -70,11 +72,12 @@ public final class McpProcessServer {
 
     /**
      * @param engine the engine that runs the tools' processes
-     * @param config the configuration; validated here, do not change it afterwards
+     * @param config the configuration; validated and snapshotted here, later changes to this object have no effect
      * @throws McpException if the configuration is invalid or the engine's history level is too low
      */
     public McpProcessServer(ProcessEngine engine, McpServerConfig config) {
-        config.validate();
+        McpServerConfig snapshot = config.copy();
+        snapshot.validate();
         if (!(engine.getProcessEngineConfiguration() instanceof ProcessEngineConfigurationImpl impl)) {
             throw new McpException("The MCP server needs an engine with a ProcessEngineConfigurationImpl");
         }
@@ -85,12 +88,13 @@ public final class McpProcessServer {
         }
         this.runtime = engine.getRuntimeService();
         this.history = engine.getHistoryService();
-        this.config = config;
-        for (String token : config.getBearerTokens()) {
+        this.config = snapshot;
+        this.engineConfiguration = impl;
+        for (String token : snapshot.getBearerTokens()) {
             byte[] digest = sha256(token);
             credentials.add(new Credential(digest, "client-" + hex(digest, 6), null));
         }
-        config.getClients()
+        snapshot.getClients()
                 .forEach((name, client) -> credentials.add(new Credential(
                         sha256(client.getToken()),
                         name,
@@ -269,6 +273,13 @@ public final class McpProcessServer {
         }
         variables.put(VAR_CLIENT, client);
         variables.put(VAR_TOOL, name);
+        try {
+            storable(variables);
+        } catch (McpException e) {
+            // an argument longer than the string-variable-limit needs a JSON serializer in the engine: say so
+            LOG.error("MCP tool '{}': an argument cannot be stored as a process variable: {}", name, e.getMessage());
+            return failure("The process could not be started: " + e.getMessage());
+        }
         ProcessInstance instance;
         try {
             instance = runtime.startProcessInstanceByKey(tool.getProcessDefinitionKey(), variables);
@@ -284,6 +295,18 @@ public final class McpProcessServer {
             snapshot = snapshot(id, name, tool);
         }
         return result(snapshot);
+    }
+
+    /**
+     * Replaces every text longer than the {@code string-variable-limit} by a JSON object value, which the engine
+     * stores in a byte array row and which reads back as the same {@code String}: the argument of an agent is never
+     * refused for its length, and never reaches the database as a string variable it cannot hold.
+     *
+     * @throws McpException when such a value is needed and the engine has no JSON serializer
+     */
+    private void storable(Map<String, Object> variables) {
+        int limit = config.getStringVariableLimit();
+        variables.replaceAll((variable, value) -> LongText.value(value, limit, engineConfiguration));
     }
 
     private static final class InvalidArgumentException extends RuntimeException {
