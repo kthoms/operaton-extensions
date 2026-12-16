@@ -131,7 +131,7 @@ yet shows its status, "Incubating".
 | [Secrets Provider](plugins/secrets-provider/README.md) | Resolves secrets in engine expressions with a secret() function backed by environment variables, a mounted secrets directory or HashiCorp Vault, and keeps their values out of variables and history. | 2.0, 2.1, 2.2 | Incubating |
 | [SLA Deadlines](plugins/sla-deadlines/README.md) | Declares SLAs on processes and user tasks as extension properties and reports breaches as log events, listener callbacks and Micrometer counters. | 2.0, 2.1, 2.2 | Incubating |
 | [Typed Variables](plugins/typed-variables/README.md) | Declares process variable names and types once and gives delegates, listeners, external task workers and tests type-safe access to them. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
-| [Variable Encryption Plugin](plugins/variable-encryption/README.md) | Encrypts selected process variables at rest with AES-256-GCM, transparently to the engine API, including their history. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Variable Encryption Plugin](plugins/variable-encryption/README.md) | Encrypts selected process variables at rest with AES-256-GCM, transparently to the engine API, including their history. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 <!-- catalog:plugins:end -->
 
 ### 🌐 External task clients

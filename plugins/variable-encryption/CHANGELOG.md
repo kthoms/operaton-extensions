@@ -2,6 +2,23 @@
 
 All notable changes to this extension. Generated at release time from Conventional Commits; do not edit by hand.
 
+## [0.2.0](https://github.com/kthoms/operaton-extensions/compare/plugins/variable-encryption/v0.1.0...plugins/variable-encryption/v0.2.0) (2026-12-16)
+
+### ⚠ Breaking Changes
+
+- **plugin-variable-encryption:** encrypt before the job executor can run (#310) ([8502154](https://github.com/kthoms/operaton-extensions/commit/850215480ac83ce91072ef005a017b9c35ec522b))
+- **connectors:** configurable string limit, default 2000 for Oracle (#195) ([4cdc18a](https://github.com/kthoms/operaton-extensions/commit/4cdc18afe190436ecc56486b18deb4b8be9ef844))
+
+### Features
+
+- give every Java extension its own Maven Wrapper (#212) ([6a4eacf](https://github.com/kthoms/operaton-extensions/commit/6a4eacf5cad7aa08d3c9ae25a4fa0368c393b0f8))
+
+### Bug Fixes
+
+- **plugin-variable-encryption:** encrypt before the job executor can run (#310) ([8502154](https://github.com/kthoms/operaton-extensions/commit/850215480ac83ce91072ef005a017b9c35ec522b))
+- **examples:** publish example ports on the loopback interface only (#222) ([18aaf3b](https://github.com/kthoms/operaton-extensions/commit/18aaf3b6f518adbeccbc64b1c237c1909be2c4b5))
+- **connectors:** configurable string limit, default 2000 for Oracle (#195) ([4cdc18a](https://github.com/kthoms/operaton-extensions/commit/4cdc18afe190436ecc56486b18deb4b8be9ef844))
+
 ## [0.1.0](https://github.com/kthoms/operaton-extensions/tree/plugins/variable-encryption/v0.1.0/plugins/variable-encryption) (2026-12-06)
 
 ### Features
