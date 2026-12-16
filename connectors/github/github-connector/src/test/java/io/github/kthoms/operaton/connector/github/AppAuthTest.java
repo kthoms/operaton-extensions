@@ -69,6 +69,36 @@ class AppAuthTest {
     }
 
     @Test
+    void theInstallationTokenRequestSharesTheMaxCallDurationOfTheCall() {
+        // the token request is limited once (Retry-After 6 s), then the API call is limited as well: the call
+        // has 12 s, request-timeout is 5 s, so after the 6 s spent on the token the API call may not wait again
+        GithubStub.SERVER.stubFor(post(urlEqualTo(TOKEN_PATH))
+                .inScenario("token")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(aResponse().withStatus(429).withHeader("retry-after", "6"))
+                .willSetStateTo("ok"));
+        GithubStub.SERVER.stubFor(post(urlEqualTo(TOKEN_PATH))
+                .inScenario("token")
+                .whenScenarioStateIs("ok")
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withBody("{\"token\":\"ghs_t\",\"expires_at\":\"2026-12-06T11:00:00Z\"}")));
+        GithubStub.SERVER.stubFor(
+                get(urlEqualTo(API)).willReturn(aResponse().withStatus(429).withHeader("retry-after", "6")));
+        RecordingSleeper sleeper = new RecordingSleeper();
+        GithubAccountConfig config = GithubStub.app();
+        config.setRequestTimeout(Duration.ofSeconds(5));
+        config.setMaxRetryWait(Duration.ofSeconds(30));
+        config.setMaxCallDuration(Duration.ofSeconds(13));
+        GithubClient client = new GithubClient("app", config, sleeper, clock);
+
+        assertThatThrownBy(() -> client.get(API, Map.of())).isInstanceOf(GithubRateLimitedException.class);
+
+        assertThat(sleeper.waits).containsExactly(Duration.ofSeconds(6)); // the token's wait only
+        GithubStub.SERVER.verify(1, getRequestedFor(urlEqualTo(API)));
+    }
+
+    @Test
     void signsAnRs256JwtThatGithubCanVerifyAndUsesTheInstallationToken() throws Exception {
         stubInstallationToken("ghs_installation-one", "2026-12-06T11:00:00Z");
         stubApi("ghs_installation-one");

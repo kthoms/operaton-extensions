@@ -124,7 +124,30 @@ class TwilioAccountConfigTest {
         config.setRequestTimeout(Duration.ofSeconds(30));
         config.setMaxRetries(2);
         config.setMaxRetryWait(Duration.ofSeconds(20));
+        config.setMaxCallDuration(Duration.ofMinutes(10));
         assertThat(config.worstCaseCall()).isEqualTo(Duration.ofSeconds(130));
+        // the default max-call-duration of 2 minutes caps it
+        config.setMaxCallDuration(Duration.ofMinutes(2));
+        assertThat(config.worstCaseCall()).isEqualTo(Duration.ofSeconds(120));
+    }
+
+    @Test
+    void maxCallDurationIsBoundedByTheRequestTimeoutAndOneHour() {
+        assertRejected(c -> c.setMaxCallDuration(null), "max-call-duration must be at least request-timeout");
+        assertRejected(
+                c -> {
+                    c.setRequestTimeout(Duration.ofSeconds(20));
+                    c.setMaxCallDuration(Duration.ofSeconds(19));
+                },
+                "max-call-duration must be at least request-timeout");
+        assertRejected(c -> c.setMaxCallDuration(Duration.ofHours(2)), "max-call-duration must not exceed PT1H");
+        TwilioAccountConfig boundary = valid();
+        boundary.setRequestTimeout(Duration.ofSeconds(20));
+        boundary.setMaxCallDuration(Duration.ofSeconds(20));
+        boundary.validate("main");
+        boundary.setMaxCallDuration(Duration.ofHours(1));
+        boundary.validate("main");
+        assertThat(valid().getMaxCallDuration()).isEqualTo(Duration.ofMinutes(3));
     }
 
     @Test

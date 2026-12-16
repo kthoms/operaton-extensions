@@ -112,12 +112,13 @@ final class GoogleHttp {
             String contentType,
             boolean idempotent,
             long maxResponseBytes) {
+        CallBudget budget = new CallBudget(config.getMaxCallDuration(), config.getRequestTimeout());
         int retries = 0;
         boolean tokenRefreshed = false;
         while (true) {
             HttpRequest.Builder request = HttpRequest.newBuilder(uri)
                     .timeout(config.getRequestTimeout())
-                    .header("Authorization", "Bearer " + accessToken());
+                    .header("Authorization", "Bearer " + accessToken(budget));
             headers.forEach(request::header);
             if (body != null) {
                 request.header("Content-Type", contentType);
@@ -125,6 +126,7 @@ final class GoogleHttp {
             } else {
                 request.method(method, HttpRequest.BodyPublishers.noBody());
             }
+            requireRoom(budget, describe(method, uri));
             Response response = exchange(request.build(), maxResponseBytes, describe(method, uri));
             if (response.status() >= 200 && response.status() <= 299) {
                 return response;
@@ -155,6 +157,12 @@ final class GoogleHttp {
                         failure.getMessage() + " (still failing after " + retries + " "
                                 + (retries == 1 ? "retry" : "retries") + ")");
             }
+            if (budget.cannotAfford(wait)) {
+                throw withMessage(
+                        failure,
+                        failure.getMessage() + " (not retrying: another attempt after " + wait
+                                + " could pass max-call-duration " + budget.max() + ")");
+            }
             retries++;
             LOG.warn(
                     "{} answered HTTP {}; retry {}/{} after {}",
@@ -163,7 +171,16 @@ final class GoogleHttp {
                     retries,
                     config.getMaxRetries(),
                     wait);
+            budget.slept(wait);
             pause(wait, describe(method, uri));
+        }
+    }
+
+    /** Fails a request that would start after the {@code max-call-duration} of its call is used up. */
+    private static void requireRoom(CallBudget budget, String what) {
+        if (!budget.mayStartRequest()) {
+            throw new GoogleWorkspaceException("Cannot call " + what + ": the max-call-duration " + budget.max()
+                    + " of the call is used up by earlier requests of the same call");
         }
     }
 
@@ -271,7 +288,7 @@ final class GoogleHttp {
 
     // --- OAuth access token -------------------------------------------------------------------
 
-    private String accessToken() {
+    private String accessToken(CallBudget budget) {
         String token = accessToken;
         if (token != null && clock.instant().isBefore(accessTokenExpiry.minus(TOKEN_SKEW))) {
             return token;
@@ -280,7 +297,7 @@ final class GoogleHttp {
             if (accessToken != null && clock.instant().isBefore(accessTokenExpiry.minus(TOKEN_SKEW))) {
                 return accessToken;
             }
-            fetchToken();
+            fetchToken(budget);
             return accessToken;
         }
     }
@@ -293,7 +310,7 @@ final class GoogleHttp {
     }
 
     /** Exchanges a signed JWT for an access token (RFC 7523 grant); called under {@link #tokenLock}. */
-    private void fetchToken() {
+    private void fetchToken(CallBudget budget) {
         long now = clock.instant().getEpochSecond();
         String assertion = key.assertion(config.getScopes(), config.getSubject(), now);
         String form =
@@ -309,6 +326,7 @@ final class GoogleHttp {
                     .header("Accept", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(form, StandardCharsets.UTF_8))
                     .build();
+            requireRoom(budget, what);
             Response response = exchange(request, MAX_JSON_BYTES, what);
             int status = response.status();
             if (status >= 200 && status <= 299) {
@@ -336,8 +354,14 @@ final class GoogleHttp {
                         + ", the service asks to wait " + wait + ", more than max-retry-wait "
                         + config.getMaxRetryWait());
             }
+            if (budget.cannotAfford(wait)) {
+                throw new GoogleWorkspaceException("Cannot obtain an access token from " + what + ": HTTP " + status
+                        + ", not retrying: another attempt after " + wait + " could pass max-call-duration "
+                        + budget.max());
+            }
             retries++;
             LOG.warn("{} answered HTTP {}; retry {}/{} after {}", what, status, retries, config.getMaxRetries(), wait);
+            budget.slept(wait);
             pause(wait, what);
         }
     }

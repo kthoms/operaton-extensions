@@ -67,6 +67,8 @@ final class HttpCaller {
     private final int maxRetries;
     private final Duration retryDelay;
     private final Duration maxRetryWait;
+    private final Duration maxCallDuration;
+    private final Duration timeout;
     private final Sleeper sleeper;
 
     HttpCaller(String description, GraphAccountConfig config, Sleeper sleeper) {
@@ -82,6 +84,8 @@ final class HttpCaller {
         this.maxRetries = config.getMaxRetries();
         this.retryDelay = config.getRetryDelay();
         this.maxRetryWait = config.getMaxRetryWait();
+        this.maxCallDuration = config.getMaxCallDuration();
+        this.timeout = config.getRequestTimeout();
         this.sleeper = sleeper;
     }
 
@@ -111,11 +115,31 @@ final class HttpCaller {
      * @return the last answer, successful or not
      */
     Raw send(HttpRequest request, boolean idempotent, long maxBytes) {
-        return send(request, idempotent, maxBytes, maxRetries, maxRetryWait);
+        return send(request, idempotent, maxBytes, newBudget());
     }
 
-    /** Like {@link #send(HttpRequest, boolean, long)} with its own retry budget (used while a lock is held). */
-    Raw send(HttpRequest request, boolean idempotent, long maxBytes, int maxRetries, Duration maxRetryWait) {
+    /** The budget of one connector call: {@code max-call-duration}, started now. */
+    CallBudget newBudget() {
+        return new CallBudget(maxCallDuration, timeout);
+    }
+
+    /** Like {@link #send(HttpRequest, boolean, long)} within the budget of a call that makes several requests. */
+    Raw send(HttpRequest request, boolean idempotent, long maxBytes, CallBudget budget) {
+        return send(request, idempotent, maxBytes, maxRetries, maxRetryWait, budget);
+    }
+
+    /** Like {@link #send(HttpRequest, boolean, long, CallBudget)} with its own retry limits (used while a lock is held). */
+    Raw send(
+            HttpRequest request,
+            boolean idempotent,
+            long maxBytes,
+            int maxRetries,
+            Duration maxRetryWait,
+            CallBudget budget) {
+        if (!budget.mayStartRequest()) {
+            throw new GraphException("Cannot call " + description + ": the max-call-duration " + budget.max()
+                    + " of the call is used up by earlier requests of the same call");
+        }
         int retries = 0;
         while (true) {
             Raw raw = null;
@@ -133,7 +157,16 @@ final class HttpCaller {
                 return raw;
             }
             Duration wait = requested != null ? requested : retryDelay.multipliedBy(1L << Math.min(retries, 20));
-            if (retries >= maxRetries || wait.compareTo(maxRetryWait) > 0) {
+            boolean overBudget = budget.cannotAfford(wait);
+            if (retries >= maxRetries || wait.compareTo(maxRetryWait) > 0 || overBudget) {
+                if (overBudget && retries < maxRetries && wait.compareTo(maxRetryWait) <= 0) {
+                    LOG.warn(
+                            "{} answered {}; not retrying: another attempt after {} could pass max-call-duration {}",
+                            description,
+                            raw == null ? "with an I/O failure" : "HTTP " + raw.status(),
+                            wait,
+                            budget.max());
+                }
                 if (raw != null) {
                     return raw;
                 }
@@ -147,6 +180,7 @@ final class HttpCaller {
                     retries,
                     maxRetries,
                     wait);
+            budget.slept(wait);
             try {
                 sleeper.sleep(wait);
             } catch (InterruptedException e) {

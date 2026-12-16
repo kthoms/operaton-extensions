@@ -145,8 +145,8 @@ class JiraInstanceConfigTest {
                 Arguments.of(
                         "a long operation timeout",
                         cloud(),
-                        (Consumer<JiraInstanceConfig>) c -> c.setOperationTimeout(Duration.ofMinutes(5)),
-                        "operation-timeout must not exceed PT4M"),
+                        (Consumer<JiraInstanceConfig>) c -> c.setMaxCallDuration(Duration.ofMinutes(5)),
+                        "max-call-duration must not exceed PT4M"),
                 Arguments.of(
                         "a long connect timeout",
                         cloud(),
@@ -172,18 +172,18 @@ class JiraInstanceConfigTest {
                         "a huge operation timeout",
                         cloud(),
                         (Consumer<JiraInstanceConfig>)
-                                c -> c.setOperationTimeout(Duration.ofDays(Long.MAX_VALUE / 86_400)),
-                        "operation-timeout must not exceed PT4M"),
+                                c -> c.setMaxCallDuration(Duration.ofDays(Long.MAX_VALUE / 86_400)),
+                        "max-call-duration must not exceed PT4M"),
                 Arguments.of(
                         "no operation timeout",
                         cloud(),
-                        (Consumer<JiraInstanceConfig>) c -> c.setOperationTimeout(null),
-                        "operation-timeout must be a positive duration"),
+                        (Consumer<JiraInstanceConfig>) c -> c.setMaxCallDuration(null),
+                        "max-call-duration must be a positive duration"),
                 Arguments.of(
                         "zero operation timeout",
                         cloud(),
-                        (Consumer<JiraInstanceConfig>) c -> c.setOperationTimeout(Duration.ZERO),
-                        "operation-timeout must be a positive duration"),
+                        (Consumer<JiraInstanceConfig>) c -> c.setMaxCallDuration(Duration.ZERO),
+                        "max-call-duration must be a positive duration"),
                 Arguments.of(
                         "negative retry delay",
                         cloud(),
@@ -222,11 +222,63 @@ class JiraInstanceConfigTest {
     }
 
     @Test
+    void maxCallDurationMustCoverOneRequestTimeout() {
+        JiraInstanceConfig config = cloud();
+        config.setRequestTimeout(Duration.ofSeconds(20));
+        config.setMaxCallDuration(Duration.ofSeconds(19));
+        assertThatThrownBy(() -> new JiraInstanceRegistry(Map.of("a", config), null))
+                .hasMessageContaining("max-call-duration must be at least request-timeout");
+        config.setMaxCallDuration(Duration.ofSeconds(20));
+        assertThat(new JiraInstanceRegistry(Map.of("a", config), null).names()).containsExactly("a");
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void theFormerNameOperationTimeoutStillWorksAsADeprecatedAlias() {
+        JiraInstanceConfig config = cloud();
+        config.setOperationTimeout(Duration.ofSeconds(90));
+        assertThat(config.getMaxCallDuration()).isEqualTo(Duration.ofSeconds(90));
+        assertThat(config.getOperationTimeout()).isEqualTo(Duration.ofSeconds(90));
+        assertThat(config.copy().getMaxCallDuration()).isEqualTo(Duration.ofSeconds(90));
+
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(JiraInstanceConfig.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            assertThat(new JiraInstanceRegistry(Map.of("acme", config), null).names())
+                    .containsExactly("acme");
+        } finally {
+            logger.detachAppender(appender);
+        }
+        assertThat(appender.list).anySatisfy(event -> {
+            assertThat(event.getLevel()).isEqualTo(ch.qos.logback.classic.Level.WARN);
+            assertThat(event.getFormattedMessage())
+                    .contains("Jira instance 'acme'")
+                    .contains("operation-timeout is deprecated");
+        });
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void settingBothNamesFailsTheStartNamingTheInstance() {
+        JiraInstanceConfig config = cloud();
+        config.setOperationTimeout(Duration.ofSeconds(90));
+        config.setMaxCallDuration(Duration.ofSeconds(90));
+        assertThatThrownBy(() -> new JiraInstanceRegistry(Map.of("acme", config), null))
+                .hasMessageContaining("Jira instance 'acme'")
+                .hasMessageContaining("both operation-timeout")
+                .hasMessageContaining("max-call-duration");
+    }
+
+    @Test
     void theDefaultsAndTheLimitsAreAccepted() {
         JiraInstanceConfig config = cloud();
-        assertThat(config.getOperationTimeout()).isEqualTo(Duration.ofMinutes(3));
+        assertThat(config.getMaxCallDuration()).isEqualTo(Duration.ofMinutes(3));
         config.setRequestTimeout(Duration.ofMinutes(4));
-        config.setOperationTimeout(Duration.ofMinutes(4));
+        config.setMaxCallDuration(Duration.ofMinutes(4));
         config.setMaxRetryWait(Duration.ofMinutes(4));
         config.setMaxRetries(10);
 
