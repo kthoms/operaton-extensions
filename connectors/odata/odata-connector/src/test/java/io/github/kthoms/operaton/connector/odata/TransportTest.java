@@ -457,14 +457,15 @@ class TransportTest {
     }
 
     @Test
-    void aWaitThatDoesNotFitIntoTheOperationTimeoutFailsInsteadOfWaiting() {
+    void aWaitThatDoesNotFitIntoTheMaxCallDurationFailsInsteadOfWaiting() {
         stubSequence(ORDER, 1, 429, "5");
         ODataServiceConfig config = Fixture.basic(base);
-        config.setOperationTimeout(Duration.ofSeconds(2));
+        config.setRequestTimeout(Duration.ofSeconds(1));
+        config.setMaxCallDuration(Duration.ofSeconds(2));
 
         assertThatThrownBy(
                         () -> Fixture.client(config, sleeper, Clock.systemUTC()).execute(read(), true))
-                .hasMessageContaining("does not fit into the operation-timeout");
+                .hasMessageContaining("does not fit into the max-call-duration");
         assertThat(sleeper.waits()).isEmpty();
     }
 

@@ -58,6 +58,7 @@ public class GraphAccountConfig {
     private int maxRetries = 2;
     private Duration retryDelay = Duration.ofSeconds(1);
     private Duration maxRetryWait = Duration.ofSeconds(20);
+    private Duration maxCallDuration = Duration.ofMinutes(4);
     private long maxDownloadBytes = 10 * MIB;
     private long maxUploadBytes = 10 * MIB;
     private long maxAttachmentBytes = 3 * MIB;
@@ -257,6 +258,21 @@ public class GraphAccountConfig {
         this.maxRetryWait = maxRetryWait;
     }
 
+    /**
+     * The longest one connector call may take in all: waiting for the access token, the token request, the Graph
+     * request, its repeat after a rejected token and the download of a redirect, with the waits between all
+     * attempts. No retry or request starts when it could not finish inside it (the wait plus one
+     * {@code request-timeout} must still fit). At least {@code request-timeout}, at most 1 hour; default 4
+     * minutes, which is above the worst case of the default retry settings (230 seconds).
+     */
+    public Duration getMaxCallDuration() {
+        return maxCallDuration;
+    }
+
+    public void setMaxCallDuration(Duration maxCallDuration) {
+        this.maxCallDuration = maxCallDuration;
+    }
+
     public long getMaxDownloadBytes() {
         return maxDownloadBytes;
     }
@@ -291,7 +307,8 @@ public class GraphAccountConfig {
         Duration tokenWait = maxRetryWait.compareTo(Duration.ofSeconds(10)) < 0 ? maxRetryWait : Duration.ofSeconds(10);
         Duration token = requestTimeout.multipliedBy(2).plus(Math.min(maxRetries, 1) == 0 ? Duration.ZERO : tokenWait);
         Duration call = requestTimeout.multipliedBy(maxRetries + 1L).plus(maxRetryWait.multipliedBy(maxRetries));
-        return requestTimeout.plus(token).plus(call);
+        Duration total = requestTimeout.plus(token).plus(call);
+        return min(total, maxCallDuration);
     }
 
     /** Whether the calls run as a user (refresh token grant) rather than as the application. */
@@ -342,6 +359,12 @@ public class GraphAccountConfig {
         requirePositive(requestTimeout, where + "request-timeout");
         requirePositive(retryDelay, where + "retry-delay");
         requirePositive(maxRetryWait, where + "max-retry-wait");
+        require(
+                maxCallDuration != null && maxCallDuration.compareTo(requestTimeout) >= 0,
+                where + "max-call-duration must be at least request-timeout, was " + maxCallDuration);
+        require(
+                maxCallDuration.compareTo(Duration.ofHours(1)) <= 0,
+                where + "max-call-duration must not exceed PT1H, was " + maxCallDuration);
         require(maxRetries >= 0 && maxRetries <= 10, where + "max-retries must be between 0 and 10, was " + maxRetries);
         requireLimit(maxDownloadBytes, where + "max-download-bytes");
         requireLimit(maxUploadBytes, where + "max-upload-bytes");
@@ -367,6 +390,10 @@ public class GraphAccountConfig {
         require(
                 Uris.isSecure(uri),
                 what + " must be an https URL (http is accepted only for localhost, 127.0.0.1 and [::1])");
+    }
+
+    private static Duration min(Duration a, Duration b) {
+        return a.compareTo(b) < 0 ? a : b;
     }
 
     private static void requirePositive(Duration value, String what) {
@@ -419,6 +446,7 @@ public class GraphAccountConfig {
         copy.maxRetries = maxRetries;
         copy.retryDelay = retryDelay;
         copy.maxRetryWait = maxRetryWait;
+        copy.maxCallDuration = maxCallDuration;
         copy.maxDownloadBytes = maxDownloadBytes;
         copy.maxUploadBytes = maxUploadBytes;
         copy.maxAttachmentBytes = maxAttachmentBytes;

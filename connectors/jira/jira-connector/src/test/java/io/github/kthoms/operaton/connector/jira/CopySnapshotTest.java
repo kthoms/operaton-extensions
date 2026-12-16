@@ -42,7 +42,7 @@ class CopySnapshotTest {
         JiraInstanceConfig copy = original.copy();
 
         assertThat(copy).isNotSameAs(original);
-        assertThat(fields).isEqualTo(11);
+        assertThat(fields).isEqualTo(13);
         for (Field field : JiraInstanceConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
                 field.setAccessible(true);

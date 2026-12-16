@@ -55,6 +55,28 @@ Spring Boot: the starter registers the plugin, the registry, the delegate bean `
 
 Shared engine / distribution: put `telegram-connector.jar` into the engine's `lib/` and add the plugin to the engine configuration as above. The inbound side starts when the engine has been built.
 
+```java
+public class EnvTelegramConnectorPlugin extends TelegramConnectorPlugin {
+    public EnvTelegramConnectorPlugin() {
+        this(System::getenv);
+    }
+
+    EnvTelegramConnectorPlugin(UnaryOperator<String> env) {
+        TelegramBotConfig config = new TelegramBotConfig();
+        config.setToken(env.apply("TELEGRAM_BOT_TOKEN"));
+        setBots(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvTelegramConnectorPlugin</class>
+</plugin>
+```
+
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine (the test `SharedEnginePluginTest` registers exactly this class).
+
 ## Usage
 
 ### Sending
@@ -184,6 +206,7 @@ Spring Boot prefix `operaton.extensions.connector.telegram.`; on a plain engine 
 | `bots.<name>.max-retries` | `2` | Retries after flood control (429); `0` turns them off. |
 | `bots.<name>.retry-delay` | `PT1S` | Wait before a retry when Telegram names none. |
 | `bots.<name>.max-retry-wait` | `PT30S` | Longest wait accepted for one retry; a longer request fails the call. |
+| `bots.<name>.max-call-duration` | `PT5M` | The longest one call may take across all attempts, including the waits between them: no retry starts when it could not finish inside it (the wait plus one attempt must still fit; an attempt is `request-timeout`, a long poll adds `poll-timeout`). At least `request-timeout`, and with `inbound-mode: polling` at least `request-timeout + poll-timeout`, otherwise the engine refuses to start; at most `PT1H`. The default is above the worst case of the default retry settings (240 s for a long poll), so it does not shorten a call that ran before this setting existed. |
 | `bots.<name>.default-chat-id` | | Chat used when a call names none. |
 | `bots.<name>.default-parse-mode` | | `HTML`, `MarkdownV2` or `Markdown`. |
 | `bots.<name>.max-upload-bytes` | `52428800` | Largest file uploaded from memory (the Bot API's limit for documents). |

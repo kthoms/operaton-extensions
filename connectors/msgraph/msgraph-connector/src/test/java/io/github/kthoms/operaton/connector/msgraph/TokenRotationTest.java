@@ -138,8 +138,9 @@ class TokenRotationTest {
     void worstCaseCallAndTheLockTimeWarning() {
         GraphAccountConfig defaults = GraphStub.app();
         defaults.validate("t");
-        // defaults: 30 s lock wait + token (2 x 30 s + 10 s) + call (3 x 30 s + 2 x 20 s) = 230 s, below the
-        // engine's default job lock time of 300 s, so a default account never triggers the warning
+        // defaults: 30 s lock wait + token (2 x 30 s + 10 s) + call (3 x 30 s + 2 x 20 s) = 230 s, below the default
+        // max-call-duration of 240 s and the engine's default job lock time of 300 s, so a
+        // default account never triggers the warning
         assertThat(defaults.worstCaseCall()).isEqualTo(Duration.ofSeconds(230));
         assertThat(defaults.getRequestTimeout()).isEqualTo(Duration.ofSeconds(30));
         assertThat(defaults.getMaxRetries()).isEqualTo(2);
@@ -148,6 +149,7 @@ class TokenRotationTest {
         slow.setRequestTimeout(Duration.ofSeconds(60));
         slow.setMaxRetries(3);
         slow.setMaxRetryWait(Duration.ofSeconds(60));
+        slow.setMaxCallDuration(Duration.ofMinutes(11));
         slow.validate("t");
         // 60 s lock wait + token (2 x 60 s + 10 s) + call (4 x 60 s + 3 x 60 s)
         assertThat(slow.worstCaseCall()).isEqualTo(Duration.ofSeconds(610));

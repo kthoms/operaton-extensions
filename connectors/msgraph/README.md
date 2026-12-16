@@ -54,6 +54,30 @@ configuration.getProcessEnginePlugins().add(graph);
 
 **Shared engine / distribution**: put `msgraph-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the engine's `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `GraphConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
 
+```java
+public class EnvGraphConnectorPlugin extends GraphConnectorPlugin {
+    public EnvGraphConnectorPlugin() {
+        this(System::getenv);
+    }
+
+    EnvGraphConnectorPlugin(UnaryOperator<String> env) {
+        GraphAccountConfig config = new GraphAccountConfig();
+        config.setTenantId(env.apply("MSGRAPH_TENANT_ID"));
+        config.setClientId(env.apply("MSGRAPH_CLIENT_ID"));
+        config.setClientSecret(env.apply("MSGRAPH_CLIENT_SECRET"));
+        setAccounts(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvGraphConnectorPlugin</class>
+</plugin>
+```
+
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine (the test `SharedEnginePluginTest` registers exactly this class).
+
 **Azure side**: register an app in Entra ID, add a client secret (or upload a certificate), and grant admin consent for the application permissions you use: `Mail.Send`, `Files.ReadWrite.All` (or `Sites.ReadWrite.All`; `Files.Read.All` suffices for download and list), `Tasks.ReadWrite.All` (Planner). Limit mail to chosen mailboxes with an [application access policy](https://learn.microsoft.com/en-us/graph/auth-limit-mailbox-access), and prefer `Sites.Selected` (granted per site) over `Files.ReadWrite.All` / `Sites.ReadWrite.All`: with application permissions the `user`, `driveId` and `siteId` parameters, which come from process data, can address any mailbox or drive the app is allowed to reach. For the delegated account add the delegated permissions `ChannelMessage.Send` and `Tasks.ReadWrite` plus `offline_access`.
 
 ## Usage
@@ -182,6 +206,7 @@ Accounts are configured by name; a call selects one with `account`. Properties o
 | `accounts.<name>.max-retries` | `2` | Retries of throttled and transient failures (0-10) |
 | `accounts.<name>.retry-delay` | `PT1S` | First retry wait when the service names none; doubles |
 | `accounts.<name>.max-retry-wait` | `PT20S` | A longer wait (for example a larger `Retry-After`) fails instead of waiting |
+| `accounts.<name>.max-call-duration` | `PT4M` | The longest one connector call may take in all: waiting for the access token, the token request, the Graph request, its repeat after a rejected token and the download of a redirect, with the waits between all attempts. No retry or request starts when it could not finish inside it (the wait plus one `request-timeout` must still fit). At least `request-timeout`, otherwise the engine refuses to start; at most `PT1H`. The default is above the worst case of the default retry settings (230 s), so it does not shorten a call that ran before this setting existed. |
 | `accounts.<name>.max-download-bytes` | `10485760` | Largest accepted download; a call's `maxSize` can only lower it. At most 2147483638 |
 | `accounts.<name>.max-upload-bytes` | `10485760` | Largest accepted upload. At most 2147483638 |
 | `accounts.<name>.max-attachment-bytes` | `3145728` | Largest accepted mail attachment. At most 2147483638 |
@@ -204,7 +229,7 @@ The store entry carries a SHA-256 fingerprint of the configured `refresh-token` 
 
 ### Call duration and the job lock time
 
-One call can take: the wait for another job's token request (`request-timeout`), the token request (two attempts of `request-timeout`, at most 10 s of waiting) and the Graph request with `max-retries` retries, each waiting up to `max-retry-wait`. Worst case = `request-timeout` + (2 × `request-timeout` + 10 s) + ((`max-retries` + 1) × `request-timeout` + `max-retries` × `max-retry-wait`). With the defaults (30 s, 2 retries, 20 s) that is 30 + 70 + 130 = 230 s, below the job executor's default lock time of 5 minutes. Raising the values (for example 60 s, 3 retries, 60 s gives 610 s) can exceed it: a job that holds its lock for longer can be picked up again by **another node** while the first one is still waiting for Graph, which sends a second mail or creates a second task. At startup the plugin logs a WARN per account whose worst case exceeds the engine's `lockTimeInMillis` (when the job executor is configured); lower `request-timeout`, `max-retries` or `max-retry-wait`, or raise `lockTimeInMillis`. Typical calls take far less; the figure is the worst case. A `Retry-After` above `max-retry-wait` still fails the call immediately, loudly.
+One call can take: the wait for another job's token request (`request-timeout`), the token request (two attempts of `request-timeout`, at most 10 s of waiting) and the Graph request with `max-retries` retries, each waiting up to `max-retry-wait`. Worst case = min(`max-call-duration`, `request-timeout` + (2 × `request-timeout` + 10 s) + ((`max-retries` + 1) × `request-timeout` + `max-retries` × `max-retry-wait`)). With the defaults (30 s, 2 retries, 20 s, 4 minutes) that is 30 + 70 + 130 = 230 s, below the job executor's default lock time of 5 minutes. Raising the values (for example 60 s, 3 retries, 60 s and a `max-call-duration` of 11 minutes gives 610 s) can exceed it: a job that holds its lock for longer can be picked up again by **another node** while the first one is still waiting for Graph, which sends a second mail or creates a second task. At startup the plugin logs a WARN per account whose worst case exceeds the engine's `lockTimeInMillis` (when the job executor is configured); lower `request-timeout`, `max-retries`, `max-retry-wait` or `max-call-duration`, or raise `lockTimeInMillis`. Typical calls take far less; the figure is the worst case. A `Retry-After` above `max-retry-wait` still fails the call immediately, loudly.
 
 ## Compatibility
 

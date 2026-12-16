@@ -98,6 +98,27 @@ class ConfigTest {
     }
 
     @Test
+    void maxCallDurationMustCoverOneRequestTimeoutAndTheFormerNameIsADeprecatedAlias() {
+        refused(
+                c -> {
+                    c.setRequestTimeout(Duration.ofSeconds(20));
+                    c.setMaxCallDuration(Duration.ofSeconds(19));
+                },
+                "max-call-duration must be at least request-timeout");
+        ODataServiceConfig alias = valid();
+        alias.setOperationTimeout(Duration.ofSeconds(90));
+        assertThat(alias.getMaxCallDuration()).isEqualTo(Duration.ofSeconds(90));
+        alias.validate("erp");
+        ODataServiceConfig both = valid();
+        both.setOperationTimeout(Duration.ofSeconds(90));
+        both.setMaxCallDuration(Duration.ofSeconds(90));
+        assertThatThrownBy(() -> both.validate("erp"))
+                .hasMessageContaining("OData service 'erp'")
+                .hasMessageContaining("both operation-timeout")
+                .hasMessageContaining("max-call-duration");
+    }
+
+    @Test
     void limitsAndDurationsAreChecked() {
         refused(c -> c.setMaxResults(0), "max-results must be between 1 and 100000");
         refused(c -> c.setMaxResults(100_001), "max-results must be between 1 and 100000");
@@ -106,7 +127,7 @@ class ConfigTest {
         refused(c -> c.setMaxRetries(-1), "max-retries must be between 0 and 10");
         refused(c -> c.setConnectTimeout(Duration.ZERO), "connect-timeout must be a positive duration");
         refused(c -> c.setRequestTimeout(null), "request-timeout must be a positive duration");
-        refused(c -> c.setOperationTimeout(Duration.ofMinutes(5)), "operation-timeout must not exceed PT4M");
+        refused(c -> c.setMaxCallDuration(Duration.ofMinutes(5)), "max-call-duration must not exceed PT4M");
         refused(c -> c.setRetryDelay(Duration.ofSeconds(-1)), "retry-delay must be a positive duration");
         refused(c -> c.setMaxRetryWait(Duration.ofMinutes(10)), "max-retry-wait must not exceed");
         ODataServiceConfig noRetries = valid();
