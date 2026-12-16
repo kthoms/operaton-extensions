@@ -20,7 +20,8 @@ import org.operaton.bpm.engine.impl.variable.serializer.ValueFields;
  *
  * <p>Payload layout: version byte (1), the serializer name, then the five fields in the order text,
  * text2, long, double, bytes, each preceded by a presence marker. Strings and byte arrays are length
- * prefixed (UTF-8), so the length of a string is not limited by the 4000 characters of the text column.
+ * prefixed (UTF-8), so the length of a string is not limited by the text column (2000 characters on
+ * Oracle, 4000 elsewhere).
  */
 final class FieldSnapshot implements ValueFields {
 
