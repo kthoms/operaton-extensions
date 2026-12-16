@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:operaton="http://operaton.org/schema/1.0/dmn"
+             id="token-check-definitions" name="Token check" namespace="http://operaton.org/extensions/secrets-provider/test">
+  <decision id="token-check" name="Token check" operaton:historyTimeToLive="P1D">
+    <decisionTable id="token-check-table">
+      <input id="token-input" label="Token">
+        <inputExpression id="token-expression" typeRef="string" expressionLanguage="juel">
+          <text>${secret('crm/api-token')}</text>
+        </inputExpression>
+      </input>
+      <output id="configured" name="configured" typeRef="boolean"/>
+      <rule id="any-token">
+        <inputEntry id="any-token-entry"><text></text></inputEntry>
+        <outputEntry id="any-token-output"><text>true</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

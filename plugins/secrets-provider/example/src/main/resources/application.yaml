@@ -1,0 +1,27 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+    filter:
+      create: All tasks
+  extensions:
+    plugin:
+      secrets-provider:
+        providers: [vault]
+        cache-ttl: 10m
+        vault:
+          address: http://localhost:8200
+          # Throwaway root token of the Vault dev server in example/compose.yaml, for the example only.
+          # A real deployment uses kubernetes auth or token: env:VAULT_TOKEN, never a token in the repository.
+          token: ${VAULT_TOKEN:dev-only-root-token}
+crm:
+  # the CRM stub (WireMock) of example/compose.yaml
+  base-url: http://localhost:8089
