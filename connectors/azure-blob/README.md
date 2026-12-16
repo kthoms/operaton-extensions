@@ -124,6 +124,8 @@ A `GET` SAS grants read access, a `PUT` SAS grants create and write access to th
 
 Stores are configured by name; a call selects one with `store`. Properties of the starter are under `operaton.extensions.connector.azure-blob.` and map one to one onto `AzureBlobConnectorPlugin` / `AzureBlobStoreConfig` setters.
 
+Credential and endpoint names (`token`, `secret`, `url`, `password`, `accountKey`, `sasToken`, `connectionString`, `clientSecret`, `endpoint`, ... in any case) are refused as call parameters, on connectors and delegates alike.
+
 | Property | Default | Meaning |
 |---|---|---|
 | `enabled` (starter) | `true` | Switches the auto-configuration off |

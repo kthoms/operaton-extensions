@@ -40,7 +40,8 @@ class ObjectAndJsonValuesTest {
                 plugin.setActiveKeyId("k1");
                 plugin.setVariableNames(List.of("applicant*"));
                 cfg.setJavaSerializationFormatEnabled(true);
-                // the Spin plugin is registered after ours on purpose: ours installs once the engine is built
+                // the Spin plugin is registered after ours on purpose: the encryption installs in postInit, after all
+                // other plugins
                 cfg.getProcessEnginePlugins().add(plugin);
                 cfg.getProcessEnginePlugins().add(new SpinProcessEnginePlugin());
             })

@@ -1,0 +1,238 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_complaint-ticket" targetNamespace="http://operaton.org/extensions/zendesk/example">
+  <bpmn:error id="ticketGone" name="ZENDESK_NOT_FOUND" errorCode="ZENDESK_NOT_FOUND"/>
+  <bpmn:error id="ticketInvalid" name="ZENDESK_UNPROCESSABLE" errorCode="ZENDESK_UNPROCESSABLE"/>
+  <bpmn:process id="complaint-ticket" name="Complaint ticket" isExecutable="true" operaton:historyTimeToLive="P180D">
+    <bpmn:startEvent id="complaintReceived" name="Complaint received"/>
+    <bpmn:serviceTask id="findTicket" name="Find existing ticket">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="query">status&lt;solved</operaton:inputParameter>
+            <operaton:inputParameter name="filter"><operaton:map><operaton:entry key="tags">${complaintTag}</operaton:entry></operaton:map></operaton:inputParameter>
+            <operaton:inputParameter name="maxResults">1</operaton:inputParameter>
+            <operaton:outputParameter name="existingCount">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="existingTicketId">${count &gt; 0 ? ids[0] : null}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>zendesk-search-tickets</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="ticketExists" name="Ticket exists?" default="f4"/>
+    <bpmn:serviceTask id="commentExisting" name="Comment on existing ticket">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="ticketId">${existingTicketId}</operaton:inputParameter>
+            <operaton:inputParameter name="comment">The customer wrote again: ${subject}</operaton:inputParameter>
+            <operaton:inputParameter name="public">false</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">NOT_FOUND</operaton:inputParameter>
+            <operaton:outputParameter name="commentId">${commentId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>zendesk-add-comment</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="ticketNotFoundBoundary" attachedToRef="commentExisting"><bpmn:errorEventDefinition errorRef="ticketGone" operaton:errorCodeVariable="errorCode" operaton:errorMessageVariable="errorMessage"/></bpmn:boundaryEvent>
+    <bpmn:endEvent id="ticketNotFound" name="Ticket not found"/>
+    <bpmn:endEvent id="linkedToExisting" name="Linked to existing ticket"/>
+    <bpmn:serviceTask id="openTicket" name="Open ticket">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="subject">Complaint ${complaintId}: ${subject}</operaton:inputParameter>
+            <operaton:inputParameter name="comment">${text}</operaton:inputParameter>
+            <operaton:inputParameter name="requesterEmail">${customerEmail}</operaton:inputParameter>
+            <operaton:inputParameter name="requesterName">${customerName}</operaton:inputParameter>
+            <operaton:inputParameter name="priority">normal</operaton:inputParameter>
+            <operaton:inputParameter name="type">incident</operaton:inputParameter>
+            <operaton:inputParameter name="tags">complaint,${complaintTag}</operaton:inputParameter>
+            <operaton:inputParameter name="bpmnErrorOn">UNPROCESSABLE</operaton:inputParameter>
+            <operaton:outputParameter name="ticketId">${ticketId}</operaton:outputParameter>
+            <operaton:outputParameter name="ticketUrl">${ticketUrl}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>zendesk-create-ticket</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="ticketRejectedBoundary" attachedToRef="openTicket"><bpmn:errorEventDefinition errorRef="ticketInvalid" operaton:errorCodeVariable="errorCode" operaton:errorMessageVariable="errorMessage"/></bpmn:boundaryEvent>
+    <bpmn:endEvent id="ticketRejected" name="Ticket rejected"/>
+    <bpmn:userTask id="approveSolution" name="Approve solution" operaton:candidateGroups="support"/>
+    <bpmn:exclusiveGateway id="solutionApproved" name="Solution approved?" default="f13"/>
+    <bpmn:serviceTask id="sendSolution" name="Send solution to customer">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="ticketId">${ticketId}</operaton:inputParameter>
+            <operaton:inputParameter name="comment">${solution}</operaton:inputParameter>
+            <operaton:inputParameter name="public">true</operaton:inputParameter>
+            <operaton:outputParameter name="solutionCommentId">${commentId}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>zendesk-add-comment</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="solveTicket" name="Solve ticket" operaton:delegateExpression="${zendeskUpdateTicketDelegate}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="ticketId">${ticketId}</operaton:inputParameter>
+          <operaton:inputParameter name="status">solved</operaton:inputParameter>
+          <operaton:inputParameter name="addTags">solved-by-process</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="complaintSolved" name="Complaint solved"/>
+    <bpmn:serviceTask id="addNote" name="Add internal note">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="ticketId">${ticketId}</operaton:inputParameter>
+            <operaton:inputParameter name="comment">The proposed solution was not approved; the ticket stays open.</operaton:inputParameter>
+            <operaton:inputParameter name="public">false</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>zendesk-add-comment</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="solutionRejected" name="Solution rejected"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="complaintReceived" targetRef="findTicket"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="findTicket" targetRef="ticketExists"/>
+    <bpmn:sequenceFlow id="f3" name="yes" sourceRef="ticketExists" targetRef="commentExisting"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${existingCount &gt; 0}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f4" name="no" sourceRef="ticketExists" targetRef="openTicket"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="commentExisting" targetRef="linkedToExisting"/>
+    <bpmn:sequenceFlow id="f6" sourceRef="ticketNotFoundBoundary" targetRef="ticketNotFound"/>
+    <bpmn:sequenceFlow id="f7" sourceRef="ticketRejectedBoundary" targetRef="ticketRejected"/>
+    <bpmn:sequenceFlow id="f8" sourceRef="openTicket" targetRef="approveSolution"/>
+    <bpmn:sequenceFlow id="f9" sourceRef="approveSolution" targetRef="solutionApproved"/>
+    <bpmn:sequenceFlow id="f10" name="approved" sourceRef="solutionApproved" targetRef="sendSolution"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="f11" sourceRef="sendSolution" targetRef="solveTicket"/>
+    <bpmn:sequenceFlow id="f12" sourceRef="solveTicket" targetRef="complaintSolved"/>
+    <bpmn:sequenceFlow id="f13" name="rejected" sourceRef="solutionApproved" targetRef="addNote"/>
+    <bpmn:sequenceFlow id="f14" sourceRef="addNote" targetRef="solutionRejected"/>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_complaint-ticket">
+    <bpmndi:BPMNPlane id="BPMNPlane_complaint-ticket" bpmnElement="complaint-ticket">
+      <bpmndi:BPMNShape id="complaintReceived_di" bpmnElement="complaintReceived">
+        <dc:Bounds x="152" y="282" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="122" y="322" width="96" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="findTicket_di" bpmnElement="findTicket">
+        <dc:Bounds x="240" y="260" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ticketExists_di" bpmnElement="ticketExists" isMarkerVisible="true">
+        <dc:Bounds x="395" y="275" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="375" y="248" width="90" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="commentExisting_di" bpmnElement="commentExisting">
+        <dc:Bounds x="510" y="110" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ticketNotFoundBoundary_di" bpmnElement="ticketNotFoundBoundary">
+        <dc:Bounds x="572" y="92" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ticketNotFound_di" bpmnElement="ticketNotFound">
+        <dc:Bounds x="572" y="22" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="542" y="62" width="96" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="linkedToExisting_di" bpmnElement="linkedToExisting">
+        <dc:Bounds x="702" y="132" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="672" y="172" width="96" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="openTicket_di" bpmnElement="openTicket">
+        <dc:Bounds x="510" y="260" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ticketRejectedBoundary_di" bpmnElement="ticketRejectedBoundary">
+        <dc:Bounds x="572" y="322" width="36" height="36"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ticketRejected_di" bpmnElement="ticketRejected">
+        <dc:Bounds x="572" y="402" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="542" y="442" width="96" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="approveSolution_di" bpmnElement="approveSolution">
+        <dc:Bounds x="680" y="260" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="solutionApproved_di" bpmnElement="solutionApproved" isMarkerVisible="true">
+        <dc:Bounds x="835" y="275" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="815" y="248" width="90" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="sendSolution_di" bpmnElement="sendSolution">
+        <dc:Bounds x="950" y="260" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="solveTicket_di" bpmnElement="solveTicket">
+        <dc:Bounds x="1100" y="260" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="complaintSolved_di" bpmnElement="complaintSolved">
+        <dc:Bounds x="1272" y="282" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1242" y="322" width="96" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="addNote_di" bpmnElement="addNote">
+        <dc:Bounds x="950" y="400" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="solutionRejected_di" bpmnElement="solutionRejected">
+        <dc:Bounds x="1132" y="422" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1102" y="462" width="96" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="f1_di" bpmnElement="f1">
+        <di:waypoint x="188" y="300"/>
+        <di:waypoint x="240" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f2_di" bpmnElement="f2">
+        <di:waypoint x="340" y="300"/>
+        <di:waypoint x="395" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f3_di" bpmnElement="f3">
+        <di:waypoint x="420" y="275"/>
+        <di:waypoint x="420" y="150"/>
+        <di:waypoint x="510" y="150"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="428" y="210" width="50" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f4_di" bpmnElement="f4">
+        <di:waypoint x="445" y="300"/>
+        <di:waypoint x="510" y="300"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="463" y="284" width="50" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f5_di" bpmnElement="f5">
+        <di:waypoint x="610" y="150"/>
+        <di:waypoint x="702" y="150"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f6_di" bpmnElement="f6">
+        <di:waypoint x="590" y="92"/>
+        <di:waypoint x="590" y="58"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f7_di" bpmnElement="f7">
+        <di:waypoint x="590" y="358"/>
+        <di:waypoint x="590" y="402"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f8_di" bpmnElement="f8">
+        <di:waypoint x="610" y="300"/>
+        <di:waypoint x="680" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f9_di" bpmnElement="f9">
+        <di:waypoint x="780" y="300"/>
+        <di:waypoint x="835" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f10_di" bpmnElement="f10">
+        <di:waypoint x="885" y="300"/>
+        <di:waypoint x="950" y="300"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="900" y="284" width="50" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f11_di" bpmnElement="f11">
+        <di:waypoint x="1050" y="300"/>
+        <di:waypoint x="1100" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f12_di" bpmnElement="f12">
+        <di:waypoint x="1200" y="300"/>
+        <di:waypoint x="1272" y="300"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f13_di" bpmnElement="f13">
+        <di:waypoint x="860" y="325"/>
+        <di:waypoint x="860" y="440"/>
+        <di:waypoint x="950" y="440"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="868" y="380" width="50" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="f14_di" bpmnElement="f14">
+        <di:waypoint x="1050" y="440"/>
+        <di:waypoint x="1132" y="440"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
