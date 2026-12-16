@@ -31,7 +31,7 @@ database outage); see [Configuration](#configuration).
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.health-probes</groupId>
   <artifactId>health-probes-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -47,7 +47,7 @@ the Operaton minors 2.0 to 2.2 all run on Spring Boot 4.0 or newer.
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.health-probes</groupId>
   <artifactId>health-probes-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
