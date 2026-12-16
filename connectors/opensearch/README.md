@@ -54,7 +54,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.opensearch</groupId>
   <artifactId>opensearch-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -83,7 +83,7 @@ Call `plugin.close()` after closing the engine. Spring Boot: add the starter and
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.opensearch</groupId>
   <artifactId>opensearch-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -232,6 +232,9 @@ A call that runs into `request-timeout` fails on the client side only: OpenSearc
 `_delete_by_query` or a bulk, and the retry of the job then runs it again next to it. Raise `request-timeout` for slow
 bulk loads and delete by query, and keep those calls repeatable.
 
+An id longer than 512 bytes (UTF-8), the most OpenSearch accepts, is rejected before any request, in every operation
+that takes one (and for an `idField` of a bulk), so that a text output never carries more than that.
+
 An id or an index name of `.` or `..` is rejected: a proxy in front of the cluster would resolve it and change the path
 of the request.
 
@@ -253,9 +256,11 @@ Per connection, under `operaton.extensions.connector.opensearch.connections.<nam
 | `…max-size` | `10000` | Largest `size` a search may ask for; more fails. |
 | `…connect-timeout` | `5s` | Time to establish a connection. |
 | `…request-timeout` | `30s` | Time limit of one request. |
+| `…max-response-bytes` | `16777216` (16 MiB) | Largest answer of one request, in bytes; valid `1` to `2147483638`. A larger answer fails the call; a large `size` or `max-size` may need a higher value. |
 | `…trust-store`, `…trust-store-password`, `…trust-store-type` | JVM trust, `PKCS12` | Trust store with the cluster's CA for `https`. |
 | `…key-store`, `…key-store-password`, `…key-store-type` | none, `PKCS12` | Client certificate for mutual TLS. |
 | `…insecure-skip-verify` | `false` | Turns certificate and host name checks off (logs a warning); for local experiments only. |
+| `…allow-insecure-http` | `false` | Allows `http://` URIs for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so credentials and data do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 
 TLS settings need an `https` URI: with only `http` URIs they would be ignored, so the connection is rejected. Basic
 credentials sent to an `http` URI are in clear text; the connector logs a warning. A `connections` section that is
@@ -287,18 +292,19 @@ counts a mention on it or stores a new ticket, and counts the open tickets by pr
 PostgreSQL holding the engine database and OpenSearch the tickets.
 
 ```bash
-cd example
-chmod +x ../../../mvnw
-docker compose up -d --wait
-../../../mvnw spring-boot:run    # Cockpit http://localhost:8080 (demo / demo)
-../../../mvnw verify             # Testcontainers end-to-end tests
+cd connectors/opensearch                              # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run                    # Cockpit http://localhost:8080 (demo / demo)
+./mvnw verify                                         # extension tests and Testcontainers end-to-end tests of the example
 ```
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/opensearch -amd verify                                          # needs Docker
-./mvnw -B -pl connectors/opensearch/opensearch-connector -am verify -Doperaton.version=2.1.6
+cd connectors/opensearch   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                          # needs Docker
+./mvnw -B -pl opensearch-connector -am verify -Doperaton.version=2.1.6
 ```
 
 Tests: placeholder and input unit tests, the REST client against a stub HTTP server (authentication, error mapping,

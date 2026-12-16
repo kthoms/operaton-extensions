@@ -14,6 +14,12 @@ import java.util.List;
  */
 public class OpenSearchConnectionProperties {
 
+    /** Default of {@code max-response-bytes}: 16 MiB. */
+    public static final long DEFAULT_MAX_RESPONSE_BYTES = 16L * 1024 * 1024;
+
+    /** Largest valid {@code max-response-bytes}: Integer.MAX_VALUE - 9, as the read asks for one byte more than the cap. */
+    public static final long MAX_RESPONSE_BYTES_LIMIT = 2_147_483_638L;
+
     private List<String> uris = new ArrayList<>();
     private String username;
     private String password;
@@ -23,7 +29,9 @@ public class OpenSearchConnectionProperties {
     private int maxSize = 10_000;
     private Duration connectTimeout = Duration.ofSeconds(5);
     private Duration requestTimeout = Duration.ofSeconds(30);
+    private long maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES;
     private boolean insecureSkipVerify;
+    private boolean allowInsecureHttp;
     private String trustStore;
     private String trustStorePassword;
     private String trustStoreType = "PKCS12";
@@ -112,6 +120,27 @@ public class OpenSearchConnectionProperties {
         this.requestTimeout = requestTimeout;
     }
 
+    public long getMaxResponseBytes() {
+        return maxResponseBytes;
+    }
+
+    /** The largest answer of one request in bytes (1 to 2147483638, default 16 MiB); a larger answer fails the call. */
+    public void setMaxResponseBytes(long maxResponseBytes) {
+        this.maxResponseBytes = maxResponseBytes;
+    }
+
+    /**
+     * Allows {@code http://} URIs for hosts that are not loopback addresses (SEC-3). Off by default: with it off,
+     * credentials and data never travel in clear text to another host. Setting it logs a warning at startup.
+     */
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
     public boolean isInsecureSkipVerify() {
         return insecureSkipVerify;
     }
@@ -169,5 +198,33 @@ public class OpenSearchConnectionProperties {
 
     public void setKeyStoreType(String keyStoreType) {
         this.keyStoreType = keyStoreType;
+    }
+
+    /**
+     * A snapshot of every setting, with its own list, taken by the {@link OpenSearchClientRegistry} before it validates
+     * a connection: a later setter on the caller's object, or a refresh of bound Spring properties, cannot change
+     * endpoints, credentials or TLS settings of a connection after it was validated.
+     */
+    OpenSearchConnectionProperties copy() {
+        OpenSearchConnectionProperties copy = new OpenSearchConnectionProperties();
+        copy.uris = uris == null ? null : new ArrayList<>(uris);
+        copy.username = username;
+        copy.password = password;
+        copy.defaultIndex = defaultIndex;
+        copy.refresh = refresh;
+        copy.defaultSize = defaultSize;
+        copy.maxSize = maxSize;
+        copy.connectTimeout = connectTimeout;
+        copy.requestTimeout = requestTimeout;
+        copy.maxResponseBytes = maxResponseBytes;
+        copy.insecureSkipVerify = insecureSkipVerify;
+        copy.allowInsecureHttp = allowInsecureHttp;
+        copy.trustStore = trustStore;
+        copy.trustStorePassword = trustStorePassword;
+        copy.trustStoreType = trustStoreType;
+        copy.keyStore = keyStore;
+        copy.keyStorePassword = keyStorePassword;
+        copy.keyStoreType = keyStoreType;
+        return copy;
     }
 }

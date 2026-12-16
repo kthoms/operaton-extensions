@@ -32,9 +32,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL (engine) and OpenSearch (tickets)
-../../../mvnw spring-boot:run
+cd connectors/opensearch                              # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL (engine) and OpenSearch (tickets)
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -75,5 +76,5 @@ what OpenSearch already stored stays.
 ## Run the tests
 
 ```bash
-../../../mvnw verify                 # Testcontainers integration tests, Docker required
+./mvnw verify                        # from the extension's root: extension tests and the example's Testcontainers integration tests, Docker required
 ```

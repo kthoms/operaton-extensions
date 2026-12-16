@@ -22,11 +22,17 @@ public final class OpenSearchClientRegistry implements AutoCloseable {
     private final Map<String, OpenSearchConnection> connections = new LinkedHashMap<>();
 
     /**
-     * @param properties the connections by name; every entry is validated now
+     * @param properties the connections by name; every entry is copied and the copy validated now, so later changes
+     *     to the caller's objects do not reach the connections
      * @throws OpenSearchConnectorException when a connection is invalid
      */
     public OpenSearchClientRegistry(Map<String, OpenSearchConnectionProperties> properties) {
-        properties.forEach((name, p) -> connections.put(name, new OpenSearchConnection(name, p, JSON)));
+        properties.forEach((name, p) -> {
+            if (p == null) {
+                throw new OpenSearchConnectorException("Connection '" + name + "' has no settings");
+            }
+            connections.put(name, new OpenSearchConnection(name, p.copy(), JSON));
+        });
     }
 
     public Set<String> names() {

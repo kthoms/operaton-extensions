@@ -48,6 +48,7 @@ public final class RestClient {
     private final ObjectMapper json;
     private final HttpClient http;
     private final java.time.Duration requestTimeout;
+    private final int maxResponseBytes;
     private final String authorization;
     private final AtomicInteger next = new AtomicInteger();
 
@@ -56,6 +57,13 @@ public final class RestClient {
         this.json = json;
         this.uris = uris(connectionName, p);
         this.requestTimeout = positive(connectionName, "request-timeout", p.getRequestTimeout());
+        long cap = p.getMaxResponseBytes();
+        if (cap < 1 || cap > OpenSearchConnectionProperties.MAX_RESPONSE_BYTES_LIMIT) {
+            throw new OpenSearchConnectorException("Connection '" + connectionName
+                    + "': max-response-bytes must be between 1 and "
+                    + OpenSearchConnectionProperties.MAX_RESPONSE_BYTES_LIMIT + ", but is " + cap);
+        }
+        this.maxResponseBytes = (int) cap;
         HttpClient.Builder builder = HttpClient.newBuilder()
                 // OpenSearch speaks HTTP/1.1; the default would try an h2c upgrade on cleartext connections
                 .version(HttpClient.Version.HTTP_1_1)
@@ -89,14 +97,37 @@ public final class RestClient {
             this.authorization = "Basic "
                     + Base64.getEncoder()
                             .encodeToString((p.getUsername() + ":" + p.getPassword()).getBytes(StandardCharsets.UTF_8));
-            if (uris.stream().anyMatch(uri -> "http".equalsIgnoreCase(uri.getScheme()))) {
-                LOG.warn(
-                        "opensearch connection '{}': credentials are sent to an http:// URI in clear text; use https",
-                        connectionName);
-            }
         } else {
             this.authorization = null;
         }
+        for (URI uri : uris) {
+            checkTransport(connectionName, p, uri);
+        }
+    }
+
+    /** Plain http only to a loopback host unless {@code allow-insecure-http} is set, which logs a warning (SEC-3). */
+    private static void checkTransport(String name, OpenSearchConnectionProperties p, URI uri) {
+        if ("https".equalsIgnoreCase(uri.getScheme()) || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!p.isAllowInsecureHttp()) {
+            throw new OpenSearchConnectorException("Connection '" + name + "': URI (host " + uri.getHost()
+                    + ") uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (credentials and data would travel in clear text)");
+        }
+        LOG.warn(
+                "opensearch connection '{}': plain http to a non-loopback host ({}): allow-insecure-http is set, so"
+                        + " credentials and data travel in clear text",
+                name,
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
     }
 
     private static boolean notBlank(String value) {
@@ -183,10 +214,10 @@ public final class RestClient {
             request.method(method, HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
         }
         String where = method + " " + describe(base, path) + " (connection '" + connectionName + "')";
-        HttpResponse<String> response;
+        HttpResponse<byte[]> response;
         // HttpRequest.timeout() ends at the response headers; the deadline of the future covers the body as well
-        CompletableFuture<HttpResponse<String>> pending =
-                http.sendAsync(request.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        CompletableFuture<HttpResponse<byte[]>> pending =
+                http.sendAsync(request.build(), CappedBody.handler(maxResponseBytes));
         try {
             response = pending.get(requestTimeout.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
@@ -213,7 +244,19 @@ public final class RestClient {
             throw new OpenSearchConnectorException(where + " interrupted", e);
         }
         int status = response.statusCode();
-        String text = response.body();
+        if (CappedBody.exceeds(response, maxResponseBytes)) {
+            // the status line arrives before the body: a non-2xx answer keeps its status (the caller classifies
+            // retryability by it); a 2xx answer fails on the cap
+            String excess = " answer " + CappedBody.describeExcess(response, maxResponseBytes)
+                    + " (max-response-bytes); raise max-response-bytes of the connection or ask for less";
+            throw new OpenSearchConnectorException(
+                    status / 100 != 2 && !accepted.contains(status)
+                            ? where + " returned HTTP " + status + " and its" + excess
+                            : where + excess,
+                    status,
+                    null);
+        }
+        String text = new String(response.body(), StandardCharsets.UTF_8);
         JsonNode parsed = null;
         if (text != null && !text.isBlank()) {
             try {
