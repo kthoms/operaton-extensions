@@ -14,6 +14,8 @@ import io.github.kthoms.operaton.connector.twilio.delegate.VerifyCheckDelegate;
 import io.github.kthoms.operaton.connector.twilio.delegate.VerifyStartDelegate;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -68,6 +70,34 @@ class TwilioConnectorAutoConfigurationTest {
     void refusesToStartWithAnInvalidAccount() {
         runner.withPropertyValues(P + "accounts.sms.account-sid=" + ACCOUNT_SID)
                 .run(context -> assertThat(context).hasFailed().getFailure().hasStackTraceContaining("no credential"));
+    }
+
+    @Test
+    void theStringVariableLimitDefaultsTo2000AndCanBeRaisedTo4000() {
+        runner.withPropertyValues(P + "accounts.sms.account-sid=" + ACCOUNT_SID, P + "accounts.sms.auth-token=token")
+                .run(context -> assertThat(
+                                context.getBean(TwilioAccountRegistry.class).stringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(
+                        P + "accounts.sms.account-sid=" + ACCOUNT_SID,
+                        P + "accounts.sms.auth-token=token",
+                        P + "string-variable-limit=4000")
+                .run(context -> assertThat(
+                                context.getBean(TwilioAccountRegistry.class).stringVariableLimit())
+                        .isEqualTo(4000));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 4001})
+    void refusesToStartWithAStringVariableLimitOutsideOneTo4000(int limit) {
+        runner.withPropertyValues(
+                        P + "accounts.sms.account-sid=" + ACCOUNT_SID,
+                        P + "accounts.sms.auth-token=token",
+                        P + "string-variable-limit=" + limit)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + limit));
     }
 
     @Test

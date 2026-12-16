@@ -78,6 +78,7 @@ public enum TwilioAction {
     private static final Pattern LOCALE = Pattern.compile("[a-z]{2,3}(-[A-Za-z0-9]{2,8})?");
     private static final Set<String> CHANNELS = Set.of("sms", "call", "whatsapp", "email");
     private static final Set<String> BPMN_ERROR_KINDS = Set.of("BAD_REQUEST", "FORBIDDEN", "NOT_FOUND", "CONFLICT");
+    private static final int ASSUMED_ERROR_MESSAGE_LENGTH = 512;
     private static final int MAX_MEDIA = 10;
     private static final int MAX_BODY = 1600;
 
@@ -120,6 +121,21 @@ public enum TwilioAction {
             case VERIFY_START -> VERIFY_START_RESULTS;
             case VERIFY_CHECK -> VERIFY_CHECK_RESULTS;
         };
+    }
+
+    /** Whether the operation changes something at Twilio (sends a message or a verification, checks a code). */
+    public boolean changesTwilio() {
+        return this != FETCH_MESSAGE;
+    }
+
+    /**
+     * The length of the longest text the result of a write can hold, known before the call: the SIDs (34
+     * characters), the phone numbers and the status words are short, the dates are 31, and Twilio's
+     * {@code errorMessage}, which it documents without a maximum and fills with one sentence of its error
+     * catalogue, is assumed to fit {@value #ASSUMED_ERROR_MESSAGE_LENGTH}.
+     */
+    public int longestResultText() {
+        return ASSUMED_ERROR_MESSAGE_LENGTH;
     }
 
     /** The connector id, for example {@code twilio-send-message}. */

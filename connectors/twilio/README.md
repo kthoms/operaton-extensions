@@ -127,6 +127,12 @@ A WhatsApp template:
 </bpmn:serviceTask>
 ```
 
+### Long texts and the string-variable-limit
+
+A string variable is stored in a column of 2000 characters on Oracle and 4000 on other databases. A delegate stores a result text longer than `string-variable-limit` (default 2000, 1 to 4000; any other value stops the engine) as an object value in the JSON data format, which reads back as the same string in expressions and delegates; that needs Spin JSON (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`) in the engine and fails with an explanation without it. In practice only `errorMessage` can be that long. A connector leaves storing to your output mapping.
+
+A send, a verification start and a code check must not fail while storing their result, because the job would run again and send the message or the code again. A delegate therefore computes before the call the longest text such a result can hold: the SIDs, phone numbers, statuses and dates are short, and Twilio's `errorMessage`, which it documents without a maximum, is assumed to fit 512 characters. If that exceeds `string-variable-limit` and the engine has no JSON serializer, the operation is refused before any request. With the default limit these operations need no Spin; with a limit below 512 they do. `twilio-fetch-message` is not refused: a read changes nothing, so a failure to store the result is harmless to repeat.
+
 ### Errors
 
 - Every failure is an exception that reaches the engine, so the job fails, retries and creates an incident. `TwilioApiException` carries `getHttpStatus()`, `getTwilioCode()` (for example 21211, invalid `To` number) and `getMoreInfo()`; the message names the account, the operation, the HTTP status and Twilio's error code and text, with phone numbers masked and the account's secrets removed. `TwilioTimeoutException` is a call that exceeded `request-timeout`.
@@ -186,6 +192,7 @@ Prefix `operaton.extensions.connector.twilio.` (Spring Boot starter); on a plain
 |---|---|---|
 | `enabled` | `true` | switch the auto-configuration off |
 | `default-account` | | account used when a call names none; optional with exactly one account |
+| `string-variable-limit` | `2000` | longest text a delegate stores as a string variable, 1 to 4000 (2000 is the text column on Oracle, 4000 fits the other databases); a longer text is stored as a JSON object value (Spin JSON needed), see "Long texts" |
 | `accounts.<name>.account-sid` | | account SID `AC...` (required) |
 | `accounts.<name>.auth-token` | | auth token (secret); use this or an API key |
 | `accounts.<name>.api-key-sid` / `api-key-secret` | | API key `SK...` and its secret (secret); the calls still run in `account-sid` |

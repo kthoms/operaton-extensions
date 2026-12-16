@@ -9,11 +9,14 @@ import io.github.kthoms.operaton.connector.twilio.TwilioException;
 import io.github.kthoms.operaton.connector.twilio.internal.TwilioAction;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * Base of the Twilio delegates, the {@link JavaDelegate} alternative to the connectors. They take the same
@@ -23,7 +26,12 @@ import org.operaton.bpm.engine.delegate.JavaDelegate;
  * The delegate-only parameters are {@code resultPrefix} and {@code omitResults}. A delegate ignores unknown names
  * (it sees every local variable of its execution, for example {@code loopCounter} in a multi-instance task), but
  * refuses names that look like credentials. The results include the phone numbers ({@code to}, {@code from}); name them in
- * {@code omitResults} to keep them out of the history.
+ * {@code omitResults} to keep them out of the history. A text longer than the registry's string-variable-limit
+ * (default 2000 characters) is stored as an object value in the JSON data format that reads back as the same
+ * string; that needs Spin JSON in the engine. An operation that changes something at Twilio (a message or a
+ * verification is sent, a code is checked) whose result may need it (Twilio's {@code errorMessage}, assumed to fit
+ * 512 characters) is refused before the call when the engine has no JSON serializer, because a failure to store
+ * the result after the call would make the job retry send the message again.
  *
  * <p>Stateless and therefore safe as a singleton bean or when instantiated per class name. The no-argument
  * constructor finds the accounts through the engine that runs the task. A failure that {@code bpmnErrorOn}
@@ -56,6 +64,19 @@ public abstract class AbstractTwilioDelegate implements JavaDelegate {
         // validated before the call: a typo must fail before a message is sent, not after
         Set<String> omitted = omittedResults(parameters);
         TwilioAccountRegistry accounts = registry != null ? registry : TwilioAccountRegistry.current();
+        int limit = accounts.stringVariableLimit();
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        int resultLength = action.longestResultText();
+        if (action.changesTwilio() && resultLength > limit) {
+            // find out that the engine cannot store the result now, not after Twilio acted: the job retry would
+            // send the message again
+            LongText.requireStorable(
+                    configuration,
+                    action.id(),
+                    "the result may hold a text of " + resultLength
+                            + " characters and the string-variable-limit is only " + limit,
+                    resultLength);
+        }
         // not strict: the local variables of a multi-instance task (loopCounter, the element variable) or of a
         // listener are not parameters; names that look like credentials still fail
         Map<String, Object> result = action.execute(accounts, parameters, EXTRA, false, execution::getVariableTyped);
@@ -64,16 +85,18 @@ public abstract class AbstractTwilioDelegate implements JavaDelegate {
         String prefix = configured == null || configured.toString().isBlank()
                 ? "twilio"
                 : configured.toString().trim();
+        Map<String, Object> variables = new LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : result.entrySet()) {
             if (omitted.contains(entry.getKey())) {
                 continue;
             }
-            execution.setVariable(
+            variables.put(
                     prefix
                             + entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
                             + entry.getKey().substring(1),
-                    entry.getValue());
+                    LongText.value(entry.getValue(), limit, configuration));
         }
+        variables.forEach(execution::setVariable);
     }
 
     private Set<String> omittedResults(Map<String, Object> parameters) {
