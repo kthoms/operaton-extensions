@@ -46,7 +46,7 @@ is archived) and form properties. Retention of the archive itself is the bucket'
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.history-archive-s3</groupId>
   <artifactId>history-archive-s3-plugin-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -240,6 +240,7 @@ boolean: durations are ISO 8601 (`PT15M`), lists comma-separated (`TASKS,VARIABL
 | `bucket` | none, required | The bucket the archives are written to. |
 | `prefix` | `history/` | Key prefix; a trailing `/` is added. Keys are `<prefix><processInstanceId>.json.gz`. |
 | `endpoint` | none | Endpoint override for S3-compatible services; unset for AWS S3. |
+| `allow-insecure-http` | `false` | Allows an `http://` `endpoint` for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so credentials and signed requests do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `region` | `us-east-1` with an endpoint, else the AWS chain | AWS region. |
 | `access-key`, `secret-key`, `session-token` | none | Static credentials (together); unset: the AWS default provider chain. Never logged. |
 | `path-style-access` | `true` with an endpoint, else `false` | Path-style addressing. |
@@ -256,6 +257,8 @@ boolean: durations are ISO 8601 (`PT15M`), lists comma-separated (`TASKS,VARIABL
 | `sweep-max-instances` | `10000` | The most instances one sweep puts into one batch; exceeded only by instances that share one end time (see Sweep semantics). |
 | `sweep-process-definition-keys`, `sweep-tenant-ids` | all | A sweep only takes these process definitions or tenants (comma-separated on the plugin). |
 | `batch-history-time-to-live` | engine default | Time to live of the history of finished archive batches, in the engine's format: `P<n>D` (e.g. `P30D`) or a number of days (`30`); anything else (`PT12H`) fails the start. |
+| `max-archive-size` | `67108864` (64 MiB) | Largest archive in bytes, from 1 to 2147483638 (`Integer.MAX_VALUE - 9`); Spring Boot also takes `64MB`. It bounds the archive document (before compression on write, after decompression on read) and the stored object. An archive over the limit is not written: the job of the archive batch (or `archiveNow`) fails with a `HistoryArchiveException` naming the process instance, the size and the limit, the batch job ends as a failed job with an incident once its retries are used. The instance is not archived and its history stays in the database until the engine's history cleanup removes it at its removal time; the sweep's cursor has moved past it, so neither the sweep nor a `history-archive-s3-cleanup` report brings it back, and the failed job is the only signal. Before the removal time, raise `max-archive-size` (a startup property: restart the engine nodes) and retry the failed job or incident (`setJobRetries`), or restrict the archived `parts`. Reading an object over the limit, or a gzip object that decompresses to more than the limit, fails with a `HistoryArchiveException`. The plugin never writes an archive it could not read back; raise the limit before reading archives that were written with a higher one. A value outside the bounds fails the start. |
+| `incident-message-limit` | `2000` | Longest message of a `history-archive-s3-cleanup` incident, 1 to 4000; a longer message is cut and ends in `...` (the ERROR log line keeps it whole). The engine stores it in `ACT_RU_INCIDENT.INCIDENT_MSG_`, `NVARCHAR2(2000)` on Oracle and 4000 characters on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 (the engine's create scripts `org/operaton/bpm/engine/db/create/activiti.<database>.create.engine.sql` in `operaton-engine`), and does not shorten it itself. 2000 is safe on every database; elsewhere you may raise it to 4000. A value outside 1 to 4000 fails the start. Upgrading from 0.1.x: the message was cut at a fixed 3900 characters; set 4000 on a database other than Oracle for nearly the old behaviour (a cut at 4000 instead of 3900). |
 
 Secrets never appear in logs, exception messages or `toString()`. Log and exception messages name the process instance,
 bucket and key, never variable values; the exception message of a failed job is stored in the engine database and
@@ -277,14 +280,15 @@ S3: LocalStack 3.8 in the tests and the example (AWS SDK for Java v2).
 
 [`example/`](example/): an insurer's claim settlement whose history is archived to S3 by the scheduled sweep, removed
 from the engine database by the history cleanup, and still served to the service desk from the archive. From
-`plugins/history-archive-s3/example` (the Maven wrapper is at the repository root): `docker compose up -d --wait`, then
-`../../../mvnw spring-boot:run`; `../../../mvnw verify` runs the Testcontainers IT.
+the extension's root (it has its own Maven Wrapper): `cd plugins/history-archive-s3`, `docker compose -f example/compose.yaml up -d --wait`, then
+`./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`; `./mvnw verify` runs the Testcontainers IT.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/history-archive-s3 -amd verify    # needs Docker (Colima: export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
-./mvnw -B -pl plugins/history-archive-s3/history-archive-s3-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/history-archive-s3   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify    # needs Docker (Colima: export TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock)
+./mvnw -B -pl history-archive-s3-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 Tests: configuration and request validation (unit, including every property set the way `bpm-platform.xml` does);

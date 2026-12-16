@@ -243,7 +243,7 @@ public final class Sweeper {
                         .thenComparing(HistoricProcessInstance::getId))
                 .forEach(instance -> taken.putIfAbsent(instance.getId(), instance));
 
-        reportDueInstances(commandContext, first, taken.values(), now);
+        reportDueInstances(commandContext, first, taken.values(), now, settings.incidentMessageLimit());
         storeProperty(commandContext, cursorProperty, CURSOR_PROPERTY, newCursor.toString());
         storeProperty(
                 commandContext,
@@ -326,7 +326,8 @@ public final class Sweeper {
                         + " sweep ran at " + previous.at() + ", this one at " + now + "; " + String.join("; ", reasons)
                         + ". The sweep goes on and archives what is still there. Find out why it ran late (an incident"
                         + " of the sweep timer, a stopped job executor), check the archive for the instances of that"
-                        + " time, then resolve this incident with HistoryArchive.acceptCleanupGap()");
+                        + " time, then resolve this incident with HistoryArchive.acceptCleanupGap()",
+                settings.incidentMessageLimit());
     }
 
     /**
@@ -335,7 +336,11 @@ public final class Sweeper {
      * logs instead.
      */
     private static void reportDueInstances(
-            CommandContext commandContext, boolean first, Collection<HistoricProcessInstance> taken, Instant now) {
+            CommandContext commandContext,
+            boolean first,
+            Collection<HistoricProcessInstance> taken,
+            Instant now,
+            int incidentMessageLimit) {
         Map<String, List<HistoricProcessInstance>> dueByDefinition = new LinkedHashMap<>();
         for (HistoricProcessInstance instance : taken) {
             if (instance.getRemovalTime() != null
@@ -359,7 +364,11 @@ public final class Sweeper {
                 LOG.warn("The first archive sweep: {}", message);
             } else {
                 CleanupReports.report(
-                        commandContext, CleanupReports.DUE + definitionId, example.getTenantId(), message);
+                        commandContext,
+                        CleanupReports.DUE + definitionId,
+                        example.getTenantId(),
+                        message,
+                        incidentMessageLimit);
             }
         });
     }

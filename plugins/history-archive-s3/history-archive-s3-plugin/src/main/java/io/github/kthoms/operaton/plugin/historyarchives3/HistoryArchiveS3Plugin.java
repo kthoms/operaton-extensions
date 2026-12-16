@@ -78,9 +78,22 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
     private static final String ALL_PARTS =
             Arrays.stream(ArchivePart.values()).map(ArchivePart::name).collect(Collectors.joining(","));
 
+    /** Default longest incident message: 2000, the width of ACT_RU_INCIDENT.INCIDENT_MSG_ on Oracle. */
+    public static final int DEFAULT_INCIDENT_MESSAGE_LIMIT = CleanupReports.DEFAULT_INCIDENT_MESSAGE_LIMIT;
+
+    /** Default {@code maxArchiveSize}: 64 MiB (67108864 bytes). */
+    public static final long DEFAULT_MAX_ARCHIVE_SIZE = 64L * 1024 * 1024;
+
+    /**
+     * Largest accepted {@code maxArchiveSize}: {@code Integer.MAX_VALUE - 9}. A read asks for the limit plus one byte, and
+     * {@code Integer.MAX_VALUE - 8} is the largest array a stream read allows.
+     */
+    public static final long MAX_ARCHIVE_SIZE_UPPER_BOUND = Integer.MAX_VALUE - 9L;
+
     private String bucket;
     private String prefix = "history/";
     private String endpoint;
+    private boolean allowInsecureHttp;
     private String region;
     private String accessKey;
     private String secretKey;
@@ -101,6 +114,8 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
     private String sweepProcessDefinitionKeys;
     private String sweepTenantIds;
     private String batchHistoryTimeToLive;
+    private int incidentMessageLimit = DEFAULT_INCIDENT_MESSAGE_LIMIT;
+    private long maxArchiveSize = DEFAULT_MAX_ARCHIVE_SIZE;
 
     private volatile Settings settings;
     private volatile ArchiveStore store;
@@ -125,6 +140,15 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
     /** Endpoint override for S3-compatible services (MinIO, Ceph, LocalStack); unset for AWS S3. */
     public void setEndpoint(String endpoint) {
         this.endpoint = endpoint;
+    }
+
+    /**
+     * Allows an {@code http://} endpoint for a host that is not a loopback address (SEC-3); off by default, so the
+     * credentials and signed requests never travel in clear text to another host. Setting it logs a warning at
+     * startup. Only {@code http} and {@code https} endpoints are accepted either way.
+     */
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
     }
 
     /** AWS region; defaults to {@code us-east-1} with an endpoint override, else the AWS provider chain. */
@@ -246,6 +270,27 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
     }
 
     /**
+     * The longest message of a cleanup-report incident, 1 to 4000; a longer message is cut (the ERROR log line keeps
+     * it whole). Default 2000, the width of the engine's column ACT_RU_INCIDENT.INCIDENT_MSG_ on Oracle; on
+     * PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 it holds 4000. A value outside 1 to 4000 stops the engine at
+     * startup.
+     */
+    public void setIncidentMessageLimit(int incidentMessageLimit) {
+        this.incidentMessageLimit = incidentMessageLimit;
+    }
+
+    /**
+     * The most bytes of one archive, in bytes; 1 to {@link #MAX_ARCHIVE_SIZE_UPPER_BOUND}. Default
+     * {@link #DEFAULT_MAX_ARCHIVE_SIZE} (64 MiB). It bounds the archive document before compression (on write) and after
+     * decompression (on read), and the stored object. An archive over the limit is not written: the instance is not
+     * archived, its history stays in the database and the archive job fails. An object over the limit is not read. The
+     * plugin never writes an archive it could not read back. A value outside the bounds stops the engine at startup.
+     */
+    public void setMaxArchiveSize(long maxArchiveSize) {
+        this.maxArchiveSize = maxArchiveSize;
+    }
+
+    /**
      * Validates the configuration; called by {@code preInit} and usable for fail-fast startup checks.
      *
      * @return the validated, immutable settings
@@ -256,6 +301,7 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
             throw new IllegalArgumentException("History Archive S3: bucket is required");
         }
         checkUri("endpoint", endpoint);
+        checkTransport("endpoint", endpoint, allowInsecureHttp);
         if ((accessKey == null || accessKey.isBlank()) != (secretKey == null || secretKey.isBlank())) {
             throw new IllegalArgumentException("History Archive S3: access-key and secret-key must be set together");
         }
@@ -271,6 +317,18 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
         if (jobsPerSeed < 0) {
             throw new IllegalArgumentException(
                     "History Archive S3: jobs-per-seed must not be negative, was " + jobsPerSeed);
+        }
+        if (incidentMessageLimit < 1 || incidentMessageLimit > CleanupReports.MAX_INCIDENT_MESSAGE_LIMIT) {
+            throw new IllegalArgumentException("History Archive S3: incident-message-limit must be between 1 and "
+                    + CleanupReports.MAX_INCIDENT_MESSAGE_LIMIT + ", was " + incidentMessageLimit
+                    + ": the engine stores an incident message in ACT_RU_INCIDENT.INCIDENT_MSG_, 2000 characters on"
+                    + " Oracle and 4000 on the other databases; no supported database stores more");
+        }
+        if (maxArchiveSize < 1 || maxArchiveSize > MAX_ARCHIVE_SIZE_UPPER_BOUND) {
+            throw new IllegalArgumentException(
+                    "History Archive S3: max-archive-size must be a number of bytes between 1 and "
+                            + MAX_ARCHIVE_SIZE_UPPER_BOUND + " (the default is " + DEFAULT_MAX_ARCHIVE_SIZE
+                            + "), was " + maxArchiveSize + ": an archive is held in memory as one byte array");
         }
         if (sweepMaxInstances < 1) {
             throw new IllegalArgumentException(
@@ -321,7 +379,9 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
                 sweepMaxInstances,
                 list("sweep-process-definition-keys", sweepProcessDefinitionKeys),
                 list("sweep-tenant-ids", sweepTenantIds),
-                batchTtl);
+                batchTtl,
+                incidentMessageLimit,
+                maxArchiveSize);
     }
 
     // ---- engine lifecycle --------------------------------------------------------------------
@@ -588,6 +648,43 @@ public class HistoryArchiveS3Plugin extends AbstractProcessEnginePlugin implemen
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("History Archive S3: " + property + " is not a valid URL: " + value, e);
         }
+    }
+
+    /** Only http and https; plain http only to a loopback host unless {@code allow-insecure-http} is set (a warning). */
+    static void checkTransport(String property, String value, boolean allowInsecureHttp) {
+        if (value == null || value.isBlank()) {
+            return;
+        }
+        URI uri = URI.create(value.trim());
+        String scheme = uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+        if (!scheme.equals("http") && !scheme.equals("https")) {
+            throw new IllegalArgumentException("History Archive S3: " + property
+                    + " must use http or https, was scheme '" + uri.getScheme() + "'");
+        }
+        if (scheme.equals("https") || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!allowInsecureHttp) {
+            throw new IllegalArgumentException("History Archive S3: " + property + " (host " + uri.getHost() + ")"
+                    + " uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (credentials and signed requests would travel in clear text)");
+        }
+        LOG.warn(
+                "History Archive S3: {} uses plain http to a non-loopback host ({}): allow-insecure-http is set, so"
+                        + " credentials and signed requests travel in clear text",
+                property,
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        if (host == null) {
+            return false;
+        }
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
     }
 
     private static String blankToNull(String value) {

@@ -43,7 +43,13 @@ class JobExecutorIT {
     }
 
     private TestEngine start(String bucket, boolean verify) {
+        return start(bucket, verify, plugin -> {});
+    }
+
+    private TestEngine start(
+            String bucket, boolean verify, java.util.function.Consumer<HistoryArchiveS3Plugin> configure) {
         HistoryArchiveS3Plugin plugin = LocalStackSupport.plugin(bucket);
+        configure.accept(plugin);
         plugin.setSweepInterval("PT1S");
         plugin.setVerifyBucketOnStart(verify);
         engine = TestEngine.start(plugin, configuration -> configuration.setJobExecutorActivate(true));
@@ -141,5 +147,30 @@ class JobExecutorIT {
 
         await().atMost(WAIT).pollInterval(Duration.ofMillis(500)).until(() -> archive.isArchived(id));
         assertThat(archive.read(id).get("processInstance").get("id").asText()).isEqualTo(id);
+    }
+
+    @Test
+    void anArchiveOverTheLimitFailsTheExecutorsJobAndEndsAsAnIncidentWithTheHistoryKept() {
+        start(LocalStackSupport.newBucket(), true, plugin -> plugin.setMaxArchiveSize(1024));
+        HistoryArchive archive = engine.plugin.getArchive();
+        String id = finishOnTheExecutor();
+
+        await().atMost(WAIT)
+                .pollInterval(Duration.ofMillis(500))
+                .untilAsserted(() -> assertThat(engine.engine
+                                .getRuntimeService()
+                                .createIncidentQuery()
+                                .incidentType("failedJob")
+                                .list())
+                        .anySatisfy(incident ->
+                                assertThat(incident.getIncidentMessage()).contains("max-archive-size")));
+        assertThat(archive.isArchived(id)).as("nothing was written").isFalse();
+        assertThat(engine.engine
+                        .getHistoryService()
+                        .createHistoricProcessInstanceQuery()
+                        .processInstanceId(id)
+                        .count())
+                .as("the history stays in the database")
+                .isEqualTo(1);
     }
 }

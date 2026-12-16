@@ -41,6 +41,7 @@ public class HistoryArchiveS3AutoConfiguration {
         plugin.setBucket(properties.getBucket());
         plugin.setPrefix(properties.getPrefix());
         plugin.setEndpoint(properties.getEndpoint());
+        plugin.setAllowInsecureHttp(properties.isAllowInsecureHttp());
         plugin.setRegion(properties.getRegion());
         plugin.setAccessKey(properties.getAccessKey());
         plugin.setSecretKey(properties.getSecretKey());
@@ -70,6 +71,8 @@ public class HistoryArchiveS3AutoConfiguration {
                 commaSeparated("sweep-process-definition-keys", properties.getSweepProcessDefinitionKeys()));
         plugin.setSweepTenantIds(commaSeparated("sweep-tenant-ids", properties.getSweepTenantIds()));
         plugin.setBatchHistoryTimeToLive(properties.getBatchHistoryTimeToLive());
+        plugin.setIncidentMessageLimit(properties.getIncidentMessageLimit());
+        plugin.setMaxArchiveSize(properties.getMaxArchiveSize().toBytes());
         plugin.validate();
         return plugin;
     }

@@ -30,8 +30,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-docker compose up -d --wait   # PostgreSQL on 5432 (operaton/operaton), LocalStack S3 on 4566 (test/test) with the bucket claims-history
-../../../mvnw spring-boot:run # run `chmod +x ../../../mvnw` first if needed
+cd plugins/history-archive-s3                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432 (operaton/operaton), LocalStack S3 on 4566 (test/test) with the bucket claims-history
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo; the claims handler alice / alice is seeded)
 ```
 
@@ -43,6 +45,8 @@ Start a claim; `amount` is in cents:
 curl -s -u demo:demo -H 'content-type: application/json' localhost:8080/engine-rest/process-definition/key/claim-settlement/start -d \
  '{"variables":{"claimant":{"value":"Erika Mustermann","type":"String"},"amount":{"value":2500000,"type":"Long"}}}'
 ```
+
+The REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) is unauthenticated in this demo: use it for local runs only.
 
 * `amount` above 1 000 000 (10 000.00): the claim waits at "Review claim" (candidate group `claims`); log in to
   Tasklist as `alice` / `alice` (seeded by [`SeedUsers`](src/main/java/io/github/kthoms/operaton/plugin/historyarchives3/example/SeedUsers.java)
@@ -78,5 +82,6 @@ curl -s localhost:8080/api/claims/<processInstanceId>/history | head -c 200
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL + LocalStack S3), Docker required
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # Testcontainers (PostgreSQL + LocalStack S3), Docker required
 ```

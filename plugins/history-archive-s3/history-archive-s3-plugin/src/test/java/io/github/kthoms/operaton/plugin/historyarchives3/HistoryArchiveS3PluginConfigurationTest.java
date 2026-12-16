@@ -17,6 +17,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.container.impl.metadata.PropertyHelper;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 
@@ -43,6 +45,9 @@ class HistoryArchiveS3PluginConfigurationTest {
         assertThat(settings.sweepMinAge()).isEqualTo(Duration.ofMinutes(5));
         assertThat(settings.sweepStartFrom()).isEqualTo(Instant.EPOCH);
         assertThat(settings.sweepMaxInstances()).isEqualTo(10_000);
+        assertThat(settings.incidentMessageLimit())
+                .as("the incident message column on Oracle")
+                .isEqualTo(2000);
         assertThat(settings.accessKey()).isNull();
     }
 
@@ -60,6 +65,7 @@ class HistoryArchiveS3PluginConfigurationTest {
     void readsEveryOption() {
         HistoryArchiveS3Plugin plugin = valid();
         plugin.setEndpoint("http://minio:9000");
+        plugin.setAllowInsecureHttp(true);
         plugin.setRegion("eu-west-1");
         plugin.setAccessKey("ak");
         plugin.setSecretKey("sk");
@@ -113,6 +119,7 @@ class HistoryArchiveS3PluginConfigurationTest {
         xml.put("bucket", "archive");
         xml.put("prefix", "ops/history");
         xml.put("endpoint", "http://minio:9000");
+        xml.put("allowInsecureHttp", "true");
         xml.put("region", "eu-west-1");
         xml.put("accessKey", "ak");
         xml.put("secretKey", "sk");
@@ -133,6 +140,8 @@ class HistoryArchiveS3PluginConfigurationTest {
         xml.put("sweepProcessDefinitionKeys", "order,invoice");
         xml.put("sweepTenantIds", "t1,t2");
         xml.put("batchHistoryTimeToLive", "30");
+        xml.put("incidentMessageLimit", "4000");
+        xml.put("maxArchiveSize", "1048576");
         HistoryArchiveS3Plugin plugin = new HistoryArchiveS3Plugin();
 
         PropertyHelper.applyProperties(plugin, xml);
@@ -161,6 +170,55 @@ class HistoryArchiveS3PluginConfigurationTest {
         assertThat(settings.sweepProcessDefinitionKeys()).containsExactlyInAnyOrder("order", "invoice");
         assertThat(settings.sweepTenantIds()).containsExactlyInAnyOrder("t1", "t2");
         assertThat(settings.batchHistoryTimeToLive()).isEqualTo("30");
+        assertThat(settings.incidentMessageLimit()).isEqualTo(4000);
+        assertThat(settings.maxArchiveSize()).isEqualTo(1_048_576L);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, 4001})
+    void anIncidentMessageLimitOutsideOneTo4000IsRefused(int limit) {
+        assertThatThrownBy(
+                        () -> configured(p -> p.setIncidentMessageLimit(limit)).validate())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("incident-message-limit must be between 1 and 4000, was " + limit)
+                .hasMessageContaining("2000 characters on Oracle");
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 4000})
+    void theIncidentMessageLimitBoundsAreAccepted(int limit) {
+        assertThat(configured(p -> p.setIncidentMessageLimit(limit)).validate().incidentMessageLimit())
+                .isEqualTo(limit);
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {0, -1, 2_147_483_639L, Long.MAX_VALUE})
+    void aMaxArchiveSizeOutsideItsBoundsIsRefused(long size) {
+        assertThatThrownBy(() -> configured(p -> p.setMaxArchiveSize(size)).validate())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("max-archive-size must be a number of bytes between 1 and 2147483638")
+                .hasMessageContaining("was " + size);
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {1, 2_147_483_638L})
+    void theMaxArchiveSizeBoundsAreAccepted(long size) {
+        assertThat(configured(p -> p.setMaxArchiveSize(size)).validate().maxArchiveSize())
+                .isEqualTo(size);
+    }
+
+    @Test
+    void theMaxArchiveSizeDefaultsTo64MiB() {
+        assertThat(valid().validate().maxArchiveSize()).isEqualTo(67_108_864L);
+    }
+
+    @Test
+    void anOutOfRangeMaxArchiveSizeStopsTheEngineStart() {
+        HistoryArchiveS3Plugin plugin = TestEngine.offlinePlugin();
+        plugin.setMaxArchiveSize(0);
+
+        assertThatThrownBy(() -> TestEngine.start(plugin))
+                .hasStackTraceContaining("max-archive-size must be a number of bytes between 1 and 2147483638");
     }
 
     @Test

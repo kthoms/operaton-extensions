@@ -12,6 +12,7 @@ import io.github.kthoms.operaton.plugin.historyarchives3.Compression;
 import io.github.kthoms.operaton.plugin.historyarchives3.HistoryArchiveException;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.security.MessageDigest;
@@ -99,6 +100,13 @@ public final class Archiver {
 
         Compression compression = settings.compression();
         byte[] bytes = document(engine, instance, compression);
+        if (bytes.length > settings.maxArchiveSize()) {
+            // refused before any S3 call: the history stays in the database, the archive job fails
+            throw new HistoryArchiveException("The stored archive of process instance " + processInstanceId + " is "
+                    + bytes.length + " bytes, over the limit of " + settings.maxArchiveSize()
+                    + " bytes (max-archive-size); it was not written and the instance is not archived, its history"
+                    + " was left in the database. Raise max-archive-size or restrict the archived parts");
+        }
         String key = store.key(processInstanceId, compression);
         store.put(
                 key,
@@ -125,7 +133,10 @@ public final class Archiver {
         Date archivedAt = ClockUtil.getCurrentTime();
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         try {
-            try (OutputStream out = compression == Compression.GZIP ? new GZIPOutputStream(buffer) : buffer) {
+            try (CountingOutputStream out = new CountingOutputStream(
+                    compression == Compression.GZIP ? new GZIPOutputStream(buffer) : buffer,
+                    settings.maxArchiveSize(),
+                    instance.getId())) {
                 writer.write(
                         engine.getHistoryService(),
                         engine.getTaskService(),
@@ -139,6 +150,45 @@ public final class Archiver {
                     "Cannot compress the archive document of process instance " + instance.getId(), e);
         }
         return buffer.toByteArray();
+    }
+
+    /**
+     * Passes the document bytes on and fails the write as soon as more than {@code limit} bytes (before any
+     * compression) have been written, so an oversized instance never fills memory before the check.
+     */
+    static final class CountingOutputStream extends FilterOutputStream {
+        private final long limit;
+        private final String processInstanceId;
+        private long count;
+
+        CountingOutputStream(OutputStream out, long limit, String processInstanceId) {
+            super(out);
+            this.limit = limit;
+            this.processInstanceId = processInstanceId;
+        }
+
+        @Override
+        public void write(int b) throws IOException {
+            count(1);
+            out.write(b);
+        }
+
+        @Override
+        public void write(byte[] b, int off, int len) throws IOException {
+            count(len);
+            out.write(b, off, len);
+        }
+
+        private void count(int added) {
+            count += added;
+            if (count > limit) {
+                // the document must stay readable: reading bounds the decompressed document by the same limit
+                throw new HistoryArchiveException("The archive document of process instance " + processInstanceId
+                        + " grew past the limit of " + limit + " bytes (max-archive-size); it was not written and the"
+                        + " instance is not archived, its history was left in the database. Raise max-archive-size"
+                        + " or restrict the archived parts");
+            }
+        }
     }
 
     /**
@@ -231,9 +281,17 @@ public final class Archiver {
         }
     }
 
-    private static byte[] gunzip(String processInstanceId, ArchiveStore.Download download) {
+    private byte[] gunzip(String processInstanceId, ArchiveStore.Download download) {
+        long limit = settings.maxArchiveSize();
         try (GZIPInputStream in = new GZIPInputStream(new ByteArrayInputStream(download.bytes()))) {
-            return in.readAllBytes();
+            // bounded: a small gzip object can expand far beyond the limit
+            byte[] json = in.readNBytes((int) limit + 1);
+            if (json.length > limit) {
+                throw new HistoryArchiveException("The archive " + download.key() + " of process instance "
+                        + processInstanceId + " decompresses to more than " + limit
+                        + " bytes, over the limit of " + limit + " bytes (max-archive-size)");
+            }
+            return json;
         } catch (IOException e) {
             throw new HistoryArchiveException(
                     "Cannot decompress the archive " + download.key() + " of process instance " + processInstanceId, e);

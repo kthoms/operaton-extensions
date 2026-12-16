@@ -6,6 +6,7 @@ package io.github.kthoms.operaton.plugin.historyarchives3.spring;
 
 import io.github.kthoms.operaton.plugin.historyarchives3.ArchivePart;
 import io.github.kthoms.operaton.plugin.historyarchives3.Compression;
+import io.github.kthoms.operaton.plugin.historyarchives3.HistoryArchiveS3Plugin;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -13,6 +14,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.util.unit.DataSize;
 
 /** Properties {@code operaton.extensions.plugin.history-archive-s3.*}; mapped one to one onto the plugin. */
 @ConfigurationProperties("operaton.extensions.plugin.history-archive-s3")
@@ -26,6 +28,8 @@ public class HistoryArchiveS3Properties {
     private String prefix = "history/";
     /** Endpoint override for S3-compatible services (MinIO, Ceph, LocalStack); unset for AWS S3. */
     private String endpoint;
+    /** Allows an http:// endpoint for a non-loopback host (SEC-3); logs a warning at startup. Off by default. */
+    private boolean allowInsecureHttp;
     /** AWS region; defaults to us-east-1 with an endpoint override, else the AWS provider chain. */
     private String region;
     /** Static access key; unset: the AWS default credentials provider chain. */
@@ -58,6 +62,18 @@ public class HistoryArchiveS3Properties {
     private Duration sweepMinAge = Duration.ofMinutes(5);
     /** The first sweep takes instances that finished at or after this instant; default: all. */
     private Instant sweepStartFrom = Instant.EPOCH;
+    /**
+     * The longest message of a cleanup-report incident (1 to 4000). Default 2000, the engine's incident message column
+     * on Oracle; 4000 fits the other databases.
+     */
+    private int incidentMessageLimit = HistoryArchiveS3Plugin.DEFAULT_INCIDENT_MESSAGE_LIMIT;
+    /**
+     * The most one archive may hold: a number of bytes or a size such as {@code 64MB}. Default 64 MiB; 1 byte to
+     * {@code Integer.MAX_VALUE - 9} bytes. It bounds the archive document before compression (on write) and after
+     * decompression (on read), and the stored object. An archive over the limit is not written (the instance's history
+     * stays in the database and the archive job fails) and an object over it is not read.
+     */
+    private DataSize maxArchiveSize = DataSize.ofBytes(HistoryArchiveS3Plugin.DEFAULT_MAX_ARCHIVE_SIZE);
     /** The most instances one sweep puts into one batch. */
     private int sweepMaxInstances = 10_000;
     /** A sweep only takes instances of these process definition keys; default all. */
@@ -97,6 +113,14 @@ public class HistoryArchiveS3Properties {
 
     public void setEndpoint(String endpoint) {
         this.endpoint = endpoint;
+    }
+
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
     }
 
     public String getRegion() {
@@ -249,6 +273,22 @@ public class HistoryArchiveS3Properties {
 
     public void setSweepTenantIds(List<String> sweepTenantIds) {
         this.sweepTenantIds = sweepTenantIds;
+    }
+
+    public int getIncidentMessageLimit() {
+        return incidentMessageLimit;
+    }
+
+    public void setIncidentMessageLimit(int incidentMessageLimit) {
+        this.incidentMessageLimit = incidentMessageLimit;
+    }
+
+    public DataSize getMaxArchiveSize() {
+        return maxArchiveSize;
+    }
+
+    public void setMaxArchiveSize(DataSize maxArchiveSize) {
+        this.maxArchiveSize = maxArchiveSize;
     }
 
     public String getBatchHistoryTimeToLive() {

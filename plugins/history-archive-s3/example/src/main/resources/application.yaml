@@ -29,3 +29,6 @@ operaton:
         sweep-min-age: PT5S             # production: longer than the longest engine transaction
         instances-per-job: 25
         batch-history-time-to-live: P7D # the history of the archive batches themselves
+# The demo REST API (/engine-rest) is unauthenticated: listen on loopback only.
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
