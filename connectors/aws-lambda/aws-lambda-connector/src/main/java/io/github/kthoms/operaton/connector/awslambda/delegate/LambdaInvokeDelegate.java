@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.awslambda.LambdaConnectorException;
 import io.github.kthoms.operaton.connector.awslambda.LambdaRegistry;
 import io.github.kthoms.operaton.connector.awslambda.internal.Json;
 import io.github.kthoms.operaton.connector.awslambda.internal.LambdaInvokeAction;
+import io.github.kthoms.operaton.connector.awslambda.internal.LongText;
 import io.github.kthoms.operaton.connector.awslambda.internal.Params;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -15,7 +16,8 @@ import java.util.Locale;
 import java.util.Map;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
-import org.operaton.bpm.engine.variable.Variables;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.variable.value.FileValue;
 import org.operaton.bpm.engine.variable.value.TypedValue;
 
@@ -27,14 +29,17 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
  * {@code lambdaPayload}, {@code lambdaStatusCode}, ...). A function error is thrown as a {@code
  * BpmnError}, as in the connector.
  *
- * <p>Three parameters exist only for delegates: {@code sendExecutionContext} (boolean; sends the
+ * <p>Every text of the response passes through {@link LongText}: a text longer than the registry's
+ * {@code string-variable-limit} is stored as an object value in the JSON data format, which reads back as the same
+ * string and needs Spin JSON in the engine. Without it an invocation is refused before the call, see {@link
+ * LambdaInvokeAction#executeForVariables}.
+ *
+ * <p>Two parameters exist only for delegates: {@code sendExecutionContext} (boolean; sends the
  * ids of the process instance, the execution and the activity as the invocation's client context,
  * {@code context.client_context.custom} in the function, so that a function can use the execution
  * id as an idempotency key: a retried job invokes the function again with the same execution id;
  * {@code RequestResponse} only, and exclusive with {@code clientContext}), {@code payloadVariable} (the variable whose value is
- * the payload; a file variable is sent as its content) and, because a delegate can use file
- * variables, a response that does not fit a string variable is stored as the file variable
- * {@code <resultPrefix>PayloadFile} ({@code payloadOverflow} is then {@code true}).
+ * the payload; a file variable is sent as its content).
  *
  * <p>Stateless and therefore safe as a singleton bean or when instantiated per class name. The
  * no-argument constructor finds the connections through the engine that runs the task.
@@ -76,9 +81,10 @@ public class LambdaInvokeDelegate implements JavaDelegate {
             custom.put("operatonActivityId", execution.getCurrentActivityId());
             parameters.put("clientContext", Json.write(Map.of("custom", custom)));
         }
-        Map<String, Object> result = registry != null
-                ? LambdaInvokeAction.execute(registry, parameters)
-                : LambdaInvokeAction.execute(parameters);
+        LambdaRegistry connections = registry != null ? registry : LambdaRegistry.current();
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        Map<String, Object> result = LambdaInvokeAction.executeForVariables(connections, parameters, configuration);
+        int limit = connections.stringVariableLimit();
 
         Object configuredPrefix = parameters.get("resultPrefix");
         String prefix = configuredPrefix == null || configuredPrefix.toString().isBlank()
@@ -86,17 +92,12 @@ public class LambdaInvokeDelegate implements JavaDelegate {
                 : configuredPrefix.toString();
         for (Map.Entry<String, Object> entry : result.entrySet()) {
             Object value = entry.getValue();
-            if (value == null || value instanceof CharSequence || value instanceof Number || value instanceof Boolean) {
-                execution.setVariable(prefix + capitalize(entry.getKey()), value);
+            if (value instanceof CharSequence text) {
+                value = LongText.textValue(text.toString(), limit, configuration);
+            } else if (value != null && !(value instanceof Number) && !(value instanceof Boolean)) {
+                continue; // payloadBytes: the raw response is not a process variable
             }
-        }
-        if (Boolean.TRUE.equals(result.get("payloadOverflow"))) {
-            execution.setVariable(
-                    prefix + "PayloadFile",
-                    Variables.fileValue("payload.json")
-                            .file((byte[]) result.get("payloadBytes"))
-                            .mimeType("application/json")
-                            .create());
+            execution.setVariable(prefix + capitalize(entry.getKey()), value);
         }
     }
 

@@ -35,6 +35,7 @@ abstract class AbstractLambdaEngineTest {
         var deployment = engine.getRepositoryService().createDeployment().name("lambda-test");
         for (String resource : new String[] {
             "lambda-invoke",
+            "lambda-invoke-json",
             "lambda-invoke-boundary",
             "lambda-invoke-catchall",
             "lambda-invoke-async",

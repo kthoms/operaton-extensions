@@ -13,13 +13,16 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * A local server that answers every Invoke with {@code {}} and records the request headers; its
+ * A local server that answers every Invoke with {@link #body} ({@code {}} unless a test sets another) and records the request headers; its
  * endpoint is published as the system property {@code lambda.test.stubEndpoint} for the {@code stub}
  * connection of {@code operaton.cfg.xml}.
  */
 final class RecordingLambdaStub {
 
     static final List<Map<String, String>> REQUESTS = new CopyOnWriteArrayList<>();
+
+    /** The response body of every Invoke; a test that changes it resets it to {@code {}} afterwards. */
+    static volatile String body = "{}";
 
     static {
         try {
@@ -29,10 +32,14 @@ final class RecordingLambdaStub {
                 exchange.getRequestHeaders().forEach((k, v) -> headers.put(k.toLowerCase(), v.get(0)));
                 exchange.getRequestBody().readAllBytes();
                 REQUESTS.add(headers);
-                byte[] body = "{}".getBytes(StandardCharsets.UTF_8);
+                // an Event invocation is accepted with 202 and no body
+                boolean event = "Event".equals(headers.get("x-amz-invocation-type"));
+                byte[] answer = event ? new byte[0] : body.getBytes(StandardCharsets.UTF_8);
                 exchange.getResponseHeaders().add("Content-Type", "application/json");
-                exchange.sendResponseHeaders(200, body.length);
-                exchange.getResponseBody().write(body);
+                exchange.sendResponseHeaders(event ? 202 : 200, event ? -1 : answer.length);
+                if (answer.length > 0) {
+                    exchange.getResponseBody().write(answer);
+                }
                 exchange.close();
             });
             server.setExecutor(java.util.concurrent.Executors.newCachedThreadPool(r -> {

@@ -67,20 +67,20 @@ One connector, `lambda-invoke`, and its delegate `LambdaInvokeDelegate` (bean `l
 | `connection` | Name of a configured connection; the default connection when absent. |
 | `onFunctionError` | What a function error does: `default` (absent), `bpmnError`, `fail` or `result`, see below. |
 | `clientContext` | Client context as JSON text, at most 3,583 bytes (`RequestResponse` only). |
-| `logTail` | `true` returns the last 4 KB of the execution log as `logTail` (`RequestResponse` only); the process keeps the last `string-variable-limit` characters of it. **The log tail is stored as a process variable**, so it lands in the runtime and history tables (and Cockpit): do not enable it for functions that log secrets or personal data. |
+| `logTail` | `true` returns the last 4 KB of the execution log as `logTail` (`RequestResponse` only); **The log tail is stored as a process variable** (whole, the delegate applies no cut), so it lands in the runtime and history tables (and Cockpit): do not enable it for functions that log secrets or personal data. |
 
 Response parameters (a connector maps them with `operaton:outputParameter`):
 
 | Parameter | Meaning |
 |---|---|
 | `functionName`, `invocationType` | Echo of the call (`Event` or `RequestResponse`). |
-| `payload` | The response body as text, decoded as UTF-8 (a binary response is damaged here: use `payloadBytes`); `null` when it is longer than `string-variable-limit` or empty (asynchronous call). |
-| `payloadLength`, `payloadOverflow` | Size of the response in bytes; `true` when `payload` was left out because it does not fit a string variable. |
-| `payloadBytes` | The response body as `byte[]`, always complete. |
+| `payload` | The response body as text, decoded as UTF-8 (a binary response is damaged here: use `payloadBytes`); `null` when it is empty (asynchronous call). Never cut: the delegate stores a text longer than `string-variable-limit` as a JSON object value (see "Long texts and the string-variable-limit"); in a connector's output mapping use `${S(payload)}` for a long JSON response. |
+| `payloadLength` | Size of the response in bytes. |
+| `payloadBytes` | The response body as `byte[]`, always complete (not stored as a variable by the delegate). |
 | `statusCode` | 200 for a synchronous call, 202 for an asynchronous one. |
 | `requestId`, `executedVersion` | The AWS request id and the version that ran (synchronous only). |
-| `functionError`, `errorType`, `errorMessage` | Set when the function failed and `onFunctionError` is `result`. |
-| `logTail` | The decoded log tail when requested (its end, if cut to `string-variable-limit`). |
+| `functionError`, `errorType`, `errorMessage` | Set when the function failed and `onFunctionError` is `result`; `errorType` and `errorMessage` are not cut. |
+| `logTail` | The decoded log tail when requested, whole (at most 4 KB). |
 
 A synchronous call from a service task with a boundary error event:
 
@@ -107,7 +107,7 @@ A synchronous call from a service task with a boundary error event:
 </bpmn:boundaryEvent>
 ```
 
-The delegate takes the same parameters from the task's input parameters (`operaton:class="io.github.kthoms.operaton.connector.awslambda.delegate.LambdaInvokeDelegate"` or `operaton:delegateExpression="${lambdaInvokeDelegate}"`) and writes the response parameters as variables `<resultPrefix><Name>` (`resultPrefix` defaults to `lambda`: `lambdaPayload`, `lambdaStatusCode`, ...). It adds `payloadVariable` (the variable to send; a file variable is sent as its content), `sendExecutionContext` (see "Invocation semantics and the job lock") and stores a response that does not fit a string variable as the file variable `<resultPrefix>PayloadFile`.
+The delegate takes the same parameters from the task's input parameters (`operaton:class="io.github.kthoms.operaton.connector.awslambda.delegate.LambdaInvokeDelegate"` or `operaton:delegateExpression="${lambdaInvokeDelegate}"`) and writes the response parameters as variables `<resultPrefix><Name>` (`resultPrefix` defaults to `lambda`: `lambdaPayload`, `lambdaStatusCode`, ...). It adds `payloadVariable` (the variable to send; a file variable is sent as its content), `sendExecutionContext` (see "Invocation semantics and the job lock") and stores every response text through the rule in "Long texts and the string-variable-limit".
 
 ### Function errors
 
@@ -145,9 +145,15 @@ The request body is checked **before the call**: a payload above the limit of it
 
 The Lambda documentation counts 1 MB as 1,024 KB. The quotas page lists 1 MB for asynchronous invocations (it was 256 KB before the 2025 increase); the limits can be lowered per connection (for example `max-async-payload-bytes: 262144` to match the older quota) but never raised above these ceilings. The 6 MB limit of the response is enforced by Lambda, not by the connector.
 
-### Long responses
+### Long texts and the string-variable-limit
 
-Process variables of type String hold at most 2000 characters on Oracle and 4000 on the other databases, and a longer value fails the transaction when it is flushed, which would repeat the invocation on retry. So `payload` (and `logTail`, and every message) is cut or left out at `string-variable-limit` (default 2000, 1 to 4000). A response longer than that is not lost: `payloadOverflow` is `true`, `payloadBytes` holds it complete, and the delegate stores it as a file variable.
+A process variable of type String holds at most 2000 characters on Oracle and 4000 on the other databases, and a longer value fails the transaction when it is flushed, which would repeat the invocation on retry. The delegate therefore stores every response text (`payload`, `logTail`, `errorType`, `errorMessage`, ...) as a String up to `string-variable-limit` characters (default 2000, 1 to 4000) and a longer text as an object value in the JSON data format, which reads back as the same string in expressions and delegates. That needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`), and the call fails with an explanation without it.
+
+An invocation must not fail while storing its result, because the job would run again and invoke the function a second time. The delegate therefore computes before the call the longest text the result can hold: a synchronous response is at most 6 MB (Lambda's quota), which is more than any limit, so **on an engine without Spin JSON a synchronous invocation is refused before the call**, with a message that names the missing plugins. An asynchronous invocation (`Event`) has no response text but the request id (a UUID of 36 characters, assumed at most 64 characters) and the function name, so it needs Spin only when `string-variable-limit` is below 64 or the function name is longer than the limit.
+
+The connector (`lambda-invoke`) returns the texts as they are and cannot check where you map them: a long response mapped with `${payload}` into a variable fails at flush; map it with `${S(payload)}` (a JSON response) or reduce it in the function.
+
+Behaviour change from 0.1.0: `payload` is no longer left out when it is longer than `string-variable-limit`. The variables `payloadOverflow` (connector response) and `<resultPrefix>PayloadOverflow` and `<resultPrefix>PayloadFile` (delegate) no longer exist; the delegate stores the complete text as a JSON object value in `<resultPrefix>Payload` instead, and `logTail`, `errorType` and `errorMessage` are no longer cut to the limit. Messages of thrown errors (incident and BPMN error messages) and an `errorType` longer than the limit as BPMN error code are still cut or replaced, because they are not result variables.
 
 ### Retries
 
@@ -161,7 +167,7 @@ Spring Boot prefix `operaton.extensions.connector.aws-lambda.`; on a plain engin
 |---|---|---|
 | `enabled` | `true` | Spring Boot only: switches the auto-configuration off. |
 | `default-connection` | | Connection used when a call names none; optional when exactly one is configured. |
-| `string-variable-limit` | `2000` | Length that `payload`, `logTail`, `errorType`, `errorMessage` and BPMN error messages are cut to, 1 to 4000. 2000 is the text column on Oracle; on other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup. |
+| `string-variable-limit` | `2000` | Longest text the delegate stores as a String variable, 1 to 4000; a longer text is stored as a JSON object value (Spin JSON needed, see "Long texts and the string-variable-limit"). Error and incident messages are cut to it. 2000 is the text column on Oracle; on other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup. |
 | `connections.<name>.endpoint` | | Endpoint override for LocalStack and other emulators; unset for AWS. |
 | `connections.<name>.region` | AWS chain; `us-east-1` with an endpoint | AWS region. |
 | `connections.<name>.access-key`, `secret-key`, `session-token` | | Static credentials; `access-key` and `secret-key` go together, `session-token` needs them. |
