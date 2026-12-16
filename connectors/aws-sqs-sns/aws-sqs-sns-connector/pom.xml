@@ -5,7 +5,7 @@
   <parent>
     <groupId>io.github.kthoms.operaton.connector.aws-sqs-sns</groupId>
     <artifactId>aws-sqs-sns-connector-parent</artifactId>
-    <version>0.1.1-SNAPSHOT</version>
+    <version>0.2.1-SNAPSHOT</version>
   </parent>
 
   <artifactId>aws-sqs-sns-connector</artifactId>
@@ -16,7 +16,7 @@
   <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/aws-sqs-sns</url>
 
   <properties>
-    <aws-sdk.version>2.60.1</aws-sdk.version>
+    <aws-sdk.version>2.60.2</aws-sdk.version>
   </properties>
 
   <dependencyManagement>
@@ -79,6 +79,17 @@
     <dependency>
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine-plugin-connect</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Spin JSON: an inbound text over the string-variable-limit is stored as a JSON object value -->
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-spin</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.spin</groupId>
+      <artifactId>operaton-spin-dataformat-json-jackson</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

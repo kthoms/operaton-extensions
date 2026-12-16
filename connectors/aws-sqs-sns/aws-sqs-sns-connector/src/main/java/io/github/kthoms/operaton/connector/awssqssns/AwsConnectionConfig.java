@@ -6,6 +6,9 @@ package io.github.kthoms.operaton.connector.awssqssns;
 
 import java.net.URI;
 import java.time.Duration;
+import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Configuration of one named AWS connection: the region, an optional endpoint override (LocalStack, ElasticMQ, a VPC
@@ -19,6 +22,8 @@ import java.time.Duration;
  */
 public class AwsConnectionConfig {
 
+    private static final Logger LOG = LoggerFactory.getLogger(AwsConnectionConfig.class);
+
     private String endpoint;
     private String region;
     private String accessKey;
@@ -28,6 +33,7 @@ public class AwsConnectionConfig {
     private Duration connectTimeout = Duration.ofSeconds(10);
     private Duration socketTimeout = Duration.ofSeconds(60);
     private int maxConnections = 50;
+    private boolean allowInsecureHttp;
 
     /** Endpoint override for SQS and SNS (LocalStack, ElasticMQ, a VPC endpoint); unset for AWS. */
     public String getEndpoint() {
@@ -106,6 +112,19 @@ public class AwsConnectionConfig {
         this.maxConnections = maxConnections;
     }
 
+    /**
+     * Allows {@code http://} endpoints that are not loopback addresses (SEC-3). Off by default: with it off, the
+     * credentials and signed requests never travel in clear text to another host, and only {@code http} and
+     * {@code https} endpoints are accepted. Setting it logs a warning at startup.
+     */
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
     /** Checks the configuration; throws {@link AwsSqsSnsException} naming the connection and the problem. */
     void validate(String connectionName) {
         String where = "AWS connection '" + connectionName + "': ";
@@ -118,6 +137,7 @@ public class AwsConnectionConfig {
             } catch (IllegalArgumentException e) {
                 throw new AwsSqsSnsException(where + "endpoint is not a valid URL: " + endpoint, e);
             }
+            checkTransport(where, "endpoint", endpoint);
         }
         if ((accessKey == null) != (secretKey == null)) {
             throw new AwsSqsSnsException(where + "access-key and secret-key must be set together");
@@ -149,5 +169,62 @@ public class AwsConnectionConfig {
     public String toString() {
         return "AwsConnectionConfig[endpoint=" + endpoint + ", region=" + region + ", profile=" + profile
                 + ", credentials=" + (accessKey != null ? "static" : "provider-chain") + "]";
+    }
+
+    /**
+     * Only {@code http} and {@code https}; plain {@code http} only to a loopback host unless
+     * {@code allow-insecure-http} is set, which logs a warning.
+     */
+    private void checkTransport(String where, String property, String value) {
+        URI uri = URI.create(value);
+        String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
+        if (!scheme.equals("http") && !scheme.equals("https")) {
+            throw new AwsSqsSnsException(
+                    where + property + " must use http or https, was scheme '" + uri.getScheme() + "'");
+        }
+        if (scheme.equals("https") || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!allowInsecureHttp) {
+            throw new AwsSqsSnsException(where + property + " (host " + uri.getHost() + ")"
+                    + " uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (credentials and signed requests would travel in clear text)");
+        }
+        LOG.warn(
+                "{}{} uses plain http to a non-loopback host ({}): allow-insecure-http is set, so"
+                        + " credentials and signed requests travel in clear text",
+                where,
+                property,
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        if (host == null) {
+            return false;
+        }
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
+    }
+
+    /**
+     * A copy of every setting. The registry validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    AwsConnectionConfig copy() {
+        AwsConnectionConfig copy = new AwsConnectionConfig();
+        copy.endpoint = endpoint;
+        copy.region = region;
+        copy.accessKey = accessKey;
+        copy.secretKey = secretKey;
+        copy.sessionToken = sessionToken;
+        copy.profile = profile;
+        copy.connectTimeout = connectTimeout;
+        copy.socketTimeout = socketTimeout;
+        copy.maxConnections = maxConnections;
+        copy.allowInsecureHttp = allowInsecureHttp;
+        return copy;
     }
 }

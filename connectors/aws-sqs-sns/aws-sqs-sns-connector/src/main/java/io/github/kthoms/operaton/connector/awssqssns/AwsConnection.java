@@ -58,9 +58,12 @@ public final class AwsConnection implements AutoCloseable {
         return name;
     }
 
-    /** The connection's configuration (read only by convention; never modify it). */
+    /**
+     * A copy of the validated configuration: changing it does not change this connection, so a caller can never
+     * bypass validation through it.
+     */
     public AwsConnectionConfig config() {
-        return config;
+        return config.copy();
     }
 
     /**

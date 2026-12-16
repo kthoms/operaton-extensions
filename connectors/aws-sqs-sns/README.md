@@ -13,9 +13,9 @@ Not for: exactly-once end to end (delivery is at-least-once, see below; use a tr
 
 | Side | Guarantee |
 |---|---|
-| Outbound, `AFTER_COMMIT` (default) | The message is sent by a transaction listener on `COMMITTED`: nothing is sent when the transaction rolls back. The message is validated (limits, FIFO fields) and the queue is resolved while the task runs, so a bad message fails the task and rolls back. The commit and the send are not atomic: if the JVM dies in between, or AWS is unreachable, the message is lost. The failure is logged at ERROR and passed to the `DeliveryFailureHandler`; with `failure-mode: THROW` it is also thrown to the caller of the engine command, although the process state is already committed. The message id is not known yet, so there is no result. |
+| Outbound, `AFTER_COMMIT` (default) | Queued by a transaction listener on `COMMITTED` and sent by the connector's own sender threads: nothing is sent when the transaction rolls back, and the committing thread (a job executor thread, a REST request) returns at once. It never waits for AWS and never holds the engine's database connection while AWS is unreachable (the engine fires `COMMITTED` before it closes the connection, so a send inside the listener would, for the SDK's retries and timeouts). The message is validated (limits, FIFO fields) and the queue is resolved while the task runs, so a bad message fails the task and rolls back. The commit and the send are not atomic: if the JVM dies in between, or AWS is unreachable, the message is lost. The sender queue is bounded (`delivery.after-commit.threads`, `delivery.after-commit.queue-capacity`): a message that does not fit is reported at once. A failure is logged at ERROR and passed to the `DeliveryFailureHandler`. With `delivery.failure-mode: THROW`, a message that cannot be queued (queue full or sender closed) is also thrown to the caller of the engine command, although the process state is already committed; the other deliveries of the transaction are made first and the first failure is thrown afterwards (further ones attached as suppressed exceptions). A send that fails on a sender thread is only logged in both modes, because the command has completed by then. All deliveries of a transaction share one `COMMITTED` listener and are made in order, and the default is **one sender thread**, so they reach AWS in commit order, as they did when they ran inside the listener. With `delivery.after-commit.threads` above 1 the sends run in parallel and their order, within a transaction too, is not defined (a FIFO queue keeps the order per message group only for what reaches it in order). On shutdown the sender threads finish queued sends for `delivery.after-commit.shutdown-timeout` (10 s); messages still unsent after that are logged at ERROR with their service and destination (never the payload) and each is passed to the failure handler (`onFailure`, "not sent: the engine shut down"), so a handler that writes an outbox can replay them. **On a plain engine, call `plugin.close()` after closing the engine**: the sender threads are daemons, so a JVM that exits without it loses the queued messages without any log line. With Spring the starter closes the registry after the engine. The message id is not known yet, so there is no result. |
 | Outbound, `IMMEDIATE` | Sent synchronously inside the transaction; `messageId` and, for FIFO, `sequenceNumber` are available; a rollback does not recall the message. |
-| Inbound | At-least-once. A message is deleted only after the engine call succeeded (or it was dead-lettered or dropped as poison). A crash between the engine call and the delete, or a visibility timeout shorter than the engine call, processes the message again: make starts idempotent (business key) and correlation tolerant. |
+| Inbound | At-least-once. A `correlate-message` subscription reaches **waiting process instances only**: when none waits for the message, it fails (retry, then poison) and is never turned into a new process instance by a message start event that uses the same message name. A message is deleted only after the engine call succeeded (or it was dead-lettered or dropped as poison). A crash between the engine call and the delete, or a visibility timeout shorter than the engine call, processes the message again: make starts idempotent (business key) and correlation tolerant. |
 
 ## Installation
 
@@ -25,7 +25,7 @@ Plain engine or any JVM application:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.aws-sqs-sns</groupId>
   <artifactId>aws-sqs-sns-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -48,13 +48,23 @@ Spring Boot:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.aws-sqs-sns</groupId>
   <artifactId>aws-sqs-sns-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
 and configure at least one connection under `operaton.extensions.connector.aws-sqs-sns.connections` (the application refuses to start without one; `enabled: false` switches the integration off). The starter brings `operaton-engine-plugin-connect`, which the Operaton starter registers, so the connectors work in BPMN without further setup.
 
 Shared engine: put `aws-sqs-sns-connector` and its dependencies (AWS SDK `sqs`, `sns`, `apache-client`) into the shared `lib/` and add `io.github.kthoms.operaton.connector.awssqssns.AwsSqsSnsConnectorPlugin` as a process engine plugin in `bpm-platform.xml` with the properties of the table below. The connectors find their connections through the plugin of the engine that runs the task, so several engines in one JVM work.
+
+### Upgrading from 0.1.x
+
+- **After-commit sends are asynchronous.** The `COMMITTED` listener only queues the message; the committing thread returns before it is sent. Code or tests that read the result of an `AFTER_COMMIT` send right after the command must wait for it. Use `deliveryMode: IMMEDIATE` where the send must happen inside the task.
+- **Sender threads.** New settings `delivery.after-commit.threads` (default **1**, so the messages keep commit order as in 0.1.x), `.queue-capacity` (1000) and `.shutdown-timeout` (10 s). More than one thread gives up the send order, also within a transaction.
+- **`THROW` means something else.** It no longer throws a failed send: a send that fails on a sender thread is only logged. It throws to the caller of the committed command what cannot be queued (queue full or closed), after all other deliveries of the transaction were made.
+- **Custom `DeliveryFailureHandler`.** `onFailure` now runs on a sender thread: an exception it throws is logged and no longer fails the command, so a handler that relied on throwing from `onFailure` must throw from the new `onRejected` (default: calls `onFailure`; runs on the committing thread) instead. Keep `onFailure` short; it must not block.
+- **A closed plugin refuses use.** After `close()`, the accessors of the plugin throw instead of creating new clients, and `close()` first sends the queued messages (bounded by the shutdown timeout) and reports the rest to `onFailure`. On a plain engine, call `close()` after closing the engine.
+- **Correlation never starts a process.** A `correlate-message` subscription reaches waiting instances only. In 0.1.x a message start event of the same message name could start a new instance when no instance waited; now the message fails (retry, then poison). To start processes use a `start-process` subscription.
+- **Spin JSON and the `string-variable-limit`.** Without Spin JSON in the engine a text longer than the limit (default 2000) cannot be stored, which 0.1.x did not check: it stored strings up to the width of the database column, 4000 characters on every database except Oracle, where more than 2000 failed the transaction. A message that maps such a text to a variable is poison (dead-lettered or deleted). An `IMMEDIATE` send with a limit below 64 is refused before the call on an engine without Spin (the message id is stored through the same conversion). On a database other than Oracle, set `string-variable-limit` to `4000` to keep the old behaviour without Spin; the plugin logs one WARN at start when subscriptions exist and the engine has no JSON serializer. The public `create(...)` of the consumers and the constructors of the handlers keep their signatures (they use the default limit and no engine configuration, so a longer text is poison); the overloads with the limit and the engine configuration are the ones the plugin uses.
 
 ## Usage
 
@@ -123,12 +133,16 @@ A trailing `?` makes a source optional; a missing required value makes the messa
 Failure handling:
 
 - A message whose envelope or JSON cannot be read, or that lacks a required value, is **poison**: with a `dead-letter-queue` it is sent there with the original body and attributes plus `x-dlq-reason`, `x-dlq-subscription`, `x-dlq-source-queue`, `x-dlq-message-id` (SQS allows 10 attributes: of the original ones at most 6 are copied, the rest is logged), then deleted; without one it is logged at ERROR (id and reason, never the payload) and deleted (`on-poison: delete`). If the dead-letter send fails the message stays and is retried. A JSON parse error names only the exception class and the line and column (for example `JsonParseException at line 1, column 14`), never the text of the payload, which may hold secrets.
-- An **engine failure** (no process waits for the message, the process throws, optimistic locking) does not delete the message: its visibility timeout is set to `retry-backoff`, so it is received again after that time. After `max-attempts` receives (SQS `ApproximateReceiveCount`, so it holds across restarts and consumers; default 0 = never) it is poison. Independently, the queue's own **redrive policy** (`maxReceiveCount` to a dead-letter queue) moves messages that keep failing; that is the way to bound retries without `max-attempts`.
+- An **engine failure** (no process waits for the message, the process throws, optimistic locking; a message start event of the same name is deliberately not used) does not delete the message: its visibility timeout is set to `retry-backoff`, so it is received again after that time. After `max-attempts` receives (SQS `ApproximateReceiveCount`, so it holds across restarts and consumers; default 0 = never) it is poison. Independently, the queue's own **redrive policy** (`maxReceiveCount` to a dead-letter queue) moves messages that keep failing; that is the way to bound retries without `max-attempts`.
 - **Visibility.** The visibility timeout (`visibility-timeout`, else the queue's) must exceed the longest engine call. Messages of a receive batch whose visibility is nearly used up before their turn are skipped and reappear by themselves.
 - **FIFO queues.** A failed message holds back the later messages of its group in the same batch, so the order of a group is kept.
 - **Concurrency.** `concurrency` polling threads per subscription; a message is handled by one thread.
 - **Shutdown** stops the threads after the message in progress. A thread inside a long poll returns when the poll ends (at most `wait-time`, so lower it for faster shutdown); messages it receives after the stop are released at once.
 - A failed receive call (network, credentials) is logged at ERROR and retried after `error-backoff`; a queue that does not exist stops the start.
+
+### Long texts and the string variable limit
+
+The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`: 2000 characters on Oracle (`NVARCHAR2(2000)`), 4000 on the other databases (`activiti.<db>.create.engine.sql` in `operaton-engine`). A longer string fails the engine call when the transaction ends, so a long message would fail the process start or the correlation, and the message would be retried without end. Every text that a subscription maps to a variable (the whole `body`, a scalar or an object of a JSON path, a message attribute) and that is longer than `string-variable-limit` (default 2000, 1 to 4000, anything else stops the start; on a database other than Oracle you may raise it to 4000) is stored as an object value in the JSON data format, which reads back as the same `String` in expressions and delegates (`${payload}`, `execution.getVariable("payload")`). The message is never refused for its length. That needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`; the Spring Boot starter of Operaton registers the plugin when both are on the class path); without it the message is poison, so it is sent to the dead-letter queue (`on-poison: dead-letter`) or deleted (`delete`), with the reason (`variable 'x' cannot be stored: Cannot store a text of N characters ...`); retrying cannot help, so it is never retried, and the plugin logs one WARN at start when subscriptions exist and the engine has no JSON serializer. On a database other than Oracle, set `string-variable-limit` to `4000` to keep storing texts up to 4000 characters without Spin. A text up to the limit stays a plain string variable. A converted text reads back as a `String` for the process either way. **Correlation keys:** `processInstanceVariableEquals` (the `correlation-keys` of a `correlate-message` subscription) never matches a variable that was stored as a JSON object value, that is a text converted because it was longer than the limit. Keep correlation keys short (an id), below the limit. **Outbound:** `IMMEDIATE` sends return a message id (a UUID, and for FIFO queues a sequence number of up to 39 digits, so far below the limit): the delegates (`sqsSend`, `snsPublish`) pass it through the same conversion, and a send with a limit below 64 on an engine without a JSON serializer is refused before the call (a sent message cannot be recalled, and a failure to store its id would make every job retry send it again; the bound of 64 is an assumption, the AWS API reference states no maximum). The connectors write the id as it is. **Connectors** cannot convert: an output mapping such as `${messageId}` unwraps the value to a plain `String`; the ids are short, and a text that would be JSON can be mapped through Spin, `${S(x)}`, a JSON variable without a length limit.
 
 ## Configuration
 
@@ -138,14 +152,19 @@ Spring Boot properties `operaton.extensions.connector.aws-sqs-sns.*` (the plugin
 |---|---|---|
 | `enabled` | `true` | switches the starter off |
 | `default-connection` | | connection used when a call names none; optional with exactly one connection |
+| `string-variable-limit` | `2000` | Longest text a message or a delegate result stores as a string variable; longer text becomes a JSON object value (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases, where you may raise it; anything else stops the start. Plugin setter `setStringVariableLimit` (refused once the registry exists); with an `AwsConnectionRegistry` passed to the plugin, the fifth constructor argument. See [Long texts](#long-texts-and-the-string-variable-limit). |
 | `connections.<name>.endpoint` | AWS | endpoint override for SQS and SNS (LocalStack, ElasticMQ, VPC endpoint) |
+| `connections.<name>.allow-insecure-http` | `false` | Allows an `http://` endpoint for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only (LocalStack or ElasticMQ on the same machine), so credentials and signed requests do not travel in clear text. Only `http` and `https` endpoints are accepted either way Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `connections.<name>.region` | `us-east-1` with an endpoint, else the AWS region chain | |
 | `connections.<name>.access-key`, `secret-key`, `session-token` | | static credentials (set together); never accepted per call, never logged |
 | `connections.<name>.profile` | | profile of the shared AWS credentials file (not with `access-key`); without either: the default provider chain |
 | `connections.<name>.connect-timeout` | `10s` | |
 | `connections.<name>.socket-timeout` | `60s` | must be at least `wait-time` + 5s of the subscriptions on the connection |
 | `connections.<name>.max-connections` | `50` | HTTP pool size, shared by SQS and SNS |
-| `delivery.failure-mode` | `LOG` | `LOG` or `THROW` for a failed after-commit send |
+| `delivery.failure-mode` | `LOG` | `LOG` or `THROW`: for an after-commit message that cannot be queued (queue full) `THROW` also throws to the caller of the committed command; a failed send is logged in both |
+| `delivery.after-commit.threads` | `1` | sender threads of after-commit messages, 1 to 256; the default keeps commit order, above 1 the send order is not defined |
+| `delivery.after-commit.queue-capacity` | `1000` | messages that may wait for a free sender thread, 1 to 1,000,000 |
+| `delivery.after-commit.shutdown-timeout` | `10s` | wait for queued and running sends on close, at most 5 minutes; the rest is reported to the failure handler |
 | `consumer.shutdown-timeout` | `30s` | wait for the poll and message in progress on stop |
 | `subscriptions[n].name` | required | unique name (threads, logs) |
 | `subscriptions[n].connection` | default | AWS connection |
@@ -169,7 +188,7 @@ Spring Boot properties `operaton.extensions.connector.aws-sqs-sns.*` (the plugin
 | `subscriptions[n].retry-backoff` | `5s` | invisibility after a failed engine call, whole seconds |
 | `subscriptions[n].error-backoff` | `5s` | pause after a failed receive call |
 
-Plain engine plugin properties: `connections`, `defaultConnection`, `deliveryFailureMode`, `deliveryFailureHandler`, `subscriptions` (list of `InboundSubscription`), `shutdownTimeoutMillis`, `autoStartConsumers`, `registerDelegateBeans`.
+Plain engine plugin properties: `connections`, `defaultConnection`, `deliveryFailureMode`, `deliveryFailureHandler`, `afterCommitThreads`, `afterCommitQueueCapacity`, `afterCommitShutdownTimeoutMillis` (these three only when the plugin creates its own registry; with a registry bean they belong to the bean), `subscriptions` (list of `InboundSubscription`), `shutdownTimeoutMillis`, `autoStartConsumers`, `registerDelegateBeans`.
 
 ## Compatibility
 
@@ -190,15 +209,17 @@ The starter is built against the Spring Boot version of the parent POM.
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/aws-sqs-sns -amd verify                                   # needs Docker
-./mvnw -B -pl connectors/aws-sqs-sns/aws-sqs-sns-connector -am verify -Doperaton.version=2.1.6
+cd connectors/aws-sqs-sns   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                   # needs Docker
+./mvnw -B -pl aws-sqs-sns-connector -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Tests use LocalStack (`localstack/localstack:3.8`, the tag of the S3 connector) through Testcontainers and an embedded engine on H2.
 
 Design decisions and best guesses:
 
-- Fresh implementation; no code was ported. The Connect SPI registration, the after-commit sender and the source expressions follow the Kafka connector of this repository (copied, not shared, as extensions are self-contained); the named connections follow the S3 connector. AWS SDK for Java v2 with the Apache HTTP client, as in the S3 connector.
+- Fresh implementation; the only ported code is the long-text conversion (see below). The Connect SPI registration, the after-commit sender and the source expressions follow the Kafka connector of this repository (copied, not shared, as extensions are self-contained); the named connections follow the S3 connector. AWS SDK for Java v2 with the Apache HTTP client, as in the S3 connector.
+- **Long results:** `internal/LongText.java` (copied from the AI LLM connector of this repository, which ported it from CIB seven's `AgentResponseImpl`, Apache-2.0, see `NOTICE`) is the only ported code: the one place every text that becomes a String variable passes through.
 - The connectors are stateless singletons and find the connections through the plugin of the engine that runs the task (like the S3 connector), not through a JVM-wide registry.
 - Queue names are resolved while the task runs (and cached), so an unknown queue fails and rolls back the task instead of losing the message after the commit.
 - The attempt counter is SQS's `ApproximateReceiveCount`, so no state is kept in the poller. It counts every receive, also those of consumers that crashed.
