@@ -1,0 +1,29 @@
+{
+  "mappings": [
+    {
+      "name": "create customer with the demo API token",
+      "priority": 1,
+      "request": {
+        "method": "POST",
+        "url": "/api/customers",
+        "headers": { "Authorization": { "equalTo": "Bearer crm-demo-token-2026" } },
+        "bodyPatterns": [ { "matchesJsonPath": "$.email" } ]
+      },
+      "response": {
+        "status": 201,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "id": "CRM-1001" }
+      }
+    },
+    {
+      "name": "any other token is refused",
+      "priority": 5,
+      "request": { "method": "POST", "url": "/api/customers" },
+      "response": {
+        "status": 401,
+        "headers": { "Content-Type": "application/json" },
+        "jsonBody": { "error": "invalid API token" }
+      }
+    }
+  ]
+}

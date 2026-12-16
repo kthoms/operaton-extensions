@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_customer_onboarding" targetNamespace="http://operaton.org/examples/secrets-provider">
+  <bpmn:process id="customer-onboarding" name="Customer onboarding" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="customer-signed-up" name="Customer signed up">
+      <bpmn:outgoing>flow-to-register</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="register-customer-in-crm" name="Register customer in CRM" operaton:asyncBefore="true" operaton:delegateExpression="${crmRegistration}">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="crmApiToken">${secret('crm/api-token')}</operaton:inputParameter>
+          <operaton:outputParameter name="crmCustomerId">${crmCustomerId}</operaton:outputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flow-to-register</bpmn:incoming>
+      <bpmn:outgoing>flow-to-welcome-call</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="make-welcome-call" name="Make welcome call" operaton:candidateGroups="sales">
+      <bpmn:incoming>flow-to-welcome-call</bpmn:incoming>
+      <bpmn:outgoing>flow-to-end</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:endEvent id="customer-onboarded" name="Customer onboarded">
+      <bpmn:incoming>flow-to-end</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flow-to-register" sourceRef="customer-signed-up" targetRef="register-customer-in-crm" />
+    <bpmn:sequenceFlow id="flow-to-welcome-call" sourceRef="register-customer-in-crm" targetRef="make-welcome-call" />
+    <bpmn:sequenceFlow id="flow-to-end" sourceRef="make-welcome-call" targetRef="customer-onboarded" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_customer_onboarding">
+    <bpmndi:BPMNPlane id="BPMNPlane_customer_onboarding" bpmnElement="customer-onboarding">
+      <bpmndi:BPMNShape id="customer-signed-up_di" bpmnElement="customer-signed-up">
+        <dc:Bounds x="152" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="134" y="145" width="72" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="register-customer-in-crm_di" bpmnElement="register-customer-in-crm">
+        <dc:Bounds x="250" y="80" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="make-welcome-call_di" bpmnElement="make-welcome-call">
+        <dc:Bounds x="430" y="80" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="customer-onboarded_di" bpmnElement="customer-onboarded">
+        <dc:Bounds x="612" y="102" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="594" y="145" width="72" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow-to-register_di" bpmnElement="flow-to-register">
+        <di:waypoint x="188" y="120" />
+        <di:waypoint x="250" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-to-welcome-call_di" bpmnElement="flow-to-welcome-call">
+        <di:waypoint x="370" y="120" />
+        <di:waypoint x="430" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-to-end_di" bpmnElement="flow-to-end">
+        <di:waypoint x="550" y="120" />
+        <di:waypoint x="612" y="120" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
