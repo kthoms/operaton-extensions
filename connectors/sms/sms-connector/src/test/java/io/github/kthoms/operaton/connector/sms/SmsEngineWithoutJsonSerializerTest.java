@@ -127,11 +127,10 @@ class SmsEngineWithoutJsonSerializerTest {
     }
 
     @Test
-    void aReferenceThatDoesNotFitTheLimitRefusesTheSendBeforeTheProviderIsCalled() {
-        // the reference is the correlation key and must be a String variable, with or without Spin
+    void theConnectorRefusesBeforeTheProviderIsCalledWhenItsResultMayNotFitTheLimit() {
         assertThatThrownBy(() -> roundtrip(tiny))
-                .hasStackTraceContaining("more than the string-variable-limit of 10")
-                .hasStackTraceContaining("must be a String variable");
+                .hasStackTraceContaining("Refused connector 'sms-send' before the call")
+                .hasStackTraceContaining("string-variable-limit is only 10");
         assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
     }
 

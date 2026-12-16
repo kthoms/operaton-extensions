@@ -131,7 +131,7 @@ A WhatsApp template:
 
 A string variable is stored in a column of 2000 characters on Oracle and 4000 on other databases. A delegate stores a result text longer than `string-variable-limit` (default 2000, 1 to 4000; any other value stops the engine) as an object value in the JSON data format, which reads back as the same string in expressions and delegates; that needs Spin JSON (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`) in the engine and fails with an explanation without it. In practice only `errorMessage` can be that long. A connector leaves storing to your output mapping.
 
-A send, a verification start and a code check must not fail while storing their result, because the job would run again and send the message or the code again. A delegate therefore computes before the call the longest text such a result can hold: the SIDs, phone numbers, statuses and dates are short, and Twilio's `errorMessage`, which it documents without a maximum, is assumed to fit 512 characters. If that exceeds `string-variable-limit` and the engine has no JSON serializer, the operation is refused before any request. With the default limit these operations need no Spin; with a limit below 512 they do. `twilio-fetch-message` is not refused: a read changes nothing, so a failure to store the result is harmless to repeat.
+A send, a verification start and a code check must not fail while storing their result, because the job would run again and send the message or the code again. A delegate therefore computes before the call the longest text such a result can hold: the SIDs, phone numbers, statuses and dates are short, and Twilio's `errorMessage`, which the [Message resource](https://www.twilio.com/docs/messaging/api/message-resource) documents as a nullable string without a maximum, is **assumed** to fit 512 characters (an assumption, not a documented number). If that exceeds `string-variable-limit` and the engine has no JSON serializer, the operation is refused before any request. With the default limit these operations need no Spin; with a limit below 512 they do. `twilio-fetch-message` is not refused: a read changes nothing, so a failure to store the result is harmless to repeat.
 
 ### Errors
 
@@ -228,6 +228,8 @@ Operaton 2.2's `Context.getProcessEngineConfiguration()` throws `IllegalStateExc
 
 ## Development
 
+Ported code: `delegate/LongText.java` is ported from CIB seven (Apache-2.0) via the AI LLM connector of this repository (this copy is taken from the notion connector), see `NOTICE` and `origin.yml`.
+
 ```bash
 cd connectors/twilio   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
@@ -245,4 +247,4 @@ Design decisions and best guesses:
 - A send is not idempotent at Twilio, so only throttling answers (where Twilio did not process the request) are retried; a server error on a send surfaces as an incident.
 - The Verify channel defaults to `sms`; this and the default sender, Messaging Service and Verify Service of an account are the only defaults.
 - Sender kinds other than numbers, WhatsApp and alphanumeric ids (short codes) are not validated specially: a short code such as `12345` is refused as `from`; use a Messaging Service for those. No message scheduling, `ValidityPeriod`, `MaxPrice` or `SendAt` parameters; no Verify custom codes, rate-limit or fraud-guard parameters.
-- Sources: written from the public Twilio API references (Messages, Content, Verify); no Twilio SDK code was used or ported.
+- Sources: written from the public Twilio API references (Messages, Content, Verify); no Twilio SDK code was used or ported; the only ported code is `delegate/LongText.java` (see above).

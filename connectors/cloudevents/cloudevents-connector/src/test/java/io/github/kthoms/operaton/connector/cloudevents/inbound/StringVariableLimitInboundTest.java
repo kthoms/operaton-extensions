@@ -9,10 +9,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.github.kthoms.operaton.connector.cloudevents.inbound.idempotency.InMemoryIdempotencyStore;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin;
@@ -47,12 +49,19 @@ class StringVariableLimitInboundTest {
         engine.getRepositoryService()
                 .createDeployment()
                 .addClasspathResource("bpmn/starters.bpmn")
+                .addClasspathResource("bpmn/waiter.bpmn")
                 .deploy();
         return CloudEventsHandler.builder(engine.getRuntimeService(), engine.getRepositoryService())
                 .route(CloudEventRoute.builder("placed")
                         .type("com.acme.order.placed")
                         .processDefinitionKey("starter")
                         .variable("note", "data")
+                        .variable("kind", "const:ok")
+                        .build())
+                .route(CloudEventRoute.builder("paid")
+                        .type("com.acme.order.paid")
+                        .messageName("order_paid")
+                        .correlationKey("customer", "$.customer")
                         .variable("kind", "const:ok")
                         .build())
                 .idempotencyStore(new InMemoryIdempotencyStore())
@@ -111,25 +120,72 @@ class StringVariableLimitInboundTest {
     }
 
     @Test
-    void withoutAJsonSerializerATextOverTheLimitIsA422WithTheReasonAndStartsNothing() {
+    void withoutAJsonSerializerATextOverTheLimitIsA500WithAnErrorIdAndNothingIsStoredOrClaimed() {
         CloudEventsHandler h = handler(false, 10);
 
-        DeliveryResponse over = h.handle(eventWithData("ev-over", 11));
+        try (io.github.kthoms.operaton.connector.cloudevents.LogCapture log =
+                new io.github.kthoms.operaton.connector.cloudevents.LogCapture()) {
+            DeliveryResponse over = h.handle(eventWithData("ev-over", 11));
 
-        assertThat(over.status()).isEqualTo(422);
-        assertThat(over.code()).isEqualTo("unmappable_event");
-        assertThat(over.message())
-                .contains("variable 'note' of route 'placed' cannot be stored")
-                .contains("a text of 11 characters (more than 10, the string-variable-limit)")
-                .contains("operaton-spin-dataformat-json-jackson")
-                .doesNotContain("xxxxxxxxxx");
+            assertThat(over.status()).isEqualTo(500);
+            assertThat(over.code()).isEqualTo("internal_error");
+            assertThat(over.errorId()).isNotBlank();
+            assertThat(over.message())
+                    .contains(over.errorId())
+                    .doesNotContain("Spin")
+                    .doesNotContain("spin")
+                    .doesNotContain("operaton-")
+                    .doesNotContain("xxxxxxxxxx");
+            assertThat(log.text())
+                    .contains("errorId " + over.errorId())
+                    .contains("route 'placed': variable 'note' cannot be stored")
+                    .contains("a text of 11 characters (more than 10, the string-variable-limit)")
+                    .contains("operaton-spin-dataformat-json-jackson")
+                    .doesNotContain("xxxxxxxxxx");
+        }
         assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
                 .as("no process was started with a half-mapped event")
                 .isZero();
+
+        // the failed delivery did not claim the event id: the sender's retry is a fresh delivery, not a duplicate
+        assertThat(h.handle(eventWithData("ev-over", 11)).status()).isEqualTo(500);
 
         // at the limit no serializer is needed
         DeliveryResponse atLimit = h.handle(eventWithData("ev-at", 10));
         assertThat(atLimit.status()).isEqualTo(202);
         assertThat(typed(atLimit.processInstanceId(), "note")).isInstanceOf(StringValue.class);
+    }
+
+    /** A correlation key is refused over the limit, with or without Spin, and accepted at it. */
+    @ParameterizedTest(name = "spin {0}")
+    @ValueSource(booleans = {true, false})
+    void aCorrelationKeyOverTheLimitIsA422AndOneAtTheLimitCorrelates(boolean spin) {
+        CloudEventsHandler h = handler(spin, 10);
+        var runtime = engine.getRuntimeService();
+        var waiting = runtime.startProcessInstanceByKey("waiter", Map.of("customer", "c".repeat(10)));
+
+        DeliveryResponse over = h.handle(paidEvent("ck-over", "c".repeat(11)));
+
+        assertThat(over.status()).isEqualTo(422);
+        assertThat(over.code()).isEqualTo("unmappable_event");
+        assertThat(over.message())
+                .contains("correlation key 'customer' has 11 characters, the limit is 10 (string-variable-limit)")
+                .doesNotContain("cccccccccc");
+        assertThat(runtime.createExecutionQuery()
+                        .processInstanceId(waiting.getId())
+                        .activityId("Wait")
+                        .count())
+                .as("the waiting instance was not touched")
+                .isEqualTo(1);
+
+        DeliveryResponse atLimit = h.handle(paidEvent("ck-at", "c".repeat(10)));
+        assertThat(atLimit.status()).isEqualTo(200);
+        assertThat(atLimit.processInstanceId()).isEqualTo(waiting.getId());
+    }
+
+    private static DeliveryRequest paidEvent(String id, String customer) {
+        return Events.binary(Events.event(id, "com.acme.order.paid", null, "{\"customer\":\"" + customer + "\"}")
+                        .build())
+                .build();
     }
 }

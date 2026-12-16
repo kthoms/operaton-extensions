@@ -32,6 +32,11 @@ class ChatEngineWithoutJsonSerializerTest {
     static final WireMockServer WIREMOCK = start();
     static final ProcessEngine TINY = engine("chat-no-spin-tiny", 10, "slack-webhook");
     static final ProcessEngine STANDARD = engine("chat-no-spin-standard", 2000, "slack-webhook");
+    /** A Slack webhook answers {@code ok}; the bound of its answer is the assumed 255 characters. */
+    static final int WEBHOOK_BOUND = 255;
+
+    static final ProcessEngine AT_BOUND = engine("chat-no-spin-at-bound", WEBHOOK_BOUND, "slack-webhook");
+    static final ProcessEngine BELOW_BOUND = engine("chat-no-spin-below-bound", WEBHOOK_BOUND - 1, "slack-webhook");
     static final ProcessEngine GENERIC = engine("chat-no-spin-generic", 2000, "generic-webhook");
 
     private static WireMockServer start() {
@@ -68,6 +73,8 @@ class ChatEngineWithoutJsonSerializerTest {
         TINY.close();
         STANDARD.close();
         GENERIC.close();
+        AT_BOUND.close();
+        BELOW_BOUND.close();
         WIREMOCK.stop();
     }
 
@@ -97,6 +104,27 @@ class ChatEngineWithoutJsonSerializerTest {
         assertThat(WIREMOCK.getAllServeEvents()).hasSize(1);
         assertThat(STANDARD.getRuntimeService().getVariable(instance.getId(), "chatResponseBody"))
                 .isEqualTo("ok");
+    }
+
+    @Test
+    void aWebhookPostIsSentAtALimitEqualToTheBoundAndRefusedBeforeTheCallOneBelow() {
+        var instance = AT_BOUND.getRuntimeService().startProcessInstanceByKey("chat-generic-delegate");
+        assertThat(WIREMOCK.getAllServeEvents())
+                .as("limit = bound: the request is made")
+                .hasSize(1);
+        assertThat(AT_BOUND.getRuntimeService().getVariable(instance.getId(), "chatResponseBody"))
+                .isEqualTo("ok");
+
+        WIREMOCK.resetRequests();
+        assertThatThrownBy(() -> BELOW_BOUND.getRuntimeService().startProcessInstanceByKey("chat-generic-delegate"))
+                .hasStackTraceContaining("Refused the Chat operation 'chat-send' before the call")
+                .hasStackTraceContaining("may hold a text of 255 characters")
+                .hasStackTraceContaining("string-variable-limit is only 254");
+        assertThat(WIREMOCK.getAllServeEvents())
+                .as("limit = bound - 1: no request")
+                .isEmpty();
+        assertThat(BELOW_BOUND.getRuntimeService().createProcessInstanceQuery().count())
+                .isZero();
     }
 
     @Test

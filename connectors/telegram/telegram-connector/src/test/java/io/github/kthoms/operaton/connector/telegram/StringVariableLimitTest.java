@@ -15,6 +15,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
@@ -119,6 +120,29 @@ class StringVariableLimitTest {
         assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
                 .as("the refused send leaves no process instance")
                 .isZero();
+    }
+
+    /** The assumed file id of 512 characters: limit = bound sends, limit = bound - 1 is refused without a request. */
+    @ParameterizedTest(name = "limit {0}: {1}")
+    @CsvSource({"512, sent", "511, refused"})
+    void withoutAJsonSerializerTheEdgeOfTheAssumedFileIdLengthDecidesBeforeTheRequest(int limit, String outcome) {
+        start(false, limit);
+
+        if (outcome.equals("sent")) {
+            ProcessInstance instance = sendDocument();
+            assertThat(api.calls("sendDocument"))
+                    .as("limit = bound: the request is made")
+                    .hasSize(1);
+            assertThat(stored(instance)).isInstanceOf(StringValue.class);
+        } else {
+            assertThatThrownBy(this::sendDocument)
+                    .hasStackTraceContaining("Refused the Telegram operation 'sendDocument' before the call")
+                    .hasStackTraceContaining("a file id of 512 characters")
+                    .hasStackTraceContaining("the string-variable-limit is only 511");
+            assertThat(api.calls()).as("limit = bound - 1: no request").isEmpty();
+            assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
+                    .isZero();
+        }
     }
 
     @Test

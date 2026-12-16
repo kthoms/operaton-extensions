@@ -37,6 +37,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.variable.type.ValueType;
@@ -210,6 +212,40 @@ class SmsCallbackBindingTest extends AbstractSmsEngineTest {
                         .isEqualTo(length <= limit ? ValueType.STRING : ValueType.OBJECT);
             }
         }
+    }
+
+    /**
+     * A status text that no provider vocabulary knows is refused whatever its length (it is never stored as a
+     * variable, never correlated), at exactly the string-variable-limit and one character more, with the same answer.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {2000, 2001})
+    void anUnknownStatusAtTheLimitAndOneMoreIsRefusedWith422AndNothingIsStoredOrCorrelated(int length) {
+        assertThat(registry().stringVariableLimit()).isEqualTo(2000);
+        ProcessInstance instance = start("sms-roundtrip", "cfg", "gateway", "to", TO, "text", "Hi");
+        String reference = (String) historic(instance, "smsReference");
+        Map<String, Object> fields = new LinkedHashMap<>();
+        fields.put("reference", reference);
+        fields.put("messageId", "gw-1");
+        fields.put("status", "x".repeat(length));
+
+        SmsCallbackHandler.Response response = handler().handle(gatewayCallback(fields));
+
+        assertThat(response.status()).isEqualTo(422);
+        assertThat(response.body()).contains("unknown_status");
+        assertThat(ended(instance)).isFalse();
+        assertThat(waitsAt(instance, "awaitStatus")).isTrue();
+        assertThat(engine.getRuntimeService()
+                        .createVariableInstanceQuery()
+                        .processInstanceIdIn(instance.getId())
+                        .variableName(SmsCallbackHandler.PROVIDER_STATUS)
+                        .count())
+                .as("nothing of the refused status is stored")
+                .isZero();
+        // the sender's retry with a known status is still correlated
+        assertThat(handler().handle(gatewayCallback(reference, "delivered")).status())
+                .isEqualTo(200);
+        assertThat(ended(instance)).isTrue();
     }
 
     @Test

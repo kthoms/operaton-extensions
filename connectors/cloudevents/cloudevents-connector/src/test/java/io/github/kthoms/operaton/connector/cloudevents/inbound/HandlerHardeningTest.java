@@ -122,14 +122,13 @@ class HandlerHardeningTest {
     }
 
     @ParameterizedTest(name = "string-variable-limit {0}: data of {1} characters answers {2}")
-    @CsvSource({"default, 2000, 202", "default, 2001, 422", "4000, 4000, 202", "4000, 4001, 422"})
+    @CsvSource({"default, 2000, 202", "default, 2001, 500", "4000, 4000, 202", "4000, 4001, 500"})
     void dataUpToTheLimitIsStoredAsIsAndLongerDataNeedsAJsonSerializerThisEngineLacks(
             String limit, int length, int status) {
         CloudEventsHandler.Builder builder = builder(placed().build());
         if (!"default".equals(limit)) {
             builder.stringVariableLimit(Integer.parseInt(limit));
         }
-        int expectedLimit = "default".equals(limit) ? 2000 : Integer.parseInt(limit);
 
         DeliveryResponse r = builder.build().handle(eventWithData("len-" + limit + "-" + length, length));
 
@@ -138,14 +137,14 @@ class HandlerHardeningTest {
             assertThat((String) runtime.getVariable(r.processInstanceId(), "cloudEventData"))
                     .hasSize(length);
         } else {
-            // the engine has no JSON serializer: refused with a 422 that names the variable and the lengths, never the
-            // value
-            assertThat(r.code()).isEqualTo("unmappable_event");
+            // the engine has no JSON serializer: a deployment fault, answered 500 with an errorId so that the sender
+            // retries once Spin is added; the explanation (variable, lengths, never the value) is only in the log
+            assertThat(r.code()).isEqualTo("internal_error");
+            assertThat(r.errorId()).isNotBlank();
             assertThat(r.message())
-                    .contains("'cloudEventData'")
-                    .contains("cannot be stored")
-                    .contains(String.valueOf(length))
-                    .contains(String.valueOf(expectedLimit))
+                    .contains(r.errorId())
+                    .doesNotContain("cloudEventData")
+                    .doesNotContain("spin")
                     .doesNotContain("xxxxx");
             assertThat(runtime.createProcessInstanceQuery().count()).isZero();
         }

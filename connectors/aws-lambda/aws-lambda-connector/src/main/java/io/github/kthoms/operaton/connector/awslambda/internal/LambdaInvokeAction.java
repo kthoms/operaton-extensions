@@ -43,6 +43,14 @@ public final class LambdaInvokeAction {
     /** The longest request id assumed; Lambda sends a UUID of 36 characters and documents no maximum. */
     static final int REQUEST_ID_BOUND = 64;
 
+    /**
+     * The longest {@code executedVersion} (header {@code X-Amz-Executed-Version}): Lambda documents it with a length
+     * of 1 to 1024 and the pattern {@code $LATEST|[0-9]+}
+     * (https://docs.aws.amazon.com/lambda/latest/api/API_Invoke.html). Lambda documents a version for synchronous
+     * calls, but the result copies whatever header an asynchronous answer carries, so it counts for both types.
+     */
+    static final int EXECUTED_VERSION_BOUND = 1024;
+
     private LambdaInvokeAction() {}
 
     /** Runs with the registry of the engine that executes the current command. */
@@ -77,12 +85,13 @@ public final class LambdaInvokeAction {
      * The length of the longest text an invocation of this type can add to the result: a synchronous response is at
      * most 6 MB (Lambda's invocation payload quota, https://docs.aws.amazon.com/lambda/latest/dg/gettingstarted-limits.html),
      * which is more than any {@code string-variable-limit}; an asynchronous one has no payload, log or error text,
-     * only the request id (a UUID of 36 characters, assumed at most {@value #REQUEST_ID_BOUND}), the function name
-     * and the type.
+     * only the request id (a UUID of 36 characters, assumed at most {@value #REQUEST_ID_BOUND}), the function name,
+     * the type and the {@code executedVersion} a header of the answer may carry (documented up to
+     * {@value #EXECUTED_VERSION_BOUND} characters, in practice {@code $LATEST} or digits).
      */
     static long resultTextBound(InvocationType type, String functionName) {
         return type == InvocationType.EVENT
-                ? Math.max(REQUEST_ID_BOUND, functionName.length())
+                ? Math.max(Math.max(REQUEST_ID_BOUND, EXECUTED_VERSION_BOUND), functionName.length())
                 : MAX_SYNC_RESPONSE_BYTES;
     }
 
@@ -104,7 +113,7 @@ public final class LambdaInvokeAction {
                         "invoke " + functionName,
                         "its result can hold a text of up to " + bound + " characters ("
                                 + (type == InvocationType.EVENT
-                                        ? "the request id and the function name"
+                                        ? "the request id, the executed version and the function name"
                                         : "a synchronous response is at most 6 MB")
                                 + "), more than the string-variable-limit of " + limit,
                         (int) Math.min(bound, Integer.MAX_VALUE));

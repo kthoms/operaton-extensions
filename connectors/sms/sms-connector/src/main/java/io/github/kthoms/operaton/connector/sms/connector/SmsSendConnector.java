@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.sms.connector;
 
+import io.github.kthoms.operaton.connector.sms.DeliveryMode;
 import io.github.kthoms.operaton.connector.sms.SmsException;
 import io.github.kthoms.operaton.connector.sms.SmsMessage;
 import io.github.kthoms.operaton.connector.sms.SmsProviderRegistry;
@@ -17,6 +18,8 @@ import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity;
 import org.operaton.connect.impl.AbstractConnector;
 import org.operaton.connect.impl.AbstractRequestInvocation;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * The {@code sms-send} connector. Stateless apart from its interceptors, so the single instance that
@@ -24,6 +27,8 @@ import org.operaton.connect.impl.AbstractRequestInvocation;
  * service task of a process instance, whose id the delivery callbacks are correlated to.
  */
 public final class SmsSendConnector extends AbstractConnector<SmsRequest, SmsResponse> {
+
+    private static final Logger LOG = LoggerFactory.getLogger(SmsSendConnector.class);
 
     /** The connector id used in {@code operaton:connectorId}. */
     public static final String ID = "sms-send";
@@ -46,8 +51,9 @@ public final class SmsSendConnector extends AbstractConnector<SmsRequest, SmsRes
                         Map<String, Object> parameters = request.getRequestParameters();
                         SmsProviderRegistry registry = SmsProviderRegistry.current();
                         SmsMessage message = SmsParams.message(parameters, registry, Set.of());
-                        SmsSender.Dispatch dispatch =
-                                new SmsSender(registry).send(message, SmsParams.deliveryMode(parameters), execution());
+                        DeliveryMode mode = SmsParams.deliveryMode(parameters);
+                        requireMappableBeforeSending(registry, message, mode);
+                        SmsSender.Dispatch dispatch = new SmsSender(registry).send(message, mode, execution());
                         requireMappable(dispatch, registry.stringVariableLimit());
                         return dispatch.toMap();
                     }
@@ -61,6 +67,29 @@ public final class SmsSendConnector extends AbstractConnector<SmsRequest, SmsRes
         } catch (Exception e) {
             throw new SmsException(
                     "Connector '" + ID + "' failed: " + e.getClass().getSimpleName(), e);
+        }
+    }
+
+    /**
+     * Refuses, before the provider is called, a send whose result may not fit a String variable: the connector
+     * cannot convert (the output mapping stores its response), and a failure after the provider accepted the message
+     * would make the job retry send it again. The bound is the one the delegate uses, {@link
+     * SmsSender#longestResultText}; it is refused whenever it exceeds the limit, with or without Spin.
+     */
+    private static void requireMappableBeforeSending(
+            SmsProviderRegistry registry, SmsMessage message, DeliveryMode mode) {
+        SmsProviderRegistry.Entry entry = registry.entry(message.config());
+        int bound = SmsSender.longestResultText(entry, mode);
+        int limit = registry.stringVariableLimit();
+        if (bound > limit) {
+            throw new SmsException("Refused connector '" + ID + "' before the call to SMS provider configuration '"
+                    + entry.name() + "': its result may hold a text of " + bound
+                    + " characters and the string-variable-limit is only " + limit
+                    + ". The connector leaves storing to the output mapping, which cannot store a longer text, and a"
+                    + " failure after the provider accepted the message would make every job retry send it again."
+                    + " Raise the string-variable-limit to at least " + bound + " (at most "
+                    + SmsProviderRegistry.MAX_STRING_VARIABLE_LIMIT + ") or use the delegate, which stores a longer"
+                    + " text as a JSON object value.");
         }
     }
 
@@ -79,6 +108,20 @@ public final class SmsSendConnector extends AbstractConnector<SmsRequest, SmsRes
 
     private static void requireMappable(SmsSender.Dispatch dispatch, String value, String what, int limit) {
         if (value != null && value.length() > limit) {
+            // the provider accepted the message: the only trace of it is this line
+            LOG.error(
+                    "SMS {} was accepted by '{}' (provider message id: {}) but its {} has {} characters, more than the"
+                            + " string-variable-limit of {}; failing the job, whose retry sends the SMS again",
+                    dispatch.reference(),
+                    dispatch.config(),
+                    dispatch.result().messageId() == null
+                            ? "none"
+                            : dispatch.result().messageId().length() > 200
+                                    ? dispatch.result().messageId().substring(0, 200) + "..."
+                                    : dispatch.result().messageId(),
+                    what,
+                    value.length(),
+                    limit);
             throw new SmsSendException(
                     "'" + dispatch.config() + "' accepted SMS " + dispatch.reference() + " but answered with a " + what
                             + " of " + value.length() + " characters, more than the string-variable-limit of " + limit

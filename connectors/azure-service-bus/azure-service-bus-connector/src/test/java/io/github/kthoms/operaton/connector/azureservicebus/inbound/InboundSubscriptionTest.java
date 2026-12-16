@@ -155,6 +155,8 @@ class InboundSubscriptionTest {
         invalid(b -> b.maxLockRenewal(Duration.ofHours(25)), "maxLockRenewal");
         invalid(b -> b.maxConcurrentSessions(2), "needs sessions=true");
         invalid(b -> b.maxConcurrentSessions(0), "maxConcurrentSessions must be at least 1");
+        invalid(b -> b.maxBodyBytes(0), "maxBodyBytes must be at least 1");
+        assertThat(valid().build().maxBodyBytes()).isEqualTo(10L * 1024 * 1024);
         assertThat(valid().maxLockRenewal(Duration.ZERO)
                         .retryBackoff(Duration.ZERO)
                         .build()

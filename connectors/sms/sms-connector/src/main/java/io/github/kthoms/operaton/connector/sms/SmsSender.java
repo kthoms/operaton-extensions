@@ -29,6 +29,13 @@ public final class SmsSender {
 
     private static final Logger LOG = LoggerFactory.getLogger(SmsSender.class);
 
+    /** {@code <processInstanceId>:<statusMessageName>:<nonce>}: 64 + 1 + 30 + 1 + 16 characters at most. */
+    private static final int MAX_REFERENCE_LENGTH = 112;
+
+    private static final int TWILIO_SID_LENGTH = 34;
+    private static final int ASSUMED_VONAGE_ID_LENGTH = 64;
+    private static final int ASSUMED_GATEWAY_TEXT_LENGTH = 255;
+
     private final SmsProviderRegistry registry;
 
     public SmsSender(SmsProviderRegistry registry) {
@@ -144,5 +151,30 @@ public final class SmsSender {
             throw new SmsException("Cannot send SMS " + reference + ": no engine command is active");
         }
         return commandContext;
+    }
+
+    /**
+     * The length of the longest result text of a send, known before the call: the reference (at most 112
+     * characters), the configuration name and provider id, and with {@code IMMEDIATE} the message id and status the
+     * provider answers with. The answer is not checked by the provider classes: a Twilio SID has 34 characters, a
+     * Vonage message id is assumed to fit {@value #ASSUMED_VONAGE_ID_LENGTH} (its 17 character example), the id and
+     * status of an HTTP gateway, which the operator's gateway defines, {@value #ASSUMED_GATEWAY_TEXT_LENGTH}.
+     * The delegate and the connector refuse a send before the call when this exceeds the string-variable-limit
+     * and the result cannot be stored.
+     */
+    public static int longestResultText(SmsProviderRegistry.Entry entry, DeliveryMode mode) {
+        int longest = Math.max(
+                MAX_REFERENCE_LENGTH,
+                Math.max(entry.name().length(), entry.provider().id().length()));
+        if (mode == DeliveryMode.IMMEDIATE) {
+            longest = Math.max(
+                    longest,
+                    switch (entry.provider().id()) {
+                        case "twilio" -> TWILIO_SID_LENGTH;
+                        case "vonage" -> ASSUMED_VONAGE_ID_LENGTH;
+                        default -> ASSUMED_GATEWAY_TEXT_LENGTH;
+                    });
+        }
+        return longest;
     }
 }

@@ -18,9 +18,12 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
+import org.operaton.bpm.engine.runtime.VariableInstance;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
 
 /**
@@ -58,6 +61,7 @@ class StripeEngineWithoutJsonSerializerTest {
                 .createDeployment()
                 .addClasspathResource("bpmn/payment-intent-delegate.bpmn")
                 .addClasspathResource("bpmn/customer-retrieve-delegate.bpmn")
+                .addClasspathResource("bpmn/checkout-session-delegate.bpmn")
                 .deploy();
         return built;
     }
@@ -106,6 +110,25 @@ class StripeEngineWithoutJsonSerializerTest {
                         .getId());
     }
 
+    private static void checkout(ProcessEngine engine) {
+        ProcessInstance instance = engine.getRuntimeService()
+                .startProcessInstanceByKey("checkout-session-delegate", Map.of("account", "wm"));
+        engine.getManagementService()
+                .executeJob(engine.getManagementService()
+                        .createJobQuery()
+                        .processInstanceId(instance.getId())
+                        .singleResult()
+                        .getId());
+    }
+
+    /** The failed store committed nothing: no result variable, no instance at the end of the call. */
+    private static void assertNoResultCommitted(ProcessEngine engine) {
+        assertThat(engine.getRuntimeService().createVariableInstanceQuery().list())
+                .as("no result variable (prefix pi, cu or cs) committed")
+                .extracting(VariableInstance::getName)
+                .noneMatch(name -> name.matches("(pi|cu|cs)[A-Z].*"));
+    }
+
     @Test
     void aWriteThatMayNotFitTheLimitIsRefusedBeforeTheCallWithAnExplanation() {
         assertThatThrownBy(() -> pay(tiny, false))
@@ -141,5 +164,53 @@ class StripeEngineWithoutJsonSerializerTest {
         assertThatThrownBy(() -> retrieve(tiny))
                 .hasStackTraceContaining("engine has no serializer for the data format application/json");
         assertThat(WIREMOCK.getAllServeEvents()).hasSize(2);
+        assertNoResultCommitted(tiny);
+        // rolled back: the instance did not move on to the wait state
+        assertThat(tiny.getRuntimeService()
+                        .createExecutionQuery()
+                        .activityId("wait")
+                        .count())
+                .as("the instance did not reach the wait state")
+                .isZero();
+    }
+
+    /** The edge of each assumed bound: limit = bound sends, limit = bound - 1 is refused with no request. */
+    @ParameterizedTest
+    @ValueSource(ints = {255, 254})
+    void aPaymentIntentRunsAtTheIdBoundAndIsRefusedWithoutAnyRequestOneBelow(int limit) {
+        ProcessEngine edge = engine("stripe-no-spin-pi-" + limit, limit);
+        try {
+            if (limit >= 255) {
+                pay(edge, false);
+                assertThat(WIREMOCK.getAllServeEvents()).hasSize(1);
+            } else {
+                assertThatThrownBy(() -> pay(edge, false))
+                        .hasStackTraceContaining("raise the string-variable-limit to at least 255");
+                assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+                assertNoResultCommitted(edge);
+            }
+        } finally {
+            edge.close();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1024, 1023})
+    void aCheckoutSessionRunsAtTheUrlBoundAndIsRefusedWithoutAnyRequestOneBelow(int limit) {
+        WIREMOCK.stubFor(post("/v1/checkout/sessions")
+                .willReturn(aResponse().withBody("{\"id\":\"cs_1\",\"url\":\"https://checkout.stripe.com/c/x\"}")));
+        ProcessEngine edge = engine("stripe-no-spin-cs-" + limit, limit);
+        try {
+            if (limit >= 1024) {
+                checkout(edge);
+                assertThat(WIREMOCK.getAllServeEvents()).hasSize(1);
+            } else {
+                assertThatThrownBy(() -> checkout(edge))
+                        .hasStackTraceContaining("raise the string-variable-limit to at least 1024");
+                assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
+            }
+        } finally {
+            edge.close();
+        }
     }
 }

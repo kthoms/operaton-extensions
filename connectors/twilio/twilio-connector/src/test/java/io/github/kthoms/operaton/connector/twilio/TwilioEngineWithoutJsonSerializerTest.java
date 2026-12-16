@@ -17,6 +17,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
@@ -116,5 +118,42 @@ class TwilioEngineWithoutJsonSerializerTest {
         assertThatThrownBy(() -> fetch(tiny))
                 .hasStackTraceContaining("engine has no serializer for the data format application/json");
         assertThat(TwilioStub.SERVER.getAllServeEvents()).hasSize(2);
+        assertRolledBack(tiny);
+    }
+
+    /** The failed store committed nothing: no instance, no variable, no history of either. */
+    private static void assertRolledBack(ProcessEngine engine) {
+        assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
+                .as("no process instance")
+                .isZero();
+        assertThat(engine.getRuntimeService().createVariableInstanceQuery().count())
+                .as("no result variable committed")
+                .isZero();
+        assertThat(engine.getHistoryService()
+                        .createHistoricProcessInstanceQuery()
+                        .count())
+                .as("no history")
+                .isZero();
+    }
+
+    /** The edge of the assumed errorMessage bound (512): limit = bound sends, limit = bound - 1 is refused. */
+    @ParameterizedTest
+    @ValueSource(ints = {512, 511})
+    void aWriteRunsAtTheBoundAndIsRefusedWithoutAnyRequestOneBelow(int limit) {
+        ProcessEngine edge = engine("twilio-no-spin-edge-" + limit, limit);
+        try {
+            if (limit >= 512) {
+                send(edge);
+                assertThat(TwilioStub.SERVER.getAllServeEvents()).hasSize(1);
+            } else {
+                assertThatThrownBy(() -> send(edge))
+                        .hasStackTraceContaining("Refused the Twilio operation 'twilio-send-message' before the call")
+                        .hasStackTraceContaining("raise the string-variable-limit to at least 512");
+                assertThat(TwilioStub.SERVER.getAllServeEvents()).isEmpty();
+                assertRolledBack(edge);
+            }
+        } finally {
+            edge.close();
+        }
     }
 }

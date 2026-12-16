@@ -114,7 +114,7 @@ A string variable is stored in the column `ACT_RU_VARIABLE.TEXT_`, which is `NVA
 
 The delegate stores a result text longer than `string-variable-limit` (default 2000, 1 to 4000; any other value stops the engine) as an object value in the JSON data format, which reads back as the same string in expressions and delegates (`${chatResponseBody}`); that needs Spin JSON (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`) in the engine and fails with an explanation without it. Only `responseBody` can be that long. Before 0.2 the delegate cut `responseBody` to the limit; it now keeps the whole answer. The connector stores nothing itself, the output mapping does, so its `responseBody` is still cut to `string-variable-limit` (never in the middle of a surrogate pair); use the delegate for the whole answer.
 
-A post must not fail while storing its result, because the job would run again and post the message again. The delegate therefore computes before the call the longest text the result can hold: ids, channel names and the provider id fit 255 characters; the answer of a Slack, Teams or Mattermost webhook is documented as `ok` or `1` and assumed to fit 255; the answer of the Slack and Mattermost APIs echoes the message and is assumed to be 1024 characters plus the text, title, fields, links and mentions sent; the answer of a generic webhook is whatever your relay returns and has no known bound. If that exceeds `string-variable-limit` and the engine has no JSON serializer, the post is refused before any request. So without Spin, webhooks of Slack, Teams and Mattermost work with the default limit, the APIs work for short messages, and a generic webhook is always refused.
+A post must not fail while storing its result, because the job would run again and post the message again. The delegate therefore computes before the call the longest text the result can hold: ids, channel names and the provider id fit 255 characters; the answer of a Slack, Teams or Mattermost webhook is documented as `ok` or `1` and assumed to fit 255; the answer of the Slack ([`chat.postMessage`](https://docs.slack.dev/reference/methods/chat.postMessage)) and Mattermost ([create a post](https://api.mattermost.com/#tag/posts/operation/CreatePost)) APIs echoes the message as JSON and documents no maximum, so it is bounded by 1024 characters (an assumption for the metadata) plus 6 times the characters of the text, title, fields, links and mentions sent (a character takes at most 6 characters in a JSON string, as a `\uXXXX` escape); the answer of a generic webhook is whatever your relay returns and has no known bound. If that exceeds `string-variable-limit` and the engine has no JSON serializer, the post is refused before any request. So without Spin, webhooks of Slack, Teams and Mattermost work with the default limit, the APIs work for short messages, and a generic webhook is always refused.
 
 ### Rendering per provider
 
@@ -174,6 +174,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Development
 
+Ported code: `delegate/LongText.java` is ported from CIB seven (Apache-2.0) via the AI LLM connector of this repository (this copy is taken from the notion connector), see `NOTICE` and `origin.yml`.
+
 ```bash
 cd connectors/chat   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify     # whole extension including the example (Docker needed)
@@ -192,4 +194,4 @@ Design notes and best-guess decisions:
 - Slack's single-asterisk Markdown italics are not translated (Slack shows bold).
 - Mattermost `latest` images are amd64 only: the example IT against a real server runs emulated on Apple silicon (about two minutes) and natively on CI.
 - Verified against WireMock stubs written from the providers' public API documentation, and for Mattermost additionally against a real `mattermost-team-edition` server; Slack and Teams were not exercised against the real services.
-- Ideas for the feature scope come from the n8n Slack, Teams and Mattermost nodes; no code was copied (no ported code, no NOTICE entry).
+- Ideas for the feature scope come from the n8n Slack, Teams and Mattermost nodes; no code was copied from them; the only ported code is `delegate/LongText.java` (see above).

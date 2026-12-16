@@ -44,6 +44,9 @@ public class ChatSendDelegate implements JavaDelegate {
     private static final int ASSUMED_WEBHOOK_ANSWER = 255;
     private static final int ASSUMED_API_OVERHEAD = 1024;
 
+    /** The most characters a JSON string needs for one character of text: a {@code &#92;uXXXX} escape. */
+    private static final int MAX_JSON_ESCAPE_LENGTH = 6;
+
     private final ChatChannelRegistry registry;
 
     /** Finds the channels through the engine that runs the task. */
@@ -96,20 +99,29 @@ public class ChatSendDelegate implements JavaDelegate {
     /**
      * The length of the longest result text of this post, known before the call. Ids, channel names and the provider
      * id are at most 255 characters. The answer ({@code responseBody}) of a Slack, Teams or Mattermost webhook is
-     * documented as {@code ok} or {@code 1}, assumed to fit {@value #ASSUMED_WEBHOOK_ANSWER}; the answer of the Slack
-     * and Mattermost APIs echoes the posted message, assumed to be {@value #ASSUMED_API_OVERHEAD} characters of
-     * metadata plus the text, title, fields, links and mentions sent; the answer of a generic webhook is whatever
-     * the relay returns, so it has no known bound.
+     * documented as {@code ok} or {@code 1}, assumed to fit {@value #ASSUMED_WEBHOOK_ANSWER}. The answer of the Slack
+     * and Mattermost APIs echoes the posted message as JSON (Slack: <a
+     * href="https://docs.slack.dev/reference/methods/chat.postMessage">chat.postMessage</a>, Mattermost: <a
+     * href="https://api.mattermost.com/#tag/posts/operation/CreatePost">create a post</a>; neither documents a
+     * maximum for the answer), so it is bounded by {@value #ASSUMED_API_OVERHEAD} characters of metadata (assumed)
+     * plus {@value #MAX_JSON_ESCAPE_LENGTH} times the characters sent (text, title, fields, links and mentions), the
+     * most a character can take in a JSON string once escaped as {@code &#92;uXXXX}. The answer of a generic webhook is
+     * whatever the relay returns, so it has no known bound.
      */
     private static int longestResultText(ChatProvider provider, ChatMessage message) {
         return switch (provider) {
             case SLACK_WEBHOOK, TEAMS_WEBHOOK, MATTERMOST_WEBHOOK -> ASSUMED_WEBHOOK_ANSWER;
-            case SLACK_API, MATTERMOST_API -> Math.max(ASSUMED_WEBHOOK_ANSWER, ASSUMED_API_OVERHEAD + sent(message));
+            case SLACK_API, MATTERMOST_API -> apiAnswer(message);
             case GENERIC_WEBHOOK -> Integer.MAX_VALUE;
         };
     }
 
-    private static int sent(ChatMessage message) {
+    private static int apiAnswer(ChatMessage message) {
+        long bound = ASSUMED_API_OVERHEAD + (long) MAX_JSON_ESCAPE_LENGTH * sent(message);
+        return (int) Math.min(Math.max(ASSUMED_WEBHOOK_ANSWER, bound), Integer.MAX_VALUE - 1);
+    }
+
+    private static long sent(ChatMessage message) {
         long size = length(message.text()) + length(message.title());
         for (ChatField field : message.fields()) {
             size += length(field.title()) + length(field.value());
@@ -120,7 +132,7 @@ public class ChatSendDelegate implements JavaDelegate {
         for (String mention : message.mentions()) {
             size += length(mention);
         }
-        return (int) Math.min(size, Integer.MAX_VALUE / 2);
+        return size;
     }
 
     private static int length(String text) {

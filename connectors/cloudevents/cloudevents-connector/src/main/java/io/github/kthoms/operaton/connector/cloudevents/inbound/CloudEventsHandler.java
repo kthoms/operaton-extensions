@@ -272,9 +272,11 @@ public final class CloudEventsHandler {
     /**
      * The engine stores a business key in a column of 255 characters, and a string variable in a column of limited
      * width: a longer business key fails the whole command inside the engine, and the sender would retry it forever, so
-     * it is refused here with a 422 that names the lengths (never the value). A mapped text longer than the
-     * {@code string-variable-limit} is turned into a JSON object value (the one chokepoint, {@link LongText}); an engine
-     * that cannot store one makes the event a 422 as well, because a retry cannot help.
+     * it is refused here with a 422 that names the lengths (never the value), and so is a correlation key longer than
+     * the {@code string-variable-limit} (it would be stored as a JSON object value, which no string equals). A mapped
+     * text longer than the limit is turned into a JSON object value (the one chokepoint, {@link LongText}); an engine
+     * that cannot store one is a deployment fault, not bad input: the event is answered 500 {@code internal_error} with
+     * an errorId (explanation in the log only) and the sender's retry succeeds once Spin JSON is added.
      */
     private MappedEvent storable(CloudEventRoute route, MappedEvent mapped) {
         if (mapped.businessKey() != null && mapped.businessKey().length() > MAX_BUSINESS_KEY_LENGTH) {
@@ -282,13 +284,38 @@ public final class CloudEventsHandler {
                     "the business key is %d characters long, the engine stores at most %d"
                             .formatted(mapped.businessKey().length(), MAX_BUSINESS_KEY_LENGTH));
         }
+        mapped.correlationKeys().forEach((name, value) -> {
+            if (value instanceof String text && text.length() > stringVariableLimit) {
+                // a text that long is stored as a JSON object value, which no string equals, so the correlation could
+                // never match (the same refusal as the Azure Service Bus connector); names the lengths, never the value
+                throw RequestRejectedException.unmappable(
+                        "correlation key '%s' has %d characters, the limit is %d (string-variable-limit)"
+                                .formatted(name, text.length(), stringVariableLimit));
+            }
+        });
         Map<String, Object> variables = new HashMap<>();
         mapped.variables().forEach((name, value) -> {
             try {
                 variables.put(name, LongText.value(value, stringVariableLimit, engineConfiguration));
             } catch (IllegalStateException e) {
-                throw RequestRejectedException.unmappable(
-                        "variable '%s' of route '%s' cannot be stored: %s".formatted(name, route.id(), e.getMessage()));
+                // A deployment fault (no Spin JSON), not bad input: answered 500 so the sender retries and the event is
+                // processed once Spin is added. The explanation (which names plugins, i.e. engine setup) is only in the
+                // log under the errorId, as the webhook connector does.
+                String errorId = UUID.randomUUID().toString();
+                LOG.error(
+                        "CloudEvents route '{}': variable '{}' cannot be stored (errorId {}): {}",
+                        route.id(),
+                        name,
+                        errorId,
+                        e.getMessage());
+                // no stack trace and no cause: the engine's own cause message quotes the value, which is never logged
+                throw new RequestRejectedException(
+                        500,
+                        "internal_error",
+                        "unexpected failure: the event could not be stored (errorId %s)".formatted(errorId),
+                        Map.of(),
+                        null,
+                        errorId);
             }
         });
         return new MappedEvent(mapped.businessKey(), mapped.correlationKeys(), variables);

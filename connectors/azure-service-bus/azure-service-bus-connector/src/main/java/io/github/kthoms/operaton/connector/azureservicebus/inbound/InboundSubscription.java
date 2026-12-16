@@ -33,6 +33,9 @@ public final class InboundSubscription {
     /** The longest business key: the width of the engine's business key column. */
     public static final int MAX_BUSINESS_KEY_LENGTH = 255;
 
+    /** The default of {@link #maxBodyBytes()}: 10 MiB. */
+    public static final long DEFAULT_MAX_BODY_BYTES = 10L * 1024 * 1024;
+
     /** The default of {@link #retryBackoff()}. */
     public static final Duration DEFAULT_RETRY_BACKOFF = Duration.ofSeconds(5);
 
@@ -56,6 +59,7 @@ public final class InboundSubscription {
     private final boolean sessions;
     private final int maxConcurrentSessions;
     private final PoisonHandling onPoison;
+    private final long maxBodyBytes;
 
     private InboundSubscription(Builder b) {
         this.name = requireText(b.name, "name");
@@ -155,6 +159,10 @@ public final class InboundSubscription {
         }
         this.maxConcurrentSessions = b.maxConcurrentSessions;
         this.onPoison = Objects.requireNonNull(b.onPoison, "onPoison");
+        if (b.maxBodyBytes < 1) {
+            throw invalid(name, "maxBodyBytes must be at least 1");
+        }
+        this.maxBodyBytes = b.maxBodyBytes;
     }
 
     public static Builder builder(String name) {
@@ -301,6 +309,11 @@ public final class InboundSubscription {
         return onPoison;
     }
 
+    /** Largest body accepted; a larger message is poison and is not decoded. */
+    public long maxBodyBytes() {
+        return maxBodyBytes;
+    }
+
     /**
      * Builder; not thread-safe. Defaults: JSON bodies, concurrency 1, no prefetch, lock renewal for up to 5 minutes, a
      * retry backoff of 5 seconds, no sessions, poison messages dead-lettered.
@@ -326,6 +339,7 @@ public final class InboundSubscription {
         private boolean sessions;
         private int maxConcurrentSessions = 1;
         private PoisonHandling onPoison = PoisonHandling.DEAD_LETTER;
+        private long maxBodyBytes = DEFAULT_MAX_BODY_BYTES;
 
         private Builder(String name) {
             this.name = name;
@@ -475,6 +489,12 @@ public final class InboundSubscription {
 
         public Builder onPoison(PoisonHandling onPoison) {
             this.onPoison = Objects.requireNonNull(onPoison, "onPoison");
+            return this;
+        }
+
+        /** Largest body accepted, default 10 MiB; a larger message is poison. */
+        public Builder maxBodyBytes(long maxBodyBytes) {
+            this.maxBodyBytes = maxBodyBytes;
             return this;
         }
 

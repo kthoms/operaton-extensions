@@ -170,7 +170,7 @@ operaton.extensions.connector.telegram:
 A string variable is stored in a column of 2000 characters on Oracle and 4000 on the other databases. The connector writes text into variables in two places, and both go through `LongText`, a per-connector copy of the helper that CIB seven uses for its AI agent connector: text up to `string-variable-limit` (default 2000, 1 to 4000; any other value stops the application at startup) is stored as a string, longer text as an object value in the JSON data format that reads back as the same string. That needs Spin JSON (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`) in the engine.
 
 - **Inbound.** The variables of a route (see [Receiving updates](#receiving-updates), Values). Without Spin an update with a text over the limit is dropped with an ERROR log before anything is started or correlated. A correlation key over the limit is dropped too.
-- **Outbound.** The delegate stores `telegramFileId` through `LongText`. Telegram documents no maximum for a `file_id`; the delegate assumes it fits 512 characters. `sendDocument` and `sendPhoto` send a file, and a failure to store the answer afterwards would make every job retry send the file again, so with a `string-variable-limit` below 512 and no Spin the delegate refuses them before the request. With the default limit they need no Spin. `sendMessage` and the other methods answer with numbers only (`messageId`, `chatId`, `date`) and are never refused. The connector (Connect API) returns its results to the output mapping of the modeller, which stores them; map a long text there with `${S(value)}`.
+- **Outbound.** The delegate stores `telegramFileId` through `LongText`. The [Bot API](https://core.telegram.org/bots/api#file) documents no maximum for a `file_id`, so the delegate assumes it fits 512 characters; 512 is an assumption, not a documented limit. `sendDocument` and `sendPhoto` send a file, and a failure to store the answer afterwards would make every job retry send the file again, so with a `string-variable-limit` below 512 and no Spin the delegate refuses them before the request. With the default limit they need no Spin. `sendMessage` and the other methods answer with numbers only (`messageId`, `chatId`, `date`) and are never refused. The connector (Connect API) returns its results to the output mapping of the modeller, which stores them; map a long text there with `${S(value)}`.
 
 ## Configuration
 
@@ -234,6 +234,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Development
 
+Ported code: `internal/LongText.java` is ported from CIB seven (Apache-2.0) via the AI LLM connector of this repository (this copy is taken from the aws-dynamodb connector), see `NOTICE` and `origin.yml`.
+
 ```bash
 cd connectors/telegram   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify         # unit and engine tests, the starter's tests, the example's integration tests (Docker)
@@ -256,4 +258,4 @@ Design decisions (best guesses, to be confirmed in review):
 - The webhook endpoint is a plain servlet controller in the starter; the core module has a framework-neutral `TelegramWebhookHandler` for other web layers.
 - Answers of the Bot API are read into memory up to 8 MiB (ample for 100 updates); a larger answer is cut off while it arrives and fails the call.
 
-Sources and licenses: written from scratch against the public Bot API documentation (https://core.telegram.org/bots/api). `internal/Json.java` is copied from this repository's chat connector (Apache-2.0, same owner; its header names the origin), so no NOTICE entry is needed.
+Sources and licenses: written from scratch against the public Bot API documentation (https://core.telegram.org/bots/api). `internal/Json.java` is copied from this repository's chat connector (Apache-2.0, same owner; its header names the origin), which needs no NOTICE entry; `internal/LongText.java` is ported code, see above.

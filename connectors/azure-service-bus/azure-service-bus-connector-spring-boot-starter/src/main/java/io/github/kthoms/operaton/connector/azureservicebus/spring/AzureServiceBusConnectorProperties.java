@@ -142,6 +142,16 @@ public class AzureServiceBusConnectorProperties {
         private int maxConcurrentSessions = 1;
         /** DEAD_LETTER, DROP or ABANDON. */
         private PoisonHandling onPoison = PoisonHandling.DEAD_LETTER;
+        /** Largest message body accepted, in bytes; a larger message is poison and is not decoded. */
+        private long maxBodyBytes = InboundSubscription.DEFAULT_MAX_BODY_BYTES;
+
+        public long getMaxBodyBytes() {
+            return maxBodyBytes;
+        }
+
+        public void setMaxBodyBytes(long maxBodyBytes) {
+            this.maxBodyBytes = maxBodyBytes;
+        }
 
         public String getName() {
             return name;
@@ -313,7 +323,7 @@ public class AzureServiceBusConnectorProperties {
             throw new IllegalArgumentException("subscriptions[].max-variable-length was replaced by the setting"
                     + " operaton.extensions.connector.azure-service-bus.string-variable-limit (1 to 4000, default"
                     + " 2000): a longer text is no longer poison but stored as a JSON object value, which needs Spin"
-                    + " JSON; remove max-variable-length from subscription '" + name + "'");
+                    + " JSON; remove max-variable-length from the subscriptions");
         }
 
         /**
@@ -340,6 +350,7 @@ public class AzureServiceBusConnectorProperties {
                     .sessions(sessions)
                     .maxConcurrentSessions(maxConcurrentSessions)
                     .onPoison(onPoison)
+                    .maxBodyBytes(maxBodyBytes)
                     .build();
         }
     }

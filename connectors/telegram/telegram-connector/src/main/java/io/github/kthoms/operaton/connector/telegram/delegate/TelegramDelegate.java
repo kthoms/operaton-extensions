@@ -47,7 +47,11 @@ public class TelegramDelegate implements JavaDelegate {
     /** The delegate-only parameter naming the process variable (a file or bytes) to send as {@code photo}. */
     public static final String PHOTO_VARIABLE = "photoVariable";
 
-    /** The longest file id assumed: Telegram documents no maximum for a {@code file_id}. */
+    /**
+     * The longest file id assumed: the Bot API documents a {@code file_id} only as an identifier that can be used to
+     * download or reuse the file and states no maximum (<a href="https://core.telegram.org/bots/api#file">Bot API,
+     * File</a>), so 512 characters is an assumption, not a documented limit.
+     */
     private static final int FILE_ID_LENGTH = 512;
 
     private final TelegramBotRegistry registry;

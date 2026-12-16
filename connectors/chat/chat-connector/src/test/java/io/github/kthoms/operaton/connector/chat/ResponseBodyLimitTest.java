@@ -71,37 +71,35 @@ class ResponseBodyLimitTest {
         return head + "x".repeat(length - head.length() - 2) + "\"}";
     }
 
-    @ParameterizedTest(name = "{0}, limit {1}, body of {2}")
+    @ParameterizedTest(name = "{0}, body of {1}")
     @CsvSource({
-        "slack-api, 2000, 2000",
-        "slack-api, 2000, 2001",
-        "slack-api, 4000, 4000",
-        "slack-api, 4000, 4001",
-        "slack-webhook, 2000, 2000",
-        "slack-webhook, 2000, 2001",
-        "slack-webhook, 4000, 4001",
-        "teams-webhook, 2000, 2000",
-        "teams-webhook, 2000, 2001",
-        "teams-webhook, 4000, 4001",
-        "mattermost-webhook, 2000, 2000",
-        "mattermost-webhook, 2000, 2001",
-        "mattermost-webhook, 4000, 4001",
-        "mattermost-api, 2000, 2000",
-        "mattermost-api, 2000, 2001",
-        "mattermost-api, 4000, 4001",
-        "generic-webhook, 2000, 2000",
-        "generic-webhook, 2000, 2001",
-        "generic-webhook, 4000, 4000",
-        "generic-webhook, 4000, 4001"
+        "slack-api, 2000",
+        "slack-api, 2001",
+        "slack-api, 4000",
+        "slack-api, 4001",
+        "slack-webhook, 2000",
+        "slack-webhook, 2001",
+        "slack-webhook, 4001",
+        "teams-webhook, 2000",
+        "teams-webhook, 2001",
+        "teams-webhook, 4001",
+        "mattermost-webhook, 2000",
+        "mattermost-webhook, 2001",
+        "mattermost-webhook, 4001",
+        "mattermost-api, 2000",
+        "mattermost-api, 2001",
+        "mattermost-api, 4001",
+        "generic-webhook, 2000",
+        "generic-webhook, 2001",
+        "generic-webhook, 4000",
+        "generic-webhook, 4001"
     })
-    void everyProviderReturnsTheWholeResponseBody(String providerId, int limit, int length) {
+    void everyProviderReturnsTheWholeResponseBody(String providerId, int length) {
         Provider provider = PROVIDERS.get(providerId);
         String body = provider.body().apply(length);
         assertThat(body).hasSize(length);
         wm.stubFor(post(provider.path()).willReturn(aResponse().withStatus(200).withBody(body)));
-        ChatClient client = limit == ChatClient.DEFAULT_STRING_VARIABLE_LIMIT
-                ? new ChatClient(providerId, provider.config().apply(wm))
-                : new ChatClient(providerId, provider.config().apply(wm), limit);
+        ChatClient client = new ChatClient(providerId, provider.config().apply(wm));
 
         ChatResult result = client.send(ChatMessage.builder().text("hi").build());
 

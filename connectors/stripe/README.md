@@ -118,7 +118,7 @@ Nested objects (`metadata`, `last_payment_error`, ...) are not results; read the
 
 A string variable is stored in a column of 2000 characters on Oracle and 4000 on other databases. A delegate stores a result text longer than `string-variable-limit` (default 2000, 1 to 4000; any other value stops the engine) as an object value in the JSON data format, which reads back as the same string in expressions and delegates (`${piDescription}`); that needs Spin JSON (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`) in the engine and fails with an explanation without it. The connector leaves storing to your output mapping: map a long text with `${S(responseJson)}` or narrow it there.
 
-A write must not fail while storing its result, because the job would run again and repeat the call. A delegate therefore computes before the call the longest text a write's result can hold: the text parameters it sends (Stripe echoes them), 255 characters for the ids Stripe makes up, and 1024 for the URL of a Checkout Session (Stripe documents no maximum; its example has about 600 characters). With `includeResponseJson` the length of the whole answer is not known. If the bound exceeds `string-variable-limit` and the engine has no JSON serializer, the write is refused before any request: with the default limit, a write that sets no text parameter above 1024 characters needs no Spin unless it sets `includeResponseJson`. Reads are not refused: a read changes nothing, so a failure to store the result is harmless to repeat.
+A write must not fail while storing its result, because the job would run again and repeat the call. A delegate therefore computes before the call the longest text a write's result can hold, because the result copies every top-level text of Stripe's answer: the text parameters it sends and every text inside the `parameters` map (Stripe echoes them; their length is known, a long `metadata` value in `parameters` counts too), 255 characters for the ids and the short texts Stripe makes up (`invoice_prefix`, `receipt_number`, `status`, enum values), 1024 for the URL of a Checkout Session, and, only with `includeClientSecret`, 512 for the `client_secret` of a payment intent or an embedded Checkout Session. **The numbers 255, 1024 and 512 are assumptions**: the API references of the [Customer](https://docs.stripe.com/api/customers/object), [PaymentIntent](https://docs.stripe.com/api/payment_intents/object), [Refund](https://docs.stripe.com/api/refunds/object) and [Checkout Session](https://docs.stripe.com/api/checkout/sessions/object) objects state no maximum for these texts (their examples have 8 to 600 characters). With `includeResponseJson` the length of the whole answer is not known. If the bound exceeds `string-variable-limit` and the engine has no JSON serializer, the write is refused before any request: with the default limit, a write that sets no text above 1024 characters needs no Spin unless it sets `includeResponseJson`. Reads are not refused: a read changes nothing, so a failure to store the result is harmless to repeat.
 
 ### Errors, retries and idempotency
 
@@ -176,6 +176,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Development
 
+Ported code: `delegate/LongText.java` is ported from CIB seven (Apache-2.0) via the AI LLM connector of this repository (this copy is taken from the notion connector), see `NOTICE` and `origin.yml`.
+
 ```bash
 cd connectors/stripe   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
@@ -192,4 +194,4 @@ Design decisions (best guesses, recorded for review):
 - **Free text of Stripe errors is never put into messages** (incident messages are stored and shown in Cockpit); codes and ids are.
 - **`responseJson` is not stored by delegates unless asked, and never carries `client_secret`**; the secret is a result of its own that has to be mapped or asked for; over-long texts fail loudly instead of being cut.
 - **Not covered, by decision:** subscriptions, capture and cancel of payment intents, payouts, the Stripe `payment_method_types` parameter (stripe-mock's current spec of the API no longer lists it; send it through `parameters` if your API version still accepts it).
-- No code is ported from another project; the HTTP body-cap and deadline handling is copied from this repository's `msgraph` connector (the extensions are self-contained).
+- The only code ported from another project is `delegate/LongText.java` (see above); the HTTP body-cap and deadline handling is copied from this repository's `msgraph` connector (the extensions are self-contained).

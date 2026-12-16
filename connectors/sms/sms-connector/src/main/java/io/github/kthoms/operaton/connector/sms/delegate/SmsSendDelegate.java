@@ -40,13 +40,6 @@ public class SmsSendDelegate implements JavaDelegate {
     /** The delegate-only parameter naming the prefix of the result variables. */
     public static final String RESULT_PREFIX = "resultPrefix";
 
-    /** {@code <processInstanceId>:<statusMessageName>:<nonce>}: 64 + 1 + 30 + 1 + 16 characters at most. */
-    private static final int MAX_REFERENCE_LENGTH = 112;
-
-    private static final int TWILIO_SID_LENGTH = 34;
-    private static final int ASSUMED_VONAGE_ID_LENGTH = 64;
-    private static final int ASSUMED_GATEWAY_TEXT_LENGTH = 255;
-
     private final SmsProviderRegistry registry;
 
     /** Finds the providers through the engine that runs the task. */
@@ -68,7 +61,7 @@ public class SmsSendDelegate implements JavaDelegate {
         int limit = providers.stringVariableLimit();
         ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
         SmsProviderRegistry.Entry entry = providers.entry(message.config());
-        int resultLength = longestResultText(entry, mode);
+        int resultLength = SmsSender.longestResultText(entry, mode);
         if (resultLength > limit) {
             // sending changes the world: find out that the engine cannot store the result now, not after the
             // provider accepted the message, because the job retry would send it again
@@ -94,28 +87,5 @@ public class SmsSendDelegate implements JavaDelegate {
                     LongText.value(result.getValue(), limit, configuration));
         }
         variables.forEach(execution::setVariable);
-    }
-
-    /**
-     * The length of the longest result text of this send, known before the call: the reference (at most 112
-     * characters), the configuration name and provider id, and with {@code IMMEDIATE} the message id and status the
-     * provider answers with. The answer is not checked by the provider classes: a Twilio SID has 34 characters, a
-     * Vonage message id is assumed to fit {@value #ASSUMED_VONAGE_ID_LENGTH} (its 17 character example), the id and
-     * status of an HTTP gateway, which the operator's gateway defines, {@value #ASSUMED_GATEWAY_TEXT_LENGTH}.
-     */
-    private static int longestResultText(SmsProviderRegistry.Entry entry, DeliveryMode mode) {
-        int longest = Math.max(
-                MAX_REFERENCE_LENGTH,
-                Math.max(entry.name().length(), entry.provider().id().length()));
-        if (mode == DeliveryMode.IMMEDIATE) {
-            longest = Math.max(
-                    longest,
-                    switch (entry.provider().id()) {
-                        case "twilio" -> TWILIO_SID_LENGTH;
-                        case "vonage" -> ASSUMED_VONAGE_ID_LENGTH;
-                        default -> ASSUMED_GATEWAY_TEXT_LENGTH;
-                    });
-        }
-        return longest;
     }
 }

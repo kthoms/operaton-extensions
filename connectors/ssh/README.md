@@ -169,6 +169,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Development
 
+Ported code: `internal/LongText.java` is ported from CIB seven (Apache-2.0) via the AI LLM connector of this repository (this copy is taken from the notion connector), see `NOTICE` and `origin.yml`.
+
 ```bash
 cd connectors/ssh   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
@@ -177,7 +179,7 @@ cd connectors/ssh   # the extension's root, with its own Maven Wrapper
 
 Docker is required for the tests: a real OpenSSH server (`lscr.io/linuxserver/openssh-server`, with a login shell) via Testcontainers on a random port, no mocks. On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. The tests give the server one generated ECDSA host key (cross-checked against the server's `ssh-keygen -lf`), create client keys with the server's own `ssh-keygen` (ed25519 plain and passphrase-protected, RSA and ECDSA in the OpenSSH format, RSA and ECDSA in PKCS#8) and a hashed known_hosts entry with `ssh-keygen -H`. The connection retries are counted against a local socket, the isolation from `~/.ssh` is tested in a separate JVM with a prepared `user.home`, and the refused legacy algorithms against an in-process MINA server.
 
-Design decisions and guesses (fresh implementation, no ported code):
+Design decisions and guesses (fresh implementation; the only ported code is `internal/LongText.java`, see above):
 
 - **Library: Apache MINA SSHD (`sshd-core` 2.20.1, Apache-2.0)**, as in the SFTP connector: pluggable `ServerKeyVerifier`s (known_hosts, pinned keys) and an exec channel with separate stdout, stderr, stdin and exit status. MINA's client reads `~/.ssh/config` and `~/.ssh/id_*` by default; both are switched off, so only the configuration is used. **Bouncy Castle** (MIT) is a dependency because MINA 2.x supports ed25519 keys and encrypted OpenSSH private keys only through it.
 - **Shape consistent with the SFTP connector**: named servers configured per engine (plugin or Spring Boot properties), the server chosen per call with `server`, connection settings and secrets refused on a call, one connection per call (no pooling: thread-safe, no stale connections; one handshake per command).

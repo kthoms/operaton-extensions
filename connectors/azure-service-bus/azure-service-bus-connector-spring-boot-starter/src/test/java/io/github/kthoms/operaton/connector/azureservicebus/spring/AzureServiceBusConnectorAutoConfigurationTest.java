@@ -115,6 +115,55 @@ class AzureServiceBusConnectorAutoConfigurationTest {
                         .hasStackTraceContaining("string-variable-limit"));
     }
 
+    /** The setter fires before the name is bound here, so the message must not be built from the name. */
+    @Test
+    void theRetiredMaxVariableLengthIsRefusedEvenWhenBoundBeforeTheName() {
+        runner.withPropertyValues(
+                        P + "connections.main.connection-string=" + CONNECTION_STRING,
+                        P + "connections.main.emulator=true",
+                        P + "subscriptions[0].max-variable-length=3000",
+                        P + "subscriptions[0].name=orders",
+                        P + "subscriptions[0].queue=order-placed",
+                        P + "subscriptions[0].action=start-process",
+                        P + "subscriptions[0].process-definition-key=order-process")
+                .run(context -> assertThat(context.getStartupFailure())
+                        .hasStackTraceContaining("max-variable-length was replaced")
+                        .hasStackTraceContaining("string-variable-limit")
+                        .satisfies(e -> assertThat(stackText(e)).doesNotContain("'null'")));
+    }
+
+    private static String stackText(Throwable e) {
+        StringBuilder text = new StringBuilder();
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            text.append(t.getMessage()).append('\n');
+        }
+        return text.toString();
+    }
+
+    @Test
+    void maxBodyBytesIsBoundToTheSubscriptionAndDefaultsTo10MiB() {
+        new ApplicationContextRunner()
+                .withUserConfiguration(PropertiesOnly.class)
+                .withPropertyValues(
+                        P + "subscriptions[0].name=orders",
+                        P + "subscriptions[0].queue=order-placed",
+                        P + "subscriptions[0].action=start-process",
+                        P + "subscriptions[0].process-definition-key=order-process",
+                        P + "subscriptions[0].max-body-bytes=2048",
+                        P + "subscriptions[1].name=other",
+                        P + "subscriptions[1].queue=other-q",
+                        P + "subscriptions[1].action=start-process",
+                        P + "subscriptions[1].process-definition-key=order-process")
+                .run(context -> {
+                    var subscriptions = context.getBean(AzureServiceBusConnectorProperties.class)
+                            .getSubscriptions();
+                    assertThat(subscriptions.get(0).toSubscription().maxBodyBytes())
+                            .isEqualTo(2048);
+                    assertThat(subscriptions.get(1).toSubscription().maxBodyBytes())
+                            .isEqualTo(10L * 1024 * 1024);
+                });
+    }
+
     @Test
     void noConnectionStopsTheApplicationAtStartup() {
         runner.run(

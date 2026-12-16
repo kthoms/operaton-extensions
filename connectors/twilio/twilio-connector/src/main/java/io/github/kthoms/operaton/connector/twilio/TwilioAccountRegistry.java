@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.twilio;
 
+import io.github.kthoms.operaton.connector.twilio.delegate.LongText;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -57,12 +58,7 @@ public final class TwilioAccountRegistry {
 
     TwilioAccountRegistry(
             Map<String, TwilioAccountConfig> configs, String defaultAccount, int stringVariableLimit, Sleeper sleeper) {
-        if (stringVariableLimit < 1 || stringVariableLimit > MAX_STRING_VARIABLE_LIMIT) {
-            throw new TwilioException("string-variable-limit must be between 1 and " + MAX_STRING_VARIABLE_LIMIT
-                    + ", was " + stringVariableLimit + ": the engine stores a string variable in "
-                    + "ACT_RU_VARIABLE.TEXT_, 2000 characters on Oracle and 4000 on the other databases; no supported "
-                    + "database stores more");
-        }
+        LongText.checkLimit(stringVariableLimit);
         this.stringVariableLimit = stringVariableLimit;
         if (configs == null || configs.isEmpty()) {
             throw new TwilioException("No Twilio account configured: define at least one account under "

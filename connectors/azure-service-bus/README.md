@@ -151,6 +151,10 @@ A string variable is stored in a column of 2000 characters on Oracle and 4000 on
 - **Inbound.** The `variables` of a subscription (the default `payload` included). Without Spin JSON a message with a text over the limit is poison (dead-lettered, dropped or abandoned as `on-poison` says, with the reason `variable '<name>' cannot be stored`), nothing is started or correlated, and its payload is not logged. A correlation value over the limit is poison with Spin JSON as well: the stored variable would be a JSON object value, which no string equals.
 - **Outbound.** The delegate stores `<resultPrefix>MessageId` through `LongText`. The id is at most 128 characters and known before the send (the `messageId` parameter or a random UUID of 36 characters). A send must not fail while storing its result, because the job would run again and send the message a second time. So a send whose id is longer than `string-variable-limit` (possible only with a limit below 128) is refused before the message is sent when the engine has no Spin JSON; an id that fits is never refused. The connector (Connect API) returns its `messageId` to the output mapping of the modeller, which stores it.
 
+### Upgrading from 0.1.x
+
+`subscriptions[n].max-variable-length` is removed. Setting it **stops the application at startup** (the starter refuses it, so that it is not ignored silently): remove it from every subscription. Its role is taken over by the connector-wide `string-variable-limit` (default 2000 as the old setting was, 1 to 4000 as before; to keep a higher per-subscription value such as 4000, set `string-variable-limit` to it, which on a database other than Oracle is allowed). The behaviour changed with it: a mapped text over the limit was poison in 0.1.x; it is now stored as a JSON object value, which needs Spin JSON in the engine and is poison only without it. Plugin users: `InboundSubscription.Builder#maxVariableLength` and `DEFAULT_MAX_VARIABLE_LENGTH` are gone as well.
+
 ## Configuration
 
 Spring Boot properties `operaton.extensions.connector.azure-service-bus.*` (the plugin's setters have the same names in camel case, see `AzureServiceBusConnectorPlugin`):
@@ -159,7 +163,7 @@ Spring Boot properties `operaton.extensions.connector.azure-service-bus.*` (the 
 |---|---|---|
 | `enabled` | `true` | switches the starter off |
 | `default-connection` | | connection used when a call names none; optional with exactly one connection |
-| `string-variable-limit` | `2000` | longest text the connector stores as a string variable (mapped inbound values, the delegate's message id), 1 to 4000; longer text is stored as a JSON object value (see [Long texts](#long-texts-and-the-string-variable-limit)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. Any other value stops the application at startup. Plugin setter `setStringVariableLimit`. Replaces the per-subscription `max-variable-length` of 0.1.0, which is refused when set. |
+| `string-variable-limit` | `2000` | longest text the connector stores as a string variable (mapped inbound values, the delegate's message id), 1 to 4000; longer text is stored as a JSON object value (see [Long texts](#long-texts-and-the-string-variable-limit)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. Any other value stops the application at startup. Plugin setter `setStringVariableLimit`. Replaces the per-subscription `max-variable-length` of 0.1.0, which is refused when set (see [Upgrading from 0.1.x](#upgrading-from-01x)). |
 | `connections.<name>.connection-string` | | connection string of the namespace, including the key (for the emulator: `...;UseDevelopmentEmulator=true;` together with `emulator: true`). Exactly one of this and `fully-qualified-namespace`. Never logged, never shown in an error |
 | `connections.<name>.emulator` | `false` | the connection points at the Service Bus emulator. `UseDevelopmentEmulator=true` switches TLS off, so a connection string that carries it is refused at startup unless this is `true` |
 | `connections.<name>.fully-qualified-namespace` | | `<name>.servicebus.windows.net`; authenticates with Microsoft Entra ID through the SDK's `DefaultAzureCredential` (managed identity, workload identity, environment variables, developer sign-in). For a user-assigned managed identity set the environment variable `AZURE_CLIENT_ID` to its client id |
@@ -189,6 +193,7 @@ Spring Boot properties `operaton.extensions.connector.azure-service-bus.*` (the 
 | `subscriptions[n].sessions` | `false` | the entity requires sessions |
 | `subscriptions[n].max-concurrent-sessions` | `1` | sessions served at the same time (needs `sessions`) |
 | `subscriptions[n].on-poison` | `dead-letter` | `dead-letter`, `drop` or `abandon` |
+| `subscriptions[n].max-body-bytes` | `10485760` | largest message body accepted, in bytes (at least 1); a larger message is poison (reason names the cap and the size, never the body) and is not decoded or mapped |
 
 Invalid configuration (no connection, both credentials, a malformed value, a subscription that mixes the settings of two actions) stops the application at startup, as does a queue or subscription that does not exist or cannot be read.
 
@@ -207,6 +212,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 [`example/`](example/): a shop's order process. An `order-placed` queue message starts the process, a payment step approves or rejects the order, an `order-confirmed` or `order-rejected` event is sent to the `order-events` topic after the commit, and a `shipments` queue message is correlated with the waiting confirmed order. Run it from `connectors/azure-service-bus` with `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`; see its README.
 
 ## Development
+
+Ported code: `internal/LongText.java` is ported from CIB seven (Apache-2.0) via the AI LLM connector of this repository (this copy is taken from the aws-dynamodb connector), see `NOTICE` and `origin.yml`.
 
 ```bash
 cd connectors/azure-service-bus   # the extension's root, with its own Maven Wrapper

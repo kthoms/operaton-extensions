@@ -131,8 +131,10 @@ public enum TwilioAction {
     /**
      * The length of the longest text the result of a write can hold, known before the call: the SIDs (34
      * characters), the phone numbers and the status words are short, the dates are 31, and Twilio's
-     * {@code errorMessage}, which it documents without a maximum and fills with one sentence of its error
-     * catalogue, is assumed to fit {@value #ASSUMED_ERROR_MESSAGE_LENGTH}.
+     * {@code errorMessage}, which it documents without a maximum (the
+     * <a href="https://www.twilio.com/docs/messaging/api/message-resource">Message resource</a> lists it as a
+     * nullable string only) and fills with one sentence of its error catalogue, is assumed to fit
+     * {@value #ASSUMED_ERROR_MESSAGE_LENGTH}.
      */
     public int longestResultText() {
         return ASSUMED_ERROR_MESSAGE_LENGTH;

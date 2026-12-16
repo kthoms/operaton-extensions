@@ -104,6 +104,7 @@ public enum StripeAction {
     private static final String CLIENT_SECRET = "client_secret";
     private static final int GENERATED_ID_LENGTH = 255;
     private static final int GENERATED_URL_LENGTH = 1024;
+    private static final int GENERATED_SECRET_LENGTH = 512;
     private static final Pattern IDEMPOTENCY_KEY = Pattern.compile("[\\x21-\\x7E]{1,255}");
 
     private enum Type {
@@ -158,22 +159,58 @@ public enum StripeAction {
 
     /**
      * The length of the longest text that the result of this write can hold when the whole answer
-     * ({@code responseJson}) is not stored: the texts Stripe echoes from the call (every text parameter, whose
-     * length is known) and the texts Stripe makes up (an object id is at most {@value #GENERATED_ID_LENGTH}
-     * characters; the URL of a Checkout Session, which Stripe documents without a maximum, is assumed to fit
-     * {@value #GENERATED_URL_LENGTH}, its documented example has about 600).
+     * ({@code responseJson}) is not stored. The result copies every top-level text of Stripe's answer
+     * ({@code execute}), so the bound covers every source of such a text:
+     *
+     * <ul>
+     *   <li>the texts Stripe echoes from the call: every text parameter, and every text inside the free-form
+     *       {@code parameters} map (which can set any top-level field, such as {@code description} or {@code
+     *       statement_descriptor}); their length is known;
+     *   <li>object ids and the short texts Stripe generates (Customer {@code invoice_prefix}, Refund {@code
+     *       receipt_number}, {@code status} and enum values): at most {@value #GENERATED_ID_LENGTH} characters. The
+     *       object references at <a href="https://docs.stripe.com/api/customers/object">Customer</a>, <a
+     *       href="https://docs.stripe.com/api/payment_intents/object">PaymentIntent</a>, <a
+     *       href="https://docs.stripe.com/api/refunds/object">Refund</a> and <a
+     *       href="https://docs.stripe.com/api/checkout/sessions/object">Checkout Session</a> state no maximum for
+     *       these (their examples have 8 to 60 characters), so this is an assumption;
+     *   <li>the URL of a Checkout Session ({@code url}), documented without a maximum (its example has about 600
+     *       characters): assumed to fit {@value #GENERATED_URL_LENGTH};
+     *   <li>the {@code client_secret} of a PaymentIntent or an embedded Checkout Session, which is a result only
+     *       when {@code includeClientSecret} is set: its object id plus {@code _secret_} plus a random token (the
+     *       example has 57 characters), assumed to fit {@value #GENERATED_SECRET_LENGTH}.
+     * </ul>
      *
      * @param raw the parameters of the call
+     * @param includeClientSecret whether the {@code client_secret} is a result (a delegate with {@code
+     *     includeClientSecret})
      */
-    public int longestResultText(Map<String, Object> raw) {
+    public int longestResultText(Map<String, Object> raw, boolean includeClientSecret) {
         int longest = this == CHECKOUT_SESSION_CREATE ? GENERATED_URL_LENGTH : GENERATED_ID_LENGTH;
+        if (includeClientSecret && (this == PAYMENT_INTENT_CREATE || this == CHECKOUT_SESSION_CREATE)) {
+            longest = Math.max(longest, GENERATED_SECRET_LENGTH);
+        }
         for (Field field : fields) {
             Object value = raw.get(field.name());
             if (field.type() == Type.STRING && value != null) {
                 longest = Math.max(longest, value.toString().length());
             }
         }
-        return longest;
+        Object extra = new StripeParams(id, raw).structure("parameters");
+        return Math.max(longest, longestText(extra));
+    }
+
+    /** The length of the longest text in a parameter value: a text itself, or the texts in a map or a list. */
+    private static int longestText(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            return map.values().stream()
+                    .mapToInt(StripeAction::longestText)
+                    .max()
+                    .orElse(0);
+        }
+        if (value instanceof List<?> list) {
+            return list.stream().mapToInt(StripeAction::longestText).max().orElse(0);
+        }
+        return value instanceof CharSequence text ? text.length() : 0;
     }
 
     /** The names of all parameters of this action, common ones included. */

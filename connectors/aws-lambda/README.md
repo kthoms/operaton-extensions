@@ -149,7 +149,7 @@ The Lambda documentation counts 1 MB as 1,024 KB. The quotas page lists 1 MB for
 
 A process variable of type String holds at most 2000 characters on Oracle and 4000 on the other databases, and a longer value fails the transaction when it is flushed, which would repeat the invocation on retry. The delegate therefore stores every response text (`payload`, `logTail`, `errorType`, `errorMessage`, ...) as a String up to `string-variable-limit` characters (default 2000, 1 to 4000) and a longer text as an object value in the JSON data format, which reads back as the same string in expressions and delegates. That needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`), and the call fails with an explanation without it.
 
-An invocation must not fail while storing its result, because the job would run again and invoke the function a second time. The delegate therefore computes before the call the longest text the result can hold: a synchronous response is at most 6 MB (Lambda's quota), which is more than any limit, so **on an engine without Spin JSON a synchronous invocation is refused before the call**, with a message that names the missing plugins. An asynchronous invocation (`Event`) has no response text but the request id (a UUID of 36 characters, assumed at most 64 characters) and the function name, so it needs Spin only when `string-variable-limit` is below 64 or the function name is longer than the limit.
+An invocation must not fail while storing its result, because the job would run again and invoke the function a second time. The delegate therefore computes before the call the longest text the result can hold: a synchronous response is at most 6 MB (Lambda's quota), which is more than any limit, so **on an engine without Spin JSON a synchronous invocation is refused before the call**, with a message that names the missing plugins. An asynchronous invocation (`Event`) has no response text but the request id (a UUID of 36 characters, assumed at most 64 characters), the function name and the `executedVersion` header if the answer carries one (Lambda documents up to 1024 characters, pattern `$LATEST` or digits, [Invoke](https://docs.aws.amazon.com/lambda/latest/api/API_Invoke.html)), so it needs Spin only when `string-variable-limit` is below 1024 or the function name is longer than the limit. The 64 for the request id is an assumption (Lambda documents no maximum); the 6 MB and the 1024 are documented.
 
 The connector (`lambda-invoke`) returns the texts as they are and cannot check where you map them: a long response mapped with `${payload}` into a variable fails at flush; map it with `${S(payload)}` (a JSON response) or reduce it in the function.
 
@@ -197,6 +197,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Development
 
+Ported code: `internal/LongText.java` is ported from CIB seven (Apache-2.0) via the AI LLM connector of this repository (this copy is taken from the aws-dynamodb connector), see `NOTICE` and `origin.yml`.
+
 ```bash
 cd connectors/aws-lambda   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify                                              # whole extension incl. the example (Docker needed)
@@ -207,7 +209,7 @@ On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Test
 
 Design notes and best-guess decisions:
 
-- Fresh implementation; no code is ported. AWS SDK for Java v2 (`LambdaClient`, Apache HTTP client; the Netty client is excluded), Apache-2.0.
+- Fresh implementation; the only ported code is `internal/LongText.java` (see above). AWS SDK for Java v2 (`LambdaClient`, Apache HTTP client; the Netty client is excluded), Apache-2.0.
 - One connector `lambda-invoke` with `invocationType` instead of two connectors (`lambda-invoke`/`lambda-invoke-async`): the parameters, results and error handling are the same.
 - The Connect SPI instantiates connectors without configuration, so the connector finds its connections through the engine that runs the command (`Context.getProcessEngineConfiguration()`, then the registered `AwsLambdaConnectorPlugin`, also inside Spring Boot's composite plugin). No static state; two engines in one JVM have independent connections.
 - The BPMN error code is the function's `errorType` so a model can route by the exception class a function raises; the connector propagates a `BpmnError` through the Connect layer, which the engine routes like a delegate's.

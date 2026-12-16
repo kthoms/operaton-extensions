@@ -434,6 +434,34 @@ class InboundTest {
                 .isEqualTo(1);
     }
 
+    /** A body of exactly max-body-bytes is accepted, one byte more is poison before it is decoded; the body is not named. */
+    @Test
+    @Deployment(resources = "bpmn/wait-task.bpmn")
+    void aBodyOverMaxBodyBytesIsPoisonAndOneAtTheCapIsAccepted() {
+        start(subscription("bodycap", "in-body-cap")
+                .startProcess("wait-task")
+                .businessKey("$.k")
+                .maxBodyBytes(64)
+                .build());
+        String atCap = "{\"k\":\"" + "a".repeat(56) + "\"}";
+        String overCap = "{\"k\":\"" + "b".repeat(57) + "\"}";
+        assertThat(atCap.getBytes(java.nio.charset.StandardCharsets.UTF_8)).hasSize(64);
+        assertThat(overCap.getBytes(java.nio.charset.StandardCharsets.UTF_8)).hasSize(65);
+
+        EmulatorSupport.sendToQueue("in-body-cap", overCap);
+        EmulatorSupport.sendToQueue("in-body-cap", atCap);
+
+        assertThat(deadLetters("in-body-cap", 1)).singleElement().satisfies(m -> {
+            assertThat(m.getDeadLetterReason()).isEqualTo("operaton-mapping-failure");
+            assertThat(m.getDeadLetterErrorDescription())
+                    .contains("the body has 65 bytes, more than max-body-bytes (64)")
+                    .doesNotContain("bbbbbbbbbb");
+            assertThat(m.getDeliveryCount()).isZero();
+        });
+        await().atMost(Duration.ofSeconds(30)).until(() -> byBusinessKey("a".repeat(56)) != null);
+        assertThat(runtime().createProcessInstanceQuery().count()).isEqualTo(1);
+    }
+
     private static List<ServiceBusReceivedMessage> deadLettersNow(String queue) {
         return EmulatorSupport.receiveFromQueue(queue, SubQueue.DEAD_LETTER_QUEUE, 1, Duration.ofSeconds(3));
     }

@@ -14,6 +14,8 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
@@ -23,7 +25,8 @@ import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
  * longer than the {@code string-variable-limit} needs the Spin JSON serializer to store it, and a failure after the
  * function ran would make every job retry invoke it again. On an engine without Spin such an invocation is refused
  * before the call. A synchronous response is at most 6 MB, so every synchronous invocation is refused; an
- * asynchronous one has no response text but the request id, so it runs unless the limit is below 64.
+ * asynchronous one has no response text but the request id, the function name and the executed version (documented up to
+ * 1024 characters), so it runs unless the limit is below 1024.
  */
 class LambdaDelegateWithoutSpinTest {
 
@@ -121,8 +124,28 @@ class LambdaDelegateWithoutSpinTest {
     void anAsynchronousInvocationIsRefusedWhenTheLimitIsBelowTheRequestIdBound() {
         assertThatThrownBy(() -> run(tinyLimitEngine, "Event"))
                 .hasStackTraceContaining("Refused the Lambda operation 'invoke fn' before the call")
-                .hasStackTraceContaining("the request id and the function name")
-                .hasStackTraceContaining("raise the string-variable-limit to at least 64");
+                .hasStackTraceContaining("the request id, the executed version and the function name")
+                .hasStackTraceContaining("raise the string-variable-limit to at least 1024");
         assertThat(RecordingLambdaStub.REQUESTS).isEmpty();
+    }
+
+    /** The edge of the bound (the documented executedVersion length, 1024): limit = bound runs, bound - 1 is refused. */
+    @ParameterizedTest
+    @ValueSource(ints = {1024, 1023})
+    void anAsynchronousInvocationRunsAtTheBoundAndIsRefusedWithoutAnyRequestOneBelow(int limit) {
+        ProcessEngine edge = engine("lambda-no-spin-edge-" + limit, limit);
+        try {
+            if (limit >= 1024) {
+                run(edge, "Event");
+                assertThat(RecordingLambdaStub.REQUESTS).hasSize(1);
+            } else {
+                assertThatThrownBy(() -> run(edge, "Event"))
+                        .hasStackTraceContaining("Refused the Lambda operation 'invoke fn' before the call")
+                        .hasStackTraceContaining("raise the string-variable-limit to at least 1024");
+                assertThat(RecordingLambdaStub.REQUESTS).isEmpty();
+            }
+        } finally {
+            edge.close();
+        }
     }
 }

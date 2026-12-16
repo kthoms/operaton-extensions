@@ -668,13 +668,31 @@ public final class ServiceBusProcessConsumer implements AutoCloseable {
     }
 
     private InboundMessage decode(ServiceBusReceivedMessage message) {
+        Long declaredLength = message.getBody().getLength();
+        byte[] bytes = null;
+        if (declaredLength == null) {
+            bytes = message.getBody().toBytes();
+            declaredLength = (long) bytes.length;
+        }
+        if (declaredLength > subscription.maxBodyBytes()) {
+            // checked before decoding; the message names the cap and the size, never the body
+            throw new MappingException("message %s/%s: the body has %d bytes, more than max-body-bytes (%d)"
+                    .formatted(
+                            subscription.entity(),
+                            message.getMessageId(),
+                            declaredLength,
+                            subscription.maxBodyBytes()));
+        }
+        if (bytes == null) {
+            bytes = message.getBody().toBytes();
+        }
         String body;
         try {
             body = StandardCharsets.UTF_8
                     .newDecoder()
                     .onMalformedInput(CodingErrorAction.REPORT)
                     .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(message.getBody().toBytes()))
+                    .decode(ByteBuffer.wrap(bytes))
                     .toString();
         } catch (CharacterCodingException e) {
             throw new MappingException(

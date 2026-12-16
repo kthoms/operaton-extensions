@@ -65,7 +65,9 @@ public abstract class AbstractStripeDelegate implements JavaDelegate {
         if (action.changesStripe()) {
             // find out that the engine cannot store the result now, not after Stripe carried out the call
             boolean wholeAnswer = flag(parameters, "includeResponseJson");
-            int resultLength = wholeAnswer ? Integer.MAX_VALUE : action.longestResultText(parameters);
+            int resultLength = wholeAnswer
+                    ? Integer.MAX_VALUE
+                    : action.longestResultText(parameters, flag(parameters, "includeClientSecret"));
             if (resultLength > limit) {
                 LongText.requireStorable(
                         configuration,
