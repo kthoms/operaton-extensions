@@ -60,8 +60,9 @@ public abstract class AbstractAzureBlobDelegate implements JavaDelegate {
 
     @Override
     public void execute(DelegateExecution execution) {
-        Map<String, Object> parameters = new HashMap<>(execution.getVariablesLocal());
-        String contentVariable = text(parameters.get("contentVariable"));
+        Map<String, Object> locals = execution.getVariablesLocal();
+        Map<String, Object> parameters = new HashMap<>(action.delegateParameters(locals));
+        String contentVariable = text(locals.get("contentVariable"));
         if (contentVariable != null) {
             TypedValue typed = execution.getVariableTyped(contentVariable);
             if (typed == null) {
@@ -83,13 +84,12 @@ public abstract class AbstractAzureBlobDelegate implements JavaDelegate {
         }
         Map<String, Object> result = action.execute(stores, parameters);
 
-        String prefix =
-                text(parameters.get("resultPrefix")) != null ? text(parameters.get("resultPrefix")) : "azureBlob";
+        String prefix = text(locals.get("resultPrefix")) != null ? text(locals.get("resultPrefix")) : "azureBlob";
         for (Map.Entry<String, Object> entry : result.entrySet()) {
             Object value = entry.getValue();
             if (value instanceof AzureBlobDownload download) {
-                String target = text(parameters.get("targetVariable")) != null
-                        ? text(parameters.get("targetVariable"))
+                String target = text(locals.get("targetVariable")) != null
+                        ? text(locals.get("targetVariable"))
                         : prefix + "Content";
                 execution.setVariable(target, download.getFileValue());
             } else if (value == null

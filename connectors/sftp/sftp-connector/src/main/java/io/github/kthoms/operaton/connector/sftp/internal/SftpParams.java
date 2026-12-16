@@ -129,7 +129,10 @@ public final class SftpParams {
         return result;
     }
 
-    /** Connection settings and secrets that only the server configuration may define. */
+    /**
+     * Connection settings, endpoints and secrets that only the server configuration may define, in lower case: a
+     * name is compared case-insensitively.
+     */
     private static final java.util.Set<String> CONNECTION_SETTINGS = java.util.Set.of(
             "host",
             "port",
@@ -137,23 +140,38 @@ public final class SftpParams {
             "user",
             "password",
             "passphrase",
-            "privateKey",
-            "privateKeyPassphrase",
-            "knownHosts",
-            "hostKeyFingerprint",
-            "strictHostKeyChecking");
+            "privatekey",
+            "privatekeypassphrase",
+            "knownhosts",
+            "hostkeyfingerprint",
+            "stricthostkeychecking",
+            "token",
+            "secret",
+            "url");
 
     /**
-     * Refuses connection settings and secrets given on the call: they belong to the server
-     * configuration, where they are validated and never logged.
+     * Refuses connection settings and secrets given on the call, whatever their case: they belong to the server
+     * configuration, where they are validated and never logged. The message names the parameter, never its value.
      */
     public void rejectConnectionSettings() {
-        for (String name : CONNECTION_SETTINGS) {
-            if (values.containsKey(name)) {
+        for (String name : values.keySet()) {
+            if (name != null && CONNECTION_SETTINGS.contains(name.toLowerCase(java.util.Locale.ROOT))) {
                 throw new SftpConnectorException(operation + ": parameter '" + name
                         + "' is not accepted on a call; connection settings and secrets are configured per server "
                         + "(operaton.extensions.connector.sftp.servers.<name>) and selected with 'server'");
             }
+        }
+    }
+
+    /** Refuses every parameter that is not in {@code known}, so a misspelt name fails instead of being ignored. */
+    public void rejectUnknown(java.util.Set<String> known) {
+        java.util.List<String> unknown = values.keySet().stream()
+                .filter(name -> !known.contains(name))
+                .sorted()
+                .toList();
+        if (!unknown.isEmpty()) {
+            throw new SftpConnectorException(operation + ": unknown parameter(s) " + unknown + "; known: "
+                    + known.stream().sorted().toList());
         }
     }
 
