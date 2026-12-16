@@ -55,6 +55,9 @@ class InstallTimingTest {
                     .update("drop all objects");
         }
         engines.forEach(ProcessEngine::close);
+        assertThat(org.operaton.bpm.engine.ProcessEngines.getProcessEngines())
+                .as("a test of this class must not leave an engine registered")
+                .doesNotContainKey("default");
     }
 
     private static VariableEncryptionPlugin encryption() {
@@ -411,8 +414,11 @@ class InstallTimingTest {
                 .isInstanceOf(VariableEncryptionException.class)
                 .hasMessageContaining("registry was replaced");
 
-        assertThat(org.operaton.bpm.engine.ProcessEngines.getProcessEngine(second.getProcessEngineName()))
-                .isNull();
+        // isRegisteredProcessEngine does not initialize ProcessEngines: getProcessEngine(name) would build the
+        // plugin-less "default" engine of operaton.cfg.xml and leave it registered for the tests that run after this
+        // one
+        assertThat(org.operaton.bpm.engine.ProcessEngines.isRegisteredProcessEngine(second.getProcessEngineName()))
+                .isFalse();
         assertThat(executor.isActive()).isFalse();
         Thread.sleep(500); // time for a job that would have been acquired
         RawRows raw = new RawRows(second.getDataSource());
