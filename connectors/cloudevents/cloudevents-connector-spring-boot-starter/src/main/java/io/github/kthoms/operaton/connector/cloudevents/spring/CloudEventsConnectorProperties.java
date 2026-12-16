@@ -251,7 +251,10 @@ public class CloudEventsConnectorProperties {
         private boolean allowUnauthenticated;
 
         private DataSize maxBodySize = DataSize.ofBytes(CloudEventsHandler.DEFAULT_MAX_BODY_SIZE);
-        /** The longest string a mapped variable may have (2000 on Oracle); longer values are refused with 422. */
+        /**
+         * The longest string a mapped variable may have, 1 to 4000 (default 2000, the text column on Oracle; 4000 fits
+         * the other databases); longer values are refused with 422.
+         */
         private int maxVariableLength = CloudEventsHandler.DEFAULT_MAX_VARIABLE_LENGTH;
         /** The answer to a duplicate event: {@code OK} (200) or {@code CONFLICT} (409). */
         private DuplicateResponse onDuplicate = DuplicateResponse.OK;

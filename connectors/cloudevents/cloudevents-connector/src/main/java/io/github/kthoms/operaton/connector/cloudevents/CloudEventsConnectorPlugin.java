@@ -94,6 +94,7 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
     private int serverPort = 8088;
     private String serverPath = "/operaton-cloudevents";
     private int serverThreads = 8;
+    private long serverRequestTimeoutMillis = 10_000;
 
     private CloudEventTargets targets;
     private CloudEventsDelegate delegate;
@@ -203,8 +204,10 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
     }
 
     /**
-     * The longest string a mapped process variable may have; default 4000, use 2000 on Oracle. A longer value is
-     * refused with 422 because the engine cannot store it.
+     * The longest string a mapped process variable may have, 1 to 4000; default 2000, the width of the engine's text
+     * column ACT_RU_VARIABLE.TEXT_ on Oracle (on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 it holds 4000). A
+     * longer value is refused with 422 because the engine cannot store it; a value outside 1 to 4000 stops the
+     * engine at startup.
      */
     public void setMaxVariableLength(int maxVariableLength) {
         this.maxVariableLength = maxVariableLength;
@@ -238,6 +241,14 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
     /** The number of server request threads; default 8. */
     public void setServerThreads(int serverThreads) {
         this.serverThreads = serverThreads;
+    }
+
+    /**
+     * How long a client may take to send the request body to the server, in milliseconds; a slower client is
+     * disconnected. Default 10000; must be positive.
+     */
+    public void setServerRequestTimeoutMillis(long serverRequestTimeoutMillis) {
+        this.serverRequestTimeoutMillis = serverRequestTimeoutMillis;
     }
 
     /**
@@ -335,12 +346,17 @@ public class CloudEventsConnectorPlugin extends AbstractProcessEnginePlugin impl
         handler = builder.build();
         LOG.info("CloudEvents connector ready: routes {}", new ArrayList<>(handler.routes()));
         if (serverEnabled) {
+            if (serverRequestTimeoutMillis <= 0) {
+                throw new IllegalStateException("serverRequestTimeoutMillis (setServerRequestTimeoutMillis) must be "
+                        + "positive, was " + serverRequestTimeoutMillis);
+            }
             try {
                 server = CloudEventsHttpServer.builder(handler)
                         .host(serverHost)
                         .port(serverPort)
                         .path(serverPath)
                         .threads(serverThreads)
+                        .requestTimeout(Duration.ofMillis(serverRequestTimeoutMillis))
                         .build();
             } catch (IOException e) {
                 throw new IllegalStateException(

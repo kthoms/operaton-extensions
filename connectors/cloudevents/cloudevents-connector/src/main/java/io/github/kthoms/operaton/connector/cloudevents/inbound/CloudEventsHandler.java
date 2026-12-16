@@ -84,10 +84,17 @@ public final class CloudEventsHandler {
     public static final Duration DEFAULT_IDEMPOTENCY_TTL = Duration.ofHours(24);
 
     /**
-     * The default longest string variable: 4000 characters, the width of the engine's text column
-     * (ACT_RU_VARIABLE.TEXT_; 2000 on Oracle). A longer string is not stored by the engine, it fails the command.
+     * The default longest string variable: 2000 characters, the width of the engine's text column
+     * ACT_RU_VARIABLE.TEXT_ on Oracle (NVARCHAR2(2000)). A longer string is not stored by the engine there, it
+     * fails the command.
      */
-    public static final int DEFAULT_MAX_VARIABLE_LENGTH = 4000;
+    public static final int DEFAULT_MAX_VARIABLE_LENGTH = 2000;
+
+    /**
+     * The largest allowed {@code maxVariableLength}: 4000 characters, the width of the text column on PostgreSQL,
+     * MySQL, MariaDB, SQL Server, DB2 and H2. No supported database stores a longer string variable.
+     */
+    public static final int MAX_VARIABLE_LENGTH_LIMIT = 4000;
 
     /** The longest business key: the width of the engine's business key column. */
     static final int MAX_BUSINESS_KEY_LENGTH = 255;
@@ -136,8 +143,11 @@ public final class CloudEventsHandler {
             throw new IllegalArgumentException("maxBodySize must be between 1 byte and 256 MiB");
         }
         this.maxBodySize = b.maxBodySize;
-        if (b.maxVariableLength < 1 || b.maxVariableLength > DEFAULT_MAX_VARIABLE_LENGTH * 1000) {
-            throw new IllegalArgumentException("maxVariableLength must be at least 1");
+        if (b.maxVariableLength < 1 || b.maxVariableLength > MAX_VARIABLE_LENGTH_LIMIT) {
+            throw new IllegalArgumentException("maxVariableLength must be between 1 and " + MAX_VARIABLE_LENGTH_LIMIT
+                    + ", was " + b.maxVariableLength + ": the engine stores a string variable in "
+                    + "ACT_RU_VARIABLE.TEXT_, 2000 characters on Oracle and 4000 on the other databases; "
+                    + "no supported database stores more");
         }
         this.maxVariableLength = b.maxVariableLength;
         this.processingTimeout = positive(b.processingTimeout, "processingTimeout");
@@ -781,8 +791,9 @@ public final class CloudEventsHandler {
         }
 
         /**
-         * The longest string a mapped variable may have, default {@value CloudEventsHandler#DEFAULT_MAX_VARIABLE_LENGTH} (2000 on
-         * Oracle). A longer value is a 422: the engine cannot store it.
+         * The longest string a mapped variable may have, 1 to {@value CloudEventsHandler#MAX_VARIABLE_LENGTH_LIMIT};
+         * default {@value CloudEventsHandler#DEFAULT_MAX_VARIABLE_LENGTH}, the text column on Oracle (4000 fits the
+         * other databases). A longer value is a 422: the engine cannot store it.
          */
         public Builder maxVariableLength(int characters) {
             this.maxVariableLength = characters;

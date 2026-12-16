@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.connector.cloudevents.inbound;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import ch.qos.logback.classic.Level;
 import io.github.kthoms.operaton.connector.cloudevents.LogCapture;
@@ -13,6 +14,9 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.test.Deployment;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
@@ -93,46 +97,61 @@ class HandlerHardeningTest {
     }
 
     @Test
-    void theDefaultVariableCannotOverflowTheEnginesStringColumn() {
-        // the premise: the engine cannot store a string this long. Pinned on every Operaton minor of the matrix, so a
-        // minor that lifts the limit is noticed.
-        String large = "x".repeat(CloudEventsHandler.DEFAULT_MAX_VARIABLE_LENGTH + 1);
-        String json = "{\"blob\":\"" + large + "\"}";
-        DeliveryRequest request = Events.binary(Events.event("big-1", "com.acme.order.placed", null, json)
-                        .build())
-                .build();
-
-        CloudEventsHandler unlimited = builder(placed().build())
-                .maxVariableLength(CloudEventsHandler.DEFAULT_MAX_VARIABLE_LENGTH * 10)
-                .build();
-        DeliveryResponse engineRefusal = unlimited.handle(request);
-        assertThat(engineRefusal.status()).isEqualTo(500);
-        assertThat(runtime.createProcessInstanceQuery().count()).isZero();
-
-        // the default: refused up front with a 422 that names the variable and the lengths, never the value
-        DeliveryResponse refused = builder(placed().build()).build().handle(request);
-        assertThat(refused.status()).isEqualTo(422);
-        assertThat(refused.code()).isEqualTo("unmappable_event");
-        assertThat(refused.message())
-                .contains("'cloudEventData'")
-                .contains(String.valueOf(json.length()))
-                .contains("4000")
-                .doesNotContain("xxxxx");
-        assertThat(runtime.createProcessInstanceQuery().count()).isZero();
+    void theLargestAllowedLimitIsTheWidthOfTheEnginesStringColumn() {
+        // the premise of the 4000 maximum: the engine's text column (H2 here; PostgreSQL, MySQL, MariaDB, SQL Server
+        // and DB2 alike, Oracle 2000) holds 4000 characters and not one more. Pinned on every Operaton minor of the
+        // matrix, so a minor that changes the column is noticed.
+        String atLimit = "x".repeat(CloudEventsHandler.MAX_VARIABLE_LENGTH_LIMIT);
+        assertThat(runtime.startProcessInstanceByKey("starter", java.util.Map.of("text", atLimit))
+                        .getId())
+                .isNotNull();
+        String overLimit = atLimit + "x";
+        assertThatThrownBy(() -> runtime.startProcessInstanceByKey("starter", java.util.Map.of("text", overLimit)))
+                .hasStackTraceContaining("TEXT_");
     }
 
-    @Test
-    void dataAtTheLimitIsStoredAsIs() {
-        String json = "x".repeat(CloudEventsHandler.DEFAULT_MAX_VARIABLE_LENGTH);
-        DeliveryResponse r = builder(placed().build())
-                .build()
-                .handle(Events.binary(Events.event("big-2", "com.acme.order.placed", null, json)
-                                .build())
-                        .build());
+    /** The data of an event whose single mapped variable, cloudEventData, has exactly {@code length} characters. */
+    private static DeliveryRequest eventWithData(String id, int length) {
+        return Events.binary(Events.event(id, "com.acme.order.placed", null, "x".repeat(length))
+                        .build())
+                .build();
+    }
 
-        assertThat(r.status()).isEqualTo(202);
-        assertThat((String) runtime.getVariable(r.processInstanceId(), "cloudEventData"))
-                .hasSize(CloudEventsHandler.DEFAULT_MAX_VARIABLE_LENGTH);
+    @ParameterizedTest(name = "maxVariableLength {0}: data of {1} characters answers {2}")
+    @CsvSource({"default, 2000, 202", "default, 2001, 422", "4000, 4000, 202", "4000, 4001, 422"})
+    void dataUpToTheLimitIsStoredAsIsAndLongerDataIsRefusedUpFront(String limit, int length, int status) {
+        CloudEventsHandler.Builder builder = builder(placed().build());
+        if (!"default".equals(limit)) {
+            builder.maxVariableLength(Integer.parseInt(limit));
+        }
+        int expectedLimit = "default".equals(limit) ? 2000 : Integer.parseInt(limit);
+
+        DeliveryResponse r = builder.build().handle(eventWithData("len-" + limit + "-" + length, length));
+
+        assertThat(r.status()).isEqualTo(status);
+        if (status == 202) {
+            assertThat((String) runtime.getVariable(r.processInstanceId(), "cloudEventData"))
+                    .hasSize(length);
+        } else {
+            // refused with a 422 that names the variable and the lengths, never the value
+            assertThat(r.code()).isEqualTo("unmappable_event");
+            assertThat(r.message())
+                    .contains("'cloudEventData'")
+                    .contains(String.valueOf(length))
+                    .contains(String.valueOf(expectedLimit))
+                    .doesNotContain("xxxxx");
+            assertThat(runtime.createProcessInstanceQuery().count()).isZero();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, -1, 4001})
+    void aLimitOutsideOneTo4000IsRefused(int limit) {
+        assertThatThrownBy(
+                        () -> builder(placed().build()).maxVariableLength(limit).build())
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("maxVariableLength must be between 1 and 4000, was " + limit)
+                .hasMessageContaining("2000 characters on Oracle");
     }
 
     @Test

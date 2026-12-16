@@ -23,9 +23,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait      # PostgreSQL on 5432 (operaton / operaton / operaton), notifications (WireMock) on 8089
-../../../mvnw spring-boot:run
+cd connectors/cloudevents                             # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432 (operaton / operaton / operaton), notifications (WireMock) on 8089
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -57,7 +58,7 @@ curl -i -X POST localhost:8080/operaton-cloudevents \
 curl -s localhost:8089/__admin/requests | python3 -m json.tool | grep -A3 '"type"'
 ```
 
-Error paths: a wrong token gives `403`, the payment before the order `404` (`no_correlation_target`, the payment service retries), an order with `"quantity":500` takes the boundary error and announces `order.rejected`. Stop the notifications service (`docker compose stop notifications`) and complete an order: the answer is still `200`, the process is finished, and the application log shows the undelivered event at `ERROR` after three attempts.
+Error paths: a wrong token gives `403`, the payment before the order `404` (`no_correlation_target`, the payment service retries), an order with `"quantity":500` takes the boundary error and announces `order.rejected`. Stop the notifications service (`docker compose -f example/compose.yaml stop notifications`) and complete an order: the answer is still `200`, the process is finished, and the application log shows the undelivered event at `ERROR` after three attempts.
 
 ## How it works
 
@@ -68,5 +69,5 @@ Error paths: a wrong token gives `403`, the payment before the order `404` (`no_
 ## Run the tests
 
 ```bash
-../../../mvnw verify    # Testcontainers PostgreSQL, Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; Testcontainers PostgreSQL, Docker required
 ```
