@@ -42,7 +42,7 @@ Maven, plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.idempotent-start</groupId>
   <artifactId>idempotent-start-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -61,7 +61,7 @@ Spring Boot: the starter registers the plugin from properties.
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.idempotent-start</groupId>
   <artifactId>idempotent-start-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
