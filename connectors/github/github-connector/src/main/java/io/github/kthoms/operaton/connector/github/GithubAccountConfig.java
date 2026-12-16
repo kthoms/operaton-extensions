@@ -46,6 +46,7 @@ public class GithubAccountConfig {
     private int maxRetries = 3;
     private Duration retryDelay = Duration.ofSeconds(1);
     private Duration maxRetryWait = Duration.ofSeconds(30);
+    private Duration maxCallDuration = Duration.ofMinutes(15);
 
     public String getBaseUrl() {
         return baseUrl;
@@ -171,6 +172,21 @@ public class GithubAccountConfig {
         this.maxRetryWait = maxRetryWait;
     }
 
+    public Duration getMaxCallDuration() {
+        return maxCallDuration;
+    }
+
+    /**
+     * The longest one connector call may take in all: the installation token request of a GitHub App account, the
+     * API request and its repeat after a rejected token, with the waits between all attempts. No retry or request
+     * starts when it could not finish inside it. At least {@code request-timeout}, at most 1 hour; default 15
+     * minutes, which is more than the worst case of a call with the default retry settings (a GitHub App account
+     * can need up to four exchanges of 3.5 minutes), so the default never shortens a call.
+     */
+    public void setMaxCallDuration(Duration maxCallDuration) {
+        this.maxCallDuration = maxCallDuration;
+    }
+
     /** Whether the account authenticates as a GitHub App. */
     boolean usesApp() {
         return appId != null && !appId.isBlank();
@@ -182,12 +198,13 @@ public class GithubAccountConfig {
     }
 
     /**
-     * The longest a connector call can block. A token account makes one exchange. A GitHub App account can
-     * need the installation token (one exchange), the call (one), and, when GitHub rejects the token with 401,
-     * a new installation token and the repeated call (two more).
+     * The longest a connector call can block, at most {@code max-call-duration}. A token account makes one
+     * exchange. A GitHub App account can need the installation token (one exchange), the call (one), and, when
+     * GitHub rejects the token with 401, a new installation token and the repeated call (two more).
      */
     Duration worstCaseCall() {
-        return worstCaseExchange().multipliedBy(usesApp() ? 4 : 1);
+        Duration formula = worstCaseExchange().multipliedBy(usesApp() ? 4 : 1);
+        return formula.compareTo(maxCallDuration) < 0 ? formula : maxCallDuration;
     }
 
     /** An independent copy: the registry works on a snapshot, so later setter calls (or a rebind) change nothing. */
@@ -207,6 +224,7 @@ public class GithubAccountConfig {
         copy.maxRetries = maxRetries;
         copy.retryDelay = retryDelay;
         copy.maxRetryWait = maxRetryWait;
+        copy.maxCallDuration = maxCallDuration;
         return copy;
     }
 
@@ -274,6 +292,12 @@ public class GithubAccountConfig {
         }
         if (maxRetryWait.compareTo(Duration.ofHours(1)) > 0) {
             throw new GithubException(where + ": max-retry-wait must not exceed PT1H");
+        }
+        if (maxCallDuration == null || maxCallDuration.compareTo(requestTimeout) < 0) {
+            throw new GithubException(where + ": max-call-duration must be at least request-timeout");
+        }
+        if (maxCallDuration.compareTo(Duration.ofHours(1)) > 0) {
+            throw new GithubException(where + ": max-call-duration must not exceed PT1H");
         }
         if (maxRetries < 0 || maxRetries > 20) {
             throw new GithubException(where + ": max-retries must be between 0 and 20");
