@@ -351,6 +351,56 @@ class StripeClientTest {
         assertThat(sleeps).isEmpty();
     }
 
+    @ParameterizedTest(name = "Retry-After {0}s with max-retry-wait 5s: waited out {1}")
+    @CsvSource({"4, true", "5, true", "6, false", "60, false"})
+    void aWaitAtMaxRetryWaitIsServedAndOneSecondAboveFailsAtOnce(int retryAfter, boolean waitedOut) {
+        server.stubFor(post("/v1/refunds")
+                .inScenario("boundary")
+                .whenScenarioStateIs(STARTED)
+                .willReturn(aResponse().withStatus(429).withHeader("Retry-After", Integer.toString(retryAfter)))
+                .willSetStateTo("ok"));
+        server.stubFor(post("/v1/refunds")
+                .inScenario("boundary")
+                .whenScenarioStateIs("ok")
+                .willReturn(aResponse().withBody("{\"id\":\"re_1\"}")));
+        java.util.function.Consumer<StripeAccountConfig> change = c -> c.setMaxRetryWait(Duration.ofSeconds(5));
+
+        if (waitedOut) {
+            assertThat(client(change)
+                            .call("op", "POST", "/v1/refunds", form(), "k")
+                            .body())
+                    .containsEntry("id", "re_1");
+            assertThat(sleeps).containsExactly(Duration.ofSeconds(retryAfter));
+        } else {
+            assertThatThrownBy(() -> client(change).call("op", "POST", "/v1/refunds", form(), "k"))
+                    .isInstanceOfSatisfying(
+                            StripeApiException.class,
+                            e -> assertThat(e.getRetryAfter()).isEqualTo(Duration.ofSeconds(retryAfter)));
+            assertThat(sleeps).isEmpty();
+            server.verify(1, postRequestedFor(urlEqualTo("/v1/refunds")));
+        }
+    }
+
+    @ParameterizedTest(name = "max-call-duration {0}s, request-timeout 5s, Retry-After 6s: {1} wait(s)")
+    @CsvSource({"5, 0", "10, 0", "13, 1", "16, 1", "19, 2"})
+    void aRetryStartsOnlyWhenItCanFinishInsideMaxCallDuration(int maxCallSeconds, int expectedWaits) {
+        server.stubFor(
+                post("/v1/refunds").willReturn(aResponse().withStatus(429).withHeader("Retry-After", "6")));
+        java.util.function.Consumer<StripeAccountConfig> change = c -> {
+            c.setMaxRetryWait(Duration.ofSeconds(30));
+            c.setMaxRetries(10);
+            c.setMaxCallDuration(Duration.ofSeconds(maxCallSeconds));
+        };
+
+        assertThatThrownBy(() -> client(change).call("op", "POST", "/v1/refunds", form(), "k"))
+                .isInstanceOf(StripeApiException.class);
+
+        // each retry adds 6s of waiting and needs one more request-timeout (5s) to be able to finish; the real time of
+        // the attempts (a few ms) is why the limits sit two seconds above the sums 11, 17
+        assertThat(sleeps).hasSize(expectedWaits).allMatch(wait -> wait.equals(Duration.ofSeconds(6)));
+        server.verify(expectedWaits + 1, postRequestedFor(urlEqualTo("/v1/refunds")));
+    }
+
     @Test
     void stripeShouldRetryOverridesTheStatusBasedDecision() {
         server.stubFor(

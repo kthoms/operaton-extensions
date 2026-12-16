@@ -139,7 +139,7 @@ public final class ODataClient {
             params.requireKnown(operation.parameters);
         }
         Set<String> bpmnErrorOn = bpmnErrorOn(params);
-        long deadline = System.nanoTime() + config.getOperationTimeout().toNanos();
+        long deadline = System.nanoTime() + config.getMaxCallDuration().toNanos();
         try {
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("operation", operation.id);

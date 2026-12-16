@@ -102,7 +102,7 @@ public class GithubConnectorPlugin extends AbstractProcessEnginePlugin {
             LOG.warn(
                     "GitHub account '{}': the worst-case call time ({}) is longer than the job lock time ({} ms);"
                             + " a slow call can make another node run the job again (duplicate issue, comment or"
-                            + " release). Lower request-timeout, max-retries or max-retry-wait, or raise the job"
+                            + " release). Lower request-timeout, max-retries, max-retry-wait or max-call-duration, or raise the job"
                             + " executor's lockTimeInMillis",
                     name,
                     getRegistry().account(name).worstCaseCall(),

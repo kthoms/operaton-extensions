@@ -92,6 +92,20 @@ public final class JiraParams {
         return text.isBlank() ? null : text;
     }
 
+    /** The map parameter {@code name}; empty when it is not set. */
+    public Map<String, Object> map(String name) {
+        Object value = values.get(name);
+        if (value == null) {
+            return Map.of();
+        }
+        if (!(value instanceof Map<?, ?> map)) {
+            throw new JiraException(operation + ": parameter '" + name + "' must be a map");
+        }
+        Map<String, Object> copy = new java.util.LinkedHashMap<>();
+        map.forEach((k, v) -> copy.put(String.valueOf(k), v));
+        return copy;
+    }
+
     public String requiredString(String name) {
         String value = string(name);
         if (value == null) {

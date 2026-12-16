@@ -29,6 +29,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** Deadlines and waiting: one deadline over the whole exchange, and the Retry-After forms. */
 class JiraTransportTest extends WireMockSupport {
@@ -142,6 +144,28 @@ class JiraTransportTest extends WireMockSupport {
                 .willReturn(okJson("{\"key\":\"OPS-7\"}")));
     }
 
+    @ParameterizedTest(name = "Retry-After {0}s with max-retry-wait 5s: waited out {1}")
+    @CsvSource({"4, true", "5, true", "6, false", "60, false"})
+    void aWaitAtMaxRetryWaitIsServedAndOneSecondAboveFailsAtOnce(int retryAfter, boolean waitedOut) {
+        stubRateLimitedOnce(Integer.toString(retryAfter));
+        List<Duration> waits = new ArrayList<>();
+        JiraInstanceConfig config = TestInstances.cloud();
+        config.setMaxRetries(2);
+        config.setMaxRetryWait(Duration.ofSeconds(5));
+        JiraClient client = new JiraClient("rec", config, waits::add);
+
+        if (waitedOut) {
+            assertThat(client.get("issue OPS-7", PATH, Map.of()).object()).containsEntry("key", "OPS-7");
+            assertThat(waits).containsExactly(Duration.ofSeconds(retryAfter));
+        } else {
+            assertThatThrownBy(() -> client.get("issue OPS-7", PATH, Map.of()))
+                    .isInstanceOfSatisfying(
+                            JiraRateLimitedException.class,
+                            e -> assertThat(e.getRetryAfter()).isEqualTo(Duration.ofSeconds(retryAfter)));
+            assertThat(waits).isEmpty();
+        }
+    }
+
     @Test
     void retryAfterAsAFutureHttpDateIsWaitedFor() {
         String date = DateTimeFormatter.RFC_1123_DATE_TIME.format(
@@ -215,7 +239,7 @@ class JiraTransportTest extends WireMockSupport {
     }
 
     @Test
-    void aMultiPageSearchWhoseLaterPageStallsStopsAtTheOperationTimeoutNotAtTheSumOfTheRequestTimeouts() {
+    void aMultiPageSearchWhoseLaterPageStallsStopsAtTheMaxCallDurationNotAtTheSumOfTheRequestTimeouts() {
         WIREMOCK.stubFor(post("/rest/api/3/search/jql")
                 .withRequestBody(notContaining("nextPageToken"))
                 .willReturn(okJson("{\"issues\":[" + issues(1, 100) + "],\"nextPageToken\":\"t1\",\"isLast\":false}")
@@ -225,14 +249,15 @@ class JiraTransportTest extends WireMockSupport {
                 .willReturn(okJson("{\"issues\":[],\"isLast\":true}").withFixedDelay(8_000)));
         JiraInstanceConfig config = TestInstances.cloud();
         config.setRequestTimeout(Duration.ofSeconds(30));
-        config.setOperationTimeout(Duration.ofSeconds(2));
+        config.setRequestTimeout(Duration.ofSeconds(2));
+        config.setMaxCallDuration(Duration.ofSeconds(2));
         JiraInstanceRegistry registry = new JiraInstanceRegistry(Map.of("cloud", config), null);
 
         long start = System.nanoTime();
         assertThatThrownBy(() -> JiraAction.SEARCH_ISSUES.execute(
                         registry, JiraActionTest.params("jql", "project = OPS", "maxResults", 300), true))
                 .isInstanceOf(JiraException.class)
-                .hasMessage("Jira instance 'cloud': POST search did not complete within the operation-timeout PT2S"
+                .hasMessage("Jira instance 'cloud': POST search did not complete within the max-call-duration PT2S"
                         + " of the operation it belongs to");
 
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isBetween(Duration.ofSeconds(1), Duration.ofSeconds(6));
@@ -242,17 +267,18 @@ class JiraTransportTest extends WireMockSupport {
     void theTwoCallsOfATransitionShareOneDeadline() {
         WIREMOCK.stubFor(get(urlEqualTo("/rest/api/3/issue/OPS-7/transitions"))
                 .willReturn(okJson("{\"transitions\":[{\"id\":\"31\",\"name\":\"Done\"}]}")
-                        .withFixedDelay(1_200)));
+                        .withFixedDelay(1_800)));
         WIREMOCK.stubFor(post("/rest/api/3/issue/OPS-7/transitions")
-                .willReturn(aResponse().withStatus(204).withFixedDelay(1_200)));
+                .willReturn(aResponse().withStatus(204).withFixedDelay(1_800)));
         JiraInstanceConfig config = TestInstances.cloud();
-        config.setOperationTimeout(Duration.ofSeconds(2));
+        config.setRequestTimeout(Duration.ofSeconds(3));
+        config.setMaxCallDuration(Duration.ofSeconds(3));
         JiraInstanceRegistry registry = new JiraInstanceRegistry(Map.of("cloud", config), null);
 
         assertThatThrownBy(() -> JiraAction.TRANSITION_ISSUE.execute(
                         registry, JiraActionTest.params("issueKey", "OPS-7", "transition", "Done"), true))
                 .isInstanceOf(JiraException.class)
-                .hasMessageContaining("POST issue transition OPS-7 did not complete within the operation-timeout PT2S");
+                .hasMessageContaining("POST issue transition OPS-7 did not complete within the max-call-duration PT3S");
     }
 
     @Test
@@ -261,25 +287,27 @@ class JiraTransportTest extends WireMockSupport {
                 get(urlEqualTo(URL)).willReturn(aResponse().withStatus(429).withHeader("Retry-After", "60")));
         JiraInstanceConfig config = TestInstances.cloud();
         config.setMaxRetryWait(Duration.ofSeconds(90));
-        config.setOperationTimeout(Duration.ofSeconds(5));
+        config.setRequestTimeout(Duration.ofSeconds(5));
+        config.setMaxCallDuration(Duration.ofSeconds(5));
         List<Duration> waits = new ArrayList<>();
         JiraClient client = new JiraClient("op", config, waits::add).forOperation();
 
         assertThatThrownBy(() -> client.get("issue OPS-7", PATH, Map.of()))
                 .isInstanceOf(JiraRateLimitedException.class)
-                .hasMessageContaining("does not fit into the rest of the operation-timeout PT5S");
+                .hasMessageContaining("does not fit into the rest of the max-call-duration PT5S");
         assertThat(waits).isEmpty();
     }
 
     @Test
     void anExpiredOperationStartsNoFurtherCall() throws InterruptedException {
         JiraInstanceConfig config = TestInstances.cloud();
-        config.setOperationTimeout(Duration.ofMillis(1));
+        config.setRequestTimeout(Duration.ofMillis(1));
+        config.setMaxCallDuration(Duration.ofMillis(1));
         JiraClient client = new JiraClient("op", config).forOperation();
         Thread.sleep(20);
 
         assertThatThrownBy(() -> client.get("issue OPS-7", PATH, Map.of()))
-                .hasMessageContaining("was not started: the operation-timeout PT0.001S");
+                .hasMessageContaining("was not started: the max-call-duration PT0.001S");
         assertThat(WIREMOCK.getAllServeEvents()).isEmpty();
     }
 }
