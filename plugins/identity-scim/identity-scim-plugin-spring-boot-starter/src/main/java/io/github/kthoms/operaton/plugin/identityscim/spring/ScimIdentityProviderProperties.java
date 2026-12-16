@@ -5,6 +5,7 @@
 package io.github.kthoms.operaton.plugin.identityscim.spring;
 
 import io.github.kthoms.operaton.plugin.identityscim.ScimAuthenticationType;
+import io.github.kthoms.operaton.plugin.identityscim.ScimIdentityProviderPlugin;
 import io.github.kthoms.operaton.plugin.identityscim.ScimMembershipSource;
 import io.github.kthoms.operaton.plugin.identityscim.ScimPasswordCheck;
 import java.time.Duration;
@@ -22,6 +23,8 @@ public class ScimIdentityProviderProperties {
 
     /** Base URL of the SCIM service, for example https://scim.example.com/v2. */
     private String baseUrl;
+    /** Allows http:// URLs on non-loopback hosts (SEC-3); logs a warning at startup. Off by default. */
+    private boolean allowInsecureHttp;
 
     /** Path of the users resource. */
     private String usersEndpoint = "/Users";
@@ -43,6 +46,9 @@ public class ScimIdentityProviderProperties {
 
     /** Resources requested per page. */
     private int pageSize = 100;
+
+    /** Most bytes read from one SCIM answer (1 to 2147483638); a larger answer fails the call. */
+    private long maxResponseBytes = ScimIdentityProviderPlugin.DEFAULT_MAX_RESPONSE_BYTES;
 
     /** Connect timeout. */
     private Duration connectTimeout = Duration.ofSeconds(10);
@@ -80,6 +86,14 @@ public class ScimIdentityProviderProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
     }
 
     public String getBaseUrl() {
@@ -144,6 +158,14 @@ public class ScimIdentityProviderProperties {
 
     public void setPageSize(int pageSize) {
         this.pageSize = pageSize;
+    }
+
+    public long getMaxResponseBytes() {
+        return maxResponseBytes;
+    }
+
+    public void setMaxResponseBytes(long maxResponseBytes) {
+        this.maxResponseBytes = maxResponseBytes;
     }
 
     public Duration getConnectTimeout() {

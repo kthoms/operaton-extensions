@@ -64,7 +64,14 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
 
     private static final Logger LOG = LoggerFactory.getLogger(ScimIdentityProviderPlugin.class);
 
+    /** Default of {@code maxResponseBytes}: 16 MiB. */
+    public static final long DEFAULT_MAX_RESPONSE_BYTES = 16_777_216L;
+
+    /** Upper bound of {@code maxResponseBytes}: the largest cap {@code CappedBody} can read (it reads one byte more), {@code Integer.MAX_VALUE - 9}. */
+    public static final long MAX_RESPONSE_BYTES_LIMIT = Integer.MAX_VALUE - 9L;
+
     private String baseUrl;
+    private boolean allowInsecureHttp;
     private String usersEndpoint = "/Users";
     private String groupsEndpoint = "/Groups";
 
@@ -90,6 +97,7 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
     private String membershipSource = "group-members";
 
     private int pageSize = 100;
+    private long maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES;
     private long connectTimeoutMillis = 10_000;
     private long requestTimeoutMillis = 30_000;
     private long cacheTtlMillis = 60_000;
@@ -106,6 +114,15 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
     private final AtomicReference<ScimDirectory> directory = new AtomicReference<>();
 
     /** Base URL of the SCIM service, for example {@code https://scim.example.com/v2}. Required. */
+    /**
+     * Allows {@code http://} URLs (base URL and token URLs) for hosts that are not loopback addresses (SEC-3); off by
+     * default, so credentials and directory data never travel in clear text to another host. Setting it logs a
+     * warning at startup.
+     */
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
     public void setBaseUrl(String baseUrl) {
         this.baseUrl = baseUrl;
     }
@@ -216,6 +233,15 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
     /** {@code group-members} (default) or {@code user-groups}; see {@link ScimMembershipSource}. */
     public void setMembershipSource(String membershipSource) {
         this.membershipSource = membershipSource;
+    }
+
+    /**
+     * The most bytes read from one SCIM answer (not from a token endpoint, which has a fixed cap), default
+     * {@value #DEFAULT_MAX_RESPONSE_BYTES} (16 MiB), valid from 1 to {@value #MAX_RESPONSE_BYTES_LIMIT}. A
+     * larger answer fails the call; a large {@code pageSize} may need a higher value.
+     */
+    public void setMaxResponseBytes(long maxResponseBytes) {
+        this.maxResponseBytes = maxResponseBytes;
     }
 
     /** Resources requested per page. Default 100. */
@@ -349,6 +375,10 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
         if (pageSize < 1) {
             problems.add("pageSize must be at least 1, was " + pageSize);
         }
+        if (maxResponseBytes < 1 || maxResponseBytes > MAX_RESPONSE_BYTES_LIMIT) {
+            problems.add(
+                    "maxResponseBytes must be between 1 and " + MAX_RESPONSE_BYTES_LIMIT + ", was " + maxResponseBytes);
+        }
         if (connectTimeoutMillis < 1) {
             problems.add("connectTimeoutMillis must be positive, was " + connectTimeoutMillis);
         }
@@ -402,6 +432,7 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
                         groupBaseFilter == null ? "" : groupBaseFilter.trim(),
                         membership),
                 pageSize,
+                maxResponseBytes,
                 Duration.ofMillis(connectTimeoutMillis),
                 Duration.ofMillis(requestTimeoutMillis),
                 Duration.ofMillis(cacheTtlMillis),
@@ -439,7 +470,7 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
         }
     }
 
-    private static String validUrl(String name, String value, List<String> problems) {
+    private String validUrl(String name, String value, List<String> problems) {
         if (value == null || value.isBlank()) {
             problems.add(name + " is required");
             return null;
@@ -463,7 +494,28 @@ public class ScimIdentityProviderPlugin extends AbstractProcessEnginePlugin impl
             problems.add(name + " must not contain a query or fragment, was '" + trimmed + "'");
             return null;
         }
+        if (!uri.getScheme().equalsIgnoreCase("https") && !isLoopback(uri.getHost())) {
+            if (!allowInsecureHttp) {
+                problems.add(name + " " + trimmed + " uses plain http for a host that is not a loopback address; use"
+                        + " https or set allow-insecure-http (credentials and directory data would travel in clear"
+                        + " text)");
+                return null;
+            }
+            LOG.warn(
+                    "identity-scim: {} uses plain http to a non-loopback host ({}): allow-insecure-http is set, so"
+                            + " credentials and directory data travel in clear text",
+                    name,
+                    uri.getHost());
+        }
         return trimmed;
+    }
+
+    private static boolean isLoopback(String host) {
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
     }
 
     private static String endpoint(String name, String value, List<String> problems) {

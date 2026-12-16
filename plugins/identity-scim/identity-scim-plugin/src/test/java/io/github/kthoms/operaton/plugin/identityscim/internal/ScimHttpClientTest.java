@@ -103,6 +103,27 @@ class ScimHttpClientTest {
                 .hasMessageContaining("Resource nope not found");
     }
 
+    /** Class guard: the only runtime value placed in a request path is the resource id of {@code resource}. */
+    @Test
+    void dotSegmentIdsAreRefusedBeforeAnyRequestAndDottedIdsAreStillRead() {
+        ScimHttpClient client = client(Scim.plugin(server));
+        for (String bad : new String[] {".", "..", ""}) {
+            for (String endpoint : new String[] {"/Users", "/Groups"}) {
+                assertThatThrownBy(() -> client.resource(endpoint, bad))
+                        .as("%s %s", endpoint, bad)
+                        .isNotInstanceOf(ScimHttpException.class)
+                        .isInstanceOf(IdentityProviderException.class)
+                        .hasMessageContaining("must not be empty, '.' or '..'");
+            }
+        }
+        assertThat(server.requestsTo("/")).isEmpty();
+
+        assertThatThrownBy(() -> client.resource("/Users", "a.b"))
+                .isInstanceOfSatisfying(
+                        ScimHttpException.class, e -> assertThat(e.getStatus()).isEqualTo(404));
+        assertThat(server.requestsTo("/Users/a.b")).hasSize(1);
+    }
+
     @Test
     void serverErrorsAreNotSwallowed() {
         server.failWith(503, "{\"detail\":\"maintenance window\"}");

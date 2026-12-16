@@ -44,7 +44,7 @@ native user queries, `potentialStarter` and tenant criteria.
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.identity-scim</groupId>
   <artifactId>identity-scim-plugin-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -136,7 +136,8 @@ Plugin properties (setters on `ScimIdentityProviderPlugin`; enumerations as stri
 
 | Plugin property (Spring Boot) | Default | Meaning |
 |---|---|---|
-| `baseUrl` (`base-url`) | required | Base URL of the SCIM service, e.g. `https://scim.example.com/v2`. A warning is logged for `http` with credentials. |
+| `baseUrl` (`base-url`) | required | Base URL of the SCIM service, e.g. `https://scim.example.com/v2`. Plain `http` to a non-loopback host needs `allow-insecure-http`. |
+| `allowInsecureHttp` (`allow-insecure-http`) | `false` | Allows `http://` URLs (base URL and token URLs) for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so credentials and directory data do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `usersEndpoint`, `groupsEndpoint` (`users-endpoint`, `groups-endpoint`) | `/Users`, `/Groups` | Resource paths below the base URL. |
 | `authenticationType` (`authentication-type`) | `bearer` | `none`, `bearer`, `basic` or `oauth2` (client credentials). |
 | `bearerToken` (`bearer-token`) | | Token for `bearer`. |
@@ -153,7 +154,8 @@ Plugin properties (setters on `ScimIdentityProviderPlugin`; enumerations as stri
 | `groupBaseFilter` (`group.base-filter`) | none | SCIM filter every group request is restricted to. |
 | `membershipSource` (`membership-source`) | `group-members` | `group-members`: filter groups by `members[value eq "<id>"]`; `user-groups`: read the user's `groups` claim and fetch each group (for servers that cannot filter by member, e.g. Entra ID). |
 | `pageSize` (`page-size`) | `100` | `count` per request when walking result sets. Servers that return fewer resources are followed. |
-| `connectTimeoutMillis`, `requestTimeoutMillis` (`connect-timeout`, `request-timeout`) | 10 s, 30 s | HTTP timeouts. |
+| `maxResponseBytes` (`max-response-bytes`) | `16777216` (16 MiB) | Most bytes read from one SCIM answer, long, 1 to 2147483638; other values stop the engine at startup. A larger answer, announced by `Content-Length` or read, fails the call with an `IdentityProviderException`; a non-2xx answer over the cap fails with its status (a `401` still renews the OAuth2 token first) and is not quoted. A large `pageSize` may need a higher value. |
+| `connectTimeoutMillis`, `requestTimeoutMillis` (`connect-timeout`, `request-timeout`) | 10 s, 30 s | HTTP timeouts; `request-timeout` covers the whole exchange: the response headers and the complete body. |
 | `cacheTtlMillis` (`cache.ttl`) | 60 s | Time to live of cached GET responses; `0` disables the cache. |
 | `cacheMaxEntries` (`cache.max-entries`) | `500` | Maximum cached responses; the oldest is evicted. |
 | `authorizationCheckEnabled` (`authorization-check-enabled`) | `true` | Filter user and group queries by READ permission when the engine's authorization is on. |
@@ -161,6 +163,10 @@ Plugin properties (setters on `ScimIdentityProviderPlugin`; enumerations as stri
 | `passwordCheck` (`password-check.mode`) | `unsupported` | `unsupported` or `oauth-password`. |
 | `passwordTokenUrl`, `passwordClientId`, `passwordClientSecret`, `passwordScope` (`password-check.*`) | | Token endpoint and client of `oauth-password` (token URL and client id required). |
 | (`enabled`) | `true` | Spring Boot only: register the plugin. |
+
+### Limits
+
+An answer of an OAuth 2.0 token endpoint (client credentials and `oauth-password`) is read size-bounded: at most 64 KiB (`TokenEndpoint.MAX_BODY_BYTES`, a constant, not a property). An answer over it, announced by `Content-Length` or read, fails the call with an `IdentityProviderException` naming the endpoint and the cap; a non-2xx answer over it is not read and is classified by its status alone (a `401` or `400` over the cap is never taken for `invalid_grant`, so the password check fails with the status).
 
 ### Mapping to other servers
 
@@ -188,14 +194,15 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 [`example/`](example/): an expense approval process whose approvers and finance clerks come from a
 SCIM server (a WireMock container with mappings). A user task is assigned to the SCIM group
 `approvers`, the SCIM group `operaton-admin` administers the engine, and Cockpit/Tasklist login checks
-passwords at a stand-in token endpoint. Run it with `docker compose up -d --wait`, `./mvnw spring-boot:run`;
+passwords at a stand-in token endpoint. Run it from the extension's root with `cd plugins/identity-scim`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`;
 `./mvnw verify` runs it end to end with Testcontainers.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/identity-scim -amd verify          # whole extension incl. the example (Docker needed)
-./mvnw -B -pl plugins/identity-scim/identity-scim-plugin -am verify -Doperaton.version=2.1.6
+cd plugins/identity-scim   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify          # whole extension incl. the example (Docker needed)
+./mvnw -B -pl identity-scim-plugin -am verify -Doperaton.version=2.1.6
 ```
 
 On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.

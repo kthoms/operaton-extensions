@@ -41,6 +41,7 @@ class ScimIdentityProviderPluginConfigurationTest {
         assertThat(settings.mapping().groupMembers()).isEqualTo("members");
         assertThat(settings.mapping().membershipSource()).isEqualTo(ScimMembershipSource.GROUP_MEMBERS);
         assertThat(settings.pageSize()).isEqualTo(100);
+        assertThat(settings.maxResponseBytes()).isEqualTo(16_777_216L);
         assertThat(settings.connectTimeout()).isEqualTo(Duration.ofSeconds(10));
         assertThat(settings.requestTimeout()).isEqualTo(Duration.ofSeconds(30));
         assertThat(settings.cacheTtl()).isEqualTo(Duration.ofMinutes(1));
@@ -136,6 +137,21 @@ class ScimIdentityProviderPluginConfigurationTest {
     }
 
     @Test
+    void maxResponseBytesAcceptsExactlyTheDocumentedBounds() {
+        for (long ok : new long[] {1L, 2_147_483_638L}) {
+            ScimIdentityProviderPlugin plugin = valid();
+            plugin.setMaxResponseBytes(ok);
+            assertThat(plugin.validate().maxResponseBytes()).isEqualTo(ok);
+        }
+        for (long bad : new long[] {0L, -1L, 2_147_483_639L}) {
+            ScimIdentityProviderPlugin plugin = valid();
+            plugin.setMaxResponseBytes(bad);
+            assertThatThrownBy(plugin::validate)
+                    .hasMessageContaining("maxResponseBytes must be between 1 and 2147483638, was " + bad);
+        }
+    }
+
+    @Test
     void validatesNumbers() {
         ScimIdentityProviderPlugin plugin = valid();
         plugin.setPageSize(0);
@@ -227,6 +243,18 @@ class ScimIdentityProviderPluginConfigurationTest {
                         () -> new ScimIdentityProviderPlugin().preInit(new StandaloneInMemProcessEngineConfiguration()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("baseUrl is required");
+    }
+
+    @Test
+    void anOutOfRangeMaxResponseBytesRefusesToStartTheEngineNamingTheProperty() {
+        for (long bad : new long[] {0L, -1L, 2_147_483_639L}) {
+            ScimIdentityProviderPlugin plugin = valid();
+            plugin.setMaxResponseBytes(bad);
+
+            assertThatThrownBy(() -> plugin.preInit(new StandaloneInMemProcessEngineConfiguration()))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("maxResponseBytes must be between 1 and 2147483638, was " + bad);
+        }
     }
 
     @Test

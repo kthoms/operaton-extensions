@@ -27,8 +27,10 @@ JDK 21, Docker.
 ## Run it
 
 ```bash
-docker compose up -d --wait   # PostgreSQL on 5432 (operaton/operaton), SCIM stub on 8089
-../../../mvnw spring-boot:run # run `chmod +x ../../../mvnw` first if needed
+cd plugins/identity-scim                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432 (operaton/operaton), SCIM stub on 8089
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080, login alice/alice, bob/bob, carol/carol or demo/demo
 ```
 
@@ -41,7 +43,7 @@ this scenario; other requests (for example Cockpit's user search) return an empt
 * Log in as `bob`: "Book payout" is a candidate task of the group `finance`; complete it.
 * Complete with `approved=false`: the process ends at "Expense rejected" and `bob` sees nothing.
 * `bob` never sees "Approve expense" as a candidate, `demo` sees every task.
-* Edit the members in `scim.json`, restart the stub (`docker compose restart scim`) and wait out the cache (30 s): the task candidates change without touching the engine.
+* Edit the members in `scim.json`, restart the stub (`docker compose -f example/compose.yaml restart scim`) and wait out the cache (30 s): the task candidates change without touching the engine.
 
 ## How it works
 
@@ -52,5 +54,6 @@ this scenario; other requests (for example Cockpit's user search) return an empt
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers (PostgreSQL + WireMock), Docker required
+# from the extension's root: the extension's tests and the example's integration tests
+./mvnw verify          # Testcontainers (PostgreSQL + WireMock), Docker required
 ```

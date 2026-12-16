@@ -33,10 +33,16 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.LongSupplier;
 import org.operaton.bpm.engine.impl.identity.IdentityProviderException;
 import org.slf4j.Logger;
@@ -154,6 +160,12 @@ public final class ScimHttpClient {
      * @throws ScimHttpException with status 404 when the resource does not exist
      */
     public JsonNode resource(String endpoint, String id) {
+        if (id.isEmpty() || id.equals(".") || id.equals("..")) {
+            // '.' survives percent-encoding and would be normalised away (RFC 3986 section 5.2.4), reading the
+            // collection
+            throw new IdentityProviderException(
+                    "The SCIM id of a resource of " + endpoint + " must not be empty, '.' or '..'");
+        }
         return get(URI.create(settings.baseUrl() + endpoint + "/" + encode(id)));
     }
 
@@ -194,9 +206,10 @@ public final class ScimHttpClient {
         if (authorization != null) {
             request.header("Authorization", authorization);
         }
+        int cap = (int) settings.maxResponseBytes();
         HttpResponse<byte[]> response;
         try {
-            response = http.send(request.build(), HttpResponse.BodyHandlers.ofByteArray());
+            response = sendWithin(http, request.build(), CappedBody.handler(cap));
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IdentityProviderException("Interrupted while calling SCIM GET " + uri, e);
@@ -212,6 +225,11 @@ public final class ScimHttpClient {
         if (status != 200) {
             throw new ScimHttpException(
                     status, "The SCIM request GET " + uri + " failed with status " + status + errorDetail(response));
+        }
+        if (CappedBody.exceeds(response, cap)) {
+            throw new IdentityProviderException("The answer of the SCIM request GET " + uri + " (HTTP " + status + ") "
+                    + CappedBody.describeExcess(response, cap)
+                    + "; raise maxResponseBytes (max-response-bytes) or lower pageSize");
         }
         try {
             JsonNode body = mapper.readTree(response.body());
@@ -229,6 +247,11 @@ public final class ScimHttpClient {
     }
 
     private String errorDetail(HttpResponse<byte[]> response) {
+        if (CappedBody.exceeds(response, (int) settings.maxResponseBytes())) {
+            // the status is what classifies the failure; the oversized body is neither parsed nor quoted
+            return " (the answer exceeded the " + settings.maxResponseBytes()
+                    + " byte cap, max-response-bytes, and was not read)";
+        }
         byte[] bytes = response.body();
         if (bytes == null || bytes.length == 0) {
             return "";
@@ -253,5 +276,67 @@ public final class ScimHttpClient {
 
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+    }
+
+    /**
+     * Sends {@code request} and waits for the complete answer, body included, for at most the request's
+     * timeout. {@code HttpRequest.Builder.timeout} alone only bounds the wait for the response headers, so a
+     * server that sends them and then stalls the body would block the calling thread forever.
+     *
+     * @throws HttpTimeoutException when the whole answer does not arrive in time; the exchange is
+     *     cancelled, which closes its connection
+     */
+    private static <T> HttpResponse<T> sendWithin(
+            HttpClient client, HttpRequest request, HttpResponse.BodyHandler<T> handler)
+            throws IOException, InterruptedException {
+        Duration deadline = request.timeout()
+                .orElseThrow(() -> new IllegalArgumentException("the request has no timeout to bound the exchange"));
+        return awaitWithin(client.sendAsync(request, handler), deadline);
+    }
+
+    /**
+     * Waits for {@code exchange} for at most {@code deadline}. The deadline and the completion of the exchange
+     * exclude each other: {@link CompletableFuture#cancel} succeeds only on a future that is not complete yet,
+     * so an answer that arrived in full at the very moment the deadline passed is returned, never discarded
+     * (discarding it would make the caller repeat a request the server has already carried out).
+     */
+    static <T> HttpResponse<T> awaitWithin(CompletableFuture<HttpResponse<T>> exchange, Duration deadline)
+            throws IOException, InterruptedException {
+        try {
+            return exchange.get(deadline.toNanos(), TimeUnit.NANOSECONDS);
+        } catch (TimeoutException e) {
+            if (exchange.cancel(true)) {
+                throw new HttpTimeoutException("request timed out: no complete response (headers and body) within "
+                        + deadline.toMillis() + " ms");
+            }
+            // lost the race: the exchange completed (or failed) before it could be cancelled, take its outcome
+            return outcome(exchange);
+        } catch (InterruptedException e) {
+            exchange.cancel(true);
+            throw e;
+        } catch (ExecutionException e) {
+            throw failure(e);
+        }
+    }
+
+    private static <T> HttpResponse<T> outcome(CompletableFuture<HttpResponse<T>> done)
+            throws IOException, InterruptedException {
+        try {
+            return done.get();
+        } catch (ExecutionException e) {
+            throw failure(e);
+        }
+    }
+
+    private static IOException failure(ExecutionException e) {
+        Throwable cause = e.getCause();
+        if (cause instanceof IOException io) {
+            return io;
+        }
+        if (cause instanceof Error error) {
+            throw error;
+        }
+        // like HttpClient.send: anything else (a failing body handler, say) is an I/O failure to the caller
+        return new IOException("the HTTP exchange failed", cause);
     }
 }
