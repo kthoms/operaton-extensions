@@ -12,15 +12,24 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.sql.SQLFeatureNotSupportedException;
 import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.actuate.endpoint.ApiVersion;
+import org.springframework.boot.actuate.endpoint.SecurityContext;
+import org.springframework.boot.actuate.endpoint.web.WebServerNamespace;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.health.actuate.endpoint.CompositeHealthDescriptor;
 import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
+import org.springframework.boot.health.actuate.endpoint.HealthEndpointGroups;
+import org.springframework.boot.health.actuate.endpoint.ReactiveHealthEndpointWebExtension;
+import org.springframework.boot.health.registry.DefaultReactiveHealthContributorRegistry;
+import org.springframework.boot.health.registry.HealthContributorRegistry;
 import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Bean;
@@ -58,6 +67,12 @@ class StalledDatabaseTest {
     @Autowired
     HealthEndpoint health;
 
+    @Autowired
+    HealthEndpointGroups groups;
+
+    @Autowired
+    HealthContributorRegistry registry;
+
     @AfterEach
     void open() {
         GATE.latch.countDown();
@@ -73,20 +88,11 @@ class StalledDatabaseTest {
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
 
         assertThat(readiness.getStatus().getCode()).isEqualTo("DOWN");
-        assertThat(readiness.getComponents().get("operatonDatabase").getStatus().getCode())
-                .isEqualTo("DOWN");
-        assertThat(readiness
-                        .getComponents()
-                        .get("operatonDeployments")
-                        .getStatus()
-                        .getCode())
-                .isEqualTo("DOWN");
-        assertThat(readiness
-                        .getComponents()
-                        .get("operatonFailedJobs")
-                        .getStatus()
-                        .getCode())
-                .isEqualTo("DOWN");
+        for (String check : new String[] {"database", "deployments", "failedJobs"}) {
+            assertThat(HealthGroupsTest.status(readiness, "operatonReadiness", check))
+                    .as(check)
+                    .isEqualTo("DOWN");
+        }
         assertThat(elapsed).as("four members, one 500 ms bound").isLessThan(Duration.ofMillis(1400));
 
         GATE.latch.countDown();
@@ -94,6 +100,49 @@ class StalledDatabaseTest {
                 .untilAsserted(() -> assertThat(
                                 health.healthForPath("readiness").getStatus().getCode())
                         .isEqualTo("UP"));
+    }
+
+    @Test
+    void probesFromTwoThreadsWhileTheDatabaseStallsAreBothDownAndBackToBackProbesNeverSeeAnEarlierUp()
+            throws Exception {
+        for (int round = 0; round < 3; round++) {
+            GATE.latch = new CountDownLatch(0);
+            assertThat(health.healthForPath("readiness").getStatus().getCode()).isEqualTo("UP");
+            GATE.latch = new CountDownLatch(1);
+
+            CompletableFuture<String> a = CompletableFuture.supplyAsync(
+                    () -> health.healthForPath("readiness").getStatus().getCode());
+            CompletableFuture<String> b = CompletableFuture.supplyAsync(
+                    () -> health.healthForPath("readiness").getStatus().getCode());
+
+            assertThat(a.get(5, TimeUnit.SECONDS)).isEqualTo("DOWN");
+            assertThat(b.get(5, TimeUnit.SECONDS)).isEqualTo("DOWN");
+            GATE.latch.countDown();
+            await().atMost(Duration.ofSeconds(30))
+                    .untilAsserted(() -> assertThat(health.healthForPath("readiness")
+                                    .getStatus()
+                                    .getCode())
+                            .isEqualTo("UP"));
+        }
+    }
+
+    /** The reactive endpoint evaluates the indicators of a group on other threads; the group indicator is one call. */
+    @Test
+    void theReactiveEndpointAnswersTheStalledReadinessGroupWithinOneTimeOut() {
+        ReactiveHealthEndpointWebExtension reactive = new ReactiveHealthEndpointWebExtension(
+                new DefaultReactiveHealthContributorRegistry(), registry, groups, Duration.ofSeconds(10));
+        var up = reactive.health(ApiVersion.V3, WebServerNamespace.SERVER, SecurityContext.NONE, true, "readiness")
+                .block(Duration.ofSeconds(10));
+        assertThat(up.getBody().getStatus().getCode()).isEqualTo("UP");
+        GATE.latch = new CountDownLatch(1);
+
+        long start = System.nanoTime();
+        var down = reactive.health(ApiVersion.V3, WebServerNamespace.SERVER, SecurityContext.NONE, true, "readiness")
+                .block(Duration.ofSeconds(10));
+        Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+
+        assertThat(down.getBody().getStatus().getCode()).isEqualTo("DOWN");
+        assertThat(elapsed).isLessThan(Duration.ofMillis(1400));
     }
 
     private record BlockableDataSource(DataSource delegate) implements DataSource {

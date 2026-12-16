@@ -5,7 +5,6 @@
 package io.github.kthoms.operaton.plugin.healthprobes.spring;
 
 import io.github.kthoms.operaton.plugin.healthprobes.HealthChecks;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +20,8 @@ import org.springframework.util.ClassUtils;
  * Adds the configured checks to the Actuator health groups {@code liveness} and {@code readiness}: as
  * lowest-precedence defaults it enables the probes ({@code management.endpoint.health.probes.enabled}) and sets
  * {@code management.endpoint.health.group.liveness.include} and {@code ...readiness.include} to Spring Boot's own
- * availability state plus the indicators of the configured checks. Any value the application sets itself wins.
+ * availability state plus the group's indicator ({@code operatonLiveness}, {@code operatonReadiness}), which runs the
+ * configured checks concurrently. Any value the application sets itself wins.
  * Does nothing when the plugin or the group configuration is switched off, when the Actuator health API is not on
  * the class path, or when the application disabled the probes.
  */
@@ -54,18 +54,19 @@ public class HealthGroupsEnvironmentPostProcessor implements EnvironmentPostProc
 
         Map<String, Object> source = new LinkedHashMap<>();
         source.put(PROBES, "true");
-        if (!liveness.isEmpty()) {
-            source.put(LIVENESS_INCLUDE, include("livenessState", liveness));
-        }
-        if (!readiness.isEmpty()) {
-            source.put(READINESS_INCLUDE, include("readinessState", readiness));
-        }
+        source.put(LIVENESS_INCLUDE, include("livenessState", "operatonLiveness"));
+        source.put(READINESS_INCLUDE, include("readinessState", "operatonReadiness"));
         environment.getPropertySources().addLast(new MapPropertySource(PROPERTY_SOURCE, source));
     }
 
     private static List<String> checks(Binder binder, String property, List<String> defaultChecks) {
         List<String> checks =
                 binder.bind(property, Bindable.listOf(String.class)).orElse(defaultChecks);
+        if (checks.isEmpty()) {
+            throw new IllegalArgumentException(property + " must name at least one check (" + HealthChecks.NAMES
+                    + "); to leave the group to Spring Boot alone set "
+                    + HealthProbesProperties.PREFIX + ".configure-health-groups=false");
+        }
         for (String check : checks) {
             if (!HealthChecks.NAMES.contains(check)) {
                 throw new IllegalArgumentException(
@@ -75,12 +76,7 @@ public class HealthGroupsEnvironmentPostProcessor implements EnvironmentPostProc
         return checks;
     }
 
-    private static String include(String availabilityState, List<String> checks) {
-        List<String> names = new ArrayList<>();
-        names.add(availabilityState);
-        for (String check : checks) {
-            names.add("operaton" + Character.toUpperCase(check.charAt(0)) + check.substring(1));
-        }
-        return String.join(",", names);
+    private static String include(String availabilityState, String groupIndicator) {
+        return availabilityState + "," + groupIndicator;
     }
 }

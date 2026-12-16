@@ -165,18 +165,86 @@ class BoundedRunnerTest {
     }
 
     @Test
-    void aTimeOutIsNotCachedAndALateCallerSharesTheDeadlineOfTheRunningEvaluation() {
+    void aProbeAfterTheDeadlineOfAStalledEvaluationIsDownStillRunningAndStartsNothing() {
         AtomicLong clock = new AtomicLong();
         BoundedRunner runner = new BoundedRunner(stalledUntilReleased(), 1_000, 60_000, executor, clock::get);
         BoundedRunner.Pending first = runner.start();
-        clock.addAndGet(Duration.ofMillis(1_000).toNanos());
+        await().atMost(Duration.ofSeconds(5)).until(() -> started.get() == 1);
 
+        clock.addAndGet(Duration.ofMillis(999).toNanos());
+        BoundedRunner.Pending overlapping = runner.start();
+        clock.addAndGet(Duration.ofMillis(1).toNanos());
         CheckResult late = runner.start().await();
-        CheckResult original = first.await();
 
-        assertThat(late.detail()).isEqualTo("timed out after 1000 ms");
-        assertThat(original.detail()).isEqualTo("timed out after 1000 ms");
+        assertThat(late.status()).isEqualTo(HealthStatus.DOWN);
+        assertThat(late.detail()).startsWith("still running: the previous evaluation exceeded its time-out of 1000 ms");
+        assertThat(first.await().detail()).isEqualTo("timed out after 1000 ms");
+        assertThat(overlapping.await().detail())
+                .as("shares the evaluation within its deadline")
+                .isEqualTo("timed out after 1000 ms");
         assertThat(started).hasValue(1);
+    }
+
+    @Test
+    void overlappingProbesShareOneEvaluationWithinItsDeadline() {
+        Counting counting = new Counting();
+        AtomicLong clock = new AtomicLong();
+        CountDownLatch inside = new CountDownLatch(1);
+        CountDownLatch go = new CountDownLatch(1);
+        Check blocking = new Check() {
+            @Override
+            public String name() {
+                return "blocking";
+            }
+
+            @Override
+            public Outcome evaluate() throws InterruptedException {
+                counting.evaluations.incrementAndGet();
+                inside.countDown();
+                go.await();
+                return Outcome.up("done");
+            }
+        };
+        BoundedRunner runner = new BoundedRunner(blocking, 5_000, 0, executor, clock::get);
+
+        BoundedRunner.Pending first = runner.start();
+        await().atMost(Duration.ofSeconds(5)).until(() -> inside.getCount() == 0);
+        BoundedRunner.Pending second = runner.start();
+        go.countDown();
+
+        assertThat(first.await().detail()).isEqualTo("done");
+        assertThat(second.await().detail()).isEqualTo("done");
+        assertThat(counting.evaluations).hasValue(1);
+    }
+
+    @Test
+    void theLateAnswerOfAnEvaluationThatTimedOutIsNeverCachedAndTheNextProbeEvaluatesAgain() {
+        AtomicLong clock = new AtomicLong();
+        BoundedRunner runner = new BoundedRunner(stalledUntilReleased(), 1_000, 60_000, executor, clock::get);
+        BoundedRunner.Pending first = runner.start();
+        await().atMost(Duration.ofSeconds(5)).until(() -> started.get() == 1);
+        clock.addAndGet(Duration.ofMillis(1_001).toNanos());
+        assertThat(first.await().detail()).isEqualTo("timed out after 1000 ms");
+
+        release.countDown(); // the stalled call returns UP, one millisecond after its time-out
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> {
+            CheckResult next = runner.run();
+            assertThat(next.status()).isEqualTo(HealthStatus.UP);
+        });
+
+        assertThat(started)
+                .as("the late UP was not served from the cache: the next probe evaluated again")
+                .hasValue(2);
+    }
+
+    @Test
+    void anAnswerWithinItsTimeOutIsCached() {
+        AtomicLong clock = new AtomicLong();
+        Counting counting = new Counting();
+        BoundedRunner runner = new BoundedRunner(counting, 1_000, 60_000, executor, clock::get);
+
+        assertThat(runner.run().detail()).isEqualTo("evaluation 1");
+        assertThat(runner.run().detail()).as("served from the cache").isEqualTo("evaluation 1");
     }
 
     @Test

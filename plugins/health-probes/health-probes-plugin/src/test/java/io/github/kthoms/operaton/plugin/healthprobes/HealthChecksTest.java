@@ -216,9 +216,7 @@ class HealthChecksTest {
         blocking.block();
 
         long start = System.nanoTime();
-        checks.prefetch(List.of("database", "deployments", "failedJobs"));
-        List<CheckResult> sequential =
-                List.of(checks.check("database"), checks.check("deployments"), checks.check("failedJobs"));
+        List<CheckResult> sequential = checks.check(List.of("database", "deployments", "failedJobs"));
         Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
 
         assertThat(sequential).allSatisfy(r -> {

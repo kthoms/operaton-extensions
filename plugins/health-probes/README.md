@@ -131,11 +131,16 @@ readinessProbe:
 ```
 
 `GET /actuator/health/liveness` answers 200 while `livenessState` and the liveness checks are `UP`, 503 otherwise;
-`/actuator/health/readiness` likewise for the readiness group. The members of a group are evaluated by the Actuator one after another, but each indicator first starts all
-checks of the groups it belongs to, so a group takes as long as its slowest check (at most the longest time-out), not
-the sum; a liveness request therefore also starts the readiness checks of a check it shares (the `jobExecutor`), which
-costs at most one cached query set. The overall `/actuator/health` (not meant as a probe: `failedJobs` is evaluated
-after the groups' checks) contains all four indicators (`operatonJobExecutor`, `operatonDatabase`, `operatonDeployments`, `operatonFailedJobs`). Until the engine is
+`/actuator/health/readiness` likewise for the readiness group. Each group is one indicator
+(`operatonLiveness`, `operatonReadiness`) that runs the group's checks concurrently in one call and reports one detail entry
+per check (`status`, `detail`, `durationMillis`), so the group answers within the longest time-out of its checks, not the sum,
+and on the servlet and the reactive health endpoint alike (the reactive endpoint evaluates indicators on other threads, which
+is why the checks of a group are not spread over one indicator each). Besides these, every check is an indicator of its own
+(`operatonJobExecutor`, `operatonDatabase`, `operatonDeployments`, `operatonFailedJobs`) for custom groups and the overall
+`/actuator/health` (not meant as a probe: the group indicators and the single checks both appear there, evaluated one after
+another, so on the servlet endpoint it can take about the sum of the single database checks' time-outs while the database
+stalls; with a cache time above 0 the repeated checks cost no further query, with `cache-ttl=0` they do). A single indicator evaluates only its own
+check. Until the engine is
 built every indicator is `DOWN` with the detail "the process engine has not started yet". The group entries are
 defaults of the lowest precedence: an `management.endpoint.health.group.readiness.include` of your own wins, and you
 then name the indicators yourself.
@@ -148,9 +153,16 @@ CheckResult database = checks.check(HealthChecks.DATABASE);   // name, status UP
 List<CheckResult> all = checks.checkAll();                    // the four checks run concurrently
 ```
 
-At most one evaluation of a check is in flight. Concurrent callers share it, and a stalled evaluation holds its one
-worker thread until the stalled call returns but never causes another thread to be started: five stalled probes use
-one thread, not five.
+A probe starts its own evaluation of each check, or joins the evaluation that is running within its time-out because a
+probe that overlaps in time started it; nothing else is shared between probes except the cached result (`cache-ttl`). A
+stalled evaluation holds its one worker thread until the stalled call returns; a probe that finds the evaluation of an
+earlier, timed-out probe still running does not start another one (that would pile up threads on a stalled database) and
+reports the check `DOWN` with the detail "still running: ...", never `UP`. The late answer of an evaluation that exceeded
+its time-out is not cached either.
+
+**Age of an answer.** Without the cache (`cache-ttl=0`) an `UP` answer comes from an evaluation that started at most one
+time-out before the probe (a joined evaluation reflects the state when it started) and finished within its time-out. With
+the cache it is at most `cache-ttl` plus one time-out old: a database that stalls shows up at the latest after that.
 
 ## Configuration
 
@@ -171,7 +183,7 @@ Plugin properties (setters on `HealthProbesPlugin`); with the starter the same n
 | | `liveness-checks` | list | `jobExecutor` | checks in the `liveness` group; names: `jobExecutor`, `database`, `deployments`, `failedJobs` |
 | | `readiness-checks` | list | `jobExecutor`, `database`, `deployments` | checks in the `readiness` group |
 
-Invalid values (a time-out outside 1 ms to 60 s, a negative threshold or minimum, a blank key, an unknown check name in
+Invalid values (an empty `liveness-checks` or `readiness-checks` list, a time-out outside 1 ms to 60 s, a negative threshold or minimum, a blank key, an unknown check name in
 `liveness-checks` or `readiness-checks`) stop the engine or the application from starting; the message names the
 property. Use one plugin instance per engine. With the defaults `failedJobs` is in neither group (a failed-job backlog
 sits in the shared database, so it would make every pod unready at once); put it into `readiness-checks` when you want
@@ -224,8 +236,14 @@ cd plugins/health-probes   # the extension's root, with its own Maven Wrapper
 - **Closing**: the plugin detects that the engine was closed (the engine unregisters from its job executor) on the next
   probe, reports DOWN "the process engine is closed" without querying and stops its threads; worker threads also end
   after 5 s of idleness, and Spring closes the plugin with the context.
-- **Single flight per check**: stalled calls cannot pile up threads (at most four worker threads per engine) and
-  repeated probes of a stalled check do not start new queries against a database that is already not answering.
+- **Thread bound per check**: at most one evaluation of a check runs at a time (at most four worker threads per engine),
+  and repeated probes of a stalled check do not start new queries against a database that is not answering; they report
+  "still running" until the stalled call returns. This is a bound on threads, not a cache: the only reuse of a result is
+  `cache-ttl`.
+- **One indicator per group**: the Actuator may evaluate the indicators of a group on one thread after another (servlet) or
+  concurrently on other threads (reactive). State shared between indicators (an earlier design started a group's checks from
+  every indicator, and a later probe could join such a leftover evaluation and report UP for a stalled database) cannot work
+  on both, so a group is one indicator that runs its checks in a single call and shares nothing.
 - **Database check goes through the engine** (`ManagementService.getProperties()`) instead of `Connection.isValid`, so
   an exhausted pool or a blocked data source shows up as the engine would experience it, and the check needs no SQL
   dialect. It reads a table of a few rows.
