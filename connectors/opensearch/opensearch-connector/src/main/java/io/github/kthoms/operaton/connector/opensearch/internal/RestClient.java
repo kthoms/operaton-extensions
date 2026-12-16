@@ -97,14 +97,37 @@ public final class RestClient {
             this.authorization = "Basic "
                     + Base64.getEncoder()
                             .encodeToString((p.getUsername() + ":" + p.getPassword()).getBytes(StandardCharsets.UTF_8));
-            if (uris.stream().anyMatch(uri -> "http".equalsIgnoreCase(uri.getScheme()))) {
-                LOG.warn(
-                        "opensearch connection '{}': credentials are sent to an http:// URI in clear text; use https",
-                        connectionName);
-            }
         } else {
             this.authorization = null;
         }
+        for (URI uri : uris) {
+            checkTransport(connectionName, p, uri);
+        }
+    }
+
+    /** Plain http only to a loopback host unless {@code allow-insecure-http} is set, which logs a warning (SEC-3). */
+    private static void checkTransport(String name, OpenSearchConnectionProperties p, URI uri) {
+        if ("https".equalsIgnoreCase(uri.getScheme()) || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!p.isAllowInsecureHttp()) {
+            throw new OpenSearchConnectorException("Connection '" + name + "': URI (host " + uri.getHost()
+                    + ") uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (credentials and data would travel in clear text)");
+        }
+        LOG.warn(
+                "opensearch connection '{}': plain http to a non-loopback host ({}): allow-insecure-http is set, so"
+                        + " credentials and data travel in clear text",
+                name,
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
     }
 
     private static boolean notBlank(String value) {
