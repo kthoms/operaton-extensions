@@ -10,6 +10,18 @@ import java.util.Map;
 /** Typed, fail-loud access to the parameters of one call. Not API. */
 public final class Params {
 
+    /** Refuses every parameter that is not in {@code known}, so a misspelt name fails instead of being ignored. */
+    public void rejectUnknown(java.util.Set<String> known) {
+        java.util.List<String> unknown = values.keySet().stream()
+                .filter(name -> !known.contains(name))
+                .sorted()
+                .toList();
+        if (!unknown.isEmpty()) {
+            throw new LambdaConnectorException(operation + ": unknown parameter(s) " + unknown + "; known: "
+                    + known.stream().sorted().toList());
+        }
+    }
+
     private final String operation;
     private final Map<String, Object> values;
 

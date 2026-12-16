@@ -64,6 +64,7 @@
     <module>aws-dynamodb</module>
     <module>data-transform</module>
     <module>smb</module>
+    <module>zendesk</module>
     <!-- extensions:end -->
   </modules>
 </project>

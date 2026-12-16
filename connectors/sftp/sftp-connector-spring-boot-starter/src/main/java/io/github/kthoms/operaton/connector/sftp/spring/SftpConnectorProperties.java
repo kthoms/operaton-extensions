@@ -76,6 +76,7 @@ public class SftpConnectorProperties {
         private int depth = 1;
         private int stablePolls = 2;
         private Duration pollInterval = Duration.ofSeconds(30);
+        private Duration claimTimeout = Duration.ofMinutes(10);
         private int batchSize = 50;
         private SftpInboundSettings.Completion completion = SftpInboundSettings.Completion.MOVE;
         private String processedDirectory;
@@ -145,6 +146,14 @@ public class SftpConnectorProperties {
 
         public void setStablePolls(int stablePolls) {
             this.stablePolls = stablePolls;
+        }
+
+        public Duration getClaimTimeout() {
+            return claimTimeout;
+        }
+
+        public void setClaimTimeout(Duration claimTimeout) {
+            this.claimTimeout = claimTimeout;
         }
 
         public Duration getPollInterval() {

@@ -17,6 +17,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import org.operaton.bpm.engine.delegate.BpmnError;
 import org.operaton.bpm.engine.variable.value.FileValue;
 
@@ -36,6 +37,17 @@ public final class LambdaInvokeAction {
     /** The {@code X-Amz-Function-Error} value of an error the function raised and returned deliberately. */
     private static final String HANDLED = "Handled";
 
+    /** The parameters of the operation; any other name on a call fails it. */
+    public static final Set<String> PARAMETER_NAMES = Set.of(
+            "connection",
+            "functionName",
+            "qualifier",
+            "invocationType",
+            "payload",
+            "clientContext",
+            "logTail",
+            "onFunctionError");
+
     private LambdaInvokeAction() {}
 
     /** Runs with the registry of the engine that executes the current command. */
@@ -45,6 +57,7 @@ public final class LambdaInvokeAction {
 
     public static Map<String, Object> execute(LambdaRegistry registry, Map<String, Object> parameters) {
         Params p = new Params(ID, parameters);
+        p.rejectUnknown(PARAMETER_NAMES);
         LambdaConnection connection = registry.connection(p.string("connection"));
         String functionName = p.requiredString("functionName");
         InvocationType type = p.string("invocationType") != null
