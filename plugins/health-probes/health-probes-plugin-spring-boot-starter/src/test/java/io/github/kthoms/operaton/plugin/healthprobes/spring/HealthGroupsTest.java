@@ -56,19 +56,28 @@ class HealthGroupsTest {
         CompositeHealthDescriptor liveness = group("liveness");
         CompositeHealthDescriptor readiness = group("readiness");
 
-        assertThat(liveness.getComponents()).containsOnlyKeys("livenessState", "operatonJobExecutor");
+        assertThat(liveness.getComponents()).containsOnlyKeys("livenessState", "operatonLiveness");
         assertThat(liveness.getStatus().getCode()).isEqualTo("UP");
-        assertThat(readiness.getComponents())
-                .containsOnlyKeys("readinessState", "operatonJobExecutor", "operatonDatabase", "operatonDeployments");
+        assertThat(readiness.getComponents()).containsOnlyKeys("readinessState", "operatonReadiness");
         assertThat(readiness.getStatus().getCode()).isEqualTo("DOWN");
-        assertThat(readiness
-                        .getComponents()
-                        .get("operatonDeployments")
-                        .getStatus()
-                        .getCode())
-                .isEqualTo("DOWN");
-        assertThat(readiness.getComponents().get("operatonDatabase").getStatus().getCode())
-                .isEqualTo("UP");
+        assertThat(checks(liveness, "operatonLiveness")).containsOnlyKeys("jobExecutor");
+        assertThat(checks(readiness, "operatonReadiness")).containsOnlyKeys("jobExecutor", "database", "deployments");
+        assertThat(status(readiness, "operatonReadiness", "deployments")).isEqualTo("DOWN");
+        assertThat(status(readiness, "operatonReadiness", "database")).isEqualTo("UP");
+        assertThat(status(readiness, "operatonReadiness", "jobExecutor")).isEqualTo("UP");
+    }
+
+    @SuppressWarnings("unchecked")
+    static java.util.Map<String, Object> checks(CompositeHealthDescriptor group, String indicator) {
+        return ((org.springframework.boot.health.actuate.endpoint.IndicatedHealthDescriptor)
+                        group.getComponents().get(indicator))
+                .getDetails();
+    }
+
+    @SuppressWarnings("unchecked")
+    static String status(CompositeHealthDescriptor group, String indicator, String check) {
+        return (String)
+                ((java.util.Map<String, Object>) checks(group, indicator).get(check)).get("status");
     }
 
     @Test
@@ -95,7 +104,13 @@ class HealthGroupsTest {
         CompositeHealthDescriptor overall = (CompositeHealthDescriptor) health.health();
 
         assertThat(overall.getComponents())
-                .containsKeys("operatonJobExecutor", "operatonDatabase", "operatonDeployments", "operatonFailedJobs");
+                .containsKeys(
+                        "operatonJobExecutor",
+                        "operatonDatabase",
+                        "operatonDeployments",
+                        "operatonFailedJobs",
+                        "operatonLiveness",
+                        "operatonReadiness");
         assertThat(overall.getComponents().get("operatonFailedJobs").getStatus().getCode())
                 .isEqualTo("UP");
     }
@@ -110,11 +125,7 @@ class HealthGroupsTest {
         try {
             assertThat(group("liveness").getStatus().getCode()).isEqualTo("DOWN");
             assertThat(group("readiness").getStatus().getCode()).isEqualTo("DOWN");
-            assertThat(group("readiness")
-                            .getComponents()
-                            .get("operatonJobExecutor")
-                            .getStatus()
-                            .getCode())
+            assertThat(status(group("readiness"), "operatonReadiness", "jobExecutor"))
                     .isEqualTo("DOWN");
         } finally {
             executor.start();

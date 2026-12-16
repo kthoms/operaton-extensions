@@ -18,18 +18,21 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Runs one {@link Check} on a worker thread and waits for it at most {@code timeoutMillis}, so a probe
- * never hangs on a stalled database or a blocked engine.
+ * Runs one {@link Check} on a worker thread and waits for it at most {@code timeoutMillis}, so a probe never hangs on a
+ * stalled database or a blocked engine.
  *
  * <ul>
- *   <li>At most one evaluation of a check is in flight: callers that arrive while it runs share it, and a
- *       stalled evaluation holds its one thread until the underlying call returns but never causes another
- *       thread to be started.
- *   <li>The time bound counts from the start of the evaluation, not from the arrival of the caller: callers
- *       that arrive late get the answer of the same deadline, and once it has passed they get DOWN
- *       ("timed out") at once.
- *   <li>A completed result is served again for {@code cacheTtlMillis} (0 = never), so frequent probes do not
- *       query the database each time. A time-out is never cached.
+ *   <li>A probe that finds no evaluation running starts its own and waits for it until its time-out.
+ *   <li>Probes that overlap in time share the evaluation that is running within its time-out (it started while they were
+ *       in flight). Nothing else is shared: no evaluation is ever started for a later caller, and no result is reused
+ *       except through the cache time below.
+ *   <li>An evaluation still running after its time-out belongs to an earlier, timed-out probe. A new probe does not
+ *       wait for it and does not start another one (that would pile up threads on a stalled database): it reports DOWN
+ *       "still running" until the stalled call returns. So a probe never reports UP for a check that is stalled.
+ *   <li>A completed result is served again for {@code cacheTtlMillis} (0 = never). A time-out is never cached, and neither is the
+ *       late answer of an evaluation that exceeded its time-out.
+ *   <li>Age of an answer: without the cache an UP answer comes from an evaluation that started at most one time-out before
+ *       the probe; with the cache it is at most {@code cacheTtlMillis} plus one time-out old.
  * </ul>
  *
  * Thread-safe.
@@ -39,8 +42,8 @@ public final class BoundedRunner {
     private static final Logger LOG = LoggerFactory.getLogger(BoundedRunner.class);
 
     private final Check check;
-    private final long timeoutNanos;
     private final long timeoutMillis;
+    private final long timeoutNanos;
     private final long cacheTtlNanos;
     private final ExecutorService executor;
     private final LongSupplier nanoClock;
@@ -69,31 +72,41 @@ public final class BoundedRunner {
         return check.name();
     }
 
-    /** Starts (or joins, or serves from the cache) an evaluation without waiting for it. */
+    /** Starts (or joins an overlapping, or serves from the cache) an evaluation without waiting for it. */
     public Pending start() {
         synchronized (lock) {
             long now = nanoClock.getAsLong();
             if (cacheTtlNanos > 0 && lastResult != null && now - lastResultNanos < cacheTtlNanos) {
                 return new Pending(CompletableFuture.completedFuture(lastResult), now);
             }
-            if (inFlight == null || inFlight.isDone()) {
-                CompletableFuture<CheckResult> evaluation = new CompletableFuture<>();
-                try {
-                    executor.execute(() -> evaluate(evaluation));
-                } catch (RejectedExecutionException e) {
-                    return new Pending(
-                            CompletableFuture.completedFuture(new CheckResult(
-                                    check.name(),
-                                    HealthStatus.DOWN,
-                                    "the health probes are closed (the process engine was shut down)",
-                                    Duration.ZERO)),
-                            now);
+            if (inFlight != null && !inFlight.isDone()) {
+                long deadline = inFlightStartNanos + timeoutNanos;
+                if (now < deadline) {
+                    return new Pending(inFlight, deadline);
                 }
-                inFlight = evaluation;
-                inFlightStartNanos = now;
+                long runningMillis = TimeUnit.NANOSECONDS.toMillis(now - inFlightStartNanos);
+                return completed(
+                        HealthStatus.DOWN,
+                        "still running: the previous evaluation exceeded its time-out of " + timeoutMillis
+                                + " ms and has not returned after " + runningMillis + " ms",
+                        now);
             }
-            return new Pending(inFlight, inFlightStartNanos + timeoutNanos);
+            CompletableFuture<CheckResult> evaluation = new CompletableFuture<>();
+            try {
+                executor.execute(() -> evaluate(evaluation, now));
+            } catch (RejectedExecutionException e) {
+                return completed(
+                        HealthStatus.DOWN, "the health probes are closed (the process engine was shut down)", now);
+            }
+            inFlight = evaluation;
+            inFlightStartNanos = now;
+            return new Pending(evaluation, now + timeoutNanos);
         }
+    }
+
+    private Pending completed(HealthStatus status, String detail, long now) {
+        return new Pending(
+                CompletableFuture.completedFuture(new CheckResult(check.name(), status, detail, Duration.ZERO)), now);
     }
 
     /** Runs the check and waits for it at most the time bound. */
@@ -101,7 +114,7 @@ public final class BoundedRunner {
         return start().await();
     }
 
-    /** An evaluation that was started and can be waited for. */
+    /** An evaluation that was started or joined and can be waited for. */
     public final class Pending {
 
         private final CompletableFuture<CheckResult> evaluation;
@@ -134,12 +147,13 @@ public final class BoundedRunner {
         }
     }
 
-    private void evaluate(CompletableFuture<CheckResult> evaluation) {
+    private void evaluate(CompletableFuture<CheckResult> evaluation, long startedNanos) {
         long start = System.nanoTime();
         try {
             Check.Outcome outcome = check.evaluate();
             finish(
                     evaluation,
+                    startedNanos,
                     new CheckResult(
                             check.name(),
                             outcome.status(),
@@ -149,23 +163,29 @@ public final class BoundedRunner {
             Thread.currentThread().interrupt();
             finish(
                     evaluation,
+                    startedNanos,
                     new CheckResult(
                             check.name(),
                             HealthStatus.DOWN,
                             "interrupted (the health probes were closed)",
                             Duration.ofNanos(System.nanoTime() - start)));
         } catch (Exception e) {
-            finish(evaluation, failed(e, start));
+            finish(evaluation, startedNanos, failed(e, start));
         } catch (Error e) {
-            finish(evaluation, failed(e, start));
+            finish(evaluation, startedNanos, failed(e, start));
             throw e;
         }
     }
 
-    private void finish(CompletableFuture<CheckResult> evaluation, CheckResult result) {
+    private void finish(CompletableFuture<CheckResult> evaluation, long startedNanos, CheckResult result) {
         synchronized (lock) {
-            lastResult = result;
-            lastResultNanos = nanoClock.getAsLong();
+            long now = nanoClock.getAsLong();
+            // the late answer of an evaluation that exceeded its time-out belongs to a probe that already got DOWN: it
+            // never enters the cache
+            if (now - startedNanos <= timeoutNanos) {
+                lastResult = result;
+                lastResultNanos = now;
+            }
         }
         evaluation.complete(result);
     }

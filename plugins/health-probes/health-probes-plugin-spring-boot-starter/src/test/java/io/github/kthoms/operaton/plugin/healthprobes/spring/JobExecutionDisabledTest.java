@@ -37,10 +37,7 @@ class JobExecutionDisabledTest {
 
         assertThat(liveness.getStatus().getCode()).isEqualTo("UP");
         assertThat(readiness.getStatus().getCode()).isEqualTo("UP");
-        assertThat(liveness.getComponents()
-                        .get("operatonJobExecutor")
-                        .getStatus()
-                        .getCode())
+        assertThat(HealthGroupsTest.status(liveness, "operatonLiveness", "jobExecutor"))
                 .isEqualTo("UP");
     }
 }

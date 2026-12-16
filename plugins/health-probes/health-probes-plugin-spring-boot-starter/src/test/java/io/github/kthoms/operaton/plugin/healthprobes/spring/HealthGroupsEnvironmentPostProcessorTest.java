@@ -37,9 +37,9 @@ class HealthGroupsEnvironmentPostProcessorTest {
         assertThat(environment.getProperty("management.endpoint.health.probes.enabled"))
                 .isEqualTo("true");
         assertThat(environment.getProperty("management.endpoint.health.group.liveness.include"))
-                .isEqualTo("livenessState,operatonJobExecutor");
+                .isEqualTo("livenessState,operatonLiveness");
         assertThat(environment.getProperty("management.endpoint.health.group.readiness.include"))
-                .isEqualTo("readinessState,operatonJobExecutor,operatonDatabase,operatonDeployments");
+                .isEqualTo("readinessState,operatonReadiness");
     }
 
     @Test
@@ -49,9 +49,9 @@ class HealthGroupsEnvironmentPostProcessorTest {
                 "operaton.extensions.plugin.health-probes.readiness-checks[0]=deployments");
 
         assertThat(environment.getProperty("management.endpoint.health.group.liveness.include"))
-                .isEqualTo("livenessState,operatonDatabase,operatonFailedJobs");
+                .isEqualTo("livenessState,operatonLiveness");
         assertThat(environment.getProperty("management.endpoint.health.group.readiness.include"))
-                .isEqualTo("readinessState,operatonDeployments");
+                .isEqualTo("readinessState,operatonReadiness");
     }
 
     @Test
@@ -82,5 +82,13 @@ class HealthGroupsEnvironmentPostProcessorTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("operaton.extensions.plugin.health-probes.readiness-checks")
                 .hasMessageContaining("'nope'");
+    }
+
+    @Test
+    void anEmptyGroupListStopsTheApplicationNamingTheProperty() {
+        assertThatThrownBy(() -> process("operaton.extensions.plugin.health-probes.liveness-checks="))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining(
+                        "operaton.extensions.plugin.health-probes.liveness-checks must name at least one check");
     }
 }

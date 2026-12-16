@@ -69,34 +69,28 @@ public final class HealthChecks {
 
     /** Runs all checks concurrently; the call lasts at most the longest time-out. */
     public List<CheckResult> checkAll() {
-        if (closed()) {
-            return runners.keySet().stream().map(HealthChecks::closedResult).toList();
-        }
-        return await(start(runners.keySet()));
+        return check(runners.keySet());
     }
 
     /**
-     * Starts the named checks concurrently without waiting. A later {@link #check(String)} of one of them joins the
-     * running evaluation, so the time bound of a group of checks queried one after another is the longest time-out, not
-     * the sum.
+     * Runs the named checks concurrently and waits for all of them; the call lasts at most the longest time-out of the
+     * named checks, not the sum. Each call starts its own evaluations (or joins one that overlaps in time, or uses the
+     * cached result); nothing is left running for a later call.
      *
      * @throws IllegalArgumentException if a name is unknown
      */
-    public void prefetch(Collection<String> names) {
+    public List<CheckResult> check(Collection<String> names) {
         for (String name : names) {
             runner(name);
         }
-        if (!closed()) {
-            start(names);
+        if (closed()) {
+            return names.stream().map(HealthChecks::closedResult).toList();
         }
-    }
-
-    private List<BoundedRunner.Pending> start(Collection<String> names) {
         List<BoundedRunner.Pending> pending = new ArrayList<>();
         for (String name : names) {
             pending.add(runners.get(name).start());
         }
-        return pending;
+        return await(pending);
     }
 
     private static List<CheckResult> await(List<BoundedRunner.Pending> pending) {
