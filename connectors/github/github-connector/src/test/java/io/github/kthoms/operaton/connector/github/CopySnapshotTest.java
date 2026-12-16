@@ -42,7 +42,7 @@ class CopySnapshotTest {
         GithubAccountConfig copy = original.copy();
 
         assertThat(copy).isNotSameAs(original);
-        assertThat(fields).isEqualTo(14);
+        assertThat(fields).isEqualTo(15);
         for (Field field : GithubAccountConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
                 field.setAccessible(true);

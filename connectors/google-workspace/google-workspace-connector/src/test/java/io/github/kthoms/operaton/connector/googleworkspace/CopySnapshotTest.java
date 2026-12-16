@@ -42,7 +42,7 @@ class CopySnapshotTest {
         GoogleAccountConfig copy = original.copy();
 
         assertThat(copy).isNotSameAs(original);
-        assertThat(fields).isEqualTo(24);
+        assertThat(fields).isEqualTo(25);
         for (Field field : GoogleAccountConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
                 field.setAccessible(true);
