@@ -1,0 +1,6 @@
+io.github.kthoms.operaton.connector.smb.connector.SmbPutConnectorProvider
+io.github.kthoms.operaton.connector.smb.connector.SmbGetConnectorProvider
+io.github.kthoms.operaton.connector.smb.connector.SmbListConnectorProvider
+io.github.kthoms.operaton.connector.smb.connector.SmbMoveConnectorProvider
+io.github.kthoms.operaton.connector.smb.connector.SmbDeleteConnectorProvider
+io.github.kthoms.operaton.connector.smb.connector.SmbMkdirConnectorProvider
