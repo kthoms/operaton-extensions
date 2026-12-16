@@ -18,7 +18,7 @@ public class ChatConnectorProperties {
     private String defaultConfig;
 
     /**
-     * Length the responseBody result is cut to (1 to 4000), so it fits a string variable. Default 2000, the
+     * Longest text a delegate stores as a string variable (1 to 4000; a longer one becomes a JSON object value, Spin JSON needed; a connector cuts responseBody to it). Default 2000, the
      * engine's text column on Oracle; 4000 fits the other databases.
      */
     private int stringVariableLimit = ChatClient.DEFAULT_STRING_VARIABLE_LIMIT;

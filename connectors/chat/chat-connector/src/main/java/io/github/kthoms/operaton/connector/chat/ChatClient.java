@@ -43,8 +43,8 @@ public final class ChatClient {
     /**
      * @param name the channel name, used in log and error messages
      * @param config the validated configuration
-     * @param stringVariableLimit length {@link ChatResult#responseBody()} is cut to, 1 to 4000, so it fits
-     *     a string variable
+     * @param stringVariableLimit longest text a delegate stores as a string variable, 1 to 4000; a connector cuts
+     *     {@link ChatResult#responseBody()} to it (see {@link #cut})
      * @throws ChatException when the configuration is invalid or the limit is outside 1 to 4000
      */
     public ChatClient(String name, ChatChannelConfig config, int stringVariableLimit) {
@@ -99,9 +99,10 @@ public final class ChatClient {
 
     /**
      * The first {@code limit} characters of {@code text}, one fewer when the last of them is a high surrogate: the
-     * result never ends in half a surrogate pair. Package-private for the test.
+     * result never ends in half a surrogate pair. The connector cuts its {@code responseBody} with it, because the output
+     * mapping stores the value; the delegate stores the whole answer instead.
      */
-    static String cut(String text, int limit) {
+    public static String cut(String text, int limit) {
         if (text.length() <= limit) {
             return text;
         }
@@ -124,17 +125,7 @@ public final class ChatClient {
      */
     public ChatResult send(ChatMessage message) {
         String channel = message.channel() != null ? message.channel() : config.getDefaultChannel();
-        ChatResult answer = adapter.send(message, channel);
-        ChatResult result = answer.responseBody().length() <= stringVariableLimit
-                ? answer
-                : new ChatResult(
-                        answer.ok(),
-                        answer.messageId(),
-                        answer.threadId(),
-                        answer.channel(),
-                        answer.status(),
-                        answer.provider(),
-                        cut(answer.responseBody(), stringVariableLimit));
+        ChatResult result = adapter.send(message, channel);
         LOG.debug("Posted a message through chat channel '{}' ({}): HTTP {}", name, provider.id(), result.status());
         return result;
     }

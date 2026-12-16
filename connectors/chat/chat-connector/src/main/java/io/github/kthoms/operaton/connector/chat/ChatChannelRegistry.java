@@ -145,7 +145,7 @@ public final class ChatChannelRegistry implements AutoCloseable {
         return clients.computeIfAbsent(resolved, n -> new ChatClient(n, config, stringVariableLimit));
     }
 
-    /** The length the {@code responseBody} result is cut to. */
+    /** The longest text the delegate stores as a string variable; the connector cuts {@code responseBody} to it. */
     public int stringVariableLimit() {
         return stringVariableLimit;
     }

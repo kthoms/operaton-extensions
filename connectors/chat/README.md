@@ -106,9 +106,15 @@ Tokens, webhook URLs, base URLs and headers are never accepted as call parameter
 
 ### Results
 
-`ok` (always true; failures throw), `messageId` (Slack `ts`, Mattermost post id, `null` for webhooks), `threadId` (the id to reply to), `channel`, `status` (HTTP status), `provider`, `responseBody` (the provider's answer, cut to `string-variable-limit` characters).
+`ok` (always true; failures throw), `messageId` (Slack `ts`, Mattermost post id, `null` for webhooks), `threadId` (the id to reply to), `channel`, `status` (HTTP status), `provider`, `responseBody` (the provider's answer; a connector's result carries it cut to `string-variable-limit` characters, a delegate stores it whole, see below).
 
-`responseBody` is cut so it fits a string variable: the engine stores one in the column `ACT_RU_VARIABLE.TEXT_`, which is `NVARCHAR2(2000)` on Oracle and 4000 characters wide on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 (the engine's create scripts `org/operaton/bpm/engine/db/create/activiti.<database>.create.engine.sql` in `operaton-engine`). A longer string fails the transaction when the engine flushes it, and the job's retry would post the message again. The default 2000 is safe on every database; on a database other than Oracle you may raise `string-variable-limit` up to 4000 to keep more of the answer.
+### Long texts and the string-variable-limit
+
+A string variable is stored in the column `ACT_RU_VARIABLE.TEXT_`, which is `NVARCHAR2(2000)` on Oracle and 4000 characters wide on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 (the engine's create scripts `org/operaton/bpm/engine/db/create/activiti.<database>.create.engine.sql` in `operaton-engine`). A longer string fails the transaction when the engine flushes it.
+
+The delegate stores a result text longer than `string-variable-limit` (default 2000, 1 to 4000; any other value stops the engine) as an object value in the JSON data format, which reads back as the same string in expressions and delegates (`${chatResponseBody}`); that needs Spin JSON (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`) in the engine and fails with an explanation without it. Only `responseBody` can be that long. Before 0.2 the delegate cut `responseBody` to the limit; it now keeps the whole answer. The connector stores nothing itself, the output mapping does, so its `responseBody` is still cut to `string-variable-limit` (never in the middle of a surrogate pair); use the delegate for the whole answer.
+
+A post must not fail while storing its result, because the job would run again and post the message again. The delegate therefore computes before the call the longest text the result can hold: ids, channel names and the provider id fit 255 characters; the answer of a Slack, Teams or Mattermost webhook is documented as `ok` or `1` and assumed to fit 255; the answer of the Slack and Mattermost APIs echoes the message and is assumed to be 1024 characters plus the text, title, fields, links and mentions sent; the answer of a generic webhook is whatever your relay returns and has no known bound. If that exceeds `string-variable-limit` and the engine has no JSON serializer, the post is refused before any request. So without Spin, webhooks of Slack, Teams and Mattermost work with the default limit, the APIs work for short messages, and a generic webhook is always refused.
 
 ### Rendering per provider
 
@@ -135,7 +141,7 @@ Spring Boot prefix `operaton.extensions.connector.chat.`; on a plain engine the 
 |---|---|---|
 | `enabled` | `true` | Switches the auto-configuration off. |
 | `default-config` | | Channel configuration used when a call names none; optional with exactly one channel. |
-| `string-variable-limit` | `2000` | Length the `responseBody` result is cut to, 1 to 4000 (see [Results](#results)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup, since no supported database stores more. With a registry you build yourself: the `ChatChannelRegistry` constructor. Upgrading from 0.1.x: the default was 4000; set 4000 on a database other than Oracle to keep the old behaviour. |
+| `string-variable-limit` | `2000` | Longest text a delegate stores as a string variable, 1 to 4000 (see [Long texts](#long-texts-and-the-string-variable-limit)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A longer text is stored as a JSON object value (Spin JSON needed). A value outside 1 to 4000 stops the application at startup, since no supported database stores more. With a registry you build yourself: the `ChatChannelRegistry` constructor. |
 | `channels.<name>.provider` | required | `slack-webhook`, `slack-api`, `teams-webhook`, `mattermost-webhook`, `mattermost-api`, `generic-webhook`. |
 | `channels.<name>.webhook-url` | | Webhook providers: the complete URL (a secret). |
 | `channels.<name>.token` | | API providers (required): bot or access token; `generic-webhook`: optional bearer token. A secret. |

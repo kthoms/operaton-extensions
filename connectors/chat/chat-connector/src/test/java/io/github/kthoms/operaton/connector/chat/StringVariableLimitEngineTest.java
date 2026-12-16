@@ -22,14 +22,17 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
+import org.operaton.bpm.engine.variable.value.ObjectValue;
 import org.operaton.bpm.engine.variable.value.StringValue;
 import org.operaton.bpm.engine.variable.value.TypedValue;
 import org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin;
+import org.operaton.spin.plugin.impl.SpinProcessEnginePlugin;
 
 /**
- * The string-variable-limit inside a real engine (H2): the delegate stores {@code chatResponseBody} as
- * a string variable cut to the limit, the default 2000 (the width of ACT_RU_VARIABLE.TEXT_ on Oracle)
- * or a raised 4000 (the other databases); a limit outside 1 to 4000 stops the engine at startup.
+ * The string-variable-limit inside a real engine (H2, Spin JSON): the delegate stores {@code chatResponseBody} as
+ * a String variable up to the limit, the default 2000 (the width of ACT_RU_VARIABLE.TEXT_ on Oracle) or a raised
+ * 4000 (the other databases), and as a JSON object value that reads back as the same String above it; the connector's
+ * mapped result is cut to the limit; a limit outside 1 to 4000 stops the engine at startup.
  */
 class StringVariableLimitEngineTest {
 
@@ -60,11 +63,13 @@ class StringVariableLimitEngineTest {
         configuration.setJdbcUrl("jdbc:h2:mem:" + name + ";DB_CLOSE_DELAY=1000");
         configuration.setDatabaseSchemaUpdate("true");
         configuration.setJobExecutorActivate(false);
-        configuration.setProcessEnginePlugins(List.of(new ConnectProcessEnginePlugin(), chat));
+        configuration.setProcessEnginePlugins(
+                List.of(new ConnectProcessEnginePlugin(), new SpinProcessEnginePlugin(), chat));
         ProcessEngine engine = configuration.buildProcessEngine();
         engine.getRepositoryService()
                 .createDeployment()
                 .addClasspathResource("bpmn/chat-generic-delegate.bpmn")
+                .addClasspathResource("bpmn/chat-generic-connector.bpmn")
                 .deploy();
         return engine;
     }
@@ -81,10 +86,12 @@ class StringVariableLimitEngineTest {
         WIREMOCK.resetAll();
     }
 
-    @ParameterizedTest(name = "limit {0}: a body of {1} characters is stored with {2}")
-    @CsvSource({"default, 2000, 2000", "default, 2001, 2000", "raised, 4000, 4000", "raised, 4001, 4000"})
-    void theResponseBodyVariableIsAStringCutToTheLimit(String engineName, int length, int stored) {
+    @ParameterizedTest(name = "limit {0}: a body of {1} characters")
+    @CsvSource({"default, 2000", "default, 2001", "raised, 4000", "raised, 4001"})
+    void theDelegatesResponseBodyIsAStringUpToTheLimitAndAJsonObjectValueAboveItThatReadsBackTheSame(
+            String engineName, int length) {
         ProcessEngine engine = "default".equals(engineName) ? DEFAULT_LIMIT : RAISED_LIMIT;
+        int limit = "default".equals(engineName) ? 2000 : 4000;
         String body = "b".repeat(length);
         WIREMOCK.stubFor(
                 post("/relay/messages").willReturn(aResponse().withStatus(200).withBody(body)));
@@ -92,8 +99,28 @@ class StringVariableLimitEngineTest {
         ProcessInstance instance = engine.getRuntimeService().startProcessInstanceByKey("chat-generic-delegate");
 
         TypedValue value = engine.getRuntimeService().getVariableTyped(instance.getId(), "chatResponseBody");
+        assertThat(value.getValue()).isEqualTo(body);
+        if (length <= limit) {
+            assertThat(value).isInstanceOf(StringValue.class);
+        } else {
+            assertThat(value).isInstanceOf(ObjectValue.class);
+            assertThat(((ObjectValue) value).getSerializationDataFormat()).isEqualTo("application/json");
+        }
+    }
+
+    @ParameterizedTest(name = "limit {0}: a body of {1} characters is mapped with {2}")
+    @CsvSource({"default, 2000, 2000", "default, 2001, 2000", "raised, 4000, 4000", "raised, 4001, 4000"})
+    void theConnectorsMappedResponseBodyIsStillCutToTheLimit(String engineName, int length, int mapped) {
+        ProcessEngine engine = "default".equals(engineName) ? DEFAULT_LIMIT : RAISED_LIMIT;
+        String body = "b".repeat(length);
+        WIREMOCK.stubFor(
+                post("/relay/messages").willReturn(aResponse().withStatus(200).withBody(body)));
+
+        ProcessInstance instance = engine.getRuntimeService().startProcessInstanceByKey("chat-generic-connector");
+
+        TypedValue value = engine.getRuntimeService().getVariableTyped(instance.getId(), "mappedBody");
         assertThat(value).isInstanceOf(StringValue.class);
-        assertThat((String) value.getValue()).isEqualTo(body.substring(0, stored));
+        assertThat((String) value.getValue()).isEqualTo(body.substring(0, mapped));
     }
 
     @ParameterizedTest
