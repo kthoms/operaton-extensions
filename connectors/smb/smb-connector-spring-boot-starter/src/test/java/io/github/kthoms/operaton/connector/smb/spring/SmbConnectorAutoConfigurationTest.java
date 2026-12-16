@@ -111,6 +111,7 @@ class SmbConnectorAutoConfigurationTest {
                                 P + "inbound.orders.processed-directory=/archive",
                                 P + "inbound.orders.process-definition-key=order-import",
                                 P + "inbound.orders.poll-interval=PT1H",
+                                P + "inbound.orders.claim-timeout=PT3H",
                                 P + "inbound.off.enabled=false"))
                 .toArray(String[]::new);
         runner.withPropertyValues(props).run(context -> {

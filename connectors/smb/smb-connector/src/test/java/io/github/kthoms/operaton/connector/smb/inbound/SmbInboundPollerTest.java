@@ -548,11 +548,61 @@ class SmbInboundPollerTest {
         assertThat(poller(settings(d).build()).pollOnce()).isZero();
         assertThat(instances("order-file")).isZero();
         // the same claim is older than the timeout for a poller that allows 1 ms
-        SmbInboundPoller impatient =
-                poller(settings(d).claimTimeout(java.time.Duration.ofMillis(1)).build());
+        SmbInboundPoller impatient = poller(settings(d)
+                .pollInterval(java.time.Duration.ofMillis(1))
+                .claimTimeout(java.time.Duration.ofMillis(2))
+                .build());
         await().atMost(java.time.Duration.ofSeconds(10))
                 .untilAsserted(() -> assertThat(impatient.pollOnce()).isEqualTo(1));
         assertThat(instances("order-file")).isEqualTo(1);
         assertThat(names(d.in())).isEmpty();
+    }
+
+    @Test
+    void aNodeRenewsItsClaimWhileItRetriesACompletionAndDropsAFileThatWasTakenOver() throws Exception {
+        Dirs d = dirs();
+        upload(d.in() + "/x.csv", "x");
+        String blocker = d.in() + "-blocker";
+        upload(blocker, "not a directory");
+        SmbInboundPoller node = poller(settings(d)
+                .processedDirectory(blocker + "/archive")
+                .failedDirectory(blocker + "/failed")
+                .build());
+        assertThat(node.pollOnce()).isZero(); // dispatched, completion fails, claim kept
+        java.time.Instant first;
+        try (SmbSession s = server.open()) {
+            first = s.stat(d.in() + "/x.csv.claim").modifiedTime();
+        }
+        // every retry refreshes the claim, so it does not age while the node still works on the file
+        await().atMost(java.time.Duration.ofSeconds(20)).untilAsserted(() -> {
+            node.pollOnce();
+            try (SmbSession s = server.open()) {
+                assertThat(s.stat(d.in() + "/x.csv.claim").modifiedTime()).isAfter(first);
+            }
+        });
+        assertThat(instances("order-file")).isEqualTo(1);
+
+        // another node takes the file over: this node drops it, once, instead of failing on it forever
+        long failedBefore = node.failedCount();
+        try (SmbSession s = server.open()) {
+            s.put(d.in() + "/x.csv.claim", "other-node".getBytes(StandardCharsets.UTF_8), false, false, true);
+        }
+        assertThat(node.pollOnce()).isZero();
+        assertThat(node.pollOnce()).isZero();
+        assertThat(node.failedCount()).isEqualTo(failedBefore);
+        assertThat(instances("order-file")).isEqualTo(1);
+    }
+
+    @Test
+    void theClaimTimeoutMustCoverTheRenewalByPolls() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> settings(dirs())
+                        .pollInterval(java.time.Duration.ofSeconds(30))
+                        .claimTimeout(java.time.Duration.ofSeconds(59))
+                        .build())
+                .hasMessageContaining("'claimTimeout' must be at least twice the 'pollInterval'");
+        settings(dirs())
+                .pollInterval(java.time.Duration.ofSeconds(30))
+                .claimTimeout(java.time.Duration.ofSeconds(60))
+                .build();
     }
 }

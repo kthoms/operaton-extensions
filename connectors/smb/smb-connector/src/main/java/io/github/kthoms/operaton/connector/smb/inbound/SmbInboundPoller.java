@@ -308,7 +308,12 @@ public final class SmbInboundPoller implements AutoCloseable {
         String path = entry.path();
         String signature = signature(entry);
         try {
-            if (!signature.equals(dispatched.get(path))) {
+            if (signature.equals(dispatched.get(path))) {
+                // dispatched by this node earlier and only the completion is retried: keep the claim alive
+                if (!renewClaim(session, path)) {
+                    return abandon(path);
+                }
+            } else {
                 Entry current = session.stat(path);
                 if (!signature(current).equals(signature)) {
                     LOG.debug("SMB inbound '{}': {} changed since it was listed, waiting", settings.name(), path);
@@ -325,6 +330,9 @@ public final class SmbInboundPoller implements AutoCloseable {
                     throw e;
                 }
                 dispatched.put(path, signature);
+                if (!renewClaim(session, path)) {
+                    return abandon(path);
+                }
             }
         } catch (RuntimeException e) {
             return fileFailed(session, entry, e);
@@ -432,6 +440,41 @@ public final class SmbInboundPoller implements AutoCloseable {
                     e.getMessage());
         }
         LOG.debug("SMB inbound '{}': {} is claimed by another node", settings.name(), entry.path());
+        return false;
+    }
+
+    /**
+     * Refreshes this node's claim on {@code path} so that it does not expire while the node still works on the file.
+     *
+     * @return {@code false} if the claim is gone or belongs to another node: the file was taken over
+     */
+    private boolean renewClaim(SmbSession session, String path) {
+        String claimPath = path + CLAIM_SUFFIX;
+        try {
+            String owner = new String(session.get(claimPath, 1024, false).content(), StandardCharsets.UTF_8);
+            if (!nodeId.equals(owner)) {
+                return false;
+            }
+            session.put(claimPath, nodeId.getBytes(StandardCharsets.UTF_8), false, false, true);
+            return true;
+        } catch (SmbConnectorException e) {
+            LOG.debug("SMB inbound '{}': claim on {} not renewable: {}", settings.name(), path, e.getMessage());
+            return false;
+        }
+    }
+
+    /** This node lost its claim: another node owns the file now. Forget it, so nothing is retried or logged forever. */
+    private boolean abandon(String path) {
+        LOG.warn(
+                "SMB inbound '{}': the claim on {} was taken over by another node (this node was slower than "
+                        + "claim-timeout {}); this node drops the file, which may therefore be processed twice "
+                        + "(at-least-once delivery)",
+                settings.name(),
+                path,
+                settings.claimTimeout());
+        observed.remove(path);
+        attempts.remove(path);
+        dispatched.remove(path);
         return false;
     }
 

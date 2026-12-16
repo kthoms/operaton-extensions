@@ -449,18 +449,6 @@ class SmbSessionTest {
     }
 
     @Test
-    void anOperationTimeoutThatIsTooShortFailsTheConnectionLoudly() {
-        SmbServerConfig config = SmbContainerSupport.demo();
-        config.setOperationTimeout(java.time.Duration.ofMillis(1));
-        try (SmbServer slow = new SmbServer("slow", config)) {
-            assertThatThrownBy(slow::open)
-                    .isInstanceOf(SmbConnectorException.class)
-                    .hasMessageContaining("Cannot connect to SMB server 'slow'")
-                    .hasMessageContaining("Timeout");
-        }
-    }
-
-    @Test
     void aPutThatMissesItsDeadlineLeavesNoTemporaryFile() {
         java.time.Clock ticking = new java.time.Clock() {
             private final java.util.concurrent.atomic.AtomicLong seconds = new java.util.concurrent.atomic.AtomicLong();

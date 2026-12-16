@@ -112,6 +112,11 @@ public final class SmbInboundSettings {
         if (claimTimeout == null || claimTimeout.isZero() || claimTimeout.isNegative()) {
             throw new SmbConnectorException(where + "'claimTimeout' must be positive");
         }
+        if (claimTimeout.compareTo(pollInterval.multipliedBy(2)) < 0) {
+            throw new SmbConnectorException(where
+                    + "'claimTimeout' must be at least twice the 'pollInterval' (a node renews its claims once per poll), was "
+                    + claimTimeout + " for " + pollInterval);
+        }
         if (batchSize < 1) {
             throw new SmbConnectorException(where + "'batchSize' must be at least 1");
         }
