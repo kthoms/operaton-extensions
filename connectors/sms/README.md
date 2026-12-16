@@ -190,8 +190,8 @@ Answers:
 | 404 | no configuration of this name accepts callbacks (unknown, or without `callback-url`; one answer for both) |
 | 409 | no process instance waits for this reference: it ended, a later send replaced the reference, or it is not at the catch event; or it changed concurrently in three attempts in a row |
 | 413 | a body over 64 KiB |
-| 422 | an unknown status, or a message id, status or error code longer than `string-variable-limit` (default 2000 characters) |
-| 500 | the correlation failed in the engine |
+| 422 | an unknown status |
+| 500 | the correlation failed in the engine, or the status has a text longer than `string-variable-limit` and the engine has no JSON serializer to store it (see "Long texts"); nothing is correlated and the provider retries |
 
 Every refusal is logged at WARN, with control characters in request values replaced. A 409 for a process instance that holds the reference but does not wait at the catch event, or for one the engine does not know (an `IMMEDIATE` send whose callback overtook the commit), is logged at ERROR: the status is lost unless the provider retries. Vonage and gateways that retry non-2xx answers deliver it again; do not rely on Twilio retrying a status callback.
 
@@ -200,7 +200,7 @@ Every refusal is logged at WARN, with control characters in request values repla
 | Mode | Behaviour |
 |---|---|
 | `JOB` (default) | The message is validated in the transaction (invalid input and provider limits, such as Vonage's 100-character `client-ref`, fail the task) and stored with a job of type `sms-send`; the job executor sends it after the commit. Nothing is sent when the transaction rolls back, and a crash after the commit leaves the job for the job executor. A failed send (HTTP error, provider error code, timeout) fails the job: the engine retries it with `job-retry-time-cycle` (default `R5/PT1M`: five attempts, a minute apart) and then records a `failedJob` incident on the process instance, at the activity it waits in, with the provider's error. Fix the cause and set the job's retries (Cockpit or `ManagementService.setJobRetries`) to send it again, or delete the job to drop the message; do it before the instance moves on (see below). At least once: a crash between the provider's answer and the job's commit, or a timeout after the provider accepted the message, sends it again on the retry. |
-| `IMMEDIATE` | The message is sent inside the transaction and a failure fails the task (also a message id or status in the provider's answer longer than `string-variable-limit`); with `operaton:asyncBefore` the job is retried and ends in a `failedJob` incident. A rollback after a successful send cannot recall the message, and a retry after a timeout may send it twice. A fast callback may reach the endpoint before the transaction committed and then gets 409. |
+| `IMMEDIATE` | The message is sent inside the transaction and a failure fails the task; with `operaton:asyncBefore` the job is retried and ends in a `failedJob` incident. A rollback after a successful send cannot recall the message, and a retry after a timeout may send it twice. A fast callback may reach the endpoint before the transaction committed and then gets 409. |
 
 The send job has two phases:
 
@@ -227,14 +227,25 @@ Spring Boot properties `operaton.extensions.connector.sms.*` (plain engine: the 
 |---|---|---|
 | `enabled` | `true` | Registers the connector beans |
 | `default-config` | the only configuration | Configuration used when a task names none |
-| `string-variable-limit` | `2000` | Longest text written into a String variable from external data (message ids, statuses, error codes), 1 to 4000; see below |
+| `string-variable-limit` | `2000` | Longest text written into a String variable from external data (message ids, statuses, error codes), 1 to 4000; a longer text is stored as a JSON object value (Spin JSON needed), see "Long texts" |
 | `job-priority` | `0` | Priority of send jobs; a job executor with `jobExecutorPriorityRangeMin` above it never runs them |
 | `job-retry-time-cycle` | `R5/PT1M` | Retries of a failed send job, as `operaton:failedJobRetryTimeCycle`: a repeating interval (`R5/PT1M`) or a list of durations (`PT1M,PT10M,PT1H`); no expressions |
 | `callback.enabled` | `true` | Registers the callback endpoint (servlet web application with a process engine) |
 | `callback.base-path` | `/operaton-sms/callbacks` | Path prefix of the endpoint; callbacks of configuration `<name>` arrive at `<base-path>/<name>` |
 | `callback.remembered-references` | `10000` | Correlated references remembered per JVM to answer repeated callbacks without a query |
 
-`string-variable-limit`: Operaton stores a String variable in a column of 4000 characters, except in its Oracle schema, which uses `NVARCHAR2(2000)` (`activiti.oracle.create.engine.sql` of the engine). The connector refuses longer values from providers (a callback with 422, an `IMMEDIATE` send answer with an error) instead of letting the variable write fail the transaction, so the default is 2000, which fits every database. Without Oracle you may raise it to 4000. Values outside 1 to 4000 stop the engine or application from starting. Plain engine: `stringVariableLimit` on `SmsConnectorPlugin`, or the `int` argument of `SmsProviderRegistry` when you pass the plugin a registry.
+### Long texts and the string-variable-limit
+
+Operaton stores a String variable in a column of 4000 characters, except in its Oracle schema, which uses `NVARCHAR2(2000)` (`activiti.oracle.create.engine.sql` of the engine); the default limit 2000 fits every database, without Oracle you may raise it to 4000. Values outside 1 to 4000 stop the engine or application from starting. Plain engine: `stringVariableLimit` on `SmsConnectorPlugin`, or the `int` argument of `SmsProviderRegistry` when you pass the plugin a registry.
+
+The connector stores a text longer than `string-variable-limit` as an object value in the JSON data format, which reads back as the same string in expressions and delegates. That needs Spin JSON (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`) in the engine and fails with an explanation without it. This holds for:
+
+- **the status callback**: `smsMessageId`, `smsProviderStatus`, `smsErrorCode`, `smsReference`, `smsDeliveryStatus` and `smsProvider` are converted before the correlation. Without a JSON serializer a status with such a text is answered with 500 and logged as an error, nothing is correlated, and the provider's retry can succeed once the text fits or Spin is added; a status is never dropped silently.
+- **the delegate** (`SmsSendDelegate`): its result variables. The connector stores nothing itself, the output mapping does, so for the connector a message id or status in the provider's answer longer than `string-variable-limit` fails the task with an explanation (the message was already accepted), as before; use the delegate for long texts.
+
+A send must not fail while storing its result, because the job would run again and send the message again. The delegate therefore computes before the call the longest text its result can hold: the reference (at most 112 characters), the configuration name and, with `IMMEDIATE`, the message id and status of the provider's answer (a Twilio SID has 34 characters; a Vonage message id is assumed to fit 64, its example has 17; the id and status of an HTTP gateway, which your gateway defines, are assumed to fit 255). If that exceeds `string-variable-limit` and the engine has no JSON serializer, the send is refused before the provider is called. With the default limit a send needs no Spin; with a limit below 255 (`IMMEDIATE`) or 112 (`JOB`) it does.
+
+The reference is the exception: it is the correlation key of the delivery status, which the callback handler finds with `processInstanceVariableEquals`, and the engine compares only String variables. It is written to `smsAwaitedReference_<statusMessageName>` as a String; a send whose reference is longer than `string-variable-limit` (a limit below 112 and a long process instance id) is refused before anything is sent, with or without Spin, as long as the configuration has a `callback-url`.
 
 Per provider configuration, `providers.<name>.*`:
 
@@ -304,7 +315,7 @@ Design decisions (best guesses, open to change):
 - Correlation uses a reference the connector writes (`<processInstanceId>:<statusMessageName>:<nonce>`) rather than the provider's message id: with a job send the message id is only known after the transaction ended, and a callback can arrive before it could be stored. The send stores the reference in `smsAwaitedReference_<statusMessageName>`, and a callback correlates only while the instance holds exactly that reference, so neither the message name nor the instance comes from the request alone, and a stale or replayed reference matches nothing.
 - Only final statuses are correlated; intermediate ones are acknowledged. Repeats of a correlated final status answer 200: one handler serializes the callbacks of one reference, so concurrent repeats are duplicates; across nodes and restarts a repeat is recognized from the engine (`smsReference` holds the reference and the awaited variable no longer does), in history once the instance ended. That needs history level `audit` or higher (variable history): with `activity` a repeat after the end is answered 409 (Vonage then retries it until it gives up), with `none`, or after history cleanup removed the instance, it is answered 409 and logged at ERROR as unknown. A correlation that meets a concurrent update of the instance (for example two callbacks of parallel branches) is tried up to three times before it is answered 409.
 - Vonage multi-part messages: each part has its own message id and receipt; the first final receipt of the reference decides, later ones are answered as repeats.
-- Unknown provider statuses are refused (422) instead of being mapped to a guess; so are fields that would not fit into a variable. The limit is `string-variable-limit`, default 2000 because Operaton's Oracle schema stores String variables in `NVARCHAR2(2000)` (4000 elsewhere).
+- Unknown provider statuses are refused (422) instead of being mapped to a guess. Texts that do not fit into a String variable (`string-variable-limit`, default 2000 because Operaton's Oracle schema stores String variables in `NVARCHAR2(2000)`, 4000 elsewhere) are stored as JSON object values, see "Long texts".
 - Plain http only for loopback hosts, as in the Twilio connector, because every provider call carries credentials and personal data.
 
 Provider documentation used:

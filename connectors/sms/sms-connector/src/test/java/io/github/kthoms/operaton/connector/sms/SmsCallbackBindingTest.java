@@ -39,6 +39,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
+import org.operaton.bpm.engine.variable.type.ValueType;
+import org.operaton.bpm.engine.variable.value.TypedValue;
 import org.slf4j.LoggerFactory;
 
 /**
@@ -169,47 +171,45 @@ class SmsCallbackBindingTest extends AbstractSmsEngineTest {
     }
 
     @Test
-    void callbackFieldOverTheDefaultLimitOf2000IsRefusedWith422AndNothingCorrelates() {
+    void callbackFieldsAtTheDefaultLimitOf2000AreStringsAndOneMoreIsAJsonObjectValue() {
         assertThat(registry().stringVariableLimit()).isEqualTo(2000);
         assertFieldLimit(handler(), 2000);
     }
 
     @Test
-    void raisedLimitOf4000AcceptsLongerFieldsAndRefusesLongerStill() {
+    void raisedLimitOf4000KeepsFieldsOfThatLengthStringsAndConvertsLongerOnes() {
         Map<String, SmsProviderConfig> gatewayOnly = Map.of("gateway", TestProviders.gateway());
         SmsCallbackHandler raised =
                 new SmsCallbackHandler(engine.getProcessEngine(), new SmsProviderRegistry(gatewayOnly, null, 4000));
         assertFieldLimit(raised, 4000);
     }
 
-    /** Each of message id, status and error code one over {@code limit}: 422; exactly {@code limit}: correlated. */
+    /**
+     * Message id and error code of exactly {@code limit} characters are String variables, of {@code limit + 1} JSON
+     * object values that read back as the same String; either way the status is correlated.
+     */
     private void assertFieldLimit(SmsCallbackHandler handler, int limit) {
-        ProcessInstance instance = start("sms-roundtrip", "cfg", "gateway", "to", TO, "text", "Hi");
-        String reference = (String) historic(instance, "smsReference");
-        for (String field : List.of("messageId", "status", "errorCode")) {
+        for (int length : List.of(limit, limit + 1)) {
+            ProcessInstance instance = start("sms-roundtrip", "cfg", "gateway", "to", TO, "text", "Hi");
+            String reference = (String) historic(instance, "smsReference");
             Map<String, Object> fields = new LinkedHashMap<>();
             fields.put("reference", reference);
-            fields.put("messageId", "gw-1");
+            fields.put("messageId", "m".repeat(length));
             fields.put("status", "failed");
-            fields.put(field, "x".repeat(limit + 1));
+            fields.put("errorCode", "e".repeat(length));
 
-            SmsCallbackHandler.Response response = handler.handle(gatewayCallback(fields));
+            assertThat(handler.handle(gatewayCallback(fields)).status()).isEqualTo(200);
 
-            assertThat(response.status()).as(field).isEqualTo(422);
-            if (!field.equals("status")) {
-                // an over-long status is unknown first; either way it is refused before any variable is written
-                assertThat(response.body()).as(field).contains("field_too_long");
+            assertThat(ended(instance)).isTrue();
+            for (String variable : List.of(SmsCallbackHandler.MESSAGE_ID, SmsCallbackHandler.ERROR_CODE)) {
+                String text = (variable.equals(SmsCallbackHandler.MESSAGE_ID) ? "m" : "e").repeat(length);
+                TypedValue stored = historicTyped(instance, variable);
+                assertThat(stored.getValue()).as(variable).isEqualTo(text);
+                assertThat(stored.getType())
+                        .as(variable + " of " + length)
+                        .isEqualTo(length <= limit ? ValueType.STRING : ValueType.OBJECT);
             }
-            assertThat(ended(instance)).as(field).isFalse();
         }
-        Map<String, Object> fields = new LinkedHashMap<>();
-        fields.put("reference", reference);
-        fields.put("messageId", "m".repeat(limit));
-        fields.put("status", "failed");
-        fields.put("errorCode", "e".repeat(limit));
-        assertThat(handler.handle(gatewayCallback(fields)).status()).isEqualTo(200);
-        assertThat(ended(instance)).isTrue();
-        assertThat(historic(instance, SmsCallbackHandler.MESSAGE_ID)).isEqualTo("m".repeat(limit));
     }
 
     @Test

@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.sms.connector;
 import io.github.kthoms.operaton.connector.sms.SmsException;
 import io.github.kthoms.operaton.connector.sms.SmsMessage;
 import io.github.kthoms.operaton.connector.sms.SmsProviderRegistry;
+import io.github.kthoms.operaton.connector.sms.SmsSendException;
 import io.github.kthoms.operaton.connector.sms.SmsSender;
 import io.github.kthoms.operaton.connector.sms.internal.SmsParams;
 import java.util.Map;
@@ -45,9 +46,10 @@ public final class SmsSendConnector extends AbstractConnector<SmsRequest, SmsRes
                         Map<String, Object> parameters = request.getRequestParameters();
                         SmsProviderRegistry registry = SmsProviderRegistry.current();
                         SmsMessage message = SmsParams.message(parameters, registry, Set.of());
-                        return new SmsSender(registry)
-                                .send(message, SmsParams.deliveryMode(parameters), execution())
-                                .toMap();
+                        SmsSender.Dispatch dispatch =
+                                new SmsSender(registry).send(message, SmsParams.deliveryMode(parameters), execution());
+                        requireMappable(dispatch, registry.stringVariableLimit());
+                        return dispatch.toMap();
                     }
                 };
         try {
@@ -59,6 +61,32 @@ public final class SmsSendConnector extends AbstractConnector<SmsRequest, SmsRes
         } catch (Exception e) {
             throw new SmsException(
                     "Connector '" + ID + "' failed: " + e.getClass().getSimpleName(), e);
+        }
+    }
+
+    /**
+     * The connector stores nothing itself: the response reaches variables through the modeller's output mapping,
+     * where a text longer than the string-variable-limit would fail the database write after the provider accepted
+     * the message. Say so here, loudly, instead; a delegate stores such a text as a JSON object value.
+     */
+    private static void requireMappable(SmsSender.Dispatch dispatch, int limit) {
+        if (dispatch.result() == null) {
+            return;
+        }
+        requireMappable(dispatch, dispatch.result().messageId(), "message id", limit);
+        requireMappable(dispatch, dispatch.result().providerStatus(), "status", limit);
+    }
+
+    private static void requireMappable(SmsSender.Dispatch dispatch, String value, String what, int limit) {
+        if (value != null && value.length() > limit) {
+            throw new SmsSendException(
+                    "'" + dispatch.config() + "' accepted SMS " + dispatch.reference() + " but answered with a " + what
+                            + " of " + value.length() + " characters, more than the string-variable-limit of " + limit
+                            + ": the connector leaves storing to the output mapping, which cannot store it; use the"
+                            + " delegate, which stores a longer text as a JSON object value",
+                    dispatch.provider(),
+                    200,
+                    null);
         }
     }
 

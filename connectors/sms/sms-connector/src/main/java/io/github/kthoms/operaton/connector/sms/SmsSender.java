@@ -84,13 +84,25 @@ public final class SmsSender {
         entry.provider().validate(resolved, reference);
         CommandContext commandContext = commandContext(reference);
         if (entry.config().getCallbackUrl() != null) {
+            // a correlation key: the callback handler finds the instance with processInstanceVariableEquals, which
+            // compares String variables only, so it can not be stored as a JSON object value when it is long. It
+            // is at most 112 characters; refuse a limit it does not fit before anything is sent or queued.
+            int limit = registry.stringVariableLimit();
+            if (reference.toString().length() > limit) {
+                throw new SmsException("The SMS reference " + reference + " has "
+                        + reference.toString().length()
+                        + " characters, more than the string-variable-limit of " + limit + ". The reference is the"
+                        + " correlation key of the delivery status and must be a String variable: raise"
+                        + " string-variable-limit to at least "
+                        + reference.toString().length() + " (at most "
+                        + SmsProviderRegistry.MAX_STRING_VARIABLE_LIMIT + "), or remove callback-url from '"
+                        + entry.name() + "'");
+            }
             execution.getProcessInstance().setVariableLocal(reference.awaitedVariable(), reference.toString());
         }
 
         if (mode == DeliveryMode.IMMEDIATE) {
             SmsSendResult result = entry.provider().send(resolved, reference);
-            requireStorable(result.messageId(), "message id", entry, reference, registry.stringVariableLimit());
-            requireStorable(result.providerStatus(), "status", entry, reference, registry.stringVariableLimit());
             LOG.debug(
                     "SMS {} to {} accepted by '{}' as {}",
                     reference,
@@ -132,17 +144,5 @@ public final class SmsSender {
             throw new SmsException("Cannot send SMS " + reference + ": no engine command is active");
         }
         return commandContext;
-    }
-
-    private static void requireStorable(
-            String value, String what, SmsProviderRegistry.Entry entry, SmsReference reference, int limit) {
-        if (value != null && value.length() > limit) {
-            throw new SmsSendException(
-                    "'" + entry.name() + "' accepted SMS " + reference + " but answered with a " + what + " of "
-                            + value.length() + " characters, more than the string-variable-limit of " + limit,
-                    entry.provider().id(),
-                    200,
-                    null);
-        }
     }
 }
