@@ -16,7 +16,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.chat</groupId>
   <artifactId>chat-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -47,11 +47,34 @@ Spring Boot: the starter registers the plugin, the registry and the delegate bea
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.chat</groupId>
   <artifactId>chat-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
 Shared engine / distribution: put `chat-connector.jar` into the engine's `lib/` and add the plugin to the engine configuration as above.
+
+```java
+public class EnvChatConnectorPlugin extends ChatConnectorPlugin {
+    public EnvChatConnectorPlugin() {
+        this(System::getenv);
+    }
+
+    EnvChatConnectorPlugin(UnaryOperator<String> env) {
+        ChatChannelConfig config = new ChatChannelConfig();
+        config.setProvider("slack-webhook");
+        config.setWebhookUrl(env.apply("CHAT_WEBHOOK_URL"));
+        setChannels(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvChatConnectorPlugin</class>
+</plugin>
+```
+
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine (the test `SharedEnginePluginTest` registers exactly this class).
 
 ## Usage
 
@@ -106,7 +129,9 @@ Tokens, webhook URLs, base URLs and headers are never accepted as call parameter
 
 ### Results
 
-`ok` (always true; failures throw), `messageId` (Slack `ts`, Mattermost post id, `null` for webhooks), `threadId` (the id to reply to), `channel`, `status` (HTTP status), `provider`, `responseBody`.
+`ok` (always true; failures throw), `messageId` (Slack `ts`, Mattermost post id, `null` for webhooks), `threadId` (the id to reply to), `channel`, `status` (HTTP status), `provider`, `responseBody` (the provider's answer, cut to `string-variable-limit` characters).
+
+`responseBody` is cut so it fits a string variable: the engine stores one in the column `ACT_RU_VARIABLE.TEXT_`, which is `NVARCHAR2(2000)` on Oracle and 4000 characters wide on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 (the engine's create scripts `org/operaton/bpm/engine/db/create/activiti.<database>.create.engine.sql` in `operaton-engine`). A longer string fails the transaction when the engine flushes it, and the job's retry would post the message again. The default 2000 is safe on every database; on a database other than Oracle you may raise `string-variable-limit` up to 4000 to keep more of the answer.
 
 ### Rendering per provider
 
@@ -127,25 +152,28 @@ Every failure throws and reaches the engine (the job fails, retries, creates an 
 
 ## Configuration
 
-Spring Boot prefix `operaton.extensions.connector.chat.`; on a plain engine the same names are the setters of `ChatConnectorPlugin` (`channels`, `defaultConfig`) and `ChatChannelConfig`.
+Spring Boot prefix `operaton.extensions.connector.chat.`; on a plain engine the same names are the setters of `ChatConnectorPlugin` (`channels`, `defaultConfig`, `stringVariableLimit`) and `ChatChannelConfig`.
 
 | Property | Default | Meaning |
 |---|---|---|
 | `enabled` | `true` | Switches the auto-configuration off. |
 | `default-config` | | Channel configuration used when a call names none; optional with exactly one channel. |
+| `string-variable-limit` | `2000` | Length the `responseBody` result is cut to, 1 to 4000 (see [Results](#results)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup, since no supported database stores more. With a registry you build yourself: the `ChatChannelRegistry` constructor. Upgrading from 0.1.x: the default was 4000; set 4000 on a database other than Oracle to keep the old behaviour. |
 | `channels.<name>.provider` | required | `slack-webhook`, `slack-api`, `teams-webhook`, `mattermost-webhook`, `mattermost-api`, `generic-webhook`. |
 | `channels.<name>.webhook-url` | | Webhook providers: the complete URL (a secret). |
 | `channels.<name>.token` | | API providers (required): bot or access token; `generic-webhook`: optional bearer token. A secret. |
 | `channels.<name>.base-url` | `https://slack.com` for `slack-api` | Server URL; required for `mattermost-api`. |
+| `channels.<name>.allow-insecure-http` | `false` | Allows an `http://` `webhook-url` or `base-url` for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so the webhook secret, the token and the messages do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `channels.<name>.default-channel` | | Room used when a call names none (not for Teams). |
 | `channels.<name>.team` | | Mattermost team name: lets calls name channels by URL name (looked up once, cached). |
 | `channels.<name>.username`, `icon-emoji`, `icon-url` | | Sender appearance (Slack, Mattermost webhook). |
 | `channels.<name>.headers` | | `generic-webhook`: extra request headers (secrets). |
 | `channels.<name>.connect-timeout` | `PT10S` | Connect timeout. |
-| `channels.<name>.request-timeout` | `PT30S` | Timeout per request, answer included. |
+| `channels.<name>.request-timeout` | `PT30S` | Timeout per request, covering the whole exchange: the response headers and the complete body (a server that stalls the body fails the call when it expires). |
 | `channels.<name>.max-retries` | `3` | Retries on HTTP 429 (0 to 10). |
 | `channels.<name>.max-retry-wait` | `PT30S` | Longest `Retry-After` that is waited for. |
 | `channels.<name>.retry-delay` | `PT1S` | Wait after a 429 without `Retry-After`. |
+| `channels.<name>.max-call-duration` | `PT4M` | The longest one call may take across all attempts, including the waits between them: no retry starts when it could not finish inside it (the wait plus one `request-timeout` must still fit). At least `request-timeout`, otherwise the engine refuses to start; at most `PT1H`. The default is above the worst case of the default retry settings (210 s), so it does not shorten a call that ran before this setting existed. |
 
 Configuration is validated at startup; an unused or contradictory setting (a token on a webhook, `team` on Slack, a Teams `default-channel`) stops the start. Keep secrets in the environment or a secret store, for example `token: ${SLACK_BOT_TOKEN}`.
 
@@ -161,13 +189,14 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Example
 
-[`example/`](example/): an approval that becomes overdue is announced in Slack and Mattermost; when it is handled, the reply goes into the same threads. `docker compose up -d --wait` starts PostgreSQL, Mattermost and a WireMock standing in for Slack; `./mvnw verify` runs the process against WireMock-backed Slack, Teams and Mattermost, and against a real Mattermost server.
+[`example/`](example/): an approval that becomes overdue is announced in Slack and Mattermost; when it is handled, the reply goes into the same threads. From `connectors/chat`, `docker compose -f example/compose.yaml up -d --wait` starts PostgreSQL, Mattermost and a WireMock standing in for Slack; `./mvnw verify` runs the process against WireMock-backed Slack, Teams and Mattermost, and against a real Mattermost server.
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/chat -amd verify     # whole extension including the example (Docker needed)
-./mvnw -B -pl connectors/chat/chat-connector -am verify -Doperaton.version=2.1.6
+cd connectors/chat   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify     # whole extension including the example (Docker needed)
+./mvnw -B -pl chat-connector -am verify -Doperaton.version=2.1.6
 ```
 
 Design notes and best-guess decisions:

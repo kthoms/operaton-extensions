@@ -29,7 +29,8 @@ public class ChatConnectorAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
     public ChatChannelRegistry chatChannelRegistry(ChatConnectorProperties properties) {
-        return new ChatChannelRegistry(properties.getChannels(), properties.getDefaultConfig());
+        return new ChatChannelRegistry(
+                properties.getChannels(), properties.getDefaultConfig(), properties.getStringVariableLimit());
     }
 
     @Bean

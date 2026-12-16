@@ -16,7 +16,8 @@ package io.github.kthoms.operaton.connector.chat;
  *     Mattermost channel id); the requested channel for webhooks, {@code null} when none was named
  * @param status the HTTP status of the provider's answer
  * @param provider the provider id, for example {@code slack-api}
- * @param responseBody the provider's answer, cut to 4000 characters; may be empty
+ * @param responseBody the provider's answer, cut to the channel registry's string-variable-limit
+ *     (default 2000 characters) so it fits a string variable; may be empty
  */
 public record ChatResult(
         boolean ok,

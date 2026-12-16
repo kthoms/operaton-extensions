@@ -12,6 +12,8 @@ import io.github.kthoms.operaton.connector.chat.ChatProvider;
 import io.github.kthoms.operaton.connector.chat.delegate.ChatSendDelegate;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -29,6 +31,7 @@ class ChatConnectorAutoConfigurationTest {
                         "operaton.extensions.connector.chat.channels.ops-slack.default-channel=C1",
                         "operaton.extensions.connector.chat.channels.ops-slack.max-retries=5",
                         "operaton.extensions.connector.chat.channels.ops-slack.request-timeout=PT7S",
+                        "operaton.extensions.connector.chat.channels.ops-slack.max-call-duration=PT45S",
                         "operaton.extensions.connector.chat.channels.mm.provider=mattermost-api",
                         "operaton.extensions.connector.chat.channels.mm.base-url=http://localhost:8065",
                         "operaton.extensions.connector.chat.channels.mm.token=t",
@@ -44,6 +47,11 @@ class ChatConnectorAutoConfigurationTest {
                                     .get("ops-slack")
                                     .getRequestTimeout())
                             .isEqualTo(Duration.ofSeconds(7));
+                    assertThat(context.getBean(ChatConnectorProperties.class)
+                                    .getChannels()
+                                    .get("ops-slack")
+                                    .getMaxCallDuration())
+                            .isEqualTo(Duration.ofSeconds(45));
                 });
     }
 
@@ -60,6 +68,38 @@ class ChatConnectorAutoConfigurationTest {
                         .hasFailed()
                         .getFailure()
                         .hasStackTraceContaining("token is required for provider slack-api"));
+    }
+
+    private static final String GENERIC = "operaton.extensions.connector.chat.channels.relay.";
+
+    @Test
+    void theStringVariableLimitDefaultsTo2000AndCanBeRaisedTo4000() {
+        runner.withPropertyValues(
+                        GENERIC + "provider=generic-webhook", GENERIC + "webhook-url=https://relay.example/messages")
+                .run(context -> assertThat(
+                                context.getBean(ChatChannelRegistry.class).stringVariableLimit())
+                        .isEqualTo(2000));
+        runner.withPropertyValues(
+                        GENERIC + "provider=generic-webhook",
+                        GENERIC + "webhook-url=https://relay.example/messages",
+                        "operaton.extensions.connector.chat.string-variable-limit=4000")
+                .run(context -> assertThat(context.getBean(ChatChannelRegistry.class)
+                                .channel("relay")
+                                .stringVariableLimit())
+                        .isEqualTo(4000));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 4001})
+    void refusesToStartWithAStringVariableLimitOutsideOneTo4000(int limit) {
+        runner.withPropertyValues(
+                        GENERIC + "provider=generic-webhook",
+                        GENERIC + "webhook-url=https://relay.example/messages",
+                        "operaton.extensions.connector.chat.string-variable-limit=" + limit)
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + limit));
     }
 
     @Test

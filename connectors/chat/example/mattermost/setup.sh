@@ -2,7 +2,7 @@
 # Prepares the Mattermost of compose.yaml for the example: admin user, team "demo", channel
 # "approvals" and a personal access token. Prints the environment for the application:
 #
-#   eval "$(mattermost/setup.sh)" && ../../../mvnw spring-boot:run
+#   eval "$(example/mattermost/setup.sh)" && ./mvnw -pl example spring-boot:run     (from connectors/chat)
 #
 # Throwaway credentials: admin / Admin-pass-1234!. Needs curl and python3.
 set -euo pipefail

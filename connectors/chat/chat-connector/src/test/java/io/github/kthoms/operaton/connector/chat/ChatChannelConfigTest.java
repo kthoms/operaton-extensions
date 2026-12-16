@@ -45,10 +45,11 @@ class ChatChannelConfigTest {
                 .validate("a");
         config("teams-webhook", c -> c.setWebhookUrl("https://x.webhook.office.com/webhookb2/abc"))
                 .validate("a");
-        config("mattermost-webhook", c -> c.setWebhookUrl("http://mm:8065/hooks/abc"))
+        config("mattermost-webhook", c -> c.setWebhookUrl("https://mm:8065/hooks/abc"))
                 .validate("a");
         config("mattermost-api", c -> {
                     c.setBaseUrl("http://mm:8065");
+                    c.setAllowInsecureHttp(true);
                     c.setToken("t");
                     c.setTeam("demo");
                 })
@@ -158,6 +159,28 @@ class ChatChannelConfigTest {
         ChatChannelConfig delay = config("slack-api", c -> c.setToken("t"));
         delay.setRetryDelay(null);
         assertInvalid(delay, "retry-delay must not be negative");
+    }
+
+    @Test
+    void maxCallDurationIsBoundedByTheRequestTimeoutAndOneHour() {
+        ChatChannelConfig missing = config("slack-api", c -> c.setToken("t"));
+        missing.setMaxCallDuration(null);
+        assertInvalid(missing, "max-call-duration must be at least request-timeout");
+        ChatChannelConfig below = config("slack-api", c -> c.setToken("t"));
+        below.setRequestTimeout(Duration.ofSeconds(20));
+        below.setMaxCallDuration(Duration.ofSeconds(19));
+        assertInvalid(below, "max-call-duration must be at least request-timeout");
+        ChatChannelConfig above = config("slack-api", c -> c.setToken("t"));
+        above.setMaxCallDuration(Duration.ofHours(2));
+        assertInvalid(above, "max-call-duration must not exceed PT1H");
+        ChatChannelConfig lower = config("slack-api", c -> c.setToken("t"));
+        lower.setRequestTimeout(Duration.ofSeconds(20));
+        lower.setMaxCallDuration(Duration.ofSeconds(20));
+        lower.validate("ops");
+        ChatChannelConfig upper = config("slack-api", c -> c.setToken("t"));
+        upper.setMaxCallDuration(Duration.ofHours(1));
+        upper.validate("ops");
+        assertThat(new ChatChannelConfig().getMaxCallDuration()).isEqualTo(Duration.ofMinutes(4));
     }
 
     @Test

@@ -10,7 +10,7 @@ services:
       POSTGRES_USER: operaton
       POSTGRES_PASSWORD: operaton
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - ./postgres/init-mattermost.sql:/docker-entrypoint-initdb.d/10-mattermost.sql:ro
     healthcheck:
@@ -30,7 +30,7 @@ services:
       MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS: "true"
       MM_SERVICESETTINGS_ENABLEBOTACCOUNTCREATION: "true"
     ports:
-      - "8065:8065"
+      - "127.0.0.1:8065:8065"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8065/api/v4/system/ping || exit 1"]
       interval: 10s
@@ -39,7 +39,7 @@ services:
   slack:
     image: wiremock/wiremock:3.13.2
     ports:
-      - "8089:8080"
+      - "127.0.0.1:8089:8080"
     volumes:
       - ./wiremock/mappings:/home/wiremock/mappings:ro
     healthcheck:
