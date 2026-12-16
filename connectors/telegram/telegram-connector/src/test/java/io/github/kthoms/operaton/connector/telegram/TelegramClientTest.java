@@ -16,6 +16,8 @@ import java.util.Set;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /** The HTTP boundary: requests against a real HTTP server that speaks the Bot API. */
 class TelegramClientTest {
@@ -121,6 +123,49 @@ class TelegramClientTest {
         });
         assertThat(API.calls("sendMessage")).hasSize(3);
         assertThat(sleeps).hasSize(2);
+    }
+
+    private static String flood(int retryAfter) {
+        return "{\"ok\":false,\"error_code\":429,\"description\":\"Too Many Requests\","
+                + "\"parameters\":{\"retry_after\":" + retryAfter + "}}";
+    }
+
+    @ParameterizedTest(name = "retry_after {0}s with max-retry-wait 10s: waited out {1}")
+    @CsvSource({"9, true", "10, true", "11, false", "60, false"})
+    void aWaitAtMaxRetryWaitIsServedAndOneSecondAboveFailsAtOnce(int retryAfter, boolean waitedOut) {
+        API.script("sendMessage", 429, flood(retryAfter));
+
+        if (waitedOut) {
+            client.execute(send("hi"));
+            assertThat(sleeps).containsExactly(Duration.ofSeconds(retryAfter));
+        } else {
+            assertThatThrownBy(() -> client.execute(send("hi")))
+                    .isInstanceOf(TelegramApiException.class)
+                    .hasMessageContaining("more than max-retry-wait PT10S");
+            assertThat(sleeps).isEmpty();
+            assertThat(API.calls("sendMessage")).hasSize(1);
+        }
+    }
+
+    @ParameterizedTest(name = "max-call-duration {0}s, request-timeout 5s, retry_after 6s: {1} wait(s)")
+    @CsvSource({"5, 0", "10, 0", "13, 1", "16, 1", "19, 2"})
+    void aRetryStartsOnlyWhenItCanFinishInsideMaxCallDuration(int maxCallSeconds, int expectedWaits) {
+        for (int i = 0; i < 11; i++) {
+            API.script("sendMessage", 429, flood(6));
+        }
+        config.setMaxRetries(10);
+        config.setMaxRetryWait(Duration.ofSeconds(30));
+        config.setMaxCallDuration(Duration.ofSeconds(maxCallSeconds));
+        client = new TelegramClient("main", config, sleeps::add);
+
+        assertThatThrownBy(() -> client.execute(send("hi")))
+                .isInstanceOf(TelegramApiException.class)
+                .hasMessageContaining("max-call-duration");
+
+        // each retry adds 6s of waiting and needs one more request-timeout (5s) to be able to finish; the real time of
+        // the attempts (a few ms) is why the limits sit two seconds above the sums 11, 17
+        assertThat(sleeps).hasSize(expectedWaits).allMatch(wait -> wait.equals(Duration.ofSeconds(6)));
+        assertThat(API.calls("sendMessage")).hasSize(expectedWaits + 1);
     }
 
     @Test

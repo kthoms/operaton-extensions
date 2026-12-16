@@ -51,7 +51,7 @@ public final class JiraClient {
         this.deployment = config.deploymentType();
         this.baseUrl = config.getBaseUrl();
         this.transport = new HttpTransport(name, config, deployment, sleeper);
-        this.operationNanos = config.getOperationTimeout().toNanos();
+        this.operationNanos = config.getMaxCallDuration().toNanos();
         this.deadlineNanos = 0;
     }
 
@@ -66,7 +66,7 @@ public final class JiraClient {
 
     /**
      * A view of this client for one operation: all calls made through it (a transition makes two,
-     * a search one per page) share one deadline of {@code operation-timeout}, and the operation
+     * a search one per page) share one deadline of {@code max-call-duration}, and the operation
      * fails when it expires. A client that was not made by this method treats every call as an
      * operation of its own.
      */
