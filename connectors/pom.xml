@@ -63,6 +63,7 @@
     <module>pagerduty</module>
     <module>aws-dynamodb</module>
     <module>data-transform</module>
+    <module>gcs</module>
     <module>zendesk</module>
     <!-- extensions:end -->
   </modules>
