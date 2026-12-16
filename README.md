@@ -144,7 +144,7 @@ yet shows its status, "Incubating".
 | [Go](clients/go/README.md) | `github.com/kthoms/operaton-extensions/clients/go` | External task client for Operaton in Go - long-polling fetch-and-lock, typed variables, retries and BPMN errors, graceful shutdown, standard library only. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Rust](clients/rust/README.md) | `operaton-external-task-client` (crates.io) | Async external task client for Operaton in Rust (crates.io operaton-external-task-client) on tokio and reqwest, with typed variables, filters, retries, BPMN errors, back-off and graceful shutdown. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [C# / .NET](clients/dotnet/README.md) | `Kthoms.Operaton.ExternalTaskClient` (NuGet) | External task client for Operaton in C# (.NET 8, NuGet Kthoms.Operaton.ExternalTaskClient) with long polling, typed variables, filters, retries, BPMN errors, back-off and graceful shutdown. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
-| [Bash](clients/bash/README.md) | `operaton-etc.sh` (file from the release tag) | External task client for Operaton in Bash - handlers are scripts or functions, exit codes decide complete, failure or BPMN error; long polling, typed variables, lock renewal, graceful shutdown, only curl and jq. | 2.0, 2.1, 2.2 | Incubating |
+| [Bash](clients/bash/README.md) | `operaton-etc.sh` (file from the release tag) | External task client for Operaton in Bash - handlers are scripts or functions, exit codes decide complete, failure or BPMN error; long polling, typed variables, lock renewal, graceful shutdown, only curl and jq. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 <!-- catalog:clients:end -->
 
 ## Quick start

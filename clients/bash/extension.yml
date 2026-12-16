@@ -13,7 +13,7 @@ tags:
   - { label: "Bash", category: runtime }
   - { label: "Incubating", category: concept }
 coordinates:
-  - { type: download, name: "operaton-etc.sh" }
+  - { type: download, name: "operaton-etc.sh", version: "0.1.0" }
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"

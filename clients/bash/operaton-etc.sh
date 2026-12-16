@@ -28,7 +28,7 @@
 # Sourcing this file only defines functions and variables; it starts nothing.
 
 # The client version; the release workflow rewrites this line.
-ETC_VERSION="0.1.0-SNAPSHOT"
+ETC_VERSION="0.1.0"
 
 if [ -z "${BASH_VERSINFO:-}" ] || [ "${BASH_VERSINFO[0]}" -lt 4 ] ||
   { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -lt 3 ]; }; then
