@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:operaton="http://operaton.org/schema/1.0/dmn"
+             id="token-echo-definitions" name="Token echo" namespace="http://operaton.org/extensions/secrets-provider/test">
+  <decision id="token-echo" name="Token echo" operaton:historyTimeToLive="P1D">
+    <decisionTable id="token-echo-table">
+      <input id="token-input" label="Token">
+        <inputExpression id="token-expression" typeRef="string" expressionLanguage="juel">
+          <text>${apiToken}</text>
+        </inputExpression>
+      </input>
+      <output id="configured" name="configured" typeRef="boolean"/>
+      <rule id="any-token">
+        <inputEntry id="any-token-entry"><text></text></inputEntry>
+        <outputEntry id="any-token-output"><text>true</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+</definitions>

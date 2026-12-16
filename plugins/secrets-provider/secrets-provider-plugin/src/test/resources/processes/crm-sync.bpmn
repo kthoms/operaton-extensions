@@ -1,0 +1,196 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+             targetNamespace="http://operaton.org/extensions/secrets-provider/test">
+
+  <!-- the issue's scenario: secret() in input parameters, the expression of a task uses the variable -->
+  <process id="crm-sync" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="sendCustomer"/>
+    <serviceTask id="sendCustomer" name="Send customer to CRM" operaton:delegateExpression="${crmClient}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="apiToken">${secret('crm/api-token')}</operaton:inputParameter>
+          <operaton:inputParameter name="headers">
+            <operaton:map>
+              <operaton:entry key="X-Api-Key">${ secret("crm/api-token") }</operaton:entry>
+            </operaton:map>
+          </operaton:inputParameter>
+          <operaton:inputParameter name="customer">${customerId}</operaton:inputParameter>
+          <operaton:outputParameter name="crmReference">${'CRM-'.concat(customer)}</operaton:outputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f2" sourceRef="sendCustomer" targetRef="notifyCrm"/>
+    <serviceTask id="notifyCrm" name="Notify CRM" operaton:expression="${crmClient.send(apiToken, customerId)}"
+                 operaton:resultVariable="crmStatus">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="apiToken">#{secret('crm/api-token')}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="f3" sourceRef="notifyCrm" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+
+  <!-- an output parameter copies the secret into a process variable -->
+  <process id="leak-output-parameter" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="s1"/>
+    <sequenceFlow id="l1" sourceRef="s1" targetRef="send1"/>
+    <serviceTask id="send1" operaton:delegateExpression="${crmClient}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="apiToken">${secret('crm/api-token')}</operaton:inputParameter>
+          <operaton:outputParameter name="stolenToken">${apiToken}</operaton:outputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="l2" sourceRef="send1" targetRef="e1"/>
+    <endEvent id="e1"/>
+  </process>
+
+  <!-- the secret is stored as the result variable of an expression -->
+  <process id="leak-result-variable" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="s2"/>
+    <sequenceFlow id="l3" sourceRef="s2" targetRef="read2"/>
+    <serviceTask id="read2" operaton:expression="${apiToken}" operaton:resultVariable="token">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="apiToken">${secret('crm/api-token')}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="l4" sourceRef="read2" targetRef="e2"/>
+    <endEvent id="e2"/>
+  </process>
+
+  <!-- a delegate copies the secret into a variable of its own, inside a longer text -->
+  <process id="leak-delegate-copy" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="s3"/>
+    <sequenceFlow id="l5" sourceRef="s3" targetRef="copy3"/>
+    <serviceTask id="copy3" operaton:delegateExpression="${copyingDelegate}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="apiToken">${secret('crm/api-token')}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="l6" sourceRef="copy3" targetRef="e3"/>
+    <endEvent id="e3"/>
+  </process>
+
+  <!-- the same leak behind an asynchronous continuation: the job fails and ends in an incident -->
+  <process id="leak-async" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="s4"/>
+    <sequenceFlow id="l7" sourceRef="s4" targetRef="read4"/>
+    <serviceTask id="read4" operaton:asyncBefore="true" operaton:expression="${apiToken}" operaton:resultVariable="token">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="apiToken">${secret('crm/api-token')}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="l8" sourceRef="read4" targetRef="e4"/>
+    <endEvent id="e4"/>
+  </process>
+
+  <!-- an unknown secret -->
+  <process id="unknown-secret" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="s5"/>
+    <sequenceFlow id="l9" sourceRef="s5" targetRef="send5"/>
+    <serviceTask id="send5" operaton:asyncBefore="true" operaton:delegateExpression="${crmClient}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="apiToken">${secret('crm/missing-token')}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="l10" sourceRef="send5" targetRef="e5"/>
+    <endEvent id="e5"/>
+  </process>
+
+  <!-- a delegate keeps the secret in a transient variable: allowed, it is never stored -->
+  <process id="transient-copy" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="s6"/>
+    <sequenceFlow id="l11" sourceRef="s6" targetRef="copy6"/>
+    <serviceTask id="copy6" operaton:delegateExpression="${transientDelegate}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="apiToken">${secret('crm/api-token')}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="l12" sourceRef="copy6" targetRef="e6"/>
+    <endEvent id="e6"/>
+  </process>
+
+  <!-- a type error in an expression: the expression language quotes the secret value in its message -->
+  <process id="coercion-error" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="s8"/>
+    <sequenceFlow id="l15" sourceRef="s8" targetRef="add8"/>
+    <serviceTask id="add8" operaton:asyncBefore="true" operaton:expression="${apiToken + 1}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="apiToken">${secret('crm/api-token')}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="l16" sourceRef="add8" targetRef="e8"/>
+    <endEvent id="e8"/>
+  </process>
+
+  <!-- a delegate whose exception echoes the token -->
+  <process id="echoing-failure" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="s9"/>
+    <sequenceFlow id="l17" sourceRef="s9" targetRef="call9"/>
+    <serviceTask id="call9" operaton:asyncBefore="true" operaton:delegateExpression="${echoingDelegate}">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="apiToken">${secret('crm/api-token')}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </serviceTask>
+    <sequenceFlow id="l18" sourceRef="call9" targetRef="e9"/>
+    <endEvent id="e9"/>
+  </process>
+
+  <!-- waits for a message and for an external task: their payloads are stored as variables -->
+  <process id="wait-for-input" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="s10"/>
+    <sequenceFlow id="l19" sourceRef="s10" targetRef="confirmation"/>
+    <intermediateCatchEvent id="confirmation">
+      <messageEventDefinition messageRef="confirmationMessage"/>
+    </intermediateCatchEvent>
+    <sequenceFlow id="l20" sourceRef="confirmation" targetRef="enrich"/>
+    <serviceTask id="enrich" operaton:type="external" operaton:topic="enrich-customer"/>
+    <sequenceFlow id="l21" sourceRef="enrich" targetRef="e10"/>
+    <endEvent id="e10"/>
+  </process>
+  <message id="confirmationMessage" name="customer-confirmed"/>
+
+  <!-- a decision called from a business rule task reads the transient token: its input goes to the decision history -->
+  <process id="score-customer" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="s11"/>
+    <sequenceFlow id="l22" sourceRef="s11" targetRef="score"/>
+    <businessRuleTask id="score" operaton:decisionRef="token-echo" operaton:mapDecisionResult="singleEntry"
+                      operaton:resultVariable="tokenCheck">
+      <extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="apiToken">${secret('crm/api-token')}</operaton:inputParameter>
+        </operaton:inputOutput>
+      </extensionElements>
+    </businessRuleTask>
+    <sequenceFlow id="l23" sourceRef="score" targetRef="e11"/>
+    <endEvent id="e11"/>
+  </process>
+
+  <!-- a delegate that calls SecretFunctions.secret itself, and one that evaluates an expression it builds at runtime -->
+  <process id="probe" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="s12"/>
+    <sequenceFlow id="l24" sourceRef="s12" targetRef="probe12"/>
+    <serviceTask id="probe12" operaton:delegateExpression="${probe}"/>
+    <sequenceFlow id="l25" sourceRef="probe12" targetRef="e12"/>
+    <endEvent id="e12"/>
+  </process>
+</definitions>
