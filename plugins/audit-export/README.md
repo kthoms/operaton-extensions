@@ -131,7 +131,7 @@ operation log; every property change, also one made under the exporter's user id
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.audit-export</groupId>
   <artifactId>audit-export-plugin-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -141,7 +141,7 @@ operation log; every property change, also one made under the exporter's user id
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.audit-export</groupId>
   <artifactId>audit-export-plugin</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -162,7 +162,7 @@ or in `operaton.cfg.xml`:
 </list></property>
 ```
 
-**Shared engine / distribution**: put `audit-export-plugin-0.1.0.jar` into the container's `lib/` and add the plugin
+**Shared engine / distribution**: put `audit-export-plugin-0.2.0.jar` into the container's `lib/` and add the plugin
 class and its properties to the `process-engine` element of `bpm-platform.xml`. The plugin has no dependencies besides
 the engine and SLF4J.
 
@@ -233,7 +233,8 @@ start with a message that names the setting and never the value.
 | `enabled` | `true` | Register the plugin (Spring Boot only). |
 | `sink` | `http` | `http`, `syslog-tcp` or `syslog-udp`. |
 | `format` | `json` | `json`, `cef` or `rfc5424`. |
-| `http.url` | none, required for `http` | Receiver URL (`http` or `https`; the JVM trust store applies). Plain `http` with `http.authorization` logs a `WARN`. |
+| `http.url` | none, required for `http` | Receiver URL (`http` or `https`; the JVM trust store applies). Plain `http` to a non-loopback host needs `http.allow-insecure-http`. |
+| `http.allow-insecure-http` | `false` | Allows an `http://` `http.url` for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so the audit events and credentials do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `http.authorization` | none | Complete `Authorization` header value, e.g. `Bearer <token>` or `Splunk <token>`. Never logged. |
 | `http.headers.*` | empty | Extra headers. |
 | `http.timeout` | `10s` | Connect and request timeout. |
@@ -295,14 +296,16 @@ every minor above.
 
 [`example/`](example/): an expense claim process whose operation log (the manager's approval, an authorization change)
 is exported to an HTTP collector, and which keeps its events through a collector outage. Run it with
-`docker compose up -d --wait`, `../../../mvnw spring-boot:run` (from `plugins/audit-export/example`) and
-`../../../mvnw verify` for the Testcontainers IT.
+`docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip` and
+`./mvnw -pl example spring-boot:run` (from `plugins/audit-export`) and
+`./mvnw verify` for the Testcontainers IT.
 
 ## Development
 
 ```bash
-./mvnw -B -pl plugins/audit-export -amd verify
-./mvnw -B -pl plugins/audit-export/audit-export-plugin -am verify -Doperaton.version=2.0.0   # one minor, see compatibility/
+cd plugins/audit-export   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify
+./mvnw -B -pl audit-export-plugin -am verify -Doperaton.version=2.0.0   # one minor, see compatibility/
 ```
 
 The tests use real embedded engines (H2) and in-test receivers (an HTTP server, TCP and UDP syslog sockets); the

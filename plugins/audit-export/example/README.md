@@ -21,9 +21,10 @@ JDK 21 and Docker.
 ## Run it
 
 ```bash
-chmod +x ../../../mvnw
-docker compose up -d --wait   # PostgreSQL on 5432, the SIEM stand-in (WireMock) on 8089
-../../../mvnw spring-boot:run
+cd plugins/audit-export                               # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL on 5432, the SIEM stand-in (WireMock) on 8089
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo); users alice/alice and bob/bob are created at startup
 ```
 
@@ -37,9 +38,9 @@ HTTP collector: it accepts `POST /siem/events` and records every request.
 2. Within `poll-interval` (5 s, after the 2 s `commit-lag`) look at what the collector received:
    `http://localhost:8089/__admin/requests`. The request bodies are JSON arrays; each element has an `id` (the dedupe
    key), `userId`, `entityType`, `operationType` and the ids of the process instance and task.
-3. Error path: stop the collector (`docker compose stop siem`), approve another claim, and watch the application log:
+3. Error path: stop the collector (`docker compose -f example/compose.yaml stop siem`), approve another claim, and watch the application log:
    `audit-export: export cycle 1 failed, retrying in … ms`, with growing delays. Start it again
-   (`docker compose start siem`): the missed events arrive in the next request, and the cursor
+   (`docker compose -f example/compose.yaml start siem`): the missed events arrive in the next request, and the cursor
    (`select * from act_ge_property where name_ like 'audit-export%'`) moves on.
 
 ## How it works
@@ -52,7 +53,7 @@ HTTP collector: it accepts `POST /siem/events` and records every request.
 ## Test it
 
 ```bash
-../../../mvnw verify          # Testcontainers integration test (PostgreSQL and WireMock), Docker required
+./mvnw verify                 # from the extension's root: extension tests and the example's Testcontainers integration test (PostgreSQL and WireMock), Docker required
 ```
 
 [`ExpenseClaimAuditExportIT`](src/test/java/io/github/kthoms/operaton/plugin/auditexport/example/ExpenseClaimAuditExportIT.java)
