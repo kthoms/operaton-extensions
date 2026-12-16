@@ -443,6 +443,18 @@ class BuildSelectionTest(unittest.TestCase):
             cls.git("tag", "-d", *tags)
         shutil.copytree(ROOT / ".github" / "scripts", cls.dir / ".github" / "scripts", dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("__pycache__"))
+        # The minor tests expect connectors/s3 to declare exactly 2.0, 2.1 and 2.2; pin that in the clone so that a
+        # new minor added to the real manifest does not change what the tests see.
+        manifest = cls.dir / "connectors/s3/extension.yml"
+        text = manifest.read_text(encoding="utf-8")
+        pinned = re.sub(r"(?m)^compatibility: \[[^\]]*\]$", "compatibility: [2.0, 2.1, 2.2]", text, count=1)
+        pinned = re.sub(r'(?m)^requires: "Operaton [^"]*"$', 'requires: "Operaton 2.0, 2.1, 2.2"', pinned, count=1)
+        if "compatibility: [2.0, 2.1, 2.2]" not in pinned or 'requires: "Operaton 2.0, 2.1, 2.2"' not in pinned:
+            raise AssertionError("connectors/s3/extension.yml has no compatibility or requires line to pin")
+        manifest.write_text(pinned, encoding="utf-8")
+        for minor in ("2.0", "2.1", "2.2"):
+            if not (cls.dir / f"compatibility/operaton-{minor}/pom.xml").is_file():
+                raise AssertionError(f"compatibility/operaton-{minor}/pom.xml is missing; the minor tests need it")
         cls.git("add", "-A")
         cls.git("commit", "-q", "--allow-empty", "-m", "base")
         cls.base = cls.git("rev-parse", "HEAD").strip()
