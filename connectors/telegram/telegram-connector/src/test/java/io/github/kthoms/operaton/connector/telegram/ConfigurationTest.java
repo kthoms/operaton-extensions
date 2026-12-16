@@ -136,9 +136,9 @@ class ConfigurationTest {
                 .hasMessage("The default Telegram bot 'b' is not configured; configured: [a]");
         assertThatThrownBy(() -> new TelegramBotRegistry(Map.of("a", bot()), null, 0))
                 .hasMessageContaining("string-variable-limit must be between 1 and 4000")
-                .hasMessageContaining("not 0");
+                .hasMessageContaining("was 0");
         assertThatThrownBy(() -> new TelegramBotRegistry(Map.of("a", bot()), null, 4001))
-                .hasMessageContaining("not 4001");
+                .hasMessageContaining("was 4001");
         assertThat(new TelegramBotRegistry(Map.of("a", bot()), null, 4000).stringVariableLimit())
                 .isEqualTo(4000);
         assertThat(new TelegramBotRegistry(Map.of("a", bot()), null, 1).stringVariableLimit())

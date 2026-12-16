@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.telegram.TelegramCall;
 import io.github.kthoms.operaton.connector.telegram.TelegramClient;
 import io.github.kthoms.operaton.connector.telegram.TelegramException;
 import io.github.kthoms.operaton.connector.telegram.TelegramOperation;
+import io.github.kthoms.operaton.connector.telegram.internal.LongText;
 import java.sql.SQLNonTransientConnectionException;
 import java.sql.SQLRecoverableException;
 import java.sql.SQLTransientException;
@@ -20,15 +21,12 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import org.operaton.bpm.engine.MismatchingMessageCorrelationException;
 import org.operaton.bpm.engine.OptimisticLockingException;
-import org.operaton.bpm.engine.ProcessEngineException;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
 import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.runtime.ExecutionQuery;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.runtime.ProcessInstantiationBuilder;
-import org.operaton.bpm.engine.variable.Variables;
-import org.operaton.bpm.engine.variable.value.ObjectValue;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -224,38 +222,23 @@ public final class UpdateDispatcher {
 
     /**
      * The variables: a text longer than {@code string-variable-limit} is stored whole as an object value in the JSON
-     * data format (as the other connectors of this repository do), never cut. That needs the engine's JSON serializer
-     * (Spin); without it the update is refused loudly instead of losing text.
+     * data format (through {@link LongText}), never cut. That needs the engine's JSON serializer (Spin); without it the
+     * update is refused loudly instead of losing text.
      */
     private Map<String, Object> variables(CompiledRoute route, TelegramUpdate update, Matcher matcher) {
         Map<String, Object> values = new LinkedHashMap<>();
         route.variables().forEach((name, ref) -> {
             Object value = ref.eval(update, matcher, route.id());
-            if (value instanceof String text && text.length() > stringVariableLimit) {
-                value = longText(route, update, name, ref, text);
+            try {
+                values.put(name, LongText.value(value, stringVariableLimit, engineConfiguration));
+            } catch (TelegramException e) {
+                throw new UpdateRejectedException(
+                        "Route '" + route.id() + "': variable '" + name + "' ('" + ref.source() + "') of update "
+                                + update.updateId() + " cannot be stored: " + e.getMessage(),
+                        e);
             }
-            values.put(name, value);
         });
         return values;
-    }
-
-    private ObjectValue longText(CompiledRoute route, TelegramUpdate update, String name, ValueRef ref, String text) {
-        ObjectValue value = Variables.objectValue(text)
-                .serializationDataFormat(Variables.SerializationDataFormats.JSON)
-                .create();
-        String refusal = "Route '" + route.id() + "': variable '" + name + "' ('" + ref.source() + "') of update "
-                + update.updateId() + " has " + text.length() + " characters, more than the string-variable-limit of "
-                + stringVariableLimit + ", and the engine has no serializer for the data format application/json to"
-                + " store it whole; add operaton-engine-plugin-spin and operaton-spin-dataformat-json-jackson to the"
-                + " engine, or raise string-variable-limit (at most 4000)";
-        try {
-            if (engineConfiguration.getVariableSerializers().findSerializerForValue(value) == null) {
-                throw new UpdateRejectedException(refusal);
-            }
-        } catch (ProcessEngineException e) {
-            throw new UpdateRejectedException(refusal, e);
-        }
-        return value;
     }
 
     private Outcome correlate(

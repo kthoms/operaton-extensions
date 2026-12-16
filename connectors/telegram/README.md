@@ -165,6 +165,13 @@ operaton.extensions.connector.telegram:
 
 **Outbound calls and job retries.** Only flood control (429) is retried inside a call, by sleeping in the calling thread (the job executor thread and its transaction for a service task) for up to `max-retry-wait`, at most `max-retries` times. A transport failure or a 5xx answer fails the call; the job retry then sends again, and if Telegram had already carried out the first request the chat gets the message twice. Configure job retries with that in mind.
 
+### Long texts and the string-variable-limit
+
+A string variable is stored in a column of 2000 characters on Oracle and 4000 on the other databases. The connector writes text into variables in two places, and both go through `LongText`, a per-connector copy of the helper that CIB seven uses for its AI agent connector: text up to `string-variable-limit` (default 2000, 1 to 4000; any other value stops the application at startup) is stored as a string, longer text as an object value in the JSON data format that reads back as the same string. That needs Spin JSON (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`) in the engine.
+
+- **Inbound.** The variables of a route (see [Receiving updates](#receiving-updates), Values). Without Spin an update with a text over the limit is dropped with an ERROR log before anything is started or correlated. A correlation key over the limit is dropped too.
+- **Outbound.** The delegate stores `telegramFileId` through `LongText`. Telegram documents no maximum for a `file_id`; the delegate assumes it fits 512 characters. `sendDocument` and `sendPhoto` send a file, and a failure to store the answer afterwards would make every job retry send the file again, so with a `string-variable-limit` below 512 and no Spin the delegate refuses them before the request. With the default limit they need no Spin. `sendMessage` and the other methods answer with numbers only (`messageId`, `chatId`, `date`) and are never refused. The connector (Connect API) returns its results to the output mapping of the modeller, which stores them; map a long text there with `${S(value)}`.
+
 ## Configuration
 
 Spring Boot prefix `operaton.extensions.connector.telegram.`; on a plain engine the same names are the setters of `TelegramConnectorPlugin` (`bots`, `defaultBot`, `stringVariableLimit`, `routes`, `autoStartInbound`, `shutdownTimeout`), `TelegramBotConfig` and `InboundRoute`.
@@ -173,7 +180,7 @@ Spring Boot prefix `operaton.extensions.connector.telegram.`; on a plain engine 
 |---|---|---|
 | `enabled` | `true` | Starter only: `false` switches the auto-configuration off. |
 | `default-bot` | | Bot used when a call names none; optional with exactly one bot. |
-| `string-variable-limit` | `2000` | Longest text from an update stored as a string variable, 1 to 4000; longer text is never cut (see Values). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup. |
+| `string-variable-limit` | `2000` | Longest text the connector stores as a string variable (text from an update, the delegate's `fileId`), 1 to 4000; longer text is never cut but stored as a JSON object value (see [Long texts](#long-texts-and-the-string-variable-limit)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup. Plugin setter `setStringVariableLimit`. |
 | `shutdown-timeout` | `PT10S` | How long stopping waits for an update in progress. |
 | `webhook.base-path` | `/telegram/webhook` | Starter only: path prefix of the webhook endpoint. |
 | `bots.<name>.token` | (required) | Bot token from BotFather. Never logged, never in a message. |

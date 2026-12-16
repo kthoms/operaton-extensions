@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.operaton.bpm.engine.delegate.BpmnError;
 
 /**
@@ -34,7 +35,23 @@ public final class TelegramActions {
      */
     public static Map<String, Object> execute(
             TelegramBotRegistry registry, Map<String, Object> parameters, boolean strict, Set<String> extra) {
+        return execute(registry, parameters, strict, extra, call -> {});
+    }
+
+    /**
+     * Like {@link #execute(TelegramBotRegistry, Map, boolean, Set)}, but hands the parsed call to {@code beforeCall}
+     * first. The hook runs before anything is sent, so it can refuse a call whose result could not be stored.
+     *
+     * @param beforeCall inspects the call before it is made; an exception it throws stops the call
+     */
+    public static Map<String, Object> execute(
+            TelegramBotRegistry registry,
+            Map<String, Object> parameters,
+            boolean strict,
+            Set<String> extra,
+            Consumer<TelegramCall> beforeCall) {
         TelegramCall call = TelegramParams.parse(parameters, strict, extra, registry);
+        beforeCall.accept(call);
         TelegramClient client = registry.bot(call.bot());
         Object result;
         try {

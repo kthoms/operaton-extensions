@@ -6,13 +6,18 @@ package io.github.kthoms.operaton.connector.telegram.delegate;
 
 import io.github.kthoms.operaton.connector.telegram.TelegramActions;
 import io.github.kthoms.operaton.connector.telegram.TelegramBotRegistry;
+import io.github.kthoms.operaton.connector.telegram.TelegramCall;
 import io.github.kthoms.operaton.connector.telegram.TelegramException;
+import io.github.kthoms.operaton.connector.telegram.TelegramOperation;
+import io.github.kthoms.operaton.connector.telegram.internal.LongText;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 import org.operaton.bpm.engine.delegate.JavaDelegate;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.context.Context;
 import org.operaton.bpm.engine.variable.VariableMap;
 import org.operaton.bpm.engine.variable.value.FileValue;
 import org.operaton.bpm.engine.variable.value.TypedValue;
@@ -27,6 +32,9 @@ import org.operaton.bpm.engine.variable.value.TypedValue;
  * photoVariable}: a file variable keeps its file name and content type, a byte array needs {@code fileName}. Stateless and
  * therefore safe as a singleton bean or when instantiated per class name. The no-argument constructor finds the bots
  * through the engine that runs the task.
+ *
+ * <p>Every text result passes through {@link LongText}: one longer than the {@code string-variable-limit} is stored as
+ * a JSON object value (needs Spin JSON), see the README.
  */
 public class TelegramDelegate implements JavaDelegate {
 
@@ -38,6 +46,9 @@ public class TelegramDelegate implements JavaDelegate {
 
     /** The delegate-only parameter naming the process variable (a file or bytes) to send as {@code photo}. */
     public static final String PHOTO_VARIABLE = "photoVariable";
+
+    /** The longest file id assumed: Telegram documents no maximum for a {@code file_id}. */
+    private static final int FILE_ID_LENGTH = 512;
 
     private final TelegramBotRegistry registry;
 
@@ -62,8 +73,14 @@ public class TelegramDelegate implements JavaDelegate {
         fromVariable(execution, parameters, DOCUMENT_VARIABLE, "document");
         fromVariable(execution, parameters, PHOTO_VARIABLE, "photo");
         TelegramBotRegistry bots = registry != null ? registry : TelegramBotRegistry.current();
+        ProcessEngineConfigurationImpl configuration = Context.getProcessEngineConfiguration();
+        int limit = bots.stringVariableLimit();
         Map<String, Object> result = TelegramActions.execute(
-                bots, parameters, false, Set.of(RESULT_PREFIX, DOCUMENT_VARIABLE, PHOTO_VARIABLE));
+                bots,
+                parameters,
+                false,
+                Set.of(RESULT_PREFIX, DOCUMENT_VARIABLE, PHOTO_VARIABLE),
+                call -> refuseUnstorableFileId(call, limit, configuration));
 
         Object configured = parameters.get(RESULT_PREFIX);
         String prefix = configured == null || configured.toString().isBlank()
@@ -74,7 +91,26 @@ public class TelegramDelegate implements JavaDelegate {
                     prefix
                             + entry.getKey().substring(0, 1).toUpperCase(Locale.ROOT)
                             + entry.getKey().substring(1),
-                    entry.getValue());
+                    LongText.value(entry.getValue(), limit, configuration));
+        }
+    }
+
+    /**
+     * A document or photo is sent, and Telegram answers with its file id, text that Telegram documents without a
+     * maximum (assumed to fit {@value #FILE_ID_LENGTH} characters). A send that changes something must not fail while
+     * storing its result: the job would run again and send the file a second time. So when the id could exceed the
+     * limit and the engine cannot store a JSON object value, the send is refused before the request.
+     */
+    private static void refuseUnstorableFileId(
+            TelegramCall call, int limit, ProcessEngineConfigurationImpl configuration) {
+        if ((call.operation() == TelegramOperation.SEND_DOCUMENT || call.operation() == TelegramOperation.SEND_PHOTO)
+                && FILE_ID_LENGTH > limit) {
+            LongText.requireStorable(
+                    configuration,
+                    call.operation().method(),
+                    "the result may hold a file id of " + FILE_ID_LENGTH
+                            + " characters and the string-variable-limit is only " + limit,
+                    FILE_ID_LENGTH);
         }
     }
 

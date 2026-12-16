@@ -120,9 +120,9 @@ class LongInboundValuesTest {
                         logs,
                         Level.ERROR,
                         "update 3001 cannot be handled and is dropped: Route 'feedback': variable 'feedback'"
-                                + " ('group:text') of update 3001 has 2500 characters, more than the"
-                                + " string-variable-limit of 2000, and the engine has no serializer for the data format"
-                                + " application/json"));
+                                + " ('group:text') of update 3001 cannot be stored: Cannot store a text of 2500"
+                                + " characters (more than 2000, the string-variable-limit): the engine has no"
+                                + " serializer for the data format application/json"));
         assertThat(count("feedback")).isZero();
         assertThat(logs.list).noneMatch(e -> e.getFormattedMessage().contains("cut"));
     }
