@@ -309,7 +309,7 @@ final class ODataHttp {
                 throw withMessage(
                         failure,
                         failure.getMessage() + " (waiting " + wait
-                                + " to retry does not fit into the operation-timeout " + config.getOperationTimeout()
+                                + " to retry does not fit into the max-call-duration " + config.getMaxCallDuration()
                                 + ")",
                         requested);
             }
@@ -346,13 +346,13 @@ final class ODataHttp {
     /**
      * One exchange under a single deadline that covers connecting, the headers and the whole body
      * ({@link HttpRequest#timeout} alone stops at the headers): {@code request-timeout}, or what is
-     * left of the operation's {@code operation-timeout} when that is less. On expiry the exchange is
+     * left of the operation's {@code max-call-duration} when that is less. On expiry the exchange is
      * cancelled.
      */
     private Response send(HttpRequest request, String what, long deadlineNanos) {
         long remaining = deadlineNanos - System.nanoTime();
         if (remaining <= 0) {
-            throw new ODataException(what + " was not started: the operation-timeout " + config.getOperationTimeout()
+            throw new ODataException(what + " was not started: the max-call-duration " + config.getMaxCallDuration()
                     + " of the operation it belongs to has expired");
         }
         long requestNanos = config.getRequestTimeout().toNanos();
@@ -367,7 +367,7 @@ final class ODataHttp {
             exchange.cancel(true);
             if (operationLimited) {
                 throw new ODataException(
-                        what + " did not complete within the operation-timeout " + config.getOperationTimeout()
+                        what + " did not complete within the max-call-duration " + config.getMaxCallDuration()
                                 + " of the operation it belongs to",
                         e);
             }
@@ -556,7 +556,7 @@ final class ODataHttp {
             if (wait.compareTo(config.getMaxRetryWait()) > 0 || wait.toNanos() >= deadlineNanos - System.nanoTime()) {
                 throw new ODataException("Cannot obtain an access token from " + what + ": HTTP " + status
                         + ", the service asks to wait " + wait + ", which exceeds max-retry-wait "
-                        + config.getMaxRetryWait() + " or the operation-timeout");
+                        + config.getMaxRetryWait() + " or the max-call-duration");
             }
             retries++;
             LOG.warn("{} answered HTTP {}; retry {}/{} after {}", what, status, retries, config.getMaxRetries(), wait);

@@ -24,6 +24,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * Retry, throttling, token renewal and error mapping of {@link GraphClient}. The 429 body is the
@@ -113,6 +115,90 @@ class GraphClientTest {
                         GraphApiException.class,
                         e -> assertThat(e.getRetryAfter()).isEqualTo(Duration.ofMinutes(10)));
         assertThat(slept).isEmpty();
+        GraphStub.SERVER.verify(1, getRequestedFor(urlEqualTo("/v1.0/ping")));
+    }
+
+    @ParameterizedTest(name = "Retry-After {0}s with max-retry-wait 5s: waited out {1}")
+    @CsvSource({"4, true", "5, true", "6, false", "60, false"})
+    void aWaitAtMaxRetryWaitIsServedAndOneSecondAboveFailsAtOnce(int retryAfter, boolean waitedOut) {
+        GraphStub.SERVER.stubFor(get(urlEqualTo("/v1.0/ping"))
+                .inScenario("boundary")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(aResponse()
+                        .withStatus(429)
+                        .withHeader("Retry-After", Integer.toString(retryAfter))
+                        .withBody(THROTTLED))
+                .willSetStateTo("ok"));
+        GraphStub.SERVER.stubFor(get(urlEqualTo("/v1.0/ping"))
+                .inScenario("boundary")
+                .whenScenarioStateIs("ok")
+                .willReturn(aResponse().withBody("{}")));
+        config.setMaxRetryWait(Duration.ofSeconds(5));
+        GraphClient limited = clientFor(config);
+
+        if (waitedOut) {
+            limited.get("/ping", Map.of());
+            assertThat(slept).containsExactly(Duration.ofSeconds(retryAfter));
+        } else {
+            assertThatThrownBy(() -> limited.get("/ping", Map.of()))
+                    .isInstanceOfSatisfying(
+                            GraphApiException.class,
+                            e -> assertThat(e.getRetryAfter()).isEqualTo(Duration.ofSeconds(retryAfter)));
+            assertThat(slept).isEmpty();
+            GraphStub.SERVER.verify(1, getRequestedFor(urlEqualTo("/v1.0/ping")));
+        }
+    }
+
+    @ParameterizedTest(name = "max-call-duration {0}s, request-timeout 5s, Retry-After 6s: {1} wait(s)")
+    @CsvSource({"10, 0", "13, 1", "16, 1", "19, 2"})
+    void aRetryStartsOnlyWhenItCanFinishInsideMaxCallDuration(int maxCallSeconds, int expectedWaits) {
+        GraphStub.SERVER.stubFor(get(urlEqualTo("/v1.0/ping"))
+                .willReturn(aResponse()
+                        .withStatus(429)
+                        .withHeader("Retry-After", "6")
+                        .withBody(THROTTLED)));
+        config.setRequestTimeout(Duration.ofSeconds(5));
+        config.setMaxRetryWait(Duration.ofSeconds(30));
+        config.setMaxRetries(10);
+        config.setMaxCallDuration(Duration.ofSeconds(maxCallSeconds));
+        GraphClient bounded = clientFor(config);
+
+        assertThatThrownBy(() -> bounded.get("/ping", Map.of())).isInstanceOf(GraphApiException.class);
+
+        // each retry adds 6s of waiting and needs one more request-timeout (5s) to be able to finish; the real time of
+        // the attempts (a few ms) is why the limits sit two seconds above the sums 11, 17
+        assertThat(slept).hasSize(expectedWaits).allMatch(wait -> wait.equals(Duration.ofSeconds(6)));
+        GraphStub.SERVER.verify(expectedWaits + 1, getRequestedFor(urlEqualTo("/v1.0/ping")));
+    }
+
+    @Test
+    void theTokenRequestSharesTheMaxCallDurationOfTheCall() {
+        // the token request is throttled once (Retry-After 6 s), then the Graph request is throttled as well: the call
+        // has 12 s and request-timeout is 5 s, so after the 6 s spent on the token the request may not wait again
+        GraphStub.SERVER.stubFor(post(urlEqualTo(GraphStub.TOKEN_PATH))
+                .inScenario("token")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .willReturn(aResponse().withStatus(429).withHeader("Retry-After", "6"))
+                .willSetStateTo("ok"));
+        GraphStub.SERVER.stubFor(post(urlEqualTo(GraphStub.TOKEN_PATH))
+                .inScenario("token")
+                .whenScenarioStateIs("ok")
+                .willReturn(aResponse()
+                        .withBody("{\"token_type\":\"Bearer\",\"expires_in\":3599,\"access_token\":\"t\"}")));
+        GraphStub.SERVER.stubFor(get(urlEqualTo("/v1.0/ping"))
+                .willReturn(aResponse()
+                        .withStatus(429)
+                        .withHeader("Retry-After", "6")
+                        .withBody(THROTTLED)));
+        config.setRequestTimeout(Duration.ofSeconds(5));
+        config.setMaxRetryWait(Duration.ofSeconds(30));
+        config.setMaxRetries(10);
+        config.setMaxCallDuration(Duration.ofSeconds(13));
+        GraphClient bounded = clientFor(config);
+
+        assertThatThrownBy(() -> bounded.get("/ping", Map.of())).isInstanceOf(GraphApiException.class);
+
+        assertThat(slept).containsExactly(Duration.ofSeconds(6)); // the token's wait only
         GraphStub.SERVER.verify(1, getRequestedFor(urlEqualTo("/v1.0/ping")));
     }
 

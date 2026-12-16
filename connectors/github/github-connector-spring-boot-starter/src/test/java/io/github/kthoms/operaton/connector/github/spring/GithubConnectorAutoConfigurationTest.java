@@ -83,6 +83,17 @@ class GithubConnectorAutoConfigurationTest {
     }
 
     @Test
+    void mapsMaxCallDuration() {
+        String token = P + "accounts.acme.token=ghp_test-token-not-real";
+        runner.withPropertyValues(token, P + "accounts.acme.max-call-duration=PT45S")
+                .run(context -> assertThat(context.getBean(GithubConnectorProperties.class)
+                                .getAccounts()
+                                .get("acme")
+                                .getMaxCallDuration())
+                        .isEqualTo(java.time.Duration.ofSeconds(45)));
+    }
+
+    @Test
     void canBeDisabled() {
         runner.withPropertyValues(P + "enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(GithubConnectorPlugin.class));

@@ -146,6 +146,8 @@ public final class TwilioClient {
             request.GET();
         }
         HttpRequest built = request.build();
+        long start = System.nanoTime();
+        Duration slept = Duration.ZERO;
         int retries = 0;
         while (true) {
             Response response = send(operation, built);
@@ -179,6 +181,21 @@ public final class TwilioClient {
                         scrub,
                         "still failing after " + retries + (retries == 1 ? " retry" : " retries"));
             }
+            Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+            if (slept.compareTo(elapsed) > 0) {
+                elapsed = slept; // a sleeper that does not really sleep (tests) still counts
+            }
+            // max-call-duration: the next attempt must be able to finish inside it, whatever it takes
+            if (elapsed.plus(wait).plus(config.getRequestTimeout()).compareTo(config.getMaxCallDuration()) > 0) {
+                throw failure(
+                        operation,
+                        response,
+                        error,
+                        requested,
+                        scrub,
+                        "not retrying: another attempt after " + wait + " could pass max-call-duration "
+                                + config.getMaxCallDuration());
+            }
             retries++;
             LOG.warn(
                     "{}HTTP {} while {}; retry {}/{} after {}",
@@ -188,6 +205,7 @@ public final class TwilioClient {
                     retries,
                     config.getMaxRetries(),
                     wait);
+            slept = slept.plus(wait);
             try {
                 sleeper.sleep(wait);
             } catch (InterruptedException e) {

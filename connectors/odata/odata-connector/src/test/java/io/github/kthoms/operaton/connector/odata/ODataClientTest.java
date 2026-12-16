@@ -852,12 +852,12 @@ class ODataClientTest {
     void theOperationHasOneDeadline() {
         ODataServiceConfig config = Fixture.basic(base);
         config.setRequestTimeout(Duration.ofSeconds(30));
-        config.setOperationTimeout(Duration.ofMillis(300));
+        config.setMaxCallDuration(Duration.ofMillis(300));
         ODATA.stubFor(get(urlPathEqualTo(ROOT_PATH + "/SalesOrders(1)"))
                 .willReturn(json(200, "{\"Id\":1}").withFixedDelay(3000)));
 
         assertThatThrownBy(() -> Fixture.client(config)
                         .execute(params("operation", "read", "entitySet", "SalesOrders", "key", 1), true))
-                .hasMessageContaining("operation-timeout");
+                .hasMessageContaining("max-call-duration");
     }
 }

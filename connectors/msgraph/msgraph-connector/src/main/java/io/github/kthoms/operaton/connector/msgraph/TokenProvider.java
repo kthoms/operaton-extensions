@@ -108,6 +108,11 @@ final class TokenProvider {
      * request of another job and then fails, instead of blocking behind a slow token endpoint.
      */
     String token() {
+        return token(new CallBudget(config.getMaxCallDuration(), config.getRequestTimeout()));
+    }
+
+    /** Like {@link #token()}, the token request counting against the budget of the call that needs the token. */
+    String token(CallBudget budget) {
         Cached current = cached.get();
         if (current != null && clock.instant().isBefore(current.expiresAt())) {
             return current.token();
@@ -129,7 +134,7 @@ final class TokenProvider {
             if (current != null && clock.instant().isBefore(current.expiresAt())) {
                 return current.token();
             }
-            return request();
+            return request(budget);
         } finally {
             lock.unlock();
         }
@@ -144,12 +149,12 @@ final class TokenProvider {
     }
 
     /** Called with the lock held. */
-    private String request() {
+    private String request(CallBudget budget) {
         if (config.delegated() && !refreshTokenLoaded) {
             loadRefreshToken();
             refreshTokenLoaded = true;
         }
-        HttpCaller.Raw raw = tokenRequest();
+        HttpCaller.Raw raw = tokenRequest(budget);
         if (!raw.successful()
                 && refreshToken != null
                 && "invalid_grant".equals(errorCode(raw))
@@ -160,7 +165,7 @@ final class TokenProvider {
                     account);
             refreshToken = config.getRefreshToken();
             store.save(account, new StoredRefreshToken(refreshToken, fingerprint()));
-            raw = tokenRequest();
+            raw = tokenRequest(budget);
         }
         String text = new String(raw.body(), StandardCharsets.UTF_8);
         if (!raw.successful()) {
@@ -229,7 +234,7 @@ final class TokenProvider {
         }
     }
 
-    private HttpCaller.Raw tokenRequest() {
+    private HttpCaller.Raw tokenRequest(CallBudget budget) {
         Map<String, String> form = new LinkedHashMap<>();
         form.put("client_id", config.getClientId());
         form.put("scope", config.getScope());
@@ -261,7 +266,8 @@ final class TokenProvider {
         Duration wait = config.getMaxRetryWait().compareTo(TOKEN_MAX_RETRY_WAIT) < 0
                 ? config.getMaxRetryWait()
                 : TOKEN_MAX_RETRY_WAIT;
-        return http.send(request, true, MAX_TOKEN_RESPONSE, Math.min(config.getMaxRetries(), TOKEN_MAX_RETRIES), wait);
+        return http.send(
+                request, true, MAX_TOKEN_RESPONSE, Math.min(config.getMaxRetries(), TOKEN_MAX_RETRIES), wait, budget);
     }
 
     /** The OAuth error code of a failed token answer (a short identifier such as {@code invalid_client}), or null. */
