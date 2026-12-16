@@ -160,6 +160,22 @@ public enum SftpAction {
         this.parameterNames = Set.of(parameterNames);
     }
 
+    /**
+     * The parameters of a delegate call, taken from the local variables of its scope: a local variable named like a
+     * credential or an endpoint is refused, every other local variable that is not a parameter of this operation is
+     * left alone (it belongs to the modeller).
+     */
+    public Map<String, Object> delegateParameters(Map<String, Object> locals) {
+        new SftpParams(id, locals).rejectConnectionSettings();
+        Map<String, Object> parameters = new HashMap<>();
+        for (Map.Entry<String, Object> local : locals.entrySet()) {
+            if (parameterNames.contains(local.getKey())) {
+                parameters.put(local.getKey(), local.getValue());
+            }
+        }
+        return parameters;
+    }
+
     /** The parameters this operation accepts; any other name on a call fails it. */
     public Set<String> parameterNames() {
         return parameterNames;

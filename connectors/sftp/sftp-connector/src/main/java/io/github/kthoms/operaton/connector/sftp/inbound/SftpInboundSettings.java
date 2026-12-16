@@ -185,11 +185,11 @@ public final class SftpInboundSettings {
         return stablePolls;
     }
 
+    /** How long a claimed file may stay claimed before another poller takes the claim over. */
     public Duration claimTimeout() {
         return claimTimeout;
     }
 
-    /** How long a claimed file may stay claimed before another poller takes the claim over. */
     public Duration pollInterval() {
         return pollInterval;
     }

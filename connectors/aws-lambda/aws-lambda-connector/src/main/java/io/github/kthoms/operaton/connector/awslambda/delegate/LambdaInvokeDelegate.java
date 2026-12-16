@@ -97,9 +97,11 @@ public class LambdaInvokeDelegate implements JavaDelegate {
             custom.put("operatonActivityId", execution.getCurrentActivityId());
             parameters.put("clientContext", Json.write(Map.of("custom", custom)));
         }
-        Map<String, Object> result = registry != null
-                ? LambdaInvokeAction.execute(registry, parameters)
-                : LambdaInvokeAction.execute(parameters);
+        // only the parameters of the operation reach the action; other local variables belong to the modeller
+        Map<String, Object> call = new HashMap<>(parameters);
+        call.keySet().retainAll(LambdaInvokeAction.PARAMETER_NAMES);
+        Map<String, Object> result =
+                registry != null ? LambdaInvokeAction.execute(registry, call) : LambdaInvokeAction.execute(call);
 
         Object configuredPrefix = parameters.get("resultPrefix");
         String prefix = configuredPrefix == null || configuredPrefix.toString().isBlank()

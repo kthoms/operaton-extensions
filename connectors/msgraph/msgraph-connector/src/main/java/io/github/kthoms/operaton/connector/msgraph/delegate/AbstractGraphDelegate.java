@@ -102,8 +102,10 @@ public abstract class AbstractGraphDelegate implements JavaDelegate {
         }
         GraphAccountRegistry accounts = registry != null ? registry : GraphAccountRegistry.current();
         int limit = accounts.stringVariableLimit();
+        // only the parameters of the operation reach the action; other local variables belong to the modeller
+        Map<String, Object> call = action.accepted(parameters);
         int writeResultLength = action.writeResultLength(
-                accounts.account(text(parameters.get("account"))).config(), parameters);
+                accounts.account(text(call.get("account"))).config(), call);
         if (writeResultLength > limit) {
             // a write whose result may not fit a string variable: find out that the engine cannot store it now,
             // not after Microsoft Graph applied the write, because the job retry would repeat it
@@ -115,7 +117,7 @@ public abstract class AbstractGraphDelegate implements JavaDelegate {
                             + " characters and the string-variable-limit is only " + limit,
                     writeResultLength);
         }
-        Map<String, Object> result = action.execute(accounts, parameters);
+        Map<String, Object> result = action.execute(accounts, call);
         writeResults(execution, parameters, result, limit);
     }
 

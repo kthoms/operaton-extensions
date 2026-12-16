@@ -49,4 +49,24 @@ class DelegateCredentialInputsTest {
                 .hasMessageContaining("the local variable '" + name + "' is refused as input")
                 .hasMessageNotContaining("do-not-leak-xyz");
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(
+            io.github.kthoms.operaton.connector.msgraph.internal.GraphAction.class)
+    void aMisspeltParameterFailsEveryOperation(
+            io.github.kthoms.operaton.connector.msgraph.internal.GraphAction action) {
+        Map<String, Object> parameters = new HashMap<>(Map.of("subjekt", "x"));
+        assertThatThrownBy(() -> action.execute(null, parameters))
+                .isInstanceOf(GraphException.class)
+                .hasMessageContaining(action.id() + ": unknown parameter(s) [subjekt]")
+                .hasMessageContaining("known: ");
+    }
+
+    @org.junit.jupiter.api.Test
+    void aDelegateLeavesAnUnrelatedLocalVariableAlone() {
+        io.github.kthoms.operaton.connector.msgraph.internal.GraphAction action =
+                io.github.kthoms.operaton.connector.msgraph.internal.GraphAction.DRIVE_LIST;
+        org.assertj.core.api.Assertions.assertThat(action.accepted(new HashMap<>(Map.of("maxItems", 5, "orderId", 7))))
+                .containsExactly(Map.entry("maxItems", 5));
+    }
 }

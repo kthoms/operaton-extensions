@@ -34,7 +34,24 @@ import org.operaton.bpm.engine.delegate.BpmnError;
 public enum GraphAction {
 
     /** https://learn.microsoft.com/en-us/graph/api/user-sendmail?view=graph-rest-1.0 */
-    MAIL_SEND("msgraph-mail-send") {
+    MAIL_SEND(
+            "msgraph-mail-send",
+            "account",
+            "bpmnErrorOn",
+            "user",
+            "to",
+            "cc",
+            "bcc",
+            "replyTo",
+            "subject",
+            "body",
+            "contentType",
+            "importance",
+            "saveToSentItems",
+            "attachment",
+            "attachmentName",
+            "attachmentContentType",
+            "attachments") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
             GraphAccountConfig config = client.config();
@@ -90,7 +107,17 @@ public enum GraphAction {
     },
 
     /** https://learn.microsoft.com/en-us/graph/api/driveitem-put-content?view=graph-rest-1.0 */
-    DRIVE_UPLOAD("msgraph-drive-upload") {
+    DRIVE_UPLOAD(
+            "msgraph-drive-upload",
+            "account",
+            "bpmnErrorOn",
+            "driveId",
+            "siteId",
+            "user",
+            "path",
+            "content",
+            "contentType",
+            "conflictBehavior") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
             GraphAccountConfig config = client.config();
@@ -115,7 +142,16 @@ public enum GraphAction {
     },
 
     /** https://learn.microsoft.com/en-us/graph/api/driveitem-get-content?view=graph-rest-1.0 */
-    DRIVE_DOWNLOAD("msgraph-drive-download") {
+    DRIVE_DOWNLOAD(
+            "msgraph-drive-download",
+            "account",
+            "bpmnErrorOn",
+            "driveId",
+            "siteId",
+            "user",
+            "path",
+            "itemId",
+            "maxSize") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
             GraphAccountConfig config = client.config();
@@ -150,7 +186,8 @@ public enum GraphAction {
     },
 
     /** https://learn.microsoft.com/en-us/graph/api/driveitem-list-children?view=graph-rest-1.0 */
-    DRIVE_LIST("msgraph-drive-list") {
+    DRIVE_LIST(
+            "msgraph-drive-list", "account", "bpmnErrorOn", "driveId", "siteId", "user", "path", "itemId", "maxItems") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
             GraphAccountConfig config = client.config();
@@ -194,7 +231,17 @@ public enum GraphAction {
     },
 
     /** https://learn.microsoft.com/en-us/graph/api/chatmessage-post?view=graph-rest-1.0 */
-    TEAMS_POST_MESSAGE("msgraph-teams-post-message") {
+    TEAMS_POST_MESSAGE(
+            "msgraph-teams-post-message",
+            "account",
+            "bpmnErrorOn",
+            "teamId",
+            "channelId",
+            "content",
+            "contentType",
+            "subject",
+            "importance",
+            "replyToId") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
             String path = "/teams/" + Uris.segment("teamId", p.requiredString("teamId")) + "/channels/"
@@ -228,7 +275,16 @@ public enum GraphAction {
     },
 
     /** https://learn.microsoft.com/en-us/graph/api/planner-post-tasks?view=graph-rest-1.0 */
-    PLANNER_CREATE_TASK("msgraph-planner-create-task") {
+    PLANNER_CREATE_TASK(
+            "msgraph-planner-create-task",
+            "account",
+            "bpmnErrorOn",
+            "planId",
+            "title",
+            "bucketId",
+            "dueDateTime",
+            "startDateTime",
+            "assignees") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
             Map<String, Object> task = new LinkedHashMap<>();
@@ -266,7 +322,18 @@ public enum GraphAction {
     },
 
     /** https://learn.microsoft.com/en-us/graph/api/todotasklist-post-tasks?view=graph-rest-1.0 */
-    TODO_CREATE_TASK("msgraph-todo-create-task") {
+    TODO_CREATE_TASK(
+            "msgraph-todo-create-task",
+            "account",
+            "bpmnErrorOn",
+            "user",
+            "listId",
+            "title",
+            "body",
+            "contentType",
+            "dueDateTime",
+            "importance",
+            "timeZone") {
         @Override
         Map<String, Object> run(GraphClient client, GraphParams p) {
             String user = user(client.config(), p);
@@ -314,9 +381,27 @@ public enum GraphAction {
     private static final Set<String> BPMN_ERROR_KINDS = Set.of("BAD_REQUEST", "FORBIDDEN", "NOT_FOUND", "CONFLICT");
 
     final String id;
+    private final Set<String> parameterNames;
 
-    GraphAction(String id) {
+    GraphAction(String id, String... parameterNames) {
         this.id = id;
+        this.parameterNames = Set.of(parameterNames);
+    }
+
+    /** The parameters this operation accepts; any other name on a call fails it. */
+    public Set<String> parameterNames() {
+        return parameterNames;
+    }
+
+    /** The entries of {@code parameters} that are parameters of this operation; the others are left alone. */
+    public Map<String, Object> accepted(Map<String, Object> parameters) {
+        Map<String, Object> accepted = new HashMap<>();
+        for (Map.Entry<String, Object> parameter : parameters.entrySet()) {
+            if (parameterNames.contains(parameter.getKey())) {
+                accepted.put(parameter.getKey(), parameter.getValue());
+            }
+        }
+        return accepted;
     }
 
     /**
@@ -435,6 +520,7 @@ public enum GraphAction {
      */
     public Map<String, Object> execute(GraphAccountRegistry registry, Map<String, Object> parameters) {
         GraphParams params = new GraphParams(id, parameters);
+        params.rejectUnknown(parameterNames);
         Set<String> bpmnErrorOn = bpmnErrorOn(params);
         GraphClient client = registry.account(params.string("account"));
         try {

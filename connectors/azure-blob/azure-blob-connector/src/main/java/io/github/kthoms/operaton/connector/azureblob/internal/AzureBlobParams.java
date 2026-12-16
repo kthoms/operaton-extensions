@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.azureblob.AzureBlobConnectorException
 import java.time.Duration;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -55,6 +56,18 @@ public final class AzureBlobParams {
                         + "' is not accepted on a call; credentials and endpoints are configured per store "
                         + "(operaton.extensions.connector.azure-blob.stores.<name>) and selected with 'store'");
             }
+        }
+    }
+
+    /** Refuses every parameter that is not in {@code known}, so a misspelt name fails instead of being ignored. */
+    public void rejectUnknown(Set<String> known) {
+        List<String> unknown = values.keySet().stream()
+                .filter(name -> !known.contains(name))
+                .sorted()
+                .toList();
+        if (!unknown.isEmpty()) {
+            throw new AzureBlobConnectorException(operation + ": unknown parameter(s) " + unknown + "; known: "
+                    + known.stream().sorted().toList());
         }
     }
 

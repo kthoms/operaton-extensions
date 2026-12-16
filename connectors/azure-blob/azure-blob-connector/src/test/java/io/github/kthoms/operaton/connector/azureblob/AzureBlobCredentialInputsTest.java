@@ -42,4 +42,29 @@ class AzureBlobCredentialInputsTest {
                 .hasMessageContaining("parameter '" + name + "' is not accepted on a call")
                 .hasMessageNotContaining("do-not-leak-xyz");
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.EnumSource(AzureBlobAction.class)
+    void aMisspeltParameterFailsEveryOperation(AzureBlobAction action) {
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("key", "k");
+        parameters.put("sourceKey", "k");
+        parameters.put("targetKey", "k2");
+        parameters.put("versoinId", "v1");
+        parameters
+                .keySet()
+                .removeIf(name ->
+                        !name.equals("versoinId") && !action.parameterNames().contains(name));
+        assertThatThrownBy(() -> action.execute(null, parameters))
+                .isInstanceOf(AzureBlobConnectorException.class)
+                .hasMessageContaining(action.id() + ": unknown parameter(s) [versoinId]")
+                .hasMessageContaining("known: ");
+    }
+
+    @org.junit.jupiter.api.Test
+    void aDelegateLeavesAnUnrelatedLocalVariableAlone() {
+        Map<String, Object> locals = new HashMap<>(Map.of("key", "k", "orderId", 7, "versoinId", "v"));
+        org.assertj.core.api.Assertions.assertThat(AzureBlobAction.DELETE.delegateParameters(locals))
+                .containsExactly(Map.entry("key", "k"));
+    }
 }

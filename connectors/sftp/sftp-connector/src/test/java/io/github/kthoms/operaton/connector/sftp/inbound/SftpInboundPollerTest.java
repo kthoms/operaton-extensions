@@ -341,6 +341,76 @@ class SftpInboundPollerTest {
     }
 
     @Test
+    void aStaleClaimOfAFileOutsideTheGlobOrInTheProcessedDirectoryIsLeftAlone() {
+        Dirs d = dirs();
+        long hourAgo = System.currentTimeMillis() - 3_600_000;
+        String other = "other.txt.claim-deadbeef-" + hourAgo;
+        String archived = "old.csv.claim-deadbeef-" + hourAgo;
+        upload(d.in() + "/" + other, "x");
+        upload(d.archive() + "/" + archived, "x");
+        // the processed directory lies below the watched one for this test
+        SftpInboundPoller poller =
+                poller(settings(d).directory(d.root()).glob("*.csv").depth(3).build());
+        assertThat(poller.pollOnce()).isZero();
+        assertThat(poller.pollOnce()).isZero();
+        assertThat(names(d.in())).containsExactly(other);
+        assertThat(names(d.archive())).containsExactly(archived);
+    }
+
+    @Test
+    void aStaleClaimWhoseOriginalNameIsTakenAgainIsReleasedUnderAnotherName() {
+        Dirs d = dirs();
+        upload(d.in() + "/dup.csv", "new");
+        upload(d.in() + "/dup.csv.claim-deadbeef-" + (System.currentTimeMillis() - 3_600_000), "old");
+        SftpInboundPoller poller = poller(settings(d).build());
+        // the first poll takes the claim over and dispatches dup.csv; the released file follows in the next one
+        poller.pollOnce();
+        poller.pollOnce();
+        assertThat(instances("order-file")).isEqualTo(2);
+        assertThat(names(d.in())).isEmpty();
+        assertThat(names(d.archive())).hasSize(2);
+    }
+
+    @Test
+    void aLiveClaimIsRenewedWhileItsCompletionIsRetried() throws Exception {
+        Dirs d = dirs();
+        upload(d.in() + "/x.csv", "x");
+        SftpInboundPoller poller =
+                poller(settings(d).processedDirectory("/forbidden/archive").build());
+        poller.pollOnce();
+        String first = names(d.in()).get(0);
+        Thread.sleep(20);
+        poller.pollOnce();
+        String second = names(d.in()).get(0);
+        assertThat(second).startsWith("x.csv.claim-").isNotEqualTo(first);
+        assertThat(claimTime(second)).isGreaterThan(claimTime(first));
+    }
+
+    private static long claimTime(String claimName) {
+        return Long.parseLong(claimName.substring(claimName.lastIndexOf('-') + 1));
+    }
+
+    @Test
+    void aPendingCompletionWhoseClaimWasTakenOverIsDroppedWithoutEndlessErrors() {
+        Dirs d = dirs();
+        upload(d.in() + "/x.csv", "x");
+        SftpInboundPoller poller =
+                poller(settings(d).processedDirectory("/forbidden/archive").build());
+        poller.pollOnce();
+        assertThat(instances("order-file")).isEqualTo(1);
+        long failures = poller.failedCount();
+        // another poller took the claim over and processed the file: the claim is gone
+        try (SftpSession s = server.open()) {
+            s.delete(d.in() + "/" + names(d.in()).get(0), false, false);
+        }
+        assertThat(poller.pollOnce()).isZero();
+        assertThat(poller.pollOnce()).isZero();
+        // the entry resolved at once: no failed completion is counted or logged again
+        assertThat(poller.failedCount()).isEqualTo(failures);
+        assertThat(instances("order-file")).isEqualTo(1);
+    }
+
+    @Test
     void twoPollersOnTheSameDirectoryDispatchEveryFileOnce() throws Exception {
         Dirs d = dirs();
         int files = 12;

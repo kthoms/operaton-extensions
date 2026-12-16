@@ -94,4 +94,42 @@ class SftpCallInputsTest {
             assertThat(action.parameterNames()).as(action.id()).contains("server");
         }
     }
+
+    /** The documented input names of every operation (README, Connectors): a parameter added to run() must be added here. */
+    private static final Map<SftpAction, java.util.Set<String>> DOCUMENTED = Map.of(
+            SftpAction.PUT,
+                    java.util.Set.of(
+                            "server", "path", "content", "createParents", "atomic", "overwrite", "permissions"),
+            SftpAction.GET, java.util.Set.of("server", "path", "maxSize", "deleteAfter"),
+            SftpAction.LIST, java.util.Set.of("server", "path", "glob", "regex", "depth", "types", "maxEntries"),
+            SftpAction.MOVE, java.util.Set.of("server", "source", "target", "createParents", "overwrite"),
+            SftpAction.DELETE, java.util.Set.of("server", "path", "recursive", "ignoreMissing"),
+            SftpAction.MKDIR, java.util.Set.of("server", "path", "parents", "permissions"));
+
+    @ParameterizedTest
+    @EnumSource(SftpAction.class)
+    void theAcceptedParametersAreTheDocumentedOnes(SftpAction action) {
+        assertThat(action.parameterNames()).as(action.id()).containsExactlyInAnyOrderElementsOf(DOCUMENTED.get(action));
+        String readme;
+        try {
+            readme = java.nio.file.Files.readString(java.nio.file.Path.of("..", "README.md"));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        String row = readme.lines()
+                .filter(l -> l.startsWith("| `" + action.id() + "`"))
+                .findFirst()
+                .orElseThrow();
+        for (String name : action.parameterNames()) {
+            if (!name.equals("server")) {
+                assertThat(row).as(action.id() + " README row names " + name).contains("`" + name + "`");
+            }
+        }
+    }
+
+    @Test
+    void aDelegateLeavesAnUnrelatedLocalVariableAlone() {
+        Map<String, Object> locals = new HashMap<>(Map.of("path", "/data/x", "orderId", 7, "overwite", false));
+        assertThat(SftpAction.MKDIR.delegateParameters(locals)).containsExactly(Map.entry("path", "/data/x"));
+    }
 }

@@ -84,4 +84,57 @@ class S3CallInputsTest {
                 .hasMessageContaining("parameter 'Token' is not accepted on a call")
                 .hasMessageNotContaining("do-not-leak-xyz");
     }
+
+    /** The documented input names of every operation (README): a parameter added to run() must be added here. */
+    private static final Map<S3Action, java.util.Set<String>> DOCUMENTED = Map.of(
+            S3Action.PUT, java.util.Set.of("store", "bucket", "key", "content", "contentType", "metadata"),
+            S3Action.GET, java.util.Set.of("store", "bucket", "key", "versionId", "maxSize"),
+            S3Action.LIST, java.util.Set.of("store", "bucket", "prefix", "maxKeys", "delimiter", "continuationToken"),
+            S3Action.DELETE, java.util.Set.of("store", "bucket", "key", "versionId"),
+            S3Action.COPY,
+                    java.util.Set.of(
+                            "store",
+                            "bucket",
+                            "sourceBucket",
+                            "sourceKey",
+                            "targetBucket",
+                            "targetKey",
+                            "sourceVersionId",
+                            "move",
+                            "contentType",
+                            "metadata"),
+            S3Action.PRESIGN,
+                    java.util.Set.of("store", "bucket", "key", "method", "expiresIn", "contentType", "fileName"));
+
+    @ParameterizedTest
+    @EnumSource(S3Action.class)
+    void theAcceptedParametersAreTheDocumentedOnes(S3Action action) {
+        org.assertj.core.api.Assertions.assertThat(action.parameterNames())
+                .as(action.id())
+                .containsExactlyInAnyOrderElementsOf(DOCUMENTED.get(action));
+        String readme;
+        try {
+            readme = java.nio.file.Files.readString(java.nio.file.Path.of("..", "README.md"));
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        String row = readme.lines()
+                .filter(l -> l.startsWith("| `" + action.id() + "`"))
+                .findFirst()
+                .orElseThrow();
+        for (String name : action.parameterNames()) {
+            if (!name.equals("store") && !name.equals("bucket")) {
+                org.assertj.core.api.Assertions.assertThat(row)
+                        .as(action.id() + " README row names " + name)
+                        .contains("`" + name + "`");
+            }
+        }
+    }
+
+    @Test
+    void aDelegateLeavesAnUnrelatedLocalVariableAlone() {
+        Map<String, Object> locals = new HashMap<>(Map.of("key", "k", "orderId", 7, "versoinId", "v"));
+        org.assertj.core.api.Assertions.assertThat(S3Action.DELETE.delegateParameters(locals))
+                .containsExactly(Map.entry("key", "k"));
+    }
 }

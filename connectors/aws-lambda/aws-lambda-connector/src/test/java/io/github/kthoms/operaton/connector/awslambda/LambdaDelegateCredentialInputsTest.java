@@ -48,4 +48,14 @@ class LambdaDelegateCredentialInputsTest {
                 .hasMessageContaining("the local variable '" + name + "' is refused as input")
                 .hasMessageNotContaining("do-not-leak-xyz");
     }
+
+    @org.junit.jupiter.api.Test
+    void aMisspeltParameterFailsTheCall() {
+        Map<String, Object> parameters = new HashMap<>(Map.of("functionName", "f", "invocationTyp", "Event"));
+        assertThatThrownBy(() -> io.github.kthoms.operaton.connector.awslambda.internal.LambdaInvokeAction.execute(
+                        null, parameters))
+                .isInstanceOf(LambdaConnectorException.class)
+                .hasMessageContaining("lambda-invoke: unknown parameter(s) [invocationTyp]")
+                .hasMessageContaining("known: ");
+    }
 }

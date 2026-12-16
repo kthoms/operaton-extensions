@@ -9,7 +9,6 @@ import io.github.kthoms.operaton.connector.s3.S3Download;
 import io.github.kthoms.operaton.connector.s3.S3StoreRegistry;
 import io.github.kthoms.operaton.connector.s3.internal.LongText;
 import io.github.kthoms.operaton.connector.s3.internal.S3Action;
-import io.github.kthoms.operaton.connector.s3.internal.S3Params;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -61,15 +60,7 @@ public abstract class AbstractS3Delegate implements JavaDelegate {
     @Override
     public void execute(DelegateExecution execution) {
         Map<String, Object> locals = execution.getVariablesLocal();
-        // a delegate reads only the parameters of its operation; other local variables belong to the modeller,
-        // except credentials and endpoints, which are refused by name (case-insensitively)
-        new S3Params(action.id(), locals).rejectConnectionSettings();
-        Map<String, Object> parameters = new HashMap<>();
-        for (Map.Entry<String, Object> local : locals.entrySet()) {
-            if (action.parameterNames().contains(local.getKey())) {
-                parameters.put(local.getKey(), local.getValue());
-            }
-        }
+        Map<String, Object> parameters = new HashMap<>(action.delegateParameters(locals));
         String contentVariable = text(locals.get("contentVariable"));
         if (contentVariable != null) {
             TypedValue typed = execution.getVariableTyped(contentVariable);
