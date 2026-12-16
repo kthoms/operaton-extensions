@@ -16,7 +16,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.telegram</groupId>
   <artifactId>telegram-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -49,11 +49,33 @@ Spring Boot: the starter registers the plugin, the registry, the delegate bean `
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.telegram</groupId>
   <artifactId>telegram-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
 Shared engine / distribution: put `telegram-connector.jar` into the engine's `lib/` and add the plugin to the engine configuration as above. The inbound side starts when the engine has been built.
+
+```java
+public class EnvTelegramConnectorPlugin extends TelegramConnectorPlugin {
+    public EnvTelegramConnectorPlugin() {
+        this(System::getenv);
+    }
+
+    EnvTelegramConnectorPlugin(UnaryOperator<String> env) {
+        TelegramBotConfig config = new TelegramBotConfig();
+        config.setToken(env.apply("TELEGRAM_BOT_TOKEN"));
+        setBots(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvTelegramConnectorPlugin</class>
+</plugin>
+```
+
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine (the test `SharedEnginePluginTest` registers exactly this class).
 
 ## Usage
 
@@ -161,7 +183,7 @@ operaton.extensions.connector.telegram:
 
 **Delivery guarantees.** At-least-once. The polling offset advances only past an update that was handled or deliberately dropped, and Telegram forgets an update only when a later call carries a higher offset, so a crash never loses one. The batch in flight at a crash comes again after the restart. Within one running engine a redelivered `update_id` is dropped (the last `seen-updates` ids per bot are remembered in memory, in that process only). Across a restart that memory is empty, and a webhook redelivery that reaches another node of a cluster is handled again: a correlating route is naturally idempotent (the second press finds no waiting instance), and for a starting route set `business-key: updateId` so a duplicate is visible. A failing update is retried: a temporary engine problem (optimistic locking, database unavailable) until it passes, with a WARN per attempt (the bot then receives nothing else until the database is back, and nothing is confirmed, so nothing is lost); any other failure `max-handling-attempts` times and then dropped with an ERROR log naming the update id, so one bad update cannot block the bot. A dropped update is gone from Telegram: watch the ERROR log (logger `io.github.kthoms.operaton.connector.telegram.inbound`) if dropped messages matter. In webhook mode the answer tells Telegram what to do: 200 handled or dropped for good (body `REJECTED` for an update that cannot be handled, for example a JSON object without `update_id`), 503 temporary problem (Telegram retries), 500 unexpected failure (retries), 401 wrong secret, 400 a body that is not a JSON object, 413 a body over 1 MiB, 404 a bot that has no webhook (starter endpoint).
 
-**Startup and shutdown.** Telegram keeps the updates that arrived while the engine was down and delivers them at once. In Spring Boot the inbound side starts when the application context has started (after the auto-deployment) and stops before the engine. On a plain engine it starts when the engine has been built: deploy the routed processes before that, or set `autoStartInbound` to `false` and call `startInbound(engine)` after the deployment, otherwise a backlog update for a process that is not deployed yet fails `max-handling-attempts` times and is dropped. A plain engine has no close hook for plugins: call `TelegramConnectorPlugin.close()` before `ProcessEngine.close()`, or the polling thread keeps running.
+**Startup and shutdown.** Telegram keeps the updates that arrived while the engine was down and delivers them at once. In Spring Boot the inbound side starts when the application context has started (after the auto-deployment) and stops before the engine. On a plain engine it starts when the engine has been built: deploy the routed processes before that, or set `autoStartInbound` to `false` and call `startInbound(engine)` after the deployment, otherwise a backlog update for a process that is not deployed yet fails `max-handling-attempts` times and is dropped. A plain engine has no close hook for plugins: call `TelegramConnectorPlugin.close()` before `ProcessEngine.close()`, or the polling thread keeps running. Starting and stopping hold no lock that connector calls need: while a webhook registration is slow, a process can still send through the bot, and `close()` called while an update handler is inside a call that needs the bot registry does not wait for the shutdown timeout. A closed plugin refuses `getRegistry()` (the connector then fails the task).
 
 **Outbound calls and job retries.** Only flood control (429) is retried inside a call, by sleeping in the calling thread (the job executor thread and its transaction for a service task) for up to `max-retry-wait`, at most `max-retries` times. A transport failure or a 5xx answer fails the call; the job retry then sends again, and if Telegram had already carried out the first request the chat gets the message twice. Configure job retries with that in mind.
 
@@ -184,6 +206,7 @@ Spring Boot prefix `operaton.extensions.connector.telegram.`; on a plain engine 
 | `bots.<name>.max-retries` | `2` | Retries after flood control (429); `0` turns them off. |
 | `bots.<name>.retry-delay` | `PT1S` | Wait before a retry when Telegram names none. |
 | `bots.<name>.max-retry-wait` | `PT30S` | Longest wait accepted for one retry; a longer request fails the call. |
+| `bots.<name>.max-call-duration` | `PT5M` | The longest one call may take across all attempts, including the waits between them: no retry starts when it could not finish inside it (the wait plus one attempt must still fit; an attempt is `request-timeout`, a long poll adds `poll-timeout`). At least `request-timeout`, and with `inbound-mode: polling` at least `request-timeout + poll-timeout`, otherwise the engine refuses to start; at most `PT1H`. The default is above the worst case of the default retry settings (240 s for a long poll), so it does not shorten a call that ran before this setting existed. |
 | `bots.<name>.default-chat-id` | | Chat used when a call names none. |
 | `bots.<name>.default-parse-mode` | | `HTML`, `MarkdownV2` or `Markdown`. |
 | `bots.<name>.max-upload-bytes` | `52428800` | Largest file uploaded from memory (the Bot API's limit for documents). |
