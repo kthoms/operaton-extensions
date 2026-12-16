@@ -19,6 +19,10 @@ final class EncryptingSerializerFactory implements VariableSerializerFactory {
         this.encryptor = encryptor;
     }
 
+    VariableEncryptor encryptor() {
+        return encryptor;
+    }
+
     @Override
     public TypedValueSerializer<?> getSerializer(String serializerName) {
         return wrap(delegate.getSerializer(serializerName));

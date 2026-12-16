@@ -24,6 +24,18 @@ public final class GraphParams {
         this.values = values;
     }
 
+    /** Refuses every parameter that is not in {@code known}, so a misspelt name fails instead of being ignored. */
+    public void rejectUnknown(java.util.Set<String> known) {
+        List<String> unknown = values.keySet().stream()
+                .filter(name -> !known.contains(name))
+                .sorted()
+                .toList();
+        if (!unknown.isEmpty()) {
+            throw new GraphException(operation + ": unknown parameter(s) " + unknown + "; known: "
+                    + known.stream().sorted().toList());
+        }
+    }
+
     public Object raw(String name) {
         return values.get(name);
     }

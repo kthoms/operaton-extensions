@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_zendesk-connectors" targetNamespace="http://operaton.org/extensions/zendesk/test">
+  <bpmn:process id="zendesk-connectors" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="create" name="create-ticket">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="subject">${subject}</operaton:inputParameter>
+            <operaton:inputParameter name="comment">${description}</operaton:inputParameter>
+            <operaton:inputParameter name="requesterEmail">${requester}</operaton:inputParameter>
+            <operaton:inputParameter name="priority">high</operaton:inputParameter>
+            <operaton:inputParameter name="tags">${tags}</operaton:inputParameter>
+            <operaton:inputParameter name="customFields">${customFields}</operaton:inputParameter>
+            <operaton:outputParameter name="createdId">${ticketId}</operaton:outputParameter>
+            <operaton:outputParameter name="createdUrl">${ticketUrl}</operaton:outputParameter>
+            <operaton:outputParameter name="createdStatus">${status}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>zendesk-create-ticket</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="get" name="get-ticket">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="ticketId">${createdId}</operaton:inputParameter>
+            <operaton:outputParameter name="gotStatus">${status}</operaton:outputParameter>
+            <operaton:outputParameter name="gotSubject">${subject}</operaton:outputParameter>
+            <operaton:outputParameter name="gotDescription">${description}</operaton:outputParameter>
+            <operaton:outputParameter name="gotTagsJson">${tagsJson}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>zendesk-get-ticket</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="comment" name="add-comment">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="ticketId">${createdId}</operaton:inputParameter>
+            <operaton:inputParameter name="comment">Looked at ticket ${createdId}</operaton:inputParameter>
+            <operaton:inputParameter name="public">false</operaton:inputParameter>
+            <operaton:outputParameter name="commentId">${commentId}</operaton:outputParameter>
+            <operaton:outputParameter name="commentPublic">${public}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>zendesk-add-comment</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="update" name="update-ticket">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="ticketId">${createdId}</operaton:inputParameter>
+            <operaton:inputParameter name="status">solved</operaton:inputParameter>
+            <operaton:inputParameter name="assigneeId">${assigneeId}</operaton:inputParameter>
+            <operaton:inputParameter name="addTags">solved-by-process</operaton:inputParameter>
+            <operaton:outputParameter name="updatedStatus">${status}</operaton:outputParameter>
+            <operaton:outputParameter name="updated">${updated}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>zendesk-update-ticket</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="search" name="search-tickets">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="instance">${inst}</operaton:inputParameter>
+            <operaton:inputParameter name="query">status:solved tags:${tag}</operaton:inputParameter>
+            <operaton:inputParameter name="maxResults">10</operaton:inputParameter>
+            <operaton:inputParameter name="sortBy">updated_at</operaton:inputParameter>
+            <operaton:inputParameter name="sortOrder">desc</operaton:inputParameter>
+            <operaton:outputParameter name="foundCount">${count}</operaton:outputParameter>
+            <operaton:outputParameter name="foundIdsJson">${idsJson}</operaton:outputParameter>
+            <operaton:outputParameter name="truncated">${truncated}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>zendesk-search-tickets</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="create"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="create" targetRef="get"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="get" targetRef="comment"/>
+    <bpmn:sequenceFlow id="f3" sourceRef="comment" targetRef="update"/>
+    <bpmn:sequenceFlow id="f4" sourceRef="update" targetRef="search"/>
+    <bpmn:sequenceFlow id="f5" sourceRef="search" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>
