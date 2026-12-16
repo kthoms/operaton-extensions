@@ -37,6 +37,7 @@ public class SftpInboundPollers implements SmartLifecycle {
                     .depth(in.getDepth())
                     .stablePolls(in.getStablePolls())
                     .pollInterval(in.getPollInterval())
+                    .claimTimeout(in.getClaimTimeout())
                     .batchSize(in.getBatchSize())
                     .completion(in.getCompletion())
                     .processedDirectory(in.getProcessedDirectory())
@@ -52,7 +53,8 @@ public class SftpInboundPollers implements SmartLifecycle {
                     .messageName(in.getMessageName())
                     .businessKeyPattern(in.getBusinessKeyPattern())
                     .build();
-            pollers.add(new SftpInboundPoller(registry.server(in.getServer()), settings, runtimeService));
+            pollers.add(new SftpInboundPoller(
+                    registry.server(in.getServer()), settings, runtimeService, registry.stringVariableLimit()));
         }
     }
 

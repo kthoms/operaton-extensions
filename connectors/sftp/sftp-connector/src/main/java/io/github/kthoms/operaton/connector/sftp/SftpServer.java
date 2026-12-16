@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.net.SocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
@@ -17,7 +18,9 @@ import java.security.PublicKey;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.apache.sshd.client.SshClient;
+import org.apache.sshd.client.config.hosts.HostConfigEntryResolver;
 import org.apache.sshd.client.keyverifier.AcceptAllServerKeyVerifier;
 import org.apache.sshd.client.keyverifier.KnownHostsServerKeyVerifier;
 import org.apache.sshd.client.keyverifier.RejectAllServerKeyVerifier;
@@ -40,9 +43,15 @@ import org.slf4j.LoggerFactory;
  * concurrent use from the job executor is safe; the connection is closed when the {@link
  * SftpSession} is.
  *
- * <p>The host key is verified before any credential is sent. The server never trusts the user's
- * {@code ~/.ssh}: only the configured {@code known-hosts} file, {@code host-key-fingerprint} and
- * {@code private-key} are used.
+ * <p>The host key is verified before any credential is sent. Nothing of the operating-system
+ * user's SSH setup is used: not {@code ~/.ssh/config} (its {@code HostName}, {@code Port}, {@code
+ * User}, {@code IdentityFile} or {@code ProxyJump}), not the default keys in {@code ~/.ssh} and
+ * not an SSH agent. Only the configured {@code host}, {@code port}, {@code username}, {@code
+ * known-hosts} file, {@code host-key-fingerprint}, {@code password} and {@code private-key} are
+ * used.
+ *
+ * <p>The configuration is copied when the server is created, so a later change to the object that
+ * was passed in has no effect; {@link #config()} returns a copy without the secrets.
  *
  * <p>Thread-safe. Call {@link #close()} to stop the SSH client's threads.
  */
@@ -61,26 +70,40 @@ public final class SftpServer implements AutoCloseable {
 
     /**
      * @param name the name of the server, used in messages
-     * @param config the settings; validated here
+     * @param config the settings; copied and validated here, later changes to it have no effect
      * @throws SftpConnectorException for invalid settings or an unreadable private key
      */
     public SftpServer(String name, SftpServerConfig config) {
         this.name = name;
-        this.config = config;
-        config.validate(name);
-        this.keyPairs = loadKeys(name, config);
+        this.config = Objects.requireNonNull(config, "config").copy();
+        this.config.validate(name);
+        this.keyPairs = loadKeys(name, this.config);
         this.client = SshClient.setUpDefaultClient();
-        client.setServerKeyVerifier(new HostKeyVerifier(name, config));
-        // never pick up identities from the user's ~/.ssh: only what is configured is used
+        client.setServerKeyVerifier(new HostKeyVerifier(name, this.config));
+        // only the configured host, port, user and credentials are used. MINA's defaults would read
+        // ~/.ssh/config of the OS user on every connect (HostName, Port, User, IdentityFile and
+        // ProxyJump override the configuration, IdentityFile keys are offered) and use an SSH agent
+        // when an agent factory is set
+        client.setHostConfigEntryResolver(HostConfigEntryResolver.EMPTY);
         client.setKeyIdentityProvider(KeyIdentityProvider.EMPTY_KEYS_PROVIDER);
-        CoreModuleProperties.IDLE_TIMEOUT.set(client, config.getOperationTimeout());
+        client.setAgentFactory(null);
+        CoreModuleProperties.IDLE_TIMEOUT.set(client, this.config.getOperationTimeout());
     }
 
     public String name() {
         return name;
     }
 
+    /**
+     * The settings of this server as a new copy without the secrets ({@code password}, {@code
+     * privateKey}, {@code privateKeyPassphrase}); changing the copy does not change the server.
+     */
     public SftpServerConfig config() {
+        return config.copyWithoutSecrets();
+    }
+
+    /** The validated settings the server uses, secrets included; never handed out of the package. */
+    SftpServerConfig settings() {
         return config;
     }
 
@@ -200,8 +223,24 @@ public final class SftpServer implements AutoCloseable {
         byte[] bytes;
         if (key.startsWith("-----BEGIN")) {
             bytes = key.getBytes(StandardCharsets.UTF_8);
+        } else if (key.startsWith("file:")) {
+            // explicitly a path: it may be named in the message
+            String named = key.substring("file:".length());
+            try {
+                bytes = Files.readAllBytes(Path.of(named));
+            } catch (IOException | InvalidPathException e) {
+                throw new SftpConnectorException(
+                        where + "cannot read the private-key file '" + named + "': " + e.getMessage(), e);
+            }
         } else {
-            Path file = Path.of(key.startsWith("file:") ? key.substring("file:".length()) : key);
+            // a path or key material in another format (PuTTY, a headerless key body): until it is
+            // known to be an existing file, the value is never put into a message or a cause
+            Path file = existingFile(key);
+            if (file == null) {
+                throw new SftpConnectorException(where
+                        + "private-key is not a PEM key and no readable file (give the key as PEM text, a "
+                        + "'-----BEGIN' block in OpenSSH or PKCS#8 format, or the path of a key file)");
+            }
             try {
                 bytes = Files.readAllBytes(file);
             } catch (IOException e) {
@@ -223,7 +262,7 @@ public final class SftpServer implements AutoCloseable {
                 throw new SftpConnectorException(where + "private-key contains no usable private key");
             }
             return List.copyOf(pairs);
-        } catch (IOException | GeneralSecurityException e) {
+        } catch (IOException | GeneralSecurityException | IllegalArgumentException e) {
             // the cause is chained, not echoed: parser messages can quote key material
             throw new SftpConnectorException(
                     where + "cannot load the private key (wrong passphrase, unsupported format, or the optional "
@@ -231,6 +270,18 @@ public final class SftpServer implements AutoCloseable {
                             + e.getClass().getSimpleName(),
                     e);
         }
+    }
+
+    /** The value as a readable regular file, or {@code null} when it names none. */
+    private static Path existingFile(String value) {
+        Path file;
+        try {
+            file = Path.of(value);
+        } catch (InvalidPathException e) {
+            // not a path; its message would quote the value, so it is not chained
+            return null;
+        }
+        return Files.isRegularFile(file) && Files.isReadable(file) ? file : null;
     }
 
     /** Verifies the server's host key against the pinned fingerprint or the known_hosts file. */

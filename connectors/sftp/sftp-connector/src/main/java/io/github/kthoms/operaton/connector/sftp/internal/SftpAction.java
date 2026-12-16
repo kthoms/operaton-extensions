@@ -25,13 +25,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.operaton.bpm.engine.variable.value.FileValue;
 
 /**
  * The six operations, shared by the connectors and the delegates: request parameters in, response
  * parameters out. Not API; the parameters and results are documented in the README.
  */
 public enum SftpAction {
-    PUT("sftp-put") {
+    PUT("sftp-put", "server", "path", "content", "createParents", "atomic", "overwrite", "permissions") {
         @Override
         Map<String, Object> run(SftpSession session, SftpParams p) {
             SftpContent content = SftpContent.of(id, p.raw("content"));
@@ -57,7 +58,7 @@ public enum SftpAction {
             return out;
         }
     },
-    GET("sftp-get") {
+    GET("sftp-get", "server", "path", "maxSize", "deleteAfter") {
         @Override
         Map<String, Object> run(SftpSession session, SftpParams p) {
             Long maxSize = p.longValue("maxSize");
@@ -76,7 +77,7 @@ public enum SftpAction {
             return out;
         }
     },
-    LIST("sftp-list") {
+    LIST("sftp-list", "server", "path", "glob", "regex", "depth", "types", "maxEntries") {
         @Override
         Map<String, Object> run(SftpSession session, SftpParams p) {
             Integer depth = p.intValue("depth");
@@ -116,7 +117,7 @@ public enum SftpAction {
             return out;
         }
     },
-    MOVE("sftp-move") {
+    MOVE("sftp-move", "server", "source", "target", "createParents", "overwrite") {
         @Override
         Map<String, Object> run(SftpSession session, SftpParams p) {
             String source = p.requiredString("source");
@@ -128,7 +129,7 @@ public enum SftpAction {
             return out;
         }
     },
-    DELETE("sftp-delete") {
+    DELETE("sftp-delete", "server", "path", "recursive", "ignoreMissing") {
         @Override
         Map<String, Object> run(SftpSession session, SftpParams p) {
             String path = p.requiredString("path");
@@ -139,7 +140,7 @@ public enum SftpAction {
             return out;
         }
     },
-    MKDIR("sftp-mkdir") {
+    MKDIR("sftp-mkdir", "server", "path", "parents", "permissions") {
         @Override
         Map<String, Object> run(SftpSession session, SftpParams p) {
             String path = p.requiredString("path");
@@ -152,9 +153,32 @@ public enum SftpAction {
     };
 
     final String id;
+    private final Set<String> parameterNames;
 
-    SftpAction(String id) {
+    SftpAction(String id, String... parameterNames) {
         this.id = id;
+        this.parameterNames = Set.of(parameterNames);
+    }
+
+    /**
+     * The parameters of a delegate call, taken from the local variables of its scope: a local variable named like a
+     * credential or an endpoint is refused, every other local variable that is not a parameter of this operation is
+     * left alone (it belongs to the modeller).
+     */
+    public Map<String, Object> delegateParameters(Map<String, Object> locals) {
+        new SftpParams(id, locals).rejectConnectionSettings();
+        Map<String, Object> parameters = new HashMap<>();
+        for (Map.Entry<String, Object> local : locals.entrySet()) {
+            if (parameterNames.contains(local.getKey())) {
+                parameters.put(local.getKey(), local.getValue());
+            }
+        }
+        return parameters;
+    }
+
+    /** The parameters this operation accepts; any other name on a call fails it. */
+    public Set<String> parameterNames() {
+        return parameterNames;
     }
 
     /** The connector id, for example {@code sftp-put}. */
@@ -172,6 +196,47 @@ public enum SftpAction {
         throw new IllegalArgumentException("Unknown SFTP connector id '" + id + "'");
     }
 
+    /**
+     * Whether a call with these parameters changes something on the server: everything except listing, and
+     * except downloading a file without {@code deleteAfter}.
+     */
+    public boolean changesServer(Map<String, Object> parameters) {
+        return switch (this) {
+            case PUT, MOVE, DELETE, MKDIR -> true;
+            case GET -> new SftpParams(id, parameters).bool("deleteAfter", false);
+            case LIST -> false;
+        };
+    }
+
+    /**
+     * The longest text a call that changes the server returns as a variable, counted per action from what the call
+     * really echoes: {@code put} the path (plus the file name of a file variable when the path ends in {@code /}),
+     * {@code get} with {@code deleteAfter} the path (the file name is part of it) plus 30 characters for the ISO
+     * modification time, {@code move} the longer of source and target, {@code delete} and {@code mkdir} the path.
+     * Reads are never refused and are not counted.
+     */
+    public int longestWriteResult(Map<String, Object> parameters) {
+        return switch (this) {
+            case PUT -> {
+                int path = length(parameters.get("path"));
+                Object content = parameters.get("content");
+                boolean directory = parameters.get("path") instanceof CharSequence text
+                        && text.toString().endsWith("/");
+                yield directory && content instanceof FileValue file && file.getFilename() != null
+                        ? path + file.getFilename().length()
+                        : path;
+            }
+            case GET -> length(parameters.get("path")) + 30;
+            case MOVE -> Math.max(length(parameters.get("source")), length(parameters.get("target")));
+            case DELETE, MKDIR -> length(parameters.get("path"));
+            case LIST -> 0;
+        };
+    }
+
+    private static int length(Object value) {
+        return value instanceof CharSequence text ? text.length() : 0;
+    }
+
     /** Runs the action against the registry of the current engine. */
     public Map<String, Object> execute(Map<String, Object> parameters) {
         return execute(SftpServerRegistry.current(), parameters);
@@ -181,6 +246,11 @@ public enum SftpAction {
     public Map<String, Object> execute(SftpServerRegistry registry, Map<String, Object> parameters) {
         SftpParams params = new SftpParams(id, parameters);
         params.rejectConnectionSettings();
+        params.rejectUnknown(parameterNames);
+        if (this == PUT) {
+            // refuse a host file before any connection is made
+            SftpContent.rejectHostFile(id, params.raw("content"));
+        }
         SftpServer server = registry.server(params.string("server"));
         try (SftpSession session = server.open()) {
             return run(session, params);
