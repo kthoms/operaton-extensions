@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**23 plugins · 50 connectors · 6 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**23 plugins · 51 connectors · 6 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -64,6 +64,7 @@ yet shows its status, "Incubating".
 | [Data Transform Connector](connectors/data-transform/README.md) | Evaluate JSONata, XSLT, XPath and JSON Pointer expressions on JSON and XML process data in service tasks, with secure XML processing and limits on time, depth and size. | 2.0, 2.1, 2.2 | Incubating |
 | [Elasticsearch connector](connectors/elasticsearch/README.md) | Index, get, update, delete, search and bulk-index documents in Elasticsearch from BPMN service tasks, with query results mapped to process variables. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [GitHub connector](connectors/github/README.md) | Creates and updates GitHub issues, comments, labels and pull requests, reads pull request and commit status, dispatches workflows and creates releases from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [GitLab connector](connectors/gitlab/README.md) | Creates and updates GitLab issues, adds comments, creates merge requests and runs pipelines, optionally waiting for the result, from BPMN processes. | 2.0, 2.1, 2.2 | Incubating |
 | [Google Cloud Pub/Sub connector](connectors/gcp-pubsub/README.md) | Publish to Google Cloud Pub/Sub topics from BPMN after the engine transaction commits, and start processes or correlate messages from pull subscriptions. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Google Cloud Storage Connector](connectors/gcs/README.md) | Uploads, downloads, lists, copies and deletes objects and creates signed URLs on Google Cloud Storage from BPMN processes. | 2.0, 2.1, 2.2 | Incubating |
 | [Google Workspace connector](connectors/google-workspace/README.md) | Reads and writes Google Sheets, manages Google Drive files and sends Gmail from BPMN service tasks, with a service account. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |

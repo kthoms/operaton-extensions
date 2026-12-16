@@ -1,0 +1,24 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPathPattern": "/api/v4/projects/acme(%2F|/)platform/pipeline",
+    "bodyPatterns": [
+      {
+        "matchesJsonPath": "$[?(@.ref == 'main')]"
+      }
+    ]
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": 9,
+      "status": "pending",
+      "ref": "main",
+      "sha": "abc1234",
+      "web_url": "https://gitlab.example.com/acme/platform/-/pipelines/9"
+    }
+  }
+}
