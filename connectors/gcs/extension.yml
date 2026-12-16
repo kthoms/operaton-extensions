@@ -8,7 +8,9 @@ compatibility: [2.0, 2.1, 2.2]
 since: 2.2
 status: incubating
 operatonVersion: "2.2"
-requires: "Operaton 2.0, 2.1, 2.2"
+technologies:
+  - { name: "Google Cloud Storage" }
+  - { name: "Google Cloud Libraries BOM", version: "26.94", property: google-cloud-libraries-bom.version }
 tags:
   - { label: "Java", category: runtime }
   - { label: "Incubating", category: concept }

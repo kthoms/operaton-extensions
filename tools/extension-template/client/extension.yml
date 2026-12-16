@@ -8,7 +8,6 @@ compatibility: [2.2]
 since: 2.2
 status: incubating
 operatonVersion: "2.2"
-requires: "Operaton 2.2"
 tags:
   - { label: "TODO language", category: runtime }
   - { label: "Incubating", category: concept }

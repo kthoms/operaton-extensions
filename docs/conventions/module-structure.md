@@ -76,7 +76,7 @@ the check there fails only for what a change breaks (see
 
 Every extension, of every kind, has an `extension.yml` at its root with `id`, `kind`, `title`,
 `shortDescription`, `icon`, `buildSystem`, `compatibility`, `since`, `status`, `operatonVersion`,
-`requires`, `tags`, `coordinates`, `authors`, `license` and `documentationUrl` (schema and meaning:
+`tags`, `coordinates`, `authors`, `license` and `documentationUrl`, plus `technologies` for a connector (schema and meaning:
 [repository-design.md](repository-design.md#the-manifest-extensionyml)). The catalog, CI and
 release scripts read it. The aggregator POM keeps only the version, `<name>` and `<description>`,
 which mirror the manifest (`title`, `shortDescription`). The description is one short sentence starting with a verb
