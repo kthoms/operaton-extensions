@@ -36,9 +36,11 @@ JDK 21, Docker (Docker Compose). About 1 GB of disk for the model.
 ## Run it
 
 ```bash
-docker compose up -d --wait                          # PostgreSQL 5432 (operaton/operaton), Ollama 11434
-docker compose exec ollama ollama pull qwen2.5:1.5b  # once: the small model the example uses
-../../../mvnw spring-boot:run
+cd connectors/ai-llm                                  # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL 5432 (operaton/operaton), Ollama 11434
+docker compose -f example/compose.yaml exec ollama ollama pull qwen2.5:1.5b  # once: the small model the example uses
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 ```
 
 Cockpit and Tasklist: <http://localhost:8080> — `demo`/`demo` (admin), `alice`/`alice` (support,
@@ -55,8 +57,10 @@ curl -s -X POST http://localhost:8080/engine-rest/process-definition/key/support
         "body":    {"value": "You charged me twice for order 1042! I want my money back today."}}}'
 ```
 
+The REST API (`/engine-rest`, from `operaton-bpm-spring-boot-starter-rest`) is unauthenticated in this demo: use it for local runs only.
+
 To use another model, override the properties, for example OpenAI:
-`LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4o-mini LLM_API_KEY=sk-... ../../../mvnw spring-boot:run`.
+`LLM_BASE_URL=https://api.openai.com/v1 LLM_MODEL=gpt-4o-mini LLM_API_KEY=sk-... ./mvnw -pl example spring-boot:run`.
 A larger local model (`qwen2.5:7b`, `llama3.1:8b`) classifies more reliably than the 1.5B one.
 
 ## Walkthrough
@@ -83,7 +87,7 @@ A larger local model (`qwen2.5:7b`, `llama3.1:8b`) classifies more reliably than
 ## Run the tests
 
 ```bash
-../../../mvnw verify
+./mvnw verify   # from the extension's root: its tests and the example's integration tests
 ```
 
 [`SupportTriageIT`](src/test/java/io/github/kthoms/operaton/connector/aillm/example/SupportTriageIT.java)

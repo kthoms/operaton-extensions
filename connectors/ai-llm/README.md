@@ -44,14 +44,14 @@ When not to use it:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ai-llm</groupId>
   <artifactId>ai-llm-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <!-- Connect, which runs the llm-* connectors (not needed for the delegates) -->
 <dependency>
   <groupId>org.operaton.bpm</groupId>
   <artifactId>operaton-engine-plugin-connect</artifactId>
 </dependency>
-<!-- Spin JSON: for JSON results stored as variables and for answers over 4000 characters -->
+<!-- Spin JSON: for JSON results stored as variables and for answers over string-variable-limit (2000) characters -->
 <dependency>
   <groupId>org.operaton.bpm</groupId>
   <artifactId>operaton-engine-plugin-spin</artifactId>
@@ -75,7 +75,7 @@ Add `ai-llm-connector` and `operaton-engine-plugin-connect`, and register both p
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ai-llm</groupId>
   <artifactId>ai-llm-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -236,7 +236,7 @@ Use them with `operaton:class` (one instance per call), not as shared Spring bea
 | `templateVariables` | all | map | Values for the placeholders instead of the process variables. |
 | `temperature` | all | number | Overrides the model's temperature. |
 | `maxTokens` | all | integer | Overrides the model's `max-tokens`. |
-| `resultVariable` | all | string | Also writes the result (`text` or `result`) to this process variable; text over 4000 characters is stored as a JSON object value. |
+| `resultVariable` | all | string | Also writes the result (`text` or `result`) to this process variable; text over `string-variable-limit` characters (default 2000) is stored as a JSON object value. |
 | `jsonSchema` | extract | string or map | The JSON Schema. Required. |
 | `retries` | extract | integer | Retries after an invalid answer, 0 to 10; default `extract-retries`. |
 | `resultFormat` | extract | `json` or `string` | For `resultVariable`: JSON object value (needs Spin JSON) or JSON text. Default `json`. |
@@ -275,8 +275,10 @@ settings as setters (`AiLlmPlugin`, `LlmModelConfig`).
 | `default-model` | string | `default` | Model used when a task names none; must be configured. |
 | `extract-retries` | int | `2` | Retries of `llm-extract`, 0 to 10. |
 | `agent-max-iterations` | int | `10` | Maximum model calls of `llm-agent`, 1 to 50. |
+| `string-variable-limit` | int | `2000` | Longest text `resultVariable` stores as a string variable, 1 to 4000; longer text is stored as a JSON object value. See [Long answers](#long-answers). Upgrading from 0.1.x: the default was 4000; set 4000 on a database other than Oracle to keep the old behaviour. |
 | `models.<name>.provider` | string | (required) | `openai` (OpenAI and compatible servers), `azure-openai` or `anthropic`. |
 | `models.<name>.base-url` | string | provider's | API base URL, e.g. `http://localhost:11434/v1` (Ollama), `http://localhost:8000/v1` (vLLM), `http://localhost:1234/v1` (LM Studio), `https://<resource>.openai.azure.com/openai/v1` (Azure, required). |
+| `models.<name>.allow-insecure-http` | boolean | `false` | Allows an `http://` base URL for a host that is not a loopback address (an Ollama or vLLM server on another machine), and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so the API key and the prompts do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `models.<name>.model` | string | (required) | Model name; deployment name for Azure. |
 | `models.<name>.api-key` | string | none | API key, e.g. `${OPENAI_API_KEY}`. Optional for `openai`, required otherwise. Never logged. |
 | `models.<name>.temperature` | double | provider's | 0.0 to 2.0. |
@@ -290,6 +292,18 @@ settings as setters (`AiLlmPlugin`, `LlmModelConfig`).
 
 The configuration is validated when the engine starts; an invalid value stops the start with a
 message naming the model and the property.
+
+### Long answers
+
+The engine stores a string variable in the column `ACT_RU_VARIABLE.TEXT_`, which is
+`NVARCHAR2(2000)` on Oracle and 4000 characters wide on PostgreSQL, MySQL, MariaDB, SQL Server,
+DB2 and H2 (the engine's create scripts `org/operaton/bpm/engine/db/create/activiti.<database>.create.engine.sql`
+in `operaton-engine`). A longer string fails the transaction when the engine flushes it, and the
+job's retry calls the model again. `resultVariable` therefore stores text over
+`string-variable-limit` characters as an object value in the JSON data format (needs Spin JSON),
+which reads back as the same `String`. The default 2000 is safe on every database; on a database
+other than Oracle you may raise it up to 4000. A value outside 1 to 4000 stops the engine at
+startup, since no supported database stores more.
 
 ## Compatibility
 
@@ -305,16 +319,18 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 [`example/`](example/): incoming support e-mails are classified (category, urgency, sentiment) by
 `llm-extract` and routed by an exclusive gateway to the team lead, billing or first-level support.
-`docker compose up -d --wait` starts PostgreSQL and Ollama (pull the small model once:
-`docker compose exec ollama ollama pull qwen2.5:1.5b`), `../../../mvnw spring-boot:run` starts the
-application, `../../../mvnw verify` runs the end-to-end tests offline against a local fake of the
+From `connectors/ai-llm`, `docker compose -f example/compose.yaml up -d --wait` starts PostgreSQL and Ollama (pull the small model once:
+`docker compose -f example/compose.yaml exec ollama ollama pull qwen2.5:1.5b`), `./mvnw install -Dmaven.test.skip` followed by
+`./mvnw -pl example spring-boot:run` starts the
+application, `./mvnw verify` runs the end-to-end tests offline against a local fake of the
 chat completions API. Details: [example/README.md](example/README.md).
 
 ## Development
 
 ```bash
-./mvnw -B -pl connectors/ai-llm -amd verify                       # everything, incl. the example (Docker)
-./mvnw -B -pl connectors/ai-llm/ai-llm-connector -am verify -Doperaton.version=2.1.6
+cd connectors/ai-llm   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                       # everything, incl. the example (Docker)
+./mvnw -B -pl ai-llm-connector -am verify -Doperaton.version=2.1.6
 ```
 
 Tests never call a real model: `LlmStubServer` (a JDK `HttpServer`) serves canned OpenAI chat
@@ -356,17 +372,18 @@ Made in best guess while building the extension:
 
 - No streaming, chat memory, RAG or MCP (see [When to use](#when-to-use)).
 - Bean tools accept only scalar parameters (strings, numbers, booleans, enums).
-- Connector outputs are plain values; an answer over 4000 characters mapped with an output
-  parameter is stored as a string variable, which exceeds the column size. Use `resultVariable`
+- Connector outputs are plain values; an answer over 2000 characters (Oracle) or 4000 characters
+  (the other databases) mapped with an output parameter is stored as a string variable, which
+  exceeds the column size. Use `resultVariable`
   (stores it as a JSON object value) or limit `maxTokens`.
 - Without a JSON serializer (Spin JSON), `resultVariable` with long text or `resultFormat: json`
-  fails with an explanation.
+  fails with an explanation. An agent with `tools` and a `resultVariable` is refused before the model or any tool is called when the engine has no JSON serializer, also for a short answer: the length of the answer is unknown before the call, a tool may change another system, and a job retry after a failure to store the answer would run the tool again. Add `operaton-engine-plugin-spin` and `operaton-spin-dataformat-json-jackson` to use it. An agent without `tools`, or without `resultVariable`, is not refused; with `tools` but no `resultVariable` the answer is only an output value, and one that an output mapping stores in a variable longer than the database column fails at the end of the task, after the tools ran, so map only values you know to be short.
 
 ### Sources
 
 Parts are ported from CIB seven `connect/ai-agent`
 (<https://github.com/cibseven/cibseven/tree/main/connect/ai-agent>, Apache-2.0), with the original
 headers kept: `internal/AgentLoop.java` (handling of invented tool names, refused versus failing
-tools, message texts) and `internal/LongText.java` (storing answers over 4000 characters as JSON
+tools, message texts) and `internal/LongText.java` (storing answers over the string-variable limit as JSON
 object values). The rest is written for this repository; the Connect provider registration follows
 Operaton's `connect/http-client`. See [NOTICE](NOTICE).

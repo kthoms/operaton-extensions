@@ -39,6 +39,7 @@ public class AiLlmAutoConfiguration {
         plugin.setDefaultModel(properties.getDefaultModel());
         plugin.setExtractRetries(properties.getExtractRetries());
         plugin.setAgentMaxIterations(properties.getAgentMaxIterations());
+        plugin.setStringVariableLimit(properties.getStringVariableLimit());
         for (Map.Entry<String, AiLlmProperties.Tool> entry :
                 properties.getTools().entrySet()) {
             plugin.addTool(tool(entry.getKey(), entry.getValue(), beanFactory));
