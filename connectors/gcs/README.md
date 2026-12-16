@@ -20,7 +20,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.gcs</groupId>
   <artifactId>gcs-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -36,7 +36,7 @@ Configure at least one store (see Configuration); the application refuses to sta
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.gcs</groupId>
   <artifactId>gcs-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -51,7 +51,7 @@ configuration.getProcessEnginePlugins().add(gcs);
 // after the engine is closed: gcs.close();
 ```
 
-**Shared engine / distribution**: put `gcs-connector-VERSION.jar` and the jars it depends on (`google-cloud-storage` with its Google client, Gax, protobuf and Guava dependencies; `mvn dependency:copy-dependencies` lists them) into the engine's `lib/` and add `io.github.kthoms.operaton.connector.gcs.GcsConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`. The SDK reads JSON with Gson, so it brings no Jackson of its own and does not conflict with the engine's.
+**Shared engine / distribution**: put `gcs-connector-0.1.0.jar` and the jars it depends on (`google-cloud-storage` with its Google client, Gax, protobuf and Guava dependencies; `mvn dependency:copy-dependencies` lists them) into the engine's `lib/` and add `io.github.kthoms.operaton.connector.gcs.GcsConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`. The SDK reads JSON with Gson, so it brings no Jackson of its own and does not conflict with the engine's.
 
 ## Usage
 

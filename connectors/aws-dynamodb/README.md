@@ -25,7 +25,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.aws-dynamodb</groupId>
   <artifactId>aws-dynamodb-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -41,7 +41,7 @@ Configure at least one connection (see Configuration); the application refuses t
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.aws-dynamodb</groupId>
   <artifactId>aws-dynamodb-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -55,7 +55,7 @@ configuration.getProcessEnginePlugins().add(dynamodb);
 // after the engine is closed: dynamodb.close();
 ```
 
-**Shared engine / distribution**: put `aws-dynamodb-connector-VERSION.jar` and the AWS SDK jars it depends on into the engine's `lib/` and register a small subclass of `io.github.kthoms.operaton.connector.awsdynamodb.DynamoDbConnectorPlugin` in `bpm-platform.xml`. `bpm-platform.xml` converts only text and primitive properties, so the subclass builds the `connections` map in its constructor (credentials from the environment or the AWS default provider chain):
+**Shared engine / distribution**: put `aws-dynamodb-connector-0.1.0.jar` and the AWS SDK jars it depends on into the engine's `lib/` and register a small subclass of `io.github.kthoms.operaton.connector.awsdynamodb.DynamoDbConnectorPlugin` in `bpm-platform.xml`. `bpm-platform.xml` converts only text and primitive properties, so the subclass builds the `connections` map in its constructor (credentials from the environment or the AWS default provider chain):
 
 ```java
 public class ShipmentsDynamoDbPlugin extends DynamoDbConnectorPlugin {

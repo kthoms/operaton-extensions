@@ -129,7 +129,7 @@ only the paths meant for processes. Secret names are restricted to `A-Z a-z 0-9 
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.secrets-provider</groupId>
   <artifactId>secrets-provider-plugin-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -142,7 +142,7 @@ Without properties the environment provider is active. Invalid settings stop the
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.secrets-provider</groupId>
   <artifactId>secrets-provider-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -154,7 +154,7 @@ secrets.setVaultToken("env:VAULT_TOKEN");
 configuration.getProcessEnginePlugins().add(secrets);
 ```
 
-**Shared engine / distribution**: put `secrets-provider-plugin-VERSION.jar` into the server's `lib/` folder (with
+**Shared engine / distribution**: put `secrets-provider-plugin-0.1.0.jar` into the server's `lib/` folder (with
 `jackson-databind` 2.x, if the distribution does not have it there already) and add the plugin to the
 `process-engine` element of `bpm-platform.xml`. Every setting has a text or number form there; the token is read
 from the environment, so the file holds no secret:
