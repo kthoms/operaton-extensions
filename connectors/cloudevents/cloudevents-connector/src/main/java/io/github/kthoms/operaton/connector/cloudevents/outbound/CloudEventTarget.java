@@ -13,6 +13,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * An HTTP endpoint that receives CloudEvents: where to POST, how to authenticate and how patient to be. Immutable;
@@ -24,6 +26,8 @@ import java.util.regex.Pattern;
  * CloudEvents binding writes ({@code ce-*}, {@code Content-Type}).
  */
 public final class CloudEventTarget {
+
+    private static final Logger LOG = LoggerFactory.getLogger(CloudEventTarget.class);
 
     /** The default time to establish a connection. */
     public static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(5);
@@ -97,6 +101,13 @@ public final class CloudEventTarget {
             throw new IllegalArgumentException(
                     "CloudEvents target '%s': credentials would be sent in clear text to %s; use https or set allow-insecure-http"
                             .formatted(b.name, uri.getHost()));
+        }
+        if ("http".equals(uri.getScheme()) && b.allowInsecureHttp && !isLoopback(uri.getHost())) {
+            LOG.warn(
+                    "CloudEvents target '{}': plain http to a non-loopback host ({}): allow-insecure-http is set, so"
+                            + " events and credentials travel in clear text",
+                    b.name,
+                    uri.getHost());
         }
         this.connectTimeout = bounded(b.name, "connectTimeout", b.connectTimeout);
         this.requestTimeout = bounded(b.name, "requestTimeout", b.requestTimeout);
