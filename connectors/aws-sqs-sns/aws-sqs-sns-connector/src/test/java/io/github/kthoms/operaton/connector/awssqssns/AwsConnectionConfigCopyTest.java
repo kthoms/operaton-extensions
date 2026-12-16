@@ -42,7 +42,7 @@ class AwsConnectionConfigCopyTest {
         AwsConnectionConfig copy = original.copy();
 
         assertThat(copy).isNotSameAs(original);
-        assertThat(fields).isEqualTo(9);
+        assertThat(fields).isEqualTo(10);
         for (Field field : AwsConnectionConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
                 field.setAccessible(true);

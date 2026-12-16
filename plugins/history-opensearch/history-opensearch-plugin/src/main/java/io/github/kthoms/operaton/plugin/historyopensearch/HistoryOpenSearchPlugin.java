@@ -42,6 +42,7 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
     private static final Logger LOG = LoggerFactory.getLogger(HistoryOpenSearchPlugin.class);
 
     private List<String> uris = List.of("http://localhost:9200");
+    private boolean allowInsecureHttp;
     private String username;
     private String password;
     private String apiKey;
@@ -79,6 +80,15 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
     private final AtomicBoolean closed = new AtomicBoolean();
 
     /** OpenSearch endpoints, {@code http://host:9200} or {@code https://host:9200}; default {@code http://localhost:9200}. */
+    /**
+     * Allows {@code http://} URIs for hosts that are not loopback addresses (SEC-3); off by default, so credentials and
+     * history data never travel in clear text to another host. Setting it logs a warning at startup. Only {@code http}
+     * and {@code https} URIs are accepted either way.
+     */
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
+    }
+
     public void setUris(Collection<String> uris) {
         this.uris = uris == null ? List.of() : List.copyOf(uris);
     }
@@ -293,6 +303,38 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
         this.lookupCacheSize = lookupCacheSize;
     }
 
+    /** Only http and https; plain http only to a loopback host unless {@code allowInsecureHttp} is set (a warning). */
+    private void checkTransport(URI uri) {
+        if (uri.getScheme() == null || uri.getHost() == null) {
+            return; // the connection record rejects it with its own message
+        }
+        String scheme = uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+        if (!scheme.equals("http") && !scheme.equals("https")) {
+            throw new IllegalArgumentException("history-opensearch: invalid OpenSearch URI scheme '" + uri.getScheme()
+                    + "': must use http or https");
+        }
+        if (scheme.equals("https") || isLoopback(uri.getHost())) {
+            return;
+        }
+        if (!allowInsecureHttp) {
+            throw new IllegalArgumentException("history-opensearch: OpenSearch URI (host " + uri.getHost() + ")"
+                    + " uses plain http for a host that is not a loopback address; use https or set"
+                    + " allow-insecure-http (credentials and history data would travel in clear text)");
+        }
+        LOG.warn(
+                "history-opensearch: OpenSearch URI uses plain http to a non-loopback host ({}): allow-insecure-http is"
+                        + " set, so credentials and history data travel in clear text",
+                uri.getHost());
+    }
+
+    private static boolean isLoopback(String host) {
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
+    }
+
     /** Validates the configuration; called by {@code preInit} and usable for fail-fast startup checks. */
     public HistoryOpenSearchOptions validate() {
         List<URI> parsed = new ArrayList<>();
@@ -302,6 +344,9 @@ public class HistoryOpenSearchPlugin extends AbstractProcessEnginePlugin impleme
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException("history-opensearch: invalid OpenSearch URI '" + uri + "'", e);
             }
+        }
+        for (URI uri : parsed) {
+            checkTransport(uri);
         }
         OpenSearchConnection connection = new OpenSearchConnection(
                 parsed,

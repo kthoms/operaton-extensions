@@ -49,6 +49,7 @@ class HistoryArchiveS3AutoConfigurationTest {
                         P + "bucket=archive",
                         P + "prefix=ops/history",
                         P + "endpoint=http://minio:9000",
+                        P + "allow-insecure-http=true",
                         P + "region=eu-central-1",
                         P + "access-key=ak",
                         P + "secret-key=sk",

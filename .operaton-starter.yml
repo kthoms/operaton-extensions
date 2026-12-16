@@ -72,6 +72,7 @@ extensions:
   - include: plugins/dmn-xlsx/extension.yml
   - include: plugins/graphql-api/extension.yml
   - include: plugins/grpc-external-tasks/extension.yml
+  - include: plugins/health-probes/extension.yml
   - include: plugins/history-archive-s3/extension.yml
   - include: plugins/history-kafka/extension.yml
   - include: plugins/history-opensearch/extension.yml

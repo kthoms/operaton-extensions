@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.vectorstore;
 
+import java.util.Map;
 import java.util.UUID;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
@@ -20,7 +21,8 @@ public final class PgVectorServer {
                     DockerImageName.parse(IMAGE).asCompatibleSubstituteFor("postgres"))
             .withDatabaseName("vectors")
             .withUsername("vector")
-            .withPassword("vector-secret");
+            .withPassword("vector-secret")
+            .withTmpFs(Map.of("/var/lib/postgresql/data", "rw"));
 
     static {
         CONTAINER.start();

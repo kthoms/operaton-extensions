@@ -22,6 +22,8 @@ public class IncidentNotifierProperties {
     private Duration throttle = Duration.ofSeconds(60);
     /** Base URL of the web apps for Cockpit links, e.g. http://localhost:8080/operaton. */
     private String cockpitBaseUrl = "";
+    /** Allows http:// webhook URLs on non-loopback hosts (SEC-3); logs a warning at startup. Off by default. */
+    private boolean allowInsecureHttp;
 
     private int maxIncidentsPerMessage = 20;
     private int maxBufferedIncidents = 500;
@@ -212,6 +214,14 @@ public class IncidentNotifierProperties {
         public void setTimeout(Duration timeout) {
             this.timeout = timeout;
         }
+    }
+
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
     }
 
     public boolean isEnabled() {
