@@ -136,7 +136,8 @@ Plugin properties (setters on `ScimIdentityProviderPlugin`; enumerations as stri
 
 | Plugin property (Spring Boot) | Default | Meaning |
 |---|---|---|
-| `baseUrl` (`base-url`) | required | Base URL of the SCIM service, e.g. `https://scim.example.com/v2`. A warning is logged for `http` with credentials. |
+| `baseUrl` (`base-url`) | required | Base URL of the SCIM service, e.g. `https://scim.example.com/v2`. Plain `http` to a non-loopback host needs `allow-insecure-http`. |
+| `allowInsecureHttp` (`allow-insecure-http`) | `false` | Allows `http://` URLs (base URL and token URLs) for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so credentials and directory data do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `usersEndpoint`, `groupsEndpoint` (`users-endpoint`, `groups-endpoint`) | `/Users`, `/Groups` | Resource paths below the base URL. |
 | `authenticationType` (`authentication-type`) | `bearer` | `none`, `bearer`, `basic` or `oauth2` (client credentials). |
 | `bearerToken` (`bearer-token`) | | Token for `bearer`. |

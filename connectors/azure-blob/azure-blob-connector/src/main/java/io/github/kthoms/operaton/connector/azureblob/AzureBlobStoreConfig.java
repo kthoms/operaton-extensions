@@ -6,6 +6,8 @@ package io.github.kthoms.operaton.connector.azureblob;
 
 import java.net.URI;
 import java.time.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Configuration of one named Azure Blob store (a storage account, optionally with a default
@@ -28,6 +30,8 @@ import java.time.Duration;
  * </ul>
  */
 public class AzureBlobStoreConfig {
+
+    private static final Logger LOG = LoggerFactory.getLogger(AzureBlobStoreConfig.class);
 
     /** Default limit for {@code azure-blob-get}: 10 MiB. */
     public static final long DEFAULT_MAX_DOWNLOAD_BYTES = 10L * 1024 * 1024;
@@ -335,9 +339,6 @@ public class AzureBlobStoreConfig {
 
     /** Plain http is only for loopback addresses (Azurite) unless {@code allow-insecure-http} is set. */
     private void checkTransport(String where) {
-        if (allowInsecureHttp) {
-            return;
-        }
         refuseCleartext(where, "endpoint", endpoint);
         refuseCleartext(where, "public-endpoint", publicEndpoint);
         refuseCleartext(where, "authority-host", authorityHost);
@@ -347,6 +348,13 @@ public class AzureBlobStoreConfig {
                 refuseCleartext(where, "BlobEndpoint of connection-string", blobEndpoint);
             } else if ("http"
                     .equalsIgnoreCase(ConnectionStrings.setting(connectionString, "DefaultEndpointsProtocol"))) {
+                if (allowInsecureHttp) {
+                    LOG.warn(
+                            "{}connection-string uses DefaultEndpointsProtocol=http: allow-insecure-http is set, so"
+                                    + " keys and SAS tokens travel in clear text",
+                            where);
+                    return;
+                }
                 throw new AzureBlobConnectorException(where
                         + "connection-string uses DefaultEndpointsProtocol=http for a non-loopback account endpoint;"
                         + " use https or set allow-insecure-http");
@@ -354,7 +362,7 @@ public class AzureBlobStoreConfig {
         }
     }
 
-    private static void refuseCleartext(String where, String property, String value) {
+    private void refuseCleartext(String where, String property, String value) {
         if (value == null) {
             return;
         }
@@ -365,8 +373,17 @@ public class AzureBlobStoreConfig {
             // the value is not echoed: it may sit inside a connection string
             throw new AzureBlobConnectorException(where + property + " is not a valid URL");
         }
+        if ("http".equalsIgnoreCase(uri.getScheme()) && !isLoopback(uri.getHost()) && allowInsecureHttp) {
+            LOG.warn(
+                    "{}{} uses plain http to a non-loopback host ({}): allow-insecure-http is set, so keys and SAS"
+                            + " tokens travel in clear text",
+                    where,
+                    property,
+                    uri.getHost());
+            return;
+        }
         if ("http".equalsIgnoreCase(uri.getScheme()) && !isLoopback(uri.getHost())) {
-            throw new AzureBlobConnectorException(where + property + " " + value
+            throw new AzureBlobConnectorException(where + property + " (host " + uri.getHost() + ")"
                     + " uses plain http for a host that is not a loopback address; use https or set"
                     + " allow-insecure-http (credentials and SAS URLs would travel in clear text)");
         }

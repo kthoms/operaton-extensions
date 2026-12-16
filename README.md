@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**22 plugins · 48 connectors · 6 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**23 plugins · 48 connectors · 6 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -112,6 +112,7 @@ yet shows its status, "Incubating".
 | [DMN from Excel](plugins/dmn-xlsx/README.md) | Converts Excel sheets into DMN decision tables, at deployment time in the engine or standalone. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [GraphQL API](plugins/graphql-api/README.md) | Exposes the Operaton engine as a GraphQL API with queries, mutations and engine authorization. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [gRPC External Tasks Plugin](plugins/grpc-external-tasks/README.md) | Serves Operaton external tasks over gRPC, with long polling, typed variables, TLS and engine authorization. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Health Probes](plugins/health-probes/README.md) | Reports job executor, database, deployment and failed-job health for liveness and readiness probes. | 2.0, 2.1, 2.2 | Incubating |
 | [History Archive S3 Plugin](plugins/history-archive-s3/README.md) | Archives the history of finished process instances as JSON documents on S3-compatible storage, so the engine database can be cleaned while the history stays retrievable. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [History Kafka Plugin](plugins/history-kafka/README.md) | Publishes Operaton history events to Apache Kafka after the engine transaction commits. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [History OpenSearch Plugin](plugins/history-opensearch/README.md) | Indexes Operaton history as current-state documents into OpenSearch after the engine transaction commits. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |

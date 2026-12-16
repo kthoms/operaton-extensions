@@ -1,0 +1,32 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      # the demo shows the reason of a DOWN in the probe response; production: when-authorized or never
+      show-details: always
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    plugin:
+      health-probes:
+        # readiness fails while the order process is not deployed ...
+        required-process-definition-keys: order-fulfillment
+        # ... or more than two orders are stuck without retries ...
+        failed-job-threshold: 2
+        # ... or the database does not answer within a second
+        database-timeout: 1s
+        liveness-checks: jobExecutor
+        readiness-checks: jobExecutor,database,deployments,failedJobs

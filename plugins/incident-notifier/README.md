@@ -126,6 +126,7 @@ Plugin property (Java / `bpm-platform.xml`) and Spring Boot property (prefix `op
 | `mailSsl` | `email.ssl` | `false` | Implicit TLS (SMTPS). |
 | `mailTimeoutMillis` | `email.timeout` | 10 s | Connect/read/write timeout. |
 | `webhookUrl` | `webhook.url` | none | Generic webhook; enables the channel. |
+| `allowInsecureHttp` | `allow-insecure-http` | `false` | Allows `http://` webhook URLs (`webhookUrl`, `slackWebhookUrl`, `teamsWebhookUrl`) for hosts that are not loopback addresses, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so the incident details and webhook secrets do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `webhookHeaders` (Map; `webhookHeadersLines` in `bpm-platform.xml`: one `Name=value` per line, blank and `#` lines ignored) | `webhook.headers.<name>` | none | Extra headers, e.g. `Authorization`. |
 | `webhookTimeoutMillis` | `webhook.timeout` | 10 s | Timeout of all webhook channels, covering the whole exchange: the response headers and the complete body (Spring Boot: `webhook.timeout`). |
 | `slackWebhookUrl` | `slack.url` | none | Slack incoming webhook. |

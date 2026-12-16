@@ -23,6 +23,8 @@ public class ScimIdentityProviderProperties {
 
     /** Base URL of the SCIM service, for example https://scim.example.com/v2. */
     private String baseUrl;
+    /** Allows http:// URLs on non-loopback hosts (SEC-3); logs a warning at startup. Off by default. */
+    private boolean allowInsecureHttp;
 
     /** Path of the users resource. */
     private String usersEndpoint = "/Users";
@@ -84,6 +86,14 @@ public class ScimIdentityProviderProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
     }
 
     public String getBaseUrl() {

@@ -65,6 +65,7 @@ class HistoryArchiveS3PluginConfigurationTest {
     void readsEveryOption() {
         HistoryArchiveS3Plugin plugin = valid();
         plugin.setEndpoint("http://minio:9000");
+        plugin.setAllowInsecureHttp(true);
         plugin.setRegion("eu-west-1");
         plugin.setAccessKey("ak");
         plugin.setSecretKey("sk");
@@ -118,6 +119,7 @@ class HistoryArchiveS3PluginConfigurationTest {
         xml.put("bucket", "archive");
         xml.put("prefix", "ops/history");
         xml.put("endpoint", "http://minio:9000");
+        xml.put("allowInsecureHttp", "true");
         xml.put("region", "eu-west-1");
         xml.put("accessKey", "ak");
         xml.put("secretKey", "sk");
