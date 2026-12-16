@@ -7,6 +7,8 @@ package io.github.kthoms.operaton.connector.gcppubsub;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Configuration of one named Google Cloud connection: the project, the credentials and, for the Pub/Sub emulator or a
@@ -21,6 +23,8 @@ import java.time.Duration;
  */
 public class GcpConnectionConfig {
 
+    private static final Logger LOG = LoggerFactory.getLogger(GcpConnectionConfig.class);
+
     /** The shortest publish timeout the Pub/Sub client accepts. */
     public static final Duration MIN_PUBLISH_TIMEOUT = Duration.ofSeconds(10);
 
@@ -29,6 +33,7 @@ public class GcpConnectionConfig {
 
     private String projectId;
     private String emulatorHost;
+    private boolean allowInsecureHttp;
     private String credentialsFile;
     private String endpoint;
     private Duration publishTimeout = Duration.ofSeconds(30);
@@ -63,6 +68,19 @@ public class GcpConnectionConfig {
 
     public void setEmulatorHost(String emulatorHost) {
         this.emulatorHost = blankToNull(emulatorHost);
+    }
+
+    /**
+     * Allows an {@code emulator-host} that is not a loopback address (SEC-3). The emulator channel is plain text, so
+     * with it off the message payloads never travel in clear text to another host. Off by default; setting it logs a
+     * warning at startup.
+     */
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
     }
 
     /** Path of a service-account JSON key file; unset to use the Application Default Credentials. */
@@ -166,11 +184,34 @@ public class GcpConnectionConfig {
         this.keyStoreType = keyStoreType;
     }
 
+    /**
+     * A copy of every setting. {@link GcpConnectionRegistry} validates and keeps a copy, so a later change of the bound
+     * bean (a property refresh, a setter call) can never bypass {@link #validate(String)}.
+     */
+    GcpConnectionConfig copy() {
+        GcpConnectionConfig copy = new GcpConnectionConfig();
+        copy.projectId = projectId;
+        copy.emulatorHost = emulatorHost;
+        copy.allowInsecureHttp = allowInsecureHttp;
+        copy.credentialsFile = credentialsFile;
+        copy.endpoint = endpoint;
+        copy.publishTimeout = publishTimeout;
+        copy.maxQueuedMessagesPerKey = maxQueuedMessagesPerKey;
+        copy.trustStore = trustStore;
+        copy.trustStorePassword = trustStorePassword;
+        copy.trustStoreType = trustStoreType;
+        copy.keyStore = keyStore;
+        copy.keyStorePassword = keyStorePassword;
+        copy.keyStoreType = keyStoreType;
+        return copy;
+    }
+
     /** Checks the configuration; throws {@link GcpPubSubException} naming the connection and the problem. */
     void validate(String connectionName) {
         String where = "Google Cloud connection '" + connectionName + "': ";
         if (emulatorHost != null) {
             checkHostPort(where, "emulator-host", emulatorHost);
+            checkEmulatorTransport(where);
             if (credentialsFile != null) {
                 throw new GcpPubSubException(where + "emulator-host and credentials-file are mutually exclusive");
             }
@@ -217,6 +258,32 @@ public class GcpConnectionConfig {
         if (!Files.isRegularFile(file) || !Files.isReadable(file)) {
             throw new GcpPubSubException(where + property + " '" + path + "' does not exist or is not a readable file");
         }
+    }
+
+    /** The emulator channel is plain text: a non-loopback host needs {@code allow-insecure-http} (a warning). */
+    private void checkEmulatorTransport(String where) {
+        String host = emulatorHost.substring(0, emulatorHost.lastIndexOf(':'));
+        if (isLoopback(host)) {
+            return;
+        }
+        if (!allowInsecureHttp) {
+            throw new GcpPubSubException(where + "emulator-host (host " + host
+                    + ") is not a loopback address and its channel is plain text; use a loopback host or set"
+                    + " allow-insecure-http (the messages would travel in clear text)");
+        }
+        LOG.warn(
+                "{}emulator-host uses a plain-text channel to a non-loopback host ({}): allow-insecure-http is set, so"
+                        + " the messages travel in clear text",
+                where,
+                host);
+    }
+
+    private static boolean isLoopback(String host) {
+        String h = host.startsWith("[") && host.endsWith("]") ? host.substring(1, host.length() - 1) : host;
+        return h.equalsIgnoreCase("localhost")
+                || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1")
+                || h.matches("127(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}");
     }
 
     private static void checkHostPort(String where, String property, String value) {

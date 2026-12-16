@@ -21,8 +21,10 @@ JDK 21, Docker (Compose, and Testcontainers for the tests).
 ## Run it
 
 ```bash
-docker compose up -d --wait   # PostgreSQL, the Pub/Sub emulator (localhost:8085, project demo) and the topics
-../../../mvnw spring-boot:run
+cd connectors/gcp-pubsub                              # the extension's root, with its own Maven Wrapper
+docker compose -f example/compose.yaml up -d --wait   # PostgreSQL, the Pub/Sub emulator (localhost:8085, project demo) and the topics
+./mvnw install -Dmaven.test.skip                      # the extension's artifacts the example uses
+./mvnw -pl example spring-boot:run
 # Cockpit / Tasklist: http://localhost:8080 (demo / demo)
 ```
 
@@ -53,5 +55,5 @@ Error path: publish `not json`. The message is poison, so it is published to `or
 ## Run the tests
 
 ```bash
-../../../mvnw verify          # Testcontainers integration tests (PostgreSQL, Pub/Sub emulator), Docker required
+./mvnw verify                 # from the extension's root: its tests and the example's integration tests; Testcontainers integration tests (PostgreSQL, Pub/Sub emulator), Docker required
 ```

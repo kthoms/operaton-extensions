@@ -35,7 +35,10 @@ public class GcpPubSubConnectorAutoConfiguration {
     @ConditionalOnMissingBean
     GcpConnectionRegistry gcpConnectionRegistry(GcpPubSubConnectorProperties properties) {
         return new GcpConnectionRegistry(
-                properties.getConnections(), properties.getDefaultConnection(), DeliveryFailureHandler.logging());
+                properties.getConnections(),
+                properties.getDefaultConnection(),
+                DeliveryFailureHandler.logging(),
+                properties.getStringVariableLimit());
     }
 
     /** The registry is owned (and closed) by its own bean; the plugin only closes what it started. */

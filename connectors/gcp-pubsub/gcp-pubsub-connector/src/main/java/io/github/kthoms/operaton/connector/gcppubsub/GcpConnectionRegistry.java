@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.gcppubsub;
 
+import io.github.kthoms.operaton.connector.gcppubsub.internal.LongText;
 import io.github.kthoms.operaton.connector.gcppubsub.outbound.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.gcppubsub.outbound.MessageSender;
 import java.util.LinkedHashMap;
@@ -24,9 +25,13 @@ import org.operaton.bpm.engine.impl.context.Context;
  */
 public final class GcpConnectionRegistry implements AutoCloseable {
 
+    /** Default {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle. */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private final Map<String, GcpConnectionConfig> configs;
     private final String defaultConnection;
     private final MessageSender sender;
+    private final int stringVariableLimit;
     private final Map<String, GcpConnection> connections = new ConcurrentHashMap<>();
     private volatile boolean closed;
 
@@ -39,10 +44,30 @@ public final class GcpConnectionRegistry implements AutoCloseable {
      */
     public GcpConnectionRegistry(
             Map<String, GcpConnectionConfig> configs, String defaultConnection, DeliveryFailureHandler failureHandler) {
+        this(configs, defaultConnection, failureHandler, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
+
+    /**
+     * @param configs the connections by name; at least one
+     * @param defaultConnection the connection used when a call names none; may be {@code null} when there is exactly
+     *     one connection
+     * @param failureHandler what happens when an after-commit send fails
+     * @param stringVariableLimit the longest text a delegate or an inbound subscription stores as a string variable, 1 to
+     *     4000: 2000 is the width of the engine's text column on Oracle, 4000 on the other databases; longer text is
+     *     stored as a JSON object value (needs Spin JSON in the engine)
+     * @throws GcpPubSubException for an invalid configuration or a limit outside 1 to 4000
+     */
+    public GcpConnectionRegistry(
+            Map<String, GcpConnectionConfig> configs,
+            String defaultConnection,
+            DeliveryFailureHandler failureHandler,
+            int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         if (configs == null || configs.isEmpty()) {
             throw new GcpPubSubException("No Google Cloud connection configured: define at least one connection under"
                     + " operaton.extensions.connector.gcp-pubsub.connections");
         }
+        Map<String, GcpConnectionConfig> snapshot = new LinkedHashMap<>();
         configs.forEach((name, config) -> {
             if (name == null || name.isBlank()) {
                 throw new GcpPubSubException("A Google Cloud connection needs a non-blank name");
@@ -50,15 +75,23 @@ public final class GcpConnectionRegistry implements AutoCloseable {
             if (config == null) {
                 throw new GcpPubSubException("Google Cloud connection '" + name + "' has no configuration");
             }
-            config.validate(name);
+            // validate and keep a snapshot: a later change of the caller's bean must not bypass validation
+            GcpConnectionConfig copy = config.copy();
+            copy.validate(name);
+            snapshot.put(name, copy);
         });
-        if (defaultConnection != null && !defaultConnection.isBlank() && !configs.containsKey(defaultConnection)) {
+        if (defaultConnection != null && !defaultConnection.isBlank() && !snapshot.containsKey(defaultConnection)) {
             throw new GcpPubSubException("The default Google Cloud connection '" + defaultConnection
-                    + "' is not configured; configured: " + configs.keySet());
+                    + "' is not configured; configured: " + snapshot.keySet());
         }
-        this.configs = new LinkedHashMap<>(configs);
+        this.configs = snapshot;
         this.defaultConnection = defaultConnection == null || defaultConnection.isBlank() ? null : defaultConnection;
         this.sender = new MessageSender(Objects.requireNonNull(failureHandler, "failureHandler"));
+    }
+
+    /** The longest text a delegate or an inbound subscription stores as a string variable; longer text becomes a JSON object value. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /**

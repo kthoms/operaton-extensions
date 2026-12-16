@@ -46,6 +46,9 @@ class OrderedPublishFailureTest {
             ExecutorService pool = Executors.newFixedThreadPool(messages);
             proxy.hold.set(true);
             List<Future<Throwable>> results = new ArrayList<>();
+            // when each send returned: the time the test reads a result at is not the time the failure arrived
+            java.util.concurrent.atomic.AtomicLongArray answeredAt =
+                    new java.util.concurrent.atomic.AtomicLongArray(messages);
             for (int i = 0; i < messages; i++) {
                 int n = i;
                 results.add(pool.submit(() -> {
@@ -54,6 +57,8 @@ class OrderedPublishFailureTest {
                         return null;
                     } catch (GcpDeliveryException e) {
                         return e;
+                    } finally {
+                        answeredAt.set(n, System.nanoTime());
                     }
                 }));
                 // the first publish is on its way (and held), the following ones queue behind it
@@ -62,10 +67,16 @@ class OrderedPublishFailureTest {
             Thread.sleep(300);
             proxy.hold.set(false);
 
-            for (Future<Throwable> result : results) {
-                Throwable failure = result.get(30, java.util.concurrent.TimeUnit.SECONDS);
-                assertThat(failure).isInstanceOf(GcpDeliveryException.class);
-                assertThat(failure.getMessage()).contains("NOT_FOUND").doesNotContain("Cancellation");
+            long released = System.nanoTime();
+            for (int i = 0; i < results.size(); i++) {
+                Throwable failure = results.get(i).get(30, java.util.concurrent.TimeUnit.SECONDS);
+                // each failure takes about 10 ms against the emulator: a message that reports "no answer" is a stall,
+                // and the index and the time since the release say which message stalled and when
+                String where = "message m" + i + ", answered "
+                        + Duration.ofNanos(answeredAt.get(i) - released).toMillis()
+                        + " ms after the proxy released the held publish (negative: before the release)";
+                assertThat(failure).as(where).isInstanceOf(GcpDeliveryException.class);
+                assertThat(failure.getMessage()).as(where).contains("NOT_FOUND").doesNotContain("Cancellation");
             }
             pool.shutdownNow();
 
