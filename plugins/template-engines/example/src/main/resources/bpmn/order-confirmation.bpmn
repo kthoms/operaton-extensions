@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_order_confirmation" targetNamespace="http://operaton.org/extensions/template-engines/example">
+  <bpmn:process id="order-confirmation" name="Order confirmation" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="orderReceived" name="Order received">
+      <bpmn:outgoing>flowToText</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="flowToText" sourceRef="orderReceived" targetRef="renderText"/>
+    <!-- Mustache, template from the class path; the rendered text becomes the process variable confirmationText -->
+    <bpmn:scriptTask id="renderText" name="Render confirmation text" scriptFormat="mustache"
+                     operaton:resource="classpath://mail/confirmation.mustache" operaton:resultVariable="confirmationText">
+      <bpmn:incoming>flowToText</bpmn:incoming>
+      <bpmn:outgoing>flowToReview</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:sequenceFlow id="flowToReview" sourceRef="renderText" targetRef="reviewConfirmation"/>
+    <!-- Thymeleaf (HTML) renders the mail body when the task starts, Velocity renders the packing slip when it completes -->
+    <bpmn:userTask id="reviewConfirmation" name="Review confirmation" operaton:candidateGroups="sales">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="confirmationHtml">
+            <operaton:script scriptFormat="thymeleaf-html" resource="classpath://mail/confirmation.html"/>
+          </operaton:inputParameter>
+          <operaton:outputParameter name="packingSlip">
+            <operaton:script scriptFormat="velocity"><![CDATA[PACKING SLIP $orderId
+Ship to: $customer ($shippingCountry)
+#foreach($item in $items)
+$item.quantity x $item.name
+#end]]></operaton:script>
+          </operaton:outputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToReview</bpmn:incoming>
+      <bpmn:outgoing>flowToEnd</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="flowToEnd" sourceRef="reviewConfirmation" targetRef="confirmationReady"/>
+    <bpmn:endEvent id="confirmationReady" name="Confirmation ready">
+      <bpmn:incoming>flowToEnd</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="order-confirmation">
+      <bpmndi:BPMNShape id="orderReceived_di" bpmnElement="orderReceived">
+        <dc:Bounds x="152" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="131" y="145" width="78" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="renderText_di" bpmnElement="renderText">
+        <dc:Bounds x="250" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reviewConfirmation_di" bpmnElement="reviewConfirmation">
+        <dc:Bounds x="410" y="80" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="confirmationReady_di" bpmnElement="confirmationReady">
+        <dc:Bounds x="572" y="102" width="36" height="36"/>
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="550" y="145" width="80" height="14"/>
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flowToText_di" bpmnElement="flowToText">
+        <di:waypoint x="188" y="120"/>
+        <di:waypoint x="250" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToReview_di" bpmnElement="flowToReview">
+        <di:waypoint x="350" y="120"/>
+        <di:waypoint x="410" y="120"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flowToEnd_di" bpmnElement="flowToEnd">
+        <di:waypoint x="510" y="120"/>
+        <di:waypoint x="572" y="120"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

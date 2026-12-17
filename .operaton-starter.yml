@@ -64,6 +64,7 @@ extensions:
   - include: connectors/ssh/extension.yml
   - include: connectors/stripe/extension.yml
   - include: connectors/telegram/extension.yml
+  - include: connectors/tika/extension.yml
   - include: connectors/twilio/extension.yml
   - include: connectors/vector-store/extension.yml
   - include: connectors/webhook/extension.yml
@@ -91,5 +92,6 @@ extensions:
   - include: plugins/scenario-testing/extension.yml
   - include: plugins/secrets-provider/extension.yml
   - include: plugins/sla-deadlines/extension.yml
+  - include: plugins/template-engines/extension.yml
   - include: plugins/typed-variables/extension.yml
   - include: plugins/variable-encryption/extension.yml

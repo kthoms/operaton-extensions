@@ -68,6 +68,7 @@
     <module>smb</module>
     <module>zendesk</module>
     <module>kubernetes-job</module>
+    <module>tika</module>
     <!-- extensions:end -->
   </modules>
 </project>
