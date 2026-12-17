@@ -41,6 +41,7 @@
     <module>idempotent-start</module>
     <module>secrets-provider</module>
     <module>sla-deadlines</module>
+    <module>template-engines</module>
     <!-- extensions:end -->
   </modules>
 </project>
