@@ -67,6 +67,7 @@
     <module>gitlab</module>
     <module>smb</module>
     <module>zendesk</module>
+    <module>tika</module>
     <!-- extensions:end -->
   </modules>
 </project>
