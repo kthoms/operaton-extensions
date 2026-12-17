@@ -4,6 +4,8 @@
        xsi:schemaLocation="http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd">
 
   <bean id="processEngineConfiguration" class="org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration">
+    <!-- own engine name: with the default name the engine cache can hand this test the engine of operaton.cfg.xml (no connect plugin) -->
+    <property name="processEngineName" value="template-engines-connect" />
     <property name="jdbcUrl" value="jdbc:h2:mem:operaton-connect;DB_CLOSE_DELAY=1000" />
     <property name="databaseSchemaUpdate" value="true" />
     <property name="jobExecutorActivate" value="false" />
