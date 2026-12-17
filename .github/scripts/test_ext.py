@@ -603,6 +603,39 @@ class BuildSelectionTest(unittest.TestCase):
         finally:
             self.git("tag", "-d", tag)
 
+    def test_schema_only_manifest_keys_alone_are_not_a_release_change(self):
+        # the migration of a manifest to a new schema ('requires' out, 'technologies' in, ext.py
+        # SCHEMA_ONLY_KEYS) on `release` must not make every released extension a patch candidate
+        tag = "connectors/s3/v0.2.0"
+        s3 = "connectors/s3/extension.yml"
+        technologies = re.compile(r"(?m)^technologies:\n(?:[ \t]+.*\n)+")
+        self.git("tag", tag, self.base)
+        try:
+            self.assertEqual(self.needs_release(), "false")
+            for name, edit in (
+                ("the old schema", lambda t: technologies.sub('requires: "Operaton 2.0, 2.1, 2.2"\n', t, count=1)),
+                ("a technology version", lambda t: t.replace('version: "2.60"', 'version: "2.61"')),
+                ("no technologies", lambda t: technologies.sub("", t, count=1)),
+            ):
+                with self.subTest(name):
+                    self.change({s3: edit})
+                    self.assertNotEqual(self.git("diff", "--name-only", tag, "HEAD").split(), [])
+                    self.assertEqual(self.needs_release(), "false")
+                    self.tearDown()
+            # every other manifest key still is a release change, also next to a schema-only one
+            for name, edit in (
+                ("a title", lambda t: t.replace('title: "S3 Connector"', 'title: "S3"')),
+                ("a title and requires", lambda t: technologies.sub('requires: "x"\n', t.replace(
+                    'title: "S3 Connector"', 'title: "S3"'), count=1)),
+                ("a key after technologies", lambda t: t.replace("tags:", "tags2:", 1)),
+            ):
+                with self.subTest(name):
+                    self.change({s3: edit})
+                    self.assertEqual(self.needs_release(), "true")
+                    self.tearDown()
+        finally:
+            self.git("tag", "-d", tag)
+
     def test_changelog_leaves_out_maven_wrapper_only_commits(self):
         self.change({"connectors/s3/mvnw": lambda t: t + "# wrapper update\n",
                      "connectors/s3/.mvn/wrapper/maven-wrapper.properties": lambda t: t + "# x\n"})
