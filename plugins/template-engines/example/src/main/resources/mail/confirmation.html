@@ -1,0 +1,10 @@
+<html>
+<body>
+<p>Dear <span th:text="${customer}">customer</span>,</p>
+<p>Thank you for your order <b th:text="${orderId}">0</b>.</p>
+<table>
+<tr th:each="item : ${items}"><td th:text="${item.quantity}">1</td><td th:text="${item.name}">item</td><td th:text="${item.price}">0</td></tr>
+</table>
+<p>Total: <span th:text="${total}">0</span> EUR</p>
+</body>
+</html>
