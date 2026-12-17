@@ -1,0 +1,6 @@
+Dear $customer,
+order $orderId contains:
+#foreach($item in $items)
+- $item
+#end
+Thank you!

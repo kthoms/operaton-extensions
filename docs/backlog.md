@@ -23,7 +23,6 @@ Ordered by priority, highest first.
 
 | Kind | Extension | What and why | Source / reuse | Test approach |
 |---|---|---|---|---|
-| plugin | template-engines | JSR 223 template engines Mustache, Velocity and Thymeleaf for script tasks, input/output mappings and connectors (core ships only FreeMarker). | Port of camunda-community-hub/camunda-7-template-engines-jsr223 (Apache-2.0, attribution) | Embedded engine, one script task per engine |
 | client | java-rest | Typed Java client for the Operaton REST API (start, correlate, query, complete tasks) for applications that run beside a remote engine. Guess: lives in the Maven reactor under clients/java-rest, to be confirmed in the scaffold PR. | Port of camunda-community-hub/camunda-platform-7-rest-client-java (Apache-2.0, attribution) | Testcontainers Operaton engine per supported minor |
 | connector | kubernetes-job | Run a Kubernetes Job from a service task and continue the process when it finishes (asynchronous completion with success/failure mapping, logs into a variable). | Fresh (fabric8 kubernetes-client, Apache-2.0) | Testcontainers k3s |
 | connector | esign | Send documents for e-signature with DocuSign (envelopes, recipients, templates) and correlate the signed/declined/voided events back into the process. | Fresh (DocuSign eSignature REST API) | WireMock and signed Connect event fixtures |

@@ -1,0 +1,5 @@
+<p>Dear <span th:text="${customer}">name</span>,</p>
+<p>Your order <b th:text="${orderId}">0</b> contains:</p>
+<ul>
+<li th:each="item : ${items}" th:text="${item}">item</li>
+</ul>

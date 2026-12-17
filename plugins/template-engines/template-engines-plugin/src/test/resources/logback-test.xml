@@ -1,0 +1,13 @@
+<configuration>
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder><pattern>%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern></encoder>
+  </appender>
+  <logger name="org.operaton" level="WARN"/>
+  <logger name="io.github.kthoms.operaton" level="WARN"/>
+  <!-- the engine logs every failed command (ENGINE-16004) before the exception reaches the test that expects it -->
+  <logger name="org.operaton.bpm.engine.context" level="OFF"/>
+  <!-- the template libraries log the failure they then throw -->
+  <logger name="org.apache.velocity" level="OFF"/>
+  <logger name="org.thymeleaf.TemplateEngine" level="OFF"/>
+  <root level="INFO"><appender-ref ref="STDOUT"/></root>
+</configuration>
