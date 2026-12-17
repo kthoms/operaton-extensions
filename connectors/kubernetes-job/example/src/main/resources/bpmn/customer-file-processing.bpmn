@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_customer-file-processing" targetNamespace="http://operaton.org/extensions/kubernetes-job/example">
+  <bpmn:error id="fileProcessingFailedError" name="File processing failed" errorCode="FILE_PROCESSING_FAILED"/>
+  <bpmn:process id="customer-file-processing" name="Customer file processing" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="fileArrived" name="Customer file arrived">
+      <bpmn:extensionElements>
+        <operaton:formData>
+          <operaton:formField id="customerFile" label="Customer file" type="string">
+            <operaton:validation>
+              <operaton:constraint name="required"/>
+            </operaton:validation>
+          </operaton:formField>
+        </operaton:formData>
+      </bpmn:extensionElements>
+      <bpmn:outgoing>toProcessFile</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="toProcessFile" sourceRef="fileArrived" targetRef="processFile"/>
+    <bpmn:serviceTask id="processFile" name="Process customer file" operaton:type="external" operaton:topic="kubernetes-job">
+      <bpmn:documentation>Runs a Kubernetes Job and waits for it without holding an engine thread. A failed Job is thrown as the BPMN error FILE_PROCESSING_FAILED; the end of the Job's log is in kubernetesJobLogTail.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="image">busybox:1.37.0</operaton:inputParameter>
+          <operaton:inputParameter name="command">
+            <operaton:list>
+              <operaton:value>sh</operaton:value>
+              <operaton:value>-c</operaton:value>
+            </operaton:list>
+          </operaton:inputParameter>
+          <operaton:inputParameter name="args">
+            <operaton:list>
+              <operaton:value>case "$CUSTOMER_FILE" in *corrupt*) echo "cannot parse $CUSTOMER_FILE" &gt;&amp;2; exit 1;; esac; echo "processed $CUSTOMER_FILE: 3 records"</operaton:value>
+            </operaton:list>
+          </operaton:inputParameter>
+          <operaton:inputParameter name="env">
+            <operaton:map>
+              <operaton:entry key="CUSTOMER_FILE">${customerFile}</operaton:entry>
+            </operaton:map>
+          </operaton:inputParameter>
+          <operaton:inputParameter name="memoryLimit">128Mi</operaton:inputParameter>
+          <operaton:inputParameter name="activeDeadlineSeconds">300</operaton:inputParameter>
+          <operaton:inputParameter name="onFailure">bpmn-error</operaton:inputParameter>
+          <operaton:inputParameter name="errorCode">FILE_PROCESSING_FAILED</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>toProcessFile</bpmn:incoming>
+      <bpmn:outgoing>toFileProcessed</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="toFileProcessed" sourceRef="processFile" targetRef="fileProcessed"/>
+    <bpmn:endEvent id="fileProcessed" name="File processed">
+      <bpmn:incoming>toFileProcessed</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:boundaryEvent id="processingFailed" name="Processing failed" attachedToRef="processFile">
+      <bpmn:outgoing>toReviewFile</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="processingFailedDefinition" errorRef="fileProcessingFailedError" operaton:errorMessageVariable="processingError"/>
+    </bpmn:boundaryEvent>
+    <bpmn:sequenceFlow id="toReviewFile" sourceRef="processingFailed" targetRef="reviewFailedFile"/>
+    <bpmn:userTask id="reviewFailedFile" name="Review failed file" operaton:candidateGroups="operations">
+      <bpmn:documentation>The reason and the end of the log of the failed Job are in processingError and kubernetesJobLogTail.</bpmn:documentation>
+      <bpmn:incoming>toReviewFile</bpmn:incoming>
+      <bpmn:outgoing>toFileRejected</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="toFileRejected" sourceRef="reviewFailedFile" targetRef="fileRejected"/>
+    <bpmn:endEvent id="fileRejected" name="File rejected">
+      <bpmn:incoming>toFileRejected</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_customer-file-processing">
+    <bpmndi:BPMNPlane id="BPMNPlane_customer-file-processing" bpmnElement="customer-file-processing">
+      <bpmndi:BPMNShape id="fileArrived_di" bpmnElement="fileArrived">
+        <dc:Bounds x="152" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="130" y="225" width="80" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="processFile_di" bpmnElement="processFile">
+        <dc:Bounds x="260" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="fileProcessed_di" bpmnElement="fileProcessed">
+        <dc:Bounds x="432" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="414" y="225" width="72" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="processingFailed_di" bpmnElement="processingFailed">
+        <dc:Bounds x="292" y="222" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="336" y="270" width="90" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="reviewFailedFile_di" bpmnElement="reviewFailedFile">
+        <dc:Bounds x="260" y="320" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="fileRejected_di" bpmnElement="fileRejected">
+        <dc:Bounds x="432" y="342" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="418" y="385" width="64" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="toProcessFile_di" bpmnElement="toProcessFile">
+        <di:waypoint x="188" y="200"/>
+        <di:waypoint x="260" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toFileProcessed_di" bpmnElement="toFileProcessed">
+        <di:waypoint x="360" y="200"/>
+        <di:waypoint x="432" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toReviewFile_di" bpmnElement="toReviewFile">
+        <di:waypoint x="310" y="258"/>
+        <di:waypoint x="310" y="320"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="toFileRejected_di" bpmnElement="toFileRejected">
+        <di:waypoint x="360" y="360"/>
+        <di:waypoint x="432" y="360"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
