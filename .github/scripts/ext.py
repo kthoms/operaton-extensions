@@ -69,10 +69,10 @@ CONNECTOR_KEYS = ("technologies",)
 # keys that left the schema, with what replaces them
 REMOVED_KEYS = {"requires": "the Operaton versions come from 'compatibility', a connector's adapted systems "
                             "from 'technologies'"}
-# keys that describe an extension for the catalog and that a schema change moved (#320: 'requires' left,
-# 'technologies' arrived): a manifest that differs from its release tag only in them ships nothing new, so
-# the release check (release-info.sh needs-release) ignores them; otherwise every released extension would
-# get a patch release for the migration of its manifest on `release`
+# keys that only describe an extension for the catalog: no artifact ships them, and a change of what they
+# describe (a pinned library version) changes a POM, which is a release change itself. So the release check
+# (release-info.sh needs-release) always ignores them, not only for the schema change that moved them (#320:
+# 'requires' left, 'technologies' arrived; its migration on `release` would otherwise release every extension)
 SCHEMA_ONLY_KEYS = ("requires", "technologies")
 SCHEMA_ONLY_RE = re.compile(r"^(?:" + "|".join(SCHEMA_ONLY_KEYS) + r"):.*\n(?:[ \t]+.*\n|[ \t]*\n)*", re.M)
 TECHNOLOGY_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+$")

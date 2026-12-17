@@ -461,6 +461,35 @@ class ReleaseInfoTest(unittest.TestCase):
             self.assertRegex(out.stdout.strip(), r"^[0-9]+\.[0-9]+\.[0-9]+$")
 
 
+class NormalizeManifestTest(unittest.TestCase):
+    """ext.py normalize-manifest: the schema-only keys leave, everything else stays (release-info.sh)."""
+
+    def normalize(self, text, version=""):
+        out = subprocess.run([sys.executable, str(ROOT / ".github/scripts/ext.py"), "normalize-manifest", version],
+                             input=text, capture_output=True, text=True, check=True)
+        return out.stdout
+
+    def test_schema_only_blocks_leave(self):
+        base = "id: x\ntitle: X\ntags: [a]\n"
+        for name, text in (
+            ("requires", 'id: x\nrequires: "Operaton 2.0"\ntitle: X\ntags: [a]\n'),
+            ("technologies", 'id: x\ntechnologies:\n  - { name: K, version: "4.4", property: p }\ntitle: X\ntags: [a]\n'),
+            ("both", 'id: x\nrequires: "a"\ntechnologies:\n  - { name: K }\n  - { name: L }\ntitle: X\ntags: [a]\n'),
+            ("a blank line after the block", 'id: x\ntechnologies:\n  - { name: K }\n\ntitle: X\ntags: [a]\n'),
+            ("the last key, no trailing newline", 'id: x\ntitle: X\ntags: [a]\ntechnologies:\n  - { name: K }'),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.normalize(text), base)
+
+    def test_other_keys_and_versions(self):
+        text = "id: x\nversion: 1.2.0\ntechnologies:\n  - { name: K }\ntags: [a]\n"
+        # no released version recorded: nothing is replaced, every other key stays
+        self.assertEqual(self.normalize(text), "id: x\nversion: 1.2.0\ntags: [a]\n")
+        self.assertEqual(self.normalize(text, "1.2.0"), "id: x\nversion: @VERSION@\ntags: [a]\n")
+        # a key that only starts like a schema-only key is kept
+        self.assertEqual(self.normalize("requiresX: 1\ntechnologies2: 2\n"), "requiresX: 1\ntechnologies2: 2\n")
+
+
 class BuildSelectionTest(unittest.TestCase):
     """changed-extensions.sh, compat-matrix.sh and check-structure.sh on commits in a throwaway clone
     of this repository with the work tree's scripts: which changes select a build, which minors a
