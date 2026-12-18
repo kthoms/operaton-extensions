@@ -37,7 +37,9 @@ compatibility: [2.0, 2.1, 2.2]
 since: 2.2
 status: incubating
 operatonVersion: "2.2"
-requires: "Operaton 2.0, 2.1, 2.2"
+technologies:
+  - {{ name: "Demo Service" }}
+  - {{ name: "Demo client", version: "3.9", property: demo-client.version }}
 tags:
   - {{ label: "Java", category: runtime }}
   - {{ label: "Incubating", category: concept }}
@@ -68,6 +70,8 @@ README = f"""\
 Put `demo-connector-VERSION.jar` into `lib/`.
 """
 POM = "<project><artifactId>{}</artifactId><packaging>jar</packaging></project>"
+CLIENT_POM = ("<project><artifactId>demo-connector</artifactId><packaging>jar</packaging>"
+              "<properties><demo-client.version>3.9.1</demo-client.version></properties></project>")
 
 
 class Repo:
@@ -79,7 +83,7 @@ class Repo:
         demo = self.dir / "connectors" / "demo"
         for module in ("demo-connector", "demo-connector-spring-boot-starter"):
             (demo / module).mkdir(parents=True)
-            (demo / module / "pom.xml").write_text(POM.format(module))
+            (demo / module / "pom.xml").write_text(CLIENT_POM if module == "demo-connector" else POM.format(module))
         (demo / "extension.yml").write_text(MANIFEST, encoding="utf-8")
         (demo / "README.md").write_text(README, encoding="utf-8")
         (demo / "CHANGELOG.md").write_text("<version>0.0.1</version> demo-connector-0.0.1.jar\n")
@@ -148,7 +152,15 @@ class ManifestCheckTest(unittest.TestCase):
 
     def test_inconsistent_and_wrong_values(self):
         cases = [
-            ('requires: "Operaton 2.0, 2.1, 2.2"', 'requires: "Operaton 2.2"', "requires"),
+            ('operatonVersion: "2.2"\n', 'operatonVersion: "2.2"\nrequires: "Operaton 2.0, 2.1, 2.2"\n',
+             "'requires' is no longer part of the manifest"),
+            ('version: "3.9", property', 'version: "3.8", property', "version '3.8' must be '3.9'"),
+            ('version: "3.9", property', 'version: "3.9.1", property', "is not major.minor"),
+            ("property: demo-client.version", "property: other.version", "'other.version' is not set"),
+            (', property: demo-client.version }', ' }', "version and property go together"),
+            ('{ name: "Demo Service" }', '{ name: "Demo Service", vendor: "x" }', "unknown keys vendor"),
+            ('{ name: "Demo Service" }', '{ label: "Demo Service" }', "needs a name"),
+            ('  - { name: "Demo Service" }\n', '  - plain\n', "technologies entry 1 must be"),
             ('operatonVersion: "2.2"', 'operatonVersion: "2.1"', "operatonVersion"),
             ('  - { label: "Incubating", category: concept }\n', "", "Incubating"),
             ("artifactId: demo-connector }", "artifactId: other-connector }", "artifactId must be"),
@@ -169,7 +181,7 @@ class ManifestCheckTest(unittest.TestCase):
                 self.assert_error(old, new, fragment)
 
     def test_every_required_key(self):
-        for key in ext.REQUIRED_KEYS:
+        for key in ext.REQUIRED_KEYS + ext.CONNECTOR_KEYS:
             with self.subTest(key=key), Repo() as repo:
                 path = repo.path("extension.yml")
                 lines = path.read_text(encoding="utf-8").split("\n")
@@ -181,6 +193,28 @@ class ManifestCheckTest(unittest.TestCase):
                         out.append(line)
                 path.write_text("\n".join(out), encoding="utf-8")
                 self.assertIn(f"'{key}' is missing", "\n".join(ext.manifest_errors("connectors/demo")))
+
+    def test_technology_property_must_agree_across_poms_but_example_is_ignored(self):
+        with Repo() as repo:
+            example = repo.path("example")
+            example.mkdir()
+            (example / "pom.xml").write_text("<project><properties><demo-client.version>9.9.9"
+                                             "</demo-client.version></properties></project>")
+            self.assertEqual(ext.manifest_errors("connectors/demo"), [])
+            starter = repo.path("demo-connector-spring-boot-starter") / "pom.xml"
+            starter.write_text(starter.read_text().replace(
+                "<packaging>jar</packaging>",
+                "<packaging>jar</packaging><properties><demo-client.version>4.0.0</demo-client.version></properties>"))
+            self.assertIn("'demo-client.version' has different values", "\n".join(ext.manifest_errors("connectors/demo")))
+
+    def test_technology_version_from_the_aggregator_pom_and_release_suffix(self):
+        with Repo() as repo:
+            module = repo.path("demo-connector") / "pom.xml"
+            module.write_text(POM.format("demo-connector"))
+            repo.path("pom.xml").write_text("<project><packaging>pom</packaging><properties>"
+                                            "<demo-client.version>3.9.0.RELEASE</demo-client.version>"
+                                            "</properties></project>")
+            self.assertEqual(ext.manifest_errors("connectors/demo"), [])
 
     def test_published_module_without_coordinate(self):
         with Repo() as repo:
@@ -427,6 +461,35 @@ class ReleaseInfoTest(unittest.TestCase):
             self.assertRegex(out.stdout.strip(), r"^[0-9]+\.[0-9]+\.[0-9]+$")
 
 
+class NormalizeManifestTest(unittest.TestCase):
+    """ext.py normalize-manifest: the schema-only keys leave, everything else stays (release-info.sh)."""
+
+    def normalize(self, text, version=""):
+        out = subprocess.run([sys.executable, str(ROOT / ".github/scripts/ext.py"), "normalize-manifest", version],
+                             input=text, capture_output=True, text=True, check=True)
+        return out.stdout
+
+    def test_schema_only_blocks_leave(self):
+        base = "id: x\ntitle: X\ntags: [a]\n"
+        for name, text in (
+            ("requires", 'id: x\nrequires: "Operaton 2.0"\ntitle: X\ntags: [a]\n'),
+            ("technologies", 'id: x\ntechnologies:\n  - { name: K, version: "4.4", property: p }\ntitle: X\ntags: [a]\n'),
+            ("both", 'id: x\nrequires: "a"\ntechnologies:\n  - { name: K }\n  - { name: L }\ntitle: X\ntags: [a]\n'),
+            ("a blank line after the block", 'id: x\ntechnologies:\n  - { name: K }\n\ntitle: X\ntags: [a]\n'),
+            ("the last key, no trailing newline", 'id: x\ntitle: X\ntags: [a]\ntechnologies:\n  - { name: K }'),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.normalize(text), base)
+
+    def test_other_keys_and_versions(self):
+        text = "id: x\nversion: 1.2.0\ntechnologies:\n  - { name: K }\ntags: [a]\n"
+        # no released version recorded: nothing is replaced, every other key stays
+        self.assertEqual(self.normalize(text), "id: x\nversion: 1.2.0\ntags: [a]\n")
+        self.assertEqual(self.normalize(text, "1.2.0"), "id: x\nversion: @VERSION@\ntags: [a]\n")
+        # a key that only starts like a schema-only key is kept
+        self.assertEqual(self.normalize("requiresX: 1\ntechnologies2: 2\n"), "requiresX: 1\ntechnologies2: 2\n")
+
+
 class BuildSelectionTest(unittest.TestCase):
     """changed-extensions.sh, compat-matrix.sh and check-structure.sh on commits in a throwaway clone
     of this repository with the work tree's scripts: which changes select a build, which minors a
@@ -436,8 +499,24 @@ class BuildSelectionTest(unittest.TestCase):
     def setUpClass(cls):
         cls.dir = Path(tempfile.mkdtemp())
         subprocess.run(["git", "clone", "-q", "--no-hardlinks", str(ROOT), str(cls.dir)], check=True)
+        # The clone carries the repository's real release tags, which grow with every release (connectors/s3/v0.2.0
+        # once collided with a tag a test sets). The tests set the tags they need themselves, so none is kept.
+        tags = cls.git("tag", "--list").split()
+        if tags:
+            cls.git("tag", "-d", *tags)
         shutil.copytree(ROOT / ".github" / "scripts", cls.dir / ".github" / "scripts", dirs_exist_ok=True,
                         ignore=shutil.ignore_patterns("__pycache__"))
+        # The minor tests expect connectors/s3 to declare exactly 2.0, 2.1 and 2.2; pin that in the clone so that a
+        # new minor added to the real manifest does not change what the tests see.
+        manifest = cls.dir / "connectors/s3/extension.yml"
+        text = manifest.read_text(encoding="utf-8")
+        pinned = re.sub(r"(?m)^compatibility: \[[^\]]*\]$", "compatibility: [2.0, 2.1, 2.2]", text, count=1)
+        if "compatibility: [2.0, 2.1, 2.2]" not in pinned:
+            raise AssertionError("connectors/s3/extension.yml has no compatibility line to pin")
+        manifest.write_text(pinned, encoding="utf-8")
+        for minor in ("2.0", "2.1", "2.2"):
+            if not (cls.dir / f"compatibility/operaton-{minor}/pom.xml").is_file():
+                raise AssertionError(f"compatibility/operaton-{minor}/pom.xml is missing; the minor tests need it")
         cls.git("add", "-A")
         cls.git("commit", "-q", "--allow-empty", "-m", "base")
         cls.base = cls.git("rev-parse", "HEAD").strip()
@@ -450,6 +529,10 @@ class BuildSelectionTest(unittest.TestCase):
     def git(cls, *args):
         return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args],
                               cwd=cls.dir, check=True, capture_output=True, text=True).stdout
+
+    def test_the_clone_carries_no_release_tags(self):
+        # every test starts from the same tag-free state, whatever the repository has released so far
+        self.assertEqual(self.git("tag", "--list").split(), [])
 
     def tearDown(self):
         self.git("reset", "-q", "--hard", self.base)
@@ -546,6 +629,39 @@ class BuildSelectionTest(unittest.TestCase):
                     self.assertEqual(self.needs_release(), "false")
             self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})
             self.assertEqual(self.needs_release(), "true")
+        finally:
+            self.git("tag", "-d", tag)
+
+    def test_schema_only_manifest_keys_alone_are_not_a_release_change(self):
+        # the migration of a manifest to a new schema ('requires' out, 'technologies' in, ext.py
+        # SCHEMA_ONLY_KEYS) on `release` must not make every released extension a patch candidate
+        tag = "connectors/s3/v0.2.0"
+        s3 = "connectors/s3/extension.yml"
+        technologies = re.compile(r"(?m)^technologies:\n(?:[ \t]+.*\n)+")
+        self.git("tag", tag, self.base)
+        try:
+            self.assertEqual(self.needs_release(), "false")
+            for name, edit in (
+                ("the old schema", lambda t: technologies.sub('requires: "Operaton 2.0, 2.1, 2.2"\n', t, count=1)),
+                ("a technology version", lambda t: t.replace('version: "2.60"', 'version: "2.61"')),
+                ("no technologies", lambda t: technologies.sub("", t, count=1)),
+            ):
+                with self.subTest(name):
+                    self.change({s3: edit})
+                    self.assertNotEqual(self.git("diff", "--name-only", tag, "HEAD").split(), [])
+                    self.assertEqual(self.needs_release(), "false")
+                    self.tearDown()
+            # every other manifest key still is a release change, also next to a schema-only one
+            for name, edit in (
+                ("a title", lambda t: t.replace('title: "S3 Connector"', 'title: "S3"')),
+                ("a title and requires", lambda t: technologies.sub('requires: "x"\n', t.replace(
+                    'title: "S3 Connector"', 'title: "S3"'), count=1)),
+                ("a key after technologies", lambda t: t.replace("tags:", "tags2:", 1)),
+            ):
+                with self.subTest(name):
+                    self.change({s3: edit})
+                    self.assertEqual(self.needs_release(), "true")
+                    self.tearDown()
         finally:
             self.git("tag", "-d", tag)
 

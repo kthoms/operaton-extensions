@@ -34,13 +34,16 @@ Subcommands (all paths relative to the current directory, normally the repositor
                                 operaton-etc.sh; nothing for go
   normalize <version>           stdin -> stdout with each whole occurrence of <version> replaced
                                 by @VERSION@ (used to ignore release/snapshot version bumps)
+  normalize-manifest <version>  normalize, on an extension.yml without its SCHEMA_ONLY_KEYS blocks
+                                (a manifest that differs from a tag only there is no release change)
 
 The manifest is parsed with a small parser for its schema instead of PyYAML on purpose: YAML
 would read `compatibility: [2.0, 2.10]` as floats and turn 2.10 into 2.1. The schema is flat
 scalars, flow lists and block lists whose items are scalars or one-line flow mappings
 (`- { type: maven, groupId: "...", artifactId: "..." }`). Its keys follow the entry schema of
 operaton/operaton-starter's .operaton-starter.yml (the repository's .operaton-starter.yml includes
-each extension.yml), plus this repository's own keys (compatibility, since, status).
+each extension.yml), plus this repository's own keys (since, status, and `property` in a
+`technologies` entry, which operaton-starter ignores).
 """
 
 import json
@@ -59,8 +62,20 @@ MINOR_RE = re.compile(r"^[0-9]+\.[0-9]+$")
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 RELEASE_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 REQUIRED_KEYS = ("id", "kind", "title", "shortDescription", "icon", "buildSystem", "compatibility", "since",
-                 "status", "operatonVersion", "requires", "tags", "coordinates", "authors", "license",
+                 "status", "operatonVersion", "tags", "coordinates", "authors", "license",
                  "documentationUrl")
+# keys a connector needs on top of REQUIRED_KEYS: what it adapts
+CONNECTOR_KEYS = ("technologies",)
+# keys that left the schema, with what replaces them
+REMOVED_KEYS = {"requires": "the Operaton versions come from 'compatibility', a connector's adapted systems "
+                            "from 'technologies'"}
+# keys that only describe an extension for the catalog: no artifact ships them, and a change of what they
+# describe (a pinned library version) changes a POM, which is a release change itself. So the release check
+# (release-info.sh needs-release) always ignores them, not only for the schema change that moved them (#320:
+# 'requires' left, 'technologies' arrived; its migration on `release` would otherwise release every extension)
+SCHEMA_ONLY_KEYS = ("requires", "technologies")
+SCHEMA_ONLY_RE = re.compile(r"^(?:" + "|".join(SCHEMA_ONLY_KEYS) + r"):.*\n(?:[ \t]+.*\n|[ \t]*\n)*", re.M)
+TECHNOLOGY_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+$")
 REPOSITORY_URL = "https://github.com/kthoms/operaton-extensions"
 JAVA_GROUP_PREFIX = "io.github.kthoms.operaton"
 
@@ -213,10 +228,13 @@ def manifest_errors(ext):
     errors = []
     parts = Path(ext).parts
     kinds_folder, folder = (parts[-2], parts[-1]) if len(parts) >= 2 else ("", parts[-1])
-    for key in REQUIRED_KEYS:
+    kind, build = data.get("kind"), data.get("buildSystem")
+    for key in REQUIRED_KEYS + (CONNECTOR_KEYS if kind == "connector" else ()):
         if key not in data or data[key] in ("", []):
             errors.append(f"{path}: '{key}' is missing or empty")
-    kind, build = data.get("kind"), data.get("buildSystem")
+    for key, reason in REMOVED_KEYS.items():
+        if key in data:
+            errors.append(f"{path}: '{key}' is no longer part of the manifest: {reason}")
     if kind and kind not in KINDS.values():
         errors.append(f"{path}: kind '{kind}' is not one of plugin, connector, client-sdk")
     elif kind and KINDS.get(kinds_folder) and KINDS[kinds_folder] != kind:
@@ -263,10 +281,10 @@ def _starter_errors(path, ext, data):
     """The operaton-starter keys: well-formed and consistent with the rest of the manifest."""
     errors = []
     for key in ("id", "kind", "title", "shortDescription", "icon", "buildSystem", "since", "status",
-                "operatonVersion", "requires", "license", "documentationUrl"):
+                "operatonVersion", "license", "documentationUrl"):
         if isinstance(data.get(key), list):
             errors.append(f"{path}: '{key}' must be a single value")
-    for key in ("compatibility", "tags", "coordinates", "authors"):
+    for key in ("compatibility", "tags", "coordinates", "authors", "technologies"):
         if key in data and not isinstance(data[key], list):
             errors.append(f"{path}: '{key}' must be a list")
     if errors:
@@ -274,9 +292,6 @@ def _starter_errors(path, ext, data):
     compat = data.get("compatibility") or []
     if compat and all(MINOR_RE.match(m) for m in compat):
         minors = sorted(compat, key=lambda v: [int(x) for x in v.split(".")])
-        expected = "Operaton " + ", ".join(minors)
-        if data.get("requires") and data["requires"] != expected:
-            errors.append(f"{path}: requires '{data['requires']}' must be '{expected}' (from compatibility)")
         if data.get("operatonVersion") and data["operatonVersion"] != minors[-1]:
             errors.append(f"{path}: operatonVersion '{data['operatonVersion']}' must be the newest "
                           f"compatibility minor '{minors[-1]}'")
@@ -292,6 +307,7 @@ def _starter_errors(path, ext, data):
     for i, author in enumerate(data.get("authors") or [], 1):
         if not isinstance(author, dict) or not author.get("name") or set(author) - {"name", "url"}:
             errors.append(f"{path}: authors entry {i} must be {{ name: ..., url: ... }}")
+    errors.extend(_technology_errors(path, ext, data.get("technologies") or []))
     build, kind, name = data.get("buildSystem"), data.get("kind"), data.get("id")
     versions = set()
     for i, c in enumerate(data.get("coordinates") or [], 1):
@@ -331,6 +347,50 @@ def _starter_errors(path, ext, data):
         for artifact in sorted(declared - published - {None}):
             errors.append(f"{path}: coordinate {artifact} is not a published module of {ext.as_posix()}")
     return errors
+
+
+def _technology_errors(path, ext, technologies):
+    """`technologies`: `{ name, version?, property? }` mappings. A version is the major.minor of the Maven
+    property `property` in the extension's POMs (its own, its modules', not the example's), so it cannot
+    drift from the build; an entry without a version names a system or protocol on its own."""
+    errors, poms = [], None
+    for i, t in enumerate(technologies, 1):
+        where = f"{path}: technologies entry {i}"
+        if not isinstance(t, dict):
+            errors.append(f"{where} must be {{ name: ..., version: ..., property: ... }}")
+            continue
+        if set(t) - {"name", "version", "property"}:
+            errors.append(f"{where}: unknown keys {', '.join(sorted(set(t) - {'name', 'version', 'property'}))}")
+        if not t.get("name"):
+            errors.append(f"{where} needs a name")
+        version, prop = t.get("version"), t.get("property")
+        if bool(version) != bool(prop):
+            errors.append(f"{where}: version and property go together (the property of the POM that pins it)")
+            continue
+        if not version:
+            continue
+        if not TECHNOLOGY_VERSION_RE.match(version):
+            errors.append(f"{where}: version '{version}' is not major.minor (x.y)")
+            continue
+        if poms is None:
+            poms = _extension_poms(ext)
+        values = {v for v in (pom_property(p, prop) for p in poms) if v is not None}
+        if not values:
+            errors.append(f"{where}: property '{prop}' is not set in any POM of {ext.as_posix()}")
+        elif len(values) > 1:
+            errors.append(f"{where}: property '{prop}' has different values in the POMs of {ext.as_posix()}: "
+                          f"{', '.join(sorted(values))}")
+        else:
+            actual = ".".join(re.findall(r"[0-9]+", values.pop())[:2])
+            if actual != version:
+                errors.append(f"{where}: version '{version}' must be '{actual}' (major.minor of {prop})")
+    return errors
+
+
+def _extension_poms(ext):
+    """The extension's own POM and its modules' POMs, not the example's."""
+    return [p for p in [ext / "pom.xml", *sorted(ext.glob("*/pom.xml"))]
+            if p.is_file() and p.parent.name != "example"]
 
 
 def _published_maven_modules(ext, name, kind):
@@ -818,8 +878,12 @@ def main(argv):
         print(v)
     elif cmd == "set-version" and len(args) == 2:
         set_version(*args)
-    elif cmd == "normalize" and len(args) == 1:
+    elif cmd in ("normalize", "normalize-manifest") and len(args) == 1:
         text = sys.stdin.read()
+        if cmd == "normalize-manifest":
+            if text and not text.endswith("\n"):
+                text += "\n"
+            text = SCHEMA_ONLY_RE.sub("", text)
         if args[0]:
             # whole version strings only: 1.0.0 must not match inside 11.0.0 or 1.0.0-SNAPSHOT
             text = re.sub(r"(?<![0-9A-Za-z.+-])" + re.escape(args[0]) + r"(?![0-9A-Za-z.+-])", "@VERSION@", text)
