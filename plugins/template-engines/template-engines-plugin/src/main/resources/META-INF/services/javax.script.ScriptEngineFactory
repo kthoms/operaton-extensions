@@ -1,0 +1,4 @@
+io.github.kthoms.operaton.plugin.templateengines.VelocityScriptEngineFactory
+io.github.kthoms.operaton.plugin.templateengines.MustacheScriptEngineFactory
+io.github.kthoms.operaton.plugin.templateengines.ThymeleafScriptEngineFactory
+io.github.kthoms.operaton.plugin.templateengines.ThymeleafHtmlScriptEngineFactory
