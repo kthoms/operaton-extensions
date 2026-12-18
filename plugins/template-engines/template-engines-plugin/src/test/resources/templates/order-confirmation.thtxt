@@ -1,0 +1,4 @@
+Dear [[${customer}]],
+order [[${orderId}]] contains:
+[# th:each="item : ${items}"]- [[${item}]]
+[/]Thank you!

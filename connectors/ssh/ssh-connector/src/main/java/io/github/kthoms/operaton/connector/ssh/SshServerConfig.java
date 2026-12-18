@@ -26,15 +26,21 @@ import java.util.regex.Pattern;
 public class SshServerConfig {
 
     /**
-     * Default {@code string-variable-limit}: 2000 characters. stdout and stderr become string
-     * variables; Operaton's Oracle schema stores them in {@code NVARCHAR2(2000)}, the other databases
-     * in {@code varchar(4000)}. A longer value would fail the flush after the command ran, and a job
-     * retry would run the command again.
+     * Default {@code string-variable-limit}: 2000 characters. The delegate stores stdout and stderr
+     * as string variables up to this length; Operaton's Oracle schema stores them in {@code
+     * NVARCHAR2(2000)}, the other databases in {@code varchar(4000)}. Longer output is stored as a
+     * JSON object value.
      */
     public static final int DEFAULT_STRING_VARIABLE_LIMIT = 2000;
 
     /** The largest {@code string-variable-limit}: 4000 characters, for databases other than Oracle. */
     public static final int MAX_STRING_VARIABLE_LIMIT = 4000;
+
+    /** Default {@code max-output-bytes}: 65536 bytes (64 KiB) of stdout and of stderr, each. */
+    public static final int DEFAULT_MAX_OUTPUT_BYTES = 65536;
+
+    /** The largest {@code max-output-bytes}: 1048576 bytes (1 MiB), each of stdout and stderr. */
+    public static final int MAX_MAX_OUTPUT_BYTES = 1048576;
 
     private static final Pattern FINGERPRINT =
             Pattern.compile("(SHA256:[A-Za-z0-9+/]{43}=?|MD5:([0-9a-fA-F]{2}:){15}[0-9a-fA-F]{2})");
@@ -191,9 +197,11 @@ public class SshServerConfig {
     }
 
     /**
-     * Largest stdout, and largest stderr, a command may write, in bytes; more fails the call. {@code
-     * null} (the default) means the {@code string-variable-limit} of the plugin, which is also the
-     * largest allowed value. A call's {@code maxOutputBytes} can only lower it.
+     * Largest stdout, and largest stderr, a command may write, in bytes; more fails the call and
+     * nothing is truncated. {@code null} (the default) means {@value #DEFAULT_MAX_OUTPUT_BYTES}; the
+     * largest allowed value is {@value #MAX_MAX_OUTPUT_BYTES}. It is independent of the {@code
+     * string-variable-limit}: output longer than that is stored as a JSON object value by the
+     * delegate. A call's {@code maxOutputBytes} can only lower it.
      */
     public Integer getMaxOutputBytes() {
         return maxOutputBytes;
@@ -204,7 +212,7 @@ public class SshServerConfig {
     }
 
     /** Checks the configuration; throws {@link SshConnectorException} naming the server and the problem. */
-    void validate(String serverName, int stringVariableLimit) {
+    void validate(String serverName) {
         String where = "SSH server '" + serverName + "': ";
         if (getHost() == null) {
             throw new SshConnectorException(where + "host is required");
@@ -243,9 +251,9 @@ public class SshServerConfig {
             }
         }
         Integer cap = getMaxOutputBytes();
-        if (cap != null && (cap < 1 || cap > stringVariableLimit)) {
-            throw new SshConnectorException(where + "max-output-bytes must be between 1 and " + stringVariableLimit
-                    + ", the string-variable-limit, was " + cap + ". " + stringVariableLimitReason());
+        if (cap != null && (cap < 1 || cap > MAX_MAX_OUTPUT_BYTES)) {
+            throw new SshConnectorException(
+                    where + "max-output-bytes must be between 1 and " + MAX_MAX_OUTPUT_BYTES + ", was " + cap);
         }
         checkPositive(where, "connect-timeout", getConnectTimeout());
         checkPositive(where, "auth-timeout", getAuthTimeout());
@@ -292,11 +300,10 @@ public class SshServerConfig {
         }
     }
 
-    /** Why the output is bounded by the string-variable-limit; part of the messages. */
+    /** Why the limit is bounded; part of the message. */
     static String stringVariableLimitReason() {
-        return "stdout and stderr become string variables, which Operaton stores in at most 2000 characters on "
-                + "Oracle and 4000 on the other databases; the default limit is 2000, raise it to 4000 only "
-                + "without Oracle";
+        return "Operaton stores a string variable in at most 2000 characters on Oracle and 4000 on the other "
+                + "databases; the default limit is 2000, raise it to 4000 only without Oracle";
     }
 
     /** A path that is a readable regular file; an invalid path (a NUL character) is not. */

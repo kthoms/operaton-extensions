@@ -48,6 +48,7 @@ Start an approval from code, for example a controller or a test: `ApprovalServic
 - `application.yaml`: the two channels; secrets come from the environment.
 - `ApprovalService`: starts the process; `DemoUsers`: seeds alice, bob and the group `approvers`.
 - `mattermost/setup.sh`: prepares the Mattermost server over its API.
+- `pom.xml` adds Spin JSON (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`). Without it the delegate refuses a Mattermost API post whose answer may be longer than `string-variable-limit`, before the post is sent (see the connector README, "Long texts").
 
 ## Run the tests
 

@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.operaton.bpm.engine.delegate.DelegateExecution;
 
 /**
@@ -94,6 +95,22 @@ public final class ServiceBusSendAction {
             Map<String, Object> parameters,
             DelegateExecution execution,
             boolean strict) {
+        return execute(registry, parameters, execution, strict, message -> {});
+    }
+
+    /**
+     * Like {@link #execute(AzureConnectionRegistry, Map, DelegateExecution, boolean)}, but hands the built message to
+     * {@code beforeSend} first. The hook runs before anything is sent, so it can refuse a send whose result could not be
+     * stored.
+     *
+     * @param beforeSend inspects the message before it is sent; an exception it throws stops the send
+     */
+    public static SendOutcome execute(
+            AzureConnectionRegistry registry,
+            Map<String, Object> parameters,
+            DelegateExecution execution,
+            boolean strict,
+            Consumer<OutboundMessage> beforeSend) {
         Objects.requireNonNull(registry, "registry");
         Params params = new Params(ID, parameters);
         if (strict) {
@@ -101,6 +118,7 @@ public final class ServiceBusSendAction {
         }
         AzureConnection connection = registry.connection(params.text(CONNECTION));
         OutboundMessage message = buildMessage(params, execution);
+        beforeSend.accept(message);
         DeliveryMode mode = params.enumValue(DELIVERY_MODE, DeliveryMode.class, DeliveryMode.AFTER_COMMIT);
         return OutboundSupport.deliver(registry.sender(), connection, message, mode);
     }

@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+example:
+  # start one demo order at boot
+  start-demo-order: true
+  # start it without shippingCountry: completing the review then fails in the Velocity packing slip
+  omit-shipping-country: false

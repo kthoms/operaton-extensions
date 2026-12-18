@@ -4,7 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.awslambda.internal;
 
-/** Fits text from outside into the limits of string variables and incident messages. Not API. */
+/** Fits text from outside into the limit of incident and error messages. Not API. */
 public final class Text {
 
     private Text() {}
@@ -22,21 +22,5 @@ public final class Text {
             end--;
         }
         return limit <= 3 ? text.substring(0, end) : text.substring(0, end) + "...";
-    }
-
-    /**
-     * The text cut to at most {@code limit} characters keeping its <em>end</em>, with an ellipsis at
-     * the start marking the cut: for logs, whose last lines matter. A surrogate pair is never split.
-     */
-    public static String cutKeepingEnd(String text, int limit) {
-        if (text == null || text.length() <= limit) {
-            return text;
-        }
-        int keep = limit <= 3 ? limit : limit - 3;
-        int start = text.length() - keep;
-        if (start < text.length() && Character.isLowSurrogate(text.charAt(start))) {
-            start++;
-        }
-        return limit <= 3 ? text.substring(start) : "..." + text.substring(start);
     }
 }

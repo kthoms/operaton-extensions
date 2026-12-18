@@ -23,3 +23,6 @@ operaton:
             password: deployer
             host-key-fingerprint: SHA256:7nON4E4auIckJWW4t6BPvWJNOXrqng6JRMvO3PTFyC4
             command-timeout: PT10M
+            # the example engine has no Spin JSON: a cap above the string-variable-limit (2000) would refuse
+            # the delegate before the command runs
+            max-output-bytes: 2000

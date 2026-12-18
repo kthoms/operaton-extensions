@@ -8,6 +8,7 @@ import io.github.kthoms.operaton.connector.ssh.SshCommand;
 import io.github.kthoms.operaton.connector.ssh.SshCommandFailedException;
 import io.github.kthoms.operaton.connector.ssh.SshCommandResult;
 import io.github.kthoms.operaton.connector.ssh.SshConnectorException;
+import io.github.kthoms.operaton.connector.ssh.SshOutputTooLargeException;
 import io.github.kthoms.operaton.connector.ssh.SshServer;
 import io.github.kthoms.operaton.connector.ssh.SshServerRegistry;
 import java.util.LinkedHashMap;
@@ -16,6 +17,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.operaton.bpm.engine.delegate.BpmnError;
+import org.operaton.bpm.engine.impl.context.Context;
 
 /**
  * The {@code ssh-exec} operation, shared by the connector and the delegate: request parameters in,
@@ -73,9 +75,10 @@ public final class SshExecAction {
 
     /**
      * The outcome of one call: the response parameters, and the failure to raise when the exit code
-     * is not a success (unless {@code onExitFailure=return}).
+     * is not a success (unless {@code onExitFailure=return}), and the {@code string-variable-limit}
+     * the delegate stores text variables with.
      */
-    public record Outcome(Map<String, Object> result, RuntimeException failure) {
+    public record Outcome(Map<String, Object> result, RuntimeException failure, int stringVariableLimit) {
 
         /** Throws the {@link SshCommandFailedException} or {@link BpmnError} of an unsuccessful exit. */
         public void raiseIfUnsuccessful() {
@@ -97,7 +100,10 @@ public final class SshExecAction {
      *
      * @param strict refuse parameters this operation does not know (the connector, whose request has
      *     only the modelled input parameters); the delegate cannot, a task's local variables include
-     *     for example the multi-instance loop variables
+     *     for example the multi-instance loop variables. The connector's output reaches variables
+     *     only through output mappings, which cannot convert long text, so its output cap is lowered
+     *     to the {@code string-variable-limit}. The delegate converts, and without a JSON serializer
+     *     in the engine it is refused before the command runs when the cap exceeds the limit.
      */
     public static Outcome execute(SshServerRegistry registry, Map<String, Object> parameters, boolean strict) {
         SshParams params = new SshParams(ID, parameters);
@@ -124,7 +130,46 @@ public final class SshExecAction {
                 params.intValue("maxOutputBytes"));
 
         SshServer server = registry.server(params.string("server"));
-        SshCommandResult r = server.execute(sshCommand);
+        int limit = server.stringVariableLimit();
+        int cap = server.outputCap(sshCommand.maxOutputBytes());
+        boolean loweredToLimit = false;
+        if (cap > limit) {
+            if (strict) {
+                if (sshCommand.maxOutputBytes() != null) {
+                    // the call asked for this cap itself: lowering it silently would answer a different question
+                    throw new SshConnectorException(ID + ": parameter 'maxOutputBytes' is " + cap
+                            + ", more than the string-variable-limit of " + limit
+                            + ": the connector's output reaches variables only through output mappings, which cannot"
+                            + " store a longer text, so it caps its output at the limit. Use the delegate"
+                            + " (sshExecDelegate) for more output, or lower maxOutputBytes to at most " + limit);
+                }
+                // only the server's default cap is lowered, as the README documents
+                sshCommand = new SshCommand(sshCommand.commandLine(), sshCommand.stdin(), sshCommand.timeout(), limit);
+                loweredToLimit = true;
+            } else {
+                LongText.requireStorable(
+                        Context.getProcessEngineConfiguration(),
+                        "the output cap is " + cap + " bytes (max-output-bytes), more than the " + limit
+                                + " characters of the string-variable-limit, so stdout or stderr may need to be"
+                                + " stored as a JSON object value");
+            }
+        }
+        SshCommandResult r;
+        try {
+            r = server.execute(sshCommand);
+        } catch (SshOutputTooLargeException e) {
+            if (!loweredToLimit) {
+                throw e;
+            }
+            throw new SshOutputTooLargeException(
+                    "The command on SSH server '" + server.name() + "' wrote more than " + e.getLimit() + " bytes to "
+                            + e.getStream() + "; the channel was closed. The connector caps its output at the"
+                            + " string-variable-limit (" + limit + "), because output mappings cannot store a longer"
+                            + " text: use the delegate (sshExecDelegate), which stores more, or make the command"
+                            + " print less",
+                    e.getStream(),
+                    e.getLimit());
+        }
         boolean success = successExitCodes.contains(r.exitCode());
 
         Map<String, Object> out = new LinkedHashMap<>();
@@ -145,6 +190,6 @@ public final class SshExecAction {
                 case RETURN -> null;
             };
         }
-        return new Outcome(out, failure);
+        return new Outcome(out, failure, limit);
     }
 }

@@ -7,6 +7,9 @@ package io.github.kthoms.operaton.connector.spreadsheet;
 import static io.github.kthoms.operaton.connector.spreadsheet.SheetFiles.cells;
 import static io.github.kthoms.operaton.connector.spreadsheet.SheetFiles.fixture;
 import static io.github.kthoms.operaton.connector.spreadsheet.SheetFiles.ordersWorkbook;
+import static io.github.kthoms.operaton.connector.spreadsheet.SheetFiles.part;
+import static io.github.kthoms.operaton.connector.spreadsheet.SheetFiles.withPart;
+import static io.github.kthoms.operaton.connector.spreadsheet.SheetFiles.xlsx;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -119,6 +122,46 @@ class ProcessTest {
         assertThat(orders.get(1)).containsEntry("Shipped", LocalDateTime.of(2026, 3, 2, 14, 30, 5));
         assertThat(variable(instance, "sheetName")).isEqualTo("Orders");
         assertThat(variable(instance, "orderCount")).isEqualTo(3);
+    }
+
+    /** A workbook whose sheet is named {@code name} (POI refuses to write more than 31 characters: the XML is edited). */
+    private static byte[] workbookWithSheetName(String name) {
+        byte[] workbook = xlsx(book -> {
+            var sheet = book.createSheet("Data");
+            sheet.createRow(0).createCell(0).setCellValue("Order");
+            sheet.getRow(0).createCell(1).setCellValue("Shipped");
+            sheet.createRow(1).createCell(0).setCellValue("O-1");
+        });
+        String xml = part(workbook, "xl/workbook.xml");
+        assertThat(xml).contains("name=\"Data\"");
+        return withPart(workbook, "xl/workbook.xml", xml.replace("name=\"Data\"", "name=\"" + name + "\""));
+    }
+
+    /** TEST-9: the sheet name is stored without a limit because the format bounds it: 31 stored, 32 refused. */
+    @Test
+    @Deployment(resources = "bpmn/read-delegate.bpmn")
+    void delegateStoresASheetNameOfThirtyOneCharactersAndRefusesThirtyTwo() {
+        String edge = "n".repeat(31);
+        FileValue ok = Variables.fileValue("orders.xlsx")
+                .file(workbookWithSheetName(edge))
+                .create();
+
+        ProcessInstance instance = engine.getRuntimeService()
+                .startProcessInstanceByKey("read-delegate", Variables.putValueTyped("upload", ok));
+
+        assertThat(variable(instance, "sheetName")).isEqualTo(edge);
+        assertThat(variable(instance, "orderCount")).isEqualTo(1);
+
+        long before = engine.getRuntimeService().createProcessInstanceQuery().count();
+        FileValue tooLong = Variables.fileValue("orders.xlsx")
+                .file(workbookWithSheetName("n".repeat(32)))
+                .create();
+        assertThatThrownBy(() -> engine.getRuntimeService()
+                        .startProcessInstanceByKey("read-delegate", Variables.putValueTyped("upload", tooLong)))
+                .hasStackTraceContaining("The sheet name has 32 characters; the XLSX format allows at most 31");
+        assertThat(engine.getRuntimeService().createProcessInstanceQuery().count())
+                .as("the refused read leaves no process instance")
+                .isEqualTo(before);
     }
 
     @Test

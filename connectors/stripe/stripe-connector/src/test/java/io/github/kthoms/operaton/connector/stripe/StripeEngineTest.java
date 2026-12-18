@@ -426,39 +426,6 @@ class StripeEngineTest {
     }
 
     @Test
-    void aResultTooLongForAStringVariableFailsLoudlyAndLeavesNoPartialResult() {
-        WIREMOCK.stubFor(post("/v1/payment_intents")
-                .willReturn(aResponse().withBody("{\"id\":\"pi_6\",\"description\":\"" + "x".repeat(2001) + "\"}")));
-        ProcessInstance instance = start(
-                "payment-intent-delegate",
-                "account",
-                "wm",
-                "amount",
-                1500,
-                "currency",
-                "eur",
-                "description",
-                "Order 1",
-                "includeSecret",
-                false,
-                "includeJson",
-                false);
-
-        assertThatThrownBy(() -> runJob(instance))
-                .hasMessageContaining(
-                        "the result 'description' has 2001 characters, more than the string-variable-limit"
-                                + " of 2000, so the engine cannot store it as the variable 'piDescription'");
-        assertThat(engine.getRuntimeService()
-                        .createVariableInstanceQuery()
-                        .processInstanceIdIn(instance.getId())
-                        .variableName("piId")
-                        .count())
-                .isZero();
-        assertThat(WIREMOCK.findAll(postRequestedFor(urlEqualTo("/v1/payment_intents"))))
-                .hasSize(1);
-    }
-
-    @Test
     void theRefundDelegateSendsTheDocumentedFormAndRefusesAmbiguousInput() {
         WIREMOCK.stubFor(post("/v1/refunds")
                 .willReturn(aResponse().withBody("{\"id\":\"re_1\",\"object\":\"refund\",\"status\":\"succeeded\"}")));

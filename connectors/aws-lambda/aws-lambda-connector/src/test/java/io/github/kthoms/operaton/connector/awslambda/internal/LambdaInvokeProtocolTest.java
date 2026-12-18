@@ -300,11 +300,12 @@ class LambdaInvokeProtocolTest {
     }
 
     @Test
-    void functionErrorMessageIsCutToTheStringVariableLimitInEveryMode() {
+    void functionErrorMessageIsCutToTheLimitInTheExceptionsButReturnedWholeInTheResult() {
         connect(c -> {}, 80);
         String document = "{\"errorType\":\"E\",\"errorMessage\":\"" + "m".repeat(400) + "\"}";
         behaviour = r -> Answer.functionError("Unhandled", document);
 
+        // an error message becomes an incident or error message: cut to the limit
         assertThatThrownBy(() -> invoke("onFunctionError", "bpmnError"))
                 .isInstanceOfSatisfying(
                         BpmnError.class,
@@ -313,10 +314,11 @@ class LambdaInvokeProtocolTest {
                 .isInstanceOfSatisfying(
                         LambdaConnectorException.class,
                         e -> assertThat(e.getMessage()).hasSize(80).endsWith("..."));
+        // a result text is stored through LongText by the delegate, so it is not cut
         Map<String, Object> result = invoke("onFunctionError", "result");
-        assertThat((String) result.get("errorMessage")).hasSize(80).endsWith("...");
-        assertThat(result.get("payloadOverflow")).isEqualTo(true);
-        assertThat(result.get("payload")).isNull();
+        assertThat((String) result.get("errorMessage")).isEqualTo("m".repeat(400));
+        assertThat(result).doesNotContainKey("payloadOverflow");
+        assertThat((String) result.get("payload")).isEqualTo(document);
         assertThat((byte[]) result.get("payloadBytes")).hasSize(document.length());
     }
 
@@ -361,30 +363,16 @@ class LambdaInvokeProtocolTest {
     }
 
     @Test
-    void stringVariableLimitCountsCharactersWhilePayloadLengthCountsBytes() {
+    void payloadLengthCountsBytesAndThePayloadTextIsNeverCutOrLeftOut() {
         connect();
-        // 2000 euro signs: 2000 characters (fits) but 6000 bytes (more than 4000, the widest column)
-        String atLimit = "€".repeat(2000);
-        behaviour = r -> Answer.ok(atLimit);
-        Map<String, Object> fits = invoke();
-        assertThat(fits).containsEntry("payload", atLimit).containsEntry("payloadOverflow", false);
-        assertThat(fits).containsEntry("payloadLength", 6000);
+        String text = "€".repeat(2001);
+        behaviour = r -> Answer.ok(text);
 
-        String overLimit = "€".repeat(2001);
-        behaviour = r -> Answer.ok(overLimit);
-        Map<String, Object> overflows = invoke();
-        assertThat(overflows).containsEntry("payload", null).containsEntry("payloadOverflow", true);
-        assertThat(overflows).containsEntry("payloadLength", 6003);
-        assertThat((byte[]) overflows.get("payloadBytes")).isEqualTo(overLimit.getBytes(StandardCharsets.UTF_8));
-    }
+        Map<String, Object> result = invoke();
 
-    @Test
-    void responseOfExactlyTheLimitDoesNotOverflowAndOneMoreDoes() {
-        connect(c -> {}, 100);
-        behaviour = r -> Answer.ok("a".repeat(100));
-        assertThat(invoke()).containsEntry("payloadOverflow", false);
-        behaviour = r -> Answer.ok("a".repeat(101));
-        assertThat(invoke()).containsEntry("payloadOverflow", true).containsEntry("payload", null);
+        assertThat(result).containsEntry("payload", text).containsEntry("payloadLength", 6003);
+        assertThat(result).doesNotContainKey("payloadOverflow");
+        assertThat((byte[]) result.get("payloadBytes")).isEqualTo(text.getBytes(StandardCharsets.UTF_8));
     }
 
     // ---- asynchronous invocation, options on the wire
@@ -402,7 +390,6 @@ class LambdaInvokeProtocolTest {
                 .containsEntry("statusCode", 202)
                 .containsEntry("payload", null)
                 .containsEntry("payloadLength", 0)
-                .containsEntry("payloadOverflow", false)
                 .containsEntry("invocationType", "Event");
         assertThat((byte[]) result.get("payloadBytes")).isEmpty();
     }
@@ -435,17 +422,16 @@ class LambdaInvokeProtocolTest {
     }
 
     @Test
-    void logTailLongerThanTheLimitIsCut() {
+    void logTailLongerThanTheLimitIsReturnedWhole() {
         connect(c -> {}, 40);
+        String log = "FIRST-LINE\n" + "l".repeat(500) + "\nREPORT RequestId: 1";
         behaviour = r -> new Answer(
                 200,
-                Map.of(
-                        "X-Amz-Log-Result",
-                        Base64.getEncoder().encodeToString("l".repeat(500).getBytes(StandardCharsets.UTF_8))),
+                Map.of("X-Amz-Log-Result", Base64.getEncoder().encodeToString(log.getBytes(StandardCharsets.UTF_8))),
                 "{}".getBytes(StandardCharsets.UTF_8),
                 0);
 
-        assertThat((String) invoke("logTail", true).get("logTail")).hasSize(40).startsWith("...");
+        assertThat((String) invoke("logTail", true).get("logTail")).isEqualTo(log);
     }
 
     @Test
@@ -670,25 +656,6 @@ class LambdaInvokeProtocolTest {
     }
 
     @Test
-    void theLogTailKeepsItsEndWhenCut() {
-        connect(c -> {}, 30);
-        String log = "FIRST-LINE\n" + "m".repeat(200) + "\nREPORT RequestId: 1 Duration: 5 ms";
-        behaviour = r -> new Answer(
-                200,
-                Map.of("X-Amz-Log-Result", Base64.getEncoder().encodeToString(log.getBytes(StandardCharsets.UTF_8))),
-                "{}".getBytes(StandardCharsets.UTF_8),
-                0);
-
-        String tail = (String) invoke("logTail", true).get("logTail");
-
-        assertThat(tail)
-                .hasSize(30)
-                .startsWith("...")
-                .endsWith("Duration: 5 ms")
-                .doesNotContain("FIRST-LINE");
-    }
-
-    @Test
     void aMalformedLogHeaderIsAConnectorFailure() {
         connect();
         behaviour = r -> new Answer(
@@ -702,9 +669,6 @@ class LambdaInvokeProtocolTest {
     @Test
     void cuttingNeverSplitsASurrogatePair() {
         assertThat(Text.cut("abc😀def", 7)).isEqualTo("abc...");
-        assertThat(Text.cutKeepingEnd("abc😀def", 7)).isEqualTo("...def");
-        assertThat(Text.cutKeepingEnd("abcdefgh", 6)).isEqualTo("...fgh");
-        assertThat(Text.cutKeepingEnd("abc", 6)).isEqualTo("abc");
     }
 
     // ---- credentials never leak: a distinctive secret must be absent from every output

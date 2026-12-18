@@ -12,6 +12,8 @@
     <property name="processEnginePlugins">
       <list>
         <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
+        <!-- Spin JSON: the delegate stores texts over the string-variable-limit as JSON object values -->
+        <bean class="org.operaton.spin.plugin.impl.SpinProcessEnginePlugin"/>
         <bean class="io.github.kthoms.operaton.connector.awslambda.AwsLambdaConnectorPlugin">
           <property name="defaultConnection" value="main"/>
           <property name="connections">

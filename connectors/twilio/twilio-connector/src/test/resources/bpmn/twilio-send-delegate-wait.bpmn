@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" id="Definitions_twilio-send-delegate-wait" targetNamespace="http://operaton.org/extensions/twilio/test">
+  <!-- A write through the delegate, then a wait so that the stored variables can be read as typed values -->
+  <bpmn:process id="twilio-send-delegate-wait" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <bpmn:startEvent id="start"/>
+    <bpmn:serviceTask id="call" name="call" operaton:class="io.github.kthoms.operaton.connector.twilio.delegate.SendMessageDelegate">
+      <bpmn:extensionElements>
+        <operaton:inputOutput>
+          <operaton:inputParameter name="account">${account}</operaton:inputParameter>
+          <operaton:inputParameter name="to">${phone}</operaton:inputParameter>
+          <operaton:inputParameter name="body">Hello</operaton:inputParameter>
+        </operaton:inputOutput>
+      </bpmn:extensionElements>
+    </bpmn:serviceTask>
+    <bpmn:userTask id="wait"/>
+    <bpmn:endEvent id="end"/>
+    <bpmn:sequenceFlow id="f0" sourceRef="start" targetRef="call"/>
+    <bpmn:sequenceFlow id="f1" sourceRef="call" targetRef="wait"/>
+    <bpmn:sequenceFlow id="f2" sourceRef="wait" targetRef="end"/>
+  </bpmn:process>
+</bpmn:definitions>

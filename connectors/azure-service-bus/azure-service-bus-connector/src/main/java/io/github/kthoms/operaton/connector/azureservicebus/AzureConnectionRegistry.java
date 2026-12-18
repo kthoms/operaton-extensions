@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.azureservicebus;
 
+import io.github.kthoms.operaton.connector.azureservicebus.internal.LongText;
 import io.github.kthoms.operaton.connector.azureservicebus.outbound.DeliveryFailureHandler;
 import io.github.kthoms.operaton.connector.azureservicebus.outbound.MessageSender;
 import java.util.LinkedHashMap;
@@ -24,23 +25,46 @@ import org.operaton.bpm.engine.impl.context.Context;
  */
 public final class AzureConnectionRegistry implements AutoCloseable {
 
+    /**
+     * The default of {@code string-variable-limit}: 2000 characters, the width of the engine's text column on Oracle.
+     */
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private final Map<String, AzureConnectionConfig> configs;
     private final String defaultConnection;
     private final MessageSender sender;
+    private final int stringVariableLimit;
     private final Map<String, AzureConnection> connections = new ConcurrentHashMap<>();
     private volatile boolean closed;
+
+    /**
+     * A registry with the default {@code string-variable-limit} (2000).
+     *
+     * @see #AzureConnectionRegistry(Map, String, DeliveryFailureHandler, int)
+     */
+    public AzureConnectionRegistry(
+            Map<String, AzureConnectionConfig> configs,
+            String defaultConnection,
+            DeliveryFailureHandler failureHandler) {
+        this(configs, defaultConnection, failureHandler, DEFAULT_STRING_VARIABLE_LIMIT);
+    }
 
     /**
      * @param configs the connections by name; at least one
      * @param defaultConnection the connection used when a call names none; may be {@code null} when there is exactly
      *     one connection
      * @param failureHandler what happens when an after-commit send fails
-     * @throws AzureServiceBusException for an invalid configuration
+     * @param stringVariableLimit the longest text stored as a string variable, 1 to 4000; a longer text becomes a JSON
+     *     object value (needs Spin JSON)
+     * @throws AzureServiceBusException for an invalid configuration, a {@code stringVariableLimit} outside 1 to 4000
+     *     included
      */
     public AzureConnectionRegistry(
             Map<String, AzureConnectionConfig> configs,
             String defaultConnection,
-            DeliveryFailureHandler failureHandler) {
+            DeliveryFailureHandler failureHandler,
+            int stringVariableLimit) {
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         if (configs == null || configs.isEmpty()) {
             throw new AzureServiceBusException(
                     "No Azure Service Bus connection configured: define at least one connection under"
@@ -146,6 +170,14 @@ public final class AzureConnectionRegistry implements AutoCloseable {
             throw new AzureServiceBusException("The Azure Service Bus connection registry is closed");
         }
         return connection;
+    }
+
+    /**
+     * The longest text stored as a string variable, 1 to 4000 ({@code string-variable-limit}); the connector stores a
+     * longer text as a JSON object value.
+     */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /** The sender for outbound messages, shared by all connections. */

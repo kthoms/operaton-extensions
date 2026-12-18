@@ -217,14 +217,12 @@ public final class LambdaConnection implements AutoCloseable {
         return type == InvocationType.EVENT ? "an Event" : "a RequestResponse";
     }
 
-    /** The log tail's last {@code stringVariableLimit} characters: the end of a log is what matters. */
     private String decodeLog(String encoded, String where) {
         if (encoded == null) {
             return null;
         }
         try {
-            return Text.cutKeepingEnd(
-                    new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8), stringVariableLimit);
+            return new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8);
         } catch (IllegalArgumentException e) {
             throw new LambdaConnectorException(
                     "Cannot invoke " + where + ": the X-Amz-Log-Result header is not valid Base64", e);

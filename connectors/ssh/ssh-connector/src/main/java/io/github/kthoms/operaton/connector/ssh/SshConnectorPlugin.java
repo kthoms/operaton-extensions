@@ -34,6 +34,7 @@ public class SshConnectorPlugin extends AbstractProcessEnginePlugin implements A
     private Map<String, SshServerConfig> servers = new LinkedHashMap<>();
     private String defaultServer;
     private int stringVariableLimit = SshServerConfig.DEFAULT_STRING_VARIABLE_LIMIT;
+    private boolean stringVariableLimitSet;
     private SshServerRegistry registry;
     private boolean ownsRegistry;
 
@@ -56,12 +57,15 @@ public class SshConnectorPlugin extends AbstractProcessEnginePlugin implements A
 
     /**
      * The longest string variable of the engine's database: 2000 characters on Oracle (the default),
-     * up to 4000 on the other databases. stdout and stderr become string variables, so every
-     * server's {@code max-output-bytes} defaults to this limit and cannot exceed it. An {@code int},
-     * so {@code bpm-platform.xml} can set it.
+     * up to 4000 on the other databases. The delegate stores stdout and stderr up to this length as
+     * string variables and longer output as a JSON object value (Spin JSON needed). Any other value
+     * stops the engine. An {@code int}, so {@code bpm-platform.xml} can set it. Applies when the plugin builds its
+     * own registry; with a ready registry, set it on the registry instead: a different value here stops the engine
+     * at startup.
      */
     public void setStringVariableLimit(int stringVariableLimit) {
         this.stringVariableLimit = stringVariableLimit;
+        this.stringVariableLimitSet = true;
     }
 
     @Override
@@ -69,6 +73,12 @@ public class SshConnectorPlugin extends AbstractProcessEnginePlugin implements A
         if (registry == null) {
             registry = new SshServerRegistry(servers, defaultServer, stringVariableLimit);
             ownsRegistry = true;
+        }
+        if (stringVariableLimitSet && stringVariableLimit != registry.stringVariableLimit()) {
+            throw new IllegalStateException("string-variable-limit " + stringVariableLimit
+                    + " was set on the plugin, but the plugin was given a ready registry with string-variable-limit "
+                    + registry.stringVariableLimit()
+                    + "; set the limit on the registry (the SshServerRegistry constructor) instead");
         }
     }
 

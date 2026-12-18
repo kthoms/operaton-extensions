@@ -5,8 +5,10 @@
 package io.github.kthoms.operaton.connector.chat.connector;
 
 import io.github.kthoms.operaton.connector.chat.ChatChannelRegistry;
+import io.github.kthoms.operaton.connector.chat.ChatClient;
 import io.github.kthoms.operaton.connector.chat.ChatException;
 import io.github.kthoms.operaton.connector.chat.ChatMessage;
+import io.github.kthoms.operaton.connector.chat.ChatResult;
 import io.github.kthoms.operaton.connector.chat.internal.ChatParams;
 import java.util.Map;
 import java.util.Set;
@@ -38,9 +40,11 @@ public final class ChatSendConnector extends AbstractConnector<ChatRequest, Chat
                     @Override
                     public Object invokeTarget() {
                         ChatMessage message = ChatParams.message(request.getRequestParameters(), true, Set.of());
-                        return ChatParams.resultMap(ChatChannelRegistry.current()
-                                .channel(message.config())
-                                .send(message));
+                        ChatClient client = ChatChannelRegistry.current().channel(message.config());
+                        ChatResult result = client.send(message);
+                        // the connector stores nothing itself: the output mapping does, so the whole answer is
+                        // returned and the modeller decides how to map it (${S(responseBody)} for a long one)
+                        return ChatParams.resultMap(result);
                     }
                 };
         try {

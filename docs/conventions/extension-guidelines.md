@@ -188,7 +188,9 @@ compatibility: [2.0, 2.1, 2.2]
 since: 2.2
 status: incubating
 operatonVersion: "2.2"
-requires: "Operaton 2.0, 2.1, 2.2"
+technologies:
+  - { name: "MongoDB" }
+  - { name: "MongoDB Java Driver", version: "5.16", property: mongodb-driver.version }
 tags:
   - { label: "Java", category: runtime }
   - { label: "Incubating", category: concept }
@@ -203,17 +205,18 @@ documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/co
 
 | ID | Sev | Applies | Requirement | Verify |
 |---|---|---|---|---|
-| MAN-1 | B | A | All sixteen required keys are present and non-empty: `id`, `kind`, `title`, `shortDescription`, `icon`, `buildSystem`, `compatibility`, `since`, `status`, `operatonVersion`, `requires`, `tags`, `coordinates`, `authors`, `license`, `documentationUrl`. No `TODO` text remains in any value. | tool: `check-structure.sh` (runs `ext.py manifest-check`) |
+| MAN-1 | B | A | All fifteen required keys are present and non-empty: `id`, `kind`, `title`, `shortDescription`, `icon`, `buildSystem`, `compatibility`, `since`, `status`, `operatonVersion`, `tags`, `coordinates`, `authors`, `license`, `documentationUrl`; a connector also has `technologies` (`MAN-12`). `requires` is not a key: the Operaton versions come from `compatibility`. No `TODO` text remains in any value. | tool: `check-structure.sh` (runs `ext.py manifest-check`) |
 | MAN-2 | B | A | `kind` is `plugin`, `connector` or `client-sdk` and matches the folder (`plugins/`, `connectors/`, `clients/`). | tool |
 | MAN-3 | B | A | `buildSystem` is `maven` for a plugin or connector; for a client `npm` (js), `python`, `go`, `cargo` (rust), `dotnet` or `bash`, matching the folder. | tool |
 | MAN-4 | B | A | `compatibility` is a list of unique Operaton minors `x.y`; each has a folder `compatibility/operaton-<x.y>/pom.xml`; `since` is a minor `x.y` (the first Operaton minor the extension was built for). | tool |
-| MAN-5 | B | A | `requires` is `"Operaton "` plus the `compatibility` minors ascending, joined by `", "`; `operatonVersion` is the newest minor in `compatibility`. | tool |
+| MAN-5 | B | A | `operatonVersion` is the newest minor in `compatibility`. | tool |
 | MAN-6 | B | A | `status` is `incubating` for a new extension; the tag `Incubating` (category `concept`) is present exactly when the status is `incubating`. Tags are `{ label, category }`; the runtime tag is the language (`Java`, `TypeScript`, ...), category `runtime`. | tool (tag/status consistency); review (labels) |
 | MAN-7 | B | A | `coordinates` has one entry per published module (artifact, and the starter with `label: "Spring Boot starter"`); the example is not published and has none. A client has one entry of its registry type (`npm`, `pypi`, `go`, `crates`, `nuget`, `download` for bash) with a `name`. No `version` key (the release writes it). | tool |
 | MAN-8 | B | A | `documentationUrl` is `https://github.com/kthoms/operaton-extensions/blob/develop/<kinds>/<name>/README.md`. | tool |
 | MAN-9 | B | A | `icon` is `🧩` (plugin), `🔌` (connector) or `📦` (client); `license` is `"Apache-2.0"`; `authors` entries are `{ name, url }` as in the template. | review |
 | MAN-10 | B | A | `shortDescription` is one sentence starting with a verb; it is the sentence under the README title and, for Java, the `<description>` of the aggregator and artifact POM (`NAME-7`). | review |
 | MAN-11 | B | A | The manifest declares exactly the minors that `COMPAT-1` to `COMPAT-4` verified, no more. | review: [COMPAT](#compatibility-compat) |
+| MAN-12 | B | A | `technologies` (required for a connector, optional for a plugin or client) lists what the extension adapts as one-line entries `{ name, version, property }`. `name` is required. `version` (major.minor) and `property` go together: `version` equals the major.minor of the Maven property `property` in the extension's own and its modules' POMs (never `example/pom.xml`; all must agree), so a Dependabot minor bump fails the check until the manifest follows. An entry without `version` names a system or protocol. When the client library's version is not the system's own (Lettuce vs Redis, MongoDB driver, AWS SDK), list the system without `version` and the library with it; when both are released under one version (Apache Kafka, Pulsar, Camel, Elasticsearch, PDFBox, POI, Jakarta APIs), one entry with `version`. `property` is a key of this repository only. | tool |
 
 ---
 
@@ -327,7 +330,7 @@ writing `operaton-2.0`, `operaton-2.1`, `operaton-2.2`).
 | COMPAT-1 | B | A | `compatibility` lists only minors that the author ran and that passed (`COMPAT-3`). A new extension may declare fewer minors than exist; it never declares one it did not run. | review: PR body evidence |
 | COMPAT-2 | B | A | The default for an issue that says "all currently supported minors" is every folder in `compatibility/`, each verified. | review |
 | COMPAT-3 | B | J | Before the PR is opened, every declared minor was run with its pinned patch (the pin is in `compatibility/operaton-<minor>/pom.xml`; `python3 .github/scripts/ext.py compat-version compatibility/operaton-<minor>/pom.xml` prints it): `./mvnw -B -pl <kinds>/<name>/<name>-<kind>,<kinds>/<name>/<name>-<kind>-spring-boot-starter -am verify -Doperaton.version=<pin>` (drop the starter module when there is none). The loop is in the [Definition of Done](#definition-of-done). The PR body lists each minor, its pin and the result. | review: PR body; tool: CI matrix |
-| COMPAT-4 | B | A | A minor that cannot be made to work is removed from `compatibility` (and from `requires`, and `operatonVersion` when it was the newest) in the same PR, never claimed. A fix that works across minors is preferred over version-specific branches (`CODE-10`). | review |
+| COMPAT-4 | B | A | A minor that cannot be made to work is removed from `compatibility` (and `operatonVersion` when it was the newest) in the same PR, never claimed. A fix that works across minors is preferred over version-specific branches (`CODE-10`). | review |
 | COMPAT-5 | B | A | The README Compatibility table has one row per declared minor and no other (`DOC-6`). | review |
 | COMPAT-6 | B | A | The extension PR does not edit `compatibility/**` or `parent/pom.xml`. If the extension needs another Operaton minor to exist, the pin is added by the `compatibility-new-minor` workflow or the `add-operaton-minor` skill in its own PR. | review: diff paths |
 | COMPAT-7 | B | K | Client integration tests run against the real image `operaton/operaton:<version>` taken from `OPERATON_VERSION`/`OPERATON_URL`; locally: `.github/scripts/operaton-engine.sh start <x.y.z>` then `.github/scripts/client-build.sh clients/<language> integration`, once per declared minor at its pin. | review; tool: CI matrix |

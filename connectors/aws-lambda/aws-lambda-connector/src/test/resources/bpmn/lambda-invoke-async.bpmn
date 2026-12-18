@@ -23,7 +23,6 @@
           <operaton:outputParameter name="errorMessage">${errorMessage}</operaton:outputParameter>
           <operaton:outputParameter name="logs">${logTail}</operaton:outputParameter>
           <operaton:outputParameter name="payloadLength">${payloadLength}</operaton:outputParameter>
-          <operaton:outputParameter name="payloadOverflow">${payloadOverflow}</operaton:outputParameter>
           </operaton:inputOutput>
           <operaton:connectorId>lambda-invoke</operaton:connectorId>
         </operaton:connector>

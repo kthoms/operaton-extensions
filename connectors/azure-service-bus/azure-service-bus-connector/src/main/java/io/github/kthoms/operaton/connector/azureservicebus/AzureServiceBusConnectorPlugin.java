@@ -56,6 +56,8 @@ public class AzureServiceBusConnectorPlugin extends AbstractProcessEnginePlugin 
     private long shutdownTimeoutMillis = ServiceBusProcessConsumer.DEFAULT_SHUTDOWN_TIMEOUT.toMillis();
     private boolean autoStartConsumers = true;
     private boolean registerDelegateBeans = true;
+    private int stringVariableLimit = AzureConnectionRegistry.DEFAULT_STRING_VARIABLE_LIMIT;
+    private boolean stringVariableLimitSet;
 
     // Locking: the registry is read on every publish (job threads, inbound handler threads), so reading it takes no
     // lock once it exists. registryLock only serialises its creation and release. lifecycleLock only guards the
@@ -98,6 +100,22 @@ public class AzureServiceBusConnectorPlugin extends AbstractProcessEnginePlugin 
      */
     public void setDeliveryFailureHandler(DeliveryFailureHandler deliveryFailureHandler) {
         this.deliveryFailureHandler = deliveryFailureHandler;
+    }
+
+    /**
+     * The longest text stored as a string variable, default 2000 (the width of the engine's text column on Oracle; the
+     * other supported databases hold 4000). A longer text, a mapped inbound value or the message id the delegate
+     * writes, becomes a JSON object value (needs Spin JSON). A value outside 1 to 4000 stops the engine when the plugin
+     * initialises. With a ready registry, set it on the registry instead.
+     */
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
+        this.stringVariableLimitSet = true;
+    }
+
+    /** The {@code string-variable-limit} set on the plugin, default 2000. */
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
     }
 
     public void setSubscriptions(List<InboundSubscription> subscriptions) {
@@ -147,7 +165,7 @@ public class AzureServiceBusConnectorPlugin extends AbstractProcessEnginePlugin 
             if (registry == null) {
                 DeliveryFailureHandler handler =
                         deliveryFailureHandler != null ? deliveryFailureHandler : DeliveryFailureHandler.logging();
-                registry = new AzureConnectionRegistry(connections, defaultConnection, handler);
+                registry = new AzureConnectionRegistry(connections, defaultConnection, handler, stringVariableLimit);
             }
             return registry;
         }
@@ -155,7 +173,13 @@ public class AzureServiceBusConnectorPlugin extends AbstractProcessEnginePlugin 
 
     @Override
     public void preInit(ProcessEngineConfigurationImpl configuration) {
-        getRegistry();
+        AzureConnectionRegistry created = getRegistry();
+        if (!ownsRegistry && stringVariableLimitSet && stringVariableLimit != created.stringVariableLimit()) {
+            throw new AzureServiceBusException("string-variable-limit " + stringVariableLimit
+                    + " was set on the plugin, but the plugin was given a ready registry with string-variable-limit "
+                    + created.stringVariableLimit()
+                    + "; set the limit on the registry (the AzureConnectionRegistry constructor) instead");
+        }
         if (registerDelegateBeans) {
             Map<Object, Object> existing = configuration.getBeans();
             if (existing != null && existing.getClass().getSimpleName().equals("SpringBeanFactoryProxyMap")) {
@@ -208,11 +232,23 @@ public class AzureServiceBusConnectorPlugin extends AbstractProcessEnginePlugin 
         }
         try {
             AzureConnectionRegistry connectionRegistry = getRegistry();
+            if (!(processEngine.getProcessEngineConfiguration()
+                    instanceof ProcessEngineConfigurationImpl engineConfiguration)) {
+                throw new AzureServiceBusException("The engine's configuration is a "
+                        + processEngine
+                                .getProcessEngineConfiguration()
+                                .getClass()
+                                .getName()
+                        + ", not a ProcessEngineConfigurationImpl: the consumers cannot tell whether the engine can store"
+                        + " a text over the string-variable-limit as a JSON object value");
+            }
             for (InboundSubscription subscription : subscriptions) {
                 ServiceBusProcessConsumer consumer = ServiceBusProcessConsumer.create(
                         subscription,
                         connectionRegistry.connection(subscription.connection()),
                         processEngine.getRuntimeService(),
+                        connectionRegistry.stringVariableLimit(),
+                        engineConfiguration,
                         Duration.ofMillis(shutdownTimeoutMillis));
                 synchronized (lifecycleLock) {
                     if (closing || generation != myGeneration) {

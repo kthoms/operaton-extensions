@@ -9,6 +9,7 @@ import io.github.kthoms.operaton.connector.sms.SmsException;
 import io.github.kthoms.operaton.connector.sms.SmsProviderRegistry;
 import io.github.kthoms.operaton.connector.sms.SmsReference;
 import io.github.kthoms.operaton.connector.sms.internal.Json;
+import io.github.kthoms.operaton.connector.sms.internal.LongText;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -20,6 +21,7 @@ import org.operaton.bpm.engine.ProcessEngine;
 import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.history.HistoricVariableInstance;
 import org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.runtime.MessageCorrelationBuilder;
 import org.operaton.bpm.engine.runtime.VariableInstance;
 import org.slf4j.Logger;
@@ -49,9 +51,10 @@ import org.slf4j.LoggerFactory;
  *   <tr><td>409</td><td>no process instance waits for this reference: ended, superseded by a later send, or not
  *       yet at the catch event; or the instance changed concurrently in three attempts (the provider's retry may
  *       succeed)</td></tr>
- *   <tr><td>422</td><td>unknown status, or a message id, status or error code longer than the registry's {@link
- *       SmsProviderRegistry#stringVariableLimit()}</td></tr>
- *   <tr><td>500</td><td>the correlation failed in the engine</td></tr>
+ *   <tr><td>422</td><td>unknown status</td></tr>
+ *   <tr><td>500</td><td>the correlation failed in the engine, or the status has a text longer than the registry's
+ *       {@link SmsProviderRegistry#stringVariableLimit()} and the engine has no JSON serializer to store it (the
+ *       provider retries; nothing is correlated)</td></tr>
  * </table>
  *
  * <p>Thread-safe. Callbacks for one reference are handled one at a time per handler, so concurrent repeats are
@@ -90,6 +93,7 @@ public final class SmsCallbackHandler {
     private final RuntimeService runtimeService;
     private final HistoryService historyService;
     private final SmsProviderRegistry registry;
+    private final ProcessEngine engine;
     private final Map<String, Boolean> correlated;
     private final Object[] locks = new Object[LOCK_STRIPES];
 
@@ -102,6 +106,7 @@ public final class SmsCallbackHandler {
         this.runtimeService = Objects.requireNonNull(engine.getRuntimeService(), "runtimeService");
         this.historyService = Objects.requireNonNull(engine.getHistoryService(), "historyService");
         this.registry = Objects.requireNonNull(registry, "registry");
+        this.engine = engine;
         if (rememberedReferences < 1) {
             throw new IllegalArgumentException("rememberedReferences must be at least 1");
         }
@@ -159,14 +164,6 @@ public final class SmsCallbackHandler {
                         printable(report.providerStatus()));
                 return answer(200, "ignored", "intermediate status");
             }
-            int limit = registry.stringVariableLimit();
-            String tooLong = tooLong(report, limit);
-            if (tooLong != null) {
-                throw new CallbackRejectedException(
-                        422,
-                        "field_too_long",
-                        "The " + tooLong + " is longer than the string-variable-limit of " + limit + " characters");
-            }
             reference = SmsReference.parse(report.reference());
         } catch (CallbackRejectedException e) {
             LOG.warn("SMS callback for '{}' rejected ({}): {}", config, e.getCode(), printable(e.getMessage()));
@@ -190,12 +187,25 @@ public final class SmsCallbackHandler {
             }
         }
         Map<String, Object> variables = new HashMap<>();
-        variables.put(DELIVERY_STATUS, report.outcome().name());
-        variables.put(PROVIDER_STATUS, report.providerStatus());
-        variables.put(MESSAGE_ID, report.messageId());
-        variables.put(ERROR_CODE, report.errorCode());
-        variables.put(REFERENCE, key);
-        variables.put(PROVIDER, report.provider());
+        try {
+            // text of the provider's callback, or built here: over the string-variable-limit it becomes a JSON object
+            // value that reads back as the same string, and without a JSON serializer nothing is correlated
+            variables.put(DELIVERY_STATUS, storable(report.outcome().name()));
+            variables.put(PROVIDER_STATUS, storable(report.providerStatus()));
+            variables.put(MESSAGE_ID, storable(report.messageId()));
+            variables.put(ERROR_CODE, storable(report.errorCode()));
+            variables.put(REFERENCE, storable(key));
+            variables.put(PROVIDER, storable(report.provider()));
+        } catch (SmsException e) {
+            // the provider gets a 5xx and retries; the status is not dropped silently
+            LOG.error(
+                    "SMS {} ({}) cannot be stored as process variables, the status is not correlated: {}",
+                    key,
+                    printable(report.providerStatus()),
+                    e.getMessage(),
+                    e);
+            return answer(500, "not_storable", "the status cannot be stored as process variables");
+        }
         // the reference is answered once: a replay of it matches nothing afterwards
         variables.put(reference.awaitedVariable(), null);
         for (int attempt = 1; ; attempt++) {
@@ -337,18 +347,23 @@ public final class SmsCallbackHandler {
         }
     }
 
-    /** The name of the first final-status field that does not fit into a variable, or {@code null}. */
-    private static String tooLong(DeliveryReport report, int limit) {
-        if (report.messageId() != null && report.messageId().length() > limit) {
-            return "message id";
+    /**
+     * A value for a text variable: the text, or a JSON object value when it is longer than the string-variable-limit.
+     *
+     * @throws SmsException when the engine has no JSON serializer
+     */
+    private Object storable(String text) {
+        int limit = registry.stringVariableLimit();
+        if (text == null || text.length() <= limit) {
+            return text;
         }
-        if (report.providerStatus() != null && report.providerStatus().length() > limit) {
-            return "status";
+        // read only for a text over the limit: it tells whether the engine can store a JSON object value
+        if (!(engine.getProcessEngineConfiguration() instanceof ProcessEngineConfigurationImpl configuration)) {
+            throw new SmsException("The engine's configuration is not a ProcessEngineConfigurationImpl: cannot tell"
+                    + " whether it can store a text of " + text.length() + " characters (string-variable-limit "
+                    + limit + ") as a JSON object value");
         }
-        if (report.errorCode() != null && report.errorCode().length() > limit) {
-            return "error code";
-        }
-        return null;
+        return LongText.value(text, limit, configuration);
     }
 
     /** Request-derived text for a log line: control and line-separator characters replaced, length capped. */

@@ -318,4 +318,34 @@ class StripeActionTest {
     void everyActionDocumentsTheCommonParameters(StripeAction action) {
         assertThat(action.parameterNames()).containsAll(StripeAction.COMMON);
     }
+
+    /**
+     * The class "the result copies every top-level text of Stripe's answer": the bound of a write covers the ids and
+     * generated texts, the Checkout URL, the client secret (only when it is a result), every text parameter and every
+     * text inside the free-form {@code parameters} map.
+     */
+    @Test
+    void theBoundOfAWriteCoversEverySourceOfAResultText() {
+        Map<String, Object> none = Map.of();
+
+        assertThat(StripeAction.CUSTOMER_CREATE.longestResultText(none, false)).isEqualTo(255);
+        assertThat(StripeAction.REFUND_CREATE.longestResultText(none, false)).isEqualTo(255);
+        assertThat(StripeAction.PAYMENT_INTENT_CREATE.longestResultText(none, false))
+                .isEqualTo(255);
+        assertThat(StripeAction.PAYMENT_INTENT_CREATE.longestResultText(none, true))
+                .isEqualTo(512);
+        assertThat(StripeAction.CHECKOUT_SESSION_CREATE.longestResultText(none, false))
+                .isEqualTo(1024);
+        assertThat(StripeAction.CUSTOMER_CREATE.longestResultText(Map.of("description", "d".repeat(300)), false))
+                .isEqualTo(300);
+        assertThat(StripeAction.CUSTOMER_CREATE.longestResultText(
+                        Map.of("parameters", Map.of("statement_descriptor", "s".repeat(400))), false))
+                .isEqualTo(400);
+        assertThat(StripeAction.REFUND_CREATE.longestResultText(
+                        Map.of("parameters", "{\"description\":\"" + "j".repeat(600) + "\"}"), false))
+                .isEqualTo(600);
+        assertThat(StripeAction.REFUND_CREATE.longestResultText(
+                        Map.of("parameters", Map.of("metadata", Map.of("k", "m".repeat(700)))), false))
+                .isEqualTo(700);
+    }
 }

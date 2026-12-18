@@ -45,7 +45,7 @@ final class SlackAdapter implements ChatAdapter {
         if (!api) {
             ChatAdapter.rejectThread(message, provider);
         }
-        String body = Json.write(render(message, config, channel));
+        String body = requestBody(message, channel);
         if (!api) {
             HttpTransport.Response response = transport.post(URI.create(config.getWebhookUrl()), Map.of(), body);
             if (!response.successful()) {
@@ -105,6 +105,18 @@ final class SlackAdapter implements ChatAdapter {
                 response.status(),
                 provider.id(),
                 ChatAdapter.bodyOrEmpty(response.body()));
+    }
+
+    @Override
+    public int requestBodyLength(ChatMessage message, String channel) {
+        if (provider != ChatProvider.SLACK_API) {
+            return ChatAdapter.super.requestBodyLength(message, channel);
+        }
+        return requestBody(message, channel).length();
+    }
+
+    private String requestBody(ChatMessage message, String channel) {
+        return Json.write(render(message, config, channel));
     }
 
     /** The JSON document that is posted; deterministic (fixed key order), so it can be asserted exactly. */

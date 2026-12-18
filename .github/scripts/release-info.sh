@@ -109,9 +109,10 @@ released_version_at() {
 # copy of the root wrapper that builds nothing into the released artifacts), the extension's own version in its build files
 # (the release commit and the -SNAPSHOT bumps) and the released version recorded in its install
 # metadata (extension.yml coordinates and the Markdown documentation, which develop and the
-# release branch advance after a later patch release).
+# release branch advance after a later patch release) and the schema-only manifest keys (ext.py
+# SCHEMA_ONLY_KEYS: a schema migration of the manifest alone releases nothing).
 differs_from_tag() {
-  local ext="$1" tag="$2" ref="$3" tag_version ref_version ref_released f
+  local ext="$1" tag="$2" ref="$3" tag_version ref_version ref_released f from to
   tag_version="${tag##*/v}"
   ref_version="$(ext_py version-at "$ext" "$ref")" || die "$ext: cannot read its version at $ref"
   ref_released="$(released_version_at "$ext" "$ref")"
@@ -125,7 +126,14 @@ differs_from_tag() {
         [ "$(git show "$tag:$f" | ext_py normalize "$tag_version")" = "$(git show "$ref:$f" | ext_py normalize "$ref_version")" ]; then
         continue
       fi
-    elif [ -n "$ref_released" ] && { [ "$f" = "$ext/extension.yml" ] || [[ "$f" == *.md ]]; }; then
+    elif [ "$f" = "$ext/extension.yml" ]; then
+      # the schema-only keys (ext.py SCHEMA_ONLY_KEYS) always, the released version only when recorded
+      if [ -n "$ref_released" ]; then from="$tag_version" to="$ref_released"; else from="" to=""; fi
+      if git cat-file -e "$tag:$f" 2>/dev/null && git cat-file -e "$ref:$f" 2>/dev/null &&
+        [ "$(git show "$tag:$f" | ext_py normalize-manifest "$from")" = "$(git show "$ref:$f" | ext_py normalize-manifest "$to")" ]; then
+        continue
+      fi
+    elif [ -n "$ref_released" ] && [[ "$f" == *.md ]]; then
       if git cat-file -e "$tag:$f" 2>/dev/null && git cat-file -e "$ref:$f" 2>/dev/null &&
         [ "$(git show "$tag:$f" | ext_py normalize "$tag_version")" = "$(git show "$ref:$f" | ext_py normalize "$ref_released")" ]; then
         continue

@@ -18,7 +18,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.stripe</groupId>
   <artifactId>stripe-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -34,7 +34,7 @@ Configure at least one account (see Configuration); the application refuses to s
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.stripe</groupId>
   <artifactId>stripe-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -47,7 +47,7 @@ configuration.getProcessEnginePlugins().add(new ConnectProcessEnginePlugin());
 configuration.getProcessEnginePlugins().add(stripe);
 ```
 
-**Shared engine / distribution**: put `stripe-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `StripeConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
+**Shared engine / distribution**: put `stripe-connector-0.2.0.jar` into the engine's `lib/`. The plugin's `accounts` are objects, which the `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `StripeConnectorPlugin` that builds its accounts in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
 
 ```java
 public class EnvStripeConnectorPlugin extends StripeConnectorPlugin {
@@ -136,14 +136,20 @@ Every top-level text, number and boolean field of Stripe's answer, under its cam
 
 Nested objects (`metadata`, `last_payment_error`, ...) are not results; read them from `responseJson` (for example with Spin) or ask Stripe to expand them. The `client_secret` of a payment intent is a credential for the customer's browser: map it only where you hand it to the front end, and keep history cleanup in mind. It is only available as the result `clientSecret`, never inside `responseJson`; a delegate leaves it out unless `includeClientSecret` is set.
 
-A text longer than the string variable limit (default 2000 characters) makes a delegate fail with an explanation, because the engine cannot store it. The connector leaves storing to your output mapping.
+#### Long texts and the string-variable-limit
+
+A string variable is stored in a column of 2000 characters on Oracle and 4000 on other databases. A delegate stores a result text longer than `string-variable-limit` (default 2000, 1 to 4000; any other value stops the engine) as an object value in the JSON data format, which reads back as the same string in expressions and delegates (`${piDescription}`); that needs Spin JSON (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`) in the engine and fails with an explanation without it. The connector leaves storing to your output mapping: map a long text with `${S(responseJson)}` or narrow it there.
+
+A write must not fail while storing its result, because the job would run again and repeat the call. A delegate therefore computes before the call the longest text a write's result can hold, because the result copies every top-level text of Stripe's answer: the text parameters it sends and every text inside the `parameters` map (Stripe echoes them; their length is known, a long `metadata` value in `parameters` counts too), 255 characters for the ids and the short texts Stripe makes up (`invoice_prefix`, `receipt_number`, `status`, enum values), 1024 for the URL of a Checkout Session, and, only with `includeClientSecret`, 512 for the `client_secret` of a payment intent or an embedded Checkout Session. **The numbers 255, 1024 and 512 are assumptions**: the API references of the [Customer](https://docs.stripe.com/api/customers/object), [PaymentIntent](https://docs.stripe.com/api/payment_intents/object), [Refund](https://docs.stripe.com/api/refunds/object) and [Checkout Session](https://docs.stripe.com/api/checkout/sessions/object) objects state no maximum for these texts (their examples have 8 to 60 characters for the ids and short texts; the example URL of a Checkout Session has about 600). With `includeResponseJson` the length of the whole answer is not known. If the bound exceeds `string-variable-limit` and the engine has no JSON serializer, the write is refused before any request: with the default limit, a write that sets no text above 1024 characters needs no Spin unless it sets `includeResponseJson`. Reads are not refused: a read changes nothing, so a failure to store the result is harmless to repeat.
+
+**After Stripe confirmed a write (`ERR-9`).** The bound for Stripe's own texts is an assumption, so Stripe can answer a text longer than it, in a field the request did not set. If the engine has no JSON serializer, the job does not fail (a retry would repeat the call): the delegate logs a `WARN` with the operation, the Stripe object type and id (cut to 200 characters; never the value) and leaves that one variable `<prefix><Name>` unset; the other result variables are still set. Any result variable of a write can therefore be unset after a confirmed call on an engine without Spin: check for it with `${execution.hasVariable('stripeDescription')}`, or add Spin. A read still fails loudly.
 
 ### Errors, retries and idempotency
 
 - **Idempotency.** A write sends `Idempotency-Key: operaton-<process instance>-<job>-<activity>-<pass>` (a SHA-256 of that text when it would exceed Stripe's 255 characters). The job is the one the call runs in, and the pass counts the calls of the activity within one run of that job (1 for the first). The repeat of a failed job keeps the job's id and runs the same steps again, so it sends the same keys; this holds for a scope task (input/output mapping, a boundary event) and for the items of a multi-instance activity too, whose executions the engine creates anew on every attempt. A new pass through a task, a loop back to it or the next item of a multi-instance activity, runs in a new job or is a further call in the same job, so it gets a new key and never Stripe's answer to an earlier pass. **A write must run in a job: mark the task `asyncBefore`.** Without an asynchronous continuation a failure rolls back to the previous wait state, and the repeat could not be told apart from a new pass, so no key is derived and the write fails before anything is sent, unless it sets `idempotencyKey` itself (as must a call without a process context, made from your own Java code). An explicit key is sent as it is, on every pass: in a loop it must name the pass, for example `order-${orderId}-line-${loopCounter}`.
 - **What a key does not cover.** Stripe stores the first result of a key, failures included once it started on the request (a declined card, a 500), and answers every repeat with it: an incident retry of a declined payment replays the decline. If the same key arrives with different parameters (a variable corrected before the retry) Stripe answers 400 `idempotency_error`, which fails the task and is never a BPMN error. To send the request anew, start the task again with a new job (Cockpit's restart or instance modification), which derives new keys; that also means such a restart of a write that went through is carried out again. Stripe keeps keys for at least 24 hours, after which a repeat is a new request. Keys are unique within one engine's database: two engines (or a staging copy of the database) on the same Stripe account with the default numeric ids can produce the same key, so give each engine its own Stripe account or a UUID id generator (the Spring Boot starter's default).
 - **Retries inside one call.** HTTP 429, 409, 500, 502, 503, 504 and I/O failures are retried up to `max-retries` times, with `Retry-After` when Stripe sends it, else `retry-delay` doubled per retry; a wait above `max-retry-wait` ends the retries. `Stripe-Should-Retry` overrides the status. Retrying is safe because a read repeats and a write carries its key. Redirects are never followed.
-- **Failures.** Every failure that is not selected for a BPMN error throws a `StripeException` (`StripeApiException` when Stripe answered), the job fails, retries and creates an incident. The message names the operation, the account, the HTTP status, Stripe's `type`, `code`, `decline_code` and `param`, the `Request-Id` and the idempotency key; Stripe's free-text message is left out because it can echo customer data. A failure after Stripe answered a write (an answer above `max-response-bytes`, a result too long for a variable) comes after the write took effect: the retry gets the same answer and fails the same way, so raise the limit (or map fewer results) before retrying; nothing is carried out twice. A delegate's input parameter or `parameters` entry that overlaps a named parameter (`metadata` and `metadata[order]`) fails before anything is sent, and so does an `idempotencyKey` on a read.
+- **Failures.** Every failure that is not selected for a BPMN error throws a `StripeException` (`StripeApiException` when Stripe answered), the job fails, retries and creates an incident. The message names the operation, the account, the HTTP status, Stripe's `type`, `code`, `decline_code` and `param`, the `Request-Id` and the idempotency key; Stripe's free-text message is left out because it can echo customer data. A failure after Stripe answered a write (an answer above `max-response-bytes`) comes after the write took effect: the retry gets the same answer and fails the same way, so raise the limit before retrying; nothing is carried out twice. A delegate's input parameter or `parameters` entry that overlaps a named parameter (`metadata` and `metadata[order]`) fails before anything is sent, and so does an `idempotencyKey` on a read.
 - **BPMN errors.** `bpmnErrorOn` takes a comma separated list; a failure of a listed kind is thrown as a BPMN error with the code `STRIPE_<KIND>` and the message above (`operaton:errorMessageVariable`):
 
 | Kind | Selects | Error code |
@@ -163,7 +169,7 @@ Properties of the Spring Boot starter under `operaton.extensions.connector.strip
 | Property | Default | Meaning |
 |---|---|---|
 | `default-account` | none | Account used when a call names none; optional when exactly one account is configured |
-| `string-variable-limit` | `2000` | Longest text a delegate stores as a string variable, 1 to 4000 (2000 is the text column on Oracle, 4000 fits the other databases) |
+| `string-variable-limit` | `2000` | Longest text a delegate stores as a string variable, 1 to 4000 (2000 is the text column on Oracle, 4000 fits the other databases); a longer text is stored as a JSON object value (Spin JSON needed), see "Long texts" |
 | `accounts.<name>.api-key` | none, required | Secret (`sk_...`) or restricted (`rk_...`) key; a publishable key is refused; never logged |
 | `accounts.<name>.base-url` | `https://api.stripe.com` | API endpoint; plain `http` only for a loopback host (stripe-mock) |
 | `accounts.<name>.api-version` | none | `Stripe-Version` to send, such as `2025-06-30.basil`; unset means the account's default version |
@@ -195,6 +201,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Development
 
+Ported code: `delegate/LongText.java` is ported from CIB seven (Apache-2.0) via the AI LLM connector of this repository (this copy is taken from the notion connector), see `NOTICE` and `origin.yml`.
+
 ```bash
 cd connectors/stripe   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
@@ -209,6 +217,7 @@ Design decisions (best guesses, recorded for review):
 - **Idempotency key from the job, the activity and the pass,** not from execution or activity instance ids: those are new on every attempt of a job for scope tasks and multi-instance items, and the same execution passes a looped task several times. A write outside a job has no derived key and fails unless it names one (documented above).
 - **Retry inside the call for every request,** including writes, because every write carries a key.
 - **Free text of Stripe errors is never put into messages** (incident messages are stored and shown in Cockpit); codes and ids are.
-- **`responseJson` is not stored by delegates unless asked, and never carries `client_secret`**; the secret is a result of its own that has to be mapped or asked for; over-long texts fail loudly instead of being cut.
+- **`responseJson` is not stored by delegates unless asked, and never carries `client_secret`**; the secret is a result of its own that has to be mapped or asked for; a text over the `string-variable-limit` is stored as a JSON object value that reads back as the same string (never cut), and a write whose result may need that is refused before the call when the engine has no Spin.
+- **A write answer above `max-response-bytes` fails the job after Stripe confirmed the write (the `ERR-9` exception does not cover it).** A confirmation that cannot be read at all cannot fill any result variable, so there is nothing to leave unset and carry on with; the justification is the idempotency key: the job retry sends the same `Idempotency-Key`, Stripe answers with the stored first result and nothing is carried out twice, and the retry fails the same way until `max-response-bytes` is raised (documented in Errors, retries and idempotency). The failure is loud and repeatable instead of a step that continues without the ids of what it created.
 - **Not covered, by decision:** subscriptions, capture and cancel of payment intents, payouts, the Stripe `payment_method_types` parameter (stripe-mock's current spec of the API no longer lists it; send it through `parameters` if your API version still accepts it).
-- No code is ported from another project; the HTTP body-cap and deadline handling is copied from this repository's `msgraph` connector (the extensions are self-contained).
+- The only code ported from another project is `delegate/LongText.java` (see above); the HTTP body-cap and deadline handling is copied from this repository's `msgraph` connector (the extensions are self-contained).

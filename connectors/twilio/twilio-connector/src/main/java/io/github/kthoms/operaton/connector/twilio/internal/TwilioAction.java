@@ -52,7 +52,7 @@ public enum TwilioAction {
             if (!SID.matcher(sid).matches()) {
                 throw p.invalid("messageSid", "a Twilio SID (two capital letters and 32 hex digits)");
             }
-            return messageResult(client.fetchMessage(sid));
+            return messageResult(client.fetchMessage(sid), false);
         }
     },
     VERIFY_START("twilio-verify-start", Set.of("to", "channel", "verifyServiceSid", "locale")) {
@@ -78,6 +78,8 @@ public enum TwilioAction {
     private static final Pattern LOCALE = Pattern.compile("[a-z]{2,3}(-[A-Za-z0-9]{2,8})?");
     private static final Set<String> CHANNELS = Set.of("sms", "call", "whatsapp", "email");
     private static final Set<String> BPMN_ERROR_KINDS = Set.of("BAD_REQUEST", "FORBIDDEN", "NOT_FOUND", "CONFLICT");
+    private static final int ASSUMED_ERROR_MESSAGE_LENGTH = 512;
+    private static final int ASSUMED_PRICE_LENGTH = 32;
     private static final int MAX_MEDIA = 10;
     private static final int MAX_BODY = 1600;
 
@@ -120,6 +122,80 @@ public enum TwilioAction {
             case VERIFY_START -> VERIFY_START_RESULTS;
             case VERIFY_CHECK -> VERIFY_CHECK_RESULTS;
         };
+    }
+
+    /** Whether the operation changes something at Twilio (sends a message or a verification, checks a code). */
+    public boolean changesTwilio() {
+        return this != FETCH_MESSAGE;
+    }
+
+    /**
+     * The longest text each text result of this operation can hold, known before the call. The numbers come from the
+     * formats the code itself validates or from Twilio's documentation: a SID is 34 characters (two letters and 32
+     * hex digits); a message date is RFC 2822 (31 characters, for example {@code Thu, 30 Jul 2015 20:12:31 +0000},
+     * <a href="https://www.twilio.com/docs/messaging/api/message-resource">Message resource</a>); the message
+     * statuses of that page end with {@code partially_delivered} (19) and the directions with
+     * {@code outbound-reply} (14); the Verify statuses end with {@code max_attempts_reached} (20,
+     * <a href="https://www.twilio.com/docs/verify/api/verification">Verification resource</a>) and the channel is one
+     * of {@link #CHANNELS} (8); a message address is an E.164 number (16 with the plus sign) with the 9-character
+     * {@code whatsapp:} prefix at most (25), the sender may also be an alphanumeric id of 11; the {@code to} of a
+     * verification is an E.164 number (16) or an email address (254, RFC 5321). Twilio documents no maximum for
+     * {@code errorMessage} (a nullable string that holds one sentence of its error catalogue) and for {@code price}
+     * (a decimal string): they are <strong>assumed</strong> to fit {@value #ASSUMED_ERROR_MESSAGE_LENGTH} and
+     * {@value #ASSUMED_PRICE_LENGTH}. The numbers (counters, {@code approved}) are not texts.
+     */
+    public Map<String, Integer> resultTextBounds() {
+        Map<String, Integer> bounds = new LinkedHashMap<>();
+        switch (this) {
+            case SEND_MESSAGE, FETCH_MESSAGE -> {
+                bounds.put("messageSid", 34);
+                bounds.put("status", 19);
+                bounds.put("to", 25);
+                bounds.put("from", 25);
+                bounds.put("messagingServiceSid", 34);
+                bounds.put("direction", 14);
+                bounds.put("errorMessage", ASSUMED_ERROR_MESSAGE_LENGTH);
+                bounds.put("dateCreated", 31);
+                bounds.put("dateSent", 31);
+                bounds.put("dateUpdated", 31);
+                bounds.put("price", ASSUMED_PRICE_LENGTH);
+                bounds.put("priceUnit", 3);
+            }
+            case VERIFY_START, VERIFY_CHECK -> {
+                bounds.put("verificationSid", 34);
+                bounds.put("status", 20);
+                bounds.put("channel", 8);
+                bounds.put("to", 254);
+            }
+        }
+        return bounds;
+    }
+
+    /**
+     * The length of the longest text the result of this operation can hold when the results in {@code omitted} are
+     * not stored (see {@link #resultTextBounds()}); 0 when nothing is left.
+     */
+    public int longestResultText(Set<String> omitted) {
+        int longest = 0;
+        for (Map.Entry<String, Integer> bound : resultTextBounds().entrySet()) {
+            if (!omitted.contains(bound.getKey())) {
+                longest = Math.max(longest, bound.getValue());
+            }
+        }
+        return longest;
+    }
+
+    /** The name of a non-omitted result with the longest bound (see {@link #longestResultText}), or null. */
+    public String longestResultName(Set<String> omitted) {
+        String name = null;
+        int longest = 0;
+        for (Map.Entry<String, Integer> bound : resultTextBounds().entrySet()) {
+            if (!omitted.contains(bound.getKey()) && bound.getValue() > longest) {
+                longest = bound.getValue();
+                name = bound.getKey();
+            }
+        }
+        return name;
     }
 
     /** The connector id, for example {@code twilio-send-message}. */
@@ -296,7 +372,7 @@ public enum TwilioAction {
         }
 
         Map<String, Object> answer = client.sendMessage(form);
-        Map<String, Object> result = messageResult(answer);
+        Map<String, Object> result = messageResult(answer, true);
         LOG.debug("{} sent message {} to {}", p.operation(), result.get("messageSid"), Phones.mask(to));
         return result;
     }
@@ -440,7 +516,12 @@ public enum TwilioAction {
 
     // --- results ---------------------------------------------------------------------------------
 
-    private static Map<String, Object> messageResult(Map<String, Object> m) {
+    /**
+     * @param confirmedWrite whether Twilio has confirmed a send that a retry would repeat: a counter it answers with a
+     *     non-numeric value is then logged at WARN and left out of the result (ERR-9) instead of failing the call; a
+     *     fetch reads only and fails loudly
+     */
+    private static Map<String, Object> messageResult(Map<String, Object> m, boolean confirmedWrite) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("messageSid", m.get("sid"));
         result.put("status", m.get("status"));
@@ -448,9 +529,9 @@ public enum TwilioAction {
         result.put("from", m.get("from"));
         result.put("messagingServiceSid", m.get("messaging_service_sid"));
         result.put("direction", m.get("direction"));
-        result.put("numSegments", number(m.get("num_segments"), "num_segments"));
-        result.put("numMedia", number(m.get("num_media"), "num_media"));
-        result.put("errorCode", number(m.get("error_code"), "error_code"));
+        putNumber(result, "numSegments", m, "num_segments", confirmedWrite);
+        putNumber(result, "numMedia", m, "num_media", confirmedWrite);
+        putNumber(result, "errorCode", m, "error_code", confirmedWrite);
         result.put("errorMessage", m.get("error_message"));
         result.put("dateCreated", m.get("date_created"));
         result.put("dateSent", m.get("date_sent"));
@@ -470,6 +551,34 @@ public enum TwilioAction {
             result.put("approved", "approved".equals(m.get("status")));
         }
         return result;
+    }
+
+    private static void putNumber(
+            Map<String, Object> result, String name, Map<String, Object> m, String field, boolean confirmedWrite) {
+        try {
+            result.put(name, number(m.get(field), field));
+        } catch (TwilioException e) {
+            if (!confirmedWrite) {
+                throw e;
+            }
+            // ERR-9: Twilio has accepted the message, a failure now would make the job retry send it again
+            LOG.warn(
+                    "Twilio accepted message {} (status {}) but answered a non-numeric '{}': leaving the result"
+                            + " variable '{}' unset.",
+                    sanitise(m.get("sid")),
+                    sanitise(m.get("status")),
+                    field,
+                    name);
+        }
+    }
+
+    /** An external value for a log line: control characters replaced, cut to 200 characters. */
+    private static String sanitise(Object value) {
+        if (value == null) {
+            return "";
+        }
+        String clean = value.toString().replaceAll("\\p{Cntrl}", "_");
+        return clean.length() <= 200 ? clean : clean.substring(0, 200);
     }
 
     /** Twilio sends some counters as JSON numbers and some as text; both become a long, absent stays absent. */

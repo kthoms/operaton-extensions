@@ -18,7 +18,7 @@ The connector is registered through the Operaton Connect SPI (`META-INF/services
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.aws-lambda</groupId>
   <artifactId>aws-lambda-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -34,7 +34,7 @@ Configure at least one connection (see Configuration); the application refuses t
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.aws-lambda</groupId>
   <artifactId>aws-lambda-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -48,7 +48,7 @@ configuration.getProcessEnginePlugins().add(plugin);
 // after the engine is closed: plugin.close();
 ```
 
-**Shared engine / distribution**: put `aws-lambda-connector-0.1.0.jar` and the AWS SDK jars it depends on into the engine's `lib/` and add `io.github.kthoms.operaton.connector.awslambda.AwsLambdaConnectorPlugin` with its `connections` to the process engine plugins in `bpm-platform.xml`.
+**Shared engine / distribution**: put `aws-lambda-connector-0.2.0.jar` and the AWS SDK jars it depends on into the engine's `lib/` and add `io.github.kthoms.operaton.connector.awslambda.AwsLambdaConnectorPlugin` to the process engine plugins in `bpm-platform.xml`. `bpm-platform.xml` converts plugin properties only to text, `int`, `long`, `float` and `boolean`, so the plugin's `connections` (a map of objects) cannot be set there: add a small subclass of `AwsLambdaConnectorPlugin` whose constructor calls `setConnections` (and `setDefaultConnection`), with secrets from environment variables for example, and name that subclass in `bpm-platform.xml`; `stringVariableLimit` can stay a plugin property there.
 
 **IAM and scoping.** The IAM identity needs `lambda:InvokeFunction` on the functions it calls. Scope the permission to the specific function ARNs (and qualifiers) the processes use, never `*`: `functionName` is a process parameter, so whoever can influence the variable behind it can run any function the identity may invoke, with that function's role, and a full ARN may even name another account's function. Never take `functionName` from user input. As a second guard the connection can list the functions it may call: `allowed-functions` (see Configuration) refuses every other function before the call.
 
@@ -67,20 +67,20 @@ One connector, `lambda-invoke`, and its delegate `LambdaInvokeDelegate` (bean `l
 | `connection` | Name of a configured connection; the default connection when absent. |
 | `onFunctionError` | What a function error does: `default` (absent), `bpmnError`, `fail` or `result`, see below. |
 | `clientContext` | Client context as JSON text, at most 3,583 bytes (`RequestResponse` only). |
-| `logTail` | `true` returns the last 4 KB of the execution log as `logTail` (`RequestResponse` only); the process keeps the last `string-variable-limit` characters of it. **The log tail is stored as a process variable**, so it lands in the runtime and history tables (and Cockpit): do not enable it for functions that log secrets or personal data. |
+| `logTail` | `true` returns the last 4 KB of the execution log as `logTail` (`RequestResponse` only); **the log tail is stored as a process variable** (whole, the delegate applies no cut), so it lands in the runtime and history tables (and Cockpit): do not enable it for functions that log secrets or personal data. |
 
 Response parameters (a connector maps them with `operaton:outputParameter`):
 
 | Parameter | Meaning |
 |---|---|
-| `functionName`, `invocationType` | Echo of the call (`Event` or `RequestResponse`). |
-| `payload` | The response body as text, decoded as UTF-8 (a binary response is damaged here: use `payloadBytes`); `null` when it is longer than `string-variable-limit` or empty (asynchronous call). |
-| `payloadLength`, `payloadOverflow` | Size of the response in bytes; `true` when `payload` was left out because it does not fit a string variable. |
-| `payloadBytes` | The response body as `byte[]`, always complete. |
+| `functionName`, `invocationType` | Echo of the call (`Event` or `RequestResponse`). The delegate stores both as they are, never through the `string-variable-limit` conversion (the function name is the process's own input). |
+| `payload` | The response body as text, decoded as UTF-8 (a binary response is damaged here: use `payloadBytes`); `null` when it is empty (asynchronous call). Never cut: the delegate stores a text longer than `string-variable-limit` as a JSON object value (see "Long texts and the string-variable-limit"); in a connector's output mapping use `${S(payload)}` for a long JSON response. |
+| `payloadLength` | Size of the response in bytes. |
+| `payloadBytes` | The response body as `byte[]`, always complete (not stored as a variable by the delegate). |
 | `statusCode` | 200 for a synchronous call, 202 for an asynchronous one. |
-| `requestId`, `executedVersion` | The AWS request id and the version that ran (synchronous only). |
-| `functionError`, `errorType`, `errorMessage` | Set when the function failed and `onFunctionError` is `result`. |
-| `logTail` | The decoded log tail when requested (its end, if cut to `string-variable-limit`). |
+| `requestId`, `executedVersion` | The AWS request id and the version that ran (set for both invocation types when the answer carries them). |
+| `functionError`, `errorType`, `errorMessage` | Set when the function failed and `onFunctionError` is `result`; `errorType` and `errorMessage` are not cut. |
+| `logTail` | The decoded log tail when requested, whole (at most 4 KB). |
 
 A synchronous call from a service task with a boundary error event:
 
@@ -107,7 +107,7 @@ A synchronous call from a service task with a boundary error event:
 </bpmn:boundaryEvent>
 ```
 
-The delegate takes the same parameters from the task's input parameters (`operaton:class="io.github.kthoms.operaton.connector.awslambda.delegate.LambdaInvokeDelegate"` or `operaton:delegateExpression="${lambdaInvokeDelegate}"`) and writes the response parameters as variables `<resultPrefix><Name>` (`resultPrefix` defaults to `lambda`: `lambdaPayload`, `lambdaStatusCode`, ...). It adds `payloadVariable` (the variable to send; a file variable is sent as its content), `sendExecutionContext` (see "Invocation semantics and the job lock") and stores a response that does not fit a string variable as the file variable `<resultPrefix>PayloadFile`.
+The delegate takes the same parameters from the task's input parameters (`operaton:class="io.github.kthoms.operaton.connector.awslambda.delegate.LambdaInvokeDelegate"` or `operaton:delegateExpression="${lambdaInvokeDelegate}"`) and writes the response parameters as variables `<resultPrefix><Name>` (`resultPrefix` defaults to `lambda`: `lambdaPayload`, `lambdaStatusCode`, ...). It adds `payloadVariable` (the variable to send; a file variable is sent as its content), `sendExecutionContext` (see "Invocation semantics and the job lock") and stores every response text through the rule in "Long texts and the string-variable-limit".
 
 ### Function errors
 
@@ -145,9 +145,15 @@ The request body is checked **before the call**: a payload above the limit of it
 
 The Lambda documentation counts 1 MB as 1,024 KB. The quotas page lists 1 MB for asynchronous invocations (it was 256 KB before the 2025 increase); the limits can be lowered per connection (for example `max-async-payload-bytes: 262144` to match the older quota) but never raised above these ceilings. The 6 MB limit of the response is enforced by Lambda, not by the connector.
 
-### Long responses
+### Long texts and the string-variable-limit
 
-Process variables of type String hold at most 2000 characters on Oracle and 4000 on the other databases, and a longer value fails the transaction when it is flushed, which would repeat the invocation on retry. So `payload` (and `logTail`, and every message) is cut or left out at `string-variable-limit` (default 2000, 1 to 4000). A response longer than that is not lost: `payloadOverflow` is `true`, `payloadBytes` holds it complete, and the delegate stores it as a file variable.
+A process variable of type String holds at most 2000 characters on Oracle and 4000 on the other databases, and a longer value fails the transaction when it is flushed, which would repeat the invocation on retry. The delegate therefore stores every response text (`payload`, `logTail`, `errorType`, `errorMessage`, ...) as a String up to `string-variable-limit` characters (default 2000, 1 to 4000) and a longer text as an object value in the JSON data format, which reads back as the same string in expressions and delegates. That needs Spin JSON in the engine (`operaton-engine-plugin-spin` with `operaton-spin-dataformat-json-jackson`), and the call fails with an explanation without it.
+
+An invocation must not fail while storing its result, because the job would run again and invoke the function a second time. A synchronous response is at most 6 MB (Lambda's quota), which is more than any limit, so **on an engine without Spin JSON a synchronous invocation is refused before the call**, with a message that names the missing plugins. An asynchronous invocation (`Event`) has no response text but the request id, the `executedVersion` header if the answer carries one (Lambda documents up to 1024 characters, pattern `$LATEST` or digits, [Invoke](https://docs.aws.amazon.com/lambda/latest/api/API_Invoke.html)) and a body Lambda does not send for an `Event`, so it always runs. If one of these texts is longer than `string-variable-limit` and the engine has no Spin JSON, the delegate logs a `WARN` (function, request id, variable, length; never the value) and leaves that variable unset: **`<resultPrefix>RequestId`, `<resultPrefix>ExecutedVersion` and `<resultPrefix>Payload` can be unset after a confirmed `Event` invocation**, the other variables are still set, and the step completes (the invocation is confirmed, a retry would invoke the function again).
+
+The connector (`lambda-invoke`) returns the texts as they are and cannot check where you map them: a long response mapped with `${payload}` into a variable fails at flush; map it with `${S(payload)}` (a JSON response) or reduce it in the function.
+
+Behaviour change from 0.1.x and 0.2.x (both behave the same here; checked against the v0.2.0 README): on an engine without Spin JSON every synchronous delegate invocation is now refused before the call (the rule above: a synchronous response can be larger than any limit); in 0.1.x and 0.2.x it ran and a long payload was left out. `payload` is no longer left out when it is longer than `string-variable-limit`. The variables `payloadOverflow` (connector response) and `<resultPrefix>PayloadOverflow` and `<resultPrefix>PayloadFile` (delegate) no longer exist; the delegate stores the complete text as a JSON object value in `<resultPrefix>Payload` instead, and `logTail`, `errorType` and `errorMessage` are no longer cut to the limit. Messages of thrown errors (incident and BPMN error messages) and an `errorType` longer than the limit as BPMN error code are still cut or replaced, because they are not result variables.
 
 ### Retries
 
@@ -161,7 +167,7 @@ Spring Boot prefix `operaton.extensions.connector.aws-lambda.`; on a plain engin
 |---|---|---|
 | `enabled` | `true` | Spring Boot only: switches the auto-configuration off. |
 | `default-connection` | | Connection used when a call names none; optional when exactly one is configured. |
-| `string-variable-limit` | `2000` | Length that `payload`, `logTail`, `errorType`, `errorMessage` and BPMN error messages are cut to, 1 to 4000. 2000 is the text column on Oracle; on other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup. |
+| `string-variable-limit` | `2000` | Longest text the delegate stores as a String variable, 1 to 4000; a longer text is stored as a JSON object value (Spin JSON needed, see "Long texts and the string-variable-limit"). Error and incident messages are cut to it. 2000 is the text column on Oracle; on other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup. |
 | `connections.<name>.endpoint` | | Endpoint override for LocalStack and other emulators; unset for AWS. |
 | `connections.<name>.allow-insecure-http` | `false` | Allows an `http://` endpoint for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only (LocalStack on the same machine), so credentials and signed requests do not travel in clear text. Only `http` and `https` endpoints are accepted either way Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `connections.<name>.region` | AWS chain; `us-east-1` with an endpoint | AWS region. |
@@ -192,6 +198,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Development
 
+Ported code: `internal/LongText.java` is ported from CIB seven (Apache-2.0) via the AI LLM connector of this repository (this copy is taken from the aws-dynamodb connector), see `NOTICE` and `origin.yml`.
+
 ```bash
 cd connectors/aws-lambda   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify                                              # whole extension incl. the example (Docker needed)
@@ -202,7 +210,7 @@ On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`. Test
 
 Design notes and best-guess decisions:
 
-- Fresh implementation; no code is ported. AWS SDK for Java v2 (`LambdaClient`, Apache HTTP client; the Netty client is excluded), Apache-2.0.
+- Fresh implementation; the only ported code is `internal/LongText.java` (see above). AWS SDK for Java v2 (`LambdaClient`, Apache HTTP client; the Netty client is excluded), Apache-2.0.
 - One connector `lambda-invoke` with `invocationType` instead of two connectors (`lambda-invoke`/`lambda-invoke-async`): the parameters, results and error handling are the same.
 - The Connect SPI instantiates connectors without configuration, so the connector finds its connections through the engine that runs the command (`Context.getProcessEngineConfiguration()`, then the registered `AwsLambdaConnectorPlugin`, also inside Spring Boot's composite plugin). No static state; two engines in one JVM have independent connections.
 - The BPMN error code is the function's `errorType` so a model can route by the exception class a function raises; the connector propagates a `BpmnError` through the Connect layer, which the engine routes like a delegate's.
