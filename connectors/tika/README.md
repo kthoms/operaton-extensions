@@ -38,7 +38,7 @@ Plain engine or any JVM application:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.tika</groupId>
   <artifactId>tika-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -61,7 +61,7 @@ Spring Boot: the starter configures everything from properties and closes the se
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.tika</groupId>
   <artifactId>tika-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
