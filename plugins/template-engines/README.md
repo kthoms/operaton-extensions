@@ -33,13 +33,13 @@ Plain engine, or Spring Boot: one dependency. The engines are registered through
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.template-engines</groupId>
   <artifactId>template-engines-plugin</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
 The artifact brings its template libraries with it (Mustache.java, Velocity with Commons Lang, Thymeleaf with AttoParser, Unbescape, OGNL and Javassist). The Operaton engine and SLF4J are `provided`.
 
-Shared engine / distribution: put `template-engines-plugin-VERSION.jar` and the jars of the libraries above into the engine's `lib/` folder, where the engine's class loader sees them. The libraries are Apache-2.0 jars that can clash with other versions of Commons Lang, OGNL or Javassist already on that class path: keep one version of each. A process application that ships the jars in its WAR is not covered by the tests here; the engine's `enableFetchScriptEngineFromProcessApplication` (on by default, checked by the tests) is what makes it look for script engines there.
+Shared engine / distribution: put `template-engines-plugin-0.1.0.jar` and the jars of the libraries above into the engine's `lib/` folder, where the engine's class loader sees them. The libraries are Apache-2.0 jars that can clash with other versions of Commons Lang, OGNL or Javassist already on that class path: keep one version of each. A process application that ships the jars in its WAR is not covered by the tests here; the engine's `enableFetchScriptEngineFromProcessApplication` (on by default, checked by the tests) is what makes it look for script engines there.
 
 ## Usage
 
