@@ -32,7 +32,7 @@ The connector is an engine plugin: it needs the engine and a cluster, nothing el
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.kubernetes-job</groupId>
   <artifactId>kubernetes-job-connector-spring-boot-starter</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -44,7 +44,7 @@ Configure at least `allowed-namespaces` and `allowed-images` (see Configuration)
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.kubernetes-job</groupId>
   <artifactId>kubernetes-job-connector</artifactId>
-  <version>VERSION</version>
+  <version>0.1.0</version>
 </dependency>
 ```
 
@@ -61,7 +61,7 @@ configuration.getProcessEnginePlugins().add(plugin);
 
 `close()` stops the worker and releases the Kubernetes client; Jobs that run stay in the cluster, and the next node that starts adopts them.
 
-**Shared engine / distribution**: put `kubernetes-job-connector-VERSION.jar` and its dependencies (`io.fabric8:kubernetes-client`, `kubernetes-httpclient-jdk` and their dependencies) into the engine's `lib/` and name a small subclass of `io.github.kthoms.operaton.connector.kubernetesjob.KubernetesJobConnectorPlugin` in `bpm-platform.xml`. `bpm-platform.xml` converts only text and primitive properties, so the subclass builds the configuration in its constructor:
+**Shared engine / distribution**: put `kubernetes-job-connector-0.1.0.jar` and its dependencies (`io.fabric8:kubernetes-client`, `kubernetes-httpclient-jdk` and their dependencies) into the engine's `lib/` and name a small subclass of `io.github.kthoms.operaton.connector.kubernetesjob.KubernetesJobConnectorPlugin` in `bpm-platform.xml`. `bpm-platform.xml` converts only text and primitive properties, so the subclass builds the configuration in its constructor:
 
 ```java
 public class BatchJobPlugin extends KubernetesJobConnectorPlugin {
