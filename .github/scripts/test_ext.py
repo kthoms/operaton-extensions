@@ -461,6 +461,35 @@ class ReleaseInfoTest(unittest.TestCase):
             self.assertRegex(out.stdout.strip(), r"^[0-9]+\.[0-9]+\.[0-9]+$")
 
 
+class NormalizeManifestTest(unittest.TestCase):
+    """ext.py normalize-manifest: the schema-only keys leave, everything else stays (release-info.sh)."""
+
+    def normalize(self, text, version=""):
+        out = subprocess.run([sys.executable, str(ROOT / ".github/scripts/ext.py"), "normalize-manifest", version],
+                             input=text, capture_output=True, text=True, check=True)
+        return out.stdout
+
+    def test_schema_only_blocks_leave(self):
+        base = "id: x\ntitle: X\ntags: [a]\n"
+        for name, text in (
+            ("requires", 'id: x\nrequires: "Operaton 2.0"\ntitle: X\ntags: [a]\n'),
+            ("technologies", 'id: x\ntechnologies:\n  - { name: K, version: "4.4", property: p }\ntitle: X\ntags: [a]\n'),
+            ("both", 'id: x\nrequires: "a"\ntechnologies:\n  - { name: K }\n  - { name: L }\ntitle: X\ntags: [a]\n'),
+            ("a blank line after the block", 'id: x\ntechnologies:\n  - { name: K }\n\ntitle: X\ntags: [a]\n'),
+            ("the last key, no trailing newline", 'id: x\ntitle: X\ntags: [a]\ntechnologies:\n  - { name: K }'),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.normalize(text), base)
+
+    def test_other_keys_and_versions(self):
+        text = "id: x\nversion: 1.2.0\ntechnologies:\n  - { name: K }\ntags: [a]\n"
+        # no released version recorded: nothing is replaced, every other key stays
+        self.assertEqual(self.normalize(text), "id: x\nversion: 1.2.0\ntags: [a]\n")
+        self.assertEqual(self.normalize(text, "1.2.0"), "id: x\nversion: @VERSION@\ntags: [a]\n")
+        # a key that only starts like a schema-only key is kept
+        self.assertEqual(self.normalize("requiresX: 1\ntechnologies2: 2\n"), "requiresX: 1\ntechnologies2: 2\n")
+
+
 class BuildSelectionTest(unittest.TestCase):
     """changed-extensions.sh, compat-matrix.sh and check-structure.sh on commits in a throwaway clone
     of this repository with the work tree's scripts: which changes select a build, which minors a
@@ -600,6 +629,39 @@ class BuildSelectionTest(unittest.TestCase):
                     self.assertEqual(self.needs_release(), "false")
             self.change({"connectors/s3/s3-connector/pom.xml": lambda t: t + "\n"})
             self.assertEqual(self.needs_release(), "true")
+        finally:
+            self.git("tag", "-d", tag)
+
+    def test_schema_only_manifest_keys_alone_are_not_a_release_change(self):
+        # the migration of a manifest to a new schema ('requires' out, 'technologies' in, ext.py
+        # SCHEMA_ONLY_KEYS) on `release` must not make every released extension a patch candidate
+        tag = "connectors/s3/v0.2.0"
+        s3 = "connectors/s3/extension.yml"
+        technologies = re.compile(r"(?m)^technologies:\n(?:[ \t]+.*\n)+")
+        self.git("tag", tag, self.base)
+        try:
+            self.assertEqual(self.needs_release(), "false")
+            for name, edit in (
+                ("the old schema", lambda t: technologies.sub('requires: "Operaton 2.0, 2.1, 2.2"\n', t, count=1)),
+                ("a technology version", lambda t: t.replace('version: "2.60"', 'version: "2.61"')),
+                ("no technologies", lambda t: technologies.sub("", t, count=1)),
+            ):
+                with self.subTest(name):
+                    self.change({s3: edit})
+                    self.assertNotEqual(self.git("diff", "--name-only", tag, "HEAD").split(), [])
+                    self.assertEqual(self.needs_release(), "false")
+                    self.tearDown()
+            # every other manifest key still is a release change, also next to a schema-only one
+            for name, edit in (
+                ("a title", lambda t: t.replace('title: "S3 Connector"', 'title: "S3"')),
+                ("a title and requires", lambda t: technologies.sub('requires: "x"\n', t.replace(
+                    'title: "S3 Connector"', 'title: "S3"'), count=1)),
+                ("a key after technologies", lambda t: t.replace("tags:", "tags2:", 1)),
+            ):
+                with self.subTest(name):
+                    self.change({s3: edit})
+                    self.assertEqual(self.needs_release(), "true")
+                    self.tearDown()
         finally:
             self.git("tag", "-d", tag)
 

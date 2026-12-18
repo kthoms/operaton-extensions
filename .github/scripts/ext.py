@@ -34,6 +34,8 @@ Subcommands (all paths relative to the current directory, normally the repositor
                                 operaton-etc.sh; nothing for go
   normalize <version>           stdin -> stdout with each whole occurrence of <version> replaced
                                 by @VERSION@ (used to ignore release/snapshot version bumps)
+  normalize-manifest <version>  normalize, on an extension.yml without its SCHEMA_ONLY_KEYS blocks
+                                (a manifest that differs from a tag only there is no release change)
 
 The manifest is parsed with a small parser for its schema instead of PyYAML on purpose: YAML
 would read `compatibility: [2.0, 2.10]` as floats and turn 2.10 into 2.1. The schema is flat
@@ -67,6 +69,12 @@ CONNECTOR_KEYS = ("technologies",)
 # keys that left the schema, with what replaces them
 REMOVED_KEYS = {"requires": "the Operaton versions come from 'compatibility', a connector's adapted systems "
                             "from 'technologies'"}
+# keys that only describe an extension for the catalog: no artifact ships them, and a change of what they
+# describe (a pinned library version) changes a POM, which is a release change itself. So the release check
+# (release-info.sh needs-release) always ignores them, not only for the schema change that moved them (#320:
+# 'requires' left, 'technologies' arrived; its migration on `release` would otherwise release every extension)
+SCHEMA_ONLY_KEYS = ("requires", "technologies")
+SCHEMA_ONLY_RE = re.compile(r"^(?:" + "|".join(SCHEMA_ONLY_KEYS) + r"):.*\n(?:[ \t]+.*\n|[ \t]*\n)*", re.M)
 TECHNOLOGY_VERSION_RE = re.compile(r"^[0-9]+\.[0-9]+$")
 REPOSITORY_URL = "https://github.com/kthoms/operaton-extensions"
 JAVA_GROUP_PREFIX = "io.github.kthoms.operaton"
@@ -870,8 +878,12 @@ def main(argv):
         print(v)
     elif cmd == "set-version" and len(args) == 2:
         set_version(*args)
-    elif cmd == "normalize" and len(args) == 1:
+    elif cmd in ("normalize", "normalize-manifest") and len(args) == 1:
         text = sys.stdin.read()
+        if cmd == "normalize-manifest":
+            if text and not text.endswith("\n"):
+                text += "\n"
+            text = SCHEMA_ONLY_RE.sub("", text)
         if args[0]:
             # whole version strings only: 1.0.0 must not match inside 11.0.0 or 1.0.0-SNAPSHOT
             text = re.sub(r"(?<![0-9A-Za-z.+-])" + re.escape(args[0]) + r"(?![0-9A-Za-z.+-])", "@VERSION@", text)
