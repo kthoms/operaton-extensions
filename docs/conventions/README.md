@@ -14,6 +14,7 @@ add the rules a contributor needs for one topic and link to the spec instead of 
 | [documentation.md](documentation.md) | Required README sections, further docs, catalog entry rule |
 | [examples.md](examples.md) | The `example/` project standard |
 | [compatibility.md](compatibility.md) | Declaring and verifying supported Operaton minors, adding a minor, handling failures |
+| [internal-api.md](internal-api.md) | Avoiding Operaton internal API, asking before each new use, documenting it, the whitelist |
 | [licensing-and-attribution.md](licensing-and-attribution.md) | Allowed licenses, ports, NOTICE entries, `origin.yml` and the backport flow |
 | [versioning-and-release.md](versioning-and-release.md) | SemVer per extension, tags, branches, release flow, rules for contributors and agents |
 | [extension-guidelines.md](extension-guidelines.md) | The authoritative specification for building an extension: every requirement with a stable ID, worked skeletons, the Definition of Done. Reviewed with [`/review-extension`](../../.claude/skills/review-extension/SKILL.md) |

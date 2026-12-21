@@ -71,6 +71,9 @@ memory. Format:
 The older two-column form `Operaton | Verified` with `yes` is accepted. Only minors listed in `compatibility` appear. How they are verified:
 [compatibility.md](compatibility.md).
 
+For a plugin, a `### Internal API` subsection follows, as
+[internal-api.md](internal-api.md#documenting) describes (`DOC-15`).
+
 ## Further documents
 
 Put them in the extension's `docs/` folder and link them from the README:
