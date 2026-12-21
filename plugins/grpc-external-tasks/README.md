@@ -171,6 +171,21 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 The artifact is built against grpc-java 1.84.1 (the version Spring Boot 4.2 manages) and protobuf-java 4.34.1, Java 17 bytecode.
 
+### Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of `GrpcExternalTasksPlugin` | CODE-6 requires every plugin class to extend it; there is no public base class to extend instead | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin` | the bean type the Spring Boot starter collects and adds to the engine (`@ConditionalOnClass` guard) | the plugin interface registered through `processEnginePlugins` (`CODE-6`); there is no public interface to register instead | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | `preInit` parameter; reads `isAuthorizationEnabled()` and the pre-command interceptor list, which it extends with the close interceptor | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.interceptor.CommandInterceptor` | base class of `CloseOnEngineShutdownInterceptor`: runs the plugin's close action when the engine's own shutdown command passes the interceptor chain | none found: the public plugin interface has only `preInit`, `postInit` and `postProcessEngineBuild`, with no shutdown callback; the interceptor chain is impl API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.Command` | the command the interceptor receives; its simple class name is compared with the engine's shutdown command | none found: as for `CommandInterceptor`, the command chain is impl API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.SchemaOperationProcessEngineClose` | named as a string, no import (not caught by the `CODE-13` grep, found by eye): `CloseOnEngineShutdownInterceptor` compares `command.getClass().getSimpleName()` against the literal `"SchemaOperationProcessEngineClose"`, to run the shutdown hook when this package-private engine command passes the interceptor chain. No test here asserts the type still exists under this name on every supported engine version | none found: the engine's own schema-close command has no public type or event to hook | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.ProcessEngineImpl` | static signal `EXT_TASK_CONDITIONS`, raised by the engine when an external task is created; the fetch dispatcher registers its wake-up with it | none found: `ExternalTaskService` offers `fetchAndLock` only, with no notification of new tasks; the signal exists only on the impl class | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.util.SingleConsumerCondition` | the wake-up object the dispatcher thread waits on, registered as the consumer of `EXT_TASK_CONDITIONS` | none found: the engine signals through its own condition type, so a plain `java.util.concurrent` primitive cannot be registered there | no (grandfathered) |
+
 ## Example
 
 [`example/`](example/): an order process in which a Java gRPC worker reserves stock, charges the payment and ships the order, with a declined payment and an out-of-stock path, against PostgreSQL with the engine's authorization on. Run it from the extension's root with `cd plugins/grpc-external-tasks`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`, test it with `./mvnw verify`.

@@ -138,6 +138,20 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 The starter is built against Spring Boot 4.1 (the one of Operaton 2.2); its auto-configuration is ordered after the
 registry auto-configurations of Spring Boot 3 and 4.
 
+### Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of the plugin | pre-approved: no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | parameter of the lifecycle hooks, where the plugin binds the metrics registry and installs its history handler | pre-approved: no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin` | the plugin interface the Spring Boot starter registers as a bean (`processEnginePlugins`) | pre-approved: no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.metrics.MetricsRegistry`, `org.operaton.bpm.engine.impl.metrics.Meter` | `EngineMetricsBinder` reads the engine's DB meters and replaces each with an `ObservedMeter` that the Micrometer gauges read | partial: `ManagementService.createMetricsQuery()` returns persisted, reported metrics, not the live meters the gauges need | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.history.handler.HistoryEventHandler`, `org.operaton.bpm.engine.impl.history.handler.CompositeHistoryEventHandler` | `MicrometerMetricsPlugin` installs a counting handler and chains an existing history handler with it through the composite | none: `customHistoryEventHandlers` accepts only this type | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.history.event.HistoryEvent`, `org.operaton.bpm.engine.impl.history.event.HistoryEventTypes`, `org.operaton.bpm.engine.impl.history.event.HistoricProcessInstanceEventEntity`, `org.operaton.bpm.engine.impl.history.event.HistoricIncidentEventEntity` | `HistoryMetricsHandler` counts process start, end and incident events by event type and definition key | none found: the handler sees each event as it is produced, while the public history queries read committed rows | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.cfg.TransactionState`, `org.operaton.bpm.engine.impl.context.Context` | `HistoryMetricsHandler` counts on `COMMITTED` of the current command context, so rolled-back events are not counted | none found: transaction listeners and the command context are impl-only | no (grandfathered) |
+
 ## Example
 
 [`example/`](example/): an order fulfillment process on Spring Boot with PostgreSQL, whose metrics are scraped by

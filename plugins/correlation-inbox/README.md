@@ -201,6 +201,35 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 Databases: H2 (engine tests) and PostgreSQL (example integration test).
 
+### Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of `CorrelationInboxPlugin` | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | parameter of the `preInit` and `postInit` hooks, where the job handler and session factory are registered; `CorrelationInbox` and the job handler also read the running engine's configuration (job handlers, command executor, correlation handler) | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin` | the Spring Boot starter registers the plugin as a `ProcessEnginePlugin` bean | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.interceptor.CommandContext` | the transaction context of the inbox steps: tenant manager, job manager, database session, runtime service; the parameter of the job handler and of `onDelete` | none: public services each open their own command, while the inbox steps share the caller's transaction and session | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandExecutor` | `CorrelationInbox` runs its public operations through `getCommandExecutorTxRequired()` | none: the public API has no command executor | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.jobexecutor.JobHandler` | `CorrelationInboxJobHandler` is registered as the custom job type of the scheduled deliveries | none: custom job types are registered only on the impl configuration | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.jobexecutor.JobHandlerConfiguration` | `InboxJobConfiguration` implements it: the payload (the entry id) of each delivery job | none: the job handler contract is typed with this interface | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.TenantManager` | checks the tenants the caller may see (`isAuthenticatedTenant`) and may submit for | none found: the tenant check is on the impl manager | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.util.ClockUtil` | the inbox's current time for due times, expiry and retries | none: no clock in the public API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl` | `executionsOnly()` restricts a delivery to waiting executions, and the builder is wrapped into a `CorrelationSet` | none: the public `MessageCorrelationBuilder` has no executions-only switch (the code's own comment says so) | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.context.Context` | `Context.getCommandContext()` in `onDelete`, to reach the current command | none: no public equivalent of the current command context | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity` | parameter of the job handler's `execute`, mandated by the job handler contract | none: the job handler contract is typed with this entity | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.JobEntity` | parameter of `onDelete`; the job found by `getJobManager().findJobById` on cancel | none: the public `Job` is a read model; the job handler contract is typed with this entity | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.MessageEntity` | the delivery job, created in `schedule` with the handler type and configuration and sent to the job manager | none: creating a job of a custom type is impl only | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.runtime.CorrelationHandlerResult` | the result of the engine's correlation handler, read for the match | none found: `MessageCorrelationBuilder.correlateWithResult()` opens its own command, while the inbox matches inside the job's command and without the user's authorization | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.runtime.CorrelationSet` | the match conditions, built from the impl builder and passed to the correlation handler | none: built from the impl builder (see `MessageCorrelationBuilderImpl`) | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.cfg.TransactionContext` | `InboxTxSession` attaches its commit and rollback listeners to the transaction context | none: transaction listeners are impl only | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.cfg.TransactionState` | the `COMMITTING` and `ROLLINGBACK` states of those listeners | none: transaction listeners are impl only | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.cfg.standalone.StandaloneTransactionContext` | the listeners are attached only when the engine runs standalone (`instanceof` check) | none: transaction listeners are impl only | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.Session` | `InboxTxSession` implements it: it commits or rolls back the database connection with the command | none: no public session SPI | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.SessionFactory` | `InboxTxSession.Factory`, registered through `customSessionFactories` | none: no public session SPI | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.db.sql.DbSqlSession` | reached via `commandContext.getDbSqlSession()` (no import, caught by eye, not the `CODE-13` grep): its underlying MyBatis `SqlSession` and JDBC `Connection`, which the inbox writes to directly and registers with `InboxTxSession` | none: raw JDBC on the command's own connection has no public equivalent | no (grandfathered) |
+
 ## Example
 
 [`example/`](example/): an order process waits for the payment message; the payment provider's webhook may arrive before the order is confirmed. The webhook stores the message in the inbox, the job executor delivers it once the order waits, and a repeated webhook is recognised by its payment id. From the extension's root: `cd plugins/correlation-inbox`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify` (Testcontainers with PostgreSQL).

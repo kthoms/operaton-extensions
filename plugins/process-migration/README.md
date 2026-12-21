@@ -115,6 +115,15 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
 
+### Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | `Migrator.commandExecutor()` gets the engine's command executor (`getCommandExecutorTxRequiresNew()`). This is not a lifecycle hook. | None found: `ProcessEngineConfiguration` (public) exposes no command executor. `ProcessEngineContext.withNewProcessEngineContext` (public) gives the work a separate entity cache but does not choose the transaction, which the migrator needs. | yes |
+| `org.operaton.bpm.engine.impl.interceptor.CommandExecutor` | Runs each instance read and each instance migration in a transaction of its own, so a failing instance or a dry run does not mark the caller's transaction rollback-only. | None found: the command executor has no public accessor (checked `ProcessEngineConfiguration` and `ManagementService`). | no (grandfathered) |
+
 ## Example
 
 [`example/`](example/): an order process whose version 2 renames and retypes the order amount; a release-night service deploys both versions, dry-runs the migration and moves the running orders. Run it from the extension's root with `cd plugins/process-migration`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip` and `./mvnw -pl example spring-boot:run`; `./mvnw verify` runs the Testcontainers tests.

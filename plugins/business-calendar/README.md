@@ -190,6 +190,21 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | yes |
 | 2.0 | yes |
 
+### Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of `BusinessCalendarPlugin` | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | parameter of the `preInit` and `postInit` hooks, where the plugin installs its manager; `WorkingCalendars.of` also reads the manager of a running engine | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.calendar.BusinessCalendar` | interface implemented by `WorkingTimeBusinessCalendar`, which wraps the engine's calendars for the `duration` and `dueDate` types | none: the public API has no business calendar type | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.calendar.BusinessCalendarManager` | interface implemented by `WorkingTimeBusinessCalendarManager`, which the plugin installs in place of the engine's manager | none: the public API has no business calendar manager | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.calendar.CycleBusinessCalendar` | `WallClockCycleBusinessCalendar` extends it, because the engine casts its `cycle` calendar to this class | none: the public API has no business calendar type | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.calendar.DueDateBusinessCalendar` | the `NAME` constant, to register the wrapped `dueDate` calendar | none: the public API has no business calendar type | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.calendar.DurationBusinessCalendar` | the `NAME` constant, to register the wrapped `duration` calendar | none: the public API has no business calendar type | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.util.ClockUtil` | the start of a working-time duration when no start date is given: the engine clock's current time | none: no clock in the public API | no (grandfathered) |
+
 ## Example
 
 [`example/`](example/): a support desk whose tickets are due in 8 working hours and escalate after 2 working days, configured through the Spring Boot starter and run against PostgreSQL. From the extension's root: `cd plugins/business-calendar`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify`.

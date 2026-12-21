@@ -116,6 +116,29 @@ Plugin property (when registering `ProcessTestCoveragePlugin` yourself): `exclud
 | 2.1 | yes |
 | 2.0 | yes |
 
+### Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.bpmn.parser.BpmnParseListener` | Interface of `CoverageParseListener`, registered in `preInit` through `getCustomPostBPMNParseListeners()`. It records each activity and sequence flow of a deployed process as coverable. | None found: the parse listener is the engine's hook at deployment. `RepositoryService.getBpmnModelInstance` (public) reads the model after deployment instead. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.bpmn.parser.AbstractBpmnParseListener` | Base class of `CoverageParseListener`, which overrides the parse callbacks for start events, end events, intermediate catch events and sequence flows. | None found: the same deployment hook as `BpmnParseListener`. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | Base class of `ProcessTestCoveragePlugin`. | `CODE-6` requires every plugin class to extend it; there is no public base class to extend instead. | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | The `preInit` parameter, where the plugin adds its parse listener and event handler. `ProcessTestCoverageExtension` also sets the plugin list and reads the plugin back from the configuration. | For the `preInit` parameter: pre-approved, no alternative, mandated by `CODE-6`. For the extension's uses: none found, `ProcessEngineConfiguration` (public) has no plugin-list or parse-listener accessor. | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin` | Element of the engine's plugin list; `ProcessTestCoverageExtension` appends `ProcessTestCoveragePlugin` to it. | `CODE-6` requires the plugin to be registered through `processEnginePlugins`; there is no public interface to register instead. | yes |
+| `org.operaton.bpm.engine.impl.event.EventHandler` | Interface of `CompensationCoverageHandler`, added to the engine's custom event handlers in `preInit`. It records compensation boundary events. | None found: per the handler's Javadoc, compensation boundary events never run as activities, so an activity-based listener does not see them. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.event.CompensationEventHandler` | Base class of `CompensationCoverageHandler`; the handler overrides `handleEvent` and calls the base method. | None found: the same event hook as `EventHandler`. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.bpmn.helper.BpmnProperties` | The property key `COMPENSATION_BOUNDARY_EVENT`, under which the engine stores the boundary event on the attached activity. | None found: an engine-internal property key. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandContext` | The `handleEvent` parameter. The handler reads the repository service from its configuration to load the process model. | None found: the parameter type is fixed by `EventHandler.handleEvent`. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.EventSubscriptionEntity` | The `handleEvent` and `record` parameter; `getActivity()` gives the attached activity whose boundary event is recorded. | Partly: `EventSubscription.getActivityId()` (public) gives the id, not the activity whose property is read. None found for the entity. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity` | `CoverageExecutionListener` casts the `DelegateExecution` to read the process definition's key (`getProcessDefinition().getKey()`) as an in-memory field, with no repository round trip; the listener runs once per recorded flow-node and link, so this avoids a query per event. | A public alternative exists and is not used here: `execution.getProcessEngineServices().getRepositoryService().getProcessDefinition(id).getKey()`. The same listener already uses that repository service for `ProcessModel.load`, once per event, not once per execution. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity` | `CompensationCoverageHandler` casts `activity.getProcessDefinition()` to read the key, again as an in-memory field read with no repository round trip. | A public alternative exists and is not used here: `RepositoryService.getProcessDefinition(id).getKey()`, reachable from the handler's `CommandContext`. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.pvm.process.ActivityImpl` | The parse callbacks and `CompensationCoverageHandler` read the engine's activity: its id and its properties. | None found: the parse callbacks pass the engine's type. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.pvm.process.ScopeImpl` | Parse callback parameter: the scope that contains the parsed element. | None found: the parse callback passes the engine's type. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.pvm.process.TransitionImpl` | Parse callback parameter (`parseSequenceFlow`): the sequence flow being recorded. | None found: the parse callback passes the engine's type. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.util.xml.Element` | The BPMN XML element passed to each parse callback. | None found: the parse callback passes the engine's type. | no (grandfathered) |
+
 ## Example
 
 [`example/`](example/): an invoice approval process whose tests together must execute every element;

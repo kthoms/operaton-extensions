@@ -151,6 +151,24 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
 
+### Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of `BpmnLintPlugin` | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | parameter of the `preInit` hook, where the linter's deployer is added to `customPreDeployers` ahead of the engine's own | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.persistence.deploy.Deployer` | `BpmnLintDeployer` implements it: lints each new deployment before the engine stores it and rejects it on the configured findings | none: the public `DeploymentHandler` only decides which resources are deployed and detects duplicate deployments, so it cannot reject a deployment with a lint report | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.DeploymentEntity` | the deployment passed to `deploy`; its resources are linted | none: the deployer hook receives this entity; the public `Deployment` is not what the hook is given | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.ResourceEntity` | the resources of the deployment (name and bytes), parsed as BPMN | none: the public `Resource` interface exists, but the hook reads the entities from `deployment.getResources()` | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.context.Context` | `Context.getCommandContext()` in `isDeployed`, to look up process definitions by key while the deployment command runs | partly: public `RepositoryService` process definition queries could answer the same question; not verified to behave the same inside the running deployment command | no (grandfathered) |
+| `org.operaton.bpm.model.bpmn.impl.BpmnModelConstants` (static `OPERATON_NS`) | the `operaton` namespace URI, to read the `operaton:` attributes of BPMN elements in the rules | none: the constant exists only in this impl class (the public `Bpmn` class imports it too); a literal URI would copy it | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.calendar.CycleBusinessCalendar` | `EngineTimers` resolves `cycle` timer expressions with the engine's own calendar, so the lint verdict matches the engine's | none: the engine's business calendars are not in the public API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.calendar.DueDateBusinessCalendar` | the same for `dueDate` expressions | none: the engine's business calendars are not in the public API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.calendar.DurationBusinessCalendar` | the same for `duration` expressions | none: the engine's business calendars are not in the public API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.ProcessDefinitionManager` | reached via `Context.getCommandContext().getProcessDefinitionManager()` (no import, caught by eye, not the `CODE-13` grep): looks up process definitions by key while the deployment command runs | partly: public `RepositoryService` process definition queries could answer the same question; not verified to behave the same inside the running deployment command | no (grandfathered) |
+
 ## Example
 
 [`example/`](example/): an insurance claim intake process goes through a deployment pipeline; the draft is rejected with a precise report, the fixed model is deployed and run.

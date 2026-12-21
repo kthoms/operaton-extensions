@@ -270,6 +270,30 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | yes |
 | 2.0 | yes |
 
+### Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | Base class of `VariableEncryptionPlugin` and of its internal `Installer` plugin. | `CODE-6` requires every plugin class to extend it; there is no public base class to extend instead. | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | The `preInit` parameter, where the plugin sets the plugin list and the command interceptors. `VariableEncryptor` installs the serializers, `InstallationGuardInterceptor` holds the configuration, and `postProcessEngineBuild` casts the engine's configuration to read it back. | For the `preInit` parameter: pre-approved, no alternative, mandated by `CODE-6`. For the other uses: none found, `ProcessEngineConfiguration` (public) exposes no plugin-list, interceptor or serializer accessor. | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin` | Element of the engine's plugin list; the plugin adds its internal `Installer` as the last top-level plugin. | `CODE-6` requires the plugin to be registered through `processEnginePlugins`; there is no public interface to register instead. | yes |
+| `org.operaton.bpm.engine.impl.interceptor.CommandInterceptor` | Base class of `InstallationGuardInterceptor`, which fails commands while the encryption is not in place. | None found: custom interceptors are registered only on the engine's internal configuration. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.Command` | Parameter of `InstallationGuardInterceptor.execute`. | None found: the parameter type is fixed by `CommandInterceptor`. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.variable.serializer.DefaultVariableSerializers` | `VariableEncryptor` compares the engine's registry with this class, and `EncryptingVariableSerializers` extends it. | None found: the serializer registry is not exposed by the public `ProcessEngineConfiguration`. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.variable.serializer.NullValueSerializer` | Serializer kind that is left unwrapped and recognised by the encrypting registry. | None found: the serializer types are engine-internal; no public serializer extension point was found. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.variable.serializer.TypedValueSerializer` | Interface that `EncryptingSerializer` implements, to wrap the engine's serializers. | None found: no public serializer extension point was found. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.variable.serializer.VariableSerializerFactory` | Factory of the fallback serializers (the Spin plugin's), wrapped by `EncryptingSerializerFactory`. | None found: no public serializer extension point was found. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.variable.serializer.VariableSerializers` | The engine's serializer registry, read by `VariableEncryptor` and joined with `EncryptingVariableSerializers`. | None found: the public `ProcessEngineConfiguration` exposes no serializer registry. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.variable.serializer.ValueFields` | Interface that `EncryptingSerializer.writeValue` writes into; `FieldSnapshot` implements it to capture what the serializer wrote before encrypting. | None found: no public serializer extension point was found. | no (grandfathered) |
+| `org.operaton.bpm.engine.variable.impl.value.FileValueImpl` | Base of `MarkedFile`, the file value tagged as encrypted; `EncryptedVariables` reads its bytes. | None found among the public engine types checked: a tagged value has to extend a concrete engine value class. | no (grandfathered) |
+| `org.operaton.bpm.engine.variable.impl.value.ObjectValueImpl` | Base of `MarkedObject`, the object value tagged as encrypted. | None found among the public engine types checked: a tagged value has to extend a concrete engine value class. | no (grandfathered) |
+| `org.operaton.bpm.engine.variable.impl.value.PrimitiveTypeValueImpl` | Base of the tagged string, boolean and primitive values (`MarkedString`, `MarkedBoolean`, `MarkedShort`, and the others). | None found among the public engine types checked: a tagged value has to extend a concrete engine value class. | no (grandfathered) |
+| `org.operaton.bpm.engine.variable.impl.value.UntypedValueImpl` | Parameter of `EncryptingSerializer.convertToTypedValue`. | None found: the parameter type is fixed by the serializer contract. | no (grandfathered) |
+| `org.operaton.spin.plugin.variable.value.impl.JsonValueImpl` | Base of `MarkedJson`, the JSON value tagged as encrypted. `SpinTagging` also names this class in a string, without an import. | None found in the public Spin API checked: a tagged value has to extend a concrete class. | no (grandfathered) |
+| `org.operaton.spin.plugin.variable.value.impl.XmlValueImpl` | Base of `MarkedXml`, the XML value tagged as encrypted. `SpinTagging` also names this class in a string, without an import. | None found in the public Spin API checked: a tagged value has to extend a concrete class. | no (grandfathered) |
+
 ## Example
 
 [`example/`](example/): a Spring Boot account-opening process of an online bank. The applicant's IBAN, birth

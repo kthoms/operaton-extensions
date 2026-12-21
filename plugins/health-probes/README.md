@@ -209,6 +209,19 @@ The engine tests run on an embedded engine (H2), the example's integration test 
 for 2.2); the build compiles and tests it against the Spring Boot version the repository pins (4.2), the Actuator API
 it uses has existed since Boot 4.0.
 
+### Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of `HealthProbesPlugin` | CODE-6 requires every plugin class to extend it; there is no public base class to extend instead | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin` | the bean type the Spring Boot starter collects and adds to the engine (`@ConditionalOnClass` guard) | the plugin interface registered through `processEnginePlugins` (`CODE-6`); there is no public interface to register instead | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | `preInit` parameter: `isJobExecutorActivate()` (the default of `jobExecutorRequired`). `engineClosed` reads `getJobExecutor()` separately, through `ProcessEngineImpl.getProcessEngineConfiguration()`'s covariant return (not the `preInit` parameter): the public `ProcessEngineConfiguration` has no `getJobExecutor()`, only the `isJobExecutor*`/`setJobExecutor*` flag accessors | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.ProcessEngineImpl` | cast in `postProcessEngineBuild`, for the engine-closed check: `JobExecutor.hasRegisteredEngine` takes this type | none found: the public `ProcessEngine.getProcessEngineConfiguration()` returns the public `ProcessEngineConfiguration`, which has no job executor accessor, and `hasRegisteredEngine` takes this type | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.jobexecutor.JobExecutor` | the executor the check reads: `isActive()`, the acquisition thread (read by reflection from the protected field `jobAcquisitionThread`), and `hasRegisteredEngine` | none found: `ProcessEngineConfiguration` has no job executor accessor and `ManagementService` reports no executor state | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.jobexecutor.RuntimeContainerJobExecutor` | `instanceof` test: a container-managed executor has no acquisition thread of its own, so the check reports UP instead of DOWN | none found: the class is in the impl package, and the public API exposes no executor type | no (grandfathered) |
+
 ## Example
 
 [`example/`](example/): an order-fulfillment service whose liveness and readiness probes are driven through a stopped job
