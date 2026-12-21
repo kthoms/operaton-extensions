@@ -149,16 +149,6 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | yes |
 | 2.0 | yes |
 
-### Internal API
-
-Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
-
-| Type | Used for | Public alternative considered | Whitelisted |
-|---|---|---|---|
-| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of `GraphQlApiPlugin` | CODE-6 requires every plugin class to extend it; there is no public base class to extend instead | yes |
-| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | `preInit` parameter; reads `isAuthorizationEnabled()` and refuses to start without engine authorization | no alternative, mandated by `CODE-6` | yes |
-| `org.operaton.bpm.engine.impl.identity.Authentication` | `Fetchers.runAs`: saves the identity in place, sets the GraphQL caller's identity for one field fetch, then restores the saved identity | `IdentityService.setAuthentication(userId, groups, tenantIds)` and `clearAuthentication()` are public and set the identity, but the identity in place is only readable as this type (`getCurrentAuthentication()`), so a nested identity cannot be restored through public API alone | no (grandfathered) |
-
 ## Example
 
 [`example/`](example/): a loan desk. A clerk starts loan applications and reports documents, an underwriter claims the review task and approves, all through GraphQL over HTTP with HTTP Basic and the engine's authorization. From the extension's root: `cd plugins/graphql-api`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify` (see its README).
@@ -189,3 +179,13 @@ The schema files (types, queries, mutations, variable representation) are ported
 ### Known limitations
 
 No subscriptions, deployments, jobs, batches, decisions, external tasks, case management or process-application context switching (variables are read serialized, so none is needed). Dates inside object variables are not interpreted. Task `formKey` follows the engine's form-key initialisation (`initializeFormKeys`) and is not resolved for Operaton Forms references.
+
+## Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of `GraphQlApiPlugin` | CODE-6 requires every plugin class to extend it; there is no public base class to extend instead | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | `preInit` parameter; reads `isAuthorizationEnabled()` and refuses to start without engine authorization | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.identity.Authentication` | `Fetchers.runAs`: saves the identity in place, sets the GraphQL caller's identity for one field fetch, then restores the saved identity | `IdentityService.setAuthentication(userId, groups, tenantIds)` and `clearAuthentication()` are public and set the identity, but the identity in place is only readable as this type (`getCurrentAuthentication()`), so a nested identity cannot be restored through public API alone | no (grandfathered) |

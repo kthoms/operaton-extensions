@@ -63,7 +63,6 @@ Spring Boot: the starter registers the plugin from properties and exposes a `Cor
 
 Shared engine or distribution: put the jar into the shared `lib/` folder and register the plugin in `bpm-platform.xml`. The engine converts a plugin property only to `int`, `long`, `float` or `boolean` and otherwise passes the text on, and the `Duration`, `double` and `Boolean` setters cannot be reached that way, so each has a counterpart with its own name. The engine reads each `<property>` text as written, so it is not trimmed (`<property name="maxAttempts"> 5 </property>` fails with a number format error; the text setters below strip their own elements), and it resolves `${name}` against the JVM's system properties (an undefined name becomes the empty string); this was checked in the engine sources of 2.0, 2.1 and 2.2.
 
-
 ```xml
 <plugin>
   <class>io.github.kthoms.operaton.plugin.correlationinbox.CorrelationInboxPlugin</class>
@@ -201,7 +200,30 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 Databases: H2 (engine tests) and PostgreSQL (example integration test).
 
-### Internal API
+## Example
+
+[`example/`](example/): an order process waits for the payment message; the payment provider's webhook may arrive before the order is confirmed. The webhook stores the message in the inbox, the job executor delivers it once the order waits, and a repeated webhook is recognised by its payment id. From the extension's root: `cd plugins/correlation-inbox`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify` (Testcontainers with PostgreSQL).
+
+## Development
+
+```bash
+cd plugins/correlation-inbox   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                                     # whole extension incl. example (Docker needed)
+./mvnw -B -pl correlation-inbox-plugin -am verify -Doperaton.version=2.0.0   # one Operaton version
+```
+
+Tests: engine tests on embedded H2 run the delivery jobs by hand with a frozen clock and cover immediate delivery, a message that arrives before the wait state, exact backoff delays and their cap, giving up after the attempts, time to live (also clamping the next attempt to the expiry, and an expired entry that is not delivered even if a process waits), ambiguity within and across tenants, retry and delete of dead entries, duplicate message ids (also after delivery and with a different payload), rollback and commit with the caller's transaction (also for the JDBC-only calls `delete` of a dead entry and `deleteDeliveredBefore`, and one hook registration per command), a deleted delivery job (the pending entry dies as `JOB_DELETED`, `retry` recovers it, `delete` with the job already gone), a failing receiving process (incident, entry untouched), message start events, business keys, every value type, tenants and `withoutTenantId`, tenant checks and authorization (an authenticated user with and without the tenant, a synchronous job run by a user without permissions), queries (also `deadBecause` with another state), purging, and a stale job. A concurrency test runs the same job on two threads for 20 rounds and checks one delivery per round, and another runs two engines with running job executors on one database and 60 messages (half submitted before their process exists). The example's integration test runs the webhook over HTTP against PostgreSQL with the real job executor and also checks that a submit inside a Spring transaction commits and rolls back with it. Further tests cover startup (table creation, reuse, missing table, incompatible table, table prefix without and with a schema, a missing unique index (creating on and off), a database error while checking the table, invalid settings, double registration) and the starter.
+
+### Design notes and decisions
+
+- Idea from [holunda-io/camunda-bpm-correlate](https://github.com/holunda-io/camunda-bpm-correlate) (Apache-2.0): persistent inbox, batch correlation with retries and error handling. This plugin is a new, much smaller design: one table, one job per entry, optimistic locking; no ingress adapters, no cockpit plugin, no polling scheduler. No code was copied or ported; see `NOTICE`.
+- Own table, JDBC DDL: the engine's schema scripts are a fixed list and cannot be extended by a plugin, so the plugin creates the table itself with `CREATE TABLE IF NOT EXISTS` through the engine's data source, with only constructs H2 and PostgreSQL share (`TEXT`, `BIGINT` epoch milliseconds, `BOOLEAN`). DML runs on the connection of the engine's own command (`DbSqlSession.getSqlSession().getConnection()`), which is what makes the inbox atomic with the caller's transaction and with the job's. In a standalone engine, where MyBatis owns the transaction, the plugin registers, once per command through a per-command `Session` that it adds to the engine's session factories, transaction listeners that commit or roll back the MyBatis session with the command (plain JDBC writes do not mark the session as changed, so a command without an engine write would otherwise commit them even when it fails); under Spring or JTA the transaction manager owns the connection and nothing is registered. `DbSqlSession`, the job handler SPI (`JobHandler`, `MessageEntity`) and `CorrelationHandler`/`CorrelationSet` are `impl` packages of the engine, not public API; the build runs against every declared minor to catch a change.
+- One job per entry (a `MessageEntity` with a due date and the handler type `correlation-inbox`), not a polling job: nothing runs when the inbox is empty, and the job executor's locking, priorities, tenant-awareness and incident handling apply. The job is not exclusive (exclusive jobs without a process instance would only queue behind each other); the entry's revision guards the delivery instead.
+- Ambiguity detection asks the engine's `CorrelationHandler.correlateMessage` first (it returns `null` for "no match" and throws `MismatchingMessageCorrelationException` only for more than one match), then correlates through the public `MessageCorrelationBuilder`. No parsing of exception messages.
+- Best guesses: the defaults (10 s, factor 2, cap 1 h, 10 attempts, 3 job retries), `Duration` setters, the table name, message id unique per database, no default time to live, `deadReason` and `lastError` stored in the row, delivered entries retained until purged.
+- Not in this extension: broadcast correlation, ordering guarantees, structured (object) variables, other databases than H2 and PostgreSQL, a Cockpit plugin or REST API (the table and `CorrelationInbox` are the interface), metrics.
+
+## Internal API
 
 Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
 
@@ -229,26 +251,3 @@ Internal types used by the production code (`src/main`), per [internal-api.md](.
 | `org.operaton.bpm.engine.impl.interceptor.Session` | `InboxTxSession` implements it: it commits or rolls back the database connection with the command | none: no public session SPI | no (grandfathered) |
 | `org.operaton.bpm.engine.impl.interceptor.SessionFactory` | `InboxTxSession.Factory`, registered through `customSessionFactories` | none: no public session SPI | no (grandfathered) |
 | `org.operaton.bpm.engine.impl.db.sql.DbSqlSession` | reached via `commandContext.getDbSqlSession()` (no import, caught by eye, not the `CODE-13` grep): its underlying MyBatis `SqlSession` and JDBC `Connection`, which the inbox writes to directly and registers with `InboxTxSession` | none: raw JDBC on the command's own connection has no public equivalent | no (grandfathered) |
-
-## Example
-
-[`example/`](example/): an order process waits for the payment message; the payment provider's webhook may arrive before the order is confirmed. The webhook stores the message in the inbox, the job executor delivers it once the order waits, and a repeated webhook is recognised by its payment id. From the extension's root: `cd plugins/correlation-inbox`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify` (Testcontainers with PostgreSQL).
-
-## Development
-
-```bash
-cd plugins/correlation-inbox   # the extension's root, with its own Maven Wrapper
-./mvnw -B verify                                                     # whole extension incl. example (Docker needed)
-./mvnw -B -pl correlation-inbox-plugin -am verify -Doperaton.version=2.0.0   # one Operaton version
-```
-
-Tests: engine tests on embedded H2 run the delivery jobs by hand with a frozen clock and cover immediate delivery, a message that arrives before the wait state, exact backoff delays and their cap, giving up after the attempts, time to live (also clamping the next attempt to the expiry, and an expired entry that is not delivered even if a process waits), ambiguity within and across tenants, retry and delete of dead entries, duplicate message ids (also after delivery and with a different payload), rollback and commit with the caller's transaction (also for the JDBC-only calls `delete` of a dead entry and `deleteDeliveredBefore`, and one hook registration per command), a deleted delivery job (the pending entry dies as `JOB_DELETED`, `retry` recovers it, `delete` with the job already gone), a failing receiving process (incident, entry untouched), message start events, business keys, every value type, tenants and `withoutTenantId`, tenant checks and authorization (an authenticated user with and without the tenant, a synchronous job run by a user without permissions), queries (also `deadBecause` with another state), purging, and a stale job. A concurrency test runs the same job on two threads for 20 rounds and checks one delivery per round, and another runs two engines with running job executors on one database and 60 messages (half submitted before their process exists). The example's integration test runs the webhook over HTTP against PostgreSQL with the real job executor and also checks that a submit inside a Spring transaction commits and rolls back with it. Further tests cover startup (table creation, reuse, missing table, incompatible table, table prefix without and with a schema, a missing unique index (creating on and off), a database error while checking the table, invalid settings, double registration) and the starter.
-
-### Design notes and decisions
-
-- Idea from [holunda-io/camunda-bpm-correlate](https://github.com/holunda-io/camunda-bpm-correlate) (Apache-2.0): persistent inbox, batch correlation with retries and error handling. This plugin is a new, much smaller design: one table, one job per entry, optimistic locking; no ingress adapters, no cockpit plugin, no polling scheduler. No code was copied or ported; see `NOTICE`.
-- Own table, JDBC DDL: the engine's schema scripts are a fixed list and cannot be extended by a plugin, so the plugin creates the table itself with `CREATE TABLE IF NOT EXISTS` through the engine's data source, with only constructs H2 and PostgreSQL share (`TEXT`, `BIGINT` epoch milliseconds, `BOOLEAN`). DML runs on the connection of the engine's own command (`DbSqlSession.getSqlSession().getConnection()`), which is what makes the inbox atomic with the caller's transaction and with the job's. In a standalone engine, where MyBatis owns the transaction, the plugin registers, once per command through a per-command `Session` that it adds to the engine's session factories, transaction listeners that commit or roll back the MyBatis session with the command (plain JDBC writes do not mark the session as changed, so a command without an engine write would otherwise commit them even when it fails); under Spring or JTA the transaction manager owns the connection and nothing is registered. `DbSqlSession`, the job handler SPI (`JobHandler`, `MessageEntity`) and `CorrelationHandler`/`CorrelationSet` are `impl` packages of the engine, not public API; the build runs against every declared minor to catch a change.
-- One job per entry (a `MessageEntity` with a due date and the handler type `correlation-inbox`), not a polling job: nothing runs when the inbox is empty, and the job executor's locking, priorities, tenant-awareness and incident handling apply. The job is not exclusive (exclusive jobs without a process instance would only queue behind each other); the entry's revision guards the delivery instead.
-- Ambiguity detection asks the engine's `CorrelationHandler.correlateMessage` first (it returns `null` for "no match" and throws `MismatchingMessageCorrelationException` only for more than one match), then correlates through the public `MessageCorrelationBuilder`. No parsing of exception messages.
-- Best guesses: the defaults (10 s, factor 2, cap 1 h, 10 attempts, 3 job retries), `Duration` setters, the table name, message id unique per database, no default time to live, `deadReason` and `lastError` stored in the row, delivered entries retained until purged.
-- Not in this extension: broadcast correlation, ordering guarantees, structured (object) variables, other databases than H2 and PostgreSQL, a Cockpit plugin or REST API (the table and `CorrelationInbox` are the interface), metrics.

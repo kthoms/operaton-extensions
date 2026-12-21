@@ -135,10 +135,6 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | 2.1.x (latest patch) |
 | 2.0 | 2.0.x (latest patch) |
 
-### Internal API
-
-The plugin uses public API only: `javax.script` and the template libraries. It imports no type of an `org.operaton...impl...` package.
-
 ## Example
 
 [`example/`](example/): an order confirmation process: Mustache renders the text confirmation in a script task, Thymeleaf the HTML mail body in an input mapping, Velocity the packing slip in an output mapping. From the extension's root: `cd plugins/template-engines`, `docker compose -f example/compose.yaml up -d --wait`, `./mvnw install -Dmaven.test.skip`, `./mvnw -pl example spring-boot:run`, `./mvnw verify` (see its README).
@@ -173,3 +169,7 @@ Best guesses:
 ### Sources and attribution
 
 `VelocityScriptEngine` and `VelocityScriptEngineFactory` are ported from [camunda-community-hub/camunda-7-template-engines-jsr223](https://github.com/camunda-community-hub/camunda-7-template-engines-jsr223) (Apache-2.0, module `velocity`, release 2.2.0): original header kept, "Ported from" line added, restructured on `TemplateScriptEngine`, mapped to Operaton (the upstream names `org.camunda.templateengines` are replaced by this extension's package). See [NOTICE](NOTICE) and [origin.yml](origin.yml). The upstream repository has no Mustache or Thymeleaf module: those engines, the shared base classes and all tests are written for this repository.
+
+## Internal API
+
+The plugin uses public API only: `javax.script` and the template libraries. It imports no type of an `org.operaton...impl...` package.

@@ -188,7 +188,35 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 | 2.1 | 2.1.x (latest patch) |
 | 2.2 | 2.2.x (latest patch) |
 
-### Internal API
+## Example
+
+[`example/`](example/): a Spring Boot application recalculates the totals of 1000 invoices in PostgreSQL as a custom batch, started from a process, with its progress read from the batch statistics; `./mvnw verify` runs it end to end with Testcontainers.
+
+## Development
+
+```bash
+cd plugins/custom-batch   # the extension's root, with its own Maven Wrapper
+./mvnw -B verify                                              # whole extension incl. example (Docker needed)
+./mvnw -B -pl custom-batch-plugin -am verify -Doperaton.version=2.0.0   # one Operaton version
+```
+
+Tests: engine tests on embedded H2 (`ProcessEngineExtension`) step through the seed, batch and monitor jobs by hand and also let the real job executor run a batch with parallel jobs; they cover several jobs per batch, the split defaults, tenant/priority/exclusive, failing chunks and failing items (including incidents, failed job reporting and the retry after a fix), deletion and suspension, and restart safety (an engine is closed in the middle of a batch and rebuilt on the same database; an engine without the handler fails loudly and leaves the batch intact). The starter has context runner tests, the example has a PostgreSQL integration test that also runs an item handler through Spring transactions.
+
+### Design notes and decisions
+
+- Operaton 2.0, 2.1 and 2.2 expose the same public `BatchJobHandler`, `BatchEntity`, `BatchJobConfiguration` and `BatchJobDeclaration` API; the plugin implements `BatchJobHandler` directly (not `AbstractBatchJobHandler`, whose `execute` is final and bound to id lists) and sets the batch's execution start time like the engine's handlers do. The one difference that mattered: `Context.getCommandContext()` returns `null` without a command in 2.0 and 2.1 and throws in 2.2; the builder handles both.
+- Items are JSON (Jackson), not Java serialization as in the original: no deserialisation of untrusted bytes, readable in the database, versioned (`"version":1`). The engine's own Gson is shaded inside the engine jar, so the plugin depends on `jackson-databind` (`provided`) like the other extensions.
+- The seed job re-writes the remaining items each time it runs (as the engine's own batches do): for hundreds of thousands of items keep items small (ids) and raise `batchJobsPerSeed`.
+- `ItemCustomBatchJobHandler` uses `getCommandExecutorTxRequiresNew()` of the engine: a new Spring transaction with Spring, a new connection otherwise. A job therefore needs two connections: size the pool for twice the job executor's maximum pool size. In a standalone engine only writes through the engine's persistence (or your own transaction handling) roll back with a failing item; raw JDBC writes on the engine's connection are committed with the connection.
+- The permission check on creation is `checkCreateBatch(Permissions.CREATE)`: with authorization enabled the user needs CREATE on BATCH.
+- The builder does not write a user operation log entry (the engine's own batches do).
+- Best guesses: names (`executeItems`, `executeItem`), the 100 character item description, the five failures spelled out in a failed job's message, `exclusive` defaulting to `true` as in the original.
+
+### Sources
+
+Ported from [camunda-community-hub/camunda-platform-7-custom-batch](https://github.com/camunda-community-hub/camunda-platform-7-custom-batch) (Apache-2.0, archived; the project moved to holunda-io/c7): `CustomBatchBuilder`, `CustomBatchJobHandler`, `CustomBatchCreateJobsHandler` (now `AbstractCustomBatchJobHandler`), `CustomBatchConfiguration`, `CustomBatchHandlerPlugin` (now `CustomBatchPlugin`), the JSON configuration helpers (now `ConfigurationCodec`) and the idea of `FailsafeCustomBatchJobHandler` (now `ItemCustomBatchJobHandler`). Adapted from `org.camunda` to `org.operaton` and reworked as described above; the original has no per-file copyright headers. See [NOTICE](NOTICE) and the root NOTICE.
+
+## Internal API
 
 Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
 
@@ -223,31 +251,3 @@ Internal types used by the production code (`src/main`), per [internal-api.md](.
 | `org.operaton.bpm.engine.impl.persistence.entity.BatchManager` | reached via `commandContext.getBatchManager()` (no import, caught by eye, not the `CODE-13` grep): inserts a batch and finds one by id | none: no public API creates or looks up a batch entity directly | no (grandfathered) |
 | `org.operaton.bpm.engine.impl.persistence.entity.ByteArrayManager` | reached via `commandContext.getByteArrayManager()` / `Context.getCommandContext().getByteArrayManager()` (no import, caught by eye): inserts and deletes the stored byte array of a job | none: no public byte-array API | no (grandfathered) |
 | `org.operaton.bpm.engine.impl.db.entitymanager.DbEntityManager` | reached via `commandContext.getDbEntityManager()` / `context.getDbEntityManager()` (no import, caught by eye): reads a stored `ByteArrayEntity` by id and registers the optimistic-locking listener | none: no public byte-array or optimistic-locking API | no (grandfathered) |
-
-## Example
-
-[`example/`](example/): a Spring Boot application recalculates the totals of 1000 invoices in PostgreSQL as a custom batch, started from a process, with its progress read from the batch statistics; `./mvnw verify` runs it end to end with Testcontainers.
-
-## Development
-
-```bash
-cd plugins/custom-batch   # the extension's root, with its own Maven Wrapper
-./mvnw -B verify                                              # whole extension incl. example (Docker needed)
-./mvnw -B -pl custom-batch-plugin -am verify -Doperaton.version=2.0.0   # one Operaton version
-```
-
-Tests: engine tests on embedded H2 (`ProcessEngineExtension`) step through the seed, batch and monitor jobs by hand and also let the real job executor run a batch with parallel jobs; they cover several jobs per batch, the split defaults, tenant/priority/exclusive, failing chunks and failing items (including incidents, failed job reporting and the retry after a fix), deletion and suspension, and restart safety (an engine is closed in the middle of a batch and rebuilt on the same database; an engine without the handler fails loudly and leaves the batch intact). The starter has context runner tests, the example has a PostgreSQL integration test that also runs an item handler through Spring transactions.
-
-### Design notes and decisions
-
-- Operaton 2.0, 2.1 and 2.2 expose the same public `BatchJobHandler`, `BatchEntity`, `BatchJobConfiguration` and `BatchJobDeclaration` API; the plugin implements `BatchJobHandler` directly (not `AbstractBatchJobHandler`, whose `execute` is final and bound to id lists) and sets the batch's execution start time like the engine's handlers do. The one difference that mattered: `Context.getCommandContext()` returns `null` without a command in 2.0 and 2.1 and throws in 2.2; the builder handles both.
-- Items are JSON (Jackson), not Java serialization as in the original: no deserialisation of untrusted bytes, readable in the database, versioned (`"version":1`). The engine's own Gson is shaded inside the engine jar, so the plugin depends on `jackson-databind` (`provided`) like the other extensions.
-- The seed job re-writes the remaining items each time it runs (as the engine's own batches do): for hundreds of thousands of items keep items small (ids) and raise `batchJobsPerSeed`.
-- `ItemCustomBatchJobHandler` uses `getCommandExecutorTxRequiresNew()` of the engine: a new Spring transaction with Spring, a new connection otherwise. A job therefore needs two connections: size the pool for twice the job executor's maximum pool size. In a standalone engine only writes through the engine's persistence (or your own transaction handling) roll back with a failing item; raw JDBC writes on the engine's connection are committed with the connection.
-- The permission check on creation is `checkCreateBatch(Permissions.CREATE)`: with authorization enabled the user needs CREATE on BATCH.
-- The builder does not write a user operation log entry (the engine's own batches do).
-- Best guesses: names (`executeItems`, `executeItem`), the 100 character item description, the five failures spelled out in a failed job's message, `exclusive` defaulting to `true` as in the original.
-
-### Sources
-
-Ported from [camunda-community-hub/camunda-platform-7-custom-batch](https://github.com/camunda-community-hub/camunda-platform-7-custom-batch) (Apache-2.0, archived; the project moved to holunda-io/c7): `CustomBatchBuilder`, `CustomBatchJobHandler`, `CustomBatchCreateJobsHandler` (now `AbstractCustomBatchJobHandler`), `CustomBatchConfiguration`, `CustomBatchHandlerPlugin` (now `CustomBatchPlugin`), the JSON configuration helpers (now `ConfigurationCodec`) and the idea of `FailsafeCustomBatchJobHandler` (now `ItemCustomBatchJobHandler`). Adapted from `org.camunda` to `org.operaton` and reworked as described above; the original has no per-file copyright headers. See [NOTICE](NOTICE) and the root NOTICE.

@@ -53,8 +53,9 @@ Requirement IDs: `CODE-13` and `DOC-15` in [extension-guidelines.md](extension-g
 
 ## Documenting
 
-The plugin README has a subsection `### Internal API` under `## Compatibility`. It is a table with
-one row per internal type (or per package where a family of types is used together):
+The plugin README has its own top-level section `## Internal API`, the last section in the file
+(after `## Development` and its subsections). It is a table with one row per internal type (or
+per package where a family of types is used together):
 
 | Type | Used for | Public alternative considered | Whitelisted |
 |---|---|---|---|
