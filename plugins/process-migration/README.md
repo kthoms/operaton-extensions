@@ -153,3 +153,12 @@ Each has a mitigation.
 - **The paging works on the instances that stay in the source definition**; an instance that leaves it during the run (migrated by another node, completed) can make the run skip a neighbour. Run the migration while no other node changes instances of the source definition, and run it again: the second run migrates what is left.
 - **A dry run fires listeners, input/output mappings and external history handlers**, see "Dry run, report and failures": skip the first two in the plan, or dry-run on a copy of the data.
 - **A rename step does not see an earlier step's result** (all reads happen first): use `renameAndConvert`.
+
+## Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | `Migrator.commandExecutor()` gets the engine's command executor (`getCommandExecutorTxRequiresNew()`). This is not a lifecycle hook. | None found: `ProcessEngineConfiguration` (public) exposes no command executor. `ProcessEngineContext.withNewProcessEngineContext` (public) gives the work a separate entity cache but does not choose the transaction, which the migrator needs. | yes |
+| `org.operaton.bpm.engine.impl.interceptor.CommandExecutor` | Runs each instance read and each instance migration in a transaction of its own, so a failing instance or a dry run does not mark the caller's transaction rollback-only. | None found: the command executor has no public accessor (checked `ProcessEngineConfiguration` and `ManagementService`). | no (grandfathered) |

@@ -184,3 +184,20 @@ Design notes and best-guess decisions:
   variables. Compatibility: 1.0/1.1 not tried (javax namespace).
 * Inspiration: the idea of an engine-to-Kafka history bridge from viadee/camunda-kafka-polling-client
   (BSD-3, archived); nothing was copied, so there is no NOTICE entry.
+
+## Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of `HistoryKafkaPlugin` | CODE-6 requires every plugin class to extend it; there is no public base class to extend instead | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | `preInit` parameter: reads the history handler and interceptor lists and sets them with the Kafka handler and the close interceptor added | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.history.handler.HistoryEventHandler` | the interface `KafkaHistoryEventHandler` implements; the plugin adds it to `customHistoryEventHandlers`, so the engine pushes each history event to it | none found: the public `HistoryService` offers queries over stored history, not a push of events; the handler hook is impl API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.history.event.HistoryEvent` | the event the engine hands to the handler; the serializer and the mapper read its class name and getters to build each Kafka record | none found: the event stream carries only this type; the public history entities are query results | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.cfg.TransactionState` | `COMMITTED` and `ROLLED_BACK` keys of `addTransactionListener`: buffered events go to Kafka after the commit and are dropped on rollback | none found: the transaction listener hook is impl API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.context.Context` | `Context.getCommandContext()`: the command the events are raised in, which keys the per-transaction buffer | none found: the handler receives no command context parameter, and the public API has no accessor for it | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandContext` | key of the per-transaction buffer and source of its transaction context (`getTransactionContext()`) | none found: as for `Context`; the command context is impl API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandInterceptor` | base class of `CloseOnEngineShutdownInterceptor`: runs the plugin's close action when the engine's own shutdown command passes the interceptor chain | none found: the public plugin interface has no shutdown callback; the interceptor chain is impl API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.Command` | the command the interceptor inspects, matched by simple class name against the engine's shutdown command | none found: as for `CommandInterceptor` | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.SchemaOperationProcessEngineClose` | named as a string, no import (not caught by the `CODE-13` grep, found by eye): `CloseOnEngineShutdownInterceptor` compares `command.getClass().getSimpleName()` against the literal `"SchemaOperationProcessEngineClose"`, to run the shutdown hook when this package-private engine command passes the interceptor chain. No test here asserts the type still exists under this name on every supported engine version | none found: the engine's own schema-close command has no public type or event to hook | no (grandfathered) |

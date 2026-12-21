@@ -180,3 +180,15 @@ The runner is ported from
 [camunda-community-hub/camunda-platform-scenario](https://github.com/camunda-community-hub/camunda-platform-scenario)
 (Apache-2.0, module `runner`), adapted to Operaton and reworked as described above. Ported files carry
 the original license and a `Ported from` line; see [NOTICE](NOTICE).
+
+## Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.calendar.DurationHelper` | `Time.dateAfter(period)` computes the date that an ISO-8601 duration reaches, for the simulated time jumps of a scenario. | None found in the public engine API (no public duration class in the 2.0.0 sources). `java.time` parses either the date part (`Period`) or the time part (`Duration`) of an ISO period, not both. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | `ScenarioImpl` reads the engine's history level to refuse runs below `activity`. This is not a lifecycle hook. | `ManagementService.getHistoryLevel()` (public) returns the level as an `int` and would serve the comparison; not used. | yes |
+| `org.operaton.bpm.engine.impl.history.HistoryLevel` | The level compared with `HISTORY_LEVEL_ACTIVITY`; its name is given in the refusal message. | `ManagementService.getHistoryLevel()` (public) returns the level as an `int`, which carries no name for the message. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.JobEntity` | `JobExecutable` and `Executable.Jobs` cast a public `Job` to read its job handler type and raw configuration, to choose how the runner drives the job and to log it. | None found: the public `Job` interface has no job handler type, and the runner dispatches on it. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.util.ClockUtil` | `Time` reads and sets the engine's clock, which moves the scenario in simulated time. | None found: the public engine API has no clock (no clock class in the 2.0.0 sources). | no (grandfathered) |

@@ -23,23 +23,39 @@ use small, visible and agreed.
    one place to fix (`CODE-10`), and every use is covered by engine tests on all declared minors
    (`TEST-2`).
 
-**Scope: production code only.** These rules, `CODE-13` and `DOC-15`, cover `src/main`. Test code
-commonly needs `ProcessEngineConfigurationImpl` and similar types to assemble an embedded engine for
-testing; that is normal test-harness code, not the plugin's shipped behaviour, and is out of scope
-here. A type used only in `src/test` is not listed in the README's `### Internal API` section and
-is not covered by the `CODE-13` grep.
+**Scope: the plugin's own shipped code only.** These rules, `CODE-13` and `DOC-15`, cover the
+plugin module's `src/main` — the code that ships in the plugin's own artifact and that another
+team's engine runs. They do not cover:
+- `src/test`: test code commonly needs `ProcessEngineConfigurationImpl` and similar types to
+  assemble an embedded engine for testing; that is normal test-harness code, not the plugin's
+  shipped behaviour. A type used only in `src/test` is not listed in the README's `### Internal
+  API` section and is not covered by the `CODE-13` grep.
+- `example/src/main`: the example is a runnable demo, not part of what a consumer depends on. A
+  plugin's README may still note an example-only use for transparency (labelled
+  `(example/src/main only)`), but it is not required and does not block `CODE-13`.
 
-**Existing use, at the time of writing.** `CODE-13` and `DOC-15` are enforced going forward: the
-next PR that touches a plugin's existing internal-API use asks about it then. They are not applied
-retroactively to the 26 plugins in the repository today — see [Whitelist](#whitelist) for which of
-their existing non-whitelisted uses that leaves open.
+**How a use is found, not only its imports.** `DOC-15` lists every internal type the plugin's
+`src/main` actually uses, however it is referenced: an `import`, a fully-qualified name used inline
+(no import — common when the name collides with another import, or appears only once), or a class
+name given as a string to reflection (`Class.forName`, matching a command's simple or full class
+name). The `CODE-13` grep (below) only catches the first kind; the other two are checked by eye
+during review, as the `grep` note under [Documenting](#documenting) says.
+
+**Existing use, at the time of writing.** The two rules are enforced differently going forward.
+`CODE-13` ("ask before each new use") is prospective only: the next PR that touches a plugin's
+existing internal-API use asks about it then, and it is not applied retroactively to the 26 plugins
+in the repository today. `DOC-15` ("document every use") has no such grandfathering — a plugin's
+README documents its full, current internal-API surface whenever `DOC-15` is checked, whitelisted
+or not, old or new. See [Whitelist](#whitelist) for which of the existing non-whitelisted uses
+`CODE-13`'s prospective-only enforcement leaves open.
 
 Requirement IDs: `CODE-13` and `DOC-15` in [extension-guidelines.md](extension-guidelines.md).
 
 ## Documenting
 
-The plugin README has a subsection `### Internal API` under `## Compatibility`. It is a table with
-one row per internal type (or per package where a family of types is used together):
+The plugin README has its own top-level section `## Internal API`, the last section in the file
+(after `## Development` and its subsections). It is a table with one row per internal type (or
+per package where a family of types is used together):
 
 | Type | Used for | Public alternative considered | Whitelisted |
 |---|---|---|---|
@@ -48,8 +64,11 @@ one row per internal type (or per package where a family of types is used togeth
 A plugin that uses no internal type in `src/main` says so in one sentence ("The plugin uses public
 API only."). The section is checked against the code with
 `grep -rnE "import (static )?org\.operaton\.[a-z.]*\.impl\." <plugin>/*/src/main --include='*.java'`
-(an import only: a fully qualified inline reference with no `import` line is not caught and is
-checked by eye).
+— this catches an `import` only. An inline fully-qualified reference with no `import` line, or a
+class name given as a string to `Class.forName` or matched against a command's name, is not caught
+by the grep; the reviewer checks for these by eye (grep the plugin's source for the bare package
+prefix, e.g. `org.operaton.*.impl`, without the `import` anchor, and read what each hit does) and
+adds a row for any genuine use the import-only grep missed.
 
 ## Whitelist
 
@@ -60,7 +79,7 @@ maintainer said yes, in the same pull request that first needs the type.
 |---|---|---|
 | `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | `CODE-6` requires every plugin class to extend it; there is no public base class to extend instead | pre-approved: no alternative, mandated by `CODE-6` |
 | `org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin` | the plugin interface registered through `processEnginePlugins` (`CODE-6`); there is no public interface to register instead | pre-approved: no alternative, mandated by `CODE-6` |
-| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | the parameter type of the plugin lifecycle hooks (`preInit`, `postInit`, `postProcessEngineBuild`); scoped to reading/writing those hooks' parameter, not a general license to use the type elsewhere | pre-approved: no alternative, mandated by `CODE-6` |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | the parameter type of the plugin lifecycle hooks (`preInit`, `postInit`, `postProcessEngineBuild`), and general use by the plugin from then on (stored as a field and read or called later: command executor, history level, managers and other configuration it exposes) — this is the established, repository-wide pattern, not a one-off | pre-approved: no alternative, mandated by `CODE-6` |
 
 These three are the mechanism `CODE-6` itself requires, not a discretionary choice between
 internal and public API, so they needed no separate maintainer sign-off.
