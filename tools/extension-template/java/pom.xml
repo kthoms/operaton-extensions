@@ -20,6 +20,7 @@
 
   <modules>
     <module>__NAME__-__KIND__</module>
+    <module>__NAME__-__KIND__-spring-boot-starter</module>
     <module>example</module>
   </modules>
 

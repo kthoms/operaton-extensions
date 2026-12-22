@@ -39,7 +39,12 @@ the rules.
    topic; configuration properties `operaton.extensions.<kind>.<name>.*`; Spring Boot
    auto-configuration when the extension is used from Spring Boot). Write the decisions and the
    guesses you made into the README's Development section and the PR body — do not stop to ask.
-6. **Implement** in the artifact module. Operaton dependencies are `provided`. Fail loudly
+6. **Implement** in the artifact module, starting from the scaffold's `<Name>Plugin`, and map
+   its settings in the scaffolded starter `<name>-<kind>-spring-boot-starter` (`<Name>Properties`,
+   with a binding assertion per property in `<Name>AutoConfigurationTest`). Only a plugin exempt
+   from `STRUCT-7` (a library or test helper) deletes the starter (module, `<module>`, manifest
+   coordinate), points `example/pom.xml` at the artifact and says why in the README.
+   Operaton dependencies are `provided`. Fail loudly
    (CLAUDE.md #1 rule). No static mutable state; thread-safe under the job executor.
 7. **Test.** Engine tests with `ProcessEngineExtension` (H2) for the engine-facing behaviour;
    Testcontainers for the external system (toolchains you do not have locally run from Docker images:

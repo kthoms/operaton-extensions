@@ -5,15 +5,15 @@
 #   tools/new-extension.sh connector <name> ["Title"]
 #   tools/new-extension.sh client <js|python|go|rust|dotnet|bash> ["Title"]
 #
-# Java extensions (plugin, connector) get the full template and are registered in
-# plugins/pom.xml or connectors/pom.xml. A client gets the manifest, README and example skeleton;
-# its native project (package.json, pyproject.toml, go.mod, Cargo.toml) is written by hand,
-# following docs/conventions/clients.md.
+# Java extensions (plugin, connector) get the full template (artifact with a plugin class, Spring
+# Boot starter, example) and are registered in plugins/pom.xml or connectors/pom.xml. A client gets
+# the manifest, README and example skeleton; its native project (package.json, pyproject.toml,
+# go.mod, Cargo.toml) is written by hand, following docs/conventions/clients.md.
 # See docs/conventions/contributing-an-extension.md.
 set -euo pipefail
 
 usage() {
-  sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//' >&2
+  sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
@@ -52,13 +52,17 @@ else
   TITLE="$TITLE $KIND_TITLE"
 fi
 PKG=${NAME//-/}
+# Java class prefix and bean name prefix ("history-metrics" -> "HistoryMetrics", "historyMetrics")
+CLASS=$(echo "$NAME" | awk -F- '{for (i = 1; i <= NF; i++) $i = toupper(substr($i, 1, 1)) substr($i, 2)} 1' OFS='')
+VAR=$(echo "$CLASS" | awk '{print tolower(substr($0, 1, 1)) substr($0, 2)}')
 # operaton-starter gallery icon per kind (as in the other manifests)
 case "$KIND" in plugin) ICON="🧩" ;; connector) ICON="🔌" ;; *) ICON="📦" ;; esac
 
 substitute() { # file
   sed -i.bak \
     -e "s/__KINDS__/$KINDS/g" -e "s/__KIND__/$KIND/g" -e "s/__NAME__/$NAME/g" \
-    -e "s/__PKG__/$PKG/g" -e "s/__TITLE__/$TITLE/g" -e "s/__ICON__/$ICON/g" "$1"
+    -e "s/__PKG__/$PKG/g" -e "s/__CLASS__/$CLASS/g" -e "s/__VAR__/$VAR/g" \
+    -e "s/__TITLE__/$TITLE/g" -e "s/__ICON__/$ICON/g" "$1"
   rm -f "$1.bak"
 }
 
@@ -78,6 +82,7 @@ find "$TARGET" -depth -name '*__*' | while read -r path; do
   base=${base//__KIND__/$KIND}
   base=${base//__NAME__/$NAME}
   base=${base//__PKG__/$PKG}
+  base=${base//__CLASS__/$CLASS}
   mv "$path" "$dir/$base"
 done
 find "$TARGET" -type f | while read -r file; do substitute "$file"; done
@@ -111,5 +116,6 @@ else
   echo "  1. fill extension.yml (shortDescription, compatibility, operatonVersion, coordinates) and the TODOs in README.md and example/README.md"
 fi
 [[ "$KIND" == client ]] && echo "  2. add the native project for '$NAME' (docs/conventions/clients.md)"
-[[ "$KIND" != client ]] && echo "  2. implement under $KINDS/$NAME/$NAME-$KIND/, then: ./mvnw -B -pl $KINDS/$NAME -amd verify"
+[[ "$KIND" != client ]] && echo "  2. implement under $KINDS/$NAME/$NAME-$KIND/ (${CLASS}Plugin) and map its settings in $NAME-$KIND-spring-boot-starter/ (${CLASS}Properties), then: ./mvnw -B -pl $KINDS/$NAME -amd verify"
+[[ "$KIND" == plugin ]] && echo "     a library or test helper registers no plugin: delete the starter module, its <module> and coordinate, point example/pom.xml at $NAME-$KIND, and say why in the README's ## Development (STRUCT-7)"
 echo "  3. run tools/generate-catalog.py (catalog in README.md)"

@@ -19,7 +19,9 @@ requirement ID.
    tools/new-extension.sh <plugin|connector> <name>
    tools/new-extension.sh client <language>      # js | python | go | rust | dotnet | bash
    ```
-   This creates `<kinds>/<name>/` (or `clients/<language>/`) from `tools/extension-template/` ([module-structure.md](module-structure.md)).
+   This creates `<kinds>/<name>/` (or `clients/<language>/`) from `tools/extension-template/` ([module-structure.md](module-structure.md)):
+   for a plugin or connector the artifact with a plugin class `<Name>Plugin`, the Spring Boot starter
+   `<name>-<kind>-spring-boot-starter` and the example.
 4. **Fill the manifest** `extension.yml` ([schema](repository-design.md#the-manifest-extensionyml)):
    `title`, `shortDescription`, `since`, `compatibility` (start with the minors you can verify) and
    `operatonVersion` derived from it, `technologies` (a connector's adapted systems), `status` (with the `Incubating` tag while it is
