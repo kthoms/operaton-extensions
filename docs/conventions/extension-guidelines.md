@@ -200,7 +200,7 @@ coordinates:
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"
-documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/connectors/mongodb/README.md"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/mongodb/README.md"
 ```
 
 | ID | Sev | Applies | Requirement | Verify |
@@ -212,7 +212,7 @@ documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/co
 | MAN-5 | B | A | `operatonVersion` is the newest minor in `compatibility`. | tool |
 | MAN-6 | B | A | `status` is `incubating` for a new extension; the tag `Incubating` (category `concept`) is present exactly when the status is `incubating`. Tags are `{ label, category }`; the runtime tag is the language (`Java`, `TypeScript`, ...), category `runtime`. | tool (tag/status consistency); review (labels) |
 | MAN-7 | B | A | `coordinates` has one entry per published module (artifact, and the starter with `label: "Spring Boot starter"`); the example is not published and has none. A client has one entry of its registry type (`npm`, `pypi`, `go`, `crates`, `nuget`, `download` for bash) with a `name`. No `version` key (the release writes it). | tool |
-| MAN-8 | B | A | `documentationUrl` is `https://github.com/kthoms/operaton-extensions/blob/develop/<kinds>/<name>/README.md`. | tool |
+| MAN-8 | B | A | `documentationUrl` is `https://github.com/kthoms/operaton-extensions/blob/HEAD/<kinds>/<name>/README.md`. | tool |
 | MAN-9 | B | A | `icon` is `🧩` (plugin), `🔌` (connector) or `📦` (client); `license` is `"Apache-2.0"`; `authors` entries are `{ name, url }` as in the template. | review |
 | MAN-10 | B | A | `shortDescription` is one sentence starting with a verb; it is the sentence under the README title and, for Java, the `<description>` of the aggregator and artifact POM (`NAME-7`). | review |
 | MAN-11 | B | A | The manifest declares exactly the minors that `COMPAT-1` to `COMPAT-4` verified, no more. | review: [COMPAT](#compatibility-compat) |

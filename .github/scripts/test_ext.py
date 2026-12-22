@@ -49,7 +49,7 @@ coordinates:
 authors:
   - {{ name: "Karsten Thoms", url: "https://github.com/kthoms" }}
 license: "Apache-2.0"
-documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/connectors/demo/README.md"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/demo/README.md"
 """
 README = f"""\
 # Demo
@@ -170,7 +170,7 @@ class ManifestCheckTest(unittest.TestCase):
             ("artifactId: demo-connector }", 'artifactId: demo-connector, version: "0.1.0-SNAPSHOT" }',
              "not a release version"),
             ("type: maven, groupId", "type: npm, groupId", "must be 'maven'"),
-            ("documentationUrl: \"https://github.com/kthoms/operaton-extensions/blob/develop/connectors/demo",
+            ("documentationUrl: \"https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/demo",
              "documentationUrl: \"https://example.org/connectors/demo", "documentationUrl"),
             ("id: demo", "id: other", "must equal the folder name"),
             ("kind: connector", "kind: client", "not one of plugin, connector, client-sdk"),
@@ -603,6 +603,20 @@ class BuildSelectionTest(unittest.TestCase):
         out = subprocess.run(["bash", ".github/scripts/release-info.sh", "needs-release", "connectors/s3", "HEAD"],
                              cwd=self.dir, check=True, capture_output=True, text=True).stdout
         return out.strip()
+
+    def test_a_moved_ref_of_an_own_link_is_not_a_release_change(self):
+        manifest = "connectors/s3/extension.yml"
+        own = "github.com/kthoms/operaton-extensions/blob/"
+        self.assertIn(own + "HEAD/", (self.dir / manifest).read_text(encoding="utf-8"))
+        tag = "connectors/s3/v0.2.0"
+        self.git("tag", tag, self.base)
+        try:
+            self.change({manifest: lambda t: t.replace(own + "HEAD/", own + "develop/")})
+            self.assertEqual(self.needs_release(), "false")
+            self.change({manifest: lambda t: t.replace(own + "develop/", "github.com/other/project/blob/HEAD/")})
+            self.assertEqual(self.needs_release(), "true")
+        finally:
+            self.git("tag", "-d", tag)
 
     def test_origin_yml_alone_is_not_a_release_change(self):
         # the last x.y.0 tag of the extension is the base commit; origin.yml is the record of the upstream
