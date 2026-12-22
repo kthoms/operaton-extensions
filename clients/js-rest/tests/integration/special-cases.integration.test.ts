@@ -141,6 +141,10 @@ describe("upload file names", () => {
     "a;filename=b.bpmn",
     "%22.bpmn",
     "\u00a0nbsp.bpmn",
+    // an encoded word that the engine leaves alone: not at the start, with a space inside
+    "a=?UTF-8?Q?b?=.bpmn",
+    "(=?UTF-8?Q?a=20b?=).bpmn",
+    "=?UTF-8?Q?a b?=.bpmn",
   ];
 
   it.each(names)("arrives at the engine unchanged, or is refused: %s", async (name) => {
@@ -167,7 +171,10 @@ describe("upload file names", () => {
     ["a trailing space", "trail.bpmn "],
     ["only a space", " "],
     ["an encoded word (Q)", "=?UTF-8?Q?a=20b?=.bpmn"],
+    ["an encoded word with a ? in its text", "=?UTF-8?Q?a?b=20c?=.bpmn"],
+    ["an encoded word after white space", "a =?UTF-8?Q?b=20c?=.bpmn"],
     ["an encoded word (B)", "=?UTF-8?B?YWJj?="],
+    ["an encoded word in a charset only Java knows", "=?IBM037?Q?=C1=C2?=.bpmn"],
     ["a double quote", 'say "hi".bpmn'],
     ["a line feed", "a\nb.bpmn"],
     ["a carriage return", "a\rb.bpmn"],

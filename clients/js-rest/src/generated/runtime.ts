@@ -199,7 +199,7 @@ export class BaseAPI {
     }
 
     private async createFetchParams(context: RequestOpts, initOverrides?: RequestInit | InitOverrideFunction) {
-        checkConfiguration({ basePath: this.configuration.basePath, timeout: this.configuration.timeout, headers: this.configuration.headers });
+        checkConfiguration({ basePath: this.configuration.basePath, timeout: this.configuration.timeout, headers: this.configuration.headers, fetchApi: this.configuration.fetchApi });
         let url = this.configuration.basePath + context.path;
         if (context.query !== undefined && Object.keys(context.query).length !== 0) {
             // only add the querystring to the URL if there are query parameters.
@@ -284,7 +284,7 @@ export class BaseAPI {
             }
         }
         fetchParams = { url: fetchParams.url, init: keepCallGuards(init, fetchParams.init) };
-        checkHeaders(fetchParams.init.headers);
+        checkHeaders(fetchParams.init.headers, this.configuration.fetchApi === undefined);
         let response: Response | undefined = undefined;
         try {
             response = await (this.configuration.fetchApi || fetch)(fetchParams.url, fetchParams.init);

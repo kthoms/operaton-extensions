@@ -60,11 +60,18 @@ export function keepCallGuards(own: RequestInit, returned: RequestInit): Request
   };
 }
 
+/** As `new Headers(...)` reads them: names compared without regard to case, the values of a repeated name joined with ", ". */
 function headersToRecord(headers: HeadersInit | undefined): Record<string, string> {
-  if (headers === undefined) return {};
-  if (headers instanceof Headers) return Object.fromEntries(headers.entries());
-  if (Array.isArray(headers)) return Object.fromEntries(headers);
-  return { ...headers };
+  const joined = new Map<string, [string, string]>();
+  for (const [name, value] of headerEntries(headers)) {
+    const key = name.toLowerCase();
+    const known = joined.get(key);
+    joined.set(key, [
+      known?.[0] ?? name,
+      known === undefined ? String(value) : `${known[1]}, ${String(value)}`,
+    ]);
+  }
+  return Object.fromEntries(joined.values());
 }
 
 /**
@@ -131,10 +138,10 @@ const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 // a header value: visible ASCII, space, tab and the Latin-1 range; no line break or other control character
 const HEADER_VALUE = /^[\t\x20-\x7e\x80-\xff]*$/;
 
-// headers the platform's `fetch` ignores without a word (host, connection) or fails on with an unclear message
+// headers the platform's `fetch` drops without a word (`Host`, `Content-Length` of a GET) or fails on with an unclear
+// message; measured on Node 24. `Connection: close` works and is allowed. Not applied to a `fetch` of the caller's own.
 const PLATFORM_HEADERS = new Set([
   "host",
-  "connection",
   "content-length",
   "transfer-encoding",
   "keep-alive",
@@ -143,11 +150,11 @@ const PLATFORM_HEADERS = new Set([
 ]);
 
 /** Refuses a header name or value `fetch` would reject, without showing the value (it may be a secret). */
-export function checkHeader(name: string, value: unknown): void {
+export function checkHeader(name: string, value: unknown, platform = true): void {
   if (!HEADER_NAME.test(name)) {
     throw new TypeError(`'${name.replace(/[^\x20-\x7e]/g, "?")}' is not a valid header name`);
   }
-  if (PLATFORM_HEADERS.has(name.toLowerCase())) {
+  if (platform && PLATFORM_HEADERS.has(name.toLowerCase())) {
     throw new TypeError(
       `the header '${name}' cannot be set: the platform's fetch ignores it or fails on it, and the client sets it itself`,
     );
@@ -159,17 +166,24 @@ export function checkHeader(name: string, value: unknown): void {
   }
 }
 
-export function checkHeaders(headers: HeaderValues): void {
-  if (headers === undefined) return;
-  const entries =
-    headers instanceof Headers
-      ? [...headers.entries()]
-      : Array.isArray(headers)
-        ? headers
-        : Object.entries(headers);
-  for (const [name, value] of entries) {
-    checkHeader(name, value);
+export function checkHeaders(headers: HeaderValues, platform = true): void {
+  for (const [name, value] of headerEntries(headers)) {
+    checkHeader(name, value, platform);
   }
+}
+
+/** The pairs of any headers value; an object that is none of `Headers`, an array of pairs or a plain object is refused. */
+function headerEntries(headers: HeaderValues): [string, unknown][] {
+  if (headers === undefined) return [];
+  if (headers instanceof Headers) return [...headers.entries()];
+  if (Array.isArray(headers)) return headers;
+  const proto: unknown = Object.getPrototypeOf(headers);
+  if (typeof headers !== "object" || (proto !== Object.prototype && proto !== null)) {
+    throw new TypeError(
+      "the headers must be a Headers object, an array of [name, value] pairs or a plain object",
+    );
+  }
+  return Object.entries(headers);
 }
 
 type HeaderValues = HeadersInit | undefined;
@@ -229,6 +243,7 @@ export function checkConfiguration(parameters: {
   accessToken?: unknown;
   timeout?: unknown;
   headers?: unknown;
+  fetchApi?: unknown;
 }): void {
   if (parameters.basePath !== undefined && parameters.basePath !== null) {
     checkBasePath(parameters.basePath);
@@ -271,7 +286,7 @@ export function checkConfiguration(parameters: {
     if (typeof parameters.headers !== "object" || parameters.headers === null) {
       throw new TypeError("headers must be an object of header names and values");
     }
-    checkHeaders(parameters.headers as Record<string, string>);
+    checkHeaders(parameters.headers as Record<string, string>, parameters.fetchApi === undefined);
   }
 }
 
@@ -318,7 +333,7 @@ export async function withAuthentication(
   signal?: AbortSignal,
 ): Promise<HeadersInit | undefined> {
   checkConfiguration(credentials);
-  checkHeaders(headers);
+  checkHeaders(headers, false); // the headers of the platform are checked in the one place that knows the fetch
   const { username, password, accessToken } = credentials;
   if (hasHeader(headers, "Authorization")) {
     return headers;
@@ -498,9 +513,21 @@ function isBlob(value: unknown): value is Blob {
 }
 
 /**
- * A file name arrives at the engine unchanged or is refused. Spaces, umlauts, other Unicode and single
- * quotes arrive as they are. A control character cannot be written into the part header and a double
- * quote is written as `%22` by `FormData`, so the engine would store another name: both are refused.
+ * Whether the name holds what the engine takes for an RFC 2047 encoded word: at the start of the name or
+ * after white space, up to the first `?=` (the text may hold a `?`, not white space). The engine decodes
+ * the charsets its Java runtime knows, which are more than `TextDecoder` knows (UTF-32, IBM037,
+ * x-MacRoman), so the charset is not looked at: a word with an unknown one, which the engine would leave
+ * alone, is refused as well. A word in the middle of a token (`a=?UTF-8?Q?b?=`) or with a space inside is
+ * left alone by the engine and accepted.
+ */
+function holdsEncodedWord(name: string): boolean {
+  return /(?:^|\s)=\?[^?\s]+\?[qb]\?\S*?\?=/i.test(name);
+}
+
+/**
+ * A file name arrives at the engine unchanged or is refused. Inner spaces, umlauts, other Unicode and
+ * single quotes arrive as they are. A control character cannot be written into the part header and a
+ * double quote is written as `%22` by `FormData`, so the engine would store another name: both are refused.
  */
 function checkFileName(field: string, name: string): void {
   // the engine cuts a leading or trailing space off, decodes an encoded word (`=?UTF-8?Q?a=20b?=`) and
@@ -510,9 +537,14 @@ function checkFileName(field: string, name: string): void {
       `'${field}': the file name starts or ends with a space, which the engine would cut off`,
     );
   }
-  if (/=\?[^?\s]+\?[qQbB]\?[^?]*\?=/.test(name)) {
+  if (holdsEncodedWord(name)) {
     throw new RangeError(
-      `'${field}': the file name holds an encoded word (=?charset?Q?...?=), which the engine would decode`,
+      `'${field}': the file name holds an encoded word (=?charset?Q?...?=), which the engine can decode into another name`,
+    );
+  }
+  if (/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(name)) {
+    throw new RangeError(
+      `'${field}': the file name holds a lone surrogate, which would be sent as U+FFFD`,
     );
   }
   if (Array.from(name).some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f)) {

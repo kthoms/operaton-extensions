@@ -26,6 +26,7 @@ import {
   FetchError,
   FilterApi,
   HistoricExternalTaskLogApi,
+  AuthorizationApi,
   HistoricProcessInstanceApi,
   RequiredError,
   HistoricJobLogApi,
@@ -1245,10 +1246,15 @@ describe("a required parameter that is left out", () => {
     expect(stub.requests).toHaveLength(0);
   });
 
-  it("is no error for a value such as 0 or false, which is a value", async () => {
-    const stub = await jsonStub([]);
-    await new TaskApi(createConfiguration({ baseUrl: stub.baseUrl })).getTasks({ maxResults: 0 });
+  it("is no error for a required value such as 0, which is a value", async () => {
+    const stub = await jsonStub({ result: "GRANTED" });
+    await new AuthorizationApi(createConfiguration({ baseUrl: stub.baseUrl })).isUserAuthorized({
+      permissionName: "READ",
+      resourceName: "a",
+      resourceType: 0,
+    });
     expect(stub.requests).toHaveLength(1);
+    expect(stub.requests[0]!.url).toContain("resourceType=0");
   });
 });
 
@@ -1332,7 +1338,6 @@ describe("every header setting is checked, the user agent too", () => {
     ["a line break in a value", { "User-Agent": "app\r\nX-Evil: 1" }, "User-Agent"],
     ["a NUL in a value", { "X-Key": "a\u0000b" }, "X-Key"],
     ["a header the platform ignores: Host", { Host: "other.example" }, "Host"],
-    ["a header the platform ignores: Connection", { connection: "close" }, "connection"],
     ["a header the platform fails on: Content-Length", { "Content-Length": "5" }, "Content-Length"],
     ["Transfer-Encoding", { "Transfer-Encoding": "chunked" }, "Transfer-Encoding"],
   ])("is refused by name before anything is sent: %s", async (_name, headers, named) => {
@@ -1378,5 +1383,164 @@ describe("an engine message that looks like a date", () => {
     expect(error.engineMessage).toBe(message);
     expect(typeof (error.json as { message: unknown }).message).toBe("string");
     expect(error.message).toContain(message);
+  });
+});
+
+describe("encoded words in a file name, as measured on the engine", () => {
+  const parts = (name: string): number => {
+    let appended = 0;
+    appendFilePart({ append: () => appended++ }, "data", new File(["x"], name));
+    return appended;
+  };
+
+  it.each([
+    ["=?UTF-8?Q?a?b=20c?=.bpmn"], // the decoder reads up to ?=, the text holds a ?
+    ["=?UTF-8?Q?a=20b?=.bpmn"],
+    ["=?UTF-8?B?YWJj?="],
+    ["a =?UTF-8?Q?b=20c?=.bpmn"], // after white space
+    ["=?UTF-8?Q?a?= =?UTF-8?Q?b?="],
+    ["=?UTF-8?Q??=x"],
+    ["=?ISO-8859-1?Q?a=E4?=.bpmn"],
+    ["=?utf-8?q?a_b?=.bpmn"],
+    // charsets that Java knows and TextDecoder does not: the engine decodes them
+    ["=?UTF-32?Q?=00=00=00a?=.bpmn"],
+    ["=?IBM037?Q?=C1=C2?=.bpmn"],
+    ["=?x-MacRoman?Q?ab?=.bpmn"],
+    ["=?ISO8859_1?Q?a=20b?=.bpmn"],
+    // left alone by the engine, refused because the client cannot know its charsets
+    ["=?nope?Q?a=20b?=.bpmn"],
+    ["=?UTF-8*en?Q?a=20b?=.bpmn"],
+    ["=?UTF-8?B?a?=.bpmn"],
+  ])("is refused: %j", (name) => {
+    expect(() => parts(name)).toThrow(RangeError);
+  });
+
+  it.each([
+    ["a=?UTF-8?Q?b?=.bpmn"], // not at the start or after white space
+    ["(=?UTF-8?Q?a=20b?=).bpmn"],
+    ["=?UTF-8?Q?a b?=.bpmn"], // a space inside
+    ["=?UTF-8?X?a=20b?=.bpmn"],
+    ["=??Q?a?=x"],
+    ["what?.bpmn"],
+  ])("is passed on unchanged: %j", (name) => {
+    expect(parts(name)).toBe(1);
+  });
+
+  it.each([["\ud800.bpmn"], ["a\udc00b.bpmn"], ["x\ud83d"]])(
+    "a lone surrogate in { name, content } is refused: %j",
+    (name) => {
+      expect(() =>
+        appendFilePart({ append: () => undefined }, "data", { name, content: "x" }),
+      ).toThrow(RangeError);
+    },
+  );
+
+  it("a well-formed surrogate pair is passed on", () => {
+    expect(parts("😀.bpmn")).toBe(1);
+  });
+});
+
+describe("headers: what the platform controls, and what it does not", () => {
+  async function headServer(): Promise<{ baseUrl: string; heads: string[]; close: () => void }> {
+    const heads: string[] = [];
+    const sockets: Socket[] = [];
+    const server = createNetServer((socket) => {
+      sockets.push(socket);
+      socket.on("error", () => undefined);
+      let buffer = "";
+      socket.on("data", (chunk) => {
+        buffer += chunk.toString("latin1");
+        if (buffer.includes("\r\n\r\n")) {
+          heads.push(buffer);
+          buffer = "";
+          socket.write(
+            'HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 19\r\n\r\n{"version":"2.2.3"}',
+          );
+        }
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    return {
+      baseUrl: `http://127.0.0.1:${port}/engine-rest`,
+      heads,
+      close: () => {
+        sockets.forEach((socket) => socket.destroy());
+        server.close();
+      },
+    };
+  }
+
+  it("Connection: close arrives on the wire", async () => {
+    const server = await headServer();
+    try {
+      await new VersionApi(
+        createConfiguration({ baseUrl: server.baseUrl, headers: { Connection: "close" } }),
+      ).getRestAPIVersion();
+      expect(server.heads[0]).toMatch(/\r\nconnection: close\r\n/i);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("the headers of the platform are not refused for a fetch of the caller's own, a bad name or value still is", async () => {
+    const seen: unknown[] = [];
+    const own = (_url: string, init: RequestInit): Promise<Response> => {
+      seen.push(init.headers);
+      return Promise.resolve(
+        new Response('{"version":"2.2.3"}', { headers: { "content-type": "application/json" } }),
+      );
+    };
+    const configuration = createConfiguration({
+      baseUrl: "http://127.0.0.1:1/engine-rest",
+      headers: { Host: "engine.example.org" },
+      fetch: own,
+    });
+    await new VersionApi(configuration).getRestAPIVersion();
+    expect(JSON.stringify(seen[0])).toContain("engine.example.org");
+    expect(() => createConfiguration({ fetch: own, headers: { "Bad Name": "x" } })).toThrow(
+      "Bad Name",
+    );
+    expect(() => createConfiguration({ fetch: own, headers: { "X-K": "a\nb" } })).toThrow("X-K");
+    // and without an own fetch the same Host is refused
+    expect(() => createConfiguration({ headers: { Host: "engine.example.org" } })).toThrow("Host");
+  });
+
+  it("the values of a repeated header name are joined, as new Headers() does", async () => {
+    const server = await headServer();
+    try {
+      const api = new VersionApi(createConfiguration({ baseUrl: server.baseUrl }));
+      await api.getRestAPIVersion({
+        headers: [
+          ["X-N", "a"],
+          ["x-n", "b"],
+        ],
+      });
+      await api.getRestAPIVersion({
+        headers: new Headers([
+          ["X-N", "a"],
+          ["X-N", "b"],
+        ]),
+      });
+      for (const head of server.heads) expect(head).toMatch(/\r\nx-n: a, b\r\n/i);
+      expect(server.heads).toHaveLength(2);
+    } finally {
+      server.close();
+    }
+  });
+
+  it("an object that is no headers value, such as a Map, is refused, nothing is sent", async () => {
+    const server = await headServer();
+    try {
+      const error = await rejection(() =>
+        new VersionApi(createConfiguration({ baseUrl: server.baseUrl })).getRestAPIVersion({
+          headers: new Map([["X-N", "a"]]) as unknown as HeadersInit,
+        }),
+      );
+      expect(error).toBeInstanceOf(TypeError);
+      expect(server.heads).toHaveLength(0);
+    } finally {
+      server.close();
+    }
   });
 });

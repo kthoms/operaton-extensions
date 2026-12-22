@@ -153,13 +153,13 @@ replace 1 '        const overriddenInit: RequestInit = {
 ' "$RUNTIME"
 
 # settings that stay mutable after the construction (the parameters object, DefaultConfig.config) are checked again at each call
-replace 1 '        let url = this.configuration.basePath + context.path;' '        checkConfiguration({ basePath: this.configuration.basePath, timeout: this.configuration.timeout, headers: this.configuration.headers });
+replace 1 '        let url = this.configuration.basePath + context.path;' '        checkConfiguration({ basePath: this.configuration.basePath, timeout: this.configuration.timeout, headers: this.configuration.headers, fetchApi: this.configuration.fetchApi });
         let url = this.configuration.basePath + context.path;' "$RUNTIME"
 # after the pre middlewares: the headers are checked, and the deadline, the signal of the caller and the manual
 # redirect are put back when a middleware returned an init of its own
 replace 1 '        let response: Response | undefined = undefined;
         try {' '        fetchParams = { url: fetchParams.url, init: keepCallGuards(init, fetchParams.init) };
-        checkHeaders(fetchParams.init.headers);
+        checkHeaders(fetchParams.init.headers, this.configuration.fetchApi === undefined);
         let response: Response | undefined = undefined;
         try {' "$RUNTIME"
 # a required parameter that is null, undefined or an empty string is an error before anything is sent, never an empty value

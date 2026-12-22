@@ -369,14 +369,17 @@ quote are refused, because a multipart form cannot carry them unchanged: `FormDa
 and a line break as `%0A` or `%0D`, and the engine would store that text as the name. Three more kinds of
 name are refused for the same reason: one that starts or ends with a space (the engine cuts it off), a
 blank one (the engine makes it empty) and one that holds an encoded word such as `=?UTF-8?Q?a=20b?=`
-(the engine decodes it). Inner spaces, `/`, `\`, `;`, `%22`, `''` and a non-breaking space arrive
+(the engine decodes it). An encoded word counts when it starts the name or follows white space, whatever
+its charset, because the engine knows more charsets than the client; `a=?UTF-8?Q?b?=` passes. A lone surrogate in the name of a `{ name, content }` is refused (a `File` already holds U+FFFD for it: the platform replaces it when the `File` is built). Inner spaces, `/`, `\`, `;`, `%22`, `''` and a non-breaking space arrive
 unchanged (also tested on every minor).
 
 ### Path parameters
 
-A required parameter that is left out (`undefined`, `null` or an empty string, in the path, the query or the
-body) is a `RequiredError` before a request is sent, never an empty value on the wire; `0` and `false`
-are values. A path parameter that is empty, `.` or `..` is refused with a `RangeError` before a request is sent: the
+A required parameter of the path or the query that is left out (`undefined`, `null` or an empty string) is a
+`RequiredError` before a request is sent, never an empty value on the wire; `0` and `false` are values.
+The document marks no request body as required, and a required field inside a body object (a
+`messageName`, a `workerId`) is not checked by the client: the engine answers `400`. A path parameter that is
+`.` or `..` is refused with a `RangeError` before a request is sent (an empty one is the `RequiredError` above): the
 URL parser would resolve it, and `deleteProcessInstanceVariable({ id, varName: ".." })` would send
 `DELETE /process-instance/<id>/`, which deletes the process instance, and report success. Every other
 value (a slash, a space, a percent sign, `?`, `#`, an umlaut) is percent-encoded and stays in its one
@@ -495,8 +498,12 @@ await version.getRestAPIVersion({ signal: controller.signal });
 Every header you configure (also a `User-Agent`, which is sent as you give it) is checked at construction,
 at every call and after a `pre` middleware: a name that is not an RFC 9110 token and a value with a line
 break or another control character are refused by name, without showing the value, before anything is
-sent. `Host`, `Connection`, `Content-Length`, `Transfer-Encoding`, `Keep-Alive`, `Upgrade` and `Expect` are
-refused too, because the platform's `fetch` ignores or fails on them: a header is never lost silently.
+sent. `Host`, `Content-Length`, `Transfer-Encoding`, `Keep-Alive`, `Upgrade` and `Expect` are refused too,
+because the platform's `fetch` (Node, measured) drops or rejects them; with a `fetch` of your own
+(`createConfiguration({ fetch })`) they are passed on and only the name and value checks apply.
+`Connection: close` works and is sent. The platform sets a few headers itself and replaces yours (a
+`Sec-Fetch-Mode` you give arrives as `cors`); a repeated name is joined with `, ` as `new Headers()` does;
+a headers object that is none of `Headers`, an array of pairs or a plain object (a `Map`) is refused.
 
 Package exports besides the generated classes and types: `createConfiguration` and its `ClientOptions`,
 `formatDate`, `parseEngineDate`, `OperatonApiError`, `withDeploymentFiles` and `NamedContent` (the

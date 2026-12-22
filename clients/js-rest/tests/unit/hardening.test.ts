@@ -564,9 +564,9 @@ describe("path parameters", () => {
         const pathParameters = [
           ...body!.matchAll(/urlPath\.replace\('\{[^}]+\}', runtime\.pathParameter\('(\w+)'/g),
         ].map((m) => m[1]!);
-        const required = [...body!.matchAll(/requestParameters\['(\w+)'\] == null/g)].map(
-          (m) => m[1]!,
-        );
+        const required = [
+          ...body!.matchAll(/runtime\.missing\(requestParameters\['(\w+)'\]\)/g),
+        ].map((m) => m[1]!);
         found.push({
           api: file.replace(/\.ts$/, ""),
           name: name!,
@@ -619,6 +619,8 @@ describe("path parameters", () => {
       .reduce((sum, count) => sum + count, 0);
     expect(all).toHaveLength(declared);
     expect(all.length).toBeGreaterThan(390);
+    // the required parameters are found in the generated code (a changed pattern would make this table test empty)
+    expect(all.filter((operation) => operation.required.length > 0).length).toBeGreaterThan(200);
     expect(withPath.length).toBeGreaterThan(200);
     expect(withPath.reduce((sum, operation) => sum + operation.pathParameters.length, 0)).toBe(292);
     // every `{name}` of every template is a path parameter that goes through the one function
