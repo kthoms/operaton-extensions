@@ -101,8 +101,9 @@ public class ReadmeTests
     [Trait("Category", "Integration")]
     public async Task TheFirstProgramOfTheReadmeRunsAgainstTheEngine()
     {
-        var program = Blocks[0].Replace("http://localhost:8080/engine-rest", Engine.Url, StringComparison.Ordinal);
-        Assert.NotEqual(Blocks[0], program); // the URL of the README is the one replaced
+        const string readmeUrl = "http://localhost:8080/engine-rest";
+        Assert.Contains(readmeUrl, Blocks[0], StringComparison.Ordinal); // else nothing is replaced, and another engine is called
+        var program = Blocks[0].Replace(readmeUrl, Engine.Url, StringComparison.Ordinal); // no change in CI: its engine has this URL
         var assembly = Compile(program, program: true);
         var output = new StringWriter();
         var previous = Console.Out;
