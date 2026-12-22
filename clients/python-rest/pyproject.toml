@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "operaton-rest-client"
-version = "0.1.0.dev0"
+version = "0.1.0"
 description = "Calls the whole engine from Python: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document."
 readme = "README.md"
 requires-python = ">=3.10"
