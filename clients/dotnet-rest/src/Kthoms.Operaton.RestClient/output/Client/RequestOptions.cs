@@ -69,11 +69,6 @@ namespace Kthoms.Operaton.RestClient.Client
         public Multimap<string, FileParameter> FileParameters { get; set; }
 
         /// <summary>
-        /// Cookies to be sent along with the request.
-        /// </summary>
-        public List<Cookie> Cookies { get; set; }
-
-        /// <summary>
         /// Any data associated with a request body.
         /// </summary>
         public Object Data { get; set; }
@@ -88,7 +83,6 @@ namespace Kthoms.Operaton.RestClient.Client
             HeaderParameters = new Multimap<string, string>();
             FormParameters = new Dictionary<string, string>();
             FileParameters = new Multimap<string, FileParameter>();
-            Cookies = new List<Cookie>();
         }
     }
 }

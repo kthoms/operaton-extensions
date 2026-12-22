@@ -6,4 +6,5 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/engine-rest/engine || exit 1"]
       interval: 5s
+      timeout: 5s
       retries: 30

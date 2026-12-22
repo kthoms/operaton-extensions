@@ -125,7 +125,9 @@ namespace Kthoms.Operaton.RestClient.Client
                 // Defaults to an ISO 8601, using the known as a Round-trip date/time pattern ("o")
                 // https://msdn.microsoft.com/en-us/library/az4se3k1(v=vs.110).aspx#Anchor_8
                 // For example: 2009-06-15
-                return dateOnly.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+                return Kthoms.Operaton.RestClient.OperatonDates.RefuseDate(dateOnly);
+            if (obj is TimeOnly timeOnly)
+                return Kthoms.Operaton.RestClient.OperatonDates.RefuseDate(timeOnly);
             if (obj is bool boolean)
                 return boolean ? "true" : "false";
             if (obj is ICollection collection) {

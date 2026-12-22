@@ -37,16 +37,16 @@ public class ContractTests
     [Fact]
     public void TheMinorsAreThoseOfTheCompatibilityFolder()
     {
-        // the pins live in compatibility/operaton-<minor>/ at the root of the repository
+        // the pins live in compatibility/operaton-<minor>/ at the root of the repository; the tests run in a checkout of it, and without
+        // that folder this fails: a test that finds nothing to check must not pass
         var root = new DirectoryInfo(SourceModel.ExtensionFolder).Parent?.Parent?.FullName;
-        if (root is null || !Directory.Exists(Path.Combine(root, "compatibility")))
-        {
-            return; // the folder is outside a checkout of the whole repository (a copy of the extension alone)
-        }
+        Assert.True(
+            root is not null && Directory.Exists(Path.Combine(root, "compatibility")),
+            "the folder compatibility/ was not found two levels above " + SourceModel.ExtensionFolder + ": run the tests in a checkout of the whole repository");
 
         foreach (var minor in OperatonRestApi.CompatibleOperatonMinors)
         {
-            Assert.True(Directory.Exists(Path.Combine(root, "compatibility", "operaton-" + minor)), "compatibility/operaton-" + minor);
+            Assert.True(Directory.Exists(Path.Combine(root!, "compatibility", "operaton-" + minor)), "compatibility/operaton-" + minor);
         }
     }
 
@@ -67,7 +67,7 @@ public class ContractTests
     {
         var folder = Path.Combine(SourceModel.ExtensionFolder, "src", "Kthoms.Operaton.RestClient", "output");
         var files = Directory.GetFiles(folder, "*.cs", SearchOption.AllDirectories);
-        Assert.True(files.Length > 250);
+        Assert.Equal(277, files.Length); // the pinned document 52 APIs, 210 models, 15 client files; a change shows up here
         foreach (var file in files)
         {
             var head = string.Join("\n", File.ReadLines(file).Take(3));
@@ -82,7 +82,7 @@ public class ContractTests
         var apis = typeof(OperatonClient).Assembly.GetTypes()
             .Where(t => t is { IsInterface: true, Namespace: "Kthoms.Operaton.RestClient.Api" } && t.Name.StartsWith('I') && t.Name.EndsWith("Api", StringComparison.Ordinal))
             .ToList();
-        Assert.True(apis.Count > 40);
+        Assert.Equal(52, apis.Count);
         var method = typeof(OperatonClient).GetMethod(nameof(OperatonClient.Api))!;
         foreach (var api in apis)
         {
@@ -93,7 +93,7 @@ public class ContractTests
     [Fact]
     public void TheOperationsAreTakenFromTheGeneratedSources()
     {
-        Assert.True(SourceModel.Operations.Count > 380);
+        Assert.Equal(399, SourceModel.Operations.Count); // the pinned document: 305 paths, 399 operations
         Assert.Contains(SourceModel.Operations, o => o is { Name: "GetTasks", Verb: "GET", Template: "/task" });
     }
 }

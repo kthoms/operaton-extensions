@@ -20,6 +20,11 @@ internal static class OperatonBaseUrl
     internal static string Validate(string? baseUrl)
     {
         // none of the messages shows the value: it may have been given with credentials
+        if (baseUrl is not null && baseUrl != baseUrl.Trim())
+        {
+            throw new ArgumentException("the base URL has white space before or after it: the HTTP stack would silently drop it, and so would a copy of it into a file");
+        }
+
         if (string.IsNullOrWhiteSpace(baseUrl) || !Uri.TryCreate(baseUrl, UriKind.Absolute, out var uri)
             || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {

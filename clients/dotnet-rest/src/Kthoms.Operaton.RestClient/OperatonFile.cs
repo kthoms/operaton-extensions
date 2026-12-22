@@ -40,6 +40,38 @@ public static class OperatonFile
         return name;
     }
 
+    private sealed class Start(long position)
+    {
+        internal long Position { get; } = position;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FileParameter, Start> Starts = new();
+
+    /// <summary>
+    /// The stream of a file for one request. A file can be sent as often as it is used: a seekable stream is rewound to where it was the
+    /// first time; one that cannot be rewound is refused the second time, loudly, instead of sending an empty file.
+    /// </summary>
+    internal static Stream ContentForSend(FileParameter file)
+    {
+        var stream = file.Content;
+        lock (Starts)
+        {
+            if (!Starts.TryGetValue(file, out var start))
+            {
+                Starts.Add(file, new Start(stream.CanSeek ? stream.Position : -1));
+                return stream;
+            }
+
+            if (start.Position < 0 || !stream.CanSeek)
+            {
+                throw new InvalidOperationException("the file '" + file.Name + "' was sent before and its stream cannot be rewound: create the file again (OperatonFile.FromBytes, FromText, FromPath) for every call");
+            }
+
+            stream.Position = start.Position;
+            return stream;
+        }
+    }
+
     /// <summary>A file from memory.</summary>
     public static FileParameter FromBytes(string name, byte[] content, string contentType = "application/octet-stream")
     {

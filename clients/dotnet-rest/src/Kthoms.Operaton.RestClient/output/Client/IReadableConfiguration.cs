@@ -54,13 +54,6 @@ namespace Kthoms.Operaton.RestClient.Client
         string BasePath { get; }
 
         /// <summary>
-        /// Gets the default header.
-        /// </summary>
-        /// <value>Default header.</value>
-        [Obsolete("Use DefaultHeaders instead.")]
-        IDictionary<string, string> DefaultHeader { get; }
-
-        /// <summary>
         /// Gets the default headers.
         /// </summary>
         /// <value>Default headers.</value>
@@ -71,12 +64,6 @@ namespace Kthoms.Operaton.RestClient.Client
         /// </summary>
         /// <value>HTTP connection timeout.</value>
         TimeSpan Timeout { get; }
-
-        /// <summary>
-        /// Gets the proxy.
-        /// </summary>
-        /// <value>Proxy.</value>
-        WebProxy Proxy { get; }
 
         /// <summary>
         /// Gets the user agent.
@@ -96,21 +83,5 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <value>Password.</value>
         string Password { get; }
 
-        /// <summary>
-        /// Determine whether or not the "default credentials" (e.g. the user account under which the current process is running) will be sent along to the server. The default is false.
-        /// </summary>
-        bool UseDefaultCredentials { get; }
-
-        /// <summary>
-        /// Gets certificate collection to be sent with requests.
-        /// </summary>
-        /// <value>X509 Certificate collection.</value>
-        X509CertificateCollection ClientCertificates { get; }
-
-        /// <summary>
-        /// Callback function for handling the validation of remote certificates. Useful for certificate pinning and
-        /// overriding certificate errors in the scope of a request.
-        /// </summary>
-        RemoteCertificateValidationCallback RemoteCertificateValidationCallback { get; }
     }
 }

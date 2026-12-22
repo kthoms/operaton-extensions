@@ -35,12 +35,17 @@ internal static class OperatonAuthentication
     {
         if (name.StartsWith("Content-", StringComparison.OrdinalIgnoreCase)
             || name.Equals("Host", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("Accept", StringComparison.OrdinalIgnoreCase)
             || name.Equals("Transfer-Encoding", StringComparison.OrdinalIgnoreCase)
             || name.Equals("Authorization", StringComparison.OrdinalIgnoreCase))
         {
-            throw new ArgumentException("the header '" + name + "' is set by the client (the body, the connection or the credentials) and cannot be configured: use the Username, Password or BearerToken options, or your own HttpClient");
+            throw new ArgumentException("the header '" + name + "' is set by the client (the body, the representation asked for, the connection or the credentials) and cannot be configured: use the Username, Password or BearerToken options, or your own HttpClient");
         }
     }
+
+    /// <summary>True when the headers hold one of this name (names are not case sensitive).</summary>
+    internal static bool HasHeader(IDictionary<string, string>? headers, string name) =>
+        headers is not null && headers.Keys.Any(key => key.Equals(name, StringComparison.OrdinalIgnoreCase));
 
     internal static void RequireHeaderValue(string name, string? value)
     {
@@ -50,13 +55,16 @@ internal static class OperatonAuthentication
         }
     }
 
-    /// <summary>Basic credentials: both parts or neither; a bearer token: not empty, no blank or control character; not both.</summary>
+    /// <summary>
+    /// Basic credentials: a user name that is not empty and a password that is not null (an empty password is valid basic authentication),
+    /// or neither; a bearer token: not empty, no blank or control character; not both.
+    /// </summary>
     internal static void Check(string? username, string? password, string? token)
     {
-        var basicStarted = !string.IsNullOrEmpty(username) || !string.IsNullOrEmpty(password);
-        if (basicStarted && (string.IsNullOrEmpty(username) || string.IsNullOrEmpty(password)))
+        var basicStarted = username is not null || password is not null;
+        if (basicStarted && (string.IsNullOrEmpty(username) || password is null))
         {
-            throw new ArgumentException("incomplete basic credentials: both a user name and a password are needed, a call without them would go out unauthenticated");
+            throw new ArgumentException("incomplete basic credentials: a user name (not empty) and a password (null is none, an empty one is valid) are needed, a call without them would go out unauthenticated");
         }
 
         if (basicStarted)

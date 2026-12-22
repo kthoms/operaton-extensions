@@ -14,6 +14,7 @@
 
 using Kthoms.Operaton.RestClient.Api;
 using Kthoms.Operaton.RestClient.Client;
+using Kthoms.Operaton.RestClient.Model;
 
 namespace Kthoms.Operaton.RestClient.Tests;
 
@@ -180,5 +181,139 @@ public class BodiesTests
     {
         using var client = new OperatonClient(new OperatonClientOptions { BaseUrl = "https://engine.example.org/engine-rest/engine/default/" });
         Assert.Equal("https://engine.example.org/engine-rest/engine/default", client.Configuration.BasePath);
+    }
+
+    private sealed class OneWayStream(byte[] bytes) : Stream
+    {
+        private readonly MemoryStream inner = new(bytes);
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => inner.Read(buffer, offset, count);
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [Fact]
+    public async Task AFileUsedTwiceSendsItsContentTwice()
+    {
+        using var stub = new StubServer(_ => Reply.Json("{}"));
+        using var client = Helpers.Client(stub);
+        var api = client.Api<IDeploymentApi>();
+        var memory = OperatonFile.FromText("a.bpmn", "<process/>");
+        await api.CreateDeploymentAsync(data: memory);
+        await api.CreateDeploymentAsync(data: memory);
+        var seekable = new FileParameter("b.bpmn", new MemoryStream("<b/>"u8.ToArray()));
+        await api.CreateDeploymentAsync(data: seekable);
+        await api.CreateDeploymentAsync(data: seekable);
+        var requests = stub.Requests;
+        Assert.Equal(4, requests.Count);
+        Assert.Equal(new[] { "<process/>", "<process/>", "<b/>", "<b/>" }, requests.Select(r => Helpers.Parts(r).Single(p => p.FileName is not null).Text));
+    }
+
+    [Fact]
+    public async Task AFileWhoseStreamCannotBeRewoundIsRefusedTheSecondTimeLoudly()
+    {
+        using var stub = new StubServer(_ => Reply.Json("{}"));
+        using var client = Helpers.Client(stub);
+        var api = client.Api<IDeploymentApi>();
+        var oneWay = new FileParameter("c.bpmn", new OneWayStream("<c/>"u8.ToArray()));
+        await api.CreateDeploymentAsync(data: oneWay);
+        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => api.CreateDeploymentAsync(data: oneWay));
+        Assert.Contains("c.bpmn", e.Message, StringComparison.Ordinal);
+        Assert.Single(stub.Requests); // nothing was sent with an empty file
+    }
+
+    [Fact]
+    public async Task ASeekableStreamIsSentFromWhereItStood()
+    {
+        using var stub = new StubServer(_ => Reply.Json("{}"));
+        using var client = Helpers.Client(stub);
+        var api = client.Api<IDeploymentApi>();
+        var stream = new MemoryStream("XX<d/>"u8.ToArray()) { Position = 2 };
+        var file = new FileParameter("d.bpmn", stream);
+        await api.CreateDeploymentAsync(data: file);
+        await api.CreateDeploymentAsync(data: file);
+        Assert.All(stub.Requests, r => Assert.Equal("<d/>", Helpers.Parts(r).Single(p => p.FileName is not null).Text));
+    }
+
+    [Fact]
+    public void TheDueDateOfRetriesIsLeftOutWhenNullAndSentAsNullOnRequest()
+    {
+        // the engine keeps the due dates of the jobs when the property is absent and clears them when it is null: both can be sent
+        foreach (var model in new object[] { new JobRetriesDto(retries: 3), new SetJobRetriesDto(retries: 3), new SetJobRetriesByProcessDto(retries: 3) })
+        {
+            var type = model.GetType();
+            string Json() => (string)type.GetMethod("ToJson")!.Invoke(model, null)!;
+            Assert.False(Helpers.Json(Json()).ContainsKey("dueDate"), type.Name);
+            type.GetProperty("ClearDueDate")!.SetValue(model, true);
+            var cleared = Helpers.Json(Json());
+            Assert.True(cleared.ContainsKey("dueDate"), type.Name);
+            Assert.Equal(Newtonsoft.Json.Linq.JTokenType.Null, cleared["dueDate"]!.Type);
+            Assert.Equal(3, (int)cleared["retries"]!);
+            type.GetProperty("DueDate")!.SetValue(model, new DateTimeOffset(2030, 1, 23, 13, 42, 42, TimeSpan.FromHours(2)));
+            Assert.Equal("2030-01-23T13:42:42.000+0200", (string?)Helpers.Json(Json())["dueDate"]);
+            type.GetProperty("ClearDueDate")!.SetValue(model, false);
+            Assert.Equal("2030-01-23T13:42:42.000+0200", (string?)Helpers.Json(Json())["dueDate"]);
+        }
+    }
+
+    [Fact]
+    public async Task TheDueDateOfRetriesGoesOutAsNullOnTheWire()
+    {
+        using var stub = new StubServer(_ => new Reply(204));
+        using var client = Helpers.Client(stub);
+        await client.Api<IJobApi>().SetJobRetriesAsync("j", new JobRetriesDto(retries: 2));
+        await client.Api<IJobApi>().SetJobRetriesAsync("j", new JobRetriesDto(retries: 2) { ClearDueDate = true });
+        Assert.DoesNotContain("dueDate", stub.Requests[0].BodyText, StringComparison.Ordinal);
+        Assert.Contains("\"dueDate\":null", stub.Requests[1].BodyText.Replace(" ", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ASystemTextJsonValueIsSentAsItsJson()
+    {
+        using var stub = new StubServer(_ => Reply.Json("{}"));
+        using var client = Helpers.Client(stub);
+        var values = new Dictionary<string, VariableValueDto>
+        {
+            ["string"] = new(System.Text.Json.JsonDocument.Parse("\"abc\"").RootElement, "String"),
+            ["number"] = new(System.Text.Json.JsonDocument.Parse("42").RootElement, "Long"),
+            ["object"] = new(System.Text.Json.JsonDocument.Parse("""{"a":[1,true,null]}""").RootElement, "Json"),
+            ["node"] = new(System.Text.Json.Nodes.JsonNode.Parse("""{"b":2}"""), "Json"),
+            ["document"] = new(System.Text.Json.JsonDocument.Parse("false"), "Boolean"),
+        };
+        await client.Api<IProcessDefinitionApi>().StartProcessInstanceByKeyAsync("k", new StartProcessInstanceDto(variables: values));
+        var sent = Helpers.Json(stub.Requests.Single().BodyText)["variables"]!;
+        Assert.Equal("abc", (string?)sent["string"]!["value"]);
+        Assert.Equal(42, (int)sent["number"]!["value"]!);
+        Assert.Equal("""{"a":[1,true,null]}""", sent["object"]!["value"]!.ToString(Newtonsoft.Json.Formatting.None));
+        Assert.Equal("""{"b":2}""", sent["node"]!["value"]!.ToString(Newtonsoft.Json.Formatting.None));
+        Assert.False((bool)sent["document"]!["value"]!);
+
+        stub.Handler = _ => throw new InvalidOperationException("nothing may be sent");
+        var before = stub.Requests.Count;
+        await Assert.ThrowsAnyAsync<Exception>(() => client.Api<IProcessDefinitionApi>().StartProcessInstanceByKeyAsync("k",
+            new StartProcessInstanceDto(variables: new() { ["x"] = new VariableValueDto(default(System.Text.Json.JsonElement), "String") })));
+        Assert.Equal(before, stub.Requests.Count);
     }
 }

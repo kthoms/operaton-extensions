@@ -17,6 +17,8 @@
 # csharp (library httpclient); each one fails unless its text is found exactly as often as stated, so
 # that a generator update cannot slip past it. The hand-written code they call is in
 # src/Kthoms.Operaton.RestClient/*.cs. What each edit fixes is in README.md, "Development".
+# The script sets no shell options itself: generate.sh runs it as `bash -euo pipefail postprocess.sh`, which is what stops the run at the
+# first failed edit. Run it by hand the same way, never as plain `bash postprocess.sh`.
 OUT="$1"
 PROJECT="$OUT/src/Kthoms.Operaton.RestClient"
 GEN="$PROJECT/output"
@@ -125,56 +127,32 @@ replace 1 'return dateTimeOffset.ToString((configuration ?? GlobalConfiguration.
 # errors: status, body, type and message of the engine; an answer that cannot be read keeps its status
 replace_re 1 'public static readonly ExceptionFactory DefaultExceptionFactory = \(methodName, response\) =>\s*\{.*?return null;\s*\};' 'public static readonly ExceptionFactory DefaultExceptionFactory = (methodName, response) =>
             Kthoms.Operaton.RestClient.OperatonApiException.FromResponse(methodName, response);' "$CLIENT/Configuration.cs"
-replace 1 '            catch (Exception e)
-            {
-                throw new ApiException(500, e.Message);
-            }' '            catch (Exception e)
-            {
-                throw await Kthoms.Operaton.RestClient.OperatonApiException.UnreadableAsync(response, type, e).ConfigureAwait(false);
-            }' "$CLIENT/ApiClient.cs"
 
-# answers (rules 17, 25, 26, 30): a 2xx answer is read in one place, strictly: bytes are decoded with the charset of the answer
+# answers: a 2xx answer is read in one place, strictly: bytes are decoded with the charset of the answer
 # (UTF-8 without one; an unknown charset or an invalid byte is an error, not a replacement character), a result that is
 # empty or null for an operation with a result is an error, valid JSON that does not fit the type is an error, and a web page
 # (text/html) for an operation without a result is an error (a login page: the engine never answers HTML there)
-replace 1 '            // at this point, it must be a model (json)
-            try
-            {
-                return JsonConvert.DeserializeObject(await response.Content.ReadAsStringAsync().ConfigureAwait(false), type, _serializerSettings);
-            }
-            catch (Exception e)
-            {
-                throw await Kthoms.Operaton.RestClient.OperatonApiException.UnreadableAsync(response, type, e).ConfigureAwait(false);
-            }' '            // a model, a list, a map, a text or an untyped value (json): read strictly, see OperatonJson.ReadAsync
-            return await Kthoms.Operaton.RestClient.OperatonJson.ReadAsync(response, type, _serializerSettings).ConfigureAwait(false);' "$CLIENT/ApiClient.cs"
-replace 1 '            if (type == typeof(string) || type.Name.StartsWith("System.Nullable")) // return primitive type
-            {
-                return Convert.ChangeType(await response.Content.ReadAsStringAsync().ConfigureAwait(false), type);
-            }
-
-' '' "$CLIENT/ApiClient.cs"
-replace 1 '            if (type.Name.StartsWith("System.Nullable`1[[System.DateTime")) // return a datetime object
-            {
-                return DateTime.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false), null, System.Globalization.DateTimeStyles.RoundtripKind);
-            }
-
-' '' "$CLIENT/ApiClient.cs"
-replace 1 '            if (type == typeof(byte[])) // return byte array' '            if (type == typeof(object) && Kthoms.Operaton.RestClient.OperatonJson.IsWebPage(response))
-            {
-                throw await Kthoms.Operaton.RestClient.OperatonApiException.UnreadableAsync(response, type, new InvalidOperationException("the answer is a web page (text/html) where the engine answers none, a login page or a proxy")).ConfigureAwait(false);
-            }
-
-            if (type == typeof(byte[])) // return byte array' "$CLIENT/ApiClient.cs"
+replace_re 1 'internal async Task<object> Deserialize\(HttpResponseMessage response, Type type\)\n        \{\n.*?\n        \}\n' 'internal async Task<object> Deserialize(HttpResponseMessage response, Type type)
+        {
+            return await Kthoms.Operaton.RestClient.OperatonJson.ReadAnswerAsync(response, type, _serializerSettings).ConfigureAwait(false);
+        }
+' "$CLIENT/ApiClient.cs"
 # the raw text of an answer (also of an error) is decoded tolerantly: it is never dropped
 replace 1 '            string rawContent = await response.Content.ReadAsStringAsync().ConfigureAwait(false);' '            string rawContent = await Kthoms.Operaton.RestClient.OperatonJson.ReadLenientAsync(response).ConfigureAwait(false);' "$CLIENT/ApiClient.cs"
 
 # the answer is read in full under the deadline and the cancellation of the call, and what was read of a body that is cut short is kept
 # (the status of an error survives it, the read error is the cause); an HttpClient of the caller's own that follows redirects
 # (it cannot be inspected) is detected after the call: the answer's URL differs from the request's, and that is the API error
-replace 1 '                HttpResponseMessage response = await _httpClient.SendAsync(req, finalToken).ConfigureAwait(false);' '                // the handler of an HttpClient that follows redirects changes the RequestUri of the request itself: remember the one asked for
-                var requestedUri = req.RequestUri;
-                HttpResponseMessage response = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, finalToken).ConfigureAwait(false);
-                await Kthoms.Operaton.RestClient.OperatonJson.BufferAsync(response, requestedUri, finalToken).ConfigureAwait(false);' "$CLIENT/ApiClient.cs"
+replace 1 '                HttpResponseMessage response = await _httpClient.SendAsync(req, finalToken).ConfigureAwait(false);' '                HttpResponseMessage response = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, finalToken).ConfigureAwait(false);
+                await Kthoms.Operaton.RestClient.OperatonJson.BufferAsync(response, requestedMethod, requestedUri, finalToken).ConfigureAwait(false);' "$CLIENT/ApiClient.cs"
+# the handler of an HttpClient that follows redirects changes the method and the RequestUri of the request itself: remember the ones asked
+# for (the timeout message needs the URL too, and never the one a redirect led to)
+replace 1 '            var finalToken = cancellationToken;
+' '            var finalToken = cancellationToken;
+            var requestedMethod = req.Method;
+            var requestedUri = req.RequestUri;
+' "$CLIENT/ApiClient.cs"
+replace 1 'throw new TaskCanceledException($"[{req.Method}] {req.RequestUri} was timeout.",' 'throw new TaskCanceledException($"[{requestedMethod}] {Kthoms.Operaton.RestClient.OperatonApiException.Describe(requestedUri)} was timeout.",' "$CLIENT/ApiClient.cs"
 
 replace 1 '            return transformed;
         }' '            Kthoms.Operaton.RestClient.OperatonJson.CarryReadError(response, transformed);
@@ -185,6 +163,8 @@ replace 1 '            return transformed;
 # (dates are always written in the engine's form), the folder for downloads as streams (downloads are FileParameter) and the server
 # list of the document (the base URL is the one setting). Every removal is counted.
 python3 - "$CLIENT" <<'PY'
+import glob
+import os
 import re
 import sys
 
@@ -308,20 +288,145 @@ for signature in [
     text = remove_members(text, signature, 1)
 write("IReadableConfiguration.cs", text)
 
-text = read("GlobalConfiguration.cs")
-write("GlobalConfiguration.cs", remove_members(text, r" +public GlobalConfiguration\(IDictionary", 1))
-
 text = read("ClientUtils.cs")
 old = "dateOnly.ToString((configuration ?? GlobalConfiguration.Instance).DateTimeFormat)"
 if text.count(old) != 1:
     sys.exit("postprocess: DateOnly format not found once")
-write("ClientUtils.cs", text.replace(old, 'dateOnly.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)'))
+text = text.replace(old, "Kthoms.Operaton.RestClient.OperatonDates.RefuseDate(dateOnly)")
+anchor = "            if (obj is bool boolean)\n"
+if text.count(anchor) != 1:
+    sys.exit("postprocess: the boolean branch of ParameterToString was not found once")
+text = text.replace(anchor, "            if (obj is TimeOnly timeOnly)\n                return Kthoms.Operaton.RestClient.OperatonDates.RefuseDate(timeOnly);\n" + anchor)
+write("ClientUtils.cs", text)
+
+# one way to configure: OperatonClientOptions and OperatonClient are the only entry. What the generated code offers
+# besides is removed where it does not act on every call, not repaired: the proxy, the client certificates, the certificate
+# callback and the default credentials (OperatonClientOptions.ConfigureHandler does them), the cookies (the handler keeps none), the
+# global configuration, the older name of the default headers, every constructor of the generated clients (they need a configuration
+# of their own, leave the 100 seconds of HttpClient on, or cannot work), the debug report and the version constants (they say 1.0.0).
+# The base URL, the timeout, the credentials, the user agent and the default headers are read from the configuration on every call.
+api_dir = os.path.join(os.path.dirname(client), "Api")
+
+def regex_once(text, pattern):
+    text, found = re.subn(pattern, "", text)
+    if found != 1:
+        sys.exit(f"postprocess: expected /{pattern[:60]}/ once, found {found}")
+    return text
+
+
+text = read("Configuration.cs")
+text = remove_lines(text, r"// ReSharper disable once InconsistentNaming", 1)
+for signature, count in [
+    (r" +private bool _useDefaultCredentials", 1),
+    (r" +public virtual bool UseDefaultCredentials\s*$", 1),
+    (r" +public virtual WebProxy Proxy ", 1),
+    (r" +public X509CertificateCollection ClientCertificates ", 1),
+    (r" +public RemoteCertificateValidationCallback RemoteCertificateValidationCallback ", 1),
+    (r" +public static string ToDebugReport\(", 1),
+    (r" +public const string Version = ", 1),
+    (r" +public const string ISO8601_DATETIME_FORMAT = ", 1),
+    (r" +public static IReadableConfiguration MergeConfigurations\(", 1),
+    (r" +public virtual IDictionary<string, string> DefaultHeader\s*$", 1),
+]:
+    text = remove_members(text, signature, count)
+text = remove_lines(text, r"^\s+Proxy = null;$", 1)
+text = regex_once(text, r"        #region Constants\n\s*#endregion Constants\n\n")
+if text.count('UserAgent = "OpenAPI-Generator/1.0.0/csharp";') != 1:
+    sys.exit("postprocess: the default user agent was not found once")
+text = text.replace('UserAgent = "OpenAPI-Generator/1.0.0/csharp";', 'UserAgent = "Kthoms.Operaton.RestClient";')
+write("Configuration.cs", text)
+
+text = read("IReadableConfiguration.cs")
+for signature in [
+    r" +WebProxy Proxy \{ get; \}",
+    r" +X509CertificateCollection ClientCertificates \{ get; \}",
+    r" +bool UseDefaultCredentials \{ get; \}",
+    r" +RemoteCertificateValidationCallback RemoteCertificateValidationCallback \{ get; \}",
+    r" +IDictionary<string, string> DefaultHeader \{ get; \}",
+]:
+    text = remove_members(text, signature, 1)
+write("IReadableConfiguration.cs", text)
+
+os.remove(f"{client}/GlobalConfiguration.cs")
+
+text = read("RequestOptions.cs")
+text = remove_members(text, r" +public List<Cookie> Cookies ", 1)
+text = remove_lines(text, r"^\s+Cookies = new List<Cookie>\(\);$", 1)
+write("RequestOptions.cs", text)
+
+text = read("ApiResponse.cs")
+text = remove_members(text, r" +(public )?List<Cookie> Cookies ", 2)
+write("ApiResponse.cs", text)
 
 text = read("ApiClient.cs")
-text, n = re.subn(r"            // TODO: \? if \(type\.IsAssignableFrom\(typeof\(Stream\)\)\).*?return stream;\n            \}\n\n", "", text, flags=re.S)
-if n != 1:
-    sys.exit(f"postprocess: the Stream branch of Deserialize was found {n} times")
+for signature, count in [
+    (r" +private static readonly HttpRequestOptionsKey<List<Cookie>> _httpOptionsCookieContainerKey", 1),
+    (r" +private readonly string _baseUrl;", 1),
+    (r" +private readonly HttpClientHandler _httpClientHandler;", 1),
+    (r" +private readonly bool _disposeClient;", 1),
+    (r" +public ApiClient\(\) :", 1),
+    (r" +public ApiClient\(string basePath\)", 1),
+    (r" +public ApiClient\(HttpClient client, HttpClientHandler handler = null\) :", 1),
+    (r" +public ApiClient\(HttpClient client, string basePath, HttpClientHandler handler = null\)", 1),
+    (r" +public void Dispose\(\)", 1),
+]:
+    text = remove_members(text, signature, count)
+
+
+def exact(text, old, new, expected):
+    if text.count(old) != expected:
+        sys.exit(f"postprocess: expected {expected} x {old[:70]!r}, found {text.count(old)}")
+    return text.replace(old, new)
+
+
+def regex(text, pattern, new, expected):
+    text, found = re.subn(pattern, lambda m: new, text, flags=re.S)
+    if found != expected:
+        sys.exit(f"postprocess: expected {expected} x /{pattern[:70]}/, found {found}")
+    return text
+
+
+text = exact(text, "public partial class ApiClient : IDisposable, ISynchronousClient", "internal partial class ApiClient : ISynchronousClient", 1)
+text = exact(text, "        private readonly HttpClient _httpClient;\n", """        private readonly HttpClient _httpClient;
+
+        /// <summary>The client of <see cref="OperatonClient"/>: the HTTP client is the caller's or the one it created and disposes.</summary>
+        internal ApiClient(HttpClient client)
+        {
+            _httpClient = client ?? throw new ArgumentNullException(nameof(client));
+        }
+""", 1)
+text = exact(text, "var config = configuration ?? GlobalConfiguration.Instance;", "var config = configuration ?? throw new ArgumentNullException(nameof(configuration));", 14)
+text = regex(text, r"\n {16}if \(configuration\.Proxy != null\).*?(?=\n {16}InterceptRequest\(req\);)", "", 1)
+text = regex(text, r"\n {12}// TODO provide an alternative that allows cookies per request.*?options\.Cookies\);\n {12}\}\n", "\n", 1)
+text = regex(text, r"\n {12}if \(_httpClientHandler != null && response != null\).*?catch \(PlatformNotSupportedException\) \{ \}\n {12}\}\n", "\n", 1)
+text = remove_lines(text, r"^\s+Cookies = new List<Cookie>\(\)$", 1)
 write("ApiClient.cs", text)
+
+# a user agent in the default headers replaces the client's own instead of being sent in addition
+text = read("ApiClient.cs")
+text = exact(text, "if (configuration.UserAgent != null)", 'if (configuration.UserAgent != null && !Kthoms.Operaton.RestClient.OperatonAuthentication.HasHeader(configuration.DefaultHeaders, "User-Agent"))', 1)
+write("ApiClient.cs", text)
+
+files = sorted(glob.glob(api_dir + "/*.cs"))
+for path in files:
+    text = open(path, encoding="utf-8").read()
+    for signature in [
+        r" +public \w+Api\(\)",
+        r" +public \w+Api\(string basePath\)",
+        r" +public \w+Api\(Kthoms\.Operaton\.RestClient\.Client\.Configuration configuration\)",
+        r" +public \w+Api\(HttpClient client, HttpClientHandler handler = null\)",
+        r" +public \w+Api\(HttpClient client, string basePath, HttpClientHandler handler = null\)",
+        r" +public \w+Api\(HttpClient client, Kthoms\.Operaton\.RestClient\.Client\.Configuration configuration, HttpClientHandler handler = null\)",
+        r" +public void Dispose\(\)",
+        r" +public Kthoms\.Operaton\.RestClient\.Client\.ApiClient ApiClient \{ get; set; \}",
+    ]:
+        text = remove_members(text, signature, 1)
+    text, found = re.subn(r"(public partial class \w+Api) : IDisposable, ", r"\1 : ", text)
+    if found != 1:
+        sys.exit(f"postprocess: {path} has {found} IDisposable class declarations")
+    open(path, "w", encoding="utf-8").write(text)
+if len(files) < 40:
+    sys.exit(f"postprocess: only {len(files)} API classes")
 PY
 
 # models that carry a password do not show it in their text form (every property whose name contains "password")
@@ -349,19 +454,20 @@ import sys
 
 path = sys.argv[1]
 text = open(path, encoding="utf-8").read()
-regex = re.compile(r"^( +)(public virtual (?:IDictionary<string, string> (?:DefaultHeaders?)|string (?:Username|Password|AccessToken))\b)", re.M)
+regex = re.compile(r"^( +)(public virtual (?:IDictionary<string, string> (?:DefaultHeaders)|string (?:Username|Password|AccessToken))\b)", re.M)
 text, n = regex.subn(lambda m: m.group(1) + "[Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]\n" + m.group(1) + m.group(2), text)
-if n != 5:
-    sys.exit(f"postprocess: expected 5 secret properties in Configuration, found {n}")
+if n != 4:
+    sys.exit(f"postprocess: expected 4 secret properties in Configuration, found {n}")
 open(path, "w", encoding="utf-8").write(text)
 PY
 
-# base URL: every way to set one (the generated configuration and the constructors of the generated client) is checked
-# as the factory checks it: http or https, no user info, query or fragment
+# base URL: the setting of the generated configuration is checked as the factory checks it (http or https, no user info, query or
+# fragment, no white space around it); every call reads it, so a change of it later acts
 replace 1 'set { _basePath = value; }' 'set { _basePath = Kthoms.Operaton.RestClient.OperatonBaseUrl.Validate(value); }' "$CLIENT/Configuration.cs"
-replace 2 '            _baseUrl = basePath;' '            _baseUrl = Kthoms.Operaton.RestClient.OperatonBaseUrl.Validate(basePath);' "$CLIENT/ApiClient.cs"
+replace 1 'new WebRequestPathBuilder(_baseUrl, path)' 'new WebRequestPathBuilder(Kthoms.Operaton.RestClient.OperatonBaseUrl.Validate(configuration.BasePath), path)' "$CLIENT/ApiClient.cs"
 
 # timeout: 30 seconds instead of 100
+replace 1 'Defaults to 100 seconds.' 'Defaults to 30 seconds; 0 is no deadline.' "$CLIENT/Configuration.cs"
 replace 1 'Timeout = TimeSpan.FromSeconds(100);' 'Timeout = Kthoms.Operaton.RestClient.OperatonRestApi.DefaultTimeout;' "$CLIENT/Configuration.cs"
 
 # authentication: the document declares basic only; AccessToken was read by no operation, now it is the bearer token.
@@ -370,13 +476,11 @@ replace 1 'Timeout = TimeSpan.FromSeconds(100);' 'Timeout = Kthoms.Operaton.Rest
 replace 1 '            List<Tuple<HttpContent, string, string>> contentList = new List<Tuple<HttpContent, string, string>>();' '            Kthoms.Operaton.RestClient.OperatonAuthentication.Apply(request, configuration);
 
             List<Tuple<HttpContent, string, string>> contentList = new List<Tuple<HttpContent, string, string>>();' "$CLIENT/ApiClient.cs"
+replace 1 '// Todo make content headers actually content headers' '// a Content-Type here is not a header of the request: the content below is built from it' "$CLIENT/ApiClient.cs"
 replace 1 'request.Headers.Add(headerParam.Key, headerParam.Value);' 'Kthoms.Operaton.RestClient.OperatonAuthentication.AddDefaultHeader(request, headerParam.Key, headerParam.Value);' "$CLIENT/ApiClient.cs"
 
 # path parameters: one segment each, percent-encoded; empty, "." and ".." are refused (the HTTP stack resolves them away)
 replace 1 'Uri.EscapeDataString(parameter.Value)' 'Kthoms.Operaton.RestClient.OperatonPath.Segment(parameter.Key, parameter.Value)' "$CLIENT/WebRequestPathBuilder.cs"
-
-# redirects are not followed: a 3xx is an error with its status and headers (the caller's own HttpClient decides itself)
-replace 1 '_httpClientHandler = new HttpClientHandler();' '_httpClientHandler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false };' "$CLIENT/ApiClient.cs"
 
 # timeout: a value the platform cannot represent is refused
 replace 1 'public virtual TimeSpan Timeout { get; set; }' 'public virtual TimeSpan Timeout
@@ -412,12 +516,63 @@ replace 1 '                    foreach (var file in fileParam.Value)
                         Kthoms.Operaton.RestClient.OperatonFile.RequireName(file.Name);
                         var content = new StreamContent(file.Content);' "$CLIENT/ApiClient.cs"
 
-# a downloaded file has no name to keep: the answer's stream is wrapped without the check of an upload (its name is
-# empty unless the engine names it, and an upload of it is refused)
+# a downloaded file has the name and the type the engine gave it, or no name; the check of an upload does not apply (an upload
+# of a file without a name is refused)
 replace 1 '        public static implicit operator FileParameter(Stream s) => new FileParameter(s);' '        public static implicit operator FileParameter(Stream s) => new FileParameter(s);
 
-        internal static FileParameter OfAnswer(Stream content) => new FileParameter("answer", content) { Name = string.Empty };' "$CLIENT/FileParameter.cs"
-replace 1 'return new FileParameter(await response.Content.ReadAsStreamAsync().ConfigureAwait(false));' 'return FileParameter.OfAnswer(await response.Content.ReadAsStreamAsync().ConfigureAwait(false));' "$CLIENT/ApiClient.cs"
+        internal static FileParameter OfAnswer(Stream content, string name, string contentType) => new FileParameter("answer", content) { Name = name, ContentType = contentType };' "$CLIENT/FileParameter.cs"
+
+# a stream is sent as often as it is used: a seekable one is rewound to where it started, one that cannot be is refused the second time
+replace 1 'var content = new StreamContent(file.Content);' 'var content = new StreamContent(Kthoms.Operaton.RestClient.OperatonFile.ContentForSend(file));' "$CLIENT/ApiClient.cs"
+replace 1 'var streamContent = new StreamContent(fp.Content);' 'var streamContent = new StreamContent(Kthoms.Operaton.RestClient.OperatonFile.ContentForSend(fp));' "$CLIENT/ApiClient.cs"
+
+# retries of a job: the engine tells an absent due date (keep the due dates) from a null one (clear them); a null DueDate is left out like
+# every null, ClearDueDate sends it
+python3 - "$GEN/Model" <<'PY'
+import sys
+
+OLD = """        [DataMember(Name = "dueDate", EmitDefaultValue = true)]
+        public DateTimeOffset? DueDate { get; set; }
+"""
+NEW = """        [DataMember(Name = "dueDate", EmitDefaultValue = true)]
+        [JsonProperty("dueDate", NullValueHandling = NullValueHandling.Include)]
+        public DateTimeOffset? DueDate { get; set; }
+
+        /// <summary>
+        /// True sends <c>"dueDate": null</c> when <see cref="DueDate"/> is null, which clears the due date of the jobs. Without it a null
+        /// <see cref="DueDate"/> is not sent and the engine keeps the due dates. Not read when <see cref="DueDate"/> has a value.
+        /// </summary>
+        public bool ClearDueDate { get; set; }
+
+        /// <summary>Used by Newtonsoft.Json: the due date is sent when it has a value or <see cref="ClearDueDate"/> is set.</summary>
+        public bool ShouldSerializeDueDate() => DueDate != null || ClearDueDate;
+"""
+for name in ["JobRetriesDto", "SetJobRetriesDto", "SetJobRetriesByProcessDto"]:
+    path = f"{sys.argv[1]}/{name}.cs"
+    text = open(path, encoding="utf-8").read()
+    if text.count(OLD) != 1:
+        sys.exit(f"postprocess: the due date of {name} was not found once")
+    open(path, "w", encoding="utf-8").write(text.replace(OLD, NEW))
+PY
+
+# a required parameter that is null is an ArgumentNullException before anything is sent, as the checks of the path are: one kind of
+# exception for "refused before a request", so that catching ApiException means "the engine answered"
+python3 - "$GEN/Api" <<'PY'
+import glob
+import re
+import sys
+
+regex = re.compile(r"throw new Kthoms\.Operaton\.RestClient\.Client\.ApiException\(400, \"Missing required parameter '(\w+)' when calling (\w+->\w+)\"\);")
+total = 0
+for path in glob.glob(sys.argv[1] + "/*.cs"):
+    text = open(path, encoding="utf-8").read()
+    text, n = regex.subn(lambda m: 'throw new ArgumentNullException("%s", "Missing required parameter \'%s\' when calling %s");' % (m.group(1), m.group(1), m.group(2)), text)
+    total += n
+    if n:
+        open(path, "w", encoding="utf-8").write(text)
+if total != 594:
+    sys.exit(f"postprocess: expected 594 required-parameter checks, found {total}")
+PY
 
 # forms: the document gives the rendered and the deployed forms as application/xhtml+xml, which the generator
 # types as a file (FileParameter); they are text, as the stack traces (text/plain) are

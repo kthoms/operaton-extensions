@@ -21,17 +21,23 @@ using Newtonsoft.Json.Serialization;
 namespace Kthoms.Operaton.RestClient;
 
 /// <summary>The JSON settings of the client: the engine's date form, date-like strings stay strings, no nulls on the wire.</summary>
-public static class OperatonJson
+internal static class OperatonJson
 {
+    // one resolver for all settings: it caches the contracts of the 200 models, a new one per call would build them again
+    private static readonly DefaultContractResolver Resolver = new()
+    {
+        NamingStrategy = new CamelCaseNamingStrategy { OverrideSpecifiedNames = false },
+    };
+
     /// <summary>Creates the settings the client reads and writes JSON with.</summary>
-    public static JsonSerializerSettings CreateSettings() => new()
+    internal static JsonSerializerSettings CreateSettings() => new()
     {
         // OpenAPI generated types generally hide default constructors.
         ConstructorHandling = ConstructorHandling.AllowNonPublicDefaultConstructor,
-        ContractResolver = new DefaultContractResolver
-        {
-            NamingStrategy = new CamelCaseNamingStrategy { OverrideSpecifiedNames = false },
-        },
+        ContractResolver = Resolver,
+
+        // text after the JSON (a web page behind a result: "[]<html>") makes the answer unreadable, it is not a result
+        CheckAdditionalContent = true,
 
         // a string that looks like a date is a string (a String variable); the date converter reads the dates of the models
         DateParseHandling = DateParseHandling.None,
@@ -40,7 +46,7 @@ public static class OperatonJson
 
         // the engine reads an absent property as null, as it reads an explicit null
         NullValueHandling = NullValueHandling.Ignore,
-        Converters = { new OperatonDateConverter(), new OperatonFloatConverter() },
+        Converters = { new OperatonDateConverter(), new OperatonFloatConverter(), new OperatonSystemTextJsonConverter() },
     };
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, Exception> ReadErrors = new();
@@ -63,7 +69,7 @@ public static class OperatonJson
     /// exception. Then refuses an answer that came from another URL than the request: a redirect followed by an
     /// <see cref="HttpClient"/> of the caller's own (it cannot be inspected for that) would turn a write into another one.
     /// </summary>
-    internal static async Task BufferAsync(HttpResponseMessage response, Uri? requested, CancellationToken cancellationToken)
+    internal static async Task BufferAsync(HttpResponseMessage response, HttpMethod requestedMethod, Uri? requested, CancellationToken cancellationToken)
     {
         using var memory = new MemoryStream();
         Exception? readError = null;
@@ -72,9 +78,11 @@ public static class OperatonJson
             using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             await stream.CopyToAsync(memory, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is IOException or HttpRequestException)
+        catch (Exception e) when (e is IOException or HttpRequestException or InvalidDataException)
         {
-            // cancellation and timeouts are not caught here: they are the caller's
+            // cancellation and timeouts are the caller's: a read that failed because the call was cancelled ends the call with the cancellation,
+            // not with a read error (the language's cancel signal is kept)
+            cancellationToken.ThrowIfCancellationRequested();
             readError = e;
         }
 
@@ -94,10 +102,12 @@ public static class OperatonJson
             ReadErrors.AddOrUpdate(response, readError);
         }
 
-        var finalUri = response.RequestMessage?.RequestUri;
-        if (requested is not null && finalUri is not null && finalUri.AbsoluteUri != requested.AbsoluteUri)
+        // a redirect of an HttpClient of the caller's own: the URL differs, or the method (a POST that became a GET answers from its own URL)
+        var final = response.RequestMessage;
+        if (requested is not null && final?.RequestUri is { } finalUri
+            && (finalUri.AbsoluteUri != requested.AbsoluteUri || final.Method != requestedMethod))
         {
-            throw await OperatonApiException.RedirectFollowedAsync(response, requested).ConfigureAwait(false);
+            throw await OperatonApiException.RedirectFollowedAsync(response, requestedMethod, requested).ConfigureAwait(false);
         }
     }
 
@@ -105,6 +115,67 @@ public static class OperatonJson
     internal static bool IsWebPage(HttpResponseMessage response) =>
         response.Content.Headers.ContentType?.MediaType is { } type
         && (type.Equals("text/html", StringComparison.OrdinalIgnoreCase) || type.Equals("application/xhtml+xml", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Reads the 2xx answer of an operation by the type of its result. A body that was cut short is an error for every type (a model,
+    /// a list, a file, a text and an operation without a result alike), the answer of an operation without a result is not a web page,
+    /// bytes and files are what arrived (an empty body is an empty file with its type), the rest see <see cref="ReadAsync"/>.
+    /// </summary>
+    internal static async Task<object> ReadAnswerAsync(HttpResponseMessage response, Type type, JsonSerializerSettings settings)
+    {
+        if (ReadErrorOf(response) is { } readError)
+        {
+            throw await OperatonApiException.UnreadableAsync(response, type, readError).ConfigureAwait(false);
+        }
+
+        if (type == typeof(object) && IsWebPage(response))
+        {
+            throw await OperatonApiException.UnreadableAsync(response, type, new InvalidOperationException("the answer is a web page (text/html) where the engine answers none, a login page or a proxy")).ConfigureAwait(false);
+        }
+
+        if (type == typeof(byte[]))
+        {
+            return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+        }
+
+        if (type == typeof(FileParameter))
+        {
+            var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+            return FileParameter.OfAnswer(stream, FileNameOf(response), response.Content.Headers.ContentType?.ToString() ?? "application/octet-stream");
+        }
+
+        return await ReadAsync(response, type, settings).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// The name the engine gave a download (<c>filename*</c> first, then <c>filename</c>; a space, an umlaut and quotes are kept), or an
+    /// empty string. A header that is absent, malformed or without a usable name never costs the answer, only the name.
+    /// </summary>
+    internal static string FileNameOf(HttpResponseMessage response)
+    {
+        string?[] candidates;
+        try
+        {
+            var disposition = response.Content.Headers.ContentDisposition;
+            candidates = [disposition?.FileNameStar, disposition?.FileName];
+        }
+        catch (Exception e) when (e is FormatException or ArgumentException)
+        {
+            // a header that cannot be read has no name; the answer is the body, which is complete
+            return string.Empty;
+        }
+
+        foreach (var candidate in candidates)
+        {
+            var name = ClientUtils.SanitizeFilename((candidate ?? string.Empty).Trim().Trim('"', '\''));
+            if (!string.IsNullOrWhiteSpace(name) && !name.Any(char.IsControl) && !name.Contains('"', StringComparison.Ordinal))
+            {
+                return name;
+            }
+        }
+
+        return string.Empty;
+    }
 
     /// <summary>
     /// Reads the answer of an operation: strictly decoded text (the charset of the answer, UTF-8 without one; an unknown charset or an
@@ -153,8 +224,9 @@ public static class OperatonJson
         {
             encoding = Encoding.GetEncoding(response.Content.Headers.ContentType?.CharSet?.Trim('"') ?? "utf-8");
         }
-        catch (ArgumentException)
+        catch (Exception e) when (e is ArgumentException or NotSupportedException)
         {
+            // an unknown or unsupported charset (hex, utf-7, ...): the text is shown as UTF-8, the status is what matters
             encoding = Encoding.UTF8;
         }
 
@@ -174,7 +246,7 @@ public static class OperatonJson
 }
 
 /// <summary>Writes every date-time in the engine's form, in a model and in an untyped value; reads the forms of <see cref="OperatonDates.Parse"/>.</summary>
-public sealed class OperatonDateConverter : JsonConverter
+internal sealed class OperatonDateConverter : JsonConverter
 {
     /// <inheritdoc />
     public override bool CanConvert(Type objectType)
@@ -237,8 +309,12 @@ public sealed class OperatonDateConverter : JsonConverter
     }
 }
 
-/// <summary>Reads an enum as its string; an unknown value reads as null (as 0, without a name, for a required enum) instead of failing the answer.</summary>
-public sealed class OperatonEnumConverter : StringEnumConverter
+/// <summary>
+/// Reads an enum as its string; an unknown value reads as null instead of failing the answer, so it is recognizable as unknown (no
+/// property of an answer is a required enum). Where null cannot be (a required enum of a request model) an unknown value is an error:
+/// it never becomes the first member or a number without a name.
+/// </summary>
+internal sealed class OperatonEnumConverter : StringEnumConverter
 {
     /// <inheritdoc />
     public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
@@ -251,13 +327,18 @@ public sealed class OperatonEnumConverter : StringEnumConverter
         catch (JsonSerializationException) when (isString)
         {
             // the reader still stands on the string: the value is unknown to this client, the rest of the answer is not
-            return Nullable.GetUnderlyingType(objectType) is not null ? null : Activator.CreateInstance(objectType);
+            if (Nullable.GetUnderlyingType(objectType) is null)
+            {
+                throw;
+            }
+
+            return null;
         }
     }
 }
 
 /// <summary>Refuses NaN and Infinity in a body: JSON has no such numbers, and the default would send a string or null.</summary>
-public sealed class OperatonFloatConverter : JsonConverter
+internal sealed class OperatonFloatConverter : JsonConverter
 {
     /// <inheritdoc />
     public override bool CanRead => false;
@@ -285,6 +366,49 @@ public sealed class OperatonFloatConverter : JsonConverter
                 break;
             default:
                 throw new JsonSerializationException("NaN and Infinity cannot be sent: JSON has no such number");
+        }
+    }
+
+    /// <inheritdoc />
+    public override object ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer) =>
+        throw new NotSupportedException("not implemented: this converter only writes");
+}
+
+/// <summary>
+/// Writes a <c>System.Text.Json</c> value (a <see cref="System.Text.Json.JsonElement"/>, <see cref="System.Text.Json.JsonDocument"/>
+/// or node, such as the value of a variable read with System.Text.Json) as its JSON, not as the properties of the struct.
+/// </summary>
+internal sealed class OperatonSystemTextJsonConverter : JsonConverter
+{
+    /// <inheritdoc />
+    public override bool CanRead => false;
+
+    /// <inheritdoc />
+    public override bool CanConvert(Type objectType) =>
+        objectType == typeof(System.Text.Json.JsonElement) || objectType == typeof(System.Text.Json.JsonDocument)
+        || typeof(System.Text.Json.Nodes.JsonNode).IsAssignableFrom(objectType);
+
+    /// <inheritdoc />
+    public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
+    {
+        switch (value)
+        {
+            case null:
+                writer.WriteNull();
+                break;
+            case System.Text.Json.JsonElement { ValueKind: System.Text.Json.JsonValueKind.Undefined }:
+                throw new JsonSerializationException("an undefined JsonElement (default(JsonElement)) has no JSON to send");
+            case System.Text.Json.JsonElement element:
+                writer.WriteRawValue(element.GetRawText());
+                break;
+            case System.Text.Json.JsonDocument document:
+                writer.WriteRawValue(document.RootElement.GetRawText());
+                break;
+            case System.Text.Json.Nodes.JsonNode node:
+                writer.WriteRawValue(node.ToJsonString());
+                break;
+            default:
+                throw new JsonSerializationException(value.GetType().Name + " is not a System.Text.Json value");
         }
     }
 

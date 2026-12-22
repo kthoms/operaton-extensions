@@ -2574,130 +2574,9 @@ namespace Kthoms.Operaton.RestClient.Api
     /// <summary>
     /// Represents a collection of functions to interact with the API endpoints
     /// </summary>
-    public partial class ProcessDefinitionApi : IDisposable, IProcessDefinitionApi
+    public partial class ProcessDefinitionApi : IProcessDefinitionApi
     {
         private Kthoms.Operaton.RestClient.Client.ExceptionFactory _exceptionFactory = (name, response) => null;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessDefinitionApi"/> class.
-        /// **IMPORTANT** This will also create an instance of HttpClient, which is less than ideal.
-        /// It's better to reuse the <see href="https://docs.microsoft.com/en-us/dotnet/architecture/microservices/implement-resilient-applications/use-httpclientfactory-to-implement-resilient-http-requests#issues-with-the-original-httpclient-class-available-in-net">HttpClient and HttpClientHandler</see>.
-        /// </summary>
-        /// <returns></returns>
-        public ProcessDefinitionApi() : this((string)null)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessDefinitionApi"/> class.
-        /// **IMPORTANT** This will also create an instance of HttpClient, which is less than ideal.
-        /// It's better to reuse the <see href="https://docs.microsoft.com/en-us/dotnet/architecture/microservices/implement-resilient-applications/use-httpclientfactory-to-implement-resilient-http-requests#issues-with-the-original-httpclient-class-available-in-net">HttpClient and HttpClientHandler</see>.
-        /// </summary>
-        /// <param name="basePath">The target service's base path in URL format.</param>
-        /// <exception cref="ArgumentException"></exception>
-        /// <returns></returns>
-        public ProcessDefinitionApi(string basePath)
-        {
-            this.Configuration = Kthoms.Operaton.RestClient.Client.Configuration.MergeConfigurations(
-                Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance,
-                new Kthoms.Operaton.RestClient.Client.Configuration { BasePath = basePath }
-            );
-            this.ApiClient = new Kthoms.Operaton.RestClient.Client.ApiClient(this.Configuration.BasePath);
-            this.Client =  this.ApiClient;
-            this.AsynchronousClient = this.ApiClient;
-            this.ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessDefinitionApi"/> class using Configuration object.
-        /// **IMPORTANT** This will also create an instance of HttpClient, which is less than ideal.
-        /// It's better to reuse the <see href="https://docs.microsoft.com/en-us/dotnet/architecture/microservices/implement-resilient-applications/use-httpclientfactory-to-implement-resilient-http-requests#issues-with-the-original-httpclient-class-available-in-net">HttpClient and HttpClientHandler</see>.
-        /// </summary>
-        /// <param name="configuration">An instance of Configuration.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <returns></returns>
-        public ProcessDefinitionApi(Kthoms.Operaton.RestClient.Client.Configuration configuration)
-        {
-            if (configuration == null) throw new ArgumentNullException("configuration");
-
-            this.Configuration = Kthoms.Operaton.RestClient.Client.Configuration.MergeConfigurations(
-                Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance,
-                configuration
-            );
-            this.ApiClient = new Kthoms.Operaton.RestClient.Client.ApiClient(this.Configuration.BasePath);
-            this.Client = this.ApiClient;
-            this.AsynchronousClient = this.ApiClient;
-            ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessDefinitionApi"/> class.
-        /// </summary>
-        /// <param name="client">An instance of HttpClient.</param>
-        /// <param name="handler">An optional instance of HttpClientHandler that is used by HttpClient.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <returns></returns>
-        /// <remarks>
-        /// Some configuration settings will not be applied without passing an HttpClientHandler.
-        /// The features affected are: Setting and Retrieving Cookies, Client Certificates, Proxy settings.
-        /// </remarks>
-        public ProcessDefinitionApi(HttpClient client, HttpClientHandler handler = null) : this(client, (string)null, handler)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessDefinitionApi"/> class.
-        /// </summary>
-        /// <param name="client">An instance of HttpClient.</param>
-        /// <param name="basePath">The target service's base path in URL format.</param>
-        /// <param name="handler">An optional instance of HttpClientHandler that is used by HttpClient.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <exception cref="ArgumentException"></exception>
-        /// <returns></returns>
-        /// <remarks>
-        /// Some configuration settings will not be applied without passing an HttpClientHandler.
-        /// The features affected are: Setting and Retrieving Cookies, Client Certificates, Proxy settings.
-        /// </remarks>
-        public ProcessDefinitionApi(HttpClient client, string basePath, HttpClientHandler handler = null)
-        {
-            if (client == null) throw new ArgumentNullException("client");
-
-            this.Configuration = Kthoms.Operaton.RestClient.Client.Configuration.MergeConfigurations(
-                Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance,
-                new Kthoms.Operaton.RestClient.Client.Configuration { BasePath = basePath }
-            );
-            this.ApiClient = new Kthoms.Operaton.RestClient.Client.ApiClient(client, this.Configuration.BasePath, handler);
-            this.Client =  this.ApiClient;
-            this.AsynchronousClient = this.ApiClient;
-            this.ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessDefinitionApi"/> class using Configuration object.
-        /// </summary>
-        /// <param name="client">An instance of HttpClient.</param>
-        /// <param name="configuration">An instance of Configuration.</param>
-        /// <param name="handler">An optional instance of HttpClientHandler that is used by HttpClient.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <returns></returns>
-        /// <remarks>
-        /// Some configuration settings will not be applied without passing an HttpClientHandler.
-        /// The features affected are: Setting and Retrieving Cookies, Client Certificates, Proxy settings.
-        /// </remarks>
-        public ProcessDefinitionApi(HttpClient client, Kthoms.Operaton.RestClient.Client.Configuration configuration, HttpClientHandler handler = null)
-        {
-            if (configuration == null) throw new ArgumentNullException("configuration");
-            if (client == null) throw new ArgumentNullException("client");
-
-            this.Configuration = Kthoms.Operaton.RestClient.Client.Configuration.MergeConfigurations(
-                Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance,
-                configuration
-            );
-            this.ApiClient = new Kthoms.Operaton.RestClient.Client.ApiClient(client, this.Configuration.BasePath, handler);
-            this.Client = this.ApiClient;
-            this.AsynchronousClient = this.ApiClient;
-            ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
-        }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ProcessDefinitionApi"/> class
@@ -2718,19 +2597,6 @@ namespace Kthoms.Operaton.RestClient.Api
             this.Configuration = configuration;
             this.ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
         }
-
-        /// <summary>
-        /// Disposes resources if they were created by us
-        /// </summary>
-        public void Dispose()
-        {
-            this.ApiClient?.Dispose();
-        }
-
-        /// <summary>
-        /// Holds the ApiClient if created
-        /// </summary>
-        public Kthoms.Operaton.RestClient.Client.ApiClient ApiClient { get; set; } = null;
 
         /// <summary>
         /// The client for accessing this underlying API asynchronously.
@@ -2800,7 +2666,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->DeleteProcessDefinition");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->DeleteProcessDefinition");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -2880,7 +2746,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->DeleteProcessDefinition");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->DeleteProcessDefinition");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -2961,7 +2827,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->DeleteProcessDefinitionsByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->DeleteProcessDefinitionsByKey");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -3041,7 +2907,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->DeleteProcessDefinitionsByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->DeleteProcessDefinitionsByKey");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -3124,11 +2990,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->DeleteProcessDefinitionsByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->DeleteProcessDefinitionsByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->DeleteProcessDefinitionsByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->DeleteProcessDefinitionsByKeyAndTenantId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -3211,11 +3077,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->DeleteProcessDefinitionsByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->DeleteProcessDefinitionsByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->DeleteProcessDefinitionsByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->DeleteProcessDefinitionsByKeyAndTenantId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -3298,7 +3164,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetActivityStatistics");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetActivityStatistics");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -3379,7 +3245,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetActivityStatistics");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetActivityStatistics");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -3461,7 +3327,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetActivityStatisticsByProcessDefinitionKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetActivityStatisticsByProcessDefinitionKey");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -3542,7 +3408,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetActivityStatisticsByProcessDefinitionKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetActivityStatisticsByProcessDefinitionKey");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -3626,11 +3492,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetActivityStatisticsByProcessDefinitionKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetActivityStatisticsByProcessDefinitionKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetActivityStatisticsByProcessDefinitionKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetActivityStatisticsByProcessDefinitionKeyAndTenantId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -3714,11 +3580,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetActivityStatisticsByProcessDefinitionKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetActivityStatisticsByProcessDefinitionKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetActivityStatisticsByProcessDefinitionKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetActivityStatisticsByProcessDefinitionKeyAndTenantId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -3795,7 +3661,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetDeployedStartForm");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetDeployedStartForm");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -3859,7 +3725,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetDeployedStartForm");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetDeployedStartForm");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -3924,7 +3790,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetDeployedStartFormByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetDeployedStartFormByKey");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -3988,7 +3854,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetDeployedStartFormByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetDeployedStartFormByKey");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -4055,11 +3921,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetDeployedStartFormByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetDeployedStartFormByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetDeployedStartFormByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetDeployedStartFormByKeyAndTenantId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -4126,11 +3992,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetDeployedStartFormByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetDeployedStartFormByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetDeployedStartFormByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetDeployedStartFormByKeyAndTenantId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -4198,11 +4064,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetLatestProcessDefinitionByTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetLatestProcessDefinitionByTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetLatestProcessDefinitionByTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetLatestProcessDefinitionByTenantId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -4268,11 +4134,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetLatestProcessDefinitionByTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetLatestProcessDefinitionByTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetLatestProcessDefinitionByTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetLatestProcessDefinitionByTenantId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -4337,7 +4203,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetProcessDefinition");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetProcessDefinition");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -4400,7 +4266,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetProcessDefinition");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetProcessDefinition");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -4464,7 +4330,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20Xml");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20Xml");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -4527,7 +4393,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20Xml");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20Xml");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -4591,7 +4457,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20XmlByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20XmlByKey");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -4654,7 +4520,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20XmlByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20XmlByKey");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -4720,11 +4586,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20XmlByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20XmlByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20XmlByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20XmlByKeyAndTenantId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -4790,11 +4656,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20XmlByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20XmlByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20XmlByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetProcessDefinitionBpmn20XmlByKeyAndTenantId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -4859,7 +4725,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionByKey");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -4922,7 +4788,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionByKey");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -4986,7 +4852,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetProcessDefinitionDiagram");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetProcessDefinitionDiagram");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -5051,7 +4917,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetProcessDefinitionDiagram");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetProcessDefinitionDiagram");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -5117,7 +4983,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionDiagramByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionDiagramByKey");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -5182,7 +5048,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionDiagramByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionDiagramByKey");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -5250,11 +5116,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionDiagramByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionDiagramByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetProcessDefinitionDiagramByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetProcessDefinitionDiagramByKeyAndTenantId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -5322,11 +5188,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionDiagramByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetProcessDefinitionDiagramByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetProcessDefinitionDiagramByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetProcessDefinitionDiagramByKeyAndTenantId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -6596,7 +6462,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetRenderedStartForm");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetRenderedStartForm");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -6660,7 +6526,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetRenderedStartForm");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetRenderedStartForm");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -6725,7 +6591,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetRenderedStartFormByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetRenderedStartFormByKey");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -6789,7 +6655,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetRenderedStartFormByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetRenderedStartFormByKey");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -6856,11 +6722,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetRenderedStartFormByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetRenderedStartFormByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetRenderedStartFormByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetRenderedStartFormByKeyAndTenantId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -6927,11 +6793,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetRenderedStartFormByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetRenderedStartFormByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetRenderedStartFormByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetRenderedStartFormByKeyAndTenantId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -6997,7 +6863,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetStartForm");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetStartForm");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -7060,7 +6926,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetStartForm");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetStartForm");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -7124,7 +6990,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormByKey");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -7187,7 +7053,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormByKey");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -7253,11 +7119,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetStartFormByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetStartFormByKeyAndTenantId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -7323,11 +7189,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetStartFormByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetStartFormByKeyAndTenantId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -7396,7 +7262,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetStartFormVariables");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetStartFormVariables");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -7471,7 +7337,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetStartFormVariables");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetStartFormVariables");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -7547,7 +7413,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormVariablesByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormVariablesByKey");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -7622,7 +7488,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormVariablesByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormVariablesByKey");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -7700,11 +7566,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormVariablesByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormVariablesByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetStartFormVariablesByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetStartFormVariablesByKeyAndTenantId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -7782,11 +7648,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormVariablesByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->GetStartFormVariablesByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetStartFormVariablesByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->GetStartFormVariablesByKeyAndTenantId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -7859,7 +7725,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetStaticCalledProcessDefinitions");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetStaticCalledProcessDefinitions");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -7922,7 +7788,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->GetStaticCalledProcessDefinitions");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->GetStaticCalledProcessDefinitions");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -7987,7 +7853,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->RestartProcessInstance");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->RestartProcessInstance");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -8053,7 +7919,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->RestartProcessInstance");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->RestartProcessInstance");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -8121,7 +7987,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->RestartProcessInstanceAsyncOperation");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->RestartProcessInstanceAsyncOperation");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -8188,7 +8054,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->RestartProcessInstanceAsyncOperation");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->RestartProcessInstanceAsyncOperation");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -8256,7 +8122,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->StartProcessInstance");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->StartProcessInstance");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -8323,7 +8189,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->StartProcessInstance");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->StartProcessInstance");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -8391,7 +8257,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->StartProcessInstanceByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->StartProcessInstanceByKey");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -8458,7 +8324,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->StartProcessInstanceByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->StartProcessInstanceByKey");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -8528,11 +8394,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->StartProcessInstanceByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->StartProcessInstanceByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->StartProcessInstanceByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->StartProcessInstanceByKeyAndTenantId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -8602,11 +8468,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->StartProcessInstanceByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->StartProcessInstanceByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->StartProcessInstanceByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->StartProcessInstanceByKeyAndTenantId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -8675,7 +8541,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->SubmitForm");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->SubmitForm");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -8742,7 +8608,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->SubmitForm");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->SubmitForm");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -8810,7 +8676,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->SubmitFormByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->SubmitFormByKey");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -8877,7 +8743,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->SubmitFormByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->SubmitFormByKey");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -8947,11 +8813,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->SubmitFormByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->SubmitFormByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->SubmitFormByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->SubmitFormByKeyAndTenantId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -9021,11 +8887,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->SubmitFormByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->SubmitFormByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->SubmitFormByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->SubmitFormByKeyAndTenantId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -9093,7 +8959,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionId");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -9159,7 +9025,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionId");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -9226,7 +9092,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionKey");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -9292,7 +9158,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionKey");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -9361,11 +9227,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -9434,11 +9300,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -9625,7 +9491,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateById");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateById");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -9691,7 +9557,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateById");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateById");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -9758,7 +9624,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateByKey");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -9824,7 +9690,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateByKey");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateByKey");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -9893,11 +9759,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateByKeyAndTenantId");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -9966,11 +9832,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'key' is set
             if (key == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateByKeyAndTenantId");
+                throw new ArgumentNullException("key", "Missing required parameter 'key' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateByKeyAndTenantId");
 
             // verify the required parameter 'tenantId' is set
             if (tenantId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateByKeyAndTenantId");
+                throw new ArgumentNullException("tenantId", "Missing required parameter 'tenantId' when calling ProcessDefinitionApi->UpdateProcessDefinitionSuspensionStateByKeyAndTenantId");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();

@@ -242,4 +242,23 @@ public class WireTests
         var task = new TaskDto { Due = At("2030-01-23T17:12:42.123456+05:30") };
         Assert.Contains("\"due\": \"2030-01-23T17:12:42.123+0530\"", task.ToJson(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task ADateInAnUntypedQueryParameterGoesOutInTheEnginesFormOrIsRefused()
+    {
+        using var stub = new StubServer(_ => Reply.Json("[]"));
+        using var client = Helpers.Client(stub);
+        var api = client.Api<IHistoricVariableInstanceApi>();
+        await api.GetHistoricVariableInstancesAsync(variableValue: new DateTimeOffset(2030, 1, 23, 13, 42, 42, 123, TimeSpan.FromHours(2)));
+        await api.GetHistoricVariableInstancesAsync(variableValue: new DateTime(2030, 1, 23, 11, 42, 42, DateTimeKind.Utc));
+        Assert.Equal(
+            new[] { "variableValue=2030-01-23T13:42:42.123+0200", "variableValue=2030-01-23T11:42:42.000+0000" },
+            stub.Requests.Select(r => Uri.UnescapeDataString(r.Query)));
+        foreach (object value in new object[] { new DateOnly(2030, 1, 23), new TimeOnly(13, 42), new DateTime(2030, 1, 23, 11, 42, 42, DateTimeKind.Unspecified) })
+        {
+            await Assert.ThrowsAsync<ArgumentException>(() => api.GetHistoricVariableInstancesAsync(variableValue: value));
+        }
+
+        Assert.Equal(2, stub.Requests.Count); // the refused ones were not sent
+    }
 }

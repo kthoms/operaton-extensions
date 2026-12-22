@@ -47,23 +47,6 @@ namespace Kthoms.Operaton.RestClient.Client
     /// </summary>
     public class Configuration : IReadableConfiguration
     {
-        #region Constants
-
-        /// <summary>
-        /// Version of the package.
-        /// </summary>
-        /// <value>Version of the package.</value>
-        public const string Version = "1.0.0";
-
-        /// <summary>
-        /// Identifier for ISO 8601 DateTime Format
-        /// </summary>
-        /// <remarks>See https://msdn.microsoft.com/en-us/library/az4se3k1(v=vs.110).aspx#Anchor_8 for more information.</remarks>
-        // ReSharper disable once InconsistentNaming
-        public const string ISO8601_DATETIME_FORMAT = "o";
-
-        #endregion Constants
-
         #region Static Members
 
         /// <summary>
@@ -82,8 +65,6 @@ namespace Kthoms.Operaton.RestClient.Client
         /// </summary>
         private string _basePath;
 
-        private bool _useDefaultCredentials = false;
-
         #endregion Private Members
 
         #region Constructors
@@ -94,8 +75,7 @@ namespace Kthoms.Operaton.RestClient.Client
         [global::System.Diagnostics.CodeAnalysis.SuppressMessage("ReSharper", "VirtualMemberCallInConstructor")]
         public Configuration()
         {
-            Proxy = null;
-            UserAgent = "OpenAPI-Generator/1.0.0/csharp";
+            UserAgent = "Kthoms.Operaton.RestClient";
             BasePath = "http://localhost:8080/engine-rest";
             DefaultHeaders = new ConcurrentDictionary<string, string>();
 
@@ -117,39 +97,13 @@ namespace Kthoms.Operaton.RestClient.Client
         }
 
         /// <summary>
-        /// Determine whether or not the "default credentials" (e.g. the user account under which the current process is running) will be sent along to the server. The default is false.
-        /// </summary>
-        public virtual bool UseDefaultCredentials
-        {
-            get { return _useDefaultCredentials; }
-            set { _useDefaultCredentials = value; }
-        }
-
-        /// <summary>
-        /// Gets or sets the default header.
-        /// </summary>
-        [Obsolete("Use DefaultHeaders instead.")]
-        [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
-        public virtual IDictionary<string, string> DefaultHeader
-        {
-            get
-            {
-                return DefaultHeaders;
-            }
-            set
-            {
-                DefaultHeaders = value;
-            }
-        }
-
-        /// <summary>
         /// Gets or sets the default headers.
         /// </summary>
         [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
         public virtual IDictionary<string, string> DefaultHeaders { get; set; }
 
         /// <summary>
-        /// Gets or sets the HTTP timeout of ApiClient. Defaults to 100 seconds.
+        /// Gets or sets the HTTP timeout of ApiClient. Defaults to 30 seconds; 0 is no deadline.
         /// </summary>
         public virtual TimeSpan Timeout
         {
@@ -158,12 +112,6 @@ namespace Kthoms.Operaton.RestClient.Client
         }
 
         private TimeSpan _timeout;
-
-        /// <summary>
-        /// Gets or sets the proxy
-        /// </summary>
-        /// <value>Proxy.</value>
-        public virtual WebProxy Proxy { get; set; }
 
         /// <summary>
         /// Gets or sets the HTTP user agent.
@@ -186,12 +134,6 @@ namespace Kthoms.Operaton.RestClient.Client
         public virtual string Password { get; set; }
 
         /// <summary>
-        /// Gets or sets certificate collection to be sent with requests.
-        /// </summary>
-        /// <value>X509 Certificate collection.</value>
-        public X509CertificateCollection ClientCertificates { get; set; }
-
-        /// <summary>
         /// Gets or sets the access token for OAuth2 authentication.
         ///
         /// This helper property simplifies code generation.
@@ -200,62 +142,13 @@ namespace Kthoms.Operaton.RestClient.Client
         [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
         public virtual string AccessToken { get; set; }
 
-        /// <summary>
-        /// Gets and Sets the RemoteCertificateValidationCallback
-        /// </summary>
-        public RemoteCertificateValidationCallback RemoteCertificateValidationCallback { get; set; }
-
         #endregion Properties
 
         #region Methods
 
-        /// <summary>
-        /// Returns a string with essential information for debugging.
-        /// </summary>
-        public static string ToDebugReport()
-        {
-            string report = "C# SDK (Kthoms.Operaton.RestClient) Debug Report:\n";
-            report += "    OS: " + System.Environment.OSVersion + "\n";
-            report += "    .NET Framework Version: " + System.Environment.Version  + "\n";
-            report += "    Version of the API: 2.2.3\n";
-            report += "    SDK Package Version: 1.0.0\n";
-
-            return report;
-        }
-
         #endregion Methods
 
         #region Static Members
-        /// <summary>
-        /// Merge configurations.
-        /// </summary>
-        /// <param name="first">First configuration.</param>
-        /// <param name="second">Second configuration.</param>
-        /// <return>Merged configuration.</return>
-        public static IReadableConfiguration MergeConfigurations(IReadableConfiguration first, IReadableConfiguration second)
-        {
-            if (second == null) return first ?? GlobalConfiguration.Instance;
-
-            Dictionary<string, string> defaultHeaders = first.DefaultHeaders.ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
-
-            foreach (var kvp in second.DefaultHeaders) defaultHeaders[kvp.Key] = kvp.Value;
-
-            var config = new Configuration
-            {
-                DefaultHeaders = defaultHeaders,
-                BasePath = second.BasePath ?? first.BasePath,
-                Timeout = second.Timeout,
-                Proxy = second.Proxy ?? first.Proxy,
-                UserAgent = second.UserAgent ?? first.UserAgent,
-                Username = second.Username ?? first.Username,
-                Password = second.Password ?? first.Password,
-                AccessToken = second.AccessToken ?? first.AccessToken,
-                ClientCertificates = second.ClientCertificates ?? first.ClientCertificates,
-                UseDefaultCredentials = second.UseDefaultCredentials,
-                RemoteCertificateValidationCallback = second.RemoteCertificateValidationCallback ?? first.RemoteCertificateValidationCallback,
-            };
-            return config;
-        }
         #endregion Static Members
     }
 }

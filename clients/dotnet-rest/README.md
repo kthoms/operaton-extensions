@@ -10,7 +10,7 @@ with the engine's date form, errors, uploads, binary answers, redirects, path pa
 
 Use it for .NET programs that call the Operaton REST API: deploy models, start instances, work on tasks, read history, correlate
 messages, run the administration calls. One method exists for every operation of the API, with typed parameters and answers, and a
-`CancellationToken` on every call.
+`CancellationToken` on every asynchronous call (`...Async`; the synchronous methods cannot be cancelled, the `Timeout` applies to them).
 
 For a worker that processes external tasks use the [external task client](../dotnet/README.md): it adds long polling, locking and
 retries on top of the same REST calls. This client has the calls (`FetchAndLockAsync`, `CompleteExternalTaskResourceAsync`, ...)
@@ -30,7 +30,7 @@ dotnet add package Kthoms.Operaton.RestClient
 
 ### A first program
 
-Needs an engine on `http://localhost:8080/engine-rest` (`docker run --rm -p 127.0.0.1:8080:8080 operaton/operaton:2.2.3`).
+Needs an engine on `http://localhost:8080/engine-rest` (`docker run --rm -p 127.0.0.1:8080:8080 operaton/operaton:2.2.2`).
 Create a console project (`dotnet new console -o First`, `cd First`, `dotnet add package Kthoms.Operaton.RestClient`), replace its
 `Program.cs` with this and run `dotnet run`:
 
@@ -98,14 +98,22 @@ var bearer = new OperatonClientOptions { BaseUrl = "https://host/engine-rest", B
 ```
 
 Use https outside a local engine: both forms send the credentials in every request. Basic credentials are encoded as UTF-8 (the
-engine decodes them with the JVM's default charset, UTF-8 since JDK 18), so `päss€` works. These are refused when the client is built,
-without showing the value: a user name without a password (and the other way round), a user name with a `:` or a password that is no
+engine decodes them with the JVM's default charset, UTF-8 since JDK 18), so `päss€` works. An empty password is valid basic authentication and is sent (`demo:`). These are refused when the client is built,
+without showing the value: a user name without a password (`null`), a password without a user name, an empty user name, a user name with a `:` or a password that is no
 valid Unicode text (a lone surrogate), an empty token, a token that is not printable ASCII (a blank, a line break, an accent), both basic
-and bearer, a header value with a line break, and a base URL with user info (`http://user:pw@host`), a query or a fragment; the error
-names what is wrong and points to the option to use. A token or password is never in an error message, in `ToString`, in the
+and bearer, a header value with a line break, and a base URL with user info (`http://user:pw@host`), a query or a fragment, or with white
+space before or after it; the error names what is wrong and points to the option to use. The base URL is checked when it is **set**
+(`options.BaseUrl = ...`), so the options never hold an unsafe value that `ToString` or a serializer could show. A token or password is never in an error message, in `ToString`, in the
 JSON form of the options or of `client.Configuration` (Newtonsoft.Json or System.Text.Json), or in a log; the models that carry a
 password (`UserCredentialsDto`, `BasicUserCredentialsDto`, `PasswordPolicyRequestDto`, every property whose name contains
 `password`) show `***` in their `ToString`, and still send the value.
+
+**Your own handler or `HttpClient`:** the credentials of the options are set on every request by the client, and a handler or an
+interceptor of yours (a `DelegatingHandler`, a logging or retry handler) runs after that and keeps them: both apply. A default
+`Authorization` header of your own `HttpClient` is sent when the options have no credentials, and the credentials of the options
+replace it when they have (the header is sent once, never twice). The `Credentials` and `PreAuthenticate` of a handler you change with
+`ConfigureHandler` only answer a challenge of the server; the basic header of the options is sent without one. To use another scheme
+than basic or bearer, leave the credential options empty and set the header on your own `HttpClient` or in a handler.
 
 **Renewing an expiring token:** the token is read at every call, so set `client.Configuration.AccessToken = newToken` when you have one
 (it is a plain property: the calls that start afterwards use it, the calls in flight keep the old one). There is no token callback.
@@ -114,7 +122,9 @@ password (`UserCredentialsDto`, `BasicUserCredentialsDto`, `PasswordPolicyReques
 
 Every date of the document is a `DateTimeOffset`, written in the only form the engine reads, `yyyy-MM-ddTHH:mm:ss.fff+hhmm`
 (`2030-01-23T13:42:42.000+0200`; `Z`, `+02:00` and a missing millisecond part give a 400). Microseconds are cut off (towards the
-past), not rounded. The same holds in a body, a query and a form, and for a date inside the untyped `value` of a variable.
+past), not rounded. The same holds in a body, a query and a form, and for a date inside the untyped `value` of a variable and in the
+untyped `variableValue` of a query. A `DateOnly` or a `TimeOnly` there is refused (it is not an engine date-time) instead of being sent
+in the form of .NET.
 A `DateTime` of kind `Unspecified` is refused (it has no instant); `Utc` and `Local` are converted. Note that C# converts a
 `DateTime` to `DateTimeOffset` implicitly, so the refusal comes at run time, not at compile time.
 
@@ -156,14 +166,18 @@ var start = new StartProcessInstanceDto(variables: new() {
 
 `long` and `double` keep their type and precision (`long.MaxValue` comes back as `long.MaxValue`); an `Integer` comes back as a
 `long`. NaN and Infinity are refused (JSON has no such number). Values typed as an untyped `object` in the document (`value` of a
-variable, `variableValue` in the history query, the values of historic details) take and return a string, a number or a boolean.
-Null properties are not sent (the engine reads a missing property as null).
+variable, `variableValue` in the history query, the values of historic details) take and return a string, a number or a boolean; a
+`System.Text.Json` value there (`JsonElement`, `JsonDocument`, `JsonNode`) is sent as its JSON.
+Null properties are not sent: the engine reads an absent property as null, with **one exception**: the due date of the retries of a job
+(`JobRetriesDto`, `SetJobRetriesDto`, `SetJobRetriesByProcessDto`). There the engine tells an absent `dueDate` (the due dates stay) from
+`"dueDate": null` (they are cleared). `DueDate = null` leaves it out; set `ClearDueDate = true` to send the null.
 
 ### Errors
 
 An answer outside 2xx raises `OperatonApiException` (a subclass of the generated `ApiException`) with `Status`, the complete `Body`,
 and, when the body is the engine's error, `EngineType` and `EngineMessage`; the message of the exception carries at most the first
-500 characters of the body, the whole body is in `Body`:
+500 characters of the body, the whole body is in `Body`. The messages name the method, scheme, host and path of the URL, never its query
+(a filter value or a token may be in it) or user info, and not where a redirect led to:
 
 ```csharp
 try { await tasks.CompleteAsync(id, new CompleteTaskDto()); }
@@ -179,20 +193,31 @@ as well, so a snippet does not need to check `StatusCode`; it is the way to read
 
 The same class is raised for a 3xx (redirects are **not** followed: a write answered by a redirect is not a success, a `POST` must not
 become a `GET`; `e.Headers` has the `Location`) and for a 2xx the client cannot read (an HTML page, broken JSON): the message names
-the status, the URL and the body, the parser's error is the inner exception. A result that is `null`, empty, a web page, truncated, in an unknown charset, not valid UTF-8, or valid JSON of another shape than the
+the status, the URL and the body, the parser's error is the inner exception. A result that is `null`, empty, a web page, followed by text (`[]<html>`), truncated, in an unknown charset, not valid UTF-8, or valid JSON of another shape than the
 operation's (a string for an object, `{}` for a list, `[]` for a map, a bad date) is this error as well, never an empty list or map;
 only a `204` (the result is `null`: for example `CompleteAsync` without `withVariablesInReturn`) or an empty body of an operation without a result is fine. The **headers** of an answer are on `e.Headers` (and
 `Location` of a redirect is there) and are not in the message or text form of the exception: a `Set-Cookie` or a token in a `Location`
 does not reach a log. The body of an error answer is decoded with its charset (UTF-8 with replacement characters without one, or with
 an unknown one) and is never dropped. A connection that fails raises the exception of .NET with its reason (`Connection refused
 (localhost:8080)`, `No such host is known`) in the message or its inner exception. An unknown enum value in an answer becomes `null`
-(or the first value of a required enum) and an unknown property is ignored, so a newer engine does not break reading. Without a
-status (network failure, timeout) the exception of .NET is raised as it is (`HttpRequestException`, `TaskCanceledException`).
+(every enum property of an answer is nullable, so an unknown value is recognizable as unknown and never equals a real member) and an
+unknown property is ignored, so a newer engine does not break reading; the three required enum properties are in request models
+(`type` of the modification instructions), where an unknown value is an error. Without a
+status (network failure, timeout) the exception of .NET is raised as it is (`HttpRequestException`, `TaskCanceledException`); a call
+cancelled with its token, also while the body is read, ends with the `OperationCanceledException` of that token.
+
+What the engine does with a **field of a request body it does not know** (a filter that is newer than the engine, or misspelled): it
+ignores it silently, on every verified minor (`EngineBehaviourIntegrationTests`), so `POST /history/process-instance/count` with an unknown
+filter counts as many instances as without it. The client does not check the property names of a body that you build yourself, and a
+filter that a newer engine knows and an older one does not **widens** the result there.
 
 ### Binary data and uploads
 
 A download (a deployment resource, a diagram, a binary variable) is a `FileParameter` whose `Content` is a stream of exactly the
-bytes of the answer; an answer without content (`204`, a process that has no diagram) is an empty stream.
+bytes of the answer, its `ContentType` that of the answer and its `Name` the file name of the `Content-Disposition` header (`filename*`
+first, then `filename`; spaces and umlauts are kept, a folder is dropped) or an empty string when there is none or it cannot be used: a
+header that is missing, malformed or without a usable name never costs the answer. An answer without content (`204`, a process that has no
+diagram, a file of zero bytes) is an empty stream. A downloaded file without a name is refused when you upload it, as any file without one.
 
 An upload needs a **name**, because the engine keeps it as the name of the resource: use `OperatonFile.FromBytes(name, bytes)`,
 `FromText(name, text)`, `FromPath(path)` (the file's own name), or `new FileParameter(name, stream)`. A stream without a name is
@@ -205,9 +230,11 @@ await instances.SetProcessInstanceVariableBinaryAsync(id, "attachment", Operaton
 
 A file name arrives at the engine unchanged: spaces, umlauts, `%`, `;`, `,` and `'` are kept (the read-back resource name is the one
 you gave). A name with a control character (a tab, a line break, NUL, ...) or a double quote is refused when the file is created or
-sent, because it would arrive as another name or break the request.
+sent, because it would arrive as another name or break the request. A file can be sent as often as you use it: a stream that can seek is
+rewound to where it stood, one that cannot is refused the second time (`InvalidOperationException`), never sent as an empty file.
 
-Rendered and deployed forms are returned as text (`string`).
+Rendered and deployed forms are returned as text (`string`): a form that the engine answers as JSON (`operaton-forms:deployment:x.form`)
+arrives as the exact text of the deployed file, not parsed and printed again.
 
 ### Path parameters
 
@@ -217,7 +244,8 @@ Every path parameter is percent-encoded to stay in one segment, and an empty val
 ### Timeouts
 
 `Timeout` defaults to 30 seconds and covers the whole call, answer included; `TimeSpan.Zero` (or `Timeout.InfiniteTimeSpan`) means
-none, a negative value or one beyond about 24 days is refused. Every call takes a `CancellationToken`.
+none, a negative value or one beyond about 24 days is refused, and `HttpClient`'s own 100 seconds are never in force for the client it
+creates. Every asynchronous call takes a `CancellationToken`; the synchronous methods have none.
 
 - Long polling: the default timeout cuts `FetchAndLockAsync` with a long `asyncResponseTimeout`. Set the client's `Timeout`
   **larger** than the `asyncResponseTimeout` you send (the engine answers at that time at the latest).
@@ -227,23 +255,27 @@ none, a negative value or one beyond about 24 days is refused. Every call takes 
 ### Limitations
 
 - **A login page answered with `200`** cannot be told from a success by an operation that returns binary data or text (a diagram, a
-  rendered form, a stack trace): the page is the result. An operation without a result raises for `text/html`, the engine never
-  answers one there.
+  rendered form, a stack trace): the page is the result (a deployed resource may be an HTML file itself, so it is not refused). An
+  operation without a result raises for `text/html`, the engine never answers one there. To tell them apart, use the raw variant
+  (`GetProcessDefinitionDiagramWithHttpInfoAsync`, `GetStacktraceWithHttpInfoAsync`): its `Headers["Content-Type"]` is `text/html` for a
+  page.
 - **One file per deployment call.** The document has a single `data` part, so `CreateDeploymentAsync` deploys one file. To deploy
   several files in one deployment (a model and its form, a diagram next to its model), send a multipart request of your own with an
   `HttpClient`: every `data` part becomes a resource (see `Engine.DeployFiles` in the tests).
 - `text/csv` answers (`GET /history/process-instance/report`, ...) are listed in the document next to JSON; the generated call reads
   JSON. Request the CSV with your own `HttpClient` and the `Accept` header.
-- `client.Configuration` has only settings that act: `BasePath`, `Timeout`, `UserAgent`, `Username`, `Password`, `AccessToken`,
-  `DefaultHeaders` (and its older name `DefaultHeader`), and `Proxy`, `ClientCertificates`, `UseDefaultCredentials` and
-  `RemoteCertificateValidationCallback`, which apply to the handler of the `HttpClient` the client creates and raise with an `HttpClient` of
-  your own (set them on its handler instead, or use `ConfigureHandler`). The generated API keys, date format, download folder and server list
-  of the document are removed, as they would do nothing.
+- **One way to configure:** `OperatonClientOptions` and `OperatonClient`. `client.Configuration` has only settings that act on every call
+  (the next call after a change uses it): `BasePath`, `Timeout`, `UserAgent`, `Username`, `Password`, `AccessToken` and `DefaultHeaders`.
+  Whatever else the generator offers is removed, not kept as a setting that does nothing: the proxy, the client certificates, the
+  certificate validation callback and the default credentials are done by `ConfigureHandler`; the generated constructors of the API
+  classes (they needed a configuration of their own and left the 100 seconds of `HttpClient` on), `GlobalConfiguration`, cookies, API
+  keys, date format, download folder and server list do not exist.
 - With your own `HttpClient` (or one from `IHttpClientFactory`) its settings apply, and its own `Timeout` as well. The handler of an
   `HttpClient` cannot be inspected, so a redirect that it follows (`AllowAutoRedirect`, the default of `HttpClientHandler`) is detected
   **after the call**: the answer came from another URL than the request, and the client raises `OperatonApiException` ("the HttpClient
   follows redirects") instead of returning the answer of the target. The request has been sent by then, and a `307` or `308` has been
-  repeated against the target. To change the handler (a proxy, certificates, a validation callback) use **`ConfigureHandler`**: it
+  repeated against the target; a `POST` that was turned into a `GET` of its own URL is detected too (the method is compared as well as the
+  URL). To change the handler (a proxy, certificates, a validation callback) use **`ConfigureHandler`**: it
   changes the handler of the client the library creates and the library sets `AllowAutoRedirect = false` and `UseCookies = false`
   after it, so a redirect can never succeed. With an `HttpClient` of your own, set `AllowAutoRedirect = false` on its handler; the 3xx is then
   the error with its status and `Location`.
@@ -264,13 +296,15 @@ none, a negative value or one beyond about 24 days is refused. Every call takes 
 | `Timeout` | 30 s | deadline of every call, answer included; `TimeSpan.Zero` for none |
 | `ConfigureHandler` | none | a function that changes the handler of the client the library creates (proxy, certificates); `AllowAutoRedirect` and `UseCookies` are set to `false` after it. **Use it before `HttpClient`.** Not together with `HttpClient` |
 | `HttpClient` | created | your own client (for example from `IHttpClientFactory`, with a retry or logging handler); not disposed by this client |
-| `Headers` | none | additional headers for every request; a value with a line break is refused, and so is a header the client sets itself (`Content-*`, `Host`, `Transfer-Encoding`, `Authorization`), which would be sent twice or break the body: use the credential options or your own `HttpClient` |
+| `Headers` | none | additional headers for every request; a value with a line break is refused, and so is a header the client sets itself (`Content-*`, `Host`, `Transfer-Encoding`, `Accept`, `Authorization`), which would be sent twice or break the body: use the credential options or your own `HttpClient`. A `User-Agent` here replaces the client's own (`Kthoms.Operaton.RestClient/<version>`) |
 
 The client it creates follows no redirects, keeps no cookies and has no timeout of its own besides `Timeout`. The settings stay checked after the construction: `client.Configuration.BasePath` and `Timeout` refuse a bad value when it is set
-(user info, query, fragment, a timeout that cannot be represented), and the credentials and headers in `client.Configuration` are
-checked again at every call, before anything is sent. The default headers of your own `HttpClient` (an `Authorization`, an API key) are
-in no text form or JSON form of the options, the client, the configuration or an error. A `BaseUrl` with a trailing
-`/` gives no `//` in the path, however the client is built (options, the constructors of the generated APIs, `Configuration.BasePath`).
+(user info, query, fragment, white space around it, a timeout that cannot be represented), and the credentials and headers in
+`client.Configuration` are checked again at every call, before anything is sent. Every setting is read at the start of each call, so a
+change of `BasePath`, `Timeout`, the credentials, `UserAgent` or `DefaultHeaders` between calls acts on the next one (a test shows each on a
+real request, the first call and the second, and in parallel calls). The default headers of your own `HttpClient` (an `Authorization`, an
+API key) are in no text form or JSON form of the options, the client, the configuration or an error. A `BaseUrl` with a trailing
+`/` gives no `//` in the path (options or `Configuration.BasePath`).
 
 ```csharp
 var options = new OperatonClientOptions
@@ -290,13 +324,14 @@ using var proxied = new OperatonClient(options);
 variables `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY` and `NO_PROXY` on Linux; for another proxy pass your own `HttpClient`.
 **Retries:** none, so a write is never repeated by the client; a retry handler on your own `HttpClient` repeats whatever it is set to,
 `POST` included. **Threads:** `OperatonClient` and the API objects it hands out are safe to use from several threads at once (they
-share one `HttpClient`); do not change `Configuration` other than the token while calls run.
+share one `HttpClient`); a change of `Configuration` while calls run applies to the calls that start afterwards.
 
 ## Compatibility
 
 The client is generated from the REST API document of Operaton **2.2.3** (`OperatonRestApi.Version`). `OperatonRestApi.CompatibleOperatonMinors`
 and `extension.yml` list the minors it supports, and the build runs the integration tests against each of them, one engine per
-minor, at the pin of that minor in [`compatibility/`](../../compatibility/):
+minor, at the pin of that minor in [`compatibility/`](../../compatibility/). The OpenAPI documents of all five minors have the same 305
+paths and 399 operations, so every operation of the client exists on every verified minor:
 
 | Operaton | Verified with |
 |---|---|
@@ -356,7 +391,7 @@ parameters** (taken from the generated sources) with data in the engine. Four of
 | `GetPasswordPolicy` (`GET /identity/password-policy`) | 404 | the image has no password policy |
 
 The unit tests read the generated sources, not a sample: every operation with a path parameter refuses `.`, `..` and the empty value
-and keeps every other character in one segment, and the number of operations is checked.
+and keeps every other character in one segment, and the number of operations (399), of APIs (52) and of generated files is checked exactly.
 
 ### Generated code
 
@@ -378,12 +413,15 @@ generator's defaults:
 | a Polly retry policy turns an exception into an empty "successful" answer | no retries, errors raise | `postprocess.sh` removes `RetryConfiguration` and its use |
 | dates are written with `ToString("o")` (`Z`, microseconds, refused by the engine) | the engine's form, cut to milliseconds | `postprocess.sh`: `OperatonDates`; `OperatonJson` writes dates of a body |
 | Newtonsoft default settings (dates parsed into `DateTime`, so date-like strings change, numbers lose precision) | `DateParseHandling.None`, nulls omitted, own converters | `OperatonJson.CreateSettings()` at every serializer site |
-| `StringEnumConverter` throws on an unknown value | unknown value becomes `null` (or the default of a required enum) | `OperatonEnumConverter` |
+| `StringEnumConverter` throws on an unknown value | unknown value becomes `null` (answers have no required enum); a required enum of a request model refuses it | `OperatonEnumConverter` |
 | `ApiException` with a status and a text | `OperatonApiException` with status, body, engine `type` and `message`; unreadable answer is one too | `OperatonApiException.FromResponse`, `UnreadableAsync` |
 | 100 s default timeout, unchecked | 30 s, unrepresentable values refused | `OperatonRestApi.RequireTimeout` |
 | the bearer token (`AccessToken`) is read by no operation | applied, with the basic credentials, in one place | `OperatonAuthentication.Apply` |
 | redirects are followed, cookies kept | neither | `OperatonClient` creates the `HttpClient` |
-| a base URL is taken as it is | checked, no user info, query or fragment | `OperatonBaseUrl.Validate` at every place that sets it |
+| a base URL is taken as it is, and read once by the client | checked, no user info, query, fragment or white space; read at every call | `OperatonBaseUrl.Validate` in the options and the configuration |
+| constructors of the API classes (`new TaskApi()`, with a base path, with an `HttpClient`), `GlobalConfiguration`, proxy, client certificates, certificate callback, default credentials, cookies | removed; `OperatonClient` is the one way, `ConfigureHandler` does the handler's settings | `postprocess.sh` (counted removals) |
+| a download keeps its name by a regular expression over the header | `filename*`, then `filename`, parsed; no name is an empty one | `OperatonJson.FileNameOf` |
+| a `FileParameter` is read once | read as often as it is used | `OperatonFile.ContentForSend` |
 | path parameters are interpolated (`..` is resolved by `System.Uri`) | one function, empty, `.` and `..` refused, the rest percent-encoded | `OperatonPath.Segment` at every path site |
 | a `FileParameter` of a stream without a name is sent as `no_name_provided`, a `FileStream` with its full path | a name is required; a `FileStream` is named by its file name | `postprocess.sh` edits `FileParameter` |
 | the form parts of rendered and deployed forms are downloads | text | `postprocess.sh`: 8 operations |
@@ -404,7 +442,17 @@ No template of the generator is copied: every change is an edit of its output th
 - **`Timeout` 0 disables the deadline**; the default is 30 s. No retries (not safe for `POST`).
 - **One error class**, `OperatonApiException`; the engine's `type` carries the cause. A 3xx is an error; the caller's own `HttpClient`
   decides about redirects.
+- **One way to configure**, `OperatonClientOptions`: what of the generated `Configuration` and constructors did not act on every call was
+  removed instead of repaired.
 - **`client.Api<T>()` instead of 52 properties**: every API is created on demand over one shared `Configuration`.
 - **Null properties are omitted** from a body; the engine reads a missing property as null.
+- **No template of the generator is overridden; counted text edits of its output instead** (`postprocess.sh`, about 500 lines). The
+  trade-off: a generator update that changes a text fails the build at the edit that no longer matches, and that edit is then redone;
+  a copied template would carry the generator's other changes silently. The generator and the document are pinned.
+- **The body of an answer is held in memory** (once, as bytes) before it is read, so that the deadline, a cut-short body and the status of
+  an error are handled in one place; a download is a stream over those bytes, not over the connection.
+- **A required parameter that is `null`** raises `ArgumentNullException` before anything is sent, like an unsafe path parameter
+  (`ArgumentException`): `ApiException` means the engine answered.
 - **Several files in one deployment** are not generated (see Limitations); the way around is a request of your own.
-- The unknown values of an answer (enum, property) are skipped silently rather than raised: reading a newer engine must not break.
+- The unknown values of an answer are skipped rather than raised (an enum value becomes `null`, an unknown property is ignored): reading
+  a newer engine must not break, and a `null` is visible where a wrong member would not be.

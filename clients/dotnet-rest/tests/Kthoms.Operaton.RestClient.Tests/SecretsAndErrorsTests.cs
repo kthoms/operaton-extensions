@@ -20,12 +20,11 @@ using Kthoms.Operaton.RestClient.Model;
 
 namespace Kthoms.Operaton.RestClient.Tests;
 
-/// <summary>Rules 16 to 30 of the contract addendum: what a printed object shows, what an unreadable answer is, what a connection error says.</summary>
-public class LessonsTests
+/// <summary>What a printed object shows, what an unreadable answer is, what a connection error says.</summary>
+public class SecretsAndErrorsTests
 {
     private const string Secret = "hunter2-S3CRET";
 
-    // rule 16
     [Fact]
     public void NoTextOrSerializedFormOfAnOptionsClientConfigurationOrApiShowsASecret()
     {
@@ -58,8 +57,6 @@ public class LessonsTests
         Assert.All(shown, text => Assert.DoesNotContain(Secret, text, StringComparison.Ordinal));
         Assert.Contains("localhost", string.Join(' ', shown), StringComparison.Ordinal); // the checks look at real text
     }
-
-    // rule 17 and 25
     public static IEnumerable<object[]> Shapes() => new[]
     {
         new object[] { "model", "version" },
@@ -151,8 +148,6 @@ public class LessonsTests
         Assert.Null(await client.Api<ITaskApi>().CompleteAsync("t", new CompleteTaskDto()));
         await Assert.ThrowsAsync<OperatonApiException>(() => client.Api<ITaskApi>().GetTasksAsync());
     }
-
-    // rule 26 (and 21)
     [Fact]
     public async Task AnOperationWithoutAResultThatIsAnsweredWithAWebPageIsTheApiError()
     {
@@ -183,8 +178,6 @@ public class LessonsTests
         using var client = Helpers.Client(stub);
         Assert.Equal("<html>Login</html>", await client.Api<ITaskApi>().GetDeployedFormAsync("t1"));
     }
-
-    // rule 19
     [Theory]
     [InlineData("http://127.0.0.1:{0}/engine-rest")]
     [InlineData("http://localhost:{0}/engine-rest")]
@@ -223,8 +216,6 @@ public class LessonsTests
 
         return string.Join(" <- ", parts);
     }
-
-    // rule 20
     [Theory]
     [InlineData("/")]
     [InlineData("//")]
@@ -233,12 +224,12 @@ public class LessonsTests
         using var stub = new StubServer(_ => Reply.Json("""{"version":"x"}"""));
         using var client = Helpers.Client(stub, o => o.BaseUrl = stub.BaseUrl + slash);
         await client.Api<IVersionApi>().GetRestAPIVersionAsync();
-        await new VersionApi(stub.BaseUrl + slash).GetRestAPIVersionAsync();
         var configuration = new Configuration { BasePath = stub.BaseUrl + slash };
-        await new VersionApi(configuration).GetRestAPIVersionAsync();
-        await new VersionApi(new HttpClient(), configuration).GetRestAPIVersionAsync();
+        await Helpers.VersionApi(configuration).GetRestAPIVersionAsync();
+        client.Configuration.BasePath = stub.BaseUrl + slash;
+        await client.Api<IVersionApi>().GetRestAPIVersionAsync();
         Assert.All(stub.Requests, r => Assert.Equal("/engine-rest/version", r.Path));
-        Assert.Equal(4, stub.Requests.Count);
+        Assert.Equal(3, stub.Requests.Count);
     }
 
     [Theory]
@@ -274,8 +265,6 @@ public class LessonsTests
         Assert.Equal("application/json; charset=utf-8", request.Header("Content-Type")); // one value, not two
         Assert.Equal("1", request.Header("X-Other"));
     }
-
-    // rule 23
     [Fact]
     public async Task BasicCredentialsAreUtf8()
     {
@@ -305,8 +294,6 @@ public class LessonsTests
         var colon = Assert.Throws<ArgumentException>(() => new OperatonClient(new OperatonClientOptions { Username = "S3CRET:user", Password = "x" }));
         Assert.DoesNotContain("S3CRET", colon.ToString(), StringComparison.Ordinal);
     }
-
-    // rule 24
     [Theory]
     [InlineData(302)]
     [InlineData(500)]
@@ -322,8 +309,6 @@ public class LessonsTests
         Assert.Contains(e.Headers, h => h.Key == "Location" && h.Value.Any(v => v.Contains("S3CRET-location", StringComparison.Ordinal)));
         Assert.Contains(e.Headers, h => h.Key == "Set-Cookie");
     }
-
-    // rule 28
     [Fact]
     public async Task TheRawVariantsRaiseForEveryStatusOutside2xxToo()
     {
@@ -337,8 +322,6 @@ public class LessonsTests
         Assert.Equal(302, r.Status);
         redirect.Dispose();
     }
-
-    // rule 29
     [Fact]
     public void ModelsThatCarryAPasswordDoNotShowItInTheirTextForm()
     {
@@ -355,7 +338,51 @@ public class LessonsTests
             var model = System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(property.DeclaringType!);
             property.SetValue(model, Secret);
             Assert.DoesNotContain(Secret, model.ToString()!, StringComparison.Ordinal);
-            Assert.DoesNotContain(Secret, (string)property.DeclaringType!.GetMethod("ToJson")!.Invoke(model, null)!.ToString()!.Replace(Secret, string.Empty, StringComparison.Ordinal) + string.Empty, StringComparison.Ordinal);
+
+            // the debugger shows ToString() for a class without a DebuggerDisplay: there is none that could show the property
+            Assert.Empty(property.DeclaringType!.GetCustomAttributes(typeof(System.Diagnostics.DebuggerDisplayAttribute), inherit: true));
+
+            // the body of a request carries it: that is what the model is for
+            var json = (string)property.DeclaringType!.GetMethod("ToJson")!.Invoke(model, null)!;
+            Assert.Contains(Secret, json, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void ModelsThatHoldAModelWithAPasswordDoNotShowItEither()
+    {
+        var models = typeof(OperatonClient).Assembly.GetTypes().Where(t => t.Namespace == "Kthoms.Operaton.RestClient.Model" && t.IsClass && !t.IsNested).ToList();
+        var secretModels = models
+            .Where(t => t.GetProperties().Any(p => p.PropertyType == typeof(string) && p.CanWrite && p.Name.Contains("password", StringComparison.OrdinalIgnoreCase)))
+            .ToHashSet();
+
+        static Type Element(Type type) => type.IsGenericType ? type.GetGenericArguments().Last() : type;
+
+        var holders = models
+            .SelectMany(t => t.GetProperties().Where(p => secretModels.Contains(Element(p.PropertyType))).Select(p => (Holder: t, Property: p)))
+            .ToList();
+        Assert.Contains(holders, h => h.Holder == typeof(UserDto) && h.Property.Name == "Credentials");
+        foreach (var (holder, property) in holders)
+        {
+            var secretType = Element(property.PropertyType);
+            var secret = System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(secretType);
+            foreach (var password in secretType.GetProperties().Where(p => p.PropertyType == typeof(string) && p.Name.Contains("password", StringComparison.OrdinalIgnoreCase)))
+            {
+                password.SetValue(secret, Secret);
+            }
+
+            var model = System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(holder);
+            object value = secret;
+            if (property.PropertyType != secretType)
+            {
+                var list = (System.Collections.IList)Activator.CreateInstance(property.PropertyType)!;
+                list.Add(secret);
+                value = list;
+            }
+
+            property.SetValue(model, value);
+            Assert.DoesNotContain(Secret, model.ToString()!, StringComparison.Ordinal);
+            Assert.DoesNotContain(Secret, (string)holder.GetMethod("ToString", Type.EmptyTypes)!.Invoke(model, null)!, StringComparison.Ordinal);
         }
     }
 
@@ -367,8 +394,6 @@ public class LessonsTests
         await client.Api<IUserApi>().UpdateCredentialsAsync("jdoe", new UserCredentialsDto(Secret, "admin-pw"));
         Assert.Equal(Secret, (string?)Helpers.Json(stub.Requests.Single().BodyText)["password"]);
     }
-
-    // rule 30
     [Theory]
     [InlineData("model")]
     [InlineData("binary")]

@@ -137,4 +137,64 @@ public class PathTests
         Assert.Contains("dot segment", e.Message, StringComparison.Ordinal);
         Assert.Empty(stub.Requests);
     }
+
+    [Fact]
+    public void TheSynchronousMethodsRefuseDotSegmentsAndKeepHostileCharactersInOneSegmentToo()
+    {
+        // the synchronous methods share the one path code with the asynchronous ones; this keeps it so after the next generator update
+        using var stub = new StubServer();
+        using var client = Helpers.Client(stub);
+        var checkedOperations = 0;
+        foreach (var operation in SourceModel.Operations.Where(o => o.HasPathParameters))
+        {
+            var method = Interface(operation, "Sync").GetMethod(operation.Name) ?? throw new InvalidOperationException("no synchronous method " + operation.Name);
+            var api = ApiFor(client, operation);
+            foreach (var value in new[] { "..", ".", string.Empty })
+            {
+                var before = stub.Requests.Count;
+                var error = Assert.ThrowsAny<Exception>(() => Call(api, method, value));
+                Assert.True(error is ArgumentException || error is Kthoms.Operaton.RestClient.Client.ApiException { ErrorCode: 400 }, operation.Name + ": " + error);
+                Assert.Equal(before, stub.Requests.Count);
+            }
+
+            var sentBefore = stub.Requests.Count;
+            try
+            {
+                Call(api, method, "a/b c?d#e%f ü");
+            }
+            catch (Exception e) when (e is Kthoms.Operaton.RestClient.Client.ApiException)
+            {
+                // an error of the stub's empty answer for a typed result: the request is what is checked
+            }
+
+            var request = Assert.Single(stub.Requests.Skip(sentBefore));
+            Assert.Matches(new Regex("^/engine-rest" + Regex.Replace(Regex.Escape(operation.Template), @"\\\{[^}]+\}", "[^/]+") + "$"), request.Path);
+            checkedOperations++;
+        }
+
+        Assert.Equal(SourceModel.Operations.Count(o => o.HasPathParameters), checkedOperations);
+    }
+
+    private static void Call(object api, MethodInfo method, string text)
+    {
+        try
+        {
+            method.Invoke(api, Arguments(method, text));
+        }
+        catch (TargetInvocationException e)
+        {
+            throw e.InnerException!;
+        }
+    }
+
+    [Fact]
+    public async Task ARequiredParameterThatIsNullIsAnArgumentExceptionBeforeAnyRequest()
+    {
+        // one kind of exception for "refused before a request": catching ApiException means the engine answered
+        using var stub = new StubServer();
+        using var client = Helpers.Client(stub);
+        var e = await Assert.ThrowsAsync<ArgumentNullException>(() => client.Api<Kthoms.Operaton.RestClient.Api.ITaskApi>().GetTaskAsync(null!));
+        Assert.Equal("id", e.ParamName);
+        Assert.Empty(stub.Requests);
+    }
 }

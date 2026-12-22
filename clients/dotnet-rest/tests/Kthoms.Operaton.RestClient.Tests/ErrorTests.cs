@@ -79,17 +79,6 @@ public class ErrorTests
     }
 
     [Fact]
-    public async Task AGeneratedApiBuiltFromABasePathDoesNotFollowRedirectsEither()
-    {
-        using var other = new StubServer();
-        using var stub = new StubServer(_ => new Reply(302, null, Headers: new Dictionary<string, string> { ["Location"] = other.Origin + "/login" }));
-        var api = new TaskApi(stub.BaseUrl);
-        var e = await Assert.ThrowsAsync<OperatonApiException>(() => api.DeleteTaskAsync("1"));
-        Assert.Equal(302, e.Status);
-        Assert.Empty(other.Requests);
-    }
-
-    [Fact]
     public async Task AnAnswerThatCannotBeReadNamesStatusUrlAndBodyAndKeepsTheParsersErrorAsCause()
     {
         using var stub = new StubServer(_ => Reply.Text("<html>please log in</html>", "text/html"));

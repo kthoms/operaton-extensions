@@ -103,49 +103,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>Object representation of the JSON string.</returns>
         internal async Task<object> Deserialize(HttpResponseMessage response, Type type)
         {
-            IList<string> headers = new List<string>();
-            // process response headers, e.g. Access-Control-Allow-Methods
-            foreach (var responseHeader in response.Headers)
-            {
-                headers.Add(responseHeader.Key + "=" + ClientUtils.ParameterToString(responseHeader.Value));
-            }
-
-            // process response content headers, e.g. Content-Type
-            foreach (var responseHeader in response.Content.Headers)
-            {
-                headers.Add(responseHeader.Key + "=" + ClientUtils.ParameterToString(responseHeader.Value));
-            }
-
-            // RFC 2183 & RFC 2616
-            var fileNameRegex = new Regex(@"Content-Disposition=.*filename=['""]?([^'""\s]+)['""]?$", RegexOptions.IgnoreCase);
-            if (type == typeof(object) && Kthoms.Operaton.RestClient.OperatonJson.IsWebPage(response))
-            {
-                throw await Kthoms.Operaton.RestClient.OperatonApiException.UnreadableAsync(response, type, new InvalidOperationException("the answer is a web page (text/html) where the engine answers none, a login page or a proxy")).ConfigureAwait(false);
-            }
-
-            if (type == typeof(byte[])) // return byte array
-            {
-                return await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
-            }
-            else if (type == typeof(FileParameter))
-            {
-                if (headers != null)
-                {
-                    foreach (var header in headers)
-                    {
-                        var match = fileNameRegex.Match(header.ToString());
-                        if (match.Success)
-                        {
-                            string fileName = ClientUtils.SanitizeFilename(match.Groups[1].Value.Replace("\"", "").Replace("'", ""));
-                            return new FileParameter(fileName, await response.Content.ReadAsStreamAsync().ConfigureAwait(false));
-                        }
-                    }
-                }
-                return FileParameter.OfAnswer(await response.Content.ReadAsStreamAsync().ConfigureAwait(false));
-            }
-
-            // a model, a list, a map, a text or an untyped value (json): read strictly, see OperatonJson.ReadAsync
-            return await Kthoms.Operaton.RestClient.OperatonJson.ReadAsync(response, type, _serializerSettings).ConfigureAwait(false);
+            return await Kthoms.Operaton.RestClient.OperatonJson.ReadAnswerAsync(response, type, _serializerSettings).ConfigureAwait(false);
         }
 
         public string RootElement { get; set; }
@@ -165,95 +123,20 @@ namespace Kthoms.Operaton.RestClient.Client
     /// <remarks>
     /// The Dispose method will manage the HttpClient lifecycle when not passed by constructor.
     /// </remarks>
-    public partial class ApiClient : IDisposable, ISynchronousClient, IAsynchronousClient
+    internal partial class ApiClient : ISynchronousClient, IAsynchronousClient
     {
-        private static readonly HttpRequestOptionsKey<List<Cookie>> _httpOptionsCookieContainerKey = new("CookieContainer");
-        private readonly string _baseUrl;
-
-        private readonly HttpClientHandler _httpClientHandler;
         private readonly HttpClient _httpClient;
-        private readonly bool _disposeClient;
 
+        /// <summary>The client of <see cref="OperatonClient"/>: the HTTP client is the caller's or the one it created and disposes.</summary>
+        internal ApiClient(HttpClient client)
+        {
+            _httpClient = client ?? throw new ArgumentNullException(nameof(client));
+        }
         /// <summary>
         /// Specifies the settings on a <see cref="JsonSerializer" /> object.
         /// These settings can be adjusted to accommodate custom serialization rules.
         /// </summary>
         public JsonSerializerSettings SerializerSettings { get; set; } = OperatonJson.CreateSettings();
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ApiClient" />, defaulting to the global configurations' base url.
-        /// **IMPORTANT** This will also create an instance of HttpClient, which is less than ideal.
-        /// It's better to reuse the <see href="https://docs.microsoft.com/en-us/dotnet/architecture/microservices/implement-resilient-applications/use-httpclientfactory-to-implement-resilient-http-requests#issues-with-the-original-httpclient-class-available-in-net">HttpClient and HttpClientHandler</see>.
-        /// </summary>
-        public ApiClient() :
-                 this(Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance.BasePath)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ApiClient" />.
-        /// **IMPORTANT** This will also create an instance of HttpClient, which is less than ideal.
-        /// It's better to reuse the <see href="https://docs.microsoft.com/en-us/dotnet/architecture/microservices/implement-resilient-applications/use-httpclientfactory-to-implement-resilient-http-requests#issues-with-the-original-httpclient-class-available-in-net">HttpClient and HttpClientHandler</see>.
-        /// </summary>
-        /// <param name="basePath">The target service's base path in URL format.</param>
-        /// <exception cref="ArgumentException"></exception>
-        public ApiClient(string basePath)
-        {
-            if (string.IsNullOrEmpty(basePath)) throw new ArgumentException("basePath cannot be empty");
-
-            _httpClientHandler = new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false };
-            _httpClient = new HttpClient(_httpClientHandler, true);
-            _disposeClient = true;
-            _baseUrl = Kthoms.Operaton.RestClient.OperatonBaseUrl.Validate(basePath);
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ApiClient" />, defaulting to the global configurations' base url.
-        /// </summary>
-        /// <param name="client">An instance of HttpClient.</param>
-        /// <param name="handler">An optional instance of HttpClientHandler that is used by HttpClient.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <remarks>
-        /// Some configuration settings will not be applied without passing an HttpClientHandler.
-        /// The features affected are: Setting and Retrieving Cookies, Client Certificates, Proxy settings.
-        /// </remarks>
-        public ApiClient(HttpClient client, HttpClientHandler handler = null) :
-                 this(client, Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance.BasePath, handler)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ApiClient" />.
-        /// </summary>
-        /// <param name="client">An instance of HttpClient.</param>
-        /// <param name="basePath">The target service's base path in URL format.</param>
-        /// <param name="handler">An optional instance of HttpClientHandler that is used by HttpClient.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <exception cref="ArgumentException"></exception>
-        /// <remarks>
-        /// Some configuration settings will not be applied without passing an HttpClientHandler.
-        /// The features affected are: Setting and Retrieving Cookies, Client Certificates, Proxy settings.
-        /// </remarks>
-        public ApiClient(HttpClient client, string basePath, HttpClientHandler handler = null)
-        {
-            if (client == null) throw new ArgumentNullException("client cannot be null");
-            if (string.IsNullOrEmpty(basePath)) throw new ArgumentException("basePath cannot be empty");
-
-            _httpClientHandler = handler;
-            _httpClient = client;
-            _baseUrl = Kthoms.Operaton.RestClient.OperatonBaseUrl.Validate(basePath);
-        }
-
-        /// <summary>
-        /// Disposes resources if they were created by us
-        /// </summary>
-        public void Dispose()
-        {
-            if(_disposeClient)
-            {
-                _httpClient.Dispose();
-            }
-        }
 
         /// Prepares multipart/form-data content
         HttpContent PrepareMultipartFormDataContent(RequestOptions options)
@@ -272,7 +155,7 @@ namespace Kthoms.Operaton.RestClient.Client
                     foreach (var file in fileParam.Value)
                     {
                         Kthoms.Operaton.RestClient.OperatonFile.RequireName(file.Name);
-                        var content = new StreamContent(file.Content);
+                        var content = new StreamContent(Kthoms.Operaton.RestClient.OperatonFile.ContentForSend(file));
                         content.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
                         multipartContent.Add(content, fileParam.Key, file.Name);
                     }
@@ -303,7 +186,7 @@ namespace Kthoms.Operaton.RestClient.Client
             if (options == null) throw new ArgumentNullException("options");
             if (configuration == null) throw new ArgumentNullException("configuration");
 
-            WebRequestPathBuilder builder = new WebRequestPathBuilder(_baseUrl, path);
+            WebRequestPathBuilder builder = new WebRequestPathBuilder(Kthoms.Operaton.RestClient.OperatonBaseUrl.Validate(configuration.BasePath), path);
 
             builder.AddPathParameters(options.PathParameters);
 
@@ -311,7 +194,7 @@ namespace Kthoms.Operaton.RestClient.Client
 
             HttpRequestMessage request = new HttpRequestMessage(method, builder.GetFullUri());
 
-            if (configuration.UserAgent != null)
+            if (configuration.UserAgent != null && !Kthoms.Operaton.RestClient.OperatonAuthentication.HasHeader(configuration.DefaultHeaders, "User-Agent"))
             {
                 request.Headers.TryAddWithoutValidation("User-Agent", configuration.UserAgent);
             }
@@ -330,7 +213,7 @@ namespace Kthoms.Operaton.RestClient.Client
                 {
                     foreach (var value in headerParam.Value)
                     {
-                        // Todo make content headers actually content headers
+                        // a Content-Type here is not a header of the request: the content below is built from it
                         request.Headers.TryAddWithoutValidation(headerParam.Key, value);
                     }
                 }
@@ -363,7 +246,7 @@ namespace Kthoms.Operaton.RestClient.Client
                     {
                         contentType = contentType ?? "application/octet-stream";
 
-                        var streamContent = new StreamContent(fp.Content);
+                        var streamContent = new StreamContent(Kthoms.Operaton.RestClient.OperatonFile.ContentForSend(fp));
                         streamContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
                         request.Content = streamContent;
                     }
@@ -378,11 +261,6 @@ namespace Kthoms.Operaton.RestClient.Client
 
 
 
-            // TODO provide an alternative that allows cookies per request instead of per API client
-            if (options.Cookies != null && options.Cookies.Count > 0)
-            {
-                request.Options.Set(_httpOptionsCookieContainerKey, options.Cookies);
-            }
 
             return request;
         }
@@ -398,7 +276,6 @@ namespace Kthoms.Operaton.RestClient.Client
             var transformed = new ApiResponse<T>(response.StatusCode, new Multimap<string, string>(), result, rawContent)
             {
                 ErrorText = response.ReasonPhrase,
-                Cookies = new List<Cookie>()
             };
 
             // process response headers, e.g. Access-Control-Allow-Methods
@@ -419,16 +296,6 @@ namespace Kthoms.Operaton.RestClient.Client
                 }
             }
 
-            if (_httpClientHandler != null && response != null)
-            {
-                try {
-                    foreach (Cookie cookie in _httpClientHandler.CookieContainer.GetCookies(uri))
-                    {
-                        transformed.Cookies.Add(cookie);
-                    }
-                }
-                catch (PlatformNotSupportedException) { }
-            }
 
             Kthoms.Operaton.RestClient.OperatonJson.CarryReadError(response, transformed);
             return transformed;
@@ -447,6 +314,8 @@ namespace Kthoms.Operaton.RestClient.Client
             CancellationTokenSource finalTokenSource = null;
             var deserializer = new CustomJsonCodec(SerializerSettings, configuration);
             var finalToken = cancellationToken;
+            var requestedMethod = req.Method;
+            var requestedUri = req.RequestUri;
 
             try
             {
@@ -457,34 +326,10 @@ namespace Kthoms.Operaton.RestClient.Client
                     finalToken = finalTokenSource.Token;
                 }
 
-                if (configuration.Proxy != null)
-                {
-                    if(_httpClientHandler == null) throw new InvalidOperationException("Configuration `Proxy` not supported when the client is explicitly created without an HttpClientHandler, use the proper constructor.");
-                    _httpClientHandler.Proxy = configuration.Proxy;
-                }
-
-                if (configuration.ClientCertificates != null)
-                {
-                    if (_httpClientHandler == null) throw new InvalidOperationException("Configuration `ClientCertificates` not supported when the client is explicitly created without an HttpClientHandler, use the proper constructor.");
-                    _httpClientHandler.ClientCertificates.AddRange(configuration.ClientCertificates);
-                }
-
-
-                if (req.Options.TryGetValue(_httpOptionsCookieContainerKey, out var cookieContainer))
-                {
-                    if (_httpClientHandler == null) throw new InvalidOperationException("Request property `CookieContainer` not supported when the client is explicitly created without an HttpClientHandler, use the proper constructor.");
-                    foreach (var cookie in cookieContainer)
-                    {
-                        _httpClientHandler.CookieContainer.Add(cookie);
-                    }
-                }
-
                 InterceptRequest(req);
 
-                // the handler of an HttpClient that follows redirects changes the RequestUri of the request itself: remember the one asked for
-                var requestedUri = req.RequestUri;
                 HttpResponseMessage response = await _httpClient.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, finalToken).ConfigureAwait(false);
-                await Kthoms.Operaton.RestClient.OperatonJson.BufferAsync(response, requestedUri, finalToken).ConfigureAwait(false);
+                await Kthoms.Operaton.RestClient.OperatonJson.BufferAsync(response, requestedMethod, requestedUri, finalToken).ConfigureAwait(false);
 
                 if (!response.IsSuccessStatusCode)
                 {
@@ -512,7 +357,7 @@ namespace Kthoms.Operaton.RestClient.Client
             {
                 if (timeoutTokenSource != null && timeoutTokenSource.IsCancellationRequested)
                 {
-                    throw new TaskCanceledException($"[{req.Method}] {req.RequestUri} was timeout.",
+                    throw new TaskCanceledException($"[{requestedMethod}] {Kthoms.Operaton.RestClient.OperatonApiException.Describe(requestedUri)} was timeout.",
                         new TimeoutException(original.Message, original));
                 }
                 throw;
@@ -543,7 +388,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public Task<ApiResponse<T>> GetAsync<T>(string path, RequestOptions options, IReadableConfiguration configuration = null, System.Threading.CancellationToken cancellationToken = default)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return ExecAsync<T>(NewRequest(HttpMethod.Get, path, options, config), config, cancellationToken);
         }
 
@@ -558,7 +403,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public Task<ApiResponse<T>> PostAsync<T>(string path, RequestOptions options, IReadableConfiguration configuration = null, System.Threading.CancellationToken cancellationToken = default)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return ExecAsync<T>(NewRequest(HttpMethod.Post, path, options, config), config, cancellationToken);
         }
 
@@ -573,7 +418,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public Task<ApiResponse<T>> PutAsync<T>(string path, RequestOptions options, IReadableConfiguration configuration = null, System.Threading.CancellationToken cancellationToken = default)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return ExecAsync<T>(NewRequest(HttpMethod.Put, path, options, config), config, cancellationToken);
         }
 
@@ -588,7 +433,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public Task<ApiResponse<T>> DeleteAsync<T>(string path, RequestOptions options, IReadableConfiguration configuration = null, System.Threading.CancellationToken cancellationToken = default)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return ExecAsync<T>(NewRequest(HttpMethod.Delete, path, options, config), config, cancellationToken);
         }
 
@@ -603,7 +448,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public Task<ApiResponse<T>> HeadAsync<T>(string path, RequestOptions options, IReadableConfiguration configuration = null, System.Threading.CancellationToken cancellationToken = default)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return ExecAsync<T>(NewRequest(HttpMethod.Head, path, options, config), config, cancellationToken);
         }
 
@@ -618,7 +463,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public Task<ApiResponse<T>> OptionsAsync<T>(string path, RequestOptions options, IReadableConfiguration configuration = null, System.Threading.CancellationToken cancellationToken = default)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return ExecAsync<T>(NewRequest(HttpMethod.Options, path, options, config), config, cancellationToken);
         }
 
@@ -633,7 +478,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public Task<ApiResponse<T>> PatchAsync<T>(string path, RequestOptions options, IReadableConfiguration configuration = null, System.Threading.CancellationToken cancellationToken = default)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return ExecAsync<T>(NewRequest(new HttpMethod("PATCH"), path, options, config), config, cancellationToken);
         }
         #endregion IAsynchronousClient
@@ -649,7 +494,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public ApiResponse<T> Get<T>(string path, RequestOptions options, IReadableConfiguration configuration = null)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return Exec<T>(NewRequest(HttpMethod.Get, path, options, config), config);
         }
 
@@ -663,7 +508,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public ApiResponse<T> Post<T>(string path, RequestOptions options, IReadableConfiguration configuration = null)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return Exec<T>(NewRequest(HttpMethod.Post, path, options, config), config);
         }
 
@@ -677,7 +522,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public ApiResponse<T> Put<T>(string path, RequestOptions options, IReadableConfiguration configuration = null)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return Exec<T>(NewRequest(HttpMethod.Put, path, options, config), config);
         }
 
@@ -691,7 +536,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public ApiResponse<T> Delete<T>(string path, RequestOptions options, IReadableConfiguration configuration = null)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return Exec<T>(NewRequest(HttpMethod.Delete, path, options, config), config);
         }
 
@@ -705,7 +550,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public ApiResponse<T> Head<T>(string path, RequestOptions options, IReadableConfiguration configuration = null)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return Exec<T>(NewRequest(HttpMethod.Head, path, options, config), config);
         }
 
@@ -719,7 +564,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public ApiResponse<T> Options<T>(string path, RequestOptions options, IReadableConfiguration configuration = null)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return Exec<T>(NewRequest(HttpMethod.Options, path, options, config), config);
         }
 
@@ -733,7 +578,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>A Task containing ApiResponse</returns>
         public ApiResponse<T> Patch<T>(string path, RequestOptions options, IReadableConfiguration configuration = null)
         {
-            var config = configuration ?? GlobalConfiguration.Instance;
+            var config = configuration ?? throw new ArgumentNullException(nameof(configuration));
             return Exec<T>(NewRequest(new HttpMethod("PATCH"), path, options, config), config);
         }
         #endregion ISynchronousClient

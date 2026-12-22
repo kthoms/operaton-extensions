@@ -53,6 +53,17 @@ completing it again: 500 RestException: Cannot complete task <id>: Cannot find t
 - The last line is the error path: the first task no longer exists, the engine answers with a status and its error, and the client
   raises `OperatonApiException` with them.
 
+## Run the tests
+
+The scenario is run by the integration test of the client, which is part of the client's test project (`ExampleIntegrationTests`): from
+`clients/dotnet-rest`, with an engine up (`docker compose -f example/compose.yaml up -d --wait`):
+
+```bash
+OPERATON_URL=http://localhost:8080/engine-rest OPERATON_VERSION=2.2.2 dotnet test -c Release --filter "FullyQualifiedName~ExampleIntegrationTests"
+```
+
+`OPERATON_VERSION` is the image tag of the engine. The other tests of the client (`--filter "Category!=Integration"`) need no engine.
+
 ## How it works
 
 `ExpenseApproval/ExpenseApprovalScenario.cs` has the scenario as `RunAsync(client, log)`, with its steps numbered in the comments:

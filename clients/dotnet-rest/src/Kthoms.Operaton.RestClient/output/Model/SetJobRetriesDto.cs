@@ -71,7 +71,17 @@ namespace Kthoms.Operaton.RestClient.Model
         /// </summary>
         /// <value>The due date to set for the job. A due date indicates when this job is ready for execution. Jobs with due dates in the past will be scheduled for execution.</value>
         [DataMember(Name = "dueDate", EmitDefaultValue = true)]
+        [JsonProperty("dueDate", NullValueHandling = NullValueHandling.Include)]
         public DateTimeOffset? DueDate { get; set; }
+
+        /// <summary>
+        /// True sends <c>"dueDate": null</c> when <see cref="DueDate"/> is null, which clears the due date of the jobs. Without it a null
+        /// <see cref="DueDate"/> is not sent and the engine keeps the due dates. Not read when <see cref="DueDate"/> has a value.
+        /// </summary>
+        public bool ClearDueDate { get; set; }
+
+        /// <summary>Used by Newtonsoft.Json: the due date is sent when it has a value or <see cref="ClearDueDate"/> is set.</summary>
+        public bool ShouldSerializeDueDate() => DueDate != null || ClearDueDate;
 
         /// <summary>
         /// The number of retries to set for the resource.  Must be &gt;&#x3D; 0. If this is 0, an incident is created and the task, or job, cannot be fetched, or acquired anymore unless the retries are increased again. Can not be null.

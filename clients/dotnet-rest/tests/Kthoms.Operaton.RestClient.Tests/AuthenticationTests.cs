@@ -55,13 +55,30 @@ public class AuthenticationTests
     }
 
     [Fact]
+    public async Task AnEmptyPasswordIsValidBasicAuthenticationAndIsSent()
+    {
+        var request = await Call(o => { o.Username = "demo"; o.Password = string.Empty; });
+        Assert.Equal("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("demo:")), request.Header("Authorization"));
+
+        // and the generated configuration takes it the same way, at the call
+        using var stub = new StubServer(_ => Reply.Json("""{"version":"x"}"""));
+        using var client = Helpers.Client(stub);
+        client.Configuration.Username = "demo";
+        client.Configuration.Password = string.Empty;
+        await client.Api<IVersionApi>().GetRestAPIVersionAsync();
+        Assert.Equal("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("demo:")), stub.Requests.Single().Header("Authorization"));
+    }
+
+    [Fact]
     public async Task ExtraHeadersAreSent() =>
         Assert.Equal("v", (await Call(o => o.Headers["X-Test"] = "v")).Header("X-Test"));
 
     public static TheoryData<string?, string?, string?> Incomplete => new()
     {
         { "demo", null, null },
-        { "demo", string.Empty, null },
+        { null, string.Empty, null },
+        { string.Empty, null, null },
+        { string.Empty, string.Empty, null },
         { null, "hunter2pw", null },
         { string.Empty, "hunter2pw", null },
         { null, null, string.Empty },
@@ -100,7 +117,7 @@ public class AuthenticationTests
         {
             var configuration = new Configuration { BasePath = stub.BaseUrl };
             configure(configuration);
-            var api = new VersionApi(configuration);
+            var api = Helpers.VersionApi(configuration);
             await Assert.ThrowsAsync<ArgumentException>(() => api.GetRestAPIVersionAsync());
         }
 
@@ -133,14 +150,28 @@ public class AuthenticationTests
     [Fact]
     public void EveryPublicWayToSetABaseUrlIsChecked()
     {
+        // the ways there are: the options (when the value is set, so no text form of them can show it), the factory, the configuration
         const string bad = "http://user:hunter2@localhost/engine-rest";
+        var options = new OperatonClientOptions();
+        var e = Assert.Throws<ArgumentException>(() => options.BaseUrl = bad);
+        Assert.DoesNotContain("hunter2", e.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("hunter2", options.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("hunter2", Newtonsoft.Json.JsonConvert.SerializeObject(options), StringComparison.Ordinal);
+        Assert.DoesNotContain("hunter2", System.Text.Json.JsonSerializer.Serialize(options), StringComparison.Ordinal);
         Assert.Throws<ArgumentException>(() => new Configuration { BasePath = bad });
-        Assert.Throws<ArgumentException>(() => new ApiClient(bad));
-        Assert.Throws<ArgumentException>(() => new VersionApi(bad));
-        Assert.Throws<ArgumentException>(() => new VersionApi(new Configuration { BasePath = "http://localhost/engine-rest" }) { Configuration = new Configuration { BasePath = bad } });
-        using var http = new HttpClient();
-        Assert.Throws<ArgumentException>(() => new ApiClient(http, bad));
-        Assert.Throws<ArgumentException>(() => new VersionApi(http, bad));
+        using var client = new OperatonClient(new OperatonClientOptions());
+        Assert.Throws<ArgumentException>(() => client.Configuration.BasePath = bad);
+        Assert.DoesNotContain("hunter2", client.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ABaseUrlWithWhiteSpaceAroundItIsRefused()
+    {
+        foreach (var bad in new[] { " http://localhost/engine-rest", "http://localhost/engine-rest ", "http://localhost/engine-rest\n", "\thttp://localhost/engine-rest" })
+        {
+            Assert.Throws<ArgumentException>(() => new OperatonClientOptions { BaseUrl = bad });
+            Assert.Throws<ArgumentException>(() => new Configuration { BasePath = bad });
+        }
     }
 
     [Fact]
@@ -192,4 +223,91 @@ public class AuthenticationTests
     }
 
     private static string ToStringOf(StubServer stub) => string.Join("\n", stub.Requests.Select(r => r.RawUrl));
+
+    [Fact]
+    public async Task AcceptAndUserAgentAreSentOnceAndAcceptCannotBeConfigured()
+    {
+        using var stub = new StubServer(_ => Reply.Json("""{"version":"x"}"""));
+        Assert.Throws<ArgumentException>(() => Helpers.Client(stub, o => o.Headers["Accept"] = "application/hal+json"));
+        using var client = Helpers.Client(stub, o => o.Headers["User-Agent"] = "my-app/1");
+        await client.Api<IVersionApi>().GetRestAPIVersionAsync();
+        var request = stub.Requests.Single();
+        Assert.Equal("my-app/1", request.Header("User-Agent")); // replaces the client's own, not in addition to it
+        Assert.Equal("application/json", request.Header("Accept"));
+
+        client.Configuration.DefaultHeaders["Accept"] = "application/hal+json";
+        await Assert.ThrowsAsync<ArgumentException>(() => client.Api<IVersionApi>().GetRestAPIVersionAsync());
+        Assert.Single(stub.Requests);
+    }
+
+    private sealed class MarkingHandler : DelegatingHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            request.Headers.TryAddWithoutValidation("X-Trace", "from-the-handler");
+            return base.SendAsync(request, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task AHandlerOfTheCallerAndTheCredentialsOfTheClientBothApply()
+    {
+        using var stub = new StubServer(_ => Reply.Json("""{"version":"x"}"""));
+        using var own = new HttpClient(new MarkingHandler { InnerHandler = new HttpClientHandler { AllowAutoRedirect = false } });
+        using var client = Helpers.Client(stub, o =>
+        {
+            o.HttpClient = own;
+            o.Username = "demo";
+            o.Password = "pw";
+        });
+        await client.Api<IVersionApi>().GetRestAPIVersionAsync();
+        var request = stub.Requests.Single();
+        Assert.Equal("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("demo:pw")), request.Header("Authorization"));
+        Assert.Equal("from-the-handler", request.Header("X-Trace"));
+    }
+
+    [Fact]
+    public async Task TheDefaultAuthorizationOfTheCallersHttpClientIsKeptWithoutCredentialsAndReplacedByTheClientsOwn()
+    {
+        using var stub = new StubServer(_ => Reply.Json("""{"version":"x"}"""));
+        using var own = new HttpClient();
+        own.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", "Bearer theirs");
+        using (var plain = Helpers.Client(stub, o => o.HttpClient = own))
+        {
+            await plain.Api<IVersionApi>().GetRestAPIVersionAsync();
+        }
+
+        using (var withBearer = Helpers.Client(stub, o => { o.HttpClient = own; o.BearerToken = "ours"; }))
+        {
+            await withBearer.Api<IVersionApi>().GetRestAPIVersionAsync();
+        }
+
+        using (var withBasic = Helpers.Client(stub, o => { o.HttpClient = own; o.Username = "demo"; o.Password = "pw"; }))
+        {
+            await withBasic.Api<IVersionApi>().GetRestAPIVersionAsync();
+        }
+
+        Assert.Equal(
+            new[] { "Bearer theirs", "Bearer ours", "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("demo:pw")) },
+            stub.Requests.Select(r => r.Header("Authorization"))); // one header each, never two
+    }
+
+    [Fact]
+    public async Task TheHandlerSettingsOfTheCallerDoNotRemoveTheCredentialsOfTheClient()
+    {
+        using var stub = new StubServer(_ => Reply.Json("""{"version":"x"}"""));
+        using var client = Helpers.Client(stub, o =>
+        {
+            o.Username = "demo";
+            o.Password = "pw";
+            o.ConfigureHandler = h =>
+            {
+                h.Credentials = new System.Net.NetworkCredential("other", "other-pw");
+                h.PreAuthenticate = true;
+                h.UseDefaultCredentials = false;
+            };
+        });
+        await client.Api<IVersionApi>().GetRestAPIVersionAsync();
+        Assert.Equal("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("demo:pw")), stub.Requests.Single().Header("Authorization"));
+    }
 }

@@ -18,7 +18,14 @@ namespace Kthoms.Operaton.RestClient;
 public sealed class OperatonClientOptions
 {
     /// <summary>The REST root, for example <c>http://localhost:8080/engine-rest</c> or <c>https://host/engine-rest/engine/default</c>. No user info, query or fragment.</summary>
-    public string BaseUrl { get; set; } = OperatonRestApi.DefaultBaseUrl;
+    public string BaseUrl
+    {
+        get => baseUrl;
+        // checked when it is set: an unsafe value (with user info) is never stored, so no text form of the options can show it
+        set => baseUrl = OperatonBaseUrl.Validate(value);
+    }
+
+    private string baseUrl = OperatonRestApi.DefaultBaseUrl;
 
     /// <summary>The user name of basic authentication; needs <see cref="Password"/>.</summary>
     public string? Username { get; set; }

@@ -87,5 +87,13 @@ public static class Helpers
         }
     }
 
+    /// <summary>An API over a configuration of its own, as <see cref="OperatonClient"/> builds one (the generated constructors are removed).</summary>
+    public static VersionApi VersionApi(Kthoms.Operaton.RestClient.Client.Configuration configuration, HttpClient? http = null)
+    {
+        var api = new Kthoms.Operaton.RestClient.Client.ApiClient(
+            http ?? new HttpClient(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }) { Timeout = Timeout.InfiniteTimeSpan });
+        return new VersionApi(api, api, configuration);
+    }
+
     public static IVersionApi Version(OperatonClient client) => client.Api<IVersionApi>();
 }

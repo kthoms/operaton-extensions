@@ -758,130 +758,9 @@ namespace Kthoms.Operaton.RestClient.Api
     /// <summary>
     /// Represents a collection of functions to interact with the API endpoints
     /// </summary>
-    public partial class TenantApi : IDisposable, ITenantApi
+    public partial class TenantApi : ITenantApi
     {
         private Kthoms.Operaton.RestClient.Client.ExceptionFactory _exceptionFactory = (name, response) => null;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="TenantApi"/> class.
-        /// **IMPORTANT** This will also create an instance of HttpClient, which is less than ideal.
-        /// It's better to reuse the <see href="https://docs.microsoft.com/en-us/dotnet/architecture/microservices/implement-resilient-applications/use-httpclientfactory-to-implement-resilient-http-requests#issues-with-the-original-httpclient-class-available-in-net">HttpClient and HttpClientHandler</see>.
-        /// </summary>
-        /// <returns></returns>
-        public TenantApi() : this((string)null)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="TenantApi"/> class.
-        /// **IMPORTANT** This will also create an instance of HttpClient, which is less than ideal.
-        /// It's better to reuse the <see href="https://docs.microsoft.com/en-us/dotnet/architecture/microservices/implement-resilient-applications/use-httpclientfactory-to-implement-resilient-http-requests#issues-with-the-original-httpclient-class-available-in-net">HttpClient and HttpClientHandler</see>.
-        /// </summary>
-        /// <param name="basePath">The target service's base path in URL format.</param>
-        /// <exception cref="ArgumentException"></exception>
-        /// <returns></returns>
-        public TenantApi(string basePath)
-        {
-            this.Configuration = Kthoms.Operaton.RestClient.Client.Configuration.MergeConfigurations(
-                Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance,
-                new Kthoms.Operaton.RestClient.Client.Configuration { BasePath = basePath }
-            );
-            this.ApiClient = new Kthoms.Operaton.RestClient.Client.ApiClient(this.Configuration.BasePath);
-            this.Client =  this.ApiClient;
-            this.AsynchronousClient = this.ApiClient;
-            this.ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="TenantApi"/> class using Configuration object.
-        /// **IMPORTANT** This will also create an instance of HttpClient, which is less than ideal.
-        /// It's better to reuse the <see href="https://docs.microsoft.com/en-us/dotnet/architecture/microservices/implement-resilient-applications/use-httpclientfactory-to-implement-resilient-http-requests#issues-with-the-original-httpclient-class-available-in-net">HttpClient and HttpClientHandler</see>.
-        /// </summary>
-        /// <param name="configuration">An instance of Configuration.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <returns></returns>
-        public TenantApi(Kthoms.Operaton.RestClient.Client.Configuration configuration)
-        {
-            if (configuration == null) throw new ArgumentNullException("configuration");
-
-            this.Configuration = Kthoms.Operaton.RestClient.Client.Configuration.MergeConfigurations(
-                Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance,
-                configuration
-            );
-            this.ApiClient = new Kthoms.Operaton.RestClient.Client.ApiClient(this.Configuration.BasePath);
-            this.Client = this.ApiClient;
-            this.AsynchronousClient = this.ApiClient;
-            ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="TenantApi"/> class.
-        /// </summary>
-        /// <param name="client">An instance of HttpClient.</param>
-        /// <param name="handler">An optional instance of HttpClientHandler that is used by HttpClient.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <returns></returns>
-        /// <remarks>
-        /// Some configuration settings will not be applied without passing an HttpClientHandler.
-        /// The features affected are: Setting and Retrieving Cookies, Client Certificates, Proxy settings.
-        /// </remarks>
-        public TenantApi(HttpClient client, HttpClientHandler handler = null) : this(client, (string)null, handler)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="TenantApi"/> class.
-        /// </summary>
-        /// <param name="client">An instance of HttpClient.</param>
-        /// <param name="basePath">The target service's base path in URL format.</param>
-        /// <param name="handler">An optional instance of HttpClientHandler that is used by HttpClient.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <exception cref="ArgumentException"></exception>
-        /// <returns></returns>
-        /// <remarks>
-        /// Some configuration settings will not be applied without passing an HttpClientHandler.
-        /// The features affected are: Setting and Retrieving Cookies, Client Certificates, Proxy settings.
-        /// </remarks>
-        public TenantApi(HttpClient client, string basePath, HttpClientHandler handler = null)
-        {
-            if (client == null) throw new ArgumentNullException("client");
-
-            this.Configuration = Kthoms.Operaton.RestClient.Client.Configuration.MergeConfigurations(
-                Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance,
-                new Kthoms.Operaton.RestClient.Client.Configuration { BasePath = basePath }
-            );
-            this.ApiClient = new Kthoms.Operaton.RestClient.Client.ApiClient(client, this.Configuration.BasePath, handler);
-            this.Client =  this.ApiClient;
-            this.AsynchronousClient = this.ApiClient;
-            this.ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="TenantApi"/> class using Configuration object.
-        /// </summary>
-        /// <param name="client">An instance of HttpClient.</param>
-        /// <param name="configuration">An instance of Configuration.</param>
-        /// <param name="handler">An optional instance of HttpClientHandler that is used by HttpClient.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <returns></returns>
-        /// <remarks>
-        /// Some configuration settings will not be applied without passing an HttpClientHandler.
-        /// The features affected are: Setting and Retrieving Cookies, Client Certificates, Proxy settings.
-        /// </remarks>
-        public TenantApi(HttpClient client, Kthoms.Operaton.RestClient.Client.Configuration configuration, HttpClientHandler handler = null)
-        {
-            if (configuration == null) throw new ArgumentNullException("configuration");
-            if (client == null) throw new ArgumentNullException("client");
-
-            this.Configuration = Kthoms.Operaton.RestClient.Client.Configuration.MergeConfigurations(
-                Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance,
-                configuration
-            );
-            this.ApiClient = new Kthoms.Operaton.RestClient.Client.ApiClient(client, this.Configuration.BasePath, handler);
-            this.Client = this.ApiClient;
-            this.AsynchronousClient = this.ApiClient;
-            ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
-        }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="TenantApi"/> class
@@ -902,19 +781,6 @@ namespace Kthoms.Operaton.RestClient.Api
             this.Configuration = configuration;
             this.ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
         }
-
-        /// <summary>
-        /// Disposes resources if they were created by us
-        /// </summary>
-        public void Dispose()
-        {
-            this.ApiClient?.Dispose();
-        }
-
-        /// <summary>
-        /// Holds the ApiClient if created
-        /// </summary>
-        public Kthoms.Operaton.RestClient.Client.ApiClient ApiClient { get; set; } = null;
 
         /// <summary>
         /// The client for accessing this underlying API asynchronously.
@@ -979,7 +845,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->AvailableTenantGroupMembersOperations");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->AvailableTenantGroupMembersOperations");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -1042,7 +908,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->AvailableTenantGroupMembersOperations");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->AvailableTenantGroupMembersOperations");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -1106,7 +972,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->AvailableTenantInstanceOperations");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->AvailableTenantInstanceOperations");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -1169,7 +1035,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->AvailableTenantInstanceOperations");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->AvailableTenantInstanceOperations");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -1346,7 +1212,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->AvailableTenantUserMembersOperations");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->AvailableTenantUserMembersOperations");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -1409,7 +1275,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->AvailableTenantUserMembersOperations");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->AvailableTenantUserMembersOperations");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -1474,11 +1340,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->CreateGroupMembership");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->CreateGroupMembership");
 
             // verify the required parameter 'groupId' is set
             if (groupId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'groupId' when calling TenantApi->CreateGroupMembership");
+                throw new ArgumentNullException("groupId", "Missing required parameter 'groupId' when calling TenantApi->CreateGroupMembership");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -1543,11 +1409,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->CreateGroupMembership");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->CreateGroupMembership");
 
             // verify the required parameter 'groupId' is set
             if (groupId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'groupId' when calling TenantApi->CreateGroupMembership");
+                throw new ArgumentNullException("groupId", "Missing required parameter 'groupId' when calling TenantApi->CreateGroupMembership");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -1732,11 +1598,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->CreateUserMembership");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->CreateUserMembership");
 
             // verify the required parameter 'userId' is set
             if (userId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'userId' when calling TenantApi->CreateUserMembership");
+                throw new ArgumentNullException("userId", "Missing required parameter 'userId' when calling TenantApi->CreateUserMembership");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -1801,11 +1667,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->CreateUserMembership");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->CreateUserMembership");
 
             // verify the required parameter 'userId' is set
             if (userId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'userId' when calling TenantApi->CreateUserMembership");
+                throw new ArgumentNullException("userId", "Missing required parameter 'userId' when calling TenantApi->CreateUserMembership");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -1871,11 +1737,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->DeleteGroupMembership");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->DeleteGroupMembership");
 
             // verify the required parameter 'groupId' is set
             if (groupId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'groupId' when calling TenantApi->DeleteGroupMembership");
+                throw new ArgumentNullException("groupId", "Missing required parameter 'groupId' when calling TenantApi->DeleteGroupMembership");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -1940,11 +1806,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->DeleteGroupMembership");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->DeleteGroupMembership");
 
             // verify the required parameter 'groupId' is set
             if (groupId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'groupId' when calling TenantApi->DeleteGroupMembership");
+                throw new ArgumentNullException("groupId", "Missing required parameter 'groupId' when calling TenantApi->DeleteGroupMembership");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -2008,7 +1874,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->DeleteTenant");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->DeleteTenant");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -2070,7 +1936,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->DeleteTenant");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->DeleteTenant");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -2135,11 +2001,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->DeleteUserMembership");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->DeleteUserMembership");
 
             // verify the required parameter 'userId' is set
             if (userId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'userId' when calling TenantApi->DeleteUserMembership");
+                throw new ArgumentNullException("userId", "Missing required parameter 'userId' when calling TenantApi->DeleteUserMembership");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -2204,11 +2070,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->DeleteUserMembership");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->DeleteUserMembership");
 
             // verify the required parameter 'userId' is set
             if (userId == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'userId' when calling TenantApi->DeleteUserMembership");
+                throw new ArgumentNullException("userId", "Missing required parameter 'userId' when calling TenantApi->DeleteUserMembership");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -2273,7 +2139,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->GetTenant");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->GetTenant");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -2336,7 +2202,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->GetTenant");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->GetTenant");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -2819,7 +2685,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->UpdateTenant");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->UpdateTenant");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -2885,7 +2751,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling TenantApi->UpdateTenant");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling TenantApi->UpdateTenant");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();

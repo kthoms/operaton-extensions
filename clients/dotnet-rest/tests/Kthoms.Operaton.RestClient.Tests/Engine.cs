@@ -190,6 +190,22 @@ public static class Engine
     /// A deployment of several files in one call. The document has one file part, so the generated call deploys one file: this is the
     /// way around it, a multipart request of your own through the same <see cref="HttpClient"/> (the engine deploys every part).
     /// </summary>
+    public static string FormJsonProcess(string key, string formFile) => $"""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                          xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                          targetNamespace="http://example.org/sdk-it">
+          <bpmn:process id="{key}" isExecutable="true" operaton:historyTimeToLive="1">
+            <bpmn:startEvent id="start" operaton:formKey="operaton-forms:deployment:{formFile}" />
+            <bpmn:sequenceFlow id="f1" sourceRef="start" targetRef="fill" />
+            <bpmn:userTask id="fill" name="Fill in" operaton:formKey="operaton-forms:deployment:{formFile}" />
+            <bpmn:sequenceFlow id="f2" sourceRef="fill" targetRef="end" />
+            <bpmn:endEvent id="end" />
+          </bpmn:process>
+        </bpmn:definitions>
+
+        """;
+
     public static async Task<DeploymentWithDefinitionsDto> DeployFiles(string name, params (string Name, byte[] Content)[] files)
     {
         using var http = new HttpClient();

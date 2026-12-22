@@ -1498,130 +1498,9 @@ namespace Kthoms.Operaton.RestClient.Api
     /// <summary>
     /// Represents a collection of functions to interact with the API endpoints
     /// </summary>
-    public partial class ProcessInstanceApi : IDisposable, IProcessInstanceApi
+    public partial class ProcessInstanceApi : IProcessInstanceApi
     {
         private Kthoms.Operaton.RestClient.Client.ExceptionFactory _exceptionFactory = (name, response) => null;
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessInstanceApi"/> class.
-        /// **IMPORTANT** This will also create an instance of HttpClient, which is less than ideal.
-        /// It's better to reuse the <see href="https://docs.microsoft.com/en-us/dotnet/architecture/microservices/implement-resilient-applications/use-httpclientfactory-to-implement-resilient-http-requests#issues-with-the-original-httpclient-class-available-in-net">HttpClient and HttpClientHandler</see>.
-        /// </summary>
-        /// <returns></returns>
-        public ProcessInstanceApi() : this((string)null)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessInstanceApi"/> class.
-        /// **IMPORTANT** This will also create an instance of HttpClient, which is less than ideal.
-        /// It's better to reuse the <see href="https://docs.microsoft.com/en-us/dotnet/architecture/microservices/implement-resilient-applications/use-httpclientfactory-to-implement-resilient-http-requests#issues-with-the-original-httpclient-class-available-in-net">HttpClient and HttpClientHandler</see>.
-        /// </summary>
-        /// <param name="basePath">The target service's base path in URL format.</param>
-        /// <exception cref="ArgumentException"></exception>
-        /// <returns></returns>
-        public ProcessInstanceApi(string basePath)
-        {
-            this.Configuration = Kthoms.Operaton.RestClient.Client.Configuration.MergeConfigurations(
-                Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance,
-                new Kthoms.Operaton.RestClient.Client.Configuration { BasePath = basePath }
-            );
-            this.ApiClient = new Kthoms.Operaton.RestClient.Client.ApiClient(this.Configuration.BasePath);
-            this.Client =  this.ApiClient;
-            this.AsynchronousClient = this.ApiClient;
-            this.ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessInstanceApi"/> class using Configuration object.
-        /// **IMPORTANT** This will also create an instance of HttpClient, which is less than ideal.
-        /// It's better to reuse the <see href="https://docs.microsoft.com/en-us/dotnet/architecture/microservices/implement-resilient-applications/use-httpclientfactory-to-implement-resilient-http-requests#issues-with-the-original-httpclient-class-available-in-net">HttpClient and HttpClientHandler</see>.
-        /// </summary>
-        /// <param name="configuration">An instance of Configuration.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <returns></returns>
-        public ProcessInstanceApi(Kthoms.Operaton.RestClient.Client.Configuration configuration)
-        {
-            if (configuration == null) throw new ArgumentNullException("configuration");
-
-            this.Configuration = Kthoms.Operaton.RestClient.Client.Configuration.MergeConfigurations(
-                Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance,
-                configuration
-            );
-            this.ApiClient = new Kthoms.Operaton.RestClient.Client.ApiClient(this.Configuration.BasePath);
-            this.Client = this.ApiClient;
-            this.AsynchronousClient = this.ApiClient;
-            ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessInstanceApi"/> class.
-        /// </summary>
-        /// <param name="client">An instance of HttpClient.</param>
-        /// <param name="handler">An optional instance of HttpClientHandler that is used by HttpClient.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <returns></returns>
-        /// <remarks>
-        /// Some configuration settings will not be applied without passing an HttpClientHandler.
-        /// The features affected are: Setting and Retrieving Cookies, Client Certificates, Proxy settings.
-        /// </remarks>
-        public ProcessInstanceApi(HttpClient client, HttpClientHandler handler = null) : this(client, (string)null, handler)
-        {
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessInstanceApi"/> class.
-        /// </summary>
-        /// <param name="client">An instance of HttpClient.</param>
-        /// <param name="basePath">The target service's base path in URL format.</param>
-        /// <param name="handler">An optional instance of HttpClientHandler that is used by HttpClient.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <exception cref="ArgumentException"></exception>
-        /// <returns></returns>
-        /// <remarks>
-        /// Some configuration settings will not be applied without passing an HttpClientHandler.
-        /// The features affected are: Setting and Retrieving Cookies, Client Certificates, Proxy settings.
-        /// </remarks>
-        public ProcessInstanceApi(HttpClient client, string basePath, HttpClientHandler handler = null)
-        {
-            if (client == null) throw new ArgumentNullException("client");
-
-            this.Configuration = Kthoms.Operaton.RestClient.Client.Configuration.MergeConfigurations(
-                Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance,
-                new Kthoms.Operaton.RestClient.Client.Configuration { BasePath = basePath }
-            );
-            this.ApiClient = new Kthoms.Operaton.RestClient.Client.ApiClient(client, this.Configuration.BasePath, handler);
-            this.Client =  this.ApiClient;
-            this.AsynchronousClient = this.ApiClient;
-            this.ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
-        }
-
-        /// <summary>
-        /// Initializes a new instance of the <see cref="ProcessInstanceApi"/> class using Configuration object.
-        /// </summary>
-        /// <param name="client">An instance of HttpClient.</param>
-        /// <param name="configuration">An instance of Configuration.</param>
-        /// <param name="handler">An optional instance of HttpClientHandler that is used by HttpClient.</param>
-        /// <exception cref="ArgumentNullException"></exception>
-        /// <returns></returns>
-        /// <remarks>
-        /// Some configuration settings will not be applied without passing an HttpClientHandler.
-        /// The features affected are: Setting and Retrieving Cookies, Client Certificates, Proxy settings.
-        /// </remarks>
-        public ProcessInstanceApi(HttpClient client, Kthoms.Operaton.RestClient.Client.Configuration configuration, HttpClientHandler handler = null)
-        {
-            if (configuration == null) throw new ArgumentNullException("configuration");
-            if (client == null) throw new ArgumentNullException("client");
-
-            this.Configuration = Kthoms.Operaton.RestClient.Client.Configuration.MergeConfigurations(
-                Kthoms.Operaton.RestClient.Client.GlobalConfiguration.Instance,
-                configuration
-            );
-            this.ApiClient = new Kthoms.Operaton.RestClient.Client.ApiClient(client, this.Configuration.BasePath, handler);
-            this.Client = this.ApiClient;
-            this.AsynchronousClient = this.ApiClient;
-            ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
-        }
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ProcessInstanceApi"/> class
@@ -1642,19 +1521,6 @@ namespace Kthoms.Operaton.RestClient.Api
             this.Configuration = configuration;
             this.ExceptionFactory = Kthoms.Operaton.RestClient.Client.Configuration.DefaultExceptionFactory;
         }
-
-        /// <summary>
-        /// Disposes resources if they were created by us
-        /// </summary>
-        public void Dispose()
-        {
-            this.ApiClient?.Dispose();
-        }
-
-        /// <summary>
-        /// Holds the ApiClient if created
-        /// </summary>
-        public Kthoms.Operaton.RestClient.Client.ApiClient ApiClient { get; set; } = null;
 
         /// <summary>
         /// The client for accessing this underlying API asynchronously.
@@ -1968,7 +1834,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->DeleteProcessInstance");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->DeleteProcessInstance");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -2054,7 +1920,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->DeleteProcessInstance");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->DeleteProcessInstance");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -2135,11 +2001,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->DeleteProcessInstanceVariable");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->DeleteProcessInstanceVariable");
 
             // verify the required parameter 'varName' is set
             if (varName == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'varName' when calling ProcessInstanceApi->DeleteProcessInstanceVariable");
+                throw new ArgumentNullException("varName", "Missing required parameter 'varName' when calling ProcessInstanceApi->DeleteProcessInstanceVariable");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -2204,11 +2070,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->DeleteProcessInstanceVariable");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->DeleteProcessInstanceVariable");
 
             // verify the required parameter 'varName' is set
             if (varName == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'varName' when calling ProcessInstanceApi->DeleteProcessInstanceVariable");
+                throw new ArgumentNullException("varName", "Missing required parameter 'varName' when calling ProcessInstanceApi->DeleteProcessInstanceVariable");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -2394,7 +2260,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->GetActivityInstanceTree");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->GetActivityInstanceTree");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -2457,7 +2323,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->GetActivityInstanceTree");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->GetActivityInstanceTree");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -2521,7 +2387,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstance");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstance");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -2584,7 +2450,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstance");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstance");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -2652,11 +2518,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstanceVariable");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstanceVariable");
 
             // verify the required parameter 'varName' is set
             if (varName == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'varName' when calling ProcessInstanceApi->GetProcessInstanceVariable");
+                throw new ArgumentNullException("varName", "Missing required parameter 'varName' when calling ProcessInstanceApi->GetProcessInstanceVariable");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -2728,11 +2594,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstanceVariable");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstanceVariable");
 
             // verify the required parameter 'varName' is set
             if (varName == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'varName' when calling ProcessInstanceApi->GetProcessInstanceVariable");
+                throw new ArgumentNullException("varName", "Missing required parameter 'varName' when calling ProcessInstanceApi->GetProcessInstanceVariable");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -2803,11 +2669,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstanceVariableBinary");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstanceVariableBinary");
 
             // verify the required parameter 'varName' is set
             if (varName == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'varName' when calling ProcessInstanceApi->GetProcessInstanceVariableBinary");
+                throw new ArgumentNullException("varName", "Missing required parameter 'varName' when calling ProcessInstanceApi->GetProcessInstanceVariableBinary");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -2875,11 +2741,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstanceVariableBinary");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstanceVariableBinary");
 
             // verify the required parameter 'varName' is set
             if (varName == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'varName' when calling ProcessInstanceApi->GetProcessInstanceVariableBinary");
+                throw new ArgumentNullException("varName", "Missing required parameter 'varName' when calling ProcessInstanceApi->GetProcessInstanceVariableBinary");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -2948,7 +2814,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstanceVariables");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstanceVariables");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -3017,7 +2883,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstanceVariables");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->GetProcessInstanceVariables");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -4080,7 +3946,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->ModifyProcessInstance");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->ModifyProcessInstance");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -4146,7 +4012,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->ModifyProcessInstance");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->ModifyProcessInstance");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -4214,7 +4080,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->ModifyProcessInstanceAsyncOperation");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->ModifyProcessInstanceAsyncOperation");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -4281,7 +4147,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->ModifyProcessInstanceAsyncOperation");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->ModifyProcessInstanceAsyncOperation");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -4348,7 +4214,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->ModifyProcessInstanceVariables");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->ModifyProcessInstanceVariables");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -4414,7 +4280,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->ModifyProcessInstanceVariables");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->ModifyProcessInstanceVariables");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -4749,11 +4615,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->SetProcessInstanceVariable");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->SetProcessInstanceVariable");
 
             // verify the required parameter 'varName' is set
             if (varName == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'varName' when calling ProcessInstanceApi->SetProcessInstanceVariable");
+                throw new ArgumentNullException("varName", "Missing required parameter 'varName' when calling ProcessInstanceApi->SetProcessInstanceVariable");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -4822,11 +4688,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->SetProcessInstanceVariable");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->SetProcessInstanceVariable");
 
             // verify the required parameter 'varName' is set
             if (varName == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'varName' when calling ProcessInstanceApi->SetProcessInstanceVariable");
+                throw new ArgumentNullException("varName", "Missing required parameter 'varName' when calling ProcessInstanceApi->SetProcessInstanceVariable");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -4898,11 +4764,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->SetProcessInstanceVariableBinary");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->SetProcessInstanceVariableBinary");
 
             // verify the required parameter 'varName' is set
             if (varName == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'varName' when calling ProcessInstanceApi->SetProcessInstanceVariableBinary");
+                throw new ArgumentNullException("varName", "Missing required parameter 'varName' when calling ProcessInstanceApi->SetProcessInstanceVariableBinary");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -4980,11 +4846,11 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->SetProcessInstanceVariableBinary");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->SetProcessInstanceVariableBinary");
 
             // verify the required parameter 'varName' is set
             if (varName == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'varName' when calling ProcessInstanceApi->SetProcessInstanceVariableBinary");
+                throw new ArgumentNullException("varName", "Missing required parameter 'varName' when calling ProcessInstanceApi->SetProcessInstanceVariableBinary");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
@@ -5662,7 +5528,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->UpdateSuspensionStateById");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->UpdateSuspensionStateById");
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();
 
@@ -5728,7 +5594,7 @@ namespace Kthoms.Operaton.RestClient.Api
         {
             // verify the required parameter 'id' is set
             if (id == null)
-                throw new Kthoms.Operaton.RestClient.Client.ApiException(400, "Missing required parameter 'id' when calling ProcessInstanceApi->UpdateSuspensionStateById");
+                throw new ArgumentNullException("id", "Missing required parameter 'id' when calling ProcessInstanceApi->UpdateSuspensionStateById");
 
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();

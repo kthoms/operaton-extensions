@@ -64,7 +64,7 @@ public sealed class OperatonClient : IDisposable
 
         if (options.HttpClient is not null)
         {
-            apiClient = new ApiClient(options.HttpClient, baseUrl);
+            apiClient = new ApiClient(options.HttpClient);
         }
         else
         {
@@ -75,7 +75,7 @@ public sealed class OperatonClient : IDisposable
             handler.AllowAutoRedirect = false;
             handler.UseCookies = false;
             ownedHttpClient = new HttpClient(handler) { Timeout = System.Threading.Timeout.InfiniteTimeSpan };
-            apiClient = new ApiClient(ownedHttpClient, baseUrl, handler);
+            apiClient = new ApiClient(ownedHttpClient);
         }
     }
 

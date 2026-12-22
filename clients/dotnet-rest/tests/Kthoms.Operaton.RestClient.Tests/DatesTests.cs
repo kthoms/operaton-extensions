@@ -74,4 +74,11 @@ public class DatesTests
         var value = new DateTimeOffset(2031, 6, 7, 8, 9, 10, 123, TimeSpan.FromMinutes(-210));
         Assert.Equal(value, OperatonDates.Parse(OperatonDates.Format(value)));
     }
+
+    [Theory]
+    [InlineData("2030-01-23T13:42:42.000+0200\n")]
+    [InlineData("2030-01-23T13:42:42.000+0275")]
+    [InlineData("2030-01-23T13:42:42.000+02:75")]
+    [InlineData("2030-01-23T13:42:42.000 +0200")]
+    public void ADateWithTextAfterItOrAnOffsetOf60MinutesOrMoreIsNotParsed(string text) => Assert.Throws<FormatException>(() => OperatonDates.Parse(text));
 }

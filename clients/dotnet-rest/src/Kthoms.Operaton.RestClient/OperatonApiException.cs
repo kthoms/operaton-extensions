@@ -77,7 +77,7 @@ public sealed class OperatonApiException : ApiException
             cause = readError;
         }
 
-        var message = "Cannot read the answer (status " + status + ", " + response.RequestMessage?.Method + " " + response.RequestMessage?.RequestUri
+        var message = "Cannot read the answer (status " + status + ", " + response.RequestMessage?.Method + " " + Describe(response.RequestMessage?.RequestUri)
             + ") as " + type.Name + ": " + cause.Message + "; body: " + Shorten(body);
         var headers = new Multimap<string, string>();
         foreach (var header in response.Headers.Concat(response.Content.Headers))
@@ -89,11 +89,15 @@ public sealed class OperatonApiException : ApiException
     }
 
     /// <summary>An answer that came from another URL than the request: a redirect that an <see cref="HttpClient"/> of the caller's own followed.</summary>
-    internal static async Task<Exception> RedirectFollowedAsync(HttpResponseMessage response, Uri requested)
+    internal static async Task<Exception> RedirectFollowedAsync(HttpResponseMessage response, HttpMethod requestedMethod, Uri requested)
     {
         var body = await OperatonJson.ReadLenientAsync(response).ConfigureAwait(false);
         var status = (int)response.StatusCode;
-        var message = "The call " + response.RequestMessage?.Method + " " + requested + " was answered from " + response.RequestMessage?.RequestUri
+
+        // the target of a redirect is the Location header: only its host is named, a token in its path or query stays out of the message
+        var answeredFrom = response.RequestMessage?.RequestUri;
+        var message = "The call " + requestedMethod + " " + Describe(requested) + " was answered as " + response.RequestMessage?.Method + " from "
+            + (answeredFrom is null ? "another URL" : answeredFrom.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped))
             + " (status " + status + "): the HttpClient follows redirects, which turns a write into another request; set AllowAutoRedirect = false on its handler";
         var headers = new Multimap<string, string>();
         foreach (var header in response.Headers.Concat(response.Content.Headers))
@@ -103,6 +107,10 @@ public sealed class OperatonApiException : ApiException
 
         return new OperatonApiException(status, message, body, headers, null, null, OperatonJson.ReadErrorOf(response));
     }
+
+    /// <summary>A URL for a message: scheme, host, port and path; never user info, query or fragment (a token or a filter value may be in them).</summary>
+    internal static string Describe(Uri? uri) =>
+        uri is null ? "(unknown URL)" : uri.GetComponents(UriComponents.SchemeAndServer | UriComponents.Path, UriFormat.UriEscaped);
 
     private static (string? Type, string? Message) ReadEngineError(string body)
     {

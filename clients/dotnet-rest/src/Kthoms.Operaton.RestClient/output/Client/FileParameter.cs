@@ -99,6 +99,6 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <returns>FileParameter</returns>
         public static implicit operator FileParameter(Stream s) => new FileParameter(s);
 
-        internal static FileParameter OfAnswer(Stream content) => new FileParameter("answer", content) { Name = string.Empty };
+        internal static FileParameter OfAnswer(Stream content, string name, string contentType) => new FileParameter("answer", content) { Name = name, ContentType = contentType };
     }
 }

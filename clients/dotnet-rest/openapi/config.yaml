@@ -1,5 +1,5 @@
 # OpenAPI Generator configuration (clients.md, REST API clients); the generator and the document are
-# pinned in spec.properties, the changes to the generated code are in postprocess.sh and templates/.
+# pinned in spec.properties, the changes to the generated code are in postprocess.sh (counted text edits; no template of the generator is copied).
 generatorName: csharp
 library: httpclient
 globalProperties:

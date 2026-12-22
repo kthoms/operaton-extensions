@@ -25,7 +25,7 @@ namespace Kthoms.Operaton.RestClient;
 public static class OperatonDates
 {
     private static readonly Regex Pattern = new(
-        "^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\\.([0-9]{1,9}))?(Z|[+-][0-9]{2}:?[0-9]{2})$",
+        "^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(?:\\.([0-9]{1,9}))?(Z|[+-][0-9]{2}:?[0-9]{2})\\z",
         RegexOptions.CultureInvariant);
 
     /// <summary>Formats a date-time for a body, a query parameter or a form field. Finer than a millisecond is cut off towards the past.</summary>
@@ -53,6 +53,11 @@ public static class OperatonDates
         return Format(new DateTimeOffset(value));
     }
 
+    /// <summary>A date without a time (or a time without a date) is not the engine's date-time and is never sent in the language's own form.</summary>
+    internal static string RefuseDate(object value) =>
+        throw new ArgumentException(
+            value.GetType().Name + " is not an engine date-time (2030-01-23T13:42:42.000+0200): the engine reads that one form only. Use DateTimeOffset, or format it yourself with OperatonDates.Format.");
+
     /// <summary>Reads <c>+0200</c>, <c>+02:00</c> and <c>Z</c>, with zero to nine fraction digits (finer than a millisecond is cut off).</summary>
     public static DateTimeOffset Parse(string text)
     {
@@ -71,6 +76,11 @@ public static class OperatonDates
             if (offsetText != "Z")
             {
                 var digits = offsetText[1..].Replace(":", string.Empty, StringComparison.Ordinal);
+                if (int.Parse(digits[2..], CultureInfo.InvariantCulture) > 59)
+                {
+                    throw new FormatException("not a date-time in the engine's form: the offset has more than 59 minutes: " + text);
+                }
+
                 offset = new TimeSpan(
                     int.Parse(digits[..2], CultureInfo.InvariantCulture),
                     int.Parse(digits[2..], CultureInfo.InvariantCulture),
