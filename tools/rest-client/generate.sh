@@ -34,6 +34,9 @@ set -euo pipefail
 
 # may be a mirror: what is downloaded is trusted because of its checksum only
 MAVEN_CENTRAL="${MAVEN_CENTRAL:-https://repo1.maven.org/maven2}"
+# used when MAVEN_CENTRAL fails: Central rate-limits the CI runners (HTTP 429) for minutes, and
+# retrying the same host does not help (as in .github/scripts/mvn-retry.sh)
+MAVEN_CENTRAL_MIRROR="${MAVEN_CENTRAL_MIRROR:-https://maven-central.storage-download.googleapis.com/maven2}"
 
 die() {
   if [ -n "${GITHUB_ACTIONS:-}" ]; then echo "::error::$*" >&2; else echo "error: $*" >&2; fi
@@ -87,7 +90,12 @@ fetch() { # <maven path> <sha256>: prints the path of the verified file
   local file="$CACHE/${1##*/}" part actual
   if [ ! -f "$file" ]; then
     part="$(mktemp "$file.XXXXXX")"
-    curl -fsSL --retry 5 --retry-all-errors -o "$part" "$MAVEN_CENTRAL/$1" || { rm -f "$part"; die "cannot download $MAVEN_CENTRAL/$1"; }
+    # bounded: a long Retry-After or a hanging connection must not hold up the mirror
+    if ! curl -fsSL --connect-timeout 20 --retry 2 --retry-all-errors --retry-max-time 60 -o "$part" "$MAVEN_CENTRAL/$1"; then
+      echo "cannot download $MAVEN_CENTRAL/$1, trying $MAVEN_CENTRAL_MIRROR" >&2
+      curl -fsSL --retry 5 --retry-all-errors -o "$part" "$MAVEN_CENTRAL_MIRROR/$1" ||
+        { rm -f "$part"; die "cannot download $1 from $MAVEN_CENTRAL or $MAVEN_CENTRAL_MIRROR"; }
+    fi
     mv "$part" "$file"
   fi
   actual="$(sha256_of "$file")"
