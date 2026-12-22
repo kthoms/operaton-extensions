@@ -1,0 +1,10 @@
+# OpenAPI Generator configuration of the Python REST API client (docs/conventions/clients.md).
+# What the generator does by default and the contract forbids is changed here (options, templates/)
+# or in postprocess.sh; see the README, section Development.
+generatorName: python
+library: urllib3
+# the generated code is a subpackage of the hand-written package operaton_rest_client
+packageName: operaton_rest_client.generated
+sourceFolder: src
+generateSourceCodeOnly: true
+hideGenerationTimestamp: true

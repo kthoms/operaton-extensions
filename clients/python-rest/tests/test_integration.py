@@ -1,0 +1,493 @@
+# Copyright 2026 the Operaton Extensions contributors
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+"""Integration tests against a real Operaton engine: ``OPERATON_URL`` (default
+``http://localhost:8080/engine-rest``) and ``OPERATON_VERSION`` (the image tag). Run with
+``pytest -m integration``. The same tests pass on every Operaton minor the client declares."""
+
+from __future__ import annotations
+
+import contextlib
+from collections.abc import Iterator
+from datetime import datetime, timedelta, timezone
+
+import pytest
+
+import operaton_rest_client as sdk
+from operaton_rest_client.generated import (
+    CompleteExternalTaskDto,
+    CompleteTaskDto,
+    CorrelationMessageDto,
+    DeploymentApi,
+    ExternalTaskApi,
+    FetchExternalTasksDto,
+    FetchExternalTaskTopicDto,
+    HistoricDetailApi,
+    HistoricProcessInstanceApi,
+    HistoricVariableInstanceApi,
+    MessageApi,
+    ProcessDefinitionApi,
+    ProcessInstanceApi,
+    StartProcessInstanceDto,
+    TaskApi,
+    TaskDto,
+    VariableValueDto,
+    VersionApi,
+)
+from operaton_rest_client.generated.exceptions import (
+    BadRequestException,
+    NotFoundException,
+)
+from tests.support import (
+    VERSION,
+    deploy,
+    deploy_resources,
+    external_task_process,
+    message_process,
+    new_client,
+    png,
+    unique,
+    user_task_process,
+    wait_for,
+)
+
+pytestmark = pytest.mark.integration
+
+UTC = timezone.utc
+IST = timezone(timedelta(hours=5, minutes=30))
+NEG = timezone(timedelta(hours=-3, minutes=-30))
+
+
+@pytest.fixture(scope="module")
+def client() -> sdk.ApiClient:
+    return new_client()
+
+
+@pytest.fixture
+def deployments(client: sdk.ApiClient) -> Iterator[list[str]]:
+    """Ids of the deployments a test made; deleted with their instances and history afterwards."""
+    ids: list[str] = []
+    yield ids
+    for deployment_id in ids:
+        with contextlib.suppress(NotFoundException):  # the test deleted it itself
+            DeploymentApi(client).delete_deployment(deployment_id, cascade=True)
+
+
+def start_user_task_process(
+    client: sdk.ApiClient,
+    deployments: list[str],
+    variables: dict[str, VariableValueDto] | None = None,
+) -> tuple[str, str, str]:
+    """Deploy the process with one user task and start it: (key, instance id, task id)."""
+    key = unique("sdk-review")
+    deployment = deploy(client, key, user_task_process(key).encode())
+    deployments.append(deployment.id or "")
+    instance = ProcessDefinitionApi(client).start_process_instance_by_key(
+        key, StartProcessInstanceDto(variables=variables or {}, business_key=unique("bk"))
+    )
+    assert instance.id
+    task = wait_for(
+        lambda: next(iter(TaskApi(client).get_tasks(process_instance_id=instance.id)), None),
+        "the user task",
+    )
+    assert task.id
+    return key, instance.id, task.id
+
+
+def test_the_engine_is_the_version_under_test(client: sdk.ApiClient) -> None:
+    assert VERSION, "OPERATON_VERSION is not set: it names the image tag the engine runs"
+    assert VersionApi(client).get_rest_api_version().version == VERSION
+
+
+def test_deploy_start_with_typed_variables_and_query_the_task(
+    client: sdk.ApiClient, deployments: list[str]
+) -> None:
+    moment = datetime(2031, 5, 6, 7, 8, 9, 123456, IST)
+    variables = {
+        "text": VariableValueDto(value="plain", type="String"),
+        "date_text": VariableValueDto(value="2030-01-23T13:42:42.000+0200", type="String"),
+        "int": VariableValueDto(value=-7, type="Integer"),
+        "long": VariableValueDto(value=2**40 + 1, type="Long"),
+        "big_long": VariableValueDto(value=2**63 - 1, type="Long"),
+        "double": VariableValueDto(value=0.1, type="Double"),
+        "true": VariableValueDto(value=True, type="Boolean"),
+        "nothing": VariableValueDto(value=None, type="Null"),
+        "json": VariableValueDto(value='{"a": [1, 2.5, null]}', type="Json"),
+        "date": VariableValueDto(value=moment, type="Date"),
+    }
+    key, instance_id, task_id = start_user_task_process(client, deployments, variables)
+
+    task = TaskApi(client).get_task(task_id)
+    assert task.name == "Review request"
+    assert task.task_definition_key == "review"
+    assert task.process_instance_id == instance_id
+    assert task.created is not None and task.created.utcoffset() is not None
+
+    read = ProcessInstanceApi(client).get_process_instance_variables(
+        instance_id, deserialize_values=False
+    )
+    assert set(read) == set(variables)
+    assert read["text"].value == "plain" and read["text"].type == "String"
+    assert read["date_text"].value == "2030-01-23T13:42:42.000+0200"
+    assert type(read["date_text"].value) is str
+    assert read["int"].value == -7 and type(read["int"].value) is int
+    assert read["long"].value == 2**40 + 1 and type(read["long"].value) is int
+    assert read["big_long"].value == 2**63 - 1
+    assert read["double"].value == 0.1 and type(read["double"].value) is float
+    assert read["true"].value is True
+    assert read["nothing"].value is None and read["nothing"].type == "Null"
+    assert read["json"].value == '{"a": [1, 2.5, null]}'
+    assert type(read["json"].value) is str
+    assert read["date"].type == "Date"
+    assert sdk.parse_datetime(str(read["date"].value)) == moment.replace(microsecond=123000)
+
+    by_query = TaskApi(client).get_tasks(process_definition_key=key, task_definition_key="review")
+    assert [t.id for t in by_query] == [task_id]
+    assert TaskApi(client).get_tasks_count(process_definition_key=key).count == 1
+    assert [
+        t.id
+        for t in TaskApi(client).get_tasks(
+            process_instance_id=instance_id, process_variables="text_eq_plain"
+        )
+    ] == [task_id]
+
+
+DUE_DATES = [
+    datetime(2031, 5, 6, 7, 8, 9, 0, UTC),
+    datetime(2031, 5, 6, 7, 8, 9, 123456, UTC),  # microseconds: cut off, not read as 123456 ms
+    datetime(2031, 5, 6, 7, 8, 9, 999999, IST),
+    datetime(2031, 5, 6, 7, 8, 9, 5000, NEG),
+    datetime(2100, 12, 31, 23, 59, 59, 1000, UTC),
+    datetime(1999, 12, 31, 23, 59, 59, 999000, UTC),
+    datetime(1969, 12, 31, 23, 59, 59, 999999, UTC),  # before 1970
+    datetime(1960, 6, 7, 8, 9, 10, 11999, IST),
+]
+
+
+@pytest.mark.parametrize("due", DUE_DATES, ids=lambda d: d.isoformat())
+def test_due_date_is_set_read_back_and_found_by_query_equal_to_the_millisecond(
+    client: sdk.ApiClient, deployments: list[str], due: datetime
+) -> None:
+    _, instance_id, task_id = start_user_task_process(client, deployments)
+    expected = due - timedelta(microseconds=due.microsecond % 1000)  # towards the past
+
+    TaskApi(client).update_task(task_id, task_dto=TaskDto(due=due, follow_up=due))
+    task = TaskApi(client).get_task(task_id)
+    assert task.due == expected
+    assert task.follow_up == expected
+    assert task.due is not None and task.due.utcoffset() is not None
+
+    formatted = sdk.format_datetime(due)
+    found = TaskApi(client).get_tasks(process_instance_id=instance_id, due_date=formatted)
+    assert [t.id for t in found] == [task_id]
+    millisecond = timedelta(milliseconds=1)
+    window = TaskApi(client).get_tasks(
+        process_instance_id=instance_id,
+        due_after=sdk.format_datetime(expected - millisecond),
+        due_before=sdk.format_datetime(expected + millisecond),
+    )
+    assert [t.id for t in window] == [task_id]
+    after = TaskApi(client).get_tasks(
+        process_instance_id=instance_id, due_after=sdk.format_datetime(expected)
+    )
+    assert after == []  # the instant itself is not after itself: nothing shifted
+    assert [
+        t.id
+        for t in TaskApi(client).get_tasks(
+            process_instance_id=instance_id, follow_up_date=formatted
+        )
+    ] == [task_id]
+
+
+def test_the_engine_refuses_the_forms_the_client_never_sends(client: sdk.ApiClient) -> None:
+    for text in (
+        "2030-01-23T13:42:42.000Z",
+        "2030-01-23T13:42:42.000+02:00",
+        "2030-01-23T13:42:42+0200",
+    ):
+        with pytest.raises(BadRequestException) as error:
+            TaskApi(client).get_tasks(due_after=text)
+        assert error.value.status == 400
+        assert error.value.error_type
+        assert error.value.error_message
+
+
+def test_complete_the_task_and_read_the_history(
+    client: sdk.ApiClient, deployments: list[str]
+) -> None:
+    variables = {
+        "amount": VariableValueDto(value=1500, type="Integer"),
+        "note": VariableValueDto(value="2030-01-23T13:42:42.000+0200", type="String"),
+    }
+    key, instance_id, task_id = start_user_task_process(client, deployments, variables)
+
+    TaskApi(client).complete(
+        task_id,
+        CompleteTaskDto(variables={"approved": VariableValueDto(value=True, type="Boolean")}),
+    )
+    with pytest.raises(NotFoundException) as gone:
+        ProcessInstanceApi(client).get_process_instance(instance_id)
+    assert gone.value.status == 404
+
+    historic = HistoricProcessInstanceApi(client).get_historic_process_instance(instance_id)
+    assert historic.state == "COMPLETED"
+    assert historic.process_definition_key == key
+    assert historic.start_time is not None and historic.end_time is not None
+    assert historic.start_time <= historic.end_time
+    assert historic.start_time.utcoffset() is not None
+
+    by_dates = HistoricProcessInstanceApi(client).get_historic_process_instances(
+        process_instance_id=instance_id,
+        started_after=historic.start_time - timedelta(seconds=1),
+        started_before=historic.start_time + timedelta(seconds=1),
+        finished_after=historic.end_time - timedelta(seconds=1),
+        finished_before=historic.end_time + timedelta(seconds=1),
+    )
+    assert [h.id for h in by_dates] == [instance_id]
+
+    values = {
+        v.name: v
+        for v in HistoricVariableInstanceApi(client).get_historic_variable_instances(
+            process_instance_id=instance_id
+        )
+    }
+    assert set(values) == {"amount", "note", "approved"}
+    assert values["amount"].value == 1500 and values["amount"].type == "Integer"
+    assert values["note"].value == "2030-01-23T13:42:42.000+0200"
+    assert values["approved"].value is True
+
+    details = HistoricDetailApi(client).get_historic_details(process_instance_id=instance_id)
+    assert {d.variable_name: d.value for d in details if d.variable_name} == {
+        "amount": 1500,
+        "note": "2030-01-23T13:42:42.000+0200",
+        "approved": True,
+    }
+    assert all(d.time is not None and d.time.utcoffset() is not None for d in details)
+
+
+def test_correlate_a_message(client: sdk.ApiClient, deployments: list[str]) -> None:
+    key, message = unique("sdk-message"), unique("answer")
+    deployments.append(deploy(client, key, message_process(key, message).encode()).id or "")
+    instance = ProcessDefinitionApi(client).start_process_instance_by_key(
+        key, StartProcessInstanceDto()
+    )
+    assert instance.id
+    assert ProcessInstanceApi(client).get_process_instance(instance.id).ended is False
+
+    results = MessageApi(client).deliver_message(
+        CorrelationMessageDto(
+            message_name=message,
+            process_instance_id=instance.id,
+            process_variables={"answer": VariableValueDto(value="yes", type="String")},
+            result_enabled=True,
+        )
+    )
+    assert results is not None and len(results) == 1
+    assert results[0].execution is not None
+    assert results[0].execution.process_instance_id == instance.id
+    historic = HistoricVariableInstanceApi(client).get_historic_variable_instances(
+        process_instance_id=instance.id
+    )
+    assert [(v.name, v.value) for v in historic] == [("answer", "yes")]
+    with pytest.raises(NotFoundException):
+        ProcessInstanceApi(client).get_process_instance(instance.id)
+
+    with pytest.raises(BadRequestException) as nobody:
+        MessageApi(client).deliver_message(CorrelationMessageDto(message_name=message))
+    assert nobody.value.status == 400
+
+
+def test_fetch_and_lock_and_complete_an_external_task(
+    client: sdk.ApiClient, deployments: list[str]
+) -> None:
+    key, topic, worker = unique("sdk-external"), unique("topic"), unique("worker")
+    deployments.append(deploy(client, key, external_task_process(key, topic).encode()).id or "")
+    instance = ProcessDefinitionApi(client).start_process_instance_by_key(
+        key,
+        StartProcessInstanceDto(variables={"amount": VariableValueDto(value=21, type="Integer")}),
+    )
+    assert instance.id
+
+    locked = wait_for(
+        lambda: ExternalTaskApi(client).fetch_and_lock(
+            FetchExternalTasksDto(
+                worker_id=worker,
+                max_tasks=5,
+                topics=[
+                    FetchExternalTaskTopicDto(
+                        topic_name=topic, lock_duration=60000, variables=["amount"]
+                    )
+                ],
+            )
+        ),
+        "the external task",
+    )
+    assert len(locked) == 1
+    task = locked[0]
+    assert task.worker_id == worker
+    assert task.process_instance_id == instance.id
+    assert task.variables is not None and task.variables["amount"].value == 21
+    assert (
+        task.lock_expiration_time is not None and task.lock_expiration_time.utcoffset() is not None
+    )
+
+    ExternalTaskApi(client).complete_external_task_resource(
+        task.id or "",
+        CompleteExternalTaskDto(
+            worker_id=worker,
+            variables={"doubled": VariableValueDto(value=42, type="Integer")},
+        ),
+    )
+    history = HistoricVariableInstanceApi(client).get_historic_variable_instances(
+        process_instance_id=instance.id, variable_name="doubled"
+    )
+    assert [v.value for v in history] == [42]
+    with pytest.raises(NotFoundException):
+        ProcessInstanceApi(client).get_process_instance(instance.id)
+
+
+def test_bpmn_xml_diagram_and_binary_variable_arrive_byte_for_byte(
+    client: sdk.ApiClient, deployments: list[str]
+) -> None:
+    key = unique("sdk-diagram")
+    xml = user_task_process(key).encode()
+    picture = png()
+    deployment = deploy_resources(client, key, {f"{key}.bpmn": xml, f"{key}.png": picture})
+    deployments.append(deployment.id or "")
+    assert deployment.deployed_process_definitions
+    definition = next(iter(deployment.deployed_process_definitions.values()))
+    assert definition.id
+
+    xml_dto = ProcessDefinitionApi(client).get_process_definition_bpmn20_xml(definition.id)
+    assert (xml_dto.bpmn20_xml or "").encode() == xml
+    assert ProcessDefinitionApi(client).get_process_definition_diagram(definition.id) == picture
+
+    resources = {
+        r.name: r for r in DeploymentApi(client).get_deployment_resources(deployment.id or "")
+    }
+    assert resources[f"{key}.png"].id
+    data = DeploymentApi(client).get_deployment_resource_data(
+        deployment.id or "", resources[f"{key}.png"].id or ""
+    )
+    assert data == picture
+
+    instance = ProcessDefinitionApi(client).start_process_instance_by_key(
+        key, StartProcessInstanceDto()
+    )
+    assert instance.id
+    blob = bytes(range(256)) * 40 + b"\r\n\x00\xff\r\n"
+    ProcessInstanceApi(client).set_process_instance_variable_binary(
+        instance.id, "blob", data=("blob.bin", blob), value_type="Bytes"
+    )
+    assert (
+        ProcessInstanceApi(client).get_process_instance_variable_binary(instance.id, "blob") == blob
+    )
+
+    variable = ProcessInstanceApi(client).get_process_instance_variable(
+        instance.id, "blob", deserialize_value=False
+    )
+    assert variable.type == "Bytes"
+
+
+def test_a_file_variable_keeps_its_file_name(client: sdk.ApiClient, deployments: list[str]) -> None:
+    _, instance_id, _ = start_user_task_process(client, deployments)
+    content = "größe,€\r\n1,2\r\n".encode()
+    ProcessInstanceApi(client).set_process_instance_variable_binary(
+        instance_id, "report", data=("report.csv", content), value_type="File"
+    )
+    variable = ProcessInstanceApi(client).get_process_instance_variable(
+        instance_id, "report", deserialize_value=False
+    )
+    assert variable.type == "File"
+    assert (variable.value_info or {}).get("filename") == "report.csv"
+    assert (
+        ProcessInstanceApi(client).get_process_instance_variable_binary(instance_id, "report")
+        == content
+    )
+
+
+def test_the_deployment_keeps_the_name_of_its_file(
+    client: sdk.ApiClient, deployments: list[str]
+) -> None:
+    key = unique("sdk-named")
+    deployment = deploy(client, key, user_task_process(key).encode(), file_name="my-order.bpmn")
+    deployments.append(deployment.id or "")
+    resources = DeploymentApi(client).get_deployment_resources(deployment.id or "")
+    assert [r.name for r in resources] == ["my-order.bpmn"]
+
+
+def test_errors_400_and_404_carry_status_type_and_message(client: sdk.ApiClient) -> None:
+    with pytest.raises(NotFoundException) as missing:
+        TaskApi(client).get_task("does-not-exist")
+    assert missing.value.status == 404
+    assert (missing.value.error_type or "").endswith("Exception")
+    assert "does-not-exist" in (missing.value.error_message or "")
+    assert missing.value.body and "does-not-exist" in missing.value.body
+
+    with pytest.raises(BadRequestException) as bad:
+        TaskApi(client).get_tasks(due_after="yesterday")
+    assert bad.value.status == 400
+    assert bad.value.error_type and bad.value.error_message
+
+
+def test_delete_the_deployment(client: sdk.ApiClient) -> None:
+    key = unique("sdk-delete")
+    deployment = deploy(client, key, user_task_process(key).encode())
+    assert deployment.id
+    ProcessDefinitionApi(client).start_process_instance_by_key(key, StartProcessInstanceDto())
+    assert DeploymentApi(client).get_deployment(deployment.id).id == deployment.id
+
+    DeploymentApi(client).delete_deployment(deployment.id, cascade=True)
+    with pytest.raises(NotFoundException) as gone:
+        DeploymentApi(client).get_deployment(deployment.id)
+    assert gone.value.status == 404
+    assert DeploymentApi(client).get_deployments(id=deployment.id) == []
+
+
+def test_the_csv_form_of_the_reports_through_the_raw_response(client: sdk.ApiClient) -> None:
+    """The generated methods read JSON: the CSV form of a report is the raw response of the
+    ``*_without_preload_content`` method with an Accept header (README, section Limitations)."""
+    groups = TaskApi(client).get_task_count_by_candidate_group_without_preload_content(
+        _headers={"Accept": "text/csv"}
+    )
+    assert groups.status == 200
+    assert groups.headers["Content-Type"].startswith("text/csv")
+    assert groups.data.decode().splitlines()[0] == "CANDIDATE_GROUP_NAME,TASK_COUNT"
+
+    duration = HistoricProcessInstanceApi(
+        client
+    ).get_historic_process_instance_duration_report_without_preload_content(
+        report_type="duration", period_unit="month", _headers={"Accept": "application/csv"}
+    )
+    assert duration.status == 200
+    assert duration.headers["Content-Type"].startswith("application/csv")
+    assert duration.data.decode().splitlines()[0] == "PERIOD,PERIOD_UNIT,MINIMUM,MAXIMUM,AVERAGE"
+
+
+def test_a_dotdot_path_parameter_is_refused_and_the_process_instance_survives(
+    client: sdk.ApiClient, deployments: list[str]
+) -> None:
+    """On a real engine ``DELETE /process-instance/{id}/variables/..`` is normalised to
+    ``DELETE /process-instance/{id}`` and deletes the instance, reported as a success."""
+    _, instance_id, _ = start_user_task_process(client, deployments)
+    for bad in ("..", ".", ""):
+        with pytest.raises(ValueError, match="path parameter"):
+            ProcessInstanceApi(client).delete_process_instance_variable(instance_id, bad)
+    assert ProcessInstanceApi(client).get_process_instance(instance_id).ended is False
+    # a name with a slash stays in its segment: the web server refuses the encoded slash (400) or
+    # the engine does not find the variable (404), and the instance is untouched
+    with pytest.raises(sdk.ApiException) as refused:
+        ProcessInstanceApi(client).delete_process_instance_variable(instance_id, "a/b")
+    assert refused.value.status in (400, 404)
+    assert ProcessInstanceApi(client).get_process_instance(instance_id).ended is False

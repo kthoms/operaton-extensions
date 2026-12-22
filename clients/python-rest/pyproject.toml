@@ -1,0 +1,73 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "operaton-rest-client"
+version = "0.1.0.dev0"
+description = "Calls the whole engine from Python: a typed client for the Operaton REST API, 1.0 to 2.2, generated from its OpenAPI document."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{ name = "the Operaton Extensions contributors" }]
+keywords = ["operaton", "bpmn", "rest", "openapi"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.15",
+  "Typing :: Typed",
+]
+dependencies = [
+  "urllib3>=2.7.0,<3",
+  "pydantic>=2.11,<3",
+  "python-dateutil>=2.8.2",
+  "typing-extensions>=4.7.1",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8",
+  "ruff>=0.6",
+  "mypy>=1.10",
+  "types-python-dateutil>=2.8.19",
+  "build>=1.2",
+]
+
+[project.urls]
+Homepage = "https://github.com/kthoms/operaton-extensions/tree/main/clients/python-rest"
+Repository = "https://github.com/kthoms/operaton-extensions"
+Issues = "https://github.com/kthoms/operaton-extensions/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/operaton_rest_client"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "openapi", "README.md", "LICENSE", "NOTICE", "extension.yml", "pyproject.toml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: needs a running Operaton engine (OPERATON_URL), deselect with -m 'not integration'"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+# the generated code is not formatted or style-checked: it is what OpenAPI Generator writes
+extend-exclude = [".venv", "example/.venv", "src/operaton_rest_client/generated"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "C4", "RUF"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["src"]
+strict = true
+
+[[tool.mypy.overrides]]
+# the generated code is checked as far as the generator's own annotations allow
+module = "operaton_rest_client.generated.*"
+ignore_errors = true
