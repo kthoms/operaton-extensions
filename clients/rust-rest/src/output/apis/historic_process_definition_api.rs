@@ -18,6 +18,73 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`get_cleanable_historic_process_instance_report`]
+#[derive(Clone, Debug, Default)]
+pub struct GetCleanableHistoricProcessInstanceReportParams {
+    /// Filter by process definition ids. Must be a comma-separated list of process definition ids.
+    pub process_definition_id_in: Option<String>,
+    /// Filter by process definition keys. Must be a comma-separated list of process definition keys.
+    pub process_definition_key_in: Option<String>,
+    /// Filter by a comma-separated list of tenant ids. A process definition must have one of the given  tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include process definitions which belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Only include process instances which have more than zero finished instances. Value may only be `true`, as `false` is the default behavior.
+    pub compact: Option<bool>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>
+}
+
+/// struct for passing parameters to the method [`get_cleanable_historic_process_instance_report_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetCleanableHistoricProcessInstanceReportCountParams {
+    /// Filter by process definition ids. Must be a comma-separated list of process definition ids.
+    pub process_definition_id_in: Option<String>,
+    /// Filter by process definition keys. Must be a comma-separated list of process definition keys.
+    pub process_definition_key_in: Option<String>,
+    /// Filter by a comma-separated list of tenant ids. A process definition must have one of the given  tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include process definitions which belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Only include process instances which have more than zero finished instances. Value may only be `true`, as `false` is the default behavior.
+    pub compact: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_historic_activity_statistics`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricActivityStatisticsParams {
+    /// The id of the process definition.
+    pub id: String,
+    /// Whether to include the number of canceled activity instances in the result or not. Valid values are `true` or `false`. Default: `false`.
+    pub canceled: Option<bool>,
+    /// Whether to include the number of finished activity instances in the result or not. Valid values are `true` or `false`. Default: `false`.
+    pub finished: Option<bool>,
+    /// Whether to include the number of activity instances which completed a scope in the result or not. Valid values are `true` or `false`. Default: `false`.
+    pub complete_scope: Option<bool>,
+    /// Whether to include the number of incidents. Valid values are `true` or `false`. Default: `false`.
+    pub incidents: Option<bool>,
+    /// Restrict to process instances that were started before the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/),  the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`,  e.g., `2013-01-23T14:42:45.000+0200`.
+    pub started_before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to process instances that were started after the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/),  the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`,  e.g., `2013-01-23T14:42:45.000+0200`.
+    pub started_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to process instances that were finished before the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/),  the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`,  e.g., `2013-01-23T14:42:45.000+0200`.
+    pub finished_before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to process instances that were finished after the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/),  the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`,  e.g., `2013-01-23T14:42:45.000+0200`.
+    pub finished_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to process instances with the given IDs. The IDs must be provided as a comma- separated list.
+    pub process_instance_id_in: Option<String>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>
+}
+
 
 /// struct for typed errors of method [`get_cleanable_historic_process_instance_report`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -49,54 +116,41 @@ pub enum GetHistoricActivityStatisticsError {
 
 
 /// Retrieves a report about a process definition and finished process instances relevant to history cleanup (see [History cleanup](https://docs.operaton.org/docs/documentation/user-guide/process-engine/history/history-cleanup)) so that you can tune the history time to live. These reports include the count of the finished historic process instances, cleanable process instances and basic process definition data - id, key, name and version. The size of the result set can be retrieved by using the [Get Cleanable Process Instance Report Count](#tag/Historic-Process-Definition/operation/getCleanableHistoricProcessInstanceReportCount) method.
-pub async fn get_cleanable_historic_process_instance_report(configuration: &configuration::Configuration, process_definition_id_in: Option<&str>, process_definition_key_in: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, compact: Option<bool>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::CleanableHistoricProcessInstanceReportResultDto>, Error<GetCleanableHistoricProcessInstanceReportError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_process_definition_id_in = process_definition_id_in;
-    let p_query_process_definition_key_in = process_definition_key_in;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_compact = compact;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
+pub async fn get_cleanable_historic_process_instance_report(configuration: &configuration::Configuration, params: GetCleanableHistoricProcessInstanceReportParams) -> Result<Vec<models::CleanableHistoricProcessInstanceReportResultDto>, Error<GetCleanableHistoricProcessInstanceReportError>> {
 
-    let uri_str = format!("{}/history/process-definition/cleanable-process-instance-report", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/process-definition/cleanable-process-instance-report", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_process_definition_id_in {
+    if let Some(ref param_value) = params.process_definition_id_in {
         req_builder = req_builder.query(&[("processDefinitionIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key_in {
+    if let Some(ref param_value) = params.process_definition_key_in {
         req_builder = req_builder.query(&[("processDefinitionKeyIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_compact {
+    if let Some(ref param_value) = params.compact {
         req_builder = req_builder.query(&[("compact", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -117,45 +171,34 @@ pub async fn get_cleanable_historic_process_instance_report(configuration: &conf
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::CleanableHistoricProcessInstanceReportResultDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetCleanableHistoricProcessInstanceReportError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of report results about a process definition and finished process instances relevant to history cleanup (see [History cleanup](https://docs.operaton.org/docs/documentation/user-guide/process-engine/history/history-cleanup)). Takes the same parameters as the [Get Cleanable Process Instance Report](#tag/Historic-Process-Definition/operation/getCleanableHistoricProcessInstanceReport) method.
-pub async fn get_cleanable_historic_process_instance_report_count(configuration: &configuration::Configuration, process_definition_id_in: Option<&str>, process_definition_key_in: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, compact: Option<bool>) -> Result<models::CountResultDto, Error<GetCleanableHistoricProcessInstanceReportCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_process_definition_id_in = process_definition_id_in;
-    let p_query_process_definition_key_in = process_definition_key_in;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_compact = compact;
+pub async fn get_cleanable_historic_process_instance_report_count(configuration: &configuration::Configuration, params: GetCleanableHistoricProcessInstanceReportCountParams) -> Result<models::CountResultDto, Error<GetCleanableHistoricProcessInstanceReportCountError>> {
 
-    let uri_str = format!("{}/history/process-definition/cleanable-process-instance-report/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/process-definition/cleanable-process-instance-report/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_process_definition_id_in {
+    if let Some(ref param_value) = params.process_definition_id_in {
         req_builder = req_builder.query(&[("processDefinitionIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key_in {
+    if let Some(ref param_value) = params.process_definition_key_in {
         req_builder = req_builder.query(&[("processDefinitionKeyIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_compact {
+    if let Some(ref param_value) = params.compact {
         req_builder = req_builder.query(&[("compact", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -176,70 +219,52 @@ pub async fn get_cleanable_historic_process_instance_report_count(configuration:
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetCleanableHistoricProcessInstanceReportCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves historic statistics of a given process definition, grouped by activities. These statistics include the number of running activity instances and, optionally, the number of canceled activity instances, finished activity instances and activity instances which completed a scope (i.e., in BPMN 2.0 manner: a scope is completed by an activity instance when the activity instance consumed a token but did not emit a new token). **Note:** This only includes historic data.
-pub async fn get_historic_activity_statistics(configuration: &configuration::Configuration, id: &str, canceled: Option<bool>, finished: Option<bool>, complete_scope: Option<bool>, incidents: Option<bool>, started_before: Option<chrono::DateTime<chrono::FixedOffset>>, started_after: Option<chrono::DateTime<chrono::FixedOffset>>, finished_before: Option<chrono::DateTime<chrono::FixedOffset>>, finished_after: Option<chrono::DateTime<chrono::FixedOffset>>, process_instance_id_in: Option<&str>, sort_by: Option<&str>, sort_order: Option<&str>) -> Result<Vec<models::HistoricActivityStatisticsDto>, Error<GetHistoricActivityStatisticsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_canceled = canceled;
-    let p_query_finished = finished;
-    let p_query_complete_scope = complete_scope;
-    let p_query_incidents = incidents;
-    let p_query_started_before = started_before;
-    let p_query_started_after = started_after;
-    let p_query_finished_before = finished_before;
-    let p_query_finished_after = finished_after;
-    let p_query_process_instance_id_in = process_instance_id_in;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
+pub async fn get_historic_activity_statistics(configuration: &configuration::Configuration, params: GetHistoricActivityStatisticsParams) -> Result<Vec<models::HistoricActivityStatisticsDto>, Error<GetHistoricActivityStatisticsError>> {
 
-    let uri_str = format!("{}/history/process-definition/{id}/statistics", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/history/process-definition/{id}/statistics", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_canceled {
+    if let Some(ref param_value) = params.canceled {
         req_builder = req_builder.query(&[("canceled", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_finished {
+    if let Some(ref param_value) = params.finished {
         req_builder = req_builder.query(&[("finished", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_complete_scope {
+    if let Some(ref param_value) = params.complete_scope {
         req_builder = req_builder.query(&[("completeScope", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incidents {
+    if let Some(ref param_value) = params.incidents {
         req_builder = req_builder.query(&[("incidents", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_started_before {
+    if let Some(ref param_value) = params.started_before {
         req_builder = req_builder.query(&[("startedBefore", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_started_after {
+    if let Some(ref param_value) = params.started_after {
         req_builder = req_builder.query(&[("startedAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_finished_before {
+    if let Some(ref param_value) = params.finished_before {
         req_builder = req_builder.query(&[("finishedBefore", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_finished_after {
+    if let Some(ref param_value) = params.finished_after {
         req_builder = req_builder.query(&[("finishedAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id_in {
+    if let Some(ref param_value) = params.process_instance_id_in {
         req_builder = req_builder.query(&[("processInstanceIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -260,9 +285,38 @@ pub async fn get_historic_activity_statistics(configuration: &configuration::Con
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricActivityStatisticsDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricActivityStatisticsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for GetCleanableHistoricProcessInstanceReportError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetCleanableHistoricProcessInstanceReportCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetHistoricActivityStatisticsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

@@ -18,6 +18,121 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`clear_incident_annotation`]
+#[derive(Clone, Debug, Default)]
+pub struct ClearIncidentAnnotationParams {
+    /// The id of the incident to clear the annotation at.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_incident`]
+#[derive(Clone, Debug, Default)]
+pub struct GetIncidentParams {
+    /// The id of the incident to be retrieved.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_incidents`]
+#[derive(Clone, Debug, Default)]
+pub struct GetIncidentsParams {
+    /// Restricts to incidents that have the given id.
+    pub incident_id: Option<String>,
+    /// Restricts to incidents that belong to the given incident type. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
+    pub incident_type: Option<String>,
+    /// Restricts to incidents that have the given incident message.
+    pub incident_message: Option<String>,
+    /// Restricts to incidents that incidents message is a substring of the given value. The string can include the wildcard character '%' to express like-strategy: starts with (`string%`), ends with (`%string`) or contains (`%string%`).
+    pub incident_message_like: Option<String>,
+    /// Restricts to incidents that belong to a process definition with the given id.
+    pub process_definition_id: Option<String>,
+    /// Restricts to incidents that belong to a process definition with the given keys. Must be a comma-separated list.
+    pub process_definition_key_in: Option<String>,
+    /// Restricts to incidents that belong to a process instance with the given id.
+    pub process_instance_id: Option<String>,
+    /// Restricts to incidents that belong to an execution with the given id.
+    pub execution_id: Option<String>,
+    /// Restricts to incidents that have an incidentTimestamp date before the given date.  By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub incident_timestamp_before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restricts to incidents that have an incidentTimestamp date after the given date.  By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub incident_timestamp_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restricts to incidents that belong to an activity with the given id.
+    pub activity_id: Option<String>,
+    /// Restricts to incidents that were created due to the failure of an activity with the given id.
+    pub failed_activity_id: Option<String>,
+    /// Restricts to incidents that have the given incident id as cause incident.
+    pub cause_incident_id: Option<String>,
+    /// Restricts to incidents that have the given incident id as root cause incident.
+    pub root_cause_incident_id: Option<String>,
+    /// Restricts to incidents that have the given parameter set as configuration.
+    pub configuration_filter: Option<String>,
+    /// Restricts to incidents that have one of the given comma-separated tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Restricts to incidents that have one of the given comma-separated job definition ids.
+    pub job_definition_id_in: Option<String>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>
+}
+
+/// struct for passing parameters to the method [`get_incidents_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetIncidentsCountParams {
+    /// Restricts to incidents that have the given id.
+    pub incident_id: Option<String>,
+    /// Restricts to incidents that belong to the given incident type. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
+    pub incident_type: Option<String>,
+    /// Restricts to incidents that have the given incident message.
+    pub incident_message: Option<String>,
+    /// Restricts to incidents that incidents message is a substring of the given value. The string can include the wildcard character '%' to express like-strategy: starts with (`string%`), ends with (`%string`) or contains (`%string%`).
+    pub incident_message_like: Option<String>,
+    /// Restricts to incidents that belong to a process definition with the given id.
+    pub process_definition_id: Option<String>,
+    /// Restricts to incidents that belong to a process definition with the given keys. Must be a comma-separated list.
+    pub process_definition_key_in: Option<String>,
+    /// Restricts to incidents that belong to a process instance with the given id.
+    pub process_instance_id: Option<String>,
+    /// Restricts to incidents that belong to an execution with the given id.
+    pub execution_id: Option<String>,
+    /// Restricts to incidents that have an incidentTimestamp date before the given date.  By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub incident_timestamp_before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restricts to incidents that have an incidentTimestamp date after the given date.  By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub incident_timestamp_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restricts to incidents that belong to an activity with the given id.
+    pub activity_id: Option<String>,
+    /// Restricts to incidents that were created due to the failure of an activity with the given id.
+    pub failed_activity_id: Option<String>,
+    /// Restricts to incidents that have the given incident id as cause incident.
+    pub cause_incident_id: Option<String>,
+    /// Restricts to incidents that have the given incident id as root cause incident.
+    pub root_cause_incident_id: Option<String>,
+    /// Restricts to incidents that have the given parameter set as configuration.
+    pub configuration_filter: Option<String>,
+    /// Restricts to incidents that have one of the given comma-separated tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Restricts to incidents that have one of the given comma-separated job definition ids.
+    pub job_definition_id_in: Option<String>
+}
+
+/// struct for passing parameters to the method [`resolve_incident`]
+#[derive(Clone, Debug, Default)]
+pub struct ResolveIncidentParams {
+    /// The id of the incident to be resolved.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`set_incident_annotation`]
+#[derive(Clone, Debug, Default)]
+pub struct SetIncidentAnnotationParams {
+    /// The id of the incident to clear the annotation at.
+    pub id: String,
+    pub annotation_dto: Option<models::AnnotationDto>
+}
+
 
 /// struct for typed errors of method [`clear_incident_annotation`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -82,19 +197,14 @@ pub enum SetIncidentAnnotationError {
 
 
 /// Clears the annotation of an incident with given id.
-pub async fn clear_incident_annotation(configuration: &configuration::Configuration, id: &str) -> Result<(), Error<ClearIncidentAnnotationError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn clear_incident_annotation(configuration: &configuration::Configuration, params: ClearIncidentAnnotationParams) -> Result<(), Error<ClearIncidentAnnotationError>> {
 
-    let uri_str = format!("{}/incident/{id}/annotation", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/incident/{id}/annotation", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -104,26 +214,19 @@ pub async fn clear_incident_annotation(configuration: &configuration::Configurat
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<ClearIncidentAnnotationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves an incident by ID.
-pub async fn get_incident(configuration: &configuration::Configuration, id: &str) -> Result<models::IncidentDto, Error<GetIncidentError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_incident(configuration: &configuration::Configuration, params: GetIncidentParams) -> Result<models::IncidentDto, Error<GetIncidentError>> {
 
-    let uri_str = format!("{}/incident/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/incident/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -144,109 +247,82 @@ pub async fn get_incident(configuration: &configuration::Configuration, id: &str
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::IncidentDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetIncidentError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for incidents that fulfill given parameters. The size of the result set can be retrieved by using the [Get Incident Count](#tag/Incident/operation/getIncidentsCount) method.
-pub async fn get_incidents(configuration: &configuration::Configuration, incident_id: Option<&str>, incident_type: Option<&str>, incident_message: Option<&str>, incident_message_like: Option<&str>, process_definition_id: Option<&str>, process_definition_key_in: Option<&str>, process_instance_id: Option<&str>, execution_id: Option<&str>, incident_timestamp_before: Option<chrono::DateTime<chrono::FixedOffset>>, incident_timestamp_after: Option<chrono::DateTime<chrono::FixedOffset>>, activity_id: Option<&str>, failed_activity_id: Option<&str>, cause_incident_id: Option<&str>, root_cause_incident_id: Option<&str>, configuration_filter: Option<&str>, tenant_id_in: Option<&str>, job_definition_id_in: Option<&str>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::IncidentDto>, Error<GetIncidentsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_incident_id = incident_id;
-    let p_query_incident_type = incident_type;
-    let p_query_incident_message = incident_message;
-    let p_query_incident_message_like = incident_message_like;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key_in = process_definition_key_in;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_execution_id = execution_id;
-    let p_query_incident_timestamp_before = incident_timestamp_before;
-    let p_query_incident_timestamp_after = incident_timestamp_after;
-    let p_query_activity_id = activity_id;
-    let p_query_failed_activity_id = failed_activity_id;
-    let p_query_cause_incident_id = cause_incident_id;
-    let p_query_root_cause_incident_id = root_cause_incident_id;
-    let p_query_configuration_filter = configuration_filter;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_job_definition_id_in = job_definition_id_in;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
+pub async fn get_incidents(configuration: &configuration::Configuration, params: GetIncidentsParams) -> Result<Vec<models::IncidentDto>, Error<GetIncidentsError>> {
 
-    let uri_str = format!("{}/incident", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/incident", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_incident_id {
+    if let Some(ref param_value) = params.incident_id {
         req_builder = req_builder.query(&[("incidentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_type {
+    if let Some(ref param_value) = params.incident_type {
         req_builder = req_builder.query(&[("incidentType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_message {
+    if let Some(ref param_value) = params.incident_message {
         req_builder = req_builder.query(&[("incidentMessage", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_message_like {
+    if let Some(ref param_value) = params.incident_message_like {
         req_builder = req_builder.query(&[("incidentMessageLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key_in {
+    if let Some(ref param_value) = params.process_definition_key_in {
         req_builder = req_builder.query(&[("processDefinitionKeyIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id {
+    if let Some(ref param_value) = params.execution_id {
         req_builder = req_builder.query(&[("executionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_timestamp_before {
+    if let Some(ref param_value) = params.incident_timestamp_before {
         req_builder = req_builder.query(&[("incidentTimestampBefore", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_incident_timestamp_after {
+    if let Some(ref param_value) = params.incident_timestamp_after {
         req_builder = req_builder.query(&[("incidentTimestampAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_activity_id {
+    if let Some(ref param_value) = params.activity_id {
         req_builder = req_builder.query(&[("activityId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_failed_activity_id {
+    if let Some(ref param_value) = params.failed_activity_id {
         req_builder = req_builder.query(&[("failedActivityId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_cause_incident_id {
+    if let Some(ref param_value) = params.cause_incident_id {
         req_builder = req_builder.query(&[("causeIncidentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_root_cause_incident_id {
+    if let Some(ref param_value) = params.root_cause_incident_id {
         req_builder = req_builder.query(&[("rootCauseIncidentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_configuration_filter {
+    if let Some(ref param_value) = params.configuration_filter {
         req_builder = req_builder.query(&[("configuration", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_definition_id_in {
+    if let Some(ref param_value) = params.job_definition_id_in {
         req_builder = req_builder.query(&[("jobDefinitionIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -267,93 +343,70 @@ pub async fn get_incidents(configuration: &configuration::Configuration, inciden
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::IncidentDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetIncidentsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of incidents that fulfill given parameters. Takes the same parameters as the [Get Incidents](#tag/Incident/operation/getIncidents) method.
-pub async fn get_incidents_count(configuration: &configuration::Configuration, incident_id: Option<&str>, incident_type: Option<&str>, incident_message: Option<&str>, incident_message_like: Option<&str>, process_definition_id: Option<&str>, process_definition_key_in: Option<&str>, process_instance_id: Option<&str>, execution_id: Option<&str>, incident_timestamp_before: Option<chrono::DateTime<chrono::FixedOffset>>, incident_timestamp_after: Option<chrono::DateTime<chrono::FixedOffset>>, activity_id: Option<&str>, failed_activity_id: Option<&str>, cause_incident_id: Option<&str>, root_cause_incident_id: Option<&str>, configuration_filter: Option<&str>, tenant_id_in: Option<&str>, job_definition_id_in: Option<&str>) -> Result<models::CountResultDto, Error<GetIncidentsCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_incident_id = incident_id;
-    let p_query_incident_type = incident_type;
-    let p_query_incident_message = incident_message;
-    let p_query_incident_message_like = incident_message_like;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key_in = process_definition_key_in;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_execution_id = execution_id;
-    let p_query_incident_timestamp_before = incident_timestamp_before;
-    let p_query_incident_timestamp_after = incident_timestamp_after;
-    let p_query_activity_id = activity_id;
-    let p_query_failed_activity_id = failed_activity_id;
-    let p_query_cause_incident_id = cause_incident_id;
-    let p_query_root_cause_incident_id = root_cause_incident_id;
-    let p_query_configuration_filter = configuration_filter;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_job_definition_id_in = job_definition_id_in;
+pub async fn get_incidents_count(configuration: &configuration::Configuration, params: GetIncidentsCountParams) -> Result<models::CountResultDto, Error<GetIncidentsCountError>> {
 
-    let uri_str = format!("{}/incident/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/incident/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_incident_id {
+    if let Some(ref param_value) = params.incident_id {
         req_builder = req_builder.query(&[("incidentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_type {
+    if let Some(ref param_value) = params.incident_type {
         req_builder = req_builder.query(&[("incidentType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_message {
+    if let Some(ref param_value) = params.incident_message {
         req_builder = req_builder.query(&[("incidentMessage", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_message_like {
+    if let Some(ref param_value) = params.incident_message_like {
         req_builder = req_builder.query(&[("incidentMessageLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key_in {
+    if let Some(ref param_value) = params.process_definition_key_in {
         req_builder = req_builder.query(&[("processDefinitionKeyIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id {
+    if let Some(ref param_value) = params.execution_id {
         req_builder = req_builder.query(&[("executionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_timestamp_before {
+    if let Some(ref param_value) = params.incident_timestamp_before {
         req_builder = req_builder.query(&[("incidentTimestampBefore", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_incident_timestamp_after {
+    if let Some(ref param_value) = params.incident_timestamp_after {
         req_builder = req_builder.query(&[("incidentTimestampAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_activity_id {
+    if let Some(ref param_value) = params.activity_id {
         req_builder = req_builder.query(&[("activityId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_failed_activity_id {
+    if let Some(ref param_value) = params.failed_activity_id {
         req_builder = req_builder.query(&[("failedActivityId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_cause_incident_id {
+    if let Some(ref param_value) = params.cause_incident_id {
         req_builder = req_builder.query(&[("causeIncidentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_root_cause_incident_id {
+    if let Some(ref param_value) = params.root_cause_incident_id {
         req_builder = req_builder.query(&[("rootCauseIncidentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_configuration_filter {
+    if let Some(ref param_value) = params.configuration_filter {
         req_builder = req_builder.query(&[("configuration", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_definition_id_in {
+    if let Some(ref param_value) = params.job_definition_id_in {
         req_builder = req_builder.query(&[("jobDefinitionIdIn", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -374,26 +427,19 @@ pub async fn get_incidents_count(configuration: &configuration::Configuration, i
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetIncidentsCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Resolves an incident with given id.
-pub async fn resolve_incident(configuration: &configuration::Configuration, id: &str) -> Result<(), Error<ResolveIncidentError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn resolve_incident(configuration: &configuration::Configuration, params: ResolveIncidentParams) -> Result<(), Error<ResolveIncidentError>> {
 
-    let uri_str = format!("{}/incident/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/incident/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -403,28 +449,20 @@ pub async fn resolve_incident(configuration: &configuration::Configuration, id: 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<ResolveIncidentError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Sets the annotation of an incident with given id.
-pub async fn set_incident_annotation(configuration: &configuration::Configuration, id: &str, annotation_dto: Option<models::AnnotationDto>) -> Result<(), Error<SetIncidentAnnotationError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_annotation_dto = annotation_dto;
+pub async fn set_incident_annotation(configuration: &configuration::Configuration, params: SetIncidentAnnotationParams) -> Result<(), Error<SetIncidentAnnotationError>> {
 
-    let uri_str = format!("{}/incident/{id}/annotation", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/incident/{id}/annotation", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_annotation_dto);
+    req_builder = req_builder.json(&params.annotation_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -434,9 +472,74 @@ pub async fn set_incident_annotation(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetIncidentAnnotationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for ClearIncidentAnnotationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetIncidentError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetIncidentsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetIncidentsCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for ResolveIncidentError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetIncidentAnnotationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

@@ -18,6 +18,229 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`delete_job`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteJobParams {
+    /// The id of the job to be deleted.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`execute_job`]
+#[derive(Clone, Debug, Default)]
+pub struct ExecuteJobParams {
+    /// The id of the job to be executed.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_job`]
+#[derive(Clone, Debug, Default)]
+pub struct GetJobParams {
+    /// The id of the job to be retrieved.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_jobs`]
+#[derive(Clone, Debug, Default)]
+pub struct GetJobsParams {
+    /// Filter by job id.
+    pub job_id: Option<String>,
+    /// Filter by a comma-separated list of job ids.
+    pub job_ids: Option<String>,
+    /// Only select jobs which exist for the given job definition.
+    pub job_definition_id: Option<String>,
+    /// Only select jobs which exist for the given process instance.
+    pub process_instance_id: Option<String>,
+    /// Only select jobs which exist for the given comma-separated list of process instance ids.
+    pub process_instance_ids: Option<String>,
+    /// Only select jobs which exist for the given execution.
+    pub execution_id: Option<String>,
+    /// Filter by the id of the process definition the jobs run on.
+    pub process_definition_id: Option<String>,
+    /// Filter by the key of the process definition the jobs run on.
+    pub process_definition_key: Option<String>,
+    /// Only select jobs which exist for an activity with the given id.
+    pub activity_id: Option<String>,
+    /// Only select jobs which have retries left. Value may only be `true`, as `false` is the default behavior.
+    pub with_retries_left: Option<bool>,
+    /// Only select jobs which are executable, i.e., retries > 0 and due date is `null` or due date is in the past. Value may only be `true`, as `false` is the default behavior.
+    pub executable: Option<bool>,
+    /// Only select jobs that are timers. Cannot be used together with `messages`. Value may only be `true`, as `false` is the default behavior.
+    pub timers: Option<bool>,
+    /// Only select jobs that are messages. Cannot be used together with `timers`. Value may only be `true`, as `false` is the default behavior.
+    pub messages: Option<bool>,
+    /// Only select jobs where the due date is lower or higher than the given date. Due date expressions are comma-separated and are structured as follows:  A valid condition value has the form `operator_value`. `operator` is the comparison operator to be used and `value` the date value as string.  Valid operator values are: `gt` - greater than; `lt` - lower than. `value` may not contain underscore or comma characters.
+    pub due_dates: Option<String>,
+    /// Only select jobs created before or after the given date.  Create time expressions are comma-separated and are structured as follows:  A valid condition value has the form `operator_value`. `operator` is the comparison operator to be used and `value` the date value as string.  Valid operator values are: `gt` - greater than; `lt` - lower than. `value` may not contain underscore or comma characters.
+    pub create_times: Option<String>,
+    /// Only select jobs that failed due to an exception. Value may only be `true`, as `false` is the default behavior.
+    pub with_exception: Option<bool>,
+    /// Only select jobs that failed due to an exception with the given message.
+    pub exception_message: Option<String>,
+    /// Only select jobs that failed due to an exception at an activity with the given id.
+    pub failed_activity_id: Option<String>,
+    /// Only select jobs which have no retries left. Value may only be `true`, as `false` is the default behavior.
+    pub no_retries_left: Option<bool>,
+    /// Only include active jobs. Value may only be `true`, as `false` is the default behavior.
+    pub active: Option<bool>,
+    /// Only include suspended jobs. Value may only be `true`, as `false` is the default behavior.
+    pub suspended: Option<bool>,
+    /// Only include jobs with a priority lower than or equal to the given value. Value must be a valid `long` value.
+    pub priority_lower_than_or_equals: Option<i64>,
+    /// Only include jobs with a priority higher than or equal to the given value. Value must be a valid `long` value.
+    pub priority_higher_than_or_equals: Option<i64>,
+    /// Only include jobs which belong to one of the passed comma-separated tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include jobs which belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Include jobs which belong to no tenant. Can be used in combination with `tenantIdIn`. Value may only be `true`, as `false` is the default behavior.
+    pub include_jobs_without_tenant_id: Option<bool>,
+    /// Only select jobs which are acquired, i.e.,  lock expiration date is not null, lock expiration date is in future. Value may only be `true`, as `false` is the default behavior. This does not take account if the job is suspended. This filter can be used with the suspension filter.
+    pub acquired: Option<bool>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>
+}
+
+/// struct for passing parameters to the method [`get_jobs_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetJobsCountParams {
+    /// Filter by job id.
+    pub job_id: Option<String>,
+    /// Filter by a comma-separated list of job ids.
+    pub job_ids: Option<String>,
+    /// Only select jobs which exist for the given job definition.
+    pub job_definition_id: Option<String>,
+    /// Only select jobs which exist for the given process instance.
+    pub process_instance_id: Option<String>,
+    /// Only select jobs which exist for the given comma-separated list of process instance ids.
+    pub process_instance_ids: Option<String>,
+    /// Only select jobs which exist for the given execution.
+    pub execution_id: Option<String>,
+    /// Filter by the id of the process definition the jobs run on.
+    pub process_definition_id: Option<String>,
+    /// Filter by the key of the process definition the jobs run on.
+    pub process_definition_key: Option<String>,
+    /// Only select jobs which exist for an activity with the given id.
+    pub activity_id: Option<String>,
+    /// Only select jobs which have retries left. Value may only be `true`, as `false` is the default behavior.
+    pub with_retries_left: Option<bool>,
+    /// Only select jobs which are executable, i.e., retries > 0 and due date is `null` or due date is in the past. Value may only be `true`, as `false` is the default behavior.
+    pub executable: Option<bool>,
+    /// Only select jobs that are timers. Cannot be used together with `messages`. Value may only be `true`, as `false` is the default behavior.
+    pub timers: Option<bool>,
+    /// Only select jobs that are messages. Cannot be used together with `timers`. Value may only be `true`, as `false` is the default behavior.
+    pub messages: Option<bool>,
+    /// Only select jobs where the due date is lower or higher than the given date. Due date expressions are comma-separated and are structured as follows:  A valid condition value has the form `operator_value`. `operator` is the comparison operator to be used and `value` the date value as string.  Valid operator values are: `gt` - greater than; `lt` - lower than. `value` may not contain underscore or comma characters.
+    pub due_dates: Option<String>,
+    /// Only select jobs created before or after the given date.  Create time expressions are comma-separated and are structured as follows:  A valid condition value has the form `operator_value`. `operator` is the comparison operator to be used and `value` the date value as string.  Valid operator values are: `gt` - greater than; `lt` - lower than. `value` may not contain underscore or comma characters.
+    pub create_times: Option<String>,
+    /// Only select jobs that failed due to an exception. Value may only be `true`, as `false` is the default behavior.
+    pub with_exception: Option<bool>,
+    /// Only select jobs that failed due to an exception with the given message.
+    pub exception_message: Option<String>,
+    /// Only select jobs that failed due to an exception at an activity with the given id.
+    pub failed_activity_id: Option<String>,
+    /// Only select jobs which have no retries left. Value may only be `true`, as `false` is the default behavior.
+    pub no_retries_left: Option<bool>,
+    /// Only include active jobs. Value may only be `true`, as `false` is the default behavior.
+    pub active: Option<bool>,
+    /// Only include suspended jobs. Value may only be `true`, as `false` is the default behavior.
+    pub suspended: Option<bool>,
+    /// Only include jobs with a priority lower than or equal to the given value. Value must be a valid `long` value.
+    pub priority_lower_than_or_equals: Option<i64>,
+    /// Only include jobs with a priority higher than or equal to the given value. Value must be a valid `long` value.
+    pub priority_higher_than_or_equals: Option<i64>,
+    /// Only include jobs which belong to one of the passed comma-separated tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include jobs which belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Include jobs which belong to no tenant. Can be used in combination with `tenantIdIn`. Value may only be `true`, as `false` is the default behavior.
+    pub include_jobs_without_tenant_id: Option<bool>,
+    /// Only select jobs which are acquired, i.e.,  lock expiration date is not null, lock expiration date is in future. Value may only be `true`, as `false` is the default behavior. This does not take account if the job is suspended. This filter can be used with the suspension filter.
+    pub acquired: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_stacktrace`]
+#[derive(Clone, Debug, Default)]
+pub struct GetStacktraceParams {
+    /// The id of the job to get the exception stacktrace for.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`query_jobs`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryJobsParams {
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>,
+    pub job_query_dto: Option<models::JobQueryDto>
+}
+
+/// struct for passing parameters to the method [`query_jobs_count`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryJobsCountParams {
+    pub job_query_dto: Option<models::JobQueryDto>
+}
+
+/// struct for passing parameters to the method [`recalculate_duedate`]
+#[derive(Clone, Debug, Default)]
+pub struct RecalculateDuedateParams {
+    /// The id of the job to be updated.
+    pub id: String,
+    /// Recalculate the due date based on the creation date of the job or the current date. Value may only be `false`, as `true` is the default behavior. 
+    pub creation_date_based: Option<bool>
+}
+
+/// struct for passing parameters to the method [`set_job_duedate`]
+#[derive(Clone, Debug, Default)]
+pub struct SetJobDuedateParams {
+    /// The id of the job to be updated.
+    pub id: String,
+    pub job_duedate_dto: Option<models::JobDuedateDto>
+}
+
+/// struct for passing parameters to the method [`set_job_priority`]
+#[derive(Clone, Debug, Default)]
+pub struct SetJobPriorityParams {
+    /// The id of the job to be updated.
+    pub id: String,
+    pub priority_dto: Option<models::PriorityDto>
+}
+
+/// struct for passing parameters to the method [`set_job_retries`]
+#[derive(Clone, Debug, Default)]
+pub struct SetJobRetriesParams {
+    /// The id of the job to be updated.
+    pub id: String,
+    pub job_retries_dto: Option<models::JobRetriesDto>
+}
+
+/// struct for passing parameters to the method [`set_job_retries_async_operation`]
+#[derive(Clone, Debug, Default)]
+pub struct SetJobRetriesAsyncOperationParams {
+    pub set_job_retries_dto: Option<models::SetJobRetriesDto>
+}
+
+/// struct for passing parameters to the method [`update_job_suspension_state`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateJobSuspensionStateParams {
+    /// The id of the job to activate or suspend.
+    pub id: String,
+    pub suspension_state_dto: Option<models::SuspensionStateDto>
+}
+
+/// struct for passing parameters to the method [`update_suspension_state_by`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateSuspensionStateByParams {
+    pub job_suspension_state_dto: Option<models::JobSuspensionStateDto>
+}
+
 
 /// struct for typed errors of method [`delete_job`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -170,19 +393,14 @@ pub enum UpdateSuspensionStateByError {
 
 
 /// Deletes a job by id.
-pub async fn delete_job(configuration: &configuration::Configuration, id: &str) -> Result<(), Error<DeleteJobError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn delete_job(configuration: &configuration::Configuration, params: DeleteJobParams) -> Result<(), Error<DeleteJobError>> {
 
-    let uri_str = format!("{}/job/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/job/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -192,26 +410,19 @@ pub async fn delete_job(configuration: &configuration::Configuration, id: &str) 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteJobError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Executes a job by id. **Note:** The execution of the job happens synchronously in the same thread.
-pub async fn execute_job(configuration: &configuration::Configuration, id: &str) -> Result<(), Error<ExecuteJobError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn execute_job(configuration: &configuration::Configuration, params: ExecuteJobParams) -> Result<(), Error<ExecuteJobError>> {
 
-    let uri_str = format!("{}/job/{id}/execute", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/job/{id}/execute", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -221,26 +432,19 @@ pub async fn execute_job(configuration: &configuration::Configuration, id: &str)
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<ExecuteJobError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves a job by id, according to the `Job` interface in the engine.
-pub async fn get_job(configuration: &configuration::Configuration, id: &str) -> Result<models::JobDto, Error<GetJobError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_job(configuration: &configuration::Configuration, params: GetJobParams) -> Result<models::JobDto, Error<GetJobError>> {
 
-    let uri_str = format!("{}/job/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/job/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -261,149 +465,112 @@ pub async fn get_job(configuration: &configuration::Configuration, id: &str) -> 
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::JobDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetJobError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for jobs that fulfill given parameters. The size of the result set can be retrieved by using the [Get Job Count](#tag/Job/operation/getJobsCount) method.
-pub async fn get_jobs(configuration: &configuration::Configuration, job_id: Option<&str>, job_ids: Option<&str>, job_definition_id: Option<&str>, process_instance_id: Option<&str>, process_instance_ids: Option<&str>, execution_id: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, activity_id: Option<&str>, with_retries_left: Option<bool>, executable: Option<bool>, timers: Option<bool>, messages: Option<bool>, due_dates: Option<&str>, create_times: Option<&str>, with_exception: Option<bool>, exception_message: Option<&str>, failed_activity_id: Option<&str>, no_retries_left: Option<bool>, active: Option<bool>, suspended: Option<bool>, priority_lower_than_or_equals: Option<i64>, priority_higher_than_or_equals: Option<i64>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, include_jobs_without_tenant_id: Option<bool>, acquired: Option<bool>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::JobDto>, Error<GetJobsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_job_id = job_id;
-    let p_query_job_ids = job_ids;
-    let p_query_job_definition_id = job_definition_id;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_process_instance_ids = process_instance_ids;
-    let p_query_execution_id = execution_id;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_activity_id = activity_id;
-    let p_query_with_retries_left = with_retries_left;
-    let p_query_executable = executable;
-    let p_query_timers = timers;
-    let p_query_messages = messages;
-    let p_query_due_dates = due_dates;
-    let p_query_create_times = create_times;
-    let p_query_with_exception = with_exception;
-    let p_query_exception_message = exception_message;
-    let p_query_failed_activity_id = failed_activity_id;
-    let p_query_no_retries_left = no_retries_left;
-    let p_query_active = active;
-    let p_query_suspended = suspended;
-    let p_query_priority_lower_than_or_equals = priority_lower_than_or_equals;
-    let p_query_priority_higher_than_or_equals = priority_higher_than_or_equals;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_include_jobs_without_tenant_id = include_jobs_without_tenant_id;
-    let p_query_acquired = acquired;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
+pub async fn get_jobs(configuration: &configuration::Configuration, params: GetJobsParams) -> Result<Vec<models::JobDto>, Error<GetJobsError>> {
 
-    let uri_str = format!("{}/job", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/job", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_job_id {
+    if let Some(ref param_value) = params.job_id {
         req_builder = req_builder.query(&[("jobId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_ids {
+    if let Some(ref param_value) = params.job_ids {
         req_builder = req_builder.query(&[("jobIds", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_definition_id {
+    if let Some(ref param_value) = params.job_definition_id {
         req_builder = req_builder.query(&[("jobDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_ids {
+    if let Some(ref param_value) = params.process_instance_ids {
         req_builder = req_builder.query(&[("processInstanceIds", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id {
+    if let Some(ref param_value) = params.execution_id {
         req_builder = req_builder.query(&[("executionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id {
+    if let Some(ref param_value) = params.activity_id {
         req_builder = req_builder.query(&[("activityId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_with_retries_left {
+    if let Some(ref param_value) = params.with_retries_left {
         req_builder = req_builder.query(&[("withRetriesLeft", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_executable {
+    if let Some(ref param_value) = params.executable {
         req_builder = req_builder.query(&[("executable", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_timers {
+    if let Some(ref param_value) = params.timers {
         req_builder = req_builder.query(&[("timers", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_messages {
+    if let Some(ref param_value) = params.messages {
         req_builder = req_builder.query(&[("messages", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_due_dates {
+    if let Some(ref param_value) = params.due_dates {
         req_builder = req_builder.query(&[("dueDates", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_create_times {
+    if let Some(ref param_value) = params.create_times {
         req_builder = req_builder.query(&[("createTimes", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_with_exception {
+    if let Some(ref param_value) = params.with_exception {
         req_builder = req_builder.query(&[("withException", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_exception_message {
+    if let Some(ref param_value) = params.exception_message {
         req_builder = req_builder.query(&[("exceptionMessage", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_failed_activity_id {
+    if let Some(ref param_value) = params.failed_activity_id {
         req_builder = req_builder.query(&[("failedActivityId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_no_retries_left {
+    if let Some(ref param_value) = params.no_retries_left {
         req_builder = req_builder.query(&[("noRetriesLeft", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_active {
+    if let Some(ref param_value) = params.active {
         req_builder = req_builder.query(&[("active", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_suspended {
+    if let Some(ref param_value) = params.suspended {
         req_builder = req_builder.query(&[("suspended", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_priority_lower_than_or_equals {
+    if let Some(ref param_value) = params.priority_lower_than_or_equals {
         req_builder = req_builder.query(&[("priorityLowerThanOrEquals", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_priority_higher_than_or_equals {
+    if let Some(ref param_value) = params.priority_higher_than_or_equals {
         req_builder = req_builder.query(&[("priorityHigherThanOrEquals", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_jobs_without_tenant_id {
+    if let Some(ref param_value) = params.include_jobs_without_tenant_id {
         req_builder = req_builder.query(&[("includeJobsWithoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_acquired {
+    if let Some(ref param_value) = params.acquired {
         req_builder = req_builder.query(&[("acquired", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -424,133 +591,100 @@ pub async fn get_jobs(configuration: &configuration::Configuration, job_id: Opti
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::JobDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetJobsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of jobs that fulfill given parameters. Takes the same parameters as the [Get Jobs](#tag/Job/operation/getJobs) method.
-pub async fn get_jobs_count(configuration: &configuration::Configuration, job_id: Option<&str>, job_ids: Option<&str>, job_definition_id: Option<&str>, process_instance_id: Option<&str>, process_instance_ids: Option<&str>, execution_id: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, activity_id: Option<&str>, with_retries_left: Option<bool>, executable: Option<bool>, timers: Option<bool>, messages: Option<bool>, due_dates: Option<&str>, create_times: Option<&str>, with_exception: Option<bool>, exception_message: Option<&str>, failed_activity_id: Option<&str>, no_retries_left: Option<bool>, active: Option<bool>, suspended: Option<bool>, priority_lower_than_or_equals: Option<i64>, priority_higher_than_or_equals: Option<i64>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, include_jobs_without_tenant_id: Option<bool>, acquired: Option<bool>) -> Result<models::CountResultDto, Error<GetJobsCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_job_id = job_id;
-    let p_query_job_ids = job_ids;
-    let p_query_job_definition_id = job_definition_id;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_process_instance_ids = process_instance_ids;
-    let p_query_execution_id = execution_id;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_activity_id = activity_id;
-    let p_query_with_retries_left = with_retries_left;
-    let p_query_executable = executable;
-    let p_query_timers = timers;
-    let p_query_messages = messages;
-    let p_query_due_dates = due_dates;
-    let p_query_create_times = create_times;
-    let p_query_with_exception = with_exception;
-    let p_query_exception_message = exception_message;
-    let p_query_failed_activity_id = failed_activity_id;
-    let p_query_no_retries_left = no_retries_left;
-    let p_query_active = active;
-    let p_query_suspended = suspended;
-    let p_query_priority_lower_than_or_equals = priority_lower_than_or_equals;
-    let p_query_priority_higher_than_or_equals = priority_higher_than_or_equals;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_include_jobs_without_tenant_id = include_jobs_without_tenant_id;
-    let p_query_acquired = acquired;
+pub async fn get_jobs_count(configuration: &configuration::Configuration, params: GetJobsCountParams) -> Result<models::CountResultDto, Error<GetJobsCountError>> {
 
-    let uri_str = format!("{}/job/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/job/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_job_id {
+    if let Some(ref param_value) = params.job_id {
         req_builder = req_builder.query(&[("jobId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_ids {
+    if let Some(ref param_value) = params.job_ids {
         req_builder = req_builder.query(&[("jobIds", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_definition_id {
+    if let Some(ref param_value) = params.job_definition_id {
         req_builder = req_builder.query(&[("jobDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_ids {
+    if let Some(ref param_value) = params.process_instance_ids {
         req_builder = req_builder.query(&[("processInstanceIds", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id {
+    if let Some(ref param_value) = params.execution_id {
         req_builder = req_builder.query(&[("executionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id {
+    if let Some(ref param_value) = params.activity_id {
         req_builder = req_builder.query(&[("activityId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_with_retries_left {
+    if let Some(ref param_value) = params.with_retries_left {
         req_builder = req_builder.query(&[("withRetriesLeft", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_executable {
+    if let Some(ref param_value) = params.executable {
         req_builder = req_builder.query(&[("executable", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_timers {
+    if let Some(ref param_value) = params.timers {
         req_builder = req_builder.query(&[("timers", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_messages {
+    if let Some(ref param_value) = params.messages {
         req_builder = req_builder.query(&[("messages", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_due_dates {
+    if let Some(ref param_value) = params.due_dates {
         req_builder = req_builder.query(&[("dueDates", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_create_times {
+    if let Some(ref param_value) = params.create_times {
         req_builder = req_builder.query(&[("createTimes", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_with_exception {
+    if let Some(ref param_value) = params.with_exception {
         req_builder = req_builder.query(&[("withException", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_exception_message {
+    if let Some(ref param_value) = params.exception_message {
         req_builder = req_builder.query(&[("exceptionMessage", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_failed_activity_id {
+    if let Some(ref param_value) = params.failed_activity_id {
         req_builder = req_builder.query(&[("failedActivityId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_no_retries_left {
+    if let Some(ref param_value) = params.no_retries_left {
         req_builder = req_builder.query(&[("noRetriesLeft", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_active {
+    if let Some(ref param_value) = params.active {
         req_builder = req_builder.query(&[("active", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_suspended {
+    if let Some(ref param_value) = params.suspended {
         req_builder = req_builder.query(&[("suspended", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_priority_lower_than_or_equals {
+    if let Some(ref param_value) = params.priority_lower_than_or_equals {
         req_builder = req_builder.query(&[("priorityLowerThanOrEquals", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_priority_higher_than_or_equals {
+    if let Some(ref param_value) = params.priority_higher_than_or_equals {
         req_builder = req_builder.query(&[("priorityHigherThanOrEquals", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_jobs_without_tenant_id {
+    if let Some(ref param_value) = params.include_jobs_without_tenant_id {
         req_builder = req_builder.query(&[("includeJobsWithoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_acquired {
+    if let Some(ref param_value) = params.acquired {
         req_builder = req_builder.query(&[("acquired", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -571,26 +705,19 @@ pub async fn get_jobs_count(configuration: &configuration::Configuration, job_id
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetJobsCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the exception stacktrace corresponding to the passed job id.
-pub async fn get_stacktrace(configuration: &configuration::Configuration, id: &str) -> Result<String, Error<GetStacktraceError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_stacktrace(configuration: &configuration::Configuration, params: GetStacktraceParams) -> Result<Option<String>, Error<GetStacktraceError>> {
 
-    let uri_str = format!("{}/job/{id}/stacktrace", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/job/{id}/stacktrace", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -604,42 +731,36 @@ pub async fn get_stacktrace(configuration: &configuration::Configuration, id: &s
     let content_type = super::ContentType::from(content_type);
 
     if !status.is_client_error() && !status.is_server_error() {
+        if status == reqwest::StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Ok(content),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)).map(Some),
+            ContentType::Text => return Ok(Some(content)),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `String`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetStacktraceError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for jobs that fulfill given parameters. This method is slightly more powerful than the [Get Jobs](#tag/Job/operation/getJobs) method because it allows filtering by multiple jobs of types `String`, `Number` or `Boolean`.
-pub async fn query_jobs(configuration: &configuration::Configuration, first_result: Option<i32>, max_results: Option<i32>, job_query_dto: Option<models::JobQueryDto>) -> Result<Vec<models::JobDto>, Error<QueryJobsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
-    let p_body_job_query_dto = job_query_dto;
+pub async fn query_jobs(configuration: &configuration::Configuration, params: QueryJobsParams) -> Result<Vec<models::JobDto>, Error<QueryJobsError>> {
 
-    let uri_str = format!("{}/job", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/job", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_job_query_dto);
+    req_builder = req_builder.json(&params.job_query_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -660,27 +781,20 @@ pub async fn query_jobs(configuration: &configuration::Configuration, first_resu
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::JobDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryJobsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for jobs that fulfill given parameters. This method takes the same message body as the [Get Jobs POST](#tag/Job/operation/queryJobs) method and therefore it is slightly more powerful than the [Get Job Count](#tag/Job/operation/getJobsCount) method.
-pub async fn query_jobs_count(configuration: &configuration::Configuration, job_query_dto: Option<models::JobQueryDto>) -> Result<models::CountResultDto, Error<QueryJobsCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_job_query_dto = job_query_dto;
+pub async fn query_jobs_count(configuration: &configuration::Configuration, params: QueryJobsCountParams) -> Result<models::CountResultDto, Error<QueryJobsCountError>> {
 
-    let uri_str = format!("{}/job/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/job/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_job_query_dto);
+    req_builder = req_builder.json(&params.job_query_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -701,30 +815,22 @@ pub async fn query_jobs_count(configuration: &configuration::Configuration, job_
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryJobsCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Recalculates the due date of a job by id.
-pub async fn recalculate_duedate(configuration: &configuration::Configuration, id: &str, creation_date_based: Option<bool>) -> Result<(), Error<RecalculateDuedateError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_creation_date_based = creation_date_based;
+pub async fn recalculate_duedate(configuration: &configuration::Configuration, params: RecalculateDuedateParams) -> Result<(), Error<RecalculateDuedateError>> {
 
-    let uri_str = format!("{}/job/{id}/duedate/recalculate", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/job/{id}/duedate/recalculate", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
-    if let Some(ref param_value) = p_query_creation_date_based {
+    if let Some(ref param_value) = params.creation_date_based {
         req_builder = req_builder.query(&[("creationDateBased", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -734,28 +840,20 @@ pub async fn recalculate_duedate(configuration: &configuration::Configuration, i
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<RecalculateDuedateError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Updates the due date of a job by id.
-pub async fn set_job_duedate(configuration: &configuration::Configuration, id: &str, job_duedate_dto: Option<models::JobDuedateDto>) -> Result<(), Error<SetJobDuedateError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_job_duedate_dto = job_duedate_dto;
+pub async fn set_job_duedate(configuration: &configuration::Configuration, params: SetJobDuedateParams) -> Result<(), Error<SetJobDuedateError>> {
 
-    let uri_str = format!("{}/job/{id}/duedate", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/job/{id}/duedate", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_job_duedate_dto);
+    req_builder = req_builder.json(&params.job_duedate_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -765,28 +863,20 @@ pub async fn set_job_duedate(configuration: &configuration::Configuration, id: &
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetJobDuedateError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Sets the execution priority of a job by id.
-pub async fn set_job_priority(configuration: &configuration::Configuration, id: &str, priority_dto: Option<models::PriorityDto>) -> Result<(), Error<SetJobPriorityError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_priority_dto = priority_dto;
+pub async fn set_job_priority(configuration: &configuration::Configuration, params: SetJobPriorityParams) -> Result<(), Error<SetJobPriorityError>> {
 
-    let uri_str = format!("{}/job/{id}/priority", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/job/{id}/priority", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_priority_dto);
+    req_builder = req_builder.json(&params.priority_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -796,28 +886,20 @@ pub async fn set_job_priority(configuration: &configuration::Configuration, id: 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetJobPriorityError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Sets the retries of the job to the given number of retries by id.
-pub async fn set_job_retries(configuration: &configuration::Configuration, id: &str, job_retries_dto: Option<models::JobRetriesDto>) -> Result<(), Error<SetJobRetriesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_job_retries_dto = job_retries_dto;
+pub async fn set_job_retries(configuration: &configuration::Configuration, params: SetJobRetriesParams) -> Result<(), Error<SetJobRetriesError>> {
 
-    let uri_str = format!("{}/job/{id}/retries", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/job/{id}/retries", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_job_retries_dto);
+    req_builder = req_builder.json(&params.job_retries_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -827,27 +909,20 @@ pub async fn set_job_retries(configuration: &configuration::Configuration, id: &
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetJobRetriesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Create a batch to set retries of jobs asynchronously.
-pub async fn set_job_retries_async_operation(configuration: &configuration::Configuration, set_job_retries_dto: Option<models::SetJobRetriesDto>) -> Result<models::BatchDto, Error<SetJobRetriesAsyncOperationError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_set_job_retries_dto = set_job_retries_dto;
+pub async fn set_job_retries_async_operation(configuration: &configuration::Configuration, params: SetJobRetriesAsyncOperationParams) -> Result<models::BatchDto, Error<SetJobRetriesAsyncOperationError>> {
 
-    let uri_str = format!("{}/job/retries", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/job/retries", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_set_job_retries_dto);
+    req_builder = req_builder.json(&params.set_job_retries_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -868,28 +943,20 @@ pub async fn set_job_retries_async_operation(configuration: &configuration::Conf
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetJobRetriesAsyncOperationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Activates or suspends a given job by id.
-pub async fn update_job_suspension_state(configuration: &configuration::Configuration, id: &str, suspension_state_dto: Option<models::SuspensionStateDto>) -> Result<(), Error<UpdateJobSuspensionStateError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_suspension_state_dto = suspension_state_dto;
+pub async fn update_job_suspension_state(configuration: &configuration::Configuration, params: UpdateJobSuspensionStateParams) -> Result<(), Error<UpdateJobSuspensionStateError>> {
 
-    let uri_str = format!("{}/job/{id}/suspended", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/job/{id}/suspended", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_suspension_state_dto);
+    req_builder = req_builder.json(&params.suspension_state_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -899,27 +966,20 @@ pub async fn update_job_suspension_state(configuration: &configuration::Configur
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateJobSuspensionStateError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Activates or suspends jobs matching the given criterion. This can only be on of: * `jobDefinitionId` * `processDefinitionId` * `processInstanceId` * `processDefinitionKey`
-pub async fn update_suspension_state_by(configuration: &configuration::Configuration, job_suspension_state_dto: Option<models::JobSuspensionStateDto>) -> Result<(), Error<UpdateSuspensionStateByError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_job_suspension_state_dto = job_suspension_state_dto;
+pub async fn update_suspension_state_by(configuration: &configuration::Configuration, params: UpdateSuspensionStateByParams) -> Result<(), Error<UpdateSuspensionStateByError>> {
 
-    let uri_str = format!("{}/job/suspended", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/job/suspended", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_job_suspension_state_dto);
+    req_builder = req_builder.json(&params.job_suspension_state_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -929,9 +989,171 @@ pub async fn update_suspension_state_by(configuration: &configuration::Configura
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateSuspensionStateByError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for DeleteJobError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for ExecuteJobError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetJobError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetJobsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetJobsCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetStacktraceError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryJobsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryJobsCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for RecalculateDuedateError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetJobDuedateError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetJobPriorityError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetJobRetriesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetJobRetriesAsyncOperationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateJobSuspensionStateError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateSuspensionStateByError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

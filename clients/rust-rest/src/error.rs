@@ -11,38 +11,70 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
-
 //! The error of every call: transport, reading, and the engine's answer with its status and body.
+//!
+//! Ported from the `rust` templates of OpenAPI Generator 7.28.0 (Apache-2.0,
+//! <https://github.com/OpenAPITools/openapi-generator>): the shape of `Error<T>` and
+//! `ResponseContent<T>` (`reqwest/api_mod.mustache`, `error.rs`), changed heavily: every variant
+//! beyond the generator's, the reading of error answers and the choice of the typed body are
+//! written here.
 
 use std::error;
 use std::fmt;
+use std::sync::Arc;
 
 use crate::configuration::ConfigurationError;
 use crate::dates::DateError;
 use crate::upload::UploadError;
 
+/// The typed body of an error answer of an operation: the generated enum of the operation, whose
+/// variant is chosen by the HTTP status (`Status404` for a 404), never by trying the variants.
+pub trait ErrorEntity: Sized {
+    /// The body as the variant the document names for this status, when it names one and the
+    /// body fits it.
+    fn from_status(status: u16, body: &str) -> Option<Self>;
+}
+
+impl ErrorEntity for () {
+    fn from_status(_status: u16, _body: &str) -> Option<Self> {
+        None
+    }
+}
+
 /// An answer outside 2xx (a redirect included: redirects are not followed): the status, the
-/// complete body, and, when the body is the engine's error (`{"type": "...", "message": "..."}`),
-/// its type and message.
+/// headers, the body, and, when the body is the engine's error (`{"type": "...", "message":
+/// "..."}`), its type and message. When the body was cut short (the connection closed or the
+/// deadline passed while it was read) the part that arrived is in `content` and the read error is
+/// in `read_error` and is the cause of the [`Error`].
 #[derive(Clone)]
+#[non_exhaustive]
 pub struct ResponseContent<T> {
     /// The HTTP status.
     pub status: reqwest::StatusCode,
-    /// The complete body as text, as the engine (or a proxy in front of it) sent it.
+    /// The body as text (the part that was read, when it was cut short), as the engine (or a proxy
+    /// in front of it) sent it.
     pub content: String,
-    /// The body as the error type of the operation, when it fits one of the documented answers.
+    /// The body as the error type of the operation: the variant the document names for exactly
+    /// this status, when the body fits it.
     pub entity: Option<T>,
     /// The `type` of the engine's error, for example `InvalidRequestException`.
     pub error_type: Option<String>,
     /// The `message` of the engine's error.
     pub error_message: Option<String>,
-    /// The headers of the answer that are kept: all of them for a redirect (`Location`), none otherwise.
+    /// The headers of the answer (`Retry-After`, `WWW-Authenticate`, `Location`, ...). Their values
+    /// are not in the text or `Debug` form of an error, only their names.
     pub headers: reqwest::header::HeaderMap,
+    /// Why the body could not be read completely, when it could not.
+    pub read_error: Option<Arc<reqwest::Error>>,
 }
 
 impl<T> ResponseContent<T> {
-    /// Reads `type` and `message` out of the body, when the body is the engine's error.
-    pub fn new(status: reqwest::StatusCode, content: String, entity: Option<T>) -> Self {
+    pub(crate) fn new(
+        status: reqwest::StatusCode,
+        headers: reqwest::header::HeaderMap,
+        content: String,
+        read_error: Option<reqwest::Error>,
+    ) -> Self {
         let (error_type, error_message) = match serde_json::from_str::<serde_json::Value>(&content)
         {
             Ok(serde_json::Value::Object(object)) => (
@@ -60,16 +92,27 @@ impl<T> ResponseContent<T> {
         ResponseContent {
             status,
             content,
-            entity,
+            entity: None,
             error_type,
             error_message,
-            headers: reqwest::header::HeaderMap::new(),
+            headers,
+            read_error: read_error.map(Arc::new),
+        }
+    }
+
+    pub(crate) fn without_entity<U>(self) -> ResponseContent<U> {
+        ResponseContent {
+            status: self.status,
+            content: self.content,
+            entity: None,
+            error_type: self.error_type,
+            error_message: self.error_message,
+            headers: self.headers,
+            read_error: self.read_error,
         }
     }
 }
 
-/// Shows the names of the kept headers, not their values (a `Set-Cookie` or a token in a
-/// `Location`); the values stay readable in `headers`.
 impl<T: fmt::Debug> fmt::Debug for ResponseContent<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ResponseContent")
@@ -86,12 +129,14 @@ impl<T: fmt::Debug> fmt::Debug for ResponseContent<T> {
                     .map(|name| name.as_str())
                     .collect::<Vec<_>>(),
             )
+            .field("read_error", &self.read_error)
             .finish()
     }
 }
 
 /// A success answer that cannot be read as the model says (HTML from a proxy, broken JSON).
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct UnreadableResponse {
     /// The HTTP status.
     pub status: reqwest::StatusCode,
@@ -105,9 +150,14 @@ pub struct UnreadableResponse {
 
 /// What can go wrong with a call. `T` is the typed error body of the operation.
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum Error<T> {
-    /// No answer (connection, DNS, TLS, timeout), or the answer could not be received.
+    /// No answer, or one that could not be received: connection, DNS, TLS, timeout. The reason is
+    /// in the text of the error.
     Reqwest(reqwest::Error),
+    /// The request could not be built, so nothing was sent (for example a date in a body that the
+    /// engine's form cannot carry).
+    Request(reqwest::Error),
     /// A request body that cannot be written as JSON.
     Serde(serde_json::Error),
     /// A success answer that cannot be read: its status, URL and body are in it.
@@ -163,11 +213,19 @@ impl<T> Error<T> {
         }
     }
 
-    /// The complete body of the error answer.
+    /// The body of the error answer (the part that was read, when it was cut short).
     pub fn body(&self) -> Option<&str> {
         match self {
             Error::ResponseError(response) => Some(&response.content),
             Error::Unreadable(response) => Some(&response.body),
+            _ => None,
+        }
+    }
+
+    /// The headers of the error answer.
+    pub fn headers(&self) -> Option<&reqwest::header::HeaderMap> {
+        match self {
+            Error::ResponseError(response) => Some(&response.headers),
             _ => None,
         }
     }
@@ -198,19 +256,30 @@ fn shorten(body: &str) -> String {
     }
 }
 
+/// reqwest's own text is "error sending request"; the reason (refused, DNS, TLS) is in the chain
+/// of causes, and a platform may wrap several of them. The text carries the whole chain, and
+/// `source()` of the variant ends there, so that reporters that walk the chain do not print every
+/// cause twice.
+fn write_chain(f: &mut fmt::Formatter<'_>, e: &reqwest::Error) -> fmt::Result {
+    write!(f, "{e}")?;
+    let mut cause = error::Error::source(e);
+    while let Some(c) = cause {
+        write!(f, ": {c}")?;
+        cause = c.source();
+    }
+    Ok(())
+}
+
 impl<T> fmt::Display for Error<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Error::Reqwest(e) => {
-                // reqwest's own text is "error sending request"; the reason (refused, DNS, TLS)
-                // is in the chain of causes, and a platform may wrap several of them
-                write!(f, "error in reqwest: {e}")?;
-                let mut cause = error::Error::source(e);
-                while let Some(c) = cause {
-                    write!(f, ": {c}")?;
-                    cause = c.source();
-                }
-                Ok(())
+                f.write_str("error in reqwest: ")?;
+                write_chain(f, e)
+            }
+            Error::Request(e) => {
+                f.write_str("the request could not be built, nothing was sent: ")?;
+                write_chain(f, e)
             }
             Error::Serde(e) => write!(f, "error in serde: {e}"),
             Error::Unreadable(r) => write!(
@@ -229,12 +298,18 @@ impl<T> fmt::Display for Error<T> {
             Error::ResponseError(response) => {
                 write!(f, "error in response: status code {}", response.status)?;
                 match (&response.error_type, &response.error_message) {
-                    (Some(kind), Some(message)) => write!(f, ": {kind}: {message}"),
-                    (None, Some(message)) => write!(f, ": {message}"),
-                    (Some(kind), None) => write!(f, ": {kind}"),
-                    (None, None) if response.content.is_empty() => Ok(()),
-                    (None, None) => write!(f, ": {}", shorten(&response.content)),
+                    (Some(kind), Some(message)) => write!(f, ": {kind}: {message}")?,
+                    (None, Some(message)) => write!(f, ": {message}")?,
+                    (Some(kind), None) => write!(f, ": {kind}")?,
+                    (None, None) if response.content.is_empty() => {}
+                    (None, None) => write!(f, ": {}", shorten(&response.content))?,
                 }
+                if let Some(read_error) = &response.read_error {
+                    f.write_str(" (the body is cut short: ")?;
+                    write_chain(f, read_error)?;
+                    f.write_str(")")?;
+                }
+                Ok(())
             }
         }
     }
@@ -243,7 +318,8 @@ impl<T> fmt::Display for Error<T> {
 impl<T: fmt::Debug> error::Error for Error<T> {
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match self {
-            Error::Reqwest(e) => Some(e),
+            // the text of these two carries the chain of causes
+            Error::Reqwest(_) | Error::Request(_) => None,
             Error::Serde(e) => Some(e),
             Error::Unreadable(r) => Some(&r.source),
             Error::Io(e) => Some(e),
@@ -251,7 +327,10 @@ impl<T: fmt::Debug> error::Error for Error<T> {
             Error::Upload(e) => Some(e),
             Error::PathParameter(e) => Some(e),
             Error::Configuration(e) => Some(e),
-            Error::ResponseError(_) => None,
+            Error::ResponseError(r) => r
+                .read_error
+                .as_deref()
+                .map(|e| e as &(dyn error::Error + 'static)),
         }
     }
 }

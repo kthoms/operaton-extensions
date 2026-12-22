@@ -30,17 +30,14 @@ pub enum GetProcessEngineNamesError {
 
 
 /// Retrieves the names of all process engines available on your platform. **Note**: You cannot prepend `/engine/{name}` to this method.
-pub async fn get_process_engine_names(configuration: &configuration::Configuration, ) -> Result<Vec<models::ProcessEngineDto>, Error<GetProcessEngineNamesError>> {
+pub async fn get_process_engine_names(configuration: &configuration::Configuration) -> Result<Vec<models::ProcessEngineDto>, Error<GetProcessEngineNamesError>> {
 
-    let uri_str = format!("{}/engine", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/engine", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -61,9 +58,17 @@ pub async fn get_process_engine_names(configuration: &configuration::Configurati
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ProcessEngineDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessEngineNamesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for GetProcessEngineNamesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

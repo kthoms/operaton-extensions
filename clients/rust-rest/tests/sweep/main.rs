@@ -72,13 +72,11 @@ async fn every_get_operation_without_required_parameters_answers() {
     let upload = Upload::from_bytes("sweep.bpmn", bpmn).unwrap();
     let deployment = deployment_api::create_deployment(
         &configuration,
-        None,
-        None,
-        None,
-        None,
-        Some(&key),
-        None,
-        Some(upload),
+        deployment_api::CreateDeploymentParams {
+            deployment_name: Some(key.to_owned()),
+            data: Some(upload),
+            ..Default::default()
+        },
     )
     .await
     .unwrap();
@@ -90,13 +88,16 @@ async fn every_get_operation_without_required_parameters_answers() {
         json!({"businessKey": "sweep", "variables": {"x": {"type": "String", "value": "y"}}}),
     )
     .unwrap();
-    process_definition_api::start_process_instance_by_key(&configuration, &key, Some(start))
-        .await
-        .unwrap();
-    let locked = external_task_api::fetch_and_lock(
+    process_definition_api::start_process_instance_by_key(
         &configuration,
-        Some(serde_json::from_value(json!({"workerId": "sweep", "maxTasks": 1, "topics": [{"topicName": key, "lockDuration": 60000}]})).unwrap()),
+        process_definition_api::StartProcessInstanceByKeyParams {
+            key: key.to_owned(),
+            start_process_instance_dto: Some(start),
+        },
     )
+    .await
+    .unwrap();
+    let locked = external_task_api::fetch_and_lock(&configuration, external_task_api::FetchAndLockParams { fetch_external_tasks_dto: Some(serde_json::from_value(json!({"workerId": "sweep", "maxTasks": 1, "topics": [{"topicName": key, "lockDuration": 60000}]})).unwrap()) })
     .await
     .unwrap();
     let task_id = serde_json::to_value(&locked[0]).unwrap()["id"]
@@ -105,16 +106,27 @@ async fn every_get_operation_without_required_parameters_answers() {
         .to_owned();
     external_task_api::complete_external_task_resource(
         &configuration,
-        &task_id,
-        Some(serde_json::from_value(json!({"workerId": "sweep"})).unwrap()),
+        external_task_api::CompleteExternalTaskResourceParams {
+            id: task_id.to_owned(),
+            complete_external_task_dto: Some(
+                serde_json::from_value(json!({"workerId": "sweep"})).unwrap(),
+            ),
+        },
     )
     .await
     .unwrap();
 
     let results = operations::call_all(&configuration).await;
-    deployment_api::delete_deployment(&configuration, &deployment_id, Some(true), None, None)
-        .await
-        .unwrap();
+    deployment_api::delete_deployment(
+        &configuration,
+        deployment_api::DeleteDeploymentParams {
+            id: deployment_id.to_owned(),
+            cascade: Some(true),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
 
     let mut failures = vec![];
     for (operation, outcome) in &results {

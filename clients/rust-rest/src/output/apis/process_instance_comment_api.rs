@@ -18,6 +18,38 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`delete_process_instance_comment`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteProcessInstanceCommentParams {
+    /// The id of the process instance.
+    pub id: String,
+    /// The id of the comment to be removed.
+    pub comment_id: String
+}
+
+/// struct for passing parameters to the method [`delete_process_instance_comments`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteProcessInstanceCommentsParams {
+    /// The id of the process instance for which all comments are to be deleted.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_process_instance_comments`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessInstanceCommentsParams {
+    /// The id of the process instance to retrieve the comments for.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`update_process_instance_comment`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateProcessInstanceCommentParams {
+    /// The id associated of a process instance of a comment to be updated.
+    pub id: String,
+    /// **Note:** Only the `id` and `message` properties will be used. Every other property passed to this endpoint will be ignored.
+    pub comment_dto: Option<models::CommentDto>
+}
+
 
 /// struct for typed errors of method [`delete_process_instance_comment`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -64,20 +96,14 @@ pub enum UpdateProcessInstanceCommentError {
 
 
 /// Removes a comment from a process instance by id.
-pub async fn delete_process_instance_comment(configuration: &configuration::Configuration, id: &str, comment_id: &str) -> Result<(), Error<DeleteProcessInstanceCommentError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_comment_id = comment_id;
+pub async fn delete_process_instance_comment(configuration: &configuration::Configuration, params: DeleteProcessInstanceCommentParams) -> Result<(), Error<DeleteProcessInstanceCommentError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/comment/{commentId}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, commentId=crate::apis::path_segment(p_path_comment_id)?);
+    let uri_str = format!("{}/process-instance/{id}/comment/{commentId}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, commentId=crate::apis::path_segment(&params.comment_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -87,26 +113,19 @@ pub async fn delete_process_instance_comment(configuration: &configuration::Conf
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteProcessInstanceCommentError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Deletes all comments of a process instance by id.
-pub async fn delete_process_instance_comments(configuration: &configuration::Configuration, id: &str) -> Result<(), Error<DeleteProcessInstanceCommentsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn delete_process_instance_comments(configuration: &configuration::Configuration, params: DeleteProcessInstanceCommentsParams) -> Result<(), Error<DeleteProcessInstanceCommentsError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/comment", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-instance/{id}/comment", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -116,26 +135,19 @@ pub async fn delete_process_instance_comments(configuration: &configuration::Con
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteProcessInstanceCommentsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Gets the comments for a process instance by id.
-pub async fn get_process_instance_comments(configuration: &configuration::Configuration, id: &str) -> Result<Vec<models::CommentDto>, Error<GetProcessInstanceCommentsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_process_instance_comments(configuration: &configuration::Configuration, params: GetProcessInstanceCommentsParams) -> Result<Vec<models::CommentDto>, Error<GetProcessInstanceCommentsError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/comment", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-instance/{id}/comment", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -156,28 +168,20 @@ pub async fn get_process_instance_comments(configuration: &configuration::Config
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::CommentDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessInstanceCommentsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Updates a Comment.
-pub async fn update_process_instance_comment(configuration: &configuration::Configuration, id: &str, comment_dto: Option<models::CommentDto>) -> Result<(), Error<UpdateProcessInstanceCommentError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_comment_dto = comment_dto;
+pub async fn update_process_instance_comment(configuration: &configuration::Configuration, params: UpdateProcessInstanceCommentParams) -> Result<(), Error<UpdateProcessInstanceCommentError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/comment", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-instance/{id}/comment", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_comment_dto);
+    req_builder = req_builder.json(&params.comment_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -187,9 +191,54 @@ pub async fn update_process_instance_comment(configuration: &configuration::Conf
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateProcessInstanceCommentError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for DeleteProcessInstanceCommentError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteProcessInstanceCommentsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessInstanceCommentsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateProcessInstanceCommentError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

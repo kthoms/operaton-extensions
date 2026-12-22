@@ -16,8 +16,8 @@
 //! `http://localhost:8080/engine-rest`; run it with `cargo run --example first_program`.
 
 use operaton_rest_client::apis::{deployment_api, process_definition_api, task_api};
+use operaton_rest_client::serde_json::json;
 use operaton_rest_client::{models, Configuration, Upload};
-use serde_json::json;
 
 const BPMN: &str = r#"<?xml version="1.0" encoding="UTF-8"?>
 <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -39,47 +39,62 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // deploy: the upload keeps its file name
     let deployment = deployment_api::create_deployment(
         &configuration,
-        None,
-        None,
-        None,
-        None,
-        Some("hello"),
-        None,
-        Some(Upload::from_bytes("hello.bpmn", BPMN)?),
+        deployment_api::CreateDeploymentParams {
+            deployment_name: Some("hello".to_owned()),
+            data: Some(Upload::from_bytes("hello.bpmn", BPMN)?),
+            ..Default::default()
+        },
     )
     .await?;
-    let deployment_id = serde_json::to_value(&deployment)?["id"]
-        .as_str()
-        .unwrap_or_default()
-        .to_owned();
+    // the models have `Option<Option<T>>` fields: the outer Option is "the property is there"
+    let deployment_id = deployment.id.flatten().ok_or("the deployment has no id")?;
 
     // start an instance with a typed variable
     let start: models::StartProcessInstanceDto = serde_json::from_value(json!({
         "variables": { "greeting": { "value": "Hello", "type": "String" } }
     }))?;
-    let instance =
-        process_definition_api::start_process_instance_by_key(&configuration, "hello", Some(start))
-            .await?;
-    let instance_id = serde_json::to_value(&instance)?["id"]
-        .as_str()
-        .unwrap_or_default()
-        .to_owned();
+    let instance = process_definition_api::start_process_instance_by_key(
+        &configuration,
+        process_definition_api::StartProcessInstanceByKeyParams {
+            key: "hello".to_owned(),
+            start_process_instance_dto: Some(start),
+        },
+    )
+    .await?;
+    let instance_id = instance.id.flatten().ok_or("the instance has no id")?;
 
     // find and complete its task
     let query: models::TaskQueryDto =
         serde_json::from_value(json!({ "processInstanceId": instance_id }))?;
-    let tasks = task_api::query_tasks(&configuration, None, None, Some(query)).await?;
-    let task = serde_json::to_value(&tasks[0])?;
-    println!("task {} created at {}", task["name"], task["created"]);
+    let tasks = task_api::query_tasks(
+        &configuration,
+        task_api::QueryTasksParams {
+            task_query_dto: Some(query),
+            ..Default::default()
+        },
+    )
+    .await?;
+    let task = tasks.first().ok_or("the instance has no task")?;
+    let task_id = task.id.clone().flatten().ok_or("the task has no id")?;
+    println!("task {:?} created at {:?}", task.name, task.created);
     task_api::complete(
         &configuration,
-        task["id"].as_str().unwrap_or_default(),
-        Some(models::CompleteTaskDto::new()),
+        task_api::CompleteParams {
+            id: task_id,
+            complete_task_dto: Some(models::CompleteTaskDto::new()),
+        },
     )
     .await?;
 
-    deployment_api::delete_deployment(&configuration, &deployment_id, Some(true), None, None)
-        .await?;
+    deployment_api::delete_deployment(
+        &configuration,
+        deployment_api::DeleteDeploymentParams {
+            id: deployment_id.to_owned(),
+            cascade: Some(true),
+            ..Default::default()
+        },
+    )
+    .await?;
     println!("done");
     Ok(())
 }

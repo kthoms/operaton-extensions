@@ -18,6 +18,31 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`get_schema_log`]
+#[derive(Clone, Debug, Default)]
+pub struct GetSchemaLogParams {
+    /// Only return schema log entries with a specific version.
+    pub version: Option<String>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>
+}
+
+/// struct for passing parameters to the method [`query_schema_log`]
+#[derive(Clone, Debug, Default)]
+pub struct QuerySchemaLogParams {
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>,
+    pub schema_log_query_dto: Option<models::SchemaLogQueryDto>
+}
+
 
 /// struct for typed errors of method [`get_schema_log`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -39,38 +64,29 @@ pub enum QuerySchemaLogError {
 
 
 /// Queries for schema log entries that fulfill given parameters.
-pub async fn get_schema_log(configuration: &configuration::Configuration, version: Option<&str>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::SchemaLogEntryDto>, Error<GetSchemaLogError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_version = version;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
+pub async fn get_schema_log(configuration: &configuration::Configuration, params: GetSchemaLogParams) -> Result<Vec<models::SchemaLogEntryDto>, Error<GetSchemaLogError>> {
 
-    let uri_str = format!("{}/schema/log", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/schema/log", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_version {
+    if let Some(ref param_value) = params.version {
         req_builder = req_builder.query(&[("version", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -91,35 +107,26 @@ pub async fn get_schema_log(configuration: &configuration::Configuration, versio
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::SchemaLogEntryDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetSchemaLogError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for schema log entries that fulfill given parameters.
-pub async fn query_schema_log(configuration: &configuration::Configuration, first_result: Option<i32>, max_results: Option<i32>, schema_log_query_dto: Option<models::SchemaLogQueryDto>) -> Result<Vec<models::SchemaLogEntryDto>, Error<QuerySchemaLogError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
-    let p_body_schema_log_query_dto = schema_log_query_dto;
+pub async fn query_schema_log(configuration: &configuration::Configuration, params: QuerySchemaLogParams) -> Result<Vec<models::SchemaLogEntryDto>, Error<QuerySchemaLogError>> {
 
-    let uri_str = format!("{}/schema/log", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/schema/log", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_schema_log_query_dto);
+    req_builder = req_builder.json(&params.schema_log_query_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -140,9 +147,27 @@ pub async fn query_schema_log(configuration: &configuration::Configuration, firs
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::SchemaLogEntryDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QuerySchemaLogError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for GetSchemaLogError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QuerySchemaLogError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

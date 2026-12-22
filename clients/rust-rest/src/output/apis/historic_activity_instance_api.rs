@@ -18,6 +18,119 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`get_historic_activity_instance`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricActivityInstanceParams {
+    /// The id of the historic activity instance to be retrieved.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_historic_activity_instances`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricActivityInstancesParams {
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>,
+    /// Filter by activity instance id.
+    pub activity_instance_id: Option<String>,
+    /// Filter by process instance id.
+    pub process_instance_id: Option<String>,
+    /// Filter by process definition id.
+    pub process_definition_id: Option<String>,
+    /// Filter by the id of the execution that executed the activity instance.
+    pub execution_id: Option<String>,
+    /// Filter by the activity id (according to BPMN 2.0 XML).
+    pub activity_id: Option<String>,
+    /// Filter by the activity name (according to BPMN 2.0 XML).
+    pub activity_name: Option<String>,
+    /// Filter by activity type.
+    pub activity_type: Option<String>,
+    /// Only include activity instances that are user tasks and assigned to a given user.
+    pub task_assignee: Option<String>,
+    /// Only include finished activity instances. Value may only be `true`, as `false` behaves the same as when the property is not set.
+    pub finished: Option<bool>,
+    /// Only include unfinished activity instances. Value may only be `true`, as `false` behaves the same as when the property is not set.
+    pub unfinished: Option<bool>,
+    /// Only include canceled activity instances. Value may only be `true`, as `false` behaves the same as when the property is not set.
+    pub canceled: Option<bool>,
+    /// Only include activity instances which completed a scope. Value may only be `true`, as `false` behaves the same as when the property is not set.
+    pub complete_scope: Option<bool>,
+    /// Restrict to instances that were started before the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub started_before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to instances that were started after the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub started_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to instances that were finished before the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub finished_before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to instances that were finished after the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub finished_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Filter by a comma-separated list of ids. An activity instance must have one of the given tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include historic activity instances that belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_historic_activity_instances_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricActivityInstancesCountParams {
+    /// Filter by activity instance id.
+    pub activity_instance_id: Option<String>,
+    /// Filter by process instance id.
+    pub process_instance_id: Option<String>,
+    /// Filter by process definition id.
+    pub process_definition_id: Option<String>,
+    /// Filter by the id of the execution that executed the activity instance.
+    pub execution_id: Option<String>,
+    /// Filter by the activity id (according to BPMN 2.0 XML).
+    pub activity_id: Option<String>,
+    /// Filter by the activity name (according to BPMN 2.0 XML).
+    pub activity_name: Option<String>,
+    /// Filter by activity type.
+    pub activity_type: Option<String>,
+    /// Only include activity instances that are user tasks and assigned to a given user.
+    pub task_assignee: Option<String>,
+    /// Only include finished activity instances. Value may only be `true`, as `false` behaves the same as when the property is not set.
+    pub finished: Option<bool>,
+    /// Only include unfinished activity instances. Value may only be `true`, as `false` behaves the same as when the property is not set.
+    pub unfinished: Option<bool>,
+    /// Only include canceled activity instances. Value may only be `true`, as `false` behaves the same as when the property is not set.
+    pub canceled: Option<bool>,
+    /// Only include activity instances which completed a scope. Value may only be `true`, as `false` behaves the same as when the property is not set.
+    pub complete_scope: Option<bool>,
+    /// Restrict to instances that were started before the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub started_before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to instances that were started after the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub started_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to instances that were finished before the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub finished_before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to instances that were finished after the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub finished_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Filter by a comma-separated list of ids. An activity instance must have one of the given tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include historic activity instances that belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>
+}
+
+/// struct for passing parameters to the method [`query_historic_activity_instances`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryHistoricActivityInstancesParams {
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>,
+    pub historic_activity_instance_query_dto: Option<models::HistoricActivityInstanceQueryDto>
+}
+
+/// struct for passing parameters to the method [`query_historic_activity_instances_count`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryHistoricActivityInstancesCountParams {
+    pub historic_activity_instance_query_dto: Option<models::HistoricActivityInstanceQueryDto>
+}
+
 
 /// struct for typed errors of method [`get_historic_activity_instance`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -71,19 +184,14 @@ pub enum QueryHistoricActivityInstancesCountError {
 
 
 /// Retrieves a historic activity instance by id, according to the `HistoricActivityInstance` interface in the engine.
-pub async fn get_historic_activity_instance(configuration: &configuration::Configuration, id: &str) -> Result<models::HistoricActivityInstanceDto, Error<GetHistoricActivityInstanceError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_historic_activity_instance(configuration: &configuration::Configuration, params: GetHistoricActivityInstanceParams) -> Result<models::HistoricActivityInstanceDto, Error<GetHistoricActivityInstanceError>> {
 
-    let uri_str = format!("{}/history/activity-instance/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/history/activity-instance/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -104,113 +212,85 @@ pub async fn get_historic_activity_instance(configuration: &configuration::Confi
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::HistoricActivityInstanceDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricActivityInstanceError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for historic activity instances that fulfill the given parameters. The size of the result set can be retrieved by using the [Get Historic Activity Instance Count](#tag/Historic-Activity-Instance/operation/getHistoricActivityInstancesCount) method.
-pub async fn get_historic_activity_instances(configuration: &configuration::Configuration, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>, activity_instance_id: Option<&str>, process_instance_id: Option<&str>, process_definition_id: Option<&str>, execution_id: Option<&str>, activity_id: Option<&str>, activity_name: Option<&str>, activity_type: Option<&str>, task_assignee: Option<&str>, finished: Option<bool>, unfinished: Option<bool>, canceled: Option<bool>, complete_scope: Option<bool>, started_before: Option<chrono::DateTime<chrono::FixedOffset>>, started_after: Option<chrono::DateTime<chrono::FixedOffset>>, finished_before: Option<chrono::DateTime<chrono::FixedOffset>>, finished_after: Option<chrono::DateTime<chrono::FixedOffset>>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>) -> Result<Vec<models::HistoricActivityInstanceDto>, Error<GetHistoricActivityInstancesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
-    let p_query_activity_instance_id = activity_instance_id;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_execution_id = execution_id;
-    let p_query_activity_id = activity_id;
-    let p_query_activity_name = activity_name;
-    let p_query_activity_type = activity_type;
-    let p_query_task_assignee = task_assignee;
-    let p_query_finished = finished;
-    let p_query_unfinished = unfinished;
-    let p_query_canceled = canceled;
-    let p_query_complete_scope = complete_scope;
-    let p_query_started_before = started_before;
-    let p_query_started_after = started_after;
-    let p_query_finished_before = finished_before;
-    let p_query_finished_after = finished_after;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
+pub async fn get_historic_activity_instances(configuration: &configuration::Configuration, params: GetHistoricActivityInstancesParams) -> Result<Vec<models::HistoricActivityInstanceDto>, Error<GetHistoricActivityInstancesError>> {
 
-    let uri_str = format!("{}/history/activity-instance", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/activity-instance", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_instance_id {
+    if let Some(ref param_value) = params.activity_instance_id {
         req_builder = req_builder.query(&[("activityInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id {
+    if let Some(ref param_value) = params.execution_id {
         req_builder = req_builder.query(&[("executionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id {
+    if let Some(ref param_value) = params.activity_id {
         req_builder = req_builder.query(&[("activityId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_name {
+    if let Some(ref param_value) = params.activity_name {
         req_builder = req_builder.query(&[("activityName", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_type {
+    if let Some(ref param_value) = params.activity_type {
         req_builder = req_builder.query(&[("activityType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_task_assignee {
+    if let Some(ref param_value) = params.task_assignee {
         req_builder = req_builder.query(&[("taskAssignee", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_finished {
+    if let Some(ref param_value) = params.finished {
         req_builder = req_builder.query(&[("finished", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_unfinished {
+    if let Some(ref param_value) = params.unfinished {
         req_builder = req_builder.query(&[("unfinished", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_canceled {
+    if let Some(ref param_value) = params.canceled {
         req_builder = req_builder.query(&[("canceled", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_complete_scope {
+    if let Some(ref param_value) = params.complete_scope {
         req_builder = req_builder.query(&[("completeScope", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_started_before {
+    if let Some(ref param_value) = params.started_before {
         req_builder = req_builder.query(&[("startedBefore", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_started_after {
+    if let Some(ref param_value) = params.started_after {
         req_builder = req_builder.query(&[("startedAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_finished_before {
+    if let Some(ref param_value) = params.finished_before {
         req_builder = req_builder.query(&[("finishedBefore", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_finished_after {
+    if let Some(ref param_value) = params.finished_after {
         req_builder = req_builder.query(&[("finishedAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -231,97 +311,73 @@ pub async fn get_historic_activity_instances(configuration: &configuration::Conf
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricActivityInstanceDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricActivityInstancesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of historic activity instances that fulfill the given parameters. Takes the same parameters as the [Get Historic Activity Instance](#tag/Historic-Activity-Instance/operation/getHistoricActivityInstances)  method.
-pub async fn get_historic_activity_instances_count(configuration: &configuration::Configuration, activity_instance_id: Option<&str>, process_instance_id: Option<&str>, process_definition_id: Option<&str>, execution_id: Option<&str>, activity_id: Option<&str>, activity_name: Option<&str>, activity_type: Option<&str>, task_assignee: Option<&str>, finished: Option<bool>, unfinished: Option<bool>, canceled: Option<bool>, complete_scope: Option<bool>, started_before: Option<chrono::DateTime<chrono::FixedOffset>>, started_after: Option<chrono::DateTime<chrono::FixedOffset>>, finished_before: Option<chrono::DateTime<chrono::FixedOffset>>, finished_after: Option<chrono::DateTime<chrono::FixedOffset>>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>) -> Result<models::CountResultDto, Error<GetHistoricActivityInstancesCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_activity_instance_id = activity_instance_id;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_execution_id = execution_id;
-    let p_query_activity_id = activity_id;
-    let p_query_activity_name = activity_name;
-    let p_query_activity_type = activity_type;
-    let p_query_task_assignee = task_assignee;
-    let p_query_finished = finished;
-    let p_query_unfinished = unfinished;
-    let p_query_canceled = canceled;
-    let p_query_complete_scope = complete_scope;
-    let p_query_started_before = started_before;
-    let p_query_started_after = started_after;
-    let p_query_finished_before = finished_before;
-    let p_query_finished_after = finished_after;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
+pub async fn get_historic_activity_instances_count(configuration: &configuration::Configuration, params: GetHistoricActivityInstancesCountParams) -> Result<models::CountResultDto, Error<GetHistoricActivityInstancesCountError>> {
 
-    let uri_str = format!("{}/history/activity-instance/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/activity-instance/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_activity_instance_id {
+    if let Some(ref param_value) = params.activity_instance_id {
         req_builder = req_builder.query(&[("activityInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id {
+    if let Some(ref param_value) = params.execution_id {
         req_builder = req_builder.query(&[("executionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id {
+    if let Some(ref param_value) = params.activity_id {
         req_builder = req_builder.query(&[("activityId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_name {
+    if let Some(ref param_value) = params.activity_name {
         req_builder = req_builder.query(&[("activityName", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_type {
+    if let Some(ref param_value) = params.activity_type {
         req_builder = req_builder.query(&[("activityType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_task_assignee {
+    if let Some(ref param_value) = params.task_assignee {
         req_builder = req_builder.query(&[("taskAssignee", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_finished {
+    if let Some(ref param_value) = params.finished {
         req_builder = req_builder.query(&[("finished", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_unfinished {
+    if let Some(ref param_value) = params.unfinished {
         req_builder = req_builder.query(&[("unfinished", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_canceled {
+    if let Some(ref param_value) = params.canceled {
         req_builder = req_builder.query(&[("canceled", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_complete_scope {
+    if let Some(ref param_value) = params.complete_scope {
         req_builder = req_builder.query(&[("completeScope", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_started_before {
+    if let Some(ref param_value) = params.started_before {
         req_builder = req_builder.query(&[("startedBefore", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_started_after {
+    if let Some(ref param_value) = params.started_after {
         req_builder = req_builder.query(&[("startedAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_finished_before {
+    if let Some(ref param_value) = params.finished_before {
         req_builder = req_builder.query(&[("finishedBefore", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_finished_after {
+    if let Some(ref param_value) = params.finished_after {
         req_builder = req_builder.query(&[("finishedAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -342,35 +398,26 @@ pub async fn get_historic_activity_instances_count(configuration: &configuration
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricActivityInstancesCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for historic activity instances that fulfill the given parameters. The size of the result set can be retrieved by using the [Get Historic Activity Instance Count](#tag/Historic-Activity-Instance/operation/getHistoricActivityInstancesCount) method.
-pub async fn query_historic_activity_instances(configuration: &configuration::Configuration, first_result: Option<i32>, max_results: Option<i32>, historic_activity_instance_query_dto: Option<models::HistoricActivityInstanceQueryDto>) -> Result<Vec<models::HistoricActivityInstanceDto>, Error<QueryHistoricActivityInstancesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
-    let p_body_historic_activity_instance_query_dto = historic_activity_instance_query_dto;
+pub async fn query_historic_activity_instances(configuration: &configuration::Configuration, params: QueryHistoricActivityInstancesParams) -> Result<Vec<models::HistoricActivityInstanceDto>, Error<QueryHistoricActivityInstancesError>> {
 
-    let uri_str = format!("{}/history/activity-instance", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/activity-instance", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_historic_activity_instance_query_dto);
+    req_builder = req_builder.json(&params.historic_activity_instance_query_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -391,27 +438,20 @@ pub async fn query_historic_activity_instances(configuration: &configuration::Co
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricActivityInstanceDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryHistoricActivityInstancesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of historic activity instances that fulfill the given parameters.
-pub async fn query_historic_activity_instances_count(configuration: &configuration::Configuration, historic_activity_instance_query_dto: Option<models::HistoricActivityInstanceQueryDto>) -> Result<models::CountResultDto, Error<QueryHistoricActivityInstancesCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_historic_activity_instance_query_dto = historic_activity_instance_query_dto;
+pub async fn query_historic_activity_instances_count(configuration: &configuration::Configuration, params: QueryHistoricActivityInstancesCountParams) -> Result<models::CountResultDto, Error<QueryHistoricActivityInstancesCountError>> {
 
-    let uri_str = format!("{}/history/activity-instance/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/activity-instance/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_historic_activity_instance_query_dto);
+    req_builder = req_builder.json(&params.historic_activity_instance_query_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -432,9 +472,62 @@ pub async fn query_historic_activity_instances_count(configuration: &configurati
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryHistoricActivityInstancesCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for GetHistoricActivityInstanceError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetHistoricActivityInstancesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetHistoricActivityInstancesCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryHistoricActivityInstancesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryHistoricActivityInstancesCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

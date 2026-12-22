@@ -18,4 +18,7 @@ Ported templates
 openapi/templates/lib.mustache, openapi/templates/reqwest/configuration.mustache and
 openapi/templates/reqwest/api_mod.mustache are changed copies of the `rust` templates of OpenAPI
 Generator 7.28.0 (Apache-2.0, https://github.com/OpenAPITools/openapi-generator); each carries a
-comment saying so.
+comment saying so. src/error.rs and src/configuration.rs are ported from the same generator's
+`error` and `configuration` templates as far as they keep their shape (heavily changed; each says
+so in its module comment). openapi/templates/partial_header.mustache is written for this
+repository (the repository's license header in place of the generator's); it is not a copy.

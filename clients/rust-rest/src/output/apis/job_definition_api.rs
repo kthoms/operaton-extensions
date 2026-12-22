@@ -18,6 +18,125 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`get_job_definition`]
+#[derive(Clone, Debug, Default)]
+pub struct GetJobDefinitionParams {
+    /// The id of the job definition to be retrieved.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_job_definitions`]
+#[derive(Clone, Debug, Default)]
+pub struct GetJobDefinitionsParams {
+    /// Filter by job definition id.
+    pub job_definition_id: Option<String>,
+    /// Only include job definitions which belong to one of the passed and comma-separated activity ids.
+    pub activity_id_in: Option<String>,
+    /// Only include job definitions which exist for the given process definition id.
+    pub process_definition_id: Option<String>,
+    /// Only include job definitions which exist for the given process definition key.
+    pub process_definition_key: Option<String>,
+    /// Only include job definitions which exist for the given job type. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/the-job-executor/#job-creation) for more information about job types.
+    pub job_type: Option<String>,
+    /// Only include job definitions which exist for the given job configuration. For example: for timer jobs it is the timer configuration.
+    pub job_configuration: Option<String>,
+    /// Only include active job definitions. Value may only be `true`, as `false` is the default behavior.
+    pub active: Option<bool>,
+    /// Only include suspended job definitions. Value may only be `true`, as `false` is the default behavior.
+    pub suspended: Option<bool>,
+    /// Only include job definitions that have an overriding job priority defined. The only effective value is `true`. If set to `false`, this filter is not applied.
+    pub with_overriding_job_priority: Option<bool>,
+    /// Only include job definitions which belong to one of the passed and comma-separated tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include job definitions which belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Include job definitions which belong to no tenant. Can be used in combination with `tenantIdIn`. Value may only be `true`, as `false` is the default behavior.
+    pub include_job_definitions_without_tenant_id: Option<bool>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>
+}
+
+/// struct for passing parameters to the method [`get_job_definitions_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetJobDefinitionsCountParams {
+    /// Filter by job definition id.
+    pub job_definition_id: Option<String>,
+    /// Only include job definitions which belong to one of the passed and comma-separated activity ids.
+    pub activity_id_in: Option<String>,
+    /// Only include job definitions which exist for the given process definition id.
+    pub process_definition_id: Option<String>,
+    /// Only include job definitions which exist for the given process definition key.
+    pub process_definition_key: Option<String>,
+    /// Only include job definitions which exist for the given job type. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/the-job-executor/#job-creation) for more information about job types.
+    pub job_type: Option<String>,
+    /// Only include job definitions which exist for the given job configuration. For example: for timer jobs it is the timer configuration.
+    pub job_configuration: Option<String>,
+    /// Only include active job definitions. Value may only be `true`, as `false` is the default behavior.
+    pub active: Option<bool>,
+    /// Only include suspended job definitions. Value may only be `true`, as `false` is the default behavior.
+    pub suspended: Option<bool>,
+    /// Only include job definitions that have an overriding job priority defined. The only effective value is `true`. If set to `false`, this filter is not applied.
+    pub with_overriding_job_priority: Option<bool>,
+    /// Only include job definitions which belong to one of the passed and comma-separated tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include job definitions which belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Include job definitions which belong to no tenant. Can be used in combination with `tenantIdIn`. Value may only be `true`, as `false` is the default behavior.
+    pub include_job_definitions_without_tenant_id: Option<bool>
+}
+
+/// struct for passing parameters to the method [`query_job_definitions`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryJobDefinitionsParams {
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>,
+    pub job_definition_query_dto: Option<models::JobDefinitionQueryDto>
+}
+
+/// struct for passing parameters to the method [`query_job_definitions_count`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryJobDefinitionsCountParams {
+    pub job_definition_query_dto: Option<models::JobDefinitionQueryDto>
+}
+
+/// struct for passing parameters to the method [`set_job_priority_job_definition`]
+#[derive(Clone, Debug, Default)]
+pub struct SetJobPriorityJobDefinitionParams {
+    /// The id of the job definition to be updated.
+    pub id: String,
+    pub job_definition_priority_dto: Option<models::JobDefinitionPriorityDto>
+}
+
+/// struct for passing parameters to the method [`set_job_retries_job_definition`]
+#[derive(Clone, Debug, Default)]
+pub struct SetJobRetriesJobDefinitionParams {
+    /// The id of the job definition to be updated.
+    pub id: String,
+    pub retries_dto: Option<models::RetriesDto>
+}
+
+/// struct for passing parameters to the method [`update_suspension_state_job_definition`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateSuspensionStateJobDefinitionParams {
+    /// The id of the job definition to activate or suspend.
+    pub id: String,
+    pub job_definition_suspension_state_dto: Option<models::JobDefinitionSuspensionStateDto>
+}
+
+/// struct for passing parameters to the method [`update_suspension_state_job_definitions`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateSuspensionStateJobDefinitionsParams {
+    pub job_definitions_suspension_state_dto: Option<models::JobDefinitionsSuspensionStateDto>
+}
+
 
 /// struct for typed errors of method [`get_job_definition`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -110,19 +229,14 @@ pub enum UpdateSuspensionStateJobDefinitionsError {
 
 
 /// Retrieves a job definition by id, according to the `JobDefinition` interface in the engine.
-pub async fn get_job_definition(configuration: &configuration::Configuration, id: &str) -> Result<models::JobDefinitionDto, Error<GetJobDefinitionError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_job_definition(configuration: &configuration::Configuration, params: GetJobDefinitionParams) -> Result<models::JobDefinitionDto, Error<GetJobDefinitionError>> {
 
-    let uri_str = format!("{}/job-definition/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/job-definition/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -143,89 +257,67 @@ pub async fn get_job_definition(configuration: &configuration::Configuration, id
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::JobDefinitionDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetJobDefinitionError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for job definitions that fulfill given parameters. The size of the result set can be retrieved by using the [Get Job Definition Count](#tag/Job-Definition/operation/getJobDefinitionsCount) method.
-pub async fn get_job_definitions(configuration: &configuration::Configuration, job_definition_id: Option<&str>, activity_id_in: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, job_type: Option<&str>, job_configuration: Option<&str>, active: Option<bool>, suspended: Option<bool>, with_overriding_job_priority: Option<bool>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, include_job_definitions_without_tenant_id: Option<bool>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::JobDefinitionDto>, Error<GetJobDefinitionsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_job_definition_id = job_definition_id;
-    let p_query_activity_id_in = activity_id_in;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_job_type = job_type;
-    let p_query_job_configuration = job_configuration;
-    let p_query_active = active;
-    let p_query_suspended = suspended;
-    let p_query_with_overriding_job_priority = with_overriding_job_priority;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_include_job_definitions_without_tenant_id = include_job_definitions_without_tenant_id;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
+pub async fn get_job_definitions(configuration: &configuration::Configuration, params: GetJobDefinitionsParams) -> Result<Vec<models::JobDefinitionDto>, Error<GetJobDefinitionsError>> {
 
-    let uri_str = format!("{}/job-definition", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/job-definition", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_job_definition_id {
+    if let Some(ref param_value) = params.job_definition_id {
         req_builder = req_builder.query(&[("jobDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id_in {
+    if let Some(ref param_value) = params.activity_id_in {
         req_builder = req_builder.query(&[("activityIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_type {
+    if let Some(ref param_value) = params.job_type {
         req_builder = req_builder.query(&[("jobType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_configuration {
+    if let Some(ref param_value) = params.job_configuration {
         req_builder = req_builder.query(&[("jobConfiguration", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_active {
+    if let Some(ref param_value) = params.active {
         req_builder = req_builder.query(&[("active", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_suspended {
+    if let Some(ref param_value) = params.suspended {
         req_builder = req_builder.query(&[("suspended", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_with_overriding_job_priority {
+    if let Some(ref param_value) = params.with_overriding_job_priority {
         req_builder = req_builder.query(&[("withOverridingJobPriority", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_job_definitions_without_tenant_id {
+    if let Some(ref param_value) = params.include_job_definitions_without_tenant_id {
         req_builder = req_builder.query(&[("includeJobDefinitionsWithoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -246,73 +338,55 @@ pub async fn get_job_definitions(configuration: &configuration::Configuration, j
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::JobDefinitionDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetJobDefinitionsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of job definitions that fulfill given parameters. Takes the same parameters as the [Get Job Definitions](#tag/Job-Definition/operation/getJobDefinitions) method.
-pub async fn get_job_definitions_count(configuration: &configuration::Configuration, job_definition_id: Option<&str>, activity_id_in: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, job_type: Option<&str>, job_configuration: Option<&str>, active: Option<bool>, suspended: Option<bool>, with_overriding_job_priority: Option<bool>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, include_job_definitions_without_tenant_id: Option<bool>) -> Result<models::CountResultDto, Error<GetJobDefinitionsCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_job_definition_id = job_definition_id;
-    let p_query_activity_id_in = activity_id_in;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_job_type = job_type;
-    let p_query_job_configuration = job_configuration;
-    let p_query_active = active;
-    let p_query_suspended = suspended;
-    let p_query_with_overriding_job_priority = with_overriding_job_priority;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_include_job_definitions_without_tenant_id = include_job_definitions_without_tenant_id;
+pub async fn get_job_definitions_count(configuration: &configuration::Configuration, params: GetJobDefinitionsCountParams) -> Result<models::CountResultDto, Error<GetJobDefinitionsCountError>> {
 
-    let uri_str = format!("{}/job-definition/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/job-definition/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_job_definition_id {
+    if let Some(ref param_value) = params.job_definition_id {
         req_builder = req_builder.query(&[("jobDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id_in {
+    if let Some(ref param_value) = params.activity_id_in {
         req_builder = req_builder.query(&[("activityIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_type {
+    if let Some(ref param_value) = params.job_type {
         req_builder = req_builder.query(&[("jobType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_configuration {
+    if let Some(ref param_value) = params.job_configuration {
         req_builder = req_builder.query(&[("jobConfiguration", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_active {
+    if let Some(ref param_value) = params.active {
         req_builder = req_builder.query(&[("active", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_suspended {
+    if let Some(ref param_value) = params.suspended {
         req_builder = req_builder.query(&[("suspended", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_with_overriding_job_priority {
+    if let Some(ref param_value) = params.with_overriding_job_priority {
         req_builder = req_builder.query(&[("withOverridingJobPriority", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_job_definitions_without_tenant_id {
+    if let Some(ref param_value) = params.include_job_definitions_without_tenant_id {
         req_builder = req_builder.query(&[("includeJobDefinitionsWithoutTenantId", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -333,35 +407,26 @@ pub async fn get_job_definitions_count(configuration: &configuration::Configurat
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetJobDefinitionsCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for job definitions that fulfill given parameters. This method is slightly more powerful than the [Get Job Definitions](#tag/Job-Definition/operation/getJobDefinitions) method because it allows filtering by multiple job definitions of types `String`, `Number` or `Boolean`.
-pub async fn query_job_definitions(configuration: &configuration::Configuration, first_result: Option<i32>, max_results: Option<i32>, job_definition_query_dto: Option<models::JobDefinitionQueryDto>) -> Result<Vec<models::JobDefinitionDto>, Error<QueryJobDefinitionsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
-    let p_body_job_definition_query_dto = job_definition_query_dto;
+pub async fn query_job_definitions(configuration: &configuration::Configuration, params: QueryJobDefinitionsParams) -> Result<Vec<models::JobDefinitionDto>, Error<QueryJobDefinitionsError>> {
 
-    let uri_str = format!("{}/job-definition", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/job-definition", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_job_definition_query_dto);
+    req_builder = req_builder.json(&params.job_definition_query_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -382,27 +447,20 @@ pub async fn query_job_definitions(configuration: &configuration::Configuration,
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::JobDefinitionDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryJobDefinitionsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of job definitions that fulfill given parameters. This method takes the same message body as the [Get Job Definitions (POST)](#tag/Job-Definition/operation/queryJobDefinitions) method and therefore it is slightly more powerful than the [Get Job Definition Count](#tag/Job-Definition/operation/getJobDefinitionsCount) method.
-pub async fn query_job_definitions_count(configuration: &configuration::Configuration, job_definition_query_dto: Option<models::JobDefinitionQueryDto>) -> Result<models::CountResultDto, Error<QueryJobDefinitionsCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_job_definition_query_dto = job_definition_query_dto;
+pub async fn query_job_definitions_count(configuration: &configuration::Configuration, params: QueryJobDefinitionsCountParams) -> Result<models::CountResultDto, Error<QueryJobDefinitionsCountError>> {
 
-    let uri_str = format!("{}/job-definition/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/job-definition/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_job_definition_query_dto);
+    req_builder = req_builder.json(&params.job_definition_query_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -423,28 +481,20 @@ pub async fn query_job_definitions_count(configuration: &configuration::Configur
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryJobDefinitionsCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Sets an overriding execution priority for jobs with the given definition id. Optionally, the priorities of all the definitions' existing jobs are updated accordingly. The priority can be reset by setting it to `null`, meaning that a new job's priority will not be determined based on its definition's priority any longer. See the [user guide on job prioritization](https://docs.operaton.org/docs/documentation/user-guide/process-engine/the-job-executor/#set-job-definition-priorities-via-managementservice-api) for details.
-pub async fn set_job_priority_job_definition(configuration: &configuration::Configuration, id: &str, job_definition_priority_dto: Option<models::JobDefinitionPriorityDto>) -> Result<(), Error<SetJobPriorityJobDefinitionError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_job_definition_priority_dto = job_definition_priority_dto;
+pub async fn set_job_priority_job_definition(configuration: &configuration::Configuration, params: SetJobPriorityJobDefinitionParams) -> Result<(), Error<SetJobPriorityJobDefinitionError>> {
 
-    let uri_str = format!("{}/job-definition/{id}/jobPriority", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/job-definition/{id}/jobPriority", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_job_definition_priority_dto);
+    req_builder = req_builder.json(&params.job_definition_priority_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -454,28 +504,20 @@ pub async fn set_job_priority_job_definition(configuration: &configuration::Conf
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetJobPriorityJobDefinitionError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Sets the number of retries of all **failed** jobs associated with the given job definition id.
-pub async fn set_job_retries_job_definition(configuration: &configuration::Configuration, id: &str, retries_dto: Option<models::RetriesDto>) -> Result<(), Error<SetJobRetriesJobDefinitionError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_retries_dto = retries_dto;
+pub async fn set_job_retries_job_definition(configuration: &configuration::Configuration, params: SetJobRetriesJobDefinitionParams) -> Result<(), Error<SetJobRetriesJobDefinitionError>> {
 
-    let uri_str = format!("{}/job-definition/{id}/retries", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/job-definition/{id}/retries", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_retries_dto);
+    req_builder = req_builder.json(&params.retries_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -485,28 +527,20 @@ pub async fn set_job_retries_job_definition(configuration: &configuration::Confi
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetJobRetriesJobDefinitionError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Activates or suspends a given job definition by id.
-pub async fn update_suspension_state_job_definition(configuration: &configuration::Configuration, id: &str, job_definition_suspension_state_dto: Option<models::JobDefinitionSuspensionStateDto>) -> Result<(), Error<UpdateSuspensionStateJobDefinitionError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_job_definition_suspension_state_dto = job_definition_suspension_state_dto;
+pub async fn update_suspension_state_job_definition(configuration: &configuration::Configuration, params: UpdateSuspensionStateJobDefinitionParams) -> Result<(), Error<UpdateSuspensionStateJobDefinitionError>> {
 
-    let uri_str = format!("{}/job-definition/{id}/suspended", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/job-definition/{id}/suspended", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_job_definition_suspension_state_dto);
+    req_builder = req_builder.json(&params.job_definition_suspension_state_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -516,27 +550,20 @@ pub async fn update_suspension_state_job_definition(configuration: &configuratio
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateSuspensionStateJobDefinitionError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Activates or suspends job definitions with the given process definition id or process definition key.
-pub async fn update_suspension_state_job_definitions(configuration: &configuration::Configuration, job_definitions_suspension_state_dto: Option<models::JobDefinitionsSuspensionStateDto>) -> Result<(), Error<UpdateSuspensionStateJobDefinitionsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_job_definitions_suspension_state_dto = job_definitions_suspension_state_dto;
+pub async fn update_suspension_state_job_definitions(configuration: &configuration::Configuration, params: UpdateSuspensionStateJobDefinitionsParams) -> Result<(), Error<UpdateSuspensionStateJobDefinitionsError>> {
 
-    let uri_str = format!("{}/job-definition/suspended", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/job-definition/suspended", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_job_definitions_suspension_state_dto);
+    req_builder = req_builder.json(&params.job_definitions_suspension_state_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -546,9 +573,105 @@ pub async fn update_suspension_state_job_definitions(configuration: &configurati
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateSuspensionStateJobDefinitionsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for GetJobDefinitionError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetJobDefinitionsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetJobDefinitionsCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryJobDefinitionsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryJobDefinitionsCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetJobPriorityJobDefinitionError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetJobRetriesJobDefinitionError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateSuspensionStateJobDefinitionError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateSuspensionStateJobDefinitionsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

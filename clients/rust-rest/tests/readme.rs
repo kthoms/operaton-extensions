@@ -37,13 +37,11 @@ async fn deploy(configuration: &Configuration, name: &str) -> (String, String) {
     let upload = Upload::from_bytes("readme.bpmn", BPMN.replace("rust-rest-it", &key)).unwrap();
     let d = deployment_api::create_deployment(
         configuration,
-        None,
-        None,
-        None,
-        None,
-        Some(&key),
-        None,
-        Some(upload),
+        deployment_api::CreateDeploymentParams {
+            deployment_name: Some(key.to_owned()),
+            data: Some(upload),
+            ..Default::default()
+        },
     )
     .await
     .unwrap();
@@ -73,17 +71,24 @@ async fn first_program_and_dates_and_variables() -> Result<(), Box<dyn std::erro
             "order": { "value": "{\"items\":[{\"sku\":\"A-1\"}]}", "type": "Json" },
         }
     }))?;
-    let started =
-        process_definition_api::start_process_instance_by_key(&configuration, &hello, Some(start))
-            .await?;
-    let id = serde_json::to_value(&started)?["id"]
-        .as_str()
-        .unwrap_or_default()
-        .to_owned();
+    let started = process_definition_api::start_process_instance_by_key(
+        &configuration,
+        process_definition_api::StartProcessInstanceByKeyParams {
+            key: hello.to_owned(),
+            start_process_instance_dto: Some(start),
+        },
+    )
+    .await?;
+    let id = started.id.flatten().ok_or("the instance has no id")?;
 
-    let variables =
-        process_instance_api::get_process_instance_variables(&configuration, &id, Some(false))
-            .await?;
+    let variables = process_instance_api::get_process_instance_variables(
+        &configuration,
+        process_instance_api::GetProcessInstanceVariablesParams {
+            id: id.to_owned(),
+            deserialize_values: Some(false),
+        },
+    )
+    .await?;
     let serial = variables["serial"].value.clone().flatten();
     assert_eq!(serial, Some(json!(9007199254740993i64)));
     assert_eq!(
@@ -92,7 +97,7 @@ async fn first_program_and_dates_and_variables() -> Result<(), Box<dyn std::erro
     );
 
     // --- README: dates
-    use chrono::DateTime;
+    use operaton_rest_client::chrono::DateTime;
     use operaton_rest_client::{date_value, format_date, parse_date};
 
     let due = DateTime::parse_from_rfc3339("2030-01-23T13:42:42.123987+05:30")?;
@@ -110,32 +115,43 @@ async fn first_program_and_dates_and_variables() -> Result<(), Box<dyn std::erro
     // the process waits at an external task first: complete it
     let _ = query;
     let worker = "readme";
-    let locked = operaton_rest_client::apis::external_task_api::fetch_and_lock(
-        &configuration,
-        Some(serde_json::from_value(json!({"workerId": worker, "maxTasks": 1, "topics": [{"topicName": hello, "lockDuration": 30000, "processInstanceId": id}]}))?),
-    )
+    let locked = operaton_rest_client::apis::external_task_api::fetch_and_lock(&configuration, operaton_rest_client::apis::external_task_api::FetchAndLockParams { fetch_external_tasks_dto: Some(serde_json::from_value(json!({"workerId": worker, "maxTasks": 1, "topics": [{"topicName": hello, "lockDuration": 30000, "processInstanceId": id}]}))?) })
     .await?;
-    let task_id = serde_json::to_value(&locked[0])?["id"]
-        .as_str()
-        .unwrap_or_default()
-        .to_owned();
+    let task_id = locked
+        .first()
+        .and_then(|t| t.id.clone().flatten())
+        .ok_or("no task was locked")?;
     operaton_rest_client::apis::external_task_api::complete_external_task_resource(
         &configuration,
-        &task_id,
-        Some(serde_json::from_value(json!({"workerId": worker}))?),
+        operaton_rest_client::apis::external_task_api::CompleteExternalTaskResourceParams {
+            id: task_id.to_owned(),
+            complete_external_task_dto: Some(serde_json::from_value(json!({"workerId": worker}))?),
+        },
     )
     .await?;
 
     let query: models::TaskQueryDto =
         serde_json::from_value(json!({ "processInstanceId": instance_id }))?;
-    let found = task_api::query_tasks(&configuration, None, None, Some(query)).await?;
+    let found = task_api::query_tasks(
+        &configuration,
+        task_api::QueryTasksParams {
+            task_query_dto: Some(query),
+            ..Default::default()
+        },
+    )
+    .await?;
     let mut task = serde_json::to_value(&found[0])?;
     task["due"] = json!(format_date(&due)?);
-    let task_id = task["id"].as_str().unwrap_or_default().to_owned();
+    let task_id = found
+        .first()
+        .and_then(|t| t.id.clone().flatten())
+        .ok_or("the instance has no task")?;
     task_api::update_task(
         &configuration,
-        &task_id,
-        Some(serde_json::from_value(task)?),
+        task_api::UpdateTaskParams {
+            id: task_id.to_owned(),
+            task_dto: Some(serde_json::from_value(task)?),
+        },
     )
     .await?;
 
@@ -143,8 +159,15 @@ async fn first_program_and_dates_and_variables() -> Result<(), Box<dyn std::erro
     let when = date_value(&due)?;
     assert_eq!(when, json!("2030-01-23T13:42:42.123+0530"));
 
-    deployment_api::delete_deployment(&configuration, &deployment_id, Some(true), None, None)
-        .await?;
+    deployment_api::delete_deployment(
+        &configuration,
+        deployment_api::DeleteDeploymentParams {
+            id: deployment_id.to_owned(),
+            cascade: Some(true),
+            ..Default::default()
+        },
+    )
+    .await?;
     Ok(())
 }
 
@@ -165,16 +188,20 @@ async fn authentication_errors_binary_and_timeouts() -> Result<(), Box<dyn std::
     let configuration = Configuration::new(url())?;
 
     // --- README: errors
-    match process_instance_api::get_process_instance(&configuration, "does-not-exist").await {
+    match process_instance_api::get_process_instance(
+        &configuration,
+        process_instance_api::GetProcessInstanceParams {
+            id: "does-not-exist".to_owned(),
+        },
+    )
+    .await
+    {
         Err(error @ Error::ResponseError(_)) => {
             assert_eq!(error.status().map(|s| s.as_u16()), Some(404));
             println!("{:?}", error.engine_type());
             println!("{:?}", error.engine_message());
             println!("{:?}", error.body());
-            assert!(error
-                .engine_message()
-                .unwrap_or_default()
-                .contains("does-not-exist"));
+            assert!(error.engine_message().unwrap().contains("does-not-exist"));
         }
         Err(other) => return Err(other.into()),
         Ok(instance) => panic!("{instance:?}"),
@@ -182,8 +209,13 @@ async fn authentication_errors_binary_and_timeouts() -> Result<(), Box<dyn std::
 
     // --- README: binary data and uploads
     let (deployment_id, key) = deploy(&configuration, "binary").await;
-    let diagram =
-        process_definition_api::get_process_definition_diagram_by_key(&configuration, &key).await?;
+    let diagram = process_definition_api::get_process_definition_diagram_by_key(
+        &configuration,
+        process_definition_api::GetProcessDefinitionDiagramByKeyParams {
+            key: key.to_owned(),
+        },
+    )
+    .await?;
     if diagram.status() != 204 {
         let bytes = diagram.bytes().await?;
         println!("{} bytes", bytes.len());
@@ -192,29 +224,32 @@ async fn authentication_errors_binary_and_timeouts() -> Result<(), Box<dyn std::
     }
     let started = process_definition_api::start_process_instance_by_key(
         &configuration,
-        &key,
-        Some(models::StartProcessInstanceDto::new()),
+        process_definition_api::StartProcessInstanceByKeyParams {
+            key: key.to_owned(),
+            start_process_instance_dto: Some(models::StartProcessInstanceDto::new()),
+        },
     )
     .await?;
-    let id = serde_json::to_value(&started)?["id"]
-        .as_str()
-        .unwrap_or_default()
-        .to_owned();
+    let id = started.id.flatten().ok_or("the instance has no id")?;
     let pdf_bytes = b"%PDF-1.4 not really".to_vec();
     let attachment =
         Upload::from_bytes("scan.pdf", pdf_bytes.clone())?.media_type("application/pdf")?;
     process_instance_api::set_process_instance_variable_binary(
         &configuration,
-        &id,
-        "attachment",
-        Some(attachment),
-        Some("File"),
+        process_instance_api::SetProcessInstanceVariableBinaryParams {
+            id: id.to_owned(),
+            var_name: "attachment".to_owned(),
+            data: Some(attachment),
+            value_type: Some("File".to_owned()),
+        },
     )
     .await?;
     let back = process_instance_api::get_process_instance_variable_binary(
         &configuration,
-        &id,
-        "attachment",
+        process_instance_api::GetProcessInstanceVariableBinaryParams {
+            id: id.to_owned(),
+            var_name: "attachment".to_owned(),
+        },
     )
     .await?;
     assert_eq!(back.bytes().await?.to_vec(), pdf_bytes);
@@ -225,18 +260,23 @@ async fn authentication_errors_binary_and_timeouts() -> Result<(), Box<dyn std::
     let from_file = Upload::from_path(&file).await?;
     deployment_api::create_deployment(
         &configuration,
-        None,
-        None,
-        None,
-        None,
-        Some("orders"),
-        None,
-        Some(from_file),
+        deployment_api::CreateDeploymentParams {
+            deployment_name: Some("orders".to_owned()),
+            data: Some(from_file),
+            ..Default::default()
+        },
     )
     .await?;
     std::fs::remove_dir_all(&dir)?;
-    deployment_api::delete_deployment(&configuration, &deployment_id, Some(true), None, None)
-        .await?;
+    deployment_api::delete_deployment(
+        &configuration,
+        deployment_api::DeleteDeploymentParams {
+            id: deployment_id.to_owned(),
+            cascade: Some(true),
+            ..Default::default()
+        },
+    )
+    .await?;
 
     // --- README: timeouts
     use std::time::Duration;

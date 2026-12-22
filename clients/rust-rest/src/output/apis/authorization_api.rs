@@ -18,6 +18,98 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`available_operations_authorization_instance`]
+#[derive(Clone, Debug, Default)]
+pub struct AvailableOperationsAuthorizationInstanceParams {
+    /// The id of the authorization to be retrieved.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`create_authorization`]
+#[derive(Clone, Debug, Default)]
+pub struct CreateAuthorizationParams {
+    pub authorization_create_dto: Option<models::AuthorizationCreateDto>
+}
+
+/// struct for passing parameters to the method [`delete_authorization`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteAuthorizationParams {
+    /// The id of the authorization to be deleted.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_authorization`]
+#[derive(Clone, Debug, Default)]
+pub struct GetAuthorizationParams {
+    /// The id of the authorization to be retrieved.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_authorization_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetAuthorizationCountParams {
+    /// Filter by the id of the authorization.
+    pub id: Option<String>,
+    /// Filter by authorization type. (0=global, 1=grant, 2=revoke). See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/authorization-service/#authorization-type) for more information about authorization types.
+    pub r#type: Option<i32>,
+    /// Filter by a comma-separated list of userIds.
+    pub user_id_in: Option<String>,
+    /// Filter by a comma-separated list of groupIds.
+    pub group_id_in: Option<String>,
+    /// Filter by an integer representation of the resource type. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/authorization-service/#resources) for a list of integer representations of resource types.
+    pub resource_type: Option<i32>,
+    /// Filter by resource id.
+    pub resource_id: Option<String>
+}
+
+/// struct for passing parameters to the method [`is_user_authorized`]
+#[derive(Clone, Debug, Default)]
+pub struct IsUserAuthorizedParams {
+    /// String value representing the permission name to check for.
+    pub permission_name: String,
+    /// String value for the name of the resource to check permissions for.
+    pub resource_name: String,
+    /// An integer representing the resource type to check permissions for. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/authorization-service/#resources) for a list of integer representations of resource types.
+    pub resource_type: i32,
+    /// The id of the resource to check permissions for. If left blank, a check for global permissions on the resource is performed.
+    pub resource_id: Option<String>,
+    /// The id of the user to check permissions for. The currently authenticated user must have a READ permission for the Authorization resource. If `userId` is blank, a check for the currently authenticated user is performed.
+    pub user_id: Option<String>
+}
+
+/// struct for passing parameters to the method [`query_authorizations`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryAuthorizationsParams {
+    /// Filter by the id of the authorization.
+    pub id: Option<String>,
+    /// Filter by authorization type. (0=global, 1=grant, 2=revoke). See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/authorization-service/#authorization-type) for more information about authorization types.
+    pub r#type: Option<i32>,
+    /// Filter by a comma-separated list of userIds.
+    pub user_id_in: Option<String>,
+    /// Filter by a comma-separated list of groupIds.
+    pub group_id_in: Option<String>,
+    /// Filter by an integer representation of the resource type. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/authorization-service/#resources) for a list of integer representations of resource types.
+    pub resource_type: Option<i32>,
+    /// Filter by resource id.
+    pub resource_id: Option<String>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>
+}
+
+/// struct for passing parameters to the method [`update_authorization`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateAuthorizationParams {
+    /// The id of the authorization to be updated.
+    pub id: String,
+    pub authorization_update_dto: Option<models::AuthorizationUpdateDto>
+}
+
 
 /// struct for typed errors of method [`available_operations_authorization`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -115,17 +207,14 @@ pub enum UpdateAuthorizationError {
 
 
 /// The OPTIONS request allows you to check for the set of available operations that the currently authenticated user can perform on the `/authorization` resource. Whether the user can perform an operation or not may depend on various factors, including the users authorizations to interact with this resource and the internal configuration of the process engine.
-pub async fn available_operations_authorization(configuration: &configuration::Configuration, ) -> Result<models::ResourceOptionsDto, Error<AvailableOperationsAuthorizationError>> {
+pub async fn available_operations_authorization(configuration: &configuration::Configuration) -> Result<models::ResourceOptionsDto, Error<AvailableOperationsAuthorizationError>> {
 
-    let uri_str = format!("{}/authorization", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/authorization", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::OPTIONS, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -146,26 +235,19 @@ pub async fn available_operations_authorization(configuration: &configuration::C
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ResourceOptionsDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<AvailableOperationsAuthorizationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// The OPTIONS request allows you to check for the set of available operations that the currently authenticated user can perform on a given instance of the `/authorization` resource. Whether the user can perform an operation or not may depend on various factors, including the users authorizations to interact with this resource and the internal configuration of the process engine.
-pub async fn available_operations_authorization_instance(configuration: &configuration::Configuration, id: &str) -> Result<models::ResourceOptionsDto, Error<AvailableOperationsAuthorizationInstanceError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn available_operations_authorization_instance(configuration: &configuration::Configuration, params: AvailableOperationsAuthorizationInstanceParams) -> Result<models::ResourceOptionsDto, Error<AvailableOperationsAuthorizationInstanceError>> {
 
-    let uri_str = format!("{}/authorization/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/authorization/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::OPTIONS, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -186,27 +268,20 @@ pub async fn available_operations_authorization_instance(configuration: &configu
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ResourceOptionsDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<AvailableOperationsAuthorizationInstanceError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Creates a new authorization.
-pub async fn create_authorization(configuration: &configuration::Configuration, authorization_create_dto: Option<models::AuthorizationCreateDto>) -> Result<models::AuthorizationDto, Error<CreateAuthorizationError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_authorization_create_dto = authorization_create_dto;
+pub async fn create_authorization(configuration: &configuration::Configuration, params: CreateAuthorizationParams) -> Result<models::AuthorizationDto, Error<CreateAuthorizationError>> {
 
-    let uri_str = format!("{}/authorization/create", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/authorization/create", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_authorization_create_dto);
+    req_builder = req_builder.json(&params.authorization_create_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -227,26 +302,19 @@ pub async fn create_authorization(configuration: &configuration::Configuration, 
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AuthorizationDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<CreateAuthorizationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Deletes an authorization by id.
-pub async fn delete_authorization(configuration: &configuration::Configuration, id: &str) -> Result<(), Error<DeleteAuthorizationError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn delete_authorization(configuration: &configuration::Configuration, params: DeleteAuthorizationParams) -> Result<(), Error<DeleteAuthorizationError>> {
 
-    let uri_str = format!("{}/authorization/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/authorization/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -256,26 +324,19 @@ pub async fn delete_authorization(configuration: &configuration::Configuration, 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteAuthorizationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves an authorization by id.
-pub async fn get_authorization(configuration: &configuration::Configuration, id: &str) -> Result<models::AuthorizationDto, Error<GetAuthorizationError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_authorization(configuration: &configuration::Configuration, params: GetAuthorizationParams) -> Result<models::AuthorizationDto, Error<GetAuthorizationError>> {
 
-    let uri_str = format!("{}/authorization/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/authorization/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -296,49 +357,37 @@ pub async fn get_authorization(configuration: &configuration::Configuration, id:
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AuthorizationDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetAuthorizationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for authorizations using a list of parameters and retrieves the count.
-pub async fn get_authorization_count(configuration: &configuration::Configuration, id: Option<&str>, r#type: Option<i32>, user_id_in: Option<&str>, group_id_in: Option<&str>, resource_type: Option<i32>, resource_id: Option<&str>) -> Result<models::CountResultDto, Error<GetAuthorizationCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_id = id;
-    let p_query_type = r#type;
-    let p_query_user_id_in = user_id_in;
-    let p_query_group_id_in = group_id_in;
-    let p_query_resource_type = resource_type;
-    let p_query_resource_id = resource_id;
+pub async fn get_authorization_count(configuration: &configuration::Configuration, params: GetAuthorizationCountParams) -> Result<models::CountResultDto, Error<GetAuthorizationCountError>> {
 
-    let uri_str = format!("{}/authorization/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/authorization/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_id {
+    if let Some(ref param_value) = params.id {
         req_builder = req_builder.query(&[("id", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_type {
+    if let Some(ref param_value) = params.r#type {
         req_builder = req_builder.query(&[("type", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_user_id_in {
+    if let Some(ref param_value) = params.user_id_in {
         req_builder = req_builder.query(&[("userIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_group_id_in {
+    if let Some(ref param_value) = params.group_id_in {
         req_builder = req_builder.query(&[("groupIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_resource_type {
+    if let Some(ref param_value) = params.resource_type {
         req_builder = req_builder.query(&[("resourceType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_resource_id {
+    if let Some(ref param_value) = params.resource_id {
         req_builder = req_builder.query(&[("resourceId", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -359,39 +408,28 @@ pub async fn get_authorization_count(configuration: &configuration::Configuratio
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetAuthorizationCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Performs an authorization check for the currently authenticated user.
-pub async fn is_user_authorized(configuration: &configuration::Configuration, permission_name: &str, resource_name: &str, resource_type: i32, resource_id: Option<&str>, user_id: Option<&str>) -> Result<models::AuthorizationCheckResultDto, Error<IsUserAuthorizedError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_permission_name = permission_name;
-    let p_query_resource_name = resource_name;
-    let p_query_resource_type = resource_type;
-    let p_query_resource_id = resource_id;
-    let p_query_user_id = user_id;
+pub async fn is_user_authorized(configuration: &configuration::Configuration, params: IsUserAuthorizedParams) -> Result<models::AuthorizationCheckResultDto, Error<IsUserAuthorizedError>> {
 
-    let uri_str = format!("{}/authorization/check", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/authorization/check", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    req_builder = req_builder.query(&[("permissionName", &p_query_permission_name.to_string())]);
-    req_builder = req_builder.query(&[("resourceName", &p_query_resource_name.to_string())]);
-    req_builder = req_builder.query(&[("resourceType", &p_query_resource_type.to_string())]);
-    if let Some(ref param_value) = p_query_resource_id {
+    req_builder = req_builder.query(&[("permissionName", &params.permission_name.to_string())]);
+    req_builder = req_builder.query(&[("resourceName", &params.resource_name.to_string())]);
+    req_builder = req_builder.query(&[("resourceType", &params.resource_type.to_string())]);
+    if let Some(ref param_value) = params.resource_id {
         req_builder = req_builder.query(&[("resourceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_user_id {
+    if let Some(ref param_value) = params.user_id {
         req_builder = req_builder.query(&[("userId", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -412,65 +450,49 @@ pub async fn is_user_authorized(configuration: &configuration::Configuration, pe
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AuthorizationCheckResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<IsUserAuthorizedError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for a list of authorizations using a list of parameters. The size of the result set can be retrieved by using the [Get Authorization Count](#tag/Authorization/operation/getAuthorizationCount) method.
-pub async fn query_authorizations(configuration: &configuration::Configuration, id: Option<&str>, r#type: Option<i32>, user_id_in: Option<&str>, group_id_in: Option<&str>, resource_type: Option<i32>, resource_id: Option<&str>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::AuthorizationDto>, Error<QueryAuthorizationsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_id = id;
-    let p_query_type = r#type;
-    let p_query_user_id_in = user_id_in;
-    let p_query_group_id_in = group_id_in;
-    let p_query_resource_type = resource_type;
-    let p_query_resource_id = resource_id;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
+pub async fn query_authorizations(configuration: &configuration::Configuration, params: QueryAuthorizationsParams) -> Result<Vec<models::AuthorizationDto>, Error<QueryAuthorizationsError>> {
 
-    let uri_str = format!("{}/authorization", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/authorization", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_id {
+    if let Some(ref param_value) = params.id {
         req_builder = req_builder.query(&[("id", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_type {
+    if let Some(ref param_value) = params.r#type {
         req_builder = req_builder.query(&[("type", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_user_id_in {
+    if let Some(ref param_value) = params.user_id_in {
         req_builder = req_builder.query(&[("userIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_group_id_in {
+    if let Some(ref param_value) = params.group_id_in {
         req_builder = req_builder.query(&[("groupIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_resource_type {
+    if let Some(ref param_value) = params.resource_type {
         req_builder = req_builder.query(&[("resourceType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_resource_id {
+    if let Some(ref param_value) = params.resource_id {
         req_builder = req_builder.query(&[("resourceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -491,28 +513,20 @@ pub async fn query_authorizations(configuration: &configuration::Configuration, 
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::AuthorizationDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryAuthorizationsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Updates an authorization by id.
-pub async fn update_authorization(configuration: &configuration::Configuration, id: &str, authorization_update_dto: Option<models::AuthorizationUpdateDto>) -> Result<(), Error<UpdateAuthorizationError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_authorization_update_dto = authorization_update_dto;
+pub async fn update_authorization(configuration: &configuration::Configuration, params: UpdateAuthorizationParams) -> Result<(), Error<UpdateAuthorizationError>> {
 
-    let uri_str = format!("{}/authorization/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/authorization/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_authorization_update_dto);
+    req_builder = req_builder.json(&params.authorization_update_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -522,9 +536,110 @@ pub async fn update_authorization(configuration: &configuration::Configuration, 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateAuthorizationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for AvailableOperationsAuthorizationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for AvailableOperationsAuthorizationInstanceError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for CreateAuthorizationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteAuthorizationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetAuthorizationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetAuthorizationCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for IsUserAuthorizedError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryAuthorizationsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateAuthorizationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}

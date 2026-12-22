@@ -11,6 +11,7 @@ additionalProperties:
   packageName: operaton-rest-client
   supportAsync: true
   useChrono: true
+  useSingleRequestParameter: true
 # A query parameter called "configuration" would shadow the Configuration argument of every call.
 parameterNameMappings:
   configuration: configuration_filter

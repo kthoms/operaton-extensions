@@ -18,6 +18,72 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`get_historic_identity_links`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricIdentityLinksParams {
+    /// Restricts to identity links that have the given type (candidate/assignee/owner).
+    pub r#type: Option<String>,
+    /// Restricts to identity links that have the given user id.
+    pub user_id: Option<String>,
+    /// Restricts to identity links that have the given group id.
+    pub group_id: Option<String>,
+    /// Restricts to identity links that have the time before the given time.
+    pub date_before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restricts to identity links that have the time after the given time.
+    pub date_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restricts to identity links that have the given task id.
+    pub task_id: Option<String>,
+    /// Restricts to identity links that have the given process definition id.
+    pub process_definition_id: Option<String>,
+    /// Restricts to identity links that have the given process definition key.
+    pub process_definition_key: Option<String>,
+    /// Restricts to identity links that have the given operationType (add/delete).
+    pub operation_type: Option<String>,
+    /// Restricts to identity links that have the given assigner id.
+    pub assigner_id: Option<String>,
+    /// Filter by a comma-separated list of tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include historic identity links that belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>
+}
+
+/// struct for passing parameters to the method [`get_historic_identity_links_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricIdentityLinksCountParams {
+    /// Restricts to identity links that have the given type (candidate/assignee/owner).
+    pub r#type: Option<String>,
+    /// Restricts to identity links that have the given user id.
+    pub user_id: Option<String>,
+    /// Restricts to identity links that have the given group id.
+    pub group_id: Option<String>,
+    /// Restricts to identity links that have the time before the given time.
+    pub date_before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restricts to identity links that have the time after the given time.
+    pub date_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restricts to identity links that have the given task id.
+    pub task_id: Option<String>,
+    /// Restricts to identity links that have the given process definition id.
+    pub process_definition_id: Option<String>,
+    /// Restricts to identity links that have the given process definition key.
+    pub process_definition_key: Option<String>,
+    /// Restricts to identity links that have the given operationType (add/delete).
+    pub operation_type: Option<String>,
+    /// Restricts to identity links that have the given assigner id.
+    pub assigner_id: Option<String>,
+    /// Filter by a comma-separated list of tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include historic identity links that belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>
+}
+
 
 /// struct for typed errors of method [`get_historic_identity_links`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,82 +107,62 @@ pub enum GetHistoricIdentityLinksCountError {
 
 
 /// Queries for historic identity link logs that fulfill given parameters. The size of the result set can be retrieved by using the [Get Identity-Link-Log Count](#tag/Historic-Identity-Link-Log/operation/getHistoricIdentityLinksCount) method.
-pub async fn get_historic_identity_links(configuration: &configuration::Configuration, r#type: Option<&str>, user_id: Option<&str>, group_id: Option<&str>, date_before: Option<chrono::DateTime<chrono::FixedOffset>>, date_after: Option<chrono::DateTime<chrono::FixedOffset>>, task_id: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, operation_type: Option<&str>, assigner_id: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::HistoricIdentityLinkLogDto>, Error<GetHistoricIdentityLinksError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_type = r#type;
-    let p_query_user_id = user_id;
-    let p_query_group_id = group_id;
-    let p_query_date_before = date_before;
-    let p_query_date_after = date_after;
-    let p_query_task_id = task_id;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_operation_type = operation_type;
-    let p_query_assigner_id = assigner_id;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
+pub async fn get_historic_identity_links(configuration: &configuration::Configuration, params: GetHistoricIdentityLinksParams) -> Result<Vec<models::HistoricIdentityLinkLogDto>, Error<GetHistoricIdentityLinksError>> {
 
-    let uri_str = format!("{}/history/identity-link-log", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/identity-link-log", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_type {
+    if let Some(ref param_value) = params.r#type {
         req_builder = req_builder.query(&[("type", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_user_id {
+    if let Some(ref param_value) = params.user_id {
         req_builder = req_builder.query(&[("userId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_group_id {
+    if let Some(ref param_value) = params.group_id {
         req_builder = req_builder.query(&[("groupId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_date_before {
+    if let Some(ref param_value) = params.date_before {
         req_builder = req_builder.query(&[("dateBefore", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_date_after {
+    if let Some(ref param_value) = params.date_after {
         req_builder = req_builder.query(&[("dateAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_task_id {
+    if let Some(ref param_value) = params.task_id {
         req_builder = req_builder.query(&[("taskId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_operation_type {
+    if let Some(ref param_value) = params.operation_type {
         req_builder = req_builder.query(&[("operationType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_assigner_id {
+    if let Some(ref param_value) = params.assigner_id {
         req_builder = req_builder.query(&[("assignerId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -137,73 +183,55 @@ pub async fn get_historic_identity_links(configuration: &configuration::Configur
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricIdentityLinkLogDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricIdentityLinksError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of historic identity link logs that fulfill the given parameters. Takes the same parameters as the [Get Identity-Link-Logs](#tag/Historic-Identity-Link-Log/operation/getHistoricIdentityLinks) method.
-pub async fn get_historic_identity_links_count(configuration: &configuration::Configuration, r#type: Option<&str>, user_id: Option<&str>, group_id: Option<&str>, date_before: Option<chrono::DateTime<chrono::FixedOffset>>, date_after: Option<chrono::DateTime<chrono::FixedOffset>>, task_id: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, operation_type: Option<&str>, assigner_id: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>) -> Result<models::CountResultDto, Error<GetHistoricIdentityLinksCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_type = r#type;
-    let p_query_user_id = user_id;
-    let p_query_group_id = group_id;
-    let p_query_date_before = date_before;
-    let p_query_date_after = date_after;
-    let p_query_task_id = task_id;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_operation_type = operation_type;
-    let p_query_assigner_id = assigner_id;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
+pub async fn get_historic_identity_links_count(configuration: &configuration::Configuration, params: GetHistoricIdentityLinksCountParams) -> Result<models::CountResultDto, Error<GetHistoricIdentityLinksCountError>> {
 
-    let uri_str = format!("{}/history/identity-link-log/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/identity-link-log/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_type {
+    if let Some(ref param_value) = params.r#type {
         req_builder = req_builder.query(&[("type", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_user_id {
+    if let Some(ref param_value) = params.user_id {
         req_builder = req_builder.query(&[("userId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_group_id {
+    if let Some(ref param_value) = params.group_id {
         req_builder = req_builder.query(&[("groupId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_date_before {
+    if let Some(ref param_value) = params.date_before {
         req_builder = req_builder.query(&[("dateBefore", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_date_after {
+    if let Some(ref param_value) = params.date_after {
         req_builder = req_builder.query(&[("dateAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_task_id {
+    if let Some(ref param_value) = params.task_id {
         req_builder = req_builder.query(&[("taskId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_operation_type {
+    if let Some(ref param_value) = params.operation_type {
         req_builder = req_builder.query(&[("operationType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_assigner_id {
+    if let Some(ref param_value) = params.assigner_id {
         req_builder = req_builder.query(&[("assignerId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -224,9 +252,29 @@ pub async fn get_historic_identity_links_count(configuration: &configuration::Co
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricIdentityLinksCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for GetHistoricIdentityLinksError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetHistoricIdentityLinksCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

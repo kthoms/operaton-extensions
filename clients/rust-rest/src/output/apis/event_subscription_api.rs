@@ -18,6 +18,60 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`get_event_subscriptions`]
+#[derive(Clone, Debug, Default)]
+pub struct GetEventSubscriptionsParams {
+    /// Only select subscription with the given id.
+    pub event_subscription_id: Option<String>,
+    /// Only select subscriptions for events with the given name.
+    pub event_name: Option<String>,
+    /// Only select subscriptions for events with the given type. Valid values: `message`, `signal`, `compensate` and `conditional`.
+    pub event_type: Option<String>,
+    /// Only select subscriptions that belong to an execution with the given id.
+    pub execution_id: Option<String>,
+    /// Only select subscriptions that belong to a process instance with the given id.
+    pub process_instance_id: Option<String>,
+    /// Only select subscriptions that belong to an activity with the given id.
+    pub activity_id: Option<String>,
+    /// Filter by a comma-separated list of tenant ids. Only select subscriptions that belong to one of the given tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only select subscriptions which have no tenant id. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Select event subscriptions which have no tenant id. Can be used in combination with tenantIdIn parameter. Value may only be `true`, as `false` is the default behavior.
+    pub include_event_subscriptions_without_tenant_id: Option<bool>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>
+}
+
+/// struct for passing parameters to the method [`get_event_subscriptions_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetEventSubscriptionsCountParams {
+    /// Only select subscription with the given id.
+    pub event_subscription_id: Option<String>,
+    /// Only select subscriptions for events with the given name.
+    pub event_name: Option<String>,
+    /// Only select subscriptions for events with the given type. Valid values: `message`, `signal`, `compensate` and `conditional`.
+    pub event_type: Option<String>,
+    /// Only select subscriptions that belong to an execution with the given id.
+    pub execution_id: Option<String>,
+    /// Only select subscriptions that belong to a process instance with the given id.
+    pub process_instance_id: Option<String>,
+    /// Only select subscriptions that belong to an activity with the given id.
+    pub activity_id: Option<String>,
+    /// Filter by a comma-separated list of tenant ids. Only select subscriptions that belong to one of the given tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only select subscriptions which have no tenant id. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Select event subscriptions which have no tenant id. Can be used in combination with tenantIdIn parameter. Value may only be `true`, as `false` is the default behavior.
+    pub include_event_subscriptions_without_tenant_id: Option<bool>
+}
+
 
 /// struct for typed errors of method [`get_event_subscriptions`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,70 +95,53 @@ pub enum GetEventSubscriptionsCountError {
 
 
 /// Queries for event subscriptions that fulfill given parameters. The size of the result set can be retrieved by using the [Get Event Subscriptions count](#tag/Event-Subscription/operation/getEventSubscriptionsCount) method.
-pub async fn get_event_subscriptions(configuration: &configuration::Configuration, event_subscription_id: Option<&str>, event_name: Option<&str>, event_type: Option<&str>, execution_id: Option<&str>, process_instance_id: Option<&str>, activity_id: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, include_event_subscriptions_without_tenant_id: Option<bool>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::EventSubscriptionDto>, Error<GetEventSubscriptionsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_event_subscription_id = event_subscription_id;
-    let p_query_event_name = event_name;
-    let p_query_event_type = event_type;
-    let p_query_execution_id = execution_id;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_activity_id = activity_id;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_include_event_subscriptions_without_tenant_id = include_event_subscriptions_without_tenant_id;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
+pub async fn get_event_subscriptions(configuration: &configuration::Configuration, params: GetEventSubscriptionsParams) -> Result<Vec<models::EventSubscriptionDto>, Error<GetEventSubscriptionsError>> {
 
-    let uri_str = format!("{}/event-subscription", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/event-subscription", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_event_subscription_id {
+    if let Some(ref param_value) = params.event_subscription_id {
         req_builder = req_builder.query(&[("eventSubscriptionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_event_name {
+    if let Some(ref param_value) = params.event_name {
         req_builder = req_builder.query(&[("eventName", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_event_type {
+    if let Some(ref param_value) = params.event_type {
         req_builder = req_builder.query(&[("eventType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id {
+    if let Some(ref param_value) = params.execution_id {
         req_builder = req_builder.query(&[("executionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id {
+    if let Some(ref param_value) = params.activity_id {
         req_builder = req_builder.query(&[("activityId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_event_subscriptions_without_tenant_id {
+    if let Some(ref param_value) = params.include_event_subscriptions_without_tenant_id {
         req_builder = req_builder.query(&[("includeEventSubscriptionsWithoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -125,61 +162,46 @@ pub async fn get_event_subscriptions(configuration: &configuration::Configuratio
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::EventSubscriptionDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetEventSubscriptionsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of event subscriptions that fulfill given parameters. Takes the same parameters as the [Get Event Subscriptions](#tag/Event-Subscription/operation/getEventSubscriptions) method.
-pub async fn get_event_subscriptions_count(configuration: &configuration::Configuration, event_subscription_id: Option<&str>, event_name: Option<&str>, event_type: Option<&str>, execution_id: Option<&str>, process_instance_id: Option<&str>, activity_id: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, include_event_subscriptions_without_tenant_id: Option<bool>) -> Result<models::CountResultDto, Error<GetEventSubscriptionsCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_event_subscription_id = event_subscription_id;
-    let p_query_event_name = event_name;
-    let p_query_event_type = event_type;
-    let p_query_execution_id = execution_id;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_activity_id = activity_id;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_include_event_subscriptions_without_tenant_id = include_event_subscriptions_without_tenant_id;
+pub async fn get_event_subscriptions_count(configuration: &configuration::Configuration, params: GetEventSubscriptionsCountParams) -> Result<models::CountResultDto, Error<GetEventSubscriptionsCountError>> {
 
-    let uri_str = format!("{}/event-subscription/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/event-subscription/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_event_subscription_id {
+    if let Some(ref param_value) = params.event_subscription_id {
         req_builder = req_builder.query(&[("eventSubscriptionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_event_name {
+    if let Some(ref param_value) = params.event_name {
         req_builder = req_builder.query(&[("eventName", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_event_type {
+    if let Some(ref param_value) = params.event_type {
         req_builder = req_builder.query(&[("eventType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id {
+    if let Some(ref param_value) = params.execution_id {
         req_builder = req_builder.query(&[("executionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id {
+    if let Some(ref param_value) = params.activity_id {
         req_builder = req_builder.query(&[("activityId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_event_subscriptions_without_tenant_id {
+    if let Some(ref param_value) = params.include_event_subscriptions_without_tenant_id {
         req_builder = req_builder.query(&[("includeEventSubscriptionsWithoutTenantId", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -200,9 +222,29 @@ pub async fn get_event_subscriptions_count(configuration: &configuration::Config
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetEventSubscriptionsCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for GetEventSubscriptionsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetEventSubscriptionsCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

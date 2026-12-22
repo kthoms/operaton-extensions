@@ -18,6 +18,15 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`get_decision_statistics`]
+#[derive(Clone, Debug, Default)]
+pub struct GetDecisionStatisticsParams {
+    /// The id of the decision requirements definition.
+    pub id: String,
+    /// Restrict query results to be based only on specific evaluation instance of a given decision requirements definition.
+    pub decision_instance_id: Option<String>
+}
+
 
 /// struct for typed errors of method [`get_decision_statistics`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -31,23 +40,17 @@ pub enum GetDecisionStatisticsError {
 
 
 /// Retrieves evaluation statistics of a given decision requirements definition.
-pub async fn get_decision_statistics(configuration: &configuration::Configuration, id: &str, decision_instance_id: Option<&str>) -> Result<Vec<models::HistoricDecisionInstanceStatisticsDto>, Error<GetDecisionStatisticsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_decision_instance_id = decision_instance_id;
+pub async fn get_decision_statistics(configuration: &configuration::Configuration, params: GetDecisionStatisticsParams) -> Result<Vec<models::HistoricDecisionInstanceStatisticsDto>, Error<GetDecisionStatisticsError>> {
 
-    let uri_str = format!("{}/history/decision-requirements-definition/{id}/statistics", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/history/decision-requirements-definition/{id}/statistics", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_decision_instance_id {
+    if let Some(ref param_value) = params.decision_instance_id {
         req_builder = req_builder.query(&[("decisionInstanceId", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -68,9 +71,18 @@ pub async fn get_decision_statistics(configuration: &configuration::Configuratio
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricDecisionInstanceStatisticsDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetDecisionStatisticsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for GetDecisionStatisticsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

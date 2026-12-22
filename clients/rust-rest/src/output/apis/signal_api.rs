@@ -18,6 +18,12 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`throw_signal`]
+#[derive(Clone, Debug, Default)]
+pub struct ThrowSignalParams {
+    pub signal_dto: Option<models::SignalDto>
+}
+
 
 /// struct for typed errors of method [`throw_signal`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -32,20 +38,15 @@ pub enum ThrowSignalError {
 
 
 /// A signal is an event of global scope (broadcast semantics) and is delivered to all active handlers. Internally this maps to the engine's signal event received builder method `RuntimeService#createSignalEvent()`. For more information about the signal behavior, see the [Signal Events](https://docs.operaton.org/docs/documentation/reference/bpmn20/events/signal-events/) section of the [BPMN 2.0 Implementation Reference](https://docs.operaton.org/docs/documentation/reference/bpmn20/).
-pub async fn throw_signal(configuration: &configuration::Configuration, signal_dto: Option<models::SignalDto>) -> Result<(), Error<ThrowSignalError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_signal_dto = signal_dto;
+pub async fn throw_signal(configuration: &configuration::Configuration, params: ThrowSignalParams) -> Result<(), Error<ThrowSignalError>> {
 
-    let uri_str = format!("{}/signal", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/signal", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_signal_dto);
+    req_builder = req_builder.json(&params.signal_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -55,9 +56,19 @@ pub async fn throw_signal(configuration: &configuration::Configuration, signal_d
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<ThrowSignalError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for ThrowSignalError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}

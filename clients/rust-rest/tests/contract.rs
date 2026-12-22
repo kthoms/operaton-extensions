@@ -106,7 +106,7 @@ fn every_path_parameter_goes_through_path_segment() {
                 .collect();
             for name in &names {
                 assert!(
-                    line.contains(&format!("{name}=crate::apis::path_segment(p_path_")),
+                    line.contains(&format!("{name}=crate::apis::path_segment(&params.")),
                     "{path:?}: {line}"
                 );
             }
@@ -122,12 +122,15 @@ fn every_path_parameter_goes_through_path_segment() {
 #[test]
 fn no_date_is_written_in_the_default_form() {
     for (path, text) in sources("src/output") {
+        // the parameters of an operation are formatted by format_date when they are sent
+        let in_apis = path.components().any(|c| c.as_os_str() == "apis");
         for bad in ["to_rfc3339", "to_rfc2822", "to_iso8601"] {
             assert!(!text.contains(bad), "{path:?} has {bad}");
         }
         let lines: Vec<&str> = text.lines().collect();
         for (n, line) in lines.iter().enumerate() {
-            if line.contains("chrono::DateTime")
+            if !in_apis
+                && line.contains("chrono::DateTime")
                 && line.trim_start().starts_with("pub ")
                 && !line.contains(" fn ")
             {
@@ -276,4 +279,53 @@ fn models_with_a_password_do_not_show_it_in_debug() {
     }
     // and the value is still there for serialization
     assert_eq!(serde_json::to_value(&user).unwrap()["password"], secret);
+}
+
+/// Every `.rs` file of the crate, its tests, its examples and the generated code carries the
+/// license header (CODE-2).
+#[test]
+fn every_rust_file_has_the_license_header() {
+    for dir in ["src", "tests", "examples", "example/src", "example/tests"] {
+        for (path, text) in sources(dir) {
+            assert!(
+                text.contains("Licensed under the Apache License, Version 2.0"),
+                "{path:?} has no license header"
+            );
+        }
+    }
+}
+
+/// A success answer is read strictly (`crate::http::read_text`): no branch of the generated code
+/// reads a body with `resp.text()`, which replaces bytes that are not UTF-8 and any charset.
+#[test]
+fn no_generated_call_reads_an_answer_with_resp_text() {
+    for (path, text) in sources("src/output/apis") {
+        assert!(!text.contains("resp.text()"), "{path:?}");
+        assert!(!text.contains(".text().await"), "{path:?}");
+    }
+}
+
+/// The typed body of an error answer is chosen by the HTTP status: in the generated code every arm
+/// of `from_status` maps `N` to the variant `StatusN`, and no arm takes any other variant.
+#[test]
+fn the_typed_error_variant_is_chosen_by_the_status() {
+    let mut arms = 0;
+    for (path, text) in sources("src/output/apis") {
+        for line in text
+            .lines()
+            .filter(|l| l.contains("=> serde_json::from_str(body)"))
+        {
+            let status = line.trim().split(' ').next().unwrap();
+            assert!(
+                line.ends_with(&format!(".map(Self::Status{status}),")),
+                "{path:?}: {line}"
+            );
+            arms += 1;
+        }
+        assert!(
+            !text.contains("serde(untagged)") || text.contains("fn from_status"),
+            "{path:?}"
+        );
+    }
+    assert_eq!(arms, 1255);
 }

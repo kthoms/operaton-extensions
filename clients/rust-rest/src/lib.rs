@@ -52,6 +52,9 @@ pub use constants::{
     COMPATIBLE_OPERATON_MINORS, DEFAULT_BASE_URL, DEFAULT_TIMEOUT, OPERATON_REST_API_VERSION,
 };
 pub use dates::{date_value, format_date, parse_date, DateError};
-pub use error::{Error, PathParameterError, ResponseContent, UnreadableResponse};
+pub use error::{Error, ErrorEntity, PathParameterError, ResponseContent, UnreadableResponse};
+
+// the crates whose types are in the signatures: the same versions as this crate uses
 pub use output::{apis, models};
 pub use upload::{Upload, UploadError};
+pub use {chrono, reqwest, serde_json};

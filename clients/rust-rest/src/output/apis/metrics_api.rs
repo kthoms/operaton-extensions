@@ -18,6 +18,45 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`delete_task_metrics`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteTaskMetricsParams {
+    /// The date prior to which all task worker metrics should be deleted.
+    pub date: Option<chrono::DateTime<chrono::FixedOffset>>
+}
+
+/// struct for passing parameters to the method [`get_metrics`]
+#[derive(Clone, Debug, Default)]
+pub struct GetMetricsParams {
+    /// The name of the metric.
+    pub metrics_name: String,
+    /// The start date (inclusive).
+    pub start_date: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// The end date (exclusive).
+    pub end_date: Option<chrono::DateTime<chrono::FixedOffset>>
+}
+
+/// struct for passing parameters to the method [`interval`]
+#[derive(Clone, Debug, Default)]
+pub struct IntervalParams {
+    /// The name of the metric.
+    pub name: Option<String>,
+    /// The name of the reporter (host), on which the metrics was logged. This will have value provided by the [hostname configuration property](https://docs.operaton.org/docs/documentation/reference/deployment-descriptors/tags/process-engine/#hostname).
+    pub reporter: Option<String>,
+    /// The start date (inclusive).
+    pub start_date: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// The end date (exclusive).
+    pub end_date: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>,
+    /// The interval for which the metrics should be aggregated. Time unit is seconds. Default: The interval is set to 15 minutes (900 seconds).
+    pub interval: Option<i64>,
+    /// Aggregate metrics by reporter.
+    pub aggregate_by_reporter: Option<String>
+}
+
 
 /// struct for typed errors of method [`delete_task_metrics`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -50,22 +89,17 @@ pub enum IntervalError {
 
 
 /// Deletes all task worker metrics prior to the given date or all if no date is provided.
-pub async fn delete_task_metrics(configuration: &configuration::Configuration, date: Option<chrono::DateTime<chrono::FixedOffset>>) -> Result<(), Error<DeleteTaskMetricsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_date = date;
+pub async fn delete_task_metrics(configuration: &configuration::Configuration, params: DeleteTaskMetricsParams) -> Result<(), Error<DeleteTaskMetricsError>> {
 
-    let uri_str = format!("{}/metrics/task-worker", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/metrics/task-worker", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
-    if let Some(ref param_value) = p_query_date {
+    if let Some(ref param_value) = params.date {
         req_builder = req_builder.query(&[("date", &crate::dates::format_date(param_value)?)]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -75,34 +109,25 @@ pub async fn delete_task_metrics(configuration: &configuration::Configuration, d
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteTaskMetricsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the `sum` (count) for a given metric.
-pub async fn get_metrics(configuration: &configuration::Configuration, metrics_name: &str, start_date: Option<chrono::DateTime<chrono::FixedOffset>>, end_date: Option<chrono::DateTime<chrono::FixedOffset>>) -> Result<models::MetricsResultDto, Error<GetMetricsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_metrics_name = metrics_name;
-    let p_query_start_date = start_date;
-    let p_query_end_date = end_date;
+pub async fn get_metrics(configuration: &configuration::Configuration, params: GetMetricsParams) -> Result<models::MetricsResultDto, Error<GetMetricsError>> {
 
-    let uri_str = format!("{}/metrics/{metrics_name}/sum", configuration.base_path.trim_end_matches('/'), metrics_name=crate::apis::path_segment(p_path_metrics_name)?);
+    let uri_str = format!("{}/metrics/{metrics_name}/sum", configuration.base_path, metrics_name=crate::apis::path_segment(&params.metrics_name)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_start_date {
+    if let Some(ref param_value) = params.start_date {
         req_builder = req_builder.query(&[("startDate", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_end_date {
+    if let Some(ref param_value) = params.end_date {
         req_builder = req_builder.query(&[("endDate", &crate::dates::format_date(param_value)?)]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -123,57 +148,43 @@ pub async fn get_metrics(configuration: &configuration::Configuration, metrics_n
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::MetricsResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetMetricsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves a list of metrics, aggregated for a given interval.
-pub async fn interval(configuration: &configuration::Configuration, name: Option<&str>, reporter: Option<&str>, start_date: Option<chrono::DateTime<chrono::FixedOffset>>, end_date: Option<chrono::DateTime<chrono::FixedOffset>>, first_result: Option<i32>, max_results: Option<i32>, interval: Option<i64>, aggregate_by_reporter: Option<&str>) -> Result<Vec<models::MetricsIntervalResultDto>, Error<IntervalError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_name = name;
-    let p_query_reporter = reporter;
-    let p_query_start_date = start_date;
-    let p_query_end_date = end_date;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
-    let p_query_interval = interval;
-    let p_query_aggregate_by_reporter = aggregate_by_reporter;
+pub async fn interval(configuration: &configuration::Configuration, params: IntervalParams) -> Result<Vec<models::MetricsIntervalResultDto>, Error<IntervalError>> {
 
-    let uri_str = format!("{}/metrics", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/metrics", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_name {
+    if let Some(ref param_value) = params.name {
         req_builder = req_builder.query(&[("name", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_reporter {
+    if let Some(ref param_value) = params.reporter {
         req_builder = req_builder.query(&[("reporter", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_start_date {
+    if let Some(ref param_value) = params.start_date {
         req_builder = req_builder.query(&[("startDate", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_end_date {
+    if let Some(ref param_value) = params.end_date {
         req_builder = req_builder.query(&[("endDate", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_interval {
+    if let Some(ref param_value) = params.interval {
         req_builder = req_builder.query(&[("interval", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_aggregate_by_reporter {
+    if let Some(ref param_value) = params.aggregate_by_reporter {
         req_builder = req_builder.query(&[("aggregateByReporter", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -194,9 +205,39 @@ pub async fn interval(configuration: &configuration::Configuration, name: Option
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::MetricsIntervalResultDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<IntervalError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for DeleteTaskMetricsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetMetricsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for IntervalError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

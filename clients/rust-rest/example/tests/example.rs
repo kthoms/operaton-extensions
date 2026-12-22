@@ -15,17 +15,12 @@
 //! Runs the example end to end against a real engine: `OPERATON_URL`, `--features integration`.
 #![cfg(feature = "integration")]
 
-use chrono::{DateTime, Duration};
-use operaton_rest_client::Configuration;
-
-// the wait for the engine's invoice demo, shared with the tests of the client
-#[path = "../../tests/support/mod.rs"]
-mod support;
+/// What the engine answers to completing a task that is gone.
+const EXPECTED_STATUS: u16 = 500;
 
 #[tokio::test]
 async fn the_expense_approval_runs_end_to_end() {
     let url = std::env::var("OPERATON_URL").expect("OPERATON_URL is not set");
-    support::ready(&Configuration::new(&url).unwrap()).await;
     let summary = operaton_rest_client_example::run(&url).await.unwrap();
     assert_eq!(
         summary.due_soon,
@@ -34,12 +29,13 @@ async fn the_expense_approval_runs_end_to_end() {
     );
     assert_eq!(summary.approved_ended_at, "Expense paid");
     assert_eq!(summary.rejected_ended_at, "Expense rejected");
-    let in_a_day = DateTime::from_timestamp(0, 0).unwrap();
-    assert!(
-        summary.first_due.timestamp() > in_a_day.timestamp() + Duration::days(365).num_seconds()
+    // the due date that was set comes back as it was sent (the engine keeps milliseconds)
+    assert_eq!(
+        summary.first_due.timestamp_millis(),
+        summary.first_due_sent.timestamp_millis()
     );
     let (status, kind, message) = summary.second_completion;
-    assert!(status == 404 || status == 500, "{status}");
+    assert_eq!(status, EXPECTED_STATUS);
     assert!(
         !kind.is_empty() && message.contains("task"),
         "{kind}: {message}"

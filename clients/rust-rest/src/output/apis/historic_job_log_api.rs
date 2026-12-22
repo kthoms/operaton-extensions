@@ -18,6 +18,142 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`get_historic_job_log`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricJobLogParams {
+    /// The id of the log entry.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_historic_job_logs`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricJobLogsParams {
+    /// Filter by historic job log id.
+    pub log_id: Option<String>,
+    /// Filter by job id.
+    pub job_id: Option<String>,
+    /// Filter by job exception message.
+    pub job_exception_message: Option<String>,
+    /// Filter by job definition id.
+    pub job_definition_id: Option<String>,
+    /// Filter by job definition type. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/the-job-executor/#job-creation) for more information about job definition types.
+    pub job_definition_type: Option<String>,
+    /// Filter by job definition configuration.
+    pub job_definition_configuration: Option<String>,
+    /// Only include historic job logs which belong to one of the passed activity ids.
+    pub activity_id_in: Option<String>,
+    /// Only include historic job logs which belong to failures of one of the passed activity ids.
+    pub failed_activity_id_in: Option<String>,
+    /// Only include historic job logs which belong to one of the passed execution ids.
+    pub execution_id_in: Option<String>,
+    /// Filter by process instance id.
+    pub process_instance_id: Option<String>,
+    /// Filter by process definition id.
+    pub process_definition_id: Option<String>,
+    /// Filter by process definition key.
+    pub process_definition_key: Option<String>,
+    /// Filter by deployment id.
+    pub deployment_id: Option<String>,
+    /// Only include historic job log entries which belong to one of the passed and comma- separated tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include historic job log entries that belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Filter by hostname.
+    pub hostname: Option<String>,
+    /// Only include logs for which the associated job had a priority lower than or equal to the given value. Value must be a valid `long` value.
+    pub job_priority_lower_than_or_equals: Option<i64>,
+    /// Only include logs for which the associated job had a priority higher than or equal to the given value. Value must be a valid `long` value.
+    pub job_priority_higher_than_or_equals: Option<i64>,
+    /// Only include creation logs. Value may only be `true`, as `false` is the default behavior.
+    pub creation_log: Option<bool>,
+    /// Only include failure logs. Value may only be `true`, as `false` is the default behavior.
+    pub failure_log: Option<bool>,
+    /// Only include success logs. Value may only be `true`, as `false` is the default behavior.
+    pub success_log: Option<bool>,
+    /// Only include deletion logs. Value may only be `true`, as `false` is the default behavior.
+    pub deletion_log: Option<bool>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>
+}
+
+/// struct for passing parameters to the method [`get_historic_job_logs_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricJobLogsCountParams {
+    /// Filter by historic job log id.
+    pub log_id: Option<String>,
+    /// Filter by job id.
+    pub job_id: Option<String>,
+    /// Filter by job exception message.
+    pub job_exception_message: Option<String>,
+    /// Filter by job definition id.
+    pub job_definition_id: Option<String>,
+    /// Filter by job definition type. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/the-job-executor/#job-creation) for more information about job definition types.
+    pub job_definition_type: Option<String>,
+    /// Filter by job definition configuration.
+    pub job_definition_configuration: Option<String>,
+    /// Only include historic job logs which belong to one of the passed activity ids.
+    pub activity_id_in: Option<String>,
+    /// Only include historic job logs which belong to failures of one of the passed activity ids.
+    pub failed_activity_id_in: Option<String>,
+    /// Only include historic job logs which belong to one of the passed execution ids.
+    pub execution_id_in: Option<String>,
+    /// Filter by process instance id.
+    pub process_instance_id: Option<String>,
+    /// Filter by process definition id.
+    pub process_definition_id: Option<String>,
+    /// Filter by process definition key.
+    pub process_definition_key: Option<String>,
+    /// Filter by deployment id.
+    pub deployment_id: Option<String>,
+    /// Only include historic job log entries which belong to one of the passed and comma- separated tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include historic job log entries that belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Filter by hostname.
+    pub hostname: Option<String>,
+    /// Only include logs for which the associated job had a priority lower than or equal to the given value. Value must be a valid `long` value.
+    pub job_priority_lower_than_or_equals: Option<i64>,
+    /// Only include logs for which the associated job had a priority higher than or equal to the given value. Value must be a valid `long` value.
+    pub job_priority_higher_than_or_equals: Option<i64>,
+    /// Only include creation logs. Value may only be `true`, as `false` is the default behavior.
+    pub creation_log: Option<bool>,
+    /// Only include failure logs. Value may only be `true`, as `false` is the default behavior.
+    pub failure_log: Option<bool>,
+    /// Only include success logs. Value may only be `true`, as `false` is the default behavior.
+    pub success_log: Option<bool>,
+    /// Only include deletion logs. Value may only be `true`, as `false` is the default behavior.
+    pub deletion_log: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_stacktrace_historic_job_log`]
+#[derive(Clone, Debug, Default)]
+pub struct GetStacktraceHistoricJobLogParams {
+    /// The id of the historic job log to get the exception stacktrace for.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`query_historic_job_logs`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryHistoricJobLogsParams {
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>,
+    pub historic_job_log_query_dto: Option<models::HistoricJobLogQueryDto>
+}
+
+/// struct for passing parameters to the method [`query_historic_job_logs_count`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryHistoricJobLogsCountParams {
+    pub historic_job_log_query_dto: Option<models::HistoricJobLogQueryDto>
+}
+
 
 /// struct for typed errors of method [`get_historic_job_log`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -81,19 +217,14 @@ pub enum QueryHistoricJobLogsCountError {
 
 
 /// Retrieves a historic job log by id.
-pub async fn get_historic_job_log(configuration: &configuration::Configuration, id: &str) -> Result<models::HistoricJobLogDto, Error<GetHistoricJobLogError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_historic_job_log(configuration: &configuration::Configuration, params: GetHistoricJobLogParams) -> Result<models::HistoricJobLogDto, Error<GetHistoricJobLogError>> {
 
-    let uri_str = format!("{}/history/job-log/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/history/job-log/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -114,129 +245,97 @@ pub async fn get_historic_job_log(configuration: &configuration::Configuration, 
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::HistoricJobLogDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricJobLogError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for historic job logs that fulfill the given parameters. The size of the result set can be retrieved by using the [Get Job Log Count](#tag/Historic-Job-Log/operation/getHistoricJobLogsCount) method.
-pub async fn get_historic_job_logs(configuration: &configuration::Configuration, log_id: Option<&str>, job_id: Option<&str>, job_exception_message: Option<&str>, job_definition_id: Option<&str>, job_definition_type: Option<&str>, job_definition_configuration: Option<&str>, activity_id_in: Option<&str>, failed_activity_id_in: Option<&str>, execution_id_in: Option<&str>, process_instance_id: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, deployment_id: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, hostname: Option<&str>, job_priority_lower_than_or_equals: Option<i64>, job_priority_higher_than_or_equals: Option<i64>, creation_log: Option<bool>, failure_log: Option<bool>, success_log: Option<bool>, deletion_log: Option<bool>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::HistoricJobLogDto>, Error<GetHistoricJobLogsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_log_id = log_id;
-    let p_query_job_id = job_id;
-    let p_query_job_exception_message = job_exception_message;
-    let p_query_job_definition_id = job_definition_id;
-    let p_query_job_definition_type = job_definition_type;
-    let p_query_job_definition_configuration = job_definition_configuration;
-    let p_query_activity_id_in = activity_id_in;
-    let p_query_failed_activity_id_in = failed_activity_id_in;
-    let p_query_execution_id_in = execution_id_in;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_deployment_id = deployment_id;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_hostname = hostname;
-    let p_query_job_priority_lower_than_or_equals = job_priority_lower_than_or_equals;
-    let p_query_job_priority_higher_than_or_equals = job_priority_higher_than_or_equals;
-    let p_query_creation_log = creation_log;
-    let p_query_failure_log = failure_log;
-    let p_query_success_log = success_log;
-    let p_query_deletion_log = deletion_log;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
+pub async fn get_historic_job_logs(configuration: &configuration::Configuration, params: GetHistoricJobLogsParams) -> Result<Vec<models::HistoricJobLogDto>, Error<GetHistoricJobLogsError>> {
 
-    let uri_str = format!("{}/history/job-log", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/job-log", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_log_id {
+    if let Some(ref param_value) = params.log_id {
         req_builder = req_builder.query(&[("logId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_id {
+    if let Some(ref param_value) = params.job_id {
         req_builder = req_builder.query(&[("jobId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_exception_message {
+    if let Some(ref param_value) = params.job_exception_message {
         req_builder = req_builder.query(&[("jobExceptionMessage", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_definition_id {
+    if let Some(ref param_value) = params.job_definition_id {
         req_builder = req_builder.query(&[("jobDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_definition_type {
+    if let Some(ref param_value) = params.job_definition_type {
         req_builder = req_builder.query(&[("jobDefinitionType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_definition_configuration {
+    if let Some(ref param_value) = params.job_definition_configuration {
         req_builder = req_builder.query(&[("jobDefinitionConfiguration", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id_in {
+    if let Some(ref param_value) = params.activity_id_in {
         req_builder = req_builder.query(&[("activityIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_failed_activity_id_in {
+    if let Some(ref param_value) = params.failed_activity_id_in {
         req_builder = req_builder.query(&[("failedActivityIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id_in {
+    if let Some(ref param_value) = params.execution_id_in {
         req_builder = req_builder.query(&[("executionIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deployment_id {
+    if let Some(ref param_value) = params.deployment_id {
         req_builder = req_builder.query(&[("deploymentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_hostname {
+    if let Some(ref param_value) = params.hostname {
         req_builder = req_builder.query(&[("hostname", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_priority_lower_than_or_equals {
+    if let Some(ref param_value) = params.job_priority_lower_than_or_equals {
         req_builder = req_builder.query(&[("jobPriorityLowerThanOrEquals", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_priority_higher_than_or_equals {
+    if let Some(ref param_value) = params.job_priority_higher_than_or_equals {
         req_builder = req_builder.query(&[("jobPriorityHigherThanOrEquals", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_creation_log {
+    if let Some(ref param_value) = params.creation_log {
         req_builder = req_builder.query(&[("creationLog", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_failure_log {
+    if let Some(ref param_value) = params.failure_log {
         req_builder = req_builder.query(&[("failureLog", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_success_log {
+    if let Some(ref param_value) = params.success_log {
         req_builder = req_builder.query(&[("successLog", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deletion_log {
+    if let Some(ref param_value) = params.deletion_log {
         req_builder = req_builder.query(&[("deletionLog", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -257,113 +356,85 @@ pub async fn get_historic_job_logs(configuration: &configuration::Configuration,
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricJobLogDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricJobLogsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of historic job logs that fulfill the given parameters. Takes the same parameters as the [Get Job Logs](#tag/Historic-Job-Log/operation/getHistoricJobLogs) method.
-pub async fn get_historic_job_logs_count(configuration: &configuration::Configuration, log_id: Option<&str>, job_id: Option<&str>, job_exception_message: Option<&str>, job_definition_id: Option<&str>, job_definition_type: Option<&str>, job_definition_configuration: Option<&str>, activity_id_in: Option<&str>, failed_activity_id_in: Option<&str>, execution_id_in: Option<&str>, process_instance_id: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, deployment_id: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, hostname: Option<&str>, job_priority_lower_than_or_equals: Option<i64>, job_priority_higher_than_or_equals: Option<i64>, creation_log: Option<bool>, failure_log: Option<bool>, success_log: Option<bool>, deletion_log: Option<bool>) -> Result<models::CountResultDto, Error<GetHistoricJobLogsCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_log_id = log_id;
-    let p_query_job_id = job_id;
-    let p_query_job_exception_message = job_exception_message;
-    let p_query_job_definition_id = job_definition_id;
-    let p_query_job_definition_type = job_definition_type;
-    let p_query_job_definition_configuration = job_definition_configuration;
-    let p_query_activity_id_in = activity_id_in;
-    let p_query_failed_activity_id_in = failed_activity_id_in;
-    let p_query_execution_id_in = execution_id_in;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_deployment_id = deployment_id;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_hostname = hostname;
-    let p_query_job_priority_lower_than_or_equals = job_priority_lower_than_or_equals;
-    let p_query_job_priority_higher_than_or_equals = job_priority_higher_than_or_equals;
-    let p_query_creation_log = creation_log;
-    let p_query_failure_log = failure_log;
-    let p_query_success_log = success_log;
-    let p_query_deletion_log = deletion_log;
+pub async fn get_historic_job_logs_count(configuration: &configuration::Configuration, params: GetHistoricJobLogsCountParams) -> Result<models::CountResultDto, Error<GetHistoricJobLogsCountError>> {
 
-    let uri_str = format!("{}/history/job-log/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/job-log/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_log_id {
+    if let Some(ref param_value) = params.log_id {
         req_builder = req_builder.query(&[("logId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_id {
+    if let Some(ref param_value) = params.job_id {
         req_builder = req_builder.query(&[("jobId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_exception_message {
+    if let Some(ref param_value) = params.job_exception_message {
         req_builder = req_builder.query(&[("jobExceptionMessage", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_definition_id {
+    if let Some(ref param_value) = params.job_definition_id {
         req_builder = req_builder.query(&[("jobDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_definition_type {
+    if let Some(ref param_value) = params.job_definition_type {
         req_builder = req_builder.query(&[("jobDefinitionType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_definition_configuration {
+    if let Some(ref param_value) = params.job_definition_configuration {
         req_builder = req_builder.query(&[("jobDefinitionConfiguration", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id_in {
+    if let Some(ref param_value) = params.activity_id_in {
         req_builder = req_builder.query(&[("activityIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_failed_activity_id_in {
+    if let Some(ref param_value) = params.failed_activity_id_in {
         req_builder = req_builder.query(&[("failedActivityIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id_in {
+    if let Some(ref param_value) = params.execution_id_in {
         req_builder = req_builder.query(&[("executionIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deployment_id {
+    if let Some(ref param_value) = params.deployment_id {
         req_builder = req_builder.query(&[("deploymentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_hostname {
+    if let Some(ref param_value) = params.hostname {
         req_builder = req_builder.query(&[("hostname", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_priority_lower_than_or_equals {
+    if let Some(ref param_value) = params.job_priority_lower_than_or_equals {
         req_builder = req_builder.query(&[("jobPriorityLowerThanOrEquals", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_priority_higher_than_or_equals {
+    if let Some(ref param_value) = params.job_priority_higher_than_or_equals {
         req_builder = req_builder.query(&[("jobPriorityHigherThanOrEquals", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_creation_log {
+    if let Some(ref param_value) = params.creation_log {
         req_builder = req_builder.query(&[("creationLog", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_failure_log {
+    if let Some(ref param_value) = params.failure_log {
         req_builder = req_builder.query(&[("failureLog", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_success_log {
+    if let Some(ref param_value) = params.success_log {
         req_builder = req_builder.query(&[("successLog", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deletion_log {
+    if let Some(ref param_value) = params.deletion_log {
         req_builder = req_builder.query(&[("deletionLog", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -384,26 +455,19 @@ pub async fn get_historic_job_logs_count(configuration: &configuration::Configur
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricJobLogsCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the corresponding exception stacktrace to the passed historic job log by id.
-pub async fn get_stacktrace_historic_job_log(configuration: &configuration::Configuration, id: &str) -> Result<String, Error<GetStacktraceHistoricJobLogError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_stacktrace_historic_job_log(configuration: &configuration::Configuration, params: GetStacktraceHistoricJobLogParams) -> Result<Option<String>, Error<GetStacktraceHistoricJobLogError>> {
 
-    let uri_str = format!("{}/history/job-log/{id}/stacktrace", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/history/job-log/{id}/stacktrace", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -417,42 +481,36 @@ pub async fn get_stacktrace_historic_job_log(configuration: &configuration::Conf
     let content_type = super::ContentType::from(content_type);
 
     if !status.is_client_error() && !status.is_server_error() {
+        if status == reqwest::StatusCode::NO_CONTENT {
+            return Ok(None);
+        }
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Ok(content),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)).map(Some),
+            ContentType::Text => return Ok(Some(content)),
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `String`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetStacktraceHistoricJobLogError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for historic job logs that fulfill the given parameters. This method is slightly more powerful than the [Get Job Logs](#tag/Historic-Job-Log/operation/getHistoricJobLogs) method because it allows filtering by historic job logs values of the different types `String`, `Number` or `Boolean`.
-pub async fn query_historic_job_logs(configuration: &configuration::Configuration, first_result: Option<i32>, max_results: Option<i32>, historic_job_log_query_dto: Option<models::HistoricJobLogQueryDto>) -> Result<Vec<models::HistoricJobLogDto>, Error<QueryHistoricJobLogsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
-    let p_body_historic_job_log_query_dto = historic_job_log_query_dto;
+pub async fn query_historic_job_logs(configuration: &configuration::Configuration, params: QueryHistoricJobLogsParams) -> Result<Vec<models::HistoricJobLogDto>, Error<QueryHistoricJobLogsError>> {
 
-    let uri_str = format!("{}/history/job-log", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/job-log", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_historic_job_log_query_dto);
+    req_builder = req_builder.json(&params.historic_job_log_query_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -473,27 +531,20 @@ pub async fn query_historic_job_logs(configuration: &configuration::Configuratio
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricJobLogDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryHistoricJobLogsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of historic job logs that fulfill the given parameters. This method takes the same message body as the [Get Job Logs (POST)](#tag/Historic-Job-Log/operation/queryHistoricJobLogs) method and therefore it is slightly more powerful than the [Get Job Log Count](#tag/Historic-Job-Log/operation/getHistoricJobLogsCount) method.
-pub async fn query_historic_job_logs_count(configuration: &configuration::Configuration, historic_job_log_query_dto: Option<models::HistoricJobLogQueryDto>) -> Result<models::CountResultDto, Error<QueryHistoricJobLogsCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_historic_job_log_query_dto = historic_job_log_query_dto;
+pub async fn query_historic_job_logs_count(configuration: &configuration::Configuration, params: QueryHistoricJobLogsCountParams) -> Result<models::CountResultDto, Error<QueryHistoricJobLogsCountError>> {
 
-    let uri_str = format!("{}/history/job-log/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/job-log/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_historic_job_log_query_dto);
+    req_builder = req_builder.json(&params.historic_job_log_query_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -514,9 +565,73 @@ pub async fn query_historic_job_logs_count(configuration: &configuration::Config
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryHistoricJobLogsCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for GetHistoricJobLogError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetHistoricJobLogsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetHistoricJobLogsCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetStacktraceHistoricJobLogError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryHistoricJobLogsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryHistoricJobLogsCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

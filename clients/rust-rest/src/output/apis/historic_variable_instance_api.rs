@@ -18,6 +18,147 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`delete_historic_variable_instance`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteHistoricVariableInstanceParams {
+    /// The id of the variable instance.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_historic_variable_instance`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricVariableInstanceParams {
+    /// The id of the variable instance.
+    pub id: String,
+    /// Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note:** While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
+    pub deserialize_values: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_historic_variable_instance_binary`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricVariableInstanceBinaryParams {
+    /// The id of the variable instance.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_historic_variable_instances`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricVariableInstancesParams {
+    /// Filter by variable name.
+    pub variable_name: Option<String>,
+    /// Restrict to variables with a name like the parameter.
+    pub variable_name_like: Option<String>,
+    /// Filter by variable value. Is treated as a `String` object on server side.
+    pub variable_value: Option<serde_json::Value>,
+    /// Match the variable name provided in `variableName` and `variableNameLike` case- insensitively. If set to `true` **variableName** and **variablename** are treated as equal.
+    pub variable_names_ignore_case: Option<bool>,
+    /// Match the variable value provided in `variableValue` case-insensitively. If set to `true` **variableValue** and **variablevalue** are treated as equal.
+    pub variable_values_ignore_case: Option<bool>,
+    /// Only include historic variable instances which belong to one of the passed and comma- separated variable types. A list of all supported variable types can be found [here](https://docs.operaton.org/docs/documentation/user-guide/process-engine/variables/#supported-variable-values). **Note:** All non-primitive variables are associated with the type 'serializable'.
+    pub variable_type_in: Option<String>,
+    /// Include variables that has already been deleted during the execution.
+    pub include_deleted: Option<bool>,
+    /// Filter by the process instance the variable belongs to.
+    pub process_instance_id: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and comma-separated process instance ids.
+    pub process_instance_id_in: Option<String>,
+    /// Filter by the process definition the variable belongs to.
+    pub process_definition_id: Option<String>,
+    /// Filter by a key of the process definition the variable belongs to.
+    pub process_definition_key: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and and comma-separated execution ids.
+    pub execution_id_in: Option<String>,
+    /// Filter by the case instance the variable belongs to.
+    pub case_instance_id: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and and comma-separated case execution ids.
+    pub case_execution_id_in: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and and comma-separated case activity ids.
+    pub case_activity_id_in: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and and comma-separated task ids.
+    pub task_id_in: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and and comma-separated activity instance ids.
+    pub activity_instance_id_in: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and comma- separated tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include historic variable instances that belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Only include historic variable instances which belong to one of the passed and comma-separated variable names.
+    pub variable_name_in: Option<String>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>,
+    /// Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note:** While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
+    pub deserialize_values: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_historic_variable_instances_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricVariableInstancesCountParams {
+    /// Filter by variable name.
+    pub variable_name: Option<String>,
+    /// Restrict to variables with a name like the parameter.
+    pub variable_name_like: Option<String>,
+    /// Filter by variable value. Is treated as a `String` object on server side.
+    pub variable_value: Option<serde_json::Value>,
+    /// Match the variable name provided in `variableName` and `variableNameLike` case- insensitively. If set to `true` **variableName** and **variablename** are treated as equal.
+    pub variable_names_ignore_case: Option<bool>,
+    /// Match the variable value provided in `variableValue` case-insensitively. If set to `true` **variableValue** and **variablevalue** are treated as equal.
+    pub variable_values_ignore_case: Option<bool>,
+    /// Only include historic variable instances which belong to one of the passed and comma- separated variable types. A list of all supported variable types can be found [here](https://docs.operaton.org/docs/documentation/user-guide/process-engine/variables/#supported-variable-values). **Note:** All non-primitive variables are associated with the type 'serializable'.
+    pub variable_type_in: Option<String>,
+    /// Include variables that has already been deleted during the execution.
+    pub include_deleted: Option<bool>,
+    /// Filter by the process instance the variable belongs to.
+    pub process_instance_id: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and comma-separated process instance ids.
+    pub process_instance_id_in: Option<String>,
+    /// Filter by the process definition the variable belongs to.
+    pub process_definition_id: Option<String>,
+    /// Filter by a key of the process definition the variable belongs to.
+    pub process_definition_key: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and and comma-separated execution ids.
+    pub execution_id_in: Option<String>,
+    /// Filter by the case instance the variable belongs to.
+    pub case_instance_id: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and and comma-separated case execution ids.
+    pub case_execution_id_in: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and and comma-separated case activity ids.
+    pub case_activity_id_in: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and and comma-separated task ids.
+    pub task_id_in: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and and comma-separated activity instance ids.
+    pub activity_instance_id_in: Option<String>,
+    /// Only include historic variable instances which belong to one of the passed and comma- separated tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include historic variable instances that belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Only include historic variable instances which belong to one of the passed and comma-separated variable names.
+    pub variable_name_in: Option<String>
+}
+
+/// struct for passing parameters to the method [`query_historic_variable_instances`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryHistoricVariableInstancesParams {
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>,
+    /// Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note:** While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
+    pub deserialize_values: Option<bool>,
+    pub historic_variable_instance_query_dto: Option<models::HistoricVariableInstanceQueryDto>
+}
+
+/// struct for passing parameters to the method [`query_historic_variable_instances_count`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryHistoricVariableInstancesCountParams {
+    pub historic_variable_instance_query_dto: Option<models::HistoricVariableInstanceQueryDto>
+}
+
 
 /// struct for typed errors of method [`delete_historic_variable_instance`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -92,19 +233,14 @@ pub enum QueryHistoricVariableInstancesCountError {
 
 
 /// Deletes a historic variable instance by id.
-pub async fn delete_historic_variable_instance(configuration: &configuration::Configuration, id: &str) -> Result<(), Error<DeleteHistoricVariableInstanceError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn delete_historic_variable_instance(configuration: &configuration::Configuration, params: DeleteHistoricVariableInstanceParams) -> Result<(), Error<DeleteHistoricVariableInstanceError>> {
 
-    let uri_str = format!("{}/history/variable-instance/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/history/variable-instance/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -114,30 +250,22 @@ pub async fn delete_historic_variable_instance(configuration: &configuration::Co
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteHistoricVariableInstanceError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves a historic variable by id.
-pub async fn get_historic_variable_instance(configuration: &configuration::Configuration, id: &str, deserialize_values: Option<bool>) -> Result<models::HistoricVariableInstanceDto, Error<GetHistoricVariableInstanceError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_deserialize_values = deserialize_values;
+pub async fn get_historic_variable_instance(configuration: &configuration::Configuration, params: GetHistoricVariableInstanceParams) -> Result<models::HistoricVariableInstanceDto, Error<GetHistoricVariableInstanceError>> {
 
-    let uri_str = format!("{}/history/variable-instance/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/history/variable-instance/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_deserialize_values {
+    if let Some(ref param_value) = params.deserialize_values {
         req_builder = req_builder.query(&[("deserializeValues", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -158,26 +286,19 @@ pub async fn get_historic_variable_instance(configuration: &configuration::Confi
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::HistoricVariableInstanceDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricVariableInstanceError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the content of a historic variable by id. Applicable for variables that are serialized as binary data.
-pub async fn get_historic_variable_instance_binary(configuration: &configuration::Configuration, id: &str) -> Result<reqwest::Response, Error<GetHistoricVariableInstanceBinaryError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_historic_variable_instance_binary(configuration: &configuration::Configuration, params: GetHistoricVariableInstanceBinaryParams) -> Result<reqwest::Response, Error<GetHistoricVariableInstanceBinaryError>> {
 
-    let uri_str = format!("{}/history/variable-instance/{id}/data", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/history/variable-instance/{id}/data", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -187,125 +308,94 @@ pub async fn get_historic_variable_instance_binary(configuration: &configuration
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricVariableInstanceBinaryError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for historic variable instances that fulfill the given parameters. The size of the result set can be retrieved by using the [Get Variable Instance Count](#tag/Historic-Variable-Instance/operation/getHistoricVariableInstancesCount) method.
-pub async fn get_historic_variable_instances(configuration: &configuration::Configuration, variable_name: Option<&str>, variable_name_like: Option<&str>, variable_value: Option<serde_json::Value>, variable_names_ignore_case: Option<bool>, variable_values_ignore_case: Option<bool>, variable_type_in: Option<&str>, include_deleted: Option<bool>, process_instance_id: Option<&str>, process_instance_id_in: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, execution_id_in: Option<&str>, case_instance_id: Option<&str>, case_execution_id_in: Option<&str>, case_activity_id_in: Option<&str>, task_id_in: Option<&str>, activity_instance_id_in: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, variable_name_in: Option<&str>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>, deserialize_values: Option<bool>) -> Result<Vec<models::HistoricVariableInstanceDto>, Error<GetHistoricVariableInstancesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_variable_name = variable_name;
-    let p_query_variable_name_like = variable_name_like;
-    let p_query_variable_value = variable_value;
-    let p_query_variable_names_ignore_case = variable_names_ignore_case;
-    let p_query_variable_values_ignore_case = variable_values_ignore_case;
-    let p_query_variable_type_in = variable_type_in;
-    let p_query_include_deleted = include_deleted;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_process_instance_id_in = process_instance_id_in;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_execution_id_in = execution_id_in;
-    let p_query_case_instance_id = case_instance_id;
-    let p_query_case_execution_id_in = case_execution_id_in;
-    let p_query_case_activity_id_in = case_activity_id_in;
-    let p_query_task_id_in = task_id_in;
-    let p_query_activity_instance_id_in = activity_instance_id_in;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_variable_name_in = variable_name_in;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
-    let p_query_deserialize_values = deserialize_values;
+pub async fn get_historic_variable_instances(configuration: &configuration::Configuration, params: GetHistoricVariableInstancesParams) -> Result<Vec<models::HistoricVariableInstanceDto>, Error<GetHistoricVariableInstancesError>> {
 
-    let uri_str = format!("{}/history/variable-instance", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/variable-instance", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_variable_name {
+    if let Some(ref param_value) = params.variable_name {
         req_builder = req_builder.query(&[("variableName", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_name_like {
+    if let Some(ref param_value) = params.variable_name_like {
         req_builder = req_builder.query(&[("variableNameLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_value {
+    if let Some(ref param_value) = params.variable_value {
         req_builder = req_builder.query(&[("variableValue", &crate::http::query_value(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_variable_names_ignore_case {
+    if let Some(ref param_value) = params.variable_names_ignore_case {
         req_builder = req_builder.query(&[("variableNamesIgnoreCase", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_values_ignore_case {
+    if let Some(ref param_value) = params.variable_values_ignore_case {
         req_builder = req_builder.query(&[("variableValuesIgnoreCase", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_type_in {
+    if let Some(ref param_value) = params.variable_type_in {
         req_builder = req_builder.query(&[("variableTypeIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_deleted {
+    if let Some(ref param_value) = params.include_deleted {
         req_builder = req_builder.query(&[("includeDeleted", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id_in {
+    if let Some(ref param_value) = params.process_instance_id_in {
         req_builder = req_builder.query(&[("processInstanceIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id_in {
+    if let Some(ref param_value) = params.execution_id_in {
         req_builder = req_builder.query(&[("executionIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_instance_id {
+    if let Some(ref param_value) = params.case_instance_id {
         req_builder = req_builder.query(&[("caseInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_execution_id_in {
+    if let Some(ref param_value) = params.case_execution_id_in {
         req_builder = req_builder.query(&[("caseExecutionIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_activity_id_in {
+    if let Some(ref param_value) = params.case_activity_id_in {
         req_builder = req_builder.query(&[("caseActivityIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_task_id_in {
+    if let Some(ref param_value) = params.task_id_in {
         req_builder = req_builder.query(&[("taskIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_instance_id_in {
+    if let Some(ref param_value) = params.activity_instance_id_in {
         req_builder = req_builder.query(&[("activityInstanceIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_name_in {
+    if let Some(ref param_value) = params.variable_name_in {
         req_builder = req_builder.query(&[("variableNameIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deserialize_values {
+    if let Some(ref param_value) = params.deserialize_values {
         req_builder = req_builder.query(&[("deserializeValues", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -326,105 +416,79 @@ pub async fn get_historic_variable_instances(configuration: &configuration::Conf
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricVariableInstanceDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricVariableInstancesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of historic variable instances that fulfill the given parameters. Takes the same parameters as the [Get Variable Instances](#tag/Historic-Variable-Instance/operation/getHistoricVariableInstances) method.
-pub async fn get_historic_variable_instances_count(configuration: &configuration::Configuration, variable_name: Option<&str>, variable_name_like: Option<&str>, variable_value: Option<serde_json::Value>, variable_names_ignore_case: Option<bool>, variable_values_ignore_case: Option<bool>, variable_type_in: Option<&str>, include_deleted: Option<bool>, process_instance_id: Option<&str>, process_instance_id_in: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, execution_id_in: Option<&str>, case_instance_id: Option<&str>, case_execution_id_in: Option<&str>, case_activity_id_in: Option<&str>, task_id_in: Option<&str>, activity_instance_id_in: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, variable_name_in: Option<&str>) -> Result<models::CountResultDto, Error<GetHistoricVariableInstancesCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_variable_name = variable_name;
-    let p_query_variable_name_like = variable_name_like;
-    let p_query_variable_value = variable_value;
-    let p_query_variable_names_ignore_case = variable_names_ignore_case;
-    let p_query_variable_values_ignore_case = variable_values_ignore_case;
-    let p_query_variable_type_in = variable_type_in;
-    let p_query_include_deleted = include_deleted;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_process_instance_id_in = process_instance_id_in;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_execution_id_in = execution_id_in;
-    let p_query_case_instance_id = case_instance_id;
-    let p_query_case_execution_id_in = case_execution_id_in;
-    let p_query_case_activity_id_in = case_activity_id_in;
-    let p_query_task_id_in = task_id_in;
-    let p_query_activity_instance_id_in = activity_instance_id_in;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_variable_name_in = variable_name_in;
+pub async fn get_historic_variable_instances_count(configuration: &configuration::Configuration, params: GetHistoricVariableInstancesCountParams) -> Result<models::CountResultDto, Error<GetHistoricVariableInstancesCountError>> {
 
-    let uri_str = format!("{}/history/variable-instance/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/variable-instance/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_variable_name {
+    if let Some(ref param_value) = params.variable_name {
         req_builder = req_builder.query(&[("variableName", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_name_like {
+    if let Some(ref param_value) = params.variable_name_like {
         req_builder = req_builder.query(&[("variableNameLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_value {
+    if let Some(ref param_value) = params.variable_value {
         req_builder = req_builder.query(&[("variableValue", &crate::http::query_value(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_variable_names_ignore_case {
+    if let Some(ref param_value) = params.variable_names_ignore_case {
         req_builder = req_builder.query(&[("variableNamesIgnoreCase", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_values_ignore_case {
+    if let Some(ref param_value) = params.variable_values_ignore_case {
         req_builder = req_builder.query(&[("variableValuesIgnoreCase", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_type_in {
+    if let Some(ref param_value) = params.variable_type_in {
         req_builder = req_builder.query(&[("variableTypeIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_deleted {
+    if let Some(ref param_value) = params.include_deleted {
         req_builder = req_builder.query(&[("includeDeleted", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id_in {
+    if let Some(ref param_value) = params.process_instance_id_in {
         req_builder = req_builder.query(&[("processInstanceIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id_in {
+    if let Some(ref param_value) = params.execution_id_in {
         req_builder = req_builder.query(&[("executionIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_instance_id {
+    if let Some(ref param_value) = params.case_instance_id {
         req_builder = req_builder.query(&[("caseInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_execution_id_in {
+    if let Some(ref param_value) = params.case_execution_id_in {
         req_builder = req_builder.query(&[("caseExecutionIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_activity_id_in {
+    if let Some(ref param_value) = params.case_activity_id_in {
         req_builder = req_builder.query(&[("caseActivityIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_task_id_in {
+    if let Some(ref param_value) = params.task_id_in {
         req_builder = req_builder.query(&[("taskIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_instance_id_in {
+    if let Some(ref param_value) = params.activity_instance_id_in {
         req_builder = req_builder.query(&[("activityInstanceIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_name_in {
+    if let Some(ref param_value) = params.variable_name_in {
         req_builder = req_builder.query(&[("variableNameIn", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -445,39 +509,29 @@ pub async fn get_historic_variable_instances_count(configuration: &configuration
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricVariableInstancesCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for historic variable instances that fulfill the given parameters. This method is slightly more powerful than the [Get Variable Instances](#tag/Historic-Variable-Instance/operation/getHistoricVariableInstances) method because it allows filtering by variable values of the different types `String`, `Number` or `Boolean`.
-pub async fn query_historic_variable_instances(configuration: &configuration::Configuration, first_result: Option<i32>, max_results: Option<i32>, deserialize_values: Option<bool>, historic_variable_instance_query_dto: Option<models::HistoricVariableInstanceQueryDto>) -> Result<Vec<models::HistoricVariableInstanceDto>, Error<QueryHistoricVariableInstancesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
-    let p_query_deserialize_values = deserialize_values;
-    let p_body_historic_variable_instance_query_dto = historic_variable_instance_query_dto;
+pub async fn query_historic_variable_instances(configuration: &configuration::Configuration, params: QueryHistoricVariableInstancesParams) -> Result<Vec<models::HistoricVariableInstanceDto>, Error<QueryHistoricVariableInstancesError>> {
 
-    let uri_str = format!("{}/history/variable-instance", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/variable-instance", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deserialize_values {
+    if let Some(ref param_value) = params.deserialize_values {
         req_builder = req_builder.query(&[("deserializeValues", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_historic_variable_instance_query_dto);
+    req_builder = req_builder.json(&params.historic_variable_instance_query_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -498,27 +552,20 @@ pub async fn query_historic_variable_instances(configuration: &configuration::Co
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricVariableInstanceDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryHistoricVariableInstancesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for historic variable instances that fulfill the given parameters. This method takes the same message body as the [Get Variable Instances (POST)](#tag/Historic-Variable-Instance/operation/queryHistoricVariableInstances) method and therefore it is more powerful regarding variable values than the [Get Variable Instance Count](#tag/Historic-Variable-Instance/operation/getHistoricVariableInstancesCount) method.
-pub async fn query_historic_variable_instances_count(configuration: &configuration::Configuration, historic_variable_instance_query_dto: Option<models::HistoricVariableInstanceQueryDto>) -> Result<models::CountResultDto, Error<QueryHistoricVariableInstancesCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_historic_variable_instance_query_dto = historic_variable_instance_query_dto;
+pub async fn query_historic_variable_instances_count(configuration: &configuration::Configuration, params: QueryHistoricVariableInstancesCountParams) -> Result<models::CountResultDto, Error<QueryHistoricVariableInstancesCountError>> {
 
-    let uri_str = format!("{}/history/variable-instance/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/variable-instance/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_historic_variable_instance_query_dto);
+    req_builder = req_builder.json(&params.historic_variable_instance_query_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -539,9 +586,85 @@ pub async fn query_historic_variable_instances_count(configuration: &configurati
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryHistoricVariableInstancesCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for DeleteHistoricVariableInstanceError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetHistoricVariableInstanceError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetHistoricVariableInstanceBinaryError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetHistoricVariableInstancesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetHistoricVariableInstancesCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryHistoricVariableInstancesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryHistoricVariableInstancesCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

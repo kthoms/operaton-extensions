@@ -18,6 +18,131 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`clear_annotation_user_operation_log`]
+#[derive(Clone, Debug, Default)]
+pub struct ClearAnnotationUserOperationLogParams {
+    /// The operation id of the operation log to be updated.
+    pub operation_id: String
+}
+
+/// struct for passing parameters to the method [`query_user_operation_count`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryUserOperationCountParams {
+    /// Filter by deployment id.
+    pub deployment_id: Option<String>,
+    /// Filter by process definition id.
+    pub process_definition_id: Option<String>,
+    /// Filter by process definition key.
+    pub process_definition_key: Option<String>,
+    /// Filter by process instance id.
+    pub process_instance_id: Option<String>,
+    /// Filter by execution id.
+    pub execution_id: Option<String>,
+    /// Filter by case definition id.
+    pub case_definition_id: Option<String>,
+    /// Filter by case instance id.
+    pub case_instance_id: Option<String>,
+    /// Filter by case execution id.
+    pub case_execution_id: Option<String>,
+    /// Only include operations on this task.
+    pub task_id: Option<String>,
+    /// Only include operations on this external task.
+    pub external_task_id: Option<String>,
+    /// Only include operations on this batch.
+    pub batch_id: Option<String>,
+    /// Filter by job id.
+    pub job_id: Option<String>,
+    /// Filter by job definition id.
+    pub job_definition_id: Option<String>,
+    /// Only include operations of this user.
+    pub user_id: Option<String>,
+    /// Filter by the id of the operation. This allows fetching of multiple entries which are part of a composite operation.
+    pub operation_id: Option<String>,
+    /// Filter by the type of the operation like `Claim` or `Delegate`. See the [Javadoc](https://docs.operaton.org/docs/documentation/reference/javadoc/?org/operaton/bpm/engine/history/UserOperationLogEntry.html) for a list of available operation types.
+    pub operation_type: Option<String>,
+    /// Filter by the type of the entity that was affected by this operation, possible values are `Task`, `Attachment` or `IdentityLink`.
+    pub entity_type: Option<String>,
+    /// Filter by a comma-separated list of types of the entities that was affected by this operation, possible values are `Task`, `Attachment` or `IdentityLink`.
+    pub entity_type_in: Option<String>,
+    /// Filter by the category that this operation is associated with, possible values are `TaskWorker`, `Admin` or `Operator`.
+    pub category: Option<String>,
+    /// Filter by a comma-separated list of categories that this operation is associated with, possible values are `TaskWorker`, `Admin` or `Operator`.
+    pub category_in: Option<String>,
+    /// Only include operations that changed this property, e.g., `owner` or `assignee`.
+    pub property: Option<String>,
+    /// Restrict to entries that were created after the given timestamp. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the timestamp must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., 2013-01-23T14:42:45.000+0200.
+    pub after_timestamp: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to entries that were created before the given timestamp. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the timestamp must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., 2013-01-23T14:42:45.000+0200.
+    pub before_timestamp: Option<chrono::DateTime<chrono::FixedOffset>>
+}
+
+/// struct for passing parameters to the method [`query_user_operation_entries`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryUserOperationEntriesParams {
+    /// Filter by deployment id.
+    pub deployment_id: Option<String>,
+    /// Filter by process definition id.
+    pub process_definition_id: Option<String>,
+    /// Filter by process definition key.
+    pub process_definition_key: Option<String>,
+    /// Filter by process instance id.
+    pub process_instance_id: Option<String>,
+    /// Filter by execution id.
+    pub execution_id: Option<String>,
+    /// Filter by case definition id.
+    pub case_definition_id: Option<String>,
+    /// Filter by case instance id.
+    pub case_instance_id: Option<String>,
+    /// Filter by case execution id.
+    pub case_execution_id: Option<String>,
+    /// Only include operations on this task.
+    pub task_id: Option<String>,
+    /// Only include operations on this external task.
+    pub external_task_id: Option<String>,
+    /// Only include operations on this batch.
+    pub batch_id: Option<String>,
+    /// Filter by job id.
+    pub job_id: Option<String>,
+    /// Filter by job definition id.
+    pub job_definition_id: Option<String>,
+    /// Only include operations of this user.
+    pub user_id: Option<String>,
+    /// Filter by the id of the operation. This allows fetching of multiple entries which are part of a composite operation.
+    pub operation_id: Option<String>,
+    /// Filter by the type of the operation like `Claim` or `Delegate`. See the [Javadoc](https://docs.operaton.org/docs/documentation/reference/javadoc/?org/operaton/bpm/engine/history/UserOperationLogEntry.html) for a list of available operation types.
+    pub operation_type: Option<String>,
+    /// Filter by the type of the entity that was affected by this operation, possible values are `Task`, `Attachment` or `IdentityLink`.
+    pub entity_type: Option<String>,
+    /// Filter by a comma-separated list of types of the entities that was affected by this operation, possible values are `Task`, `Attachment` or `IdentityLink`.
+    pub entity_type_in: Option<String>,
+    /// Filter by the category that this operation is associated with, possible values are `TaskWorker`, `Admin` or `Operator`.
+    pub category: Option<String>,
+    /// Filter by a comma-separated list of categories that this operation is associated with, possible values are `TaskWorker`, `Admin` or `Operator`.
+    pub category_in: Option<String>,
+    /// Only include operations that changed this property, e.g., `owner` or `assignee`.
+    pub property: Option<String>,
+    /// Restrict to entries that were created after the given timestamp. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the timestamp must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., 2013-01-23T14:42:45.000+0200.
+    pub after_timestamp: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to entries that were created before the given timestamp. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the timestamp must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., 2013-01-23T14:42:45.000+0200.
+    pub before_timestamp: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>
+}
+
+/// struct for passing parameters to the method [`set_annotation_user_operation_log`]
+#[derive(Clone, Debug, Default)]
+pub struct SetAnnotationUserOperationLogParams {
+    /// The operation id of the operation log to be updated.
+    pub operation_id: String,
+    pub annotation_dto: Option<models::AnnotationDto>
+}
+
 
 /// struct for typed errors of method [`clear_annotation_user_operation_log`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -61,19 +186,14 @@ pub enum SetAnnotationUserOperationLogError {
 
 
 /// Clear the annotation which was previously set for auditing reasons.
-pub async fn clear_annotation_user_operation_log(configuration: &configuration::Configuration, operation_id: &str) -> Result<(), Error<ClearAnnotationUserOperationLogError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_operation_id = operation_id;
+pub async fn clear_annotation_user_operation_log(configuration: &configuration::Configuration, params: ClearAnnotationUserOperationLogParams) -> Result<(), Error<ClearAnnotationUserOperationLogError>> {
 
-    let uri_str = format!("{}/history/user-operation/{operationId}/clear-annotation", configuration.base_path.trim_end_matches('/'), operationId=crate::apis::path_segment(p_path_operation_id)?);
+    let uri_str = format!("{}/history/user-operation/{operationId}/clear-annotation", configuration.base_path, operationId=crate::apis::path_segment(&params.operation_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -83,117 +203,88 @@ pub async fn clear_annotation_user_operation_log(configuration: &configuration::
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<ClearAnnotationUserOperationLogError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of user operation log entries that fulfill the given parameters. Takes the same parameters as the [Get User Operation Log (Historic)](#tag/Historic-User-Operation-Log/operation/queryUserOperationEntries) method.
-pub async fn query_user_operation_count(configuration: &configuration::Configuration, deployment_id: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, process_instance_id: Option<&str>, execution_id: Option<&str>, case_definition_id: Option<&str>, case_instance_id: Option<&str>, case_execution_id: Option<&str>, task_id: Option<&str>, external_task_id: Option<&str>, batch_id: Option<&str>, job_id: Option<&str>, job_definition_id: Option<&str>, user_id: Option<&str>, operation_id: Option<&str>, operation_type: Option<&str>, entity_type: Option<&str>, entity_type_in: Option<&str>, category: Option<&str>, category_in: Option<&str>, property: Option<&str>, after_timestamp: Option<chrono::DateTime<chrono::FixedOffset>>, before_timestamp: Option<chrono::DateTime<chrono::FixedOffset>>) -> Result<models::CountResultDto, Error<QueryUserOperationCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_deployment_id = deployment_id;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_execution_id = execution_id;
-    let p_query_case_definition_id = case_definition_id;
-    let p_query_case_instance_id = case_instance_id;
-    let p_query_case_execution_id = case_execution_id;
-    let p_query_task_id = task_id;
-    let p_query_external_task_id = external_task_id;
-    let p_query_batch_id = batch_id;
-    let p_query_job_id = job_id;
-    let p_query_job_definition_id = job_definition_id;
-    let p_query_user_id = user_id;
-    let p_query_operation_id = operation_id;
-    let p_query_operation_type = operation_type;
-    let p_query_entity_type = entity_type;
-    let p_query_entity_type_in = entity_type_in;
-    let p_query_category = category;
-    let p_query_category_in = category_in;
-    let p_query_property = property;
-    let p_query_after_timestamp = after_timestamp;
-    let p_query_before_timestamp = before_timestamp;
+pub async fn query_user_operation_count(configuration: &configuration::Configuration, params: QueryUserOperationCountParams) -> Result<models::CountResultDto, Error<QueryUserOperationCountError>> {
 
-    let uri_str = format!("{}/history/user-operation/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/user-operation/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_deployment_id {
+    if let Some(ref param_value) = params.deployment_id {
         req_builder = req_builder.query(&[("deploymentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id {
+    if let Some(ref param_value) = params.execution_id {
         req_builder = req_builder.query(&[("executionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_definition_id {
+    if let Some(ref param_value) = params.case_definition_id {
         req_builder = req_builder.query(&[("caseDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_instance_id {
+    if let Some(ref param_value) = params.case_instance_id {
         req_builder = req_builder.query(&[("caseInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_execution_id {
+    if let Some(ref param_value) = params.case_execution_id {
         req_builder = req_builder.query(&[("caseExecutionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_task_id {
+    if let Some(ref param_value) = params.task_id {
         req_builder = req_builder.query(&[("taskId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_external_task_id {
+    if let Some(ref param_value) = params.external_task_id {
         req_builder = req_builder.query(&[("externalTaskId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_batch_id {
+    if let Some(ref param_value) = params.batch_id {
         req_builder = req_builder.query(&[("batchId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_id {
+    if let Some(ref param_value) = params.job_id {
         req_builder = req_builder.query(&[("jobId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_definition_id {
+    if let Some(ref param_value) = params.job_definition_id {
         req_builder = req_builder.query(&[("jobDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_user_id {
+    if let Some(ref param_value) = params.user_id {
         req_builder = req_builder.query(&[("userId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_operation_id {
+    if let Some(ref param_value) = params.operation_id {
         req_builder = req_builder.query(&[("operationId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_operation_type {
+    if let Some(ref param_value) = params.operation_type {
         req_builder = req_builder.query(&[("operationType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_entity_type {
+    if let Some(ref param_value) = params.entity_type {
         req_builder = req_builder.query(&[("entityType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_entity_type_in {
+    if let Some(ref param_value) = params.entity_type_in {
         req_builder = req_builder.query(&[("entityTypeIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_category {
+    if let Some(ref param_value) = params.category {
         req_builder = req_builder.query(&[("category", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_category_in {
+    if let Some(ref param_value) = params.category_in {
         req_builder = req_builder.query(&[("categoryIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_property {
+    if let Some(ref param_value) = params.property {
         req_builder = req_builder.query(&[("property", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_after_timestamp {
+    if let Some(ref param_value) = params.after_timestamp {
         req_builder = req_builder.query(&[("afterTimestamp", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_before_timestamp {
+    if let Some(ref param_value) = params.before_timestamp {
         req_builder = req_builder.query(&[("beforeTimestamp", &crate::dates::format_date(param_value)?)]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -214,133 +305,100 @@ pub async fn query_user_operation_count(configuration: &configuration::Configura
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryUserOperationCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for user operation log entries that fulfill the given parameters. The size of the result set can be retrieved by using the [Get User Operation Log Count](#tag/Historic-User-Operation-Log/operation/queryUserOperationCount) method.  Note that the properties of operation log entries are interpreted as restrictions on the entities they apply to. That means, if a single process instance is updated, the field `processInstanceId` is populated. If a single operation updates all process instances of the same process definition, the field `processInstanceId` is `null` (a `null` restriction is viewed as a wildcard, i.e., matches a process instance with any id) and the field `processDefinitionId` is populated. This way, which entities were changed by a user operation can easily be reconstructed.
-pub async fn query_user_operation_entries(configuration: &configuration::Configuration, deployment_id: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, process_instance_id: Option<&str>, execution_id: Option<&str>, case_definition_id: Option<&str>, case_instance_id: Option<&str>, case_execution_id: Option<&str>, task_id: Option<&str>, external_task_id: Option<&str>, batch_id: Option<&str>, job_id: Option<&str>, job_definition_id: Option<&str>, user_id: Option<&str>, operation_id: Option<&str>, operation_type: Option<&str>, entity_type: Option<&str>, entity_type_in: Option<&str>, category: Option<&str>, category_in: Option<&str>, property: Option<&str>, after_timestamp: Option<chrono::DateTime<chrono::FixedOffset>>, before_timestamp: Option<chrono::DateTime<chrono::FixedOffset>>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::UserOperationLogEntryDto>, Error<QueryUserOperationEntriesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_deployment_id = deployment_id;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_execution_id = execution_id;
-    let p_query_case_definition_id = case_definition_id;
-    let p_query_case_instance_id = case_instance_id;
-    let p_query_case_execution_id = case_execution_id;
-    let p_query_task_id = task_id;
-    let p_query_external_task_id = external_task_id;
-    let p_query_batch_id = batch_id;
-    let p_query_job_id = job_id;
-    let p_query_job_definition_id = job_definition_id;
-    let p_query_user_id = user_id;
-    let p_query_operation_id = operation_id;
-    let p_query_operation_type = operation_type;
-    let p_query_entity_type = entity_type;
-    let p_query_entity_type_in = entity_type_in;
-    let p_query_category = category;
-    let p_query_category_in = category_in;
-    let p_query_property = property;
-    let p_query_after_timestamp = after_timestamp;
-    let p_query_before_timestamp = before_timestamp;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
+pub async fn query_user_operation_entries(configuration: &configuration::Configuration, params: QueryUserOperationEntriesParams) -> Result<Vec<models::UserOperationLogEntryDto>, Error<QueryUserOperationEntriesError>> {
 
-    let uri_str = format!("{}/history/user-operation", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/user-operation", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_deployment_id {
+    if let Some(ref param_value) = params.deployment_id {
         req_builder = req_builder.query(&[("deploymentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_execution_id {
+    if let Some(ref param_value) = params.execution_id {
         req_builder = req_builder.query(&[("executionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_definition_id {
+    if let Some(ref param_value) = params.case_definition_id {
         req_builder = req_builder.query(&[("caseDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_instance_id {
+    if let Some(ref param_value) = params.case_instance_id {
         req_builder = req_builder.query(&[("caseInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_execution_id {
+    if let Some(ref param_value) = params.case_execution_id {
         req_builder = req_builder.query(&[("caseExecutionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_task_id {
+    if let Some(ref param_value) = params.task_id {
         req_builder = req_builder.query(&[("taskId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_external_task_id {
+    if let Some(ref param_value) = params.external_task_id {
         req_builder = req_builder.query(&[("externalTaskId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_batch_id {
+    if let Some(ref param_value) = params.batch_id {
         req_builder = req_builder.query(&[("batchId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_id {
+    if let Some(ref param_value) = params.job_id {
         req_builder = req_builder.query(&[("jobId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_job_definition_id {
+    if let Some(ref param_value) = params.job_definition_id {
         req_builder = req_builder.query(&[("jobDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_user_id {
+    if let Some(ref param_value) = params.user_id {
         req_builder = req_builder.query(&[("userId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_operation_id {
+    if let Some(ref param_value) = params.operation_id {
         req_builder = req_builder.query(&[("operationId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_operation_type {
+    if let Some(ref param_value) = params.operation_type {
         req_builder = req_builder.query(&[("operationType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_entity_type {
+    if let Some(ref param_value) = params.entity_type {
         req_builder = req_builder.query(&[("entityType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_entity_type_in {
+    if let Some(ref param_value) = params.entity_type_in {
         req_builder = req_builder.query(&[("entityTypeIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_category {
+    if let Some(ref param_value) = params.category {
         req_builder = req_builder.query(&[("category", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_category_in {
+    if let Some(ref param_value) = params.category_in {
         req_builder = req_builder.query(&[("categoryIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_property {
+    if let Some(ref param_value) = params.property {
         req_builder = req_builder.query(&[("property", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_after_timestamp {
+    if let Some(ref param_value) = params.after_timestamp {
         req_builder = req_builder.query(&[("afterTimestamp", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_before_timestamp {
+    if let Some(ref param_value) = params.before_timestamp {
         req_builder = req_builder.query(&[("beforeTimestamp", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -361,28 +419,20 @@ pub async fn query_user_operation_entries(configuration: &configuration::Configu
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::UserOperationLogEntryDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryUserOperationEntriesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Set an annotation for auditing reasons.
-pub async fn set_annotation_user_operation_log(configuration: &configuration::Configuration, operation_id: &str, annotation_dto: Option<models::AnnotationDto>) -> Result<(), Error<SetAnnotationUserOperationLogError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_operation_id = operation_id;
-    let p_body_annotation_dto = annotation_dto;
+pub async fn set_annotation_user_operation_log(configuration: &configuration::Configuration, params: SetAnnotationUserOperationLogParams) -> Result<(), Error<SetAnnotationUserOperationLogError>> {
 
-    let uri_str = format!("{}/history/user-operation/{operationId}/set-annotation", configuration.base_path.trim_end_matches('/'), operationId=crate::apis::path_segment(p_path_operation_id)?);
+    let uri_str = format!("{}/history/user-operation/{operationId}/set-annotation", configuration.base_path, operationId=crate::apis::path_segment(&params.operation_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_annotation_dto);
+    req_builder = req_builder.json(&params.annotation_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -392,9 +442,51 @@ pub async fn set_annotation_user_operation_log(configuration: &configuration::Co
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetAnnotationUserOperationLogError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for ClearAnnotationUserOperationLogError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryUserOperationCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryUserOperationEntriesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetAnnotationUserOperationLogError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

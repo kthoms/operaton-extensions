@@ -18,6 +18,25 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`check_password`]
+#[derive(Clone, Debug, Default)]
+pub struct CheckPasswordParams {
+    pub password_policy_request_dto: Option<models::PasswordPolicyRequestDto>
+}
+
+/// struct for passing parameters to the method [`get_group_info`]
+#[derive(Clone, Debug, Default)]
+pub struct GetGroupInfoParams {
+    /// The id of the user to get the groups for.
+    pub user_id: String
+}
+
+/// struct for passing parameters to the method [`verify_user`]
+#[derive(Clone, Debug, Default)]
+pub struct VerifyUserParams {
+    pub basic_user_credentials_dto: Option<models::BasicUserCredentialsDto>
+}
+
 
 /// struct for typed errors of method [`check_password`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -61,20 +80,15 @@ pub enum VerifyUserError {
 
 
 /// A password policy consists of a list of rules that new passwords must follow to be policy compliant. A password can be checked for compliancy via this end point. More information on password policies in Operaton can be found in the password policy [user guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/password-policy/) and in the [security instructions](https://docs.operaton.org/docs/documentation/user-guide/security/).
-pub async fn check_password(configuration: &configuration::Configuration, password_policy_request_dto: Option<models::PasswordPolicyRequestDto>) -> Result<models::CheckPasswordPolicyResultDto, Error<CheckPasswordError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_password_policy_request_dto = password_policy_request_dto;
+pub async fn check_password(configuration: &configuration::Configuration, params: CheckPasswordParams) -> Result<models::CheckPasswordPolicyResultDto, Error<CheckPasswordError>> {
 
-    let uri_str = format!("{}/identity/password-policy", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/identity/password-policy", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_password_policy_request_dto);
+    req_builder = req_builder.json(&params.password_policy_request_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -95,27 +109,20 @@ pub async fn check_password(configuration: &configuration::Configuration, passwo
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CheckPasswordPolicyResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<CheckPasswordError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Gets the groups of a user by id and includes all users that share a group with the given user.
-pub async fn get_group_info(configuration: &configuration::Configuration, user_id: &str) -> Result<models::IdentityServiceGroupInfoDto, Error<GetGroupInfoError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_user_id = user_id;
+pub async fn get_group_info(configuration: &configuration::Configuration, params: GetGroupInfoParams) -> Result<models::IdentityServiceGroupInfoDto, Error<GetGroupInfoError>> {
 
-    let uri_str = format!("{}/identity/groups", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/identity/groups", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    req_builder = req_builder.query(&[("userId", &p_query_user_id.to_string())]);
+    req_builder = req_builder.query(&[("userId", &params.user_id.to_string())]);
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -136,24 +143,19 @@ pub async fn get_group_info(configuration: &configuration::Configuration, user_i
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::IdentityServiceGroupInfoDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetGroupInfoError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// A password policy consists of a list of rules that new passwords must follow to be policy compliant. This end point returns a JSON representation of the list of policy rules. More information on password policies in Operaton can be found in the password policy [user guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/password-policy/) and in the [security instructions](https://docs.operaton.org/docs/documentation/user-guide/security/).
-pub async fn get_password_policy(configuration: &configuration::Configuration, ) -> Result<models::PasswordPolicyDto, Error<GetPasswordPolicyError>> {
+pub async fn get_password_policy(configuration: &configuration::Configuration) -> Result<models::PasswordPolicyDto, Error<GetPasswordPolicyError>> {
 
-    let uri_str = format!("{}/identity/password-policy", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/identity/password-policy", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -174,27 +176,20 @@ pub async fn get_password_policy(configuration: &configuration::Configuration, )
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::PasswordPolicyDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetPasswordPolicyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Verifies that user credentials are valid.
-pub async fn verify_user(configuration: &configuration::Configuration, basic_user_credentials_dto: Option<models::BasicUserCredentialsDto>) -> Result<models::AuthenticationResult, Error<VerifyUserError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_basic_user_credentials_dto = basic_user_credentials_dto;
+pub async fn verify_user(configuration: &configuration::Configuration, params: VerifyUserParams) -> Result<models::AuthenticationResult, Error<VerifyUserError>> {
 
-    let uri_str = format!("{}/identity/verify", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/identity/verify", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_basic_user_credentials_dto);
+    req_builder = req_builder.json(&params.basic_user_credentials_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -215,9 +210,51 @@ pub async fn verify_user(configuration: &configuration::Configuration, basic_use
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AuthenticationResult`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<VerifyUserError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for CheckPasswordError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetGroupInfoError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetPasswordPolicyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for VerifyUserError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

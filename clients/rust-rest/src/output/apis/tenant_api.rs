@@ -18,6 +18,133 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`available_tenant_group_members_operations`]
+#[derive(Clone, Debug, Default)]
+pub struct AvailableTenantGroupMembersOperationsParams {
+    /// The id of the tenant
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`available_tenant_instance_operations`]
+#[derive(Clone, Debug, Default)]
+pub struct AvailableTenantInstanceOperationsParams {
+    /// The id of the tenant
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`available_tenant_user_members_operations`]
+#[derive(Clone, Debug, Default)]
+pub struct AvailableTenantUserMembersOperationsParams {
+    /// The id of the tenant
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`create_group_membership`]
+#[derive(Clone, Debug, Default)]
+pub struct CreateGroupMembershipParams {
+    /// The id of the tenant.
+    pub id: String,
+    /// The id of the group.
+    pub group_id: String
+}
+
+/// struct for passing parameters to the method [`create_tenant`]
+#[derive(Clone, Debug, Default)]
+pub struct CreateTenantParams {
+    pub tenant_dto: Option<models::TenantDto>
+}
+
+/// struct for passing parameters to the method [`create_user_membership`]
+#[derive(Clone, Debug, Default)]
+pub struct CreateUserMembershipParams {
+    /// The id of the tenant.
+    pub id: String,
+    /// The id of the user.
+    pub user_id: String
+}
+
+/// struct for passing parameters to the method [`delete_group_membership`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteGroupMembershipParams {
+    /// The id of the tenant.
+    pub id: String,
+    /// The id of the group.
+    pub group_id: String
+}
+
+/// struct for passing parameters to the method [`delete_tenant`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteTenantParams {
+    /// The id of the tenant to be deleted.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`delete_user_membership`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteUserMembershipParams {
+    /// The id of the tenant.
+    pub id: String,
+    /// The id of the user.
+    pub user_id: String
+}
+
+/// struct for passing parameters to the method [`get_tenant`]
+#[derive(Clone, Debug, Default)]
+pub struct GetTenantParams {
+    /// The id of the tenant to be retrieved.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_tenant_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetTenantCountParams {
+    /// Filter by the id of the tenant.
+    pub id: Option<String>,
+    /// Filter by the name of the tenant.
+    pub name: Option<String>,
+    /// Filter by the name that the parameter is a substring of.
+    pub name_like: Option<String>,
+    /// Select only tenants where the given user is a member of.
+    pub user_member: Option<String>,
+    /// Select only tenants where the given group is a member of.
+    pub group_member: Option<String>,
+    /// Select only tenants where the user or one of his groups is a member of. Can only be used in combination with the `userMember` parameter. Value may only be `true`, as `false` is the default behavior.
+    pub including_groups_of_user: Option<bool>
+}
+
+/// struct for passing parameters to the method [`query_tenants`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryTenantsParams {
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>,
+    /// Filter by the id of the tenant.
+    pub id: Option<String>,
+    /// Filter by the name of the tenant.
+    pub name: Option<String>,
+    /// Filter by the name that the parameter is a substring of.
+    pub name_like: Option<String>,
+    /// Select only tenants where the given user is a member of.
+    pub user_member: Option<String>,
+    /// Select only tenants where the given group is a member of.
+    pub group_member: Option<String>,
+    /// Select only tenants where the user or one of his groups is a member of. Can only be used in combination with the `userMember` parameter. Value may only be `true`, as `false` is the default behavior.
+    pub including_groups_of_user: Option<bool>
+}
+
+/// struct for passing parameters to the method [`update_tenant`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateTenantParams {
+    /// The id of the tenant.
+    pub id: String,
+    pub tenant_dto: Option<models::TenantDto>
+}
+
 
 /// struct for typed errors of method [`available_tenant_group_members_operations`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -159,19 +286,14 @@ pub enum UpdateTenantError {
 
 
 /// The OPTIONS request allows checking for the set of available operations that the currently authenticated user can perform on the resource. If the user can perform an operation or not may depend on various things, including the users authorizations to interact with this resource and the internal configuration of the process engine.
-pub async fn available_tenant_group_members_operations(configuration: &configuration::Configuration, id: &str) -> Result<models::ResourceOptionsDto, Error<AvailableTenantGroupMembersOperationsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn available_tenant_group_members_operations(configuration: &configuration::Configuration, params: AvailableTenantGroupMembersOperationsParams) -> Result<models::ResourceOptionsDto, Error<AvailableTenantGroupMembersOperationsError>> {
 
-    let uri_str = format!("{}/tenant/{id}/group-members", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/tenant/{id}/group-members", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::OPTIONS, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -192,26 +314,19 @@ pub async fn available_tenant_group_members_operations(configuration: &configura
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ResourceOptionsDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<AvailableTenantGroupMembersOperationsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// The `/tenant` resource supports two custom OPTIONS requests, one for the resource as such and this one for individual tenant instances. The OPTIONS request allows checking for the set of available operations that the currently authenticated user can perform on the `/tenant/{id}` resource. If the user can perform an operation or not may depend on various things, including the users authorizations to interact with this resource and the internal configuration of the process engine.
-pub async fn available_tenant_instance_operations(configuration: &configuration::Configuration, id: &str) -> Result<models::ResourceOptionsDto, Error<AvailableTenantInstanceOperationsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn available_tenant_instance_operations(configuration: &configuration::Configuration, params: AvailableTenantInstanceOperationsParams) -> Result<models::ResourceOptionsDto, Error<AvailableTenantInstanceOperationsError>> {
 
-    let uri_str = format!("{}/tenant/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/tenant/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::OPTIONS, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -232,24 +347,19 @@ pub async fn available_tenant_instance_operations(configuration: &configuration:
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ResourceOptionsDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<AvailableTenantInstanceOperationsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// The `/tenant` resource supports two custom OPTIONS requests, this one for the resource as such and one for individual tenant instances. The OPTIONS request allows checking for the set of available operations that the currently authenticated user can perform on the `/tenant` resource. If the user can perform an operation or not may depend on various things, including the users authorizations to interact with this resource and the internal configuration of the process engine.
-pub async fn available_tenant_resource_operations(configuration: &configuration::Configuration, ) -> Result<models::ResourceOptionsDto, Error<AvailableTenantResourceOperationsError>> {
+pub async fn available_tenant_resource_operations(configuration: &configuration::Configuration) -> Result<models::ResourceOptionsDto, Error<AvailableTenantResourceOperationsError>> {
 
-    let uri_str = format!("{}/tenant", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/tenant", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::OPTIONS, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -270,26 +380,19 @@ pub async fn available_tenant_resource_operations(configuration: &configuration:
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ResourceOptionsDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<AvailableTenantResourceOperationsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// The OPTIONS request allows checking for the set of available operations that the currently authenticated user can perform on the resource. If the user can perform an operation or not may depend on various things, including the users authorizations to interact with this resource and the internal configuration of the process engine.
-pub async fn available_tenant_user_members_operations(configuration: &configuration::Configuration, id: &str) -> Result<models::ResourceOptionsDto, Error<AvailableTenantUserMembersOperationsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn available_tenant_user_members_operations(configuration: &configuration::Configuration, params: AvailableTenantUserMembersOperationsParams) -> Result<models::ResourceOptionsDto, Error<AvailableTenantUserMembersOperationsError>> {
 
-    let uri_str = format!("{}/tenant/{id}/user-members", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/tenant/{id}/user-members", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::OPTIONS, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -310,27 +413,19 @@ pub async fn available_tenant_user_members_operations(configuration: &configurat
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ResourceOptionsDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<AvailableTenantUserMembersOperationsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Creates a membership between a tenant and a group.
-pub async fn create_group_membership(configuration: &configuration::Configuration, id: &str, group_id: &str) -> Result<(), Error<CreateGroupMembershipError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_group_id = group_id;
+pub async fn create_group_membership(configuration: &configuration::Configuration, params: CreateGroupMembershipParams) -> Result<(), Error<CreateGroupMembershipError>> {
 
-    let uri_str = format!("{}/tenant/{id}/group-members/{groupId}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, groupId=crate::apis::path_segment(p_path_group_id)?);
+    let uri_str = format!("{}/tenant/{id}/group-members/{groupId}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, groupId=crate::apis::path_segment(&params.group_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -340,27 +435,20 @@ pub async fn create_group_membership(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<CreateGroupMembershipError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Create a new tenant.
-pub async fn create_tenant(configuration: &configuration::Configuration, tenant_dto: Option<models::TenantDto>) -> Result<(), Error<CreateTenantError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_tenant_dto = tenant_dto;
+pub async fn create_tenant(configuration: &configuration::Configuration, params: CreateTenantParams) -> Result<(), Error<CreateTenantError>> {
 
-    let uri_str = format!("{}/tenant/create", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/tenant/create", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_tenant_dto);
+    req_builder = req_builder.json(&params.tenant_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -370,27 +458,19 @@ pub async fn create_tenant(configuration: &configuration::Configuration, tenant_
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<CreateTenantError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Creates a membership between a tenant and an user.
-pub async fn create_user_membership(configuration: &configuration::Configuration, id: &str, user_id: &str) -> Result<(), Error<CreateUserMembershipError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_user_id = user_id;
+pub async fn create_user_membership(configuration: &configuration::Configuration, params: CreateUserMembershipParams) -> Result<(), Error<CreateUserMembershipError>> {
 
-    let uri_str = format!("{}/tenant/{id}/user-members/{userId}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, userId=crate::apis::path_segment(p_path_user_id)?);
+    let uri_str = format!("{}/tenant/{id}/user-members/{userId}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, userId=crate::apis::path_segment(&params.user_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -400,27 +480,19 @@ pub async fn create_user_membership(configuration: &configuration::Configuration
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<CreateUserMembershipError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Deletes a membership between a tenant and a group.
-pub async fn delete_group_membership(configuration: &configuration::Configuration, id: &str, group_id: &str) -> Result<(), Error<DeleteGroupMembershipError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_group_id = group_id;
+pub async fn delete_group_membership(configuration: &configuration::Configuration, params: DeleteGroupMembershipParams) -> Result<(), Error<DeleteGroupMembershipError>> {
 
-    let uri_str = format!("{}/tenant/{id}/group-members/{groupId}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, groupId=crate::apis::path_segment(p_path_group_id)?);
+    let uri_str = format!("{}/tenant/{id}/group-members/{groupId}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, groupId=crate::apis::path_segment(&params.group_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -430,26 +502,19 @@ pub async fn delete_group_membership(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteGroupMembershipError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Deletes a tenant by id.
-pub async fn delete_tenant(configuration: &configuration::Configuration, id: &str) -> Result<(), Error<DeleteTenantError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn delete_tenant(configuration: &configuration::Configuration, params: DeleteTenantParams) -> Result<(), Error<DeleteTenantError>> {
 
-    let uri_str = format!("{}/tenant/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/tenant/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -459,27 +524,19 @@ pub async fn delete_tenant(configuration: &configuration::Configuration, id: &st
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteTenantError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Deletes a membership between a tenant and an user.
-pub async fn delete_user_membership(configuration: &configuration::Configuration, id: &str, user_id: &str) -> Result<(), Error<DeleteUserMembershipError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_user_id = user_id;
+pub async fn delete_user_membership(configuration: &configuration::Configuration, params: DeleteUserMembershipParams) -> Result<(), Error<DeleteUserMembershipError>> {
 
-    let uri_str = format!("{}/tenant/{id}/user-members/{userId}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, userId=crate::apis::path_segment(p_path_user_id)?);
+    let uri_str = format!("{}/tenant/{id}/user-members/{userId}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, userId=crate::apis::path_segment(&params.user_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -489,26 +546,19 @@ pub async fn delete_user_membership(configuration: &configuration::Configuration
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteUserMembershipError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves a tenant.
-pub async fn get_tenant(configuration: &configuration::Configuration, id: &str) -> Result<models::TenantDto, Error<GetTenantError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_tenant(configuration: &configuration::Configuration, params: GetTenantParams) -> Result<models::TenantDto, Error<GetTenantError>> {
 
-    let uri_str = format!("{}/tenant/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/tenant/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -529,49 +579,37 @@ pub async fn get_tenant(configuration: &configuration::Configuration, id: &str) 
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::TenantDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetTenantError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Query for tenants using a list of parameters and retrieves the count.
-pub async fn get_tenant_count(configuration: &configuration::Configuration, id: Option<&str>, name: Option<&str>, name_like: Option<&str>, user_member: Option<&str>, group_member: Option<&str>, including_groups_of_user: Option<bool>) -> Result<models::CountResultDto, Error<GetTenantCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_id = id;
-    let p_query_name = name;
-    let p_query_name_like = name_like;
-    let p_query_user_member = user_member;
-    let p_query_group_member = group_member;
-    let p_query_including_groups_of_user = including_groups_of_user;
+pub async fn get_tenant_count(configuration: &configuration::Configuration, params: GetTenantCountParams) -> Result<models::CountResultDto, Error<GetTenantCountError>> {
 
-    let uri_str = format!("{}/tenant/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/tenant/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_id {
+    if let Some(ref param_value) = params.id {
         req_builder = req_builder.query(&[("id", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_name {
+    if let Some(ref param_value) = params.name {
         req_builder = req_builder.query(&[("name", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_name_like {
+    if let Some(ref param_value) = params.name_like {
         req_builder = req_builder.query(&[("nameLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_user_member {
+    if let Some(ref param_value) = params.user_member {
         req_builder = req_builder.query(&[("userMember", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_group_member {
+    if let Some(ref param_value) = params.group_member {
         req_builder = req_builder.query(&[("groupMember", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_including_groups_of_user {
+    if let Some(ref param_value) = params.including_groups_of_user {
         req_builder = req_builder.query(&[("includingGroupsOfUser", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -592,65 +630,49 @@ pub async fn get_tenant_count(configuration: &configuration::Configuration, id: 
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetTenantCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Query for a list of tenants using a list of parameters. The size of the result set can be retrieved by using the [Get Tenant Count](#tag/Tenant/operation/getTenantCount) method.
-pub async fn query_tenants(configuration: &configuration::Configuration, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>, id: Option<&str>, name: Option<&str>, name_like: Option<&str>, user_member: Option<&str>, group_member: Option<&str>, including_groups_of_user: Option<bool>) -> Result<Vec<models::TenantDto>, Error<QueryTenantsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
-    let p_query_id = id;
-    let p_query_name = name;
-    let p_query_name_like = name_like;
-    let p_query_user_member = user_member;
-    let p_query_group_member = group_member;
-    let p_query_including_groups_of_user = including_groups_of_user;
+pub async fn query_tenants(configuration: &configuration::Configuration, params: QueryTenantsParams) -> Result<Vec<models::TenantDto>, Error<QueryTenantsError>> {
 
-    let uri_str = format!("{}/tenant", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/tenant", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_id {
+    if let Some(ref param_value) = params.id {
         req_builder = req_builder.query(&[("id", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_name {
+    if let Some(ref param_value) = params.name {
         req_builder = req_builder.query(&[("name", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_name_like {
+    if let Some(ref param_value) = params.name_like {
         req_builder = req_builder.query(&[("nameLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_user_member {
+    if let Some(ref param_value) = params.user_member {
         req_builder = req_builder.query(&[("userMember", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_group_member {
+    if let Some(ref param_value) = params.group_member {
         req_builder = req_builder.query(&[("groupMember", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_including_groups_of_user {
+    if let Some(ref param_value) = params.including_groups_of_user {
         req_builder = req_builder.query(&[("includingGroupsOfUser", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -671,28 +693,20 @@ pub async fn query_tenants(configuration: &configuration::Configuration, sort_by
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::TenantDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryTenantsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Updates a given tenant.
-pub async fn update_tenant(configuration: &configuration::Configuration, id: &str, tenant_dto: Option<models::TenantDto>) -> Result<(), Error<UpdateTenantError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_tenant_dto = tenant_dto;
+pub async fn update_tenant(configuration: &configuration::Configuration, params: UpdateTenantParams) -> Result<(), Error<UpdateTenantError>> {
 
-    let uri_str = format!("{}/tenant/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/tenant/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_tenant_dto);
+    req_builder = req_builder.json(&params.tenant_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -702,9 +716,159 @@ pub async fn update_tenant(configuration: &configuration::Configuration, id: &st
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateTenantError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for AvailableTenantGroupMembersOperationsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for AvailableTenantInstanceOperationsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for AvailableTenantResourceOperationsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for AvailableTenantUserMembersOperationsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for CreateGroupMembershipError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for CreateTenantError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for CreateUserMembershipError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteGroupMembershipError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteTenantError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteUserMembershipError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetTenantError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetTenantCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryTenantsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateTenantError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}

@@ -69,16 +69,19 @@ MODEL_FILES=()
 for f in "$GEN"/models/*.rs; do [ "$(basename "$f")" = mod.rs ] || MODEL_FILES+=("$f"); done
 [ "${#MODEL_FILES[@]}" -eq 209 ] || { echo "postprocess: expected 209 model files, found ${#MODEL_FILES[@]}" >&2; exit 1; }
 
-# ---- requests: bearer token, timeout and the check of both in one place (src/http.rs); basic
-# authentication stays as generated (the document declares it)
+# ---- requests: basic authentication, bearer token and timeout in one place (src/http.rs)
 replace 399 '    let req = req_builder.build()?;
     let resp = configuration.client.execute(req).await?;
 ' '    let resp = crate::http::send(configuration, req_builder).await?;
 ' "${APIS[@]}"
+replace 399 '    if let Some(ref auth_conf) = configuration.basic_auth {
+        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
+    };
+' '' "${APIS[@]}"
 
 # ---- path parameters: one segment each; empty, "." and ".." are refused (src/error.rs PathParameterError)
-regex_replace 0 'crate::apis::urlencode\((?!p_path_)' '' "${APIS[@]}"
-regex_replace 292 'crate::apis::urlencode\((p_path_[A-Za-z0-9_]+)\)' 'crate::apis::path_segment(\1)?' "${APIS[@]}"
+regex_replace 0 'crate::apis::urlencode\((?!params\.)' '' "${APIS[@]}"
+regex_replace 292 'crate::apis::urlencode\(params\.([A-Za-z0-9_]+)\)' 'crate::apis::path_segment(&params.\1)?' "${APIS[@]}"
 ! grep -q 'urlencode' "${APIS[@]}" || { echo "postprocess: a path parameter is not encoded by path_segment" >&2; exit 1; }
 
 # ---- answers that cannot be read: status, URL and body in the error, the parser's error as its cause
@@ -92,8 +95,44 @@ regex_replace 514 'return Err\(Error::from\(serde_json::Error::custom\((.*)\)\)\
 # ---- an untyped value in a query (the document says "object"): a string is sent as it is, not as JSON text
 replace 2 '&serde_json::to_string(param_value)?)]);' '&crate::http::query_value(param_value)?)]);' "$GEN/apis/historic_variable_instance_api.rs"
 
-# ---- errors: status, body, type and message of the engine
-replace 399 'Err(Error::ResponseError(ResponseContent { status, content, entity }))' 'Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))' "${APIS[@]}"
+# ---- errors: every answer outside 2xx is read in one place (src/http.rs): status, headers, the
+# part of the body that arrives, the read error as the cause; its typed body is the variant of the
+# error enum that the document names for exactly this status (never chosen by trial)
+regex_replace 399 '        let content = resp\.text\(\)\.await\?;
+        let entity: Option<[A-Za-z0-9]+> = serde_json::from_str\(&content\)\.ok\(\);
+        Err\(Error::ResponseError\(ResponseContent \{ status, content, entity \}\)\)' '        Err(crate::http::error_response(resp).await)' "${APIS[@]}"
+python3 - "$GEN" <<'PY'
+import glob
+import re
+import sys
+
+enums = 0
+variants = 0
+for path in sorted(glob.glob(f"{sys.argv[1]}/apis/*_api.rs")):
+    text = open(path, encoding="utf-8").read()
+    out = []
+    for match in re.finditer(r"pub enum ([A-Za-z0-9]+Error) \{\n((?:    [A-Za-z0-9]+\(.*\),\n)+)\}\n", text):
+        name = match.group(1)
+        arms, seen = [], set()
+        for variant in re.finditer(r"^    (Status([0-9]+))\((.*)\),$", match.group(2), re.M):
+            if variant.group(2) in seen:
+                sys.exit(f"postprocess: {name}: status {variant.group(2)} twice")
+            seen.add(variant.group(2))
+            arms.append(f"            {variant.group(2)} => serde_json::from_str(body).ok().map(Self::{variant.group(1)}),")
+        if "    UnknownValue(serde_json::Value),\n" not in match.group(2):
+            sys.exit(f"postprocess: {name}: no UnknownValue variant")
+        enums += 1
+        variants += len(arms)
+        out.append(
+            f"\nimpl crate::error::ErrorEntity for {name} {{\n"
+            "    fn from_status(status: u16, body: &str) -> Option<Self> {\n"
+            "        match status {\n" + "\n".join(arms) + "\n"
+            "            _ => None,\n        }\n    }\n}\n"
+        )
+    open(path, "w", encoding="utf-8").write(text + "".join(out))
+if (enums, variants) != (399, 1255):
+    sys.exit(f"postprocess: expected 399 error enums with 1255 status variants, found {enums} and {variants}")
+PY
 
 # ---- dates, query and form: the engine's one form, three fraction digits, offset without a colon
 replace 109 '&param_value.to_rfc3339()' '&crate::dates::format_date(param_value)?' "${APIS[@]}"
@@ -155,51 +194,67 @@ replace 6 'use tokio::fs::File as TokioFile;
 use tokio_util::codec::{BytesCodec, FramedRead};
 ' '' "${APIS[@]}"
 replace 6 'Option<std::path::PathBuf>' 'Option<crate::upload::Upload>' "${APIS[@]}"
-regex_replace 6 'if let Some\(ref param_value\) = (p_form_[a-z_]+) \{
+regex_replace 6 'if let Some\(ref param_value\) = params\.([a-z_]+) \{
                 let file = TokioFile::open\(param_value\)\.await\?;
                 let stream = FramedRead::new\(file, BytesCodec::new\(\)\);
                 let file_name = param_value\.file_name\(\)\.map\(\|n\| n\.to_string_lossy\(\)\.to_string\(\)\)\.unwrap_or_default\(\);
                 let file_part = reqwest::multipart::Part::stream\(reqwest::Body::wrap_stream\(stream\)\)\.file_name\(file_name\);
                 multipart_form = multipart_form\.part\("([a-z]+)", file_part\);
-    \}' 'if let Some(param_value) = \1 {
+    \}' 'if let Some(param_value) = params.\1 {
         multipart_form = multipart_form.part("\2", param_value.into_part()?);
     }' "${APIS[@]}"
 
-# ---- 204: the document lists 200 with a body and 204 without one for these operations; the answer
-# is an Option, None for "no content" (the engine answers 204 to a message without result and to
-# completing a task without variables in return)
+# ---- 204: for these operations the document lists 200 with a body and 204 without one, or (the
+# three marked "undocumented") only 200, while every engine minor answers 204 to a job without a
+# failure, a job log of a creation entry and an external task log of a creation entry. The answer
+# is an Option, None for "no content": never an error, never an empty string that looks like content
 python3 - "$GEN" <<'PY'
-import re
 import sys
 
+# api module: [(function, the success arm of text/plain is `return Ok(content)`)]
 OPERATIONS = {
-    "message_api": ["deliver_message"],
-    "task_api": ["complete", "submit"],
-    "filter_api": ["execute_filter_single_result", "post_execute_filter_single_result"],
-    "external_task_api": ["get_external_task_error_details"],
+    "message_api": [("deliver_message", False)],
+    "task_api": [("complete", False), ("submit", False)],
+    "filter_api": [("execute_filter_single_result", False), ("post_execute_filter_single_result", False)],
+    "external_task_api": [("get_external_task_error_details", True)],
+    "job_api": [("get_stacktrace", True)],  # undocumented 204
+    "historic_job_log_api": [("get_stacktrace_historic_job_log", True)],  # undocumented 204
+    "historic_external_task_log_api": [("get_error_details_historic_external_task_log", True)],  # undocumented 204
 }
-for api, names in OPERATIONS.items():
+
+
+def edit(body, name, old, new, count=1):
+    found = body.count(old)
+    if found != count:
+        sys.exit(f"postprocess: {name}: expected {count} x {old!r}, found {found}")
+    return body.replace(old, new)
+
+
+done = 0
+for api, operations in OPERATIONS.items():
     path = f"{sys.argv[1]}/apis/{api}.rs"
     text = open(path, encoding="utf-8").read()
-    for name in names:
+    for name, text_ok in operations:
         start = text.find(f"\npub async fn {name}(")
         if start < 0:
             sys.exit(f"postprocess: {name} is not in {api}")
         end = text.index("\n}\n", start)
         body = text[start:end]
-        edits = [
-            (r"(\) -> Result<)([^\n]*?)(, Error<[A-Za-z0-9]+>> \{)", r"\1Option<\2>\3"),
-            (r"(\n        let content = resp\.text\(\)\.await\?;\n)", r"\1        if status == reqwest::StatusCode::NO_CONTENT {\n            return Ok(None);\n        }\n"),
-            (r"(ContentType::Json => serde_json::from_str\(&content\)\.map_err\(\|e\| Error::unreadable\(status, &url, &content, e\)\)),", r"\1.map(Some),"),
-            (r"ContentType::Text => return Ok\(content\),", "ContentType::Text => return Ok(Some(content)),"),
-        ]
-        for pattern, repl in edits:
-            body, found = re.subn(pattern, repl, body, count=1)
-            if found != 1 and not (name == "get_external_task_error_details" and "Json" in pattern):
-                if found != 1 and not ("Text" in pattern):
-                    sys.exit(f"postprocess: {name}: expected 1 x /{pattern}/, found {found}")
+        error = body.split("Error<", 1)[1].split(">", 1)[0]
+        body = edit(body, name, f", Error<{error}>> {{", f", Error<{error}>> {{", 1)
+        head, tail = body.split(") -> Result<", 1)
+        result, rest = tail.split(f", Error<{error}>>", 1)
+        body = head + ") -> Result<Option<" + result + ">, Error<" + error + ">>" + rest
+        body = edit(body, name, "    if !status.is_client_error() && !status.is_server_error() {\n        let content =",
+                    "    if !status.is_client_error() && !status.is_server_error() {\n        if status == reqwest::StatusCode::NO_CONTENT {\n            return Ok(None);\n        }\n        let content =")
+        body = edit(body, name, "ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),",
+                    "ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)).map(Some),")
+        body = edit(body, name, "ContentType::Text => return Ok(content),", "ContentType::Text => return Ok(Some(content)),", 1 if text_ok else 0)
         text = text[:start] + body + text[end:]
+        done += 1
     open(path, "w", encoding="utf-8").write(text)
+if done != 9:
+    sys.exit(f"postprocess: expected 9 operations with an optional answer, found {done}")
 PY
 
 # ---- forms: the document gives the rendered and deployed forms as application/xhtml+xml, which the
@@ -224,16 +279,18 @@ for api, names in OPERATIONS.items():
             r"        Ok\(resp\)\n(.*?\n\}\n)",
             re.DOTALL,
         )
-        text, found = regex.subn(r"\1String\2        Ok(resp.text().await?)\n\3", text, count=1)
+        text, found = regex.subn(r"\1String\2        Ok(crate::http::read_text(resp, status, &url).await?)\n\3", text, count=1)
         if found != 1:
             sys.exit(f"postprocess: expected 1 x {name} returning a Response in {api}, found {found}")
     open(path, "w", encoding="utf-8").write(text)
 PY
 
-# ---- the list of the sweep (tests/sweep): every GET operation without required parameters, read from
-# the generated functions, so that it cannot differ from the API
-mkdir -p "$OUT/tests/sweep"
-python3 - "$GEN" "$OUT/tests/sweep/operations.rs" <<'PY'
+# ---- the lists of the tests, read from the generated functions, so that they cannot differ from the
+# API: the sweep (every GET operation without required parameters, tests/sweep) and the path
+# parameter table (every operation with a path parameter, called with "", "." and "..",
+# tests/paths)
+mkdir -p "$OUT/tests/sweep" "$OUT/tests/paths"
+python3 - "$GEN" "$OUT/tests/sweep/operations.rs" "$OUT/tests/paths/operations.rs" <<'PY'
 import pathlib
 import re
 import sys
@@ -254,41 +311,39 @@ HEADER = """// Copyright 2026 the Operaton Extensions contributors
 """
 
 
-def split_parameters(text):
-    parts, depth, current = [], 0, ""
-    for char in text:
-        if char == "<":
-            depth += 1
-        elif char == ">":
-            depth -= 1
-        if char == "," and depth == 0:
-            parts.append(current.strip())
-            current = ""
-        else:
-            current += char
-    if current.strip():
-        parts.append(current.strip())
-    return parts
-
-
-signature = re.compile(r"^pub async fn ([a-z0-9_]+)\(configuration: &configuration::Configuration(.*?)\) -> Result<", re.MULTILINE)
-operations = []
+signature = re.compile(
+    r"^pub async fn ([a-z0-9_]+)\(configuration: &configuration::Configuration(, params: ([A-Za-z0-9]+))?\) -> Result<",
+    re.MULTILINE,
+)
+get, paths = [], []
 for path in sorted(pathlib.Path(sys.argv[1]).glob("apis/*_api.rs")):
     text = path.read_text(encoding="utf-8")
     for match in signature.finditer(text):
+        function, params = match.group(1), match.group(3)
         body = text[match.end() : text.index("\n}\n", match.end())]
-        if "reqwest::Method::GET" not in body:
-            continue
-        parameters = split_parameters(match.group(2).lstrip(", "))
-        if any(not parameter.split(": ", 1)[1].startswith("Option<") for parameter in parameters):
-            continue
-        uri = re.search(r'format!\("\{\}([^"]*)", configuration.base_path\)', body)
+        fields = []
+        if params:
+            struct = re.search(r"pub struct " + params + r" \{\n(.*?)\n\}\n", text, re.S)
+            if struct is None:
+                sys.exit(f"postprocess: {path.name}: {params} not found")
+            fields = re.findall(r"^    pub ([a-z0-9_]+): (.+?),?$", struct.group(1), re.M)
+        uri = re.search(r'format!\("\{\}([^"]*)"', body)
         if uri is None:
-            sys.exit(f"postprocess: {path.name}: {match.group(1)} has no plain path")
-        operations.append((path.stem, match.group(1), uri.group(1), len(parameters)))
+            sys.exit(f"postprocess: {path.name}: {function} has no plain path")
+        if "reqwest::Method::GET" in body and all(kind.startswith("Option<") for _, kind in fields):
+            get.append((path.stem, function, uri.group(1), params))
+        segments = re.findall(r"path_segment\(&params\.([a-z0-9_]+)\)", body)
+        if segments:
+            for field, kind in fields:
+                if field in segments and kind != "String":
+                    sys.exit(f"postprocess: {path.name}: the path parameter {field} of {function} is {kind}")
+            paths.append((path.stem, function, params, segments))
 
-if not 80 <= len(operations) <= 100:
-    sys.exit(f"postprocess: expected about 85 GET operations without required parameters, found {len(operations)}")
+if not 80 <= len(get) <= 100:
+    sys.exit(f"postprocess: expected about 85 GET operations without required parameters, found {len(get)}")
+if sum(len(segments) for *_, segments in paths) != 292:
+    sys.exit("postprocess: expected 292 path parameters in the operations")
+
 lines = [
     HEADER,
     "//! Generated by `openapi/postprocess.sh`: every `GET` operation of the API without required parameters,",
@@ -317,14 +372,55 @@ lines = [
     "pub async fn call_all(configuration: &Configuration) -> Vec<(Operation, Outcome)> {",
     "    let mut results = Vec::new();",
 ]
-for module, function, uri, count in operations:
-    arguments = ", None" * count
+for module, function, uri, params in get:
+    argument = f", apis::{module}::{params}::default()" if params else ""
     lines.append(
         f'    results.push((Operation {{ function: "{module}::{function}", path: "{uri}" }}, '
-        f"outcome(apis::{module}::{function}(configuration{arguments}).await)));"
+        f"outcome(apis::{module}::{function}(configuration{argument}).await)));"
     )
 lines += ["    results", "}", ""]
 pathlib.Path(sys.argv[2]).write_text("\n".join(lines), encoding="utf-8")
+
+lines = [
+    HEADER,
+    "//! Generated by `openapi/postprocess.sh`: every operation with a path parameter, called with one",
+    "//! path parameter set to the value given and the others valid. Do not edit.",
+    "",
+    "#![allow(deprecated, clippy::all)]",
+    "",
+    "use operaton_rest_client::{apis, Configuration, Error};",
+    "",
+    "/// One call: the operation, the path parameter that was set, and what the call answered.",
+    "pub struct Call {",
+    "    /// Module and function of the generated code.",
+    "    pub function: &'static str,",
+    "    /// The field of the parameters that held the value.",
+    "    pub field: &'static str,",
+    "    /// True when the call was refused before anything was sent, as a path parameter error.",
+    "    pub refused: bool,",
+    "}",
+    "",
+    "fn refused<T, E>(result: Result<T, Error<E>>) -> bool {",
+    "    matches!(result, Err(Error::PathParameter(_)))",
+    "}",
+    "",
+    "/// Calls every operation with a path parameter once per path parameter, with `value` in it.",
+    "pub async fn call_all(configuration: &Configuration, value: &str) -> Vec<Call> {",
+    "    let mut calls = Vec::new();",
+]
+for module, function, params, segments in paths:
+    for field in segments:
+        lines.append("    {")
+        lines.append(f"        let mut params = apis::{module}::{params}::default();")
+        for other in segments:
+            lines.append(f'        params.{other} = {"value" if other == field else chr(34) + "x" + chr(34)}.to_owned();')
+        lines.append(
+            f'        calls.push(Call {{ function: "{module}::{function}", field: "{field}", '
+            f"refused: refused(apis::{module}::{function}(configuration, params).await) }});"
+        )
+        lines.append("    }")
+lines += ["    calls", "}", ""]
+pathlib.Path(sys.argv[3]).write_text("\n".join(lines), encoding="utf-8")
 PY
 
 # ---- models that carry a password do not show it in their Debug form: every field whose name
@@ -371,7 +467,7 @@ PY
 
 # ---- a 2xx answer is read strictly (not UTF-8 or another charset: unreadable) and an operation
 # without a return value that is answered with HTML is an error (a login page)
-replace 253 '        let content = resp.text().await?;
+replace 259 '        let content = resp.text().await?;
         match content_type {' '        let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {' "${APIS[@]}"
 replace 114 '    if !status.is_client_error() && !status.is_server_error() {
@@ -380,5 +476,16 @@ replace 114 '    if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {' "${APIS[@]}"
 
-# ---- a base path set by hand with a trailing slash does not give "//version" (the builder trims it too)
-replace 399 'configuration.base_path' "configuration.base_path.trim_end_matches('/')" "${APIS[@]}"
+# ---- the parameters of an operation can be written as a struct literal with the rest left to
+# Default: `GetTasksParams { process_instance_id: Some(id), ..Default::default() }`
+replace 383 '#[derive(Clone, Debug)]
+pub struct ' '#[derive(Clone, Debug, Default)]
+pub struct ' "${APIS[@]}"
+
+# ---- models/mod.rs has no template of its own for the header (CODE-2): it gets the one of the
+# other files
+HEADER_LINES=13
+! grep -q 'Licensed under' "$GEN/models/mod.rs" || { echo "postprocess: models/mod.rs has a header: remove this step" >&2; exit 1; }
+[ "$(head -n "$HEADER_LINES" "$GEN/apis/mod.rs" | grep -c '^//')" -eq "$HEADER_LINES" ] || { echo "postprocess: the header of apis/mod.rs is not $HEADER_LINES comment lines" >&2; exit 1; }
+{ head -n "$HEADER_LINES" "$GEN/apis/mod.rs"; echo; cat "$GEN/models/mod.rs"; } > "$GEN/models/mod.rs.new"
+mv "$GEN/models/mod.rs.new" "$GEN/models/mod.rs"

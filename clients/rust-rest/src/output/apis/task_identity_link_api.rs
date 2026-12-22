@@ -18,6 +18,31 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`add_identity_link`]
+#[derive(Clone, Debug, Default)]
+pub struct AddIdentityLinkParams {
+    /// The id of the task to add a link to.
+    pub id: String,
+    pub identity_link_dto: Option<models::IdentityLinkDto>
+}
+
+/// struct for passing parameters to the method [`delete_identity_link`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteIdentityLinkParams {
+    /// The id of the task to remove a link from.
+    pub id: String,
+    pub identity_link_dto: Option<models::IdentityLinkDto>
+}
+
+/// struct for passing parameters to the method [`get_identity_links`]
+#[derive(Clone, Debug, Default)]
+pub struct GetIdentityLinksParams {
+    /// The id of the task to retrieve the identity links for.
+    pub id: String,
+    /// Filter by the type of links to include.
+    pub r#type: Option<String>
+}
+
 
 /// struct for typed errors of method [`add_identity_link`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,21 +76,15 @@ pub enum GetIdentityLinksError {
 
 
 /// Adds an identity link to a task by id. Can be used to link any user or group to a task and specify a relation.
-pub async fn add_identity_link(configuration: &configuration::Configuration, id: &str, identity_link_dto: Option<models::IdentityLinkDto>) -> Result<(), Error<AddIdentityLinkError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_identity_link_dto = identity_link_dto;
+pub async fn add_identity_link(configuration: &configuration::Configuration, params: AddIdentityLinkParams) -> Result<(), Error<AddIdentityLinkError>> {
 
-    let uri_str = format!("{}/task/{id}/identity-links", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/task/{id}/identity-links", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_identity_link_dto);
+    req_builder = req_builder.json(&params.identity_link_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -75,28 +94,20 @@ pub async fn add_identity_link(configuration: &configuration::Configuration, id:
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<AddIdentityLinkError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Removes an identity link from a task by id
-pub async fn delete_identity_link(configuration: &configuration::Configuration, id: &str, identity_link_dto: Option<models::IdentityLinkDto>) -> Result<(), Error<DeleteIdentityLinkError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_identity_link_dto = identity_link_dto;
+pub async fn delete_identity_link(configuration: &configuration::Configuration, params: DeleteIdentityLinkParams) -> Result<(), Error<DeleteIdentityLinkError>> {
 
-    let uri_str = format!("{}/task/{id}/identity-links/delete", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/task/{id}/identity-links/delete", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_identity_link_dto);
+    req_builder = req_builder.json(&params.identity_link_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -106,30 +117,22 @@ pub async fn delete_identity_link(configuration: &configuration::Configuration, 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteIdentityLinkError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Gets the identity links for a task by id, which are the users and groups that are in *some* relation to it (including assignee and owner).
-pub async fn get_identity_links(configuration: &configuration::Configuration, id: &str, r#type: Option<&str>) -> Result<Vec<models::IdentityLinkDto>, Error<GetIdentityLinksError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_type = r#type;
+pub async fn get_identity_links(configuration: &configuration::Configuration, params: GetIdentityLinksParams) -> Result<Vec<models::IdentityLinkDto>, Error<GetIdentityLinksError>> {
 
-    let uri_str = format!("{}/task/{id}/identity-links", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/task/{id}/identity-links", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_type {
+    if let Some(ref param_value) = params.r#type {
         req_builder = req_builder.query(&[("type", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -150,9 +153,40 @@ pub async fn get_identity_links(configuration: &configuration::Configuration, id
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::IdentityLinkDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetIdentityLinksError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for AddIdentityLinkError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteIdentityLinkError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetIdentityLinksError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

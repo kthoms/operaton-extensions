@@ -18,6 +18,334 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`correlate_message_async_operation`]
+#[derive(Clone, Debug, Default)]
+pub struct CorrelateMessageAsyncOperationParams {
+    pub correlation_message_async_dto: Option<models::CorrelationMessageAsyncDto>
+}
+
+/// struct for passing parameters to the method [`delete_async_historic_query_based`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteAsyncHistoricQueryBasedParams {
+    /// **Unallowed property**: `processInstanceQuery`
+    pub delete_process_instances_dto: Option<models::DeleteProcessInstancesDto>
+}
+
+/// struct for passing parameters to the method [`delete_process_instance`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteProcessInstanceParams {
+    /// The id of the process instance to be deleted.
+    pub id: String,
+    /// If set to true, the custom listeners will be skipped.
+    pub skip_custom_listeners: Option<bool>,
+    /// If set to true, the input/output mappings will be skipped.
+    pub skip_io_mappings: Option<bool>,
+    /// If set to true, subprocesses related to deleted processes will be skipped.
+    pub skip_subprocesses: Option<bool>,
+    /// If set to false, the request will still be successful if the process id is not found.
+    pub fail_if_not_exists: Option<bool>
+}
+
+/// struct for passing parameters to the method [`delete_process_instance_variable`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteProcessInstanceVariableParams {
+    /// The id of the process instance to delete the variable from.
+    pub id: String,
+    /// The name of the variable to delete.
+    pub var_name: String
+}
+
+/// struct for passing parameters to the method [`delete_process_instances_async_operation`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteProcessInstancesAsyncOperationParams {
+    /// **Unallowed property**: `historicProcessInstanceQuery`
+    pub delete_process_instances_dto: Option<models::DeleteProcessInstancesDto>
+}
+
+/// struct for passing parameters to the method [`get_activity_instance_tree`]
+#[derive(Clone, Debug, Default)]
+pub struct GetActivityInstanceTreeParams {
+    /// The id of the process instance for which the activity instance should be retrieved.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_process_instance`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessInstanceParams {
+    /// The id of the process instance to be retrieved.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_process_instance_variable`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessInstanceVariableParams {
+    /// The id of the process instance to retrieve the variable for.
+    pub id: String,
+    /// The name of the variable to retrieve.
+    pub var_name: String,
+    /// Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  Note: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
+    pub deserialize_value: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_process_instance_variable_binary`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessInstanceVariableBinaryParams {
+    /// The id of the process instance to retrieve the variable for.
+    pub id: String,
+    /// The name of the variable to retrieve.
+    pub var_name: String
+}
+
+/// struct for passing parameters to the method [`get_process_instance_variables`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessInstanceVariablesParams {
+    /// The id of the process instance to retrieve the variables from.
+    pub id: String,
+    /// Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  Note: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
+    pub deserialize_values: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_process_instances`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessInstancesParams {
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>,
+    /// Filter by a comma-separated list of process instance ids.
+    pub process_instance_ids: Option<String>,
+    /// Filter by process instance business key.
+    pub business_key: Option<String>,
+    /// Filter by process instance business key that the parameter is a substring of.
+    pub business_key_like: Option<String>,
+    /// Filter by case instance id. **Deprecated.** CMMN support is scheduled for removal in a future major release. No replacement is available; remove references to this field when migrating away from CMMN.
+    pub case_instance_id: Option<String>,
+    /// Filter by the deployment the id belongs to.
+    pub process_definition_id: Option<String>,
+    /// Filter by the key of the process definition the instances run on.
+    pub process_definition_key: Option<String>,
+    /// Filter by a comma-separated list of process definition keys. A process instance must have one of the given process definition keys.
+    pub process_definition_key_in: Option<String>,
+    /// Exclude instances by a comma-separated list of process definition keys. A process instance must not have one of the given process definition keys.
+    pub process_definition_key_not_in: Option<String>,
+    /// Filter by the deployment the id belongs to.
+    pub deployment_id: Option<String>,
+    /// Restrict query to all process instances that are sub process instances of the given process instance. Takes a process instance id.
+    pub super_process_instance: Option<String>,
+    /// Restrict query to all process instances that have the given process instance as a sub process instance. Takes a process instance id.
+    pub sub_process_instance: Option<String>,
+    /// Restrict query to all process instances that are sub process instances of the given case instance. Takes a case instance id.
+    pub super_case_instance: Option<String>,
+    /// Restrict query to all process instances that have the given case instance as a sub case instance. Takes a case instance id.
+    pub sub_case_instance: Option<String>,
+    /// Only include active process instances. Value may only be true, as false is the default behavior.
+    pub active: Option<bool>,
+    /// Only include suspended process instances. Value may only be true, as false is the default behavior.
+    pub suspended: Option<bool>,
+    /// Filter by presence of incidents. Selects only process instances that have an incident.
+    pub with_incident: Option<bool>,
+    /// Filter by the incident id.
+    pub incident_id: Option<String>,
+    /// Filter by the incident type. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
+    pub incident_type: Option<String>,
+    /// Filter by the incident message. Exact match.
+    pub incident_message: Option<String>,
+    /// Filter by the incident message that the parameter is a substring of.
+    pub incident_message_like: Option<String>,
+    /// Filter by a comma-separated list of tenant ids. A process instance must have one of the given tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include process instances which belong to no tenant.
+    pub without_tenant_id: Option<bool>,
+    /// Only include process instances which process definition has no tenant id.
+    pub process_definition_without_tenant_id: Option<bool>,
+    /// Filter by a comma-separated list of activity ids. A process instance must currently wait in a leaf activity with one of the given activity ids.
+    pub activity_id_in: Option<String>,
+    /// Restrict the query to all process instances that are top level process instances.
+    pub root_process_instances: Option<bool>,
+    /// Filter by root process instance id.
+    pub root_process_instance_id: Option<String>,
+    /// Restrict the query to all process instances that are leaf instances. (i.e. don't have any sub instances).
+    pub leaf_process_instances: Option<bool>,
+    /// Only include process instances that have variables with certain values. Variable filtering expressions are comma-separated and are structured as follows:  A valid parameter value has the form `key_operator_value`. `key` is the variable name, `operator` is the comparison operator to be used and `value` the variable value.  **Note**: Values are always treated as String objects on server side.  Valid `operator` values are: `eq` - equal to; `neq` - not equal to; `gt` - greater than; `gteq` - greater than or equal to; `lt` - lower than; `lteq` - lower than or equal to; `like`. `key` and `value` may not contain underscore or comma characters.
+    pub variables: Option<String>,
+    /// Match all variable names in this query case-insensitively. If set to true variableName and variablename are treated as equal.
+    pub variable_names_ignore_case: Option<bool>,
+    /// Match all variable values in this query case-insensitively. If set to true variableValue and variablevalue are treated as equal.
+    pub variable_values_ignore_case: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_process_instances_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessInstancesCountParams {
+    /// Filter by a comma-separated list of process instance ids.
+    pub process_instance_ids: Option<String>,
+    /// Filter by process instance business key.
+    pub business_key: Option<String>,
+    /// Filter by process instance business key that the parameter is a substring of.
+    pub business_key_like: Option<String>,
+    /// Filter by case instance id. **Deprecated.** CMMN support is scheduled for removal in a future major release. No replacement is available; remove references to this field when migrating away from CMMN.
+    pub case_instance_id: Option<String>,
+    /// Filter by the deployment the id belongs to.
+    pub process_definition_id: Option<String>,
+    /// Filter by the key of the process definition the instances run on.
+    pub process_definition_key: Option<String>,
+    /// Filter by a comma-separated list of process definition keys. A process instance must have one of the given process definition keys.
+    pub process_definition_key_in: Option<String>,
+    /// Exclude instances by a comma-separated list of process definition keys. A process instance must not have one of the given process definition keys.
+    pub process_definition_key_not_in: Option<String>,
+    /// Filter by the deployment the id belongs to.
+    pub deployment_id: Option<String>,
+    /// Restrict query to all process instances that are sub process instances of the given process instance. Takes a process instance id.
+    pub super_process_instance: Option<String>,
+    /// Restrict query to all process instances that have the given process instance as a sub process instance. Takes a process instance id.
+    pub sub_process_instance: Option<String>,
+    /// Restrict query to all process instances that are sub process instances of the given case instance. Takes a case instance id.
+    pub super_case_instance: Option<String>,
+    /// Restrict query to all process instances that have the given case instance as a sub case instance. Takes a case instance id.
+    pub sub_case_instance: Option<String>,
+    /// Only include active process instances. Value may only be true, as false is the default behavior.
+    pub active: Option<bool>,
+    /// Only include suspended process instances. Value may only be true, as false is the default behavior.
+    pub suspended: Option<bool>,
+    /// Filter by presence of incidents. Selects only process instances that have an incident.
+    pub with_incident: Option<bool>,
+    /// Filter by the incident id.
+    pub incident_id: Option<String>,
+    /// Filter by the incident type. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
+    pub incident_type: Option<String>,
+    /// Filter by the incident message. Exact match.
+    pub incident_message: Option<String>,
+    /// Filter by the incident message that the parameter is a substring of.
+    pub incident_message_like: Option<String>,
+    /// Filter by a comma-separated list of tenant ids. A process instance must have one of the given tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include process instances which belong to no tenant.
+    pub without_tenant_id: Option<bool>,
+    /// Only include process instances which process definition has no tenant id.
+    pub process_definition_without_tenant_id: Option<bool>,
+    /// Filter by a comma-separated list of activity ids. A process instance must currently wait in a leaf activity with one of the given activity ids.
+    pub activity_id_in: Option<String>,
+    /// Restrict the query to all process instances that are top level process instances.
+    pub root_process_instances: Option<bool>,
+    /// Filter by root process instance id.
+    pub root_process_instance_id: Option<String>,
+    /// Restrict the query to all process instances that are leaf instances. (i.e. don't have any sub instances).
+    pub leaf_process_instances: Option<bool>,
+    /// Only include process instances that have variables with certain values. Variable filtering expressions are comma-separated and are structured as follows:  A valid parameter value has the form `key_operator_value`. `key` is the variable name, `operator` is the comparison operator to be used and `value` the variable value.  **Note**: Values are always treated as String objects on server side.  Valid `operator` values are: `eq` - equal to; `neq` - not equal to; `gt` - greater than; `gteq` - greater than or equal to; `lt` - lower than; `lteq` - lower than or equal to; `like`. `key` and `value` may not contain underscore or comma characters.
+    pub variables: Option<String>,
+    /// Match all variable names in this query case-insensitively. If set to true variableName and variablename are treated as equal.
+    pub variable_names_ignore_case: Option<bool>,
+    /// Match all variable values in this query case-insensitively. If set to true variableValue and variablevalue are treated as equal.
+    pub variable_values_ignore_case: Option<bool>
+}
+
+/// struct for passing parameters to the method [`modify_process_instance`]
+#[derive(Clone, Debug, Default)]
+pub struct ModifyProcessInstanceParams {
+    /// The id of the process instance to modify.
+    pub id: String,
+    pub process_instance_modification_dto: Option<models::ProcessInstanceModificationDto>
+}
+
+/// struct for passing parameters to the method [`modify_process_instance_async_operation`]
+#[derive(Clone, Debug, Default)]
+pub struct ModifyProcessInstanceAsyncOperationParams {
+    /// The id of the process instance to modify.
+    pub id: String,
+    pub process_instance_modification_dto: Option<models::ProcessInstanceModificationDto>
+}
+
+/// struct for passing parameters to the method [`modify_process_instance_variables`]
+#[derive(Clone, Debug, Default)]
+pub struct ModifyProcessInstanceVariablesParams {
+    /// The id of the process instance to set variables for.
+    pub id: String,
+    pub patch_variables_dto: Option<models::PatchVariablesDto>
+}
+
+/// struct for passing parameters to the method [`query_process_instances`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryProcessInstancesParams {
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>,
+    pub process_instance_query_dto: Option<models::ProcessInstanceQueryDto>
+}
+
+/// struct for passing parameters to the method [`query_process_instances_count`]
+#[derive(Clone, Debug, Default)]
+pub struct QueryProcessInstancesCountParams {
+    pub process_instance_query_dto: Option<models::ProcessInstanceQueryDto>
+}
+
+/// struct for passing parameters to the method [`set_process_instance_variable`]
+#[derive(Clone, Debug, Default)]
+pub struct SetProcessInstanceVariableParams {
+    /// The id of the process instance to set the variable for.
+    pub id: String,
+    /// The name of the variable to set.
+    pub var_name: String,
+    pub variable_value_dto: Option<models::VariableValueDto>
+}
+
+/// struct for passing parameters to the method [`set_process_instance_variable_binary`]
+#[derive(Clone, Debug, Default)]
+pub struct SetProcessInstanceVariableBinaryParams {
+    /// The id of the process instance to retrieve the variable for.
+    pub id: String,
+    /// The name of the variable to retrieve.
+    pub var_name: String,
+    /// The binary data to be set. For File variables, this multipart can contain the filename, binary value and MIME type of the file variable to be set Only the filename is mandatory.
+    pub data: Option<crate::upload::Upload>,
+    /// The name of the variable type. Either Bytes for a byte array variable or File for a file variable.
+    pub value_type: Option<String>
+}
+
+/// struct for passing parameters to the method [`set_retries_by_process`]
+#[derive(Clone, Debug, Default)]
+pub struct SetRetriesByProcessParams {
+    /// Please note that if both processInstances and processInstanceQuery are provided, then the resulting execution will be performed on the union of these sets. **Unallowed property**: `historicProcessInstanceQuery`
+    pub set_job_retries_by_process_dto: Option<models::SetJobRetriesByProcessDto>
+}
+
+/// struct for passing parameters to the method [`set_retries_by_process_historic_query_based`]
+#[derive(Clone, Debug, Default)]
+pub struct SetRetriesByProcessHistoricQueryBasedParams {
+    /// Please note that if both processInstances and historicProcessInstanceQuery are provided, then the resulting execution will be performed on the union of these sets. **Unallowed property**: `processInstanceQuery`
+    pub set_job_retries_by_process_dto: Option<models::SetJobRetriesByProcessDto>
+}
+
+/// struct for passing parameters to the method [`set_variables_async_operation`]
+#[derive(Clone, Debug, Default)]
+pub struct SetVariablesAsyncOperationParams {
+    pub set_variables_async_dto: Option<models::SetVariablesAsyncDto>
+}
+
+/// struct for passing parameters to the method [`update_suspension_state`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateSuspensionStateParams {
+    pub process_instance_suspension_state_dto: Option<models::ProcessInstanceSuspensionStateDto>
+}
+
+/// struct for passing parameters to the method [`update_suspension_state_async_operation`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateSuspensionStateAsyncOperationParams {
+    pub process_instance_suspension_state_async_dto: Option<models::ProcessInstanceSuspensionStateAsyncDto>
+}
+
+/// struct for passing parameters to the method [`update_suspension_state_by_id`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateSuspensionStateByIdParams {
+    /// The id of the process instance to activate or suspend.
+    pub id: String,
+    pub suspension_state_dto: Option<models::SuspensionStateDto>
+}
+
 
 /// struct for typed errors of method [`correlate_message_async_operation`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -271,20 +599,15 @@ pub enum UpdateSuspensionStateByIdError {
 
 
 /// Correlates a message asynchronously to executions that are waiting for this message.  Messages will not be correlated to process definition-level start message events to start process instances.
-pub async fn correlate_message_async_operation(configuration: &configuration::Configuration, correlation_message_async_dto: Option<models::CorrelationMessageAsyncDto>) -> Result<models::BatchDto, Error<CorrelateMessageAsyncOperationError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_correlation_message_async_dto = correlation_message_async_dto;
+pub async fn correlate_message_async_operation(configuration: &configuration::Configuration, params: CorrelateMessageAsyncOperationParams) -> Result<models::BatchDto, Error<CorrelateMessageAsyncOperationError>> {
 
-    let uri_str = format!("{}/process-instance/message-async", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-instance/message-async", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_correlation_message_async_dto);
+    req_builder = req_builder.json(&params.correlation_message_async_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -305,27 +628,20 @@ pub async fn correlate_message_async_operation(configuration: &configuration::Co
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<CorrelateMessageAsyncOperationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Deletes a set of process instances asynchronously (batch) based on a historic process instance query.
-pub async fn delete_async_historic_query_based(configuration: &configuration::Configuration, delete_process_instances_dto: Option<models::DeleteProcessInstancesDto>) -> Result<models::BatchDto, Error<DeleteAsyncHistoricQueryBasedError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_delete_process_instances_dto = delete_process_instances_dto;
+pub async fn delete_async_historic_query_based(configuration: &configuration::Configuration, params: DeleteAsyncHistoricQueryBasedParams) -> Result<models::BatchDto, Error<DeleteAsyncHistoricQueryBasedError>> {
 
-    let uri_str = format!("{}/process-instance/delete-historic-query-based", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-instance/delete-historic-query-based", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_delete_process_instances_dto);
+    req_builder = req_builder.json(&params.delete_process_instances_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -346,42 +662,31 @@ pub async fn delete_async_historic_query_based(configuration: &configuration::Co
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteAsyncHistoricQueryBasedError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Deletes a running process instance by id.
-pub async fn delete_process_instance(configuration: &configuration::Configuration, id: &str, skip_custom_listeners: Option<bool>, skip_io_mappings: Option<bool>, skip_subprocesses: Option<bool>, fail_if_not_exists: Option<bool>) -> Result<(), Error<DeleteProcessInstanceError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_skip_custom_listeners = skip_custom_listeners;
-    let p_query_skip_io_mappings = skip_io_mappings;
-    let p_query_skip_subprocesses = skip_subprocesses;
-    let p_query_fail_if_not_exists = fail_if_not_exists;
+pub async fn delete_process_instance(configuration: &configuration::Configuration, params: DeleteProcessInstanceParams) -> Result<(), Error<DeleteProcessInstanceError>> {
 
-    let uri_str = format!("{}/process-instance/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-instance/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
-    if let Some(ref param_value) = p_query_skip_custom_listeners {
+    if let Some(ref param_value) = params.skip_custom_listeners {
         req_builder = req_builder.query(&[("skipCustomListeners", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_skip_io_mappings {
+    if let Some(ref param_value) = params.skip_io_mappings {
         req_builder = req_builder.query(&[("skipIoMappings", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_skip_subprocesses {
+    if let Some(ref param_value) = params.skip_subprocesses {
         req_builder = req_builder.query(&[("skipSubprocesses", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_fail_if_not_exists {
+    if let Some(ref param_value) = params.fail_if_not_exists {
         req_builder = req_builder.query(&[("failIfNotExists", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -391,27 +696,19 @@ pub async fn delete_process_instance(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteProcessInstanceError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Deletes a variable of a process instance by id.
-pub async fn delete_process_instance_variable(configuration: &configuration::Configuration, id: &str, var_name: &str) -> Result<(), Error<DeleteProcessInstanceVariableError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_var_name = var_name;
+pub async fn delete_process_instance_variable(configuration: &configuration::Configuration, params: DeleteProcessInstanceVariableParams) -> Result<(), Error<DeleteProcessInstanceVariableError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/variables/{varName}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, varName=crate::apis::path_segment(p_path_var_name)?);
+    let uri_str = format!("{}/process-instance/{id}/variables/{varName}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, varName=crate::apis::path_segment(&params.var_name)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -421,27 +718,20 @@ pub async fn delete_process_instance_variable(configuration: &configuration::Con
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteProcessInstanceVariableError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Deletes multiple process instances asynchronously (batch).
-pub async fn delete_process_instances_async_operation(configuration: &configuration::Configuration, delete_process_instances_dto: Option<models::DeleteProcessInstancesDto>) -> Result<models::BatchDto, Error<DeleteProcessInstancesAsyncOperationError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_delete_process_instances_dto = delete_process_instances_dto;
+pub async fn delete_process_instances_async_operation(configuration: &configuration::Configuration, params: DeleteProcessInstancesAsyncOperationParams) -> Result<models::BatchDto, Error<DeleteProcessInstancesAsyncOperationError>> {
 
-    let uri_str = format!("{}/process-instance/delete", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-instance/delete", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_delete_process_instances_dto);
+    req_builder = req_builder.json(&params.delete_process_instances_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -462,26 +752,19 @@ pub async fn delete_process_instances_async_operation(configuration: &configurat
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteProcessInstancesAsyncOperationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves an Activity Instance (Tree) for a given process instance by id.
-pub async fn get_activity_instance_tree(configuration: &configuration::Configuration, id: &str) -> Result<models::ActivityInstanceDto, Error<GetActivityInstanceTreeError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_activity_instance_tree(configuration: &configuration::Configuration, params: GetActivityInstanceTreeParams) -> Result<models::ActivityInstanceDto, Error<GetActivityInstanceTreeError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/activity-instances", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-instance/{id}/activity-instances", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -502,26 +785,19 @@ pub async fn get_activity_instance_tree(configuration: &configuration::Configura
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ActivityInstanceDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetActivityInstanceTreeError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves a process instance by id, according to the `ProcessInstance` interface in the engine.
-pub async fn get_process_instance(configuration: &configuration::Configuration, id: &str) -> Result<models::ProcessInstanceDto, Error<GetProcessInstanceError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_process_instance(configuration: &configuration::Configuration, params: GetProcessInstanceParams) -> Result<models::ProcessInstanceDto, Error<GetProcessInstanceError>> {
 
-    let uri_str = format!("{}/process-instance/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-instance/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -542,31 +818,22 @@ pub async fn get_process_instance(configuration: &configuration::Configuration, 
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessInstanceError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves a variable of a given process instance by id.
-pub async fn get_process_instance_variable(configuration: &configuration::Configuration, id: &str, var_name: &str, deserialize_value: Option<bool>) -> Result<models::VariableValueDto, Error<GetProcessInstanceVariableError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_var_name = var_name;
-    let p_query_deserialize_value = deserialize_value;
+pub async fn get_process_instance_variable(configuration: &configuration::Configuration, params: GetProcessInstanceVariableParams) -> Result<models::VariableValueDto, Error<GetProcessInstanceVariableError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/variables/{varName}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, varName=crate::apis::path_segment(p_path_var_name)?);
+    let uri_str = format!("{}/process-instance/{id}/variables/{varName}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, varName=crate::apis::path_segment(&params.var_name)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_deserialize_value {
+    if let Some(ref param_value) = params.deserialize_value {
         req_builder = req_builder.query(&[("deserializeValue", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -587,27 +854,19 @@ pub async fn get_process_instance_variable(configuration: &configuration::Config
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::VariableValueDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessInstanceVariableError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the content of a Process Variable by the Process Instance id and the Process Variable name. Applicable for byte array or file Process Variables.
-pub async fn get_process_instance_variable_binary(configuration: &configuration::Configuration, id: &str, var_name: &str) -> Result<reqwest::Response, Error<GetProcessInstanceVariableBinaryError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_var_name = var_name;
+pub async fn get_process_instance_variable_binary(configuration: &configuration::Configuration, params: GetProcessInstanceVariableBinaryParams) -> Result<reqwest::Response, Error<GetProcessInstanceVariableBinaryError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/variables/{varName}/data", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, varName=crate::apis::path_segment(p_path_var_name)?);
+    let uri_str = format!("{}/process-instance/{id}/variables/{varName}/data", configuration.base_path, id=crate::apis::path_segment(&params.id)?, varName=crate::apis::path_segment(&params.var_name)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -617,30 +876,22 @@ pub async fn get_process_instance_variable_binary(configuration: &configuration:
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessInstanceVariableBinaryError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves all variables of a given process instance by id.
-pub async fn get_process_instance_variables(configuration: &configuration::Configuration, id: &str, deserialize_values: Option<bool>) -> Result<std::collections::HashMap<String, models::VariableValueDto>, Error<GetProcessInstanceVariablesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_deserialize_values = deserialize_values;
+pub async fn get_process_instance_variables(configuration: &configuration::Configuration, params: GetProcessInstanceVariablesParams) -> Result<std::collections::HashMap<String, models::VariableValueDto>, Error<GetProcessInstanceVariablesError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/variables", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-instance/{id}/variables", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_deserialize_values {
+    if let Some(ref param_value) = params.deserialize_values {
         req_builder = req_builder.query(&[("deserializeValues", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -661,161 +912,121 @@ pub async fn get_process_instance_variables(configuration: &configuration::Confi
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessInstanceVariablesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for process instances that fulfill given parameters. Parameters may be static as well as dynamic runtime properties of process instances. The size of the result set can be retrieved by using the Get Instance Count method.
-pub async fn get_process_instances(configuration: &configuration::Configuration, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>, process_instance_ids: Option<&str>, business_key: Option<&str>, business_key_like: Option<&str>, case_instance_id: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, process_definition_key_in: Option<&str>, process_definition_key_not_in: Option<&str>, deployment_id: Option<&str>, super_process_instance: Option<&str>, sub_process_instance: Option<&str>, super_case_instance: Option<&str>, sub_case_instance: Option<&str>, active: Option<bool>, suspended: Option<bool>, with_incident: Option<bool>, incident_id: Option<&str>, incident_type: Option<&str>, incident_message: Option<&str>, incident_message_like: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, process_definition_without_tenant_id: Option<bool>, activity_id_in: Option<&str>, root_process_instances: Option<bool>, root_process_instance_id: Option<&str>, leaf_process_instances: Option<bool>, variables: Option<&str>, variable_names_ignore_case: Option<bool>, variable_values_ignore_case: Option<bool>) -> Result<Vec<models::ProcessInstanceDto>, Error<GetProcessInstancesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
-    let p_query_process_instance_ids = process_instance_ids;
-    let p_query_business_key = business_key;
-    let p_query_business_key_like = business_key_like;
-    let p_query_case_instance_id = case_instance_id;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_process_definition_key_in = process_definition_key_in;
-    let p_query_process_definition_key_not_in = process_definition_key_not_in;
-    let p_query_deployment_id = deployment_id;
-    let p_query_super_process_instance = super_process_instance;
-    let p_query_sub_process_instance = sub_process_instance;
-    let p_query_super_case_instance = super_case_instance;
-    let p_query_sub_case_instance = sub_case_instance;
-    let p_query_active = active;
-    let p_query_suspended = suspended;
-    let p_query_with_incident = with_incident;
-    let p_query_incident_id = incident_id;
-    let p_query_incident_type = incident_type;
-    let p_query_incident_message = incident_message;
-    let p_query_incident_message_like = incident_message_like;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_process_definition_without_tenant_id = process_definition_without_tenant_id;
-    let p_query_activity_id_in = activity_id_in;
-    let p_query_root_process_instances = root_process_instances;
-    let p_query_root_process_instance_id = root_process_instance_id;
-    let p_query_leaf_process_instances = leaf_process_instances;
-    let p_query_variables = variables;
-    let p_query_variable_names_ignore_case = variable_names_ignore_case;
-    let p_query_variable_values_ignore_case = variable_values_ignore_case;
+pub async fn get_process_instances(configuration: &configuration::Configuration, params: GetProcessInstancesParams) -> Result<Vec<models::ProcessInstanceDto>, Error<GetProcessInstancesError>> {
 
-    let uri_str = format!("{}/process-instance", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-instance", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_ids {
+    if let Some(ref param_value) = params.process_instance_ids {
         req_builder = req_builder.query(&[("processInstanceIds", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_business_key {
+    if let Some(ref param_value) = params.business_key {
         req_builder = req_builder.query(&[("businessKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_business_key_like {
+    if let Some(ref param_value) = params.business_key_like {
         req_builder = req_builder.query(&[("businessKeyLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_instance_id {
+    if let Some(ref param_value) = params.case_instance_id {
         req_builder = req_builder.query(&[("caseInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key_in {
+    if let Some(ref param_value) = params.process_definition_key_in {
         req_builder = req_builder.query(&[("processDefinitionKeyIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key_not_in {
+    if let Some(ref param_value) = params.process_definition_key_not_in {
         req_builder = req_builder.query(&[("processDefinitionKeyNotIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deployment_id {
+    if let Some(ref param_value) = params.deployment_id {
         req_builder = req_builder.query(&[("deploymentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_super_process_instance {
+    if let Some(ref param_value) = params.super_process_instance {
         req_builder = req_builder.query(&[("superProcessInstance", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sub_process_instance {
+    if let Some(ref param_value) = params.sub_process_instance {
         req_builder = req_builder.query(&[("subProcessInstance", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_super_case_instance {
+    if let Some(ref param_value) = params.super_case_instance {
         req_builder = req_builder.query(&[("superCaseInstance", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sub_case_instance {
+    if let Some(ref param_value) = params.sub_case_instance {
         req_builder = req_builder.query(&[("subCaseInstance", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_active {
+    if let Some(ref param_value) = params.active {
         req_builder = req_builder.query(&[("active", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_suspended {
+    if let Some(ref param_value) = params.suspended {
         req_builder = req_builder.query(&[("suspended", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_with_incident {
+    if let Some(ref param_value) = params.with_incident {
         req_builder = req_builder.query(&[("withIncident", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_id {
+    if let Some(ref param_value) = params.incident_id {
         req_builder = req_builder.query(&[("incidentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_type {
+    if let Some(ref param_value) = params.incident_type {
         req_builder = req_builder.query(&[("incidentType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_message {
+    if let Some(ref param_value) = params.incident_message {
         req_builder = req_builder.query(&[("incidentMessage", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_message_like {
+    if let Some(ref param_value) = params.incident_message_like {
         req_builder = req_builder.query(&[("incidentMessageLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_without_tenant_id {
+    if let Some(ref param_value) = params.process_definition_without_tenant_id {
         req_builder = req_builder.query(&[("processDefinitionWithoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id_in {
+    if let Some(ref param_value) = params.activity_id_in {
         req_builder = req_builder.query(&[("activityIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_root_process_instances {
+    if let Some(ref param_value) = params.root_process_instances {
         req_builder = req_builder.query(&[("rootProcessInstances", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_root_process_instance_id {
+    if let Some(ref param_value) = params.root_process_instance_id {
         req_builder = req_builder.query(&[("rootProcessInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_leaf_process_instances {
+    if let Some(ref param_value) = params.leaf_process_instances {
         req_builder = req_builder.query(&[("leafProcessInstances", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variables {
+    if let Some(ref param_value) = params.variables {
         req_builder = req_builder.query(&[("variables", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_names_ignore_case {
+    if let Some(ref param_value) = params.variable_names_ignore_case {
         req_builder = req_builder.query(&[("variableNamesIgnoreCase", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_values_ignore_case {
+    if let Some(ref param_value) = params.variable_values_ignore_case {
         req_builder = req_builder.query(&[("variableValuesIgnoreCase", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -836,145 +1047,109 @@ pub async fn get_process_instances(configuration: &configuration::Configuration,
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ProcessInstanceDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessInstancesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of process instances that fulfill given parameters.
-pub async fn get_process_instances_count(configuration: &configuration::Configuration, process_instance_ids: Option<&str>, business_key: Option<&str>, business_key_like: Option<&str>, case_instance_id: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, process_definition_key_in: Option<&str>, process_definition_key_not_in: Option<&str>, deployment_id: Option<&str>, super_process_instance: Option<&str>, sub_process_instance: Option<&str>, super_case_instance: Option<&str>, sub_case_instance: Option<&str>, active: Option<bool>, suspended: Option<bool>, with_incident: Option<bool>, incident_id: Option<&str>, incident_type: Option<&str>, incident_message: Option<&str>, incident_message_like: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, process_definition_without_tenant_id: Option<bool>, activity_id_in: Option<&str>, root_process_instances: Option<bool>, root_process_instance_id: Option<&str>, leaf_process_instances: Option<bool>, variables: Option<&str>, variable_names_ignore_case: Option<bool>, variable_values_ignore_case: Option<bool>) -> Result<models::CountResultDto, Error<GetProcessInstancesCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_process_instance_ids = process_instance_ids;
-    let p_query_business_key = business_key;
-    let p_query_business_key_like = business_key_like;
-    let p_query_case_instance_id = case_instance_id;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_process_definition_key_in = process_definition_key_in;
-    let p_query_process_definition_key_not_in = process_definition_key_not_in;
-    let p_query_deployment_id = deployment_id;
-    let p_query_super_process_instance = super_process_instance;
-    let p_query_sub_process_instance = sub_process_instance;
-    let p_query_super_case_instance = super_case_instance;
-    let p_query_sub_case_instance = sub_case_instance;
-    let p_query_active = active;
-    let p_query_suspended = suspended;
-    let p_query_with_incident = with_incident;
-    let p_query_incident_id = incident_id;
-    let p_query_incident_type = incident_type;
-    let p_query_incident_message = incident_message;
-    let p_query_incident_message_like = incident_message_like;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_process_definition_without_tenant_id = process_definition_without_tenant_id;
-    let p_query_activity_id_in = activity_id_in;
-    let p_query_root_process_instances = root_process_instances;
-    let p_query_root_process_instance_id = root_process_instance_id;
-    let p_query_leaf_process_instances = leaf_process_instances;
-    let p_query_variables = variables;
-    let p_query_variable_names_ignore_case = variable_names_ignore_case;
-    let p_query_variable_values_ignore_case = variable_values_ignore_case;
+pub async fn get_process_instances_count(configuration: &configuration::Configuration, params: GetProcessInstancesCountParams) -> Result<models::CountResultDto, Error<GetProcessInstancesCountError>> {
 
-    let uri_str = format!("{}/process-instance/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-instance/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_process_instance_ids {
+    if let Some(ref param_value) = params.process_instance_ids {
         req_builder = req_builder.query(&[("processInstanceIds", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_business_key {
+    if let Some(ref param_value) = params.business_key {
         req_builder = req_builder.query(&[("businessKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_business_key_like {
+    if let Some(ref param_value) = params.business_key_like {
         req_builder = req_builder.query(&[("businessKeyLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_instance_id {
+    if let Some(ref param_value) = params.case_instance_id {
         req_builder = req_builder.query(&[("caseInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key_in {
+    if let Some(ref param_value) = params.process_definition_key_in {
         req_builder = req_builder.query(&[("processDefinitionKeyIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key_not_in {
+    if let Some(ref param_value) = params.process_definition_key_not_in {
         req_builder = req_builder.query(&[("processDefinitionKeyNotIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deployment_id {
+    if let Some(ref param_value) = params.deployment_id {
         req_builder = req_builder.query(&[("deploymentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_super_process_instance {
+    if let Some(ref param_value) = params.super_process_instance {
         req_builder = req_builder.query(&[("superProcessInstance", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sub_process_instance {
+    if let Some(ref param_value) = params.sub_process_instance {
         req_builder = req_builder.query(&[("subProcessInstance", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_super_case_instance {
+    if let Some(ref param_value) = params.super_case_instance {
         req_builder = req_builder.query(&[("superCaseInstance", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sub_case_instance {
+    if let Some(ref param_value) = params.sub_case_instance {
         req_builder = req_builder.query(&[("subCaseInstance", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_active {
+    if let Some(ref param_value) = params.active {
         req_builder = req_builder.query(&[("active", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_suspended {
+    if let Some(ref param_value) = params.suspended {
         req_builder = req_builder.query(&[("suspended", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_with_incident {
+    if let Some(ref param_value) = params.with_incident {
         req_builder = req_builder.query(&[("withIncident", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_id {
+    if let Some(ref param_value) = params.incident_id {
         req_builder = req_builder.query(&[("incidentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_type {
+    if let Some(ref param_value) = params.incident_type {
         req_builder = req_builder.query(&[("incidentType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_message {
+    if let Some(ref param_value) = params.incident_message {
         req_builder = req_builder.query(&[("incidentMessage", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_message_like {
+    if let Some(ref param_value) = params.incident_message_like {
         req_builder = req_builder.query(&[("incidentMessageLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_without_tenant_id {
+    if let Some(ref param_value) = params.process_definition_without_tenant_id {
         req_builder = req_builder.query(&[("processDefinitionWithoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id_in {
+    if let Some(ref param_value) = params.activity_id_in {
         req_builder = req_builder.query(&[("activityIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_root_process_instances {
+    if let Some(ref param_value) = params.root_process_instances {
         req_builder = req_builder.query(&[("rootProcessInstances", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_root_process_instance_id {
+    if let Some(ref param_value) = params.root_process_instance_id {
         req_builder = req_builder.query(&[("rootProcessInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_leaf_process_instances {
+    if let Some(ref param_value) = params.leaf_process_instances {
         req_builder = req_builder.query(&[("leafProcessInstances", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variables {
+    if let Some(ref param_value) = params.variables {
         req_builder = req_builder.query(&[("variables", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_names_ignore_case {
+    if let Some(ref param_value) = params.variable_names_ignore_case {
         req_builder = req_builder.query(&[("variableNamesIgnoreCase", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_variable_values_ignore_case {
+    if let Some(ref param_value) = params.variable_values_ignore_case {
         req_builder = req_builder.query(&[("variableValuesIgnoreCase", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -995,28 +1170,20 @@ pub async fn get_process_instances_count(configuration: &configuration::Configur
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessInstancesCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Submits a list of modification instructions to change a process instance's execution state. A modification instruction is one of the following:  * Starting execution before an activity * Starting execution after an activity on its single outgoing sequence flow * Starting execution on a specific sequence flow * Canceling an activity instance, transition instance, or all instances (activity or transition) for an activity  Instructions are executed immediately and in the order they are provided in this request's body. Variables can be provided with every starting instruction.  The exact semantics of modification can be read about in the [User guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/process-instance-modification/).
-pub async fn modify_process_instance(configuration: &configuration::Configuration, id: &str, process_instance_modification_dto: Option<models::ProcessInstanceModificationDto>) -> Result<(), Error<ModifyProcessInstanceError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_process_instance_modification_dto = process_instance_modification_dto;
+pub async fn modify_process_instance(configuration: &configuration::Configuration, params: ModifyProcessInstanceParams) -> Result<(), Error<ModifyProcessInstanceError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/modification", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-instance/{id}/modification", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_process_instance_modification_dto);
+    req_builder = req_builder.json(&params.process_instance_modification_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1026,28 +1193,20 @@ pub async fn modify_process_instance(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<ModifyProcessInstanceError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Submits a list of modification instructions to change a process instance's execution state async. A modification instruction is one of the following:  * Starting execution before an activity * Starting execution after an activity on its single outgoing sequence flow * Starting execution on a specific sequence flow * Cancelling an activity instance, transition instance, or all instances (activity or transition) for an activity  Instructions are executed asynchronous and in the order they are provided in this request's body. Variables can be provided with every starting instruction.  The exact semantics of modification can be read about in the [User guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/process-instance-modification/).
-pub async fn modify_process_instance_async_operation(configuration: &configuration::Configuration, id: &str, process_instance_modification_dto: Option<models::ProcessInstanceModificationDto>) -> Result<models::BatchDto, Error<ModifyProcessInstanceAsyncOperationError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_process_instance_modification_dto = process_instance_modification_dto;
+pub async fn modify_process_instance_async_operation(configuration: &configuration::Configuration, params: ModifyProcessInstanceAsyncOperationParams) -> Result<models::BatchDto, Error<ModifyProcessInstanceAsyncOperationError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/modification-async", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-instance/{id}/modification-async", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_process_instance_modification_dto);
+    req_builder = req_builder.json(&params.process_instance_modification_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1068,28 +1227,20 @@ pub async fn modify_process_instance_async_operation(configuration: &configurati
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<ModifyProcessInstanceAsyncOperationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Updates or deletes the variables of a process instance by id. Updates precede deletions. So, if a variable is updated AND deleted, the deletion overrides the update.
-pub async fn modify_process_instance_variables(configuration: &configuration::Configuration, id: &str, patch_variables_dto: Option<models::PatchVariablesDto>) -> Result<(), Error<ModifyProcessInstanceVariablesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_patch_variables_dto = patch_variables_dto;
+pub async fn modify_process_instance_variables(configuration: &configuration::Configuration, params: ModifyProcessInstanceVariablesParams) -> Result<(), Error<ModifyProcessInstanceVariablesError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/variables", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-instance/{id}/variables", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_patch_variables_dto);
+    req_builder = req_builder.json(&params.patch_variables_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1099,35 +1250,26 @@ pub async fn modify_process_instance_variables(configuration: &configuration::Co
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<ModifyProcessInstanceVariablesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for process instances that fulfill given parameters through a JSON object. This method is slightly more powerful than the Get Instances method because it allows filtering by multiple process variables of types `string`, `number` or `boolean`.
-pub async fn query_process_instances(configuration: &configuration::Configuration, first_result: Option<i32>, max_results: Option<i32>, process_instance_query_dto: Option<models::ProcessInstanceQueryDto>) -> Result<Vec<models::ProcessInstanceDto>, Error<QueryProcessInstancesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
-    let p_body_process_instance_query_dto = process_instance_query_dto;
+pub async fn query_process_instances(configuration: &configuration::Configuration, params: QueryProcessInstancesParams) -> Result<Vec<models::ProcessInstanceDto>, Error<QueryProcessInstancesError>> {
 
-    let uri_str = format!("{}/process-instance", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-instance", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_process_instance_query_dto);
+    req_builder = req_builder.json(&params.process_instance_query_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1148,27 +1290,20 @@ pub async fn query_process_instances(configuration: &configuration::Configuratio
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ProcessInstanceDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryProcessInstancesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of process instances that fulfill the given parameters. This method takes the same message body as the Get Instances (POST) method and therefore it is slightly more powerful than the Get Instance Count method.
-pub async fn query_process_instances_count(configuration: &configuration::Configuration, process_instance_query_dto: Option<models::ProcessInstanceQueryDto>) -> Result<models::CountResultDto, Error<QueryProcessInstancesCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_process_instance_query_dto = process_instance_query_dto;
+pub async fn query_process_instances_count(configuration: &configuration::Configuration, params: QueryProcessInstancesCountParams) -> Result<models::CountResultDto, Error<QueryProcessInstancesCountError>> {
 
-    let uri_str = format!("{}/process-instance/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-instance/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_process_instance_query_dto);
+    req_builder = req_builder.json(&params.process_instance_query_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1189,29 +1324,20 @@ pub async fn query_process_instances_count(configuration: &configuration::Config
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<QueryProcessInstancesCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Sets a variable of a given process instance by id.
-pub async fn set_process_instance_variable(configuration: &configuration::Configuration, id: &str, var_name: &str, variable_value_dto: Option<models::VariableValueDto>) -> Result<(), Error<SetProcessInstanceVariableError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_var_name = var_name;
-    let p_body_variable_value_dto = variable_value_dto;
+pub async fn set_process_instance_variable(configuration: &configuration::Configuration, params: SetProcessInstanceVariableParams) -> Result<(), Error<SetProcessInstanceVariableError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/variables/{varName}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, varName=crate::apis::path_segment(p_path_var_name)?);
+    let uri_str = format!("{}/process-instance/{id}/variables/{varName}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, varName=crate::apis::path_segment(&params.var_name)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_variable_value_dto);
+    req_builder = req_builder.json(&params.variable_value_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1221,34 +1347,24 @@ pub async fn set_process_instance_variable(configuration: &configuration::Config
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetProcessInstanceVariableError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Sets the serialized value for a binary variable or the binary value for a file variable.
-pub async fn set_process_instance_variable_binary(configuration: &configuration::Configuration, id: &str, var_name: &str, data: Option<crate::upload::Upload>, value_type: Option<&str>) -> Result<(), Error<SetProcessInstanceVariableBinaryError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_var_name = var_name;
-    let p_form_data = data;
-    let p_form_value_type = value_type;
+pub async fn set_process_instance_variable_binary(configuration: &configuration::Configuration, params: SetProcessInstanceVariableBinaryParams) -> Result<(), Error<SetProcessInstanceVariableBinaryError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/variables/{varName}/data", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, varName=crate::apis::path_segment(p_path_var_name)?);
+    let uri_str = format!("{}/process-instance/{id}/variables/{varName}/data", configuration.base_path, id=crate::apis::path_segment(&params.id)?, varName=crate::apis::path_segment(&params.var_name)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
     let mut multipart_form = reqwest::multipart::Form::new();
-    if let Some(param_value) = p_form_data {
+    if let Some(param_value) = params.data {
         multipart_form = multipart_form.part("data", param_value.into_part()?);
     }
-    if let Some(param_value) = p_form_value_type {
+    if let Some(param_value) = params.value_type {
         multipart_form = multipart_form.text("valueType", param_value.to_string());
     }
     req_builder = req_builder.multipart(multipart_form);
@@ -1261,27 +1377,20 @@ pub async fn set_process_instance_variable_binary(configuration: &configuration:
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetProcessInstanceVariableBinaryError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Create a batch to set retries of jobs associated with given processes asynchronously.
-pub async fn set_retries_by_process(configuration: &configuration::Configuration, set_job_retries_by_process_dto: Option<models::SetJobRetriesByProcessDto>) -> Result<models::BatchDto, Error<SetRetriesByProcessError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_set_job_retries_by_process_dto = set_job_retries_by_process_dto;
+pub async fn set_retries_by_process(configuration: &configuration::Configuration, params: SetRetriesByProcessParams) -> Result<models::BatchDto, Error<SetRetriesByProcessError>> {
 
-    let uri_str = format!("{}/process-instance/job-retries", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-instance/job-retries", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_set_job_retries_by_process_dto);
+    req_builder = req_builder.json(&params.set_job_retries_by_process_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1302,27 +1411,20 @@ pub async fn set_retries_by_process(configuration: &configuration::Configuration
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetRetriesByProcessError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Create a batch to set retries of jobs asynchronously based on a historic process instance query.
-pub async fn set_retries_by_process_historic_query_based(configuration: &configuration::Configuration, set_job_retries_by_process_dto: Option<models::SetJobRetriesByProcessDto>) -> Result<models::BatchDto, Error<SetRetriesByProcessHistoricQueryBasedError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_set_job_retries_by_process_dto = set_job_retries_by_process_dto;
+pub async fn set_retries_by_process_historic_query_based(configuration: &configuration::Configuration, params: SetRetriesByProcessHistoricQueryBasedParams) -> Result<models::BatchDto, Error<SetRetriesByProcessHistoricQueryBasedError>> {
 
-    let uri_str = format!("{}/process-instance/job-retries-historic-query-based", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-instance/job-retries-historic-query-based", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_set_job_retries_by_process_dto);
+    req_builder = req_builder.json(&params.set_job_retries_by_process_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1343,27 +1445,20 @@ pub async fn set_retries_by_process_historic_query_based(configuration: &configu
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetRetriesByProcessHistoricQueryBasedError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Update or create runtime process variables in the root scope of process instances.
-pub async fn set_variables_async_operation(configuration: &configuration::Configuration, set_variables_async_dto: Option<models::SetVariablesAsyncDto>) -> Result<models::BatchDto, Error<SetVariablesAsyncOperationError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_set_variables_async_dto = set_variables_async_dto;
+pub async fn set_variables_async_operation(configuration: &configuration::Configuration, params: SetVariablesAsyncOperationParams) -> Result<models::BatchDto, Error<SetVariablesAsyncOperationError>> {
 
-    let uri_str = format!("{}/process-instance/variables-async", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-instance/variables-async", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_set_variables_async_dto);
+    req_builder = req_builder.json(&params.set_variables_async_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1384,27 +1479,20 @@ pub async fn set_variables_async_operation(configuration: &configuration::Config
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetVariablesAsyncOperationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Activates or suspends process instances by providing certain criteria:  # Activate/Suspend Process Instance By Process Definition Id * `suspend` * `processDefinitionId`  # Activate/Suspend Process Instance By Process Definition Key  * `suspend` * `processDefinitionKey` * `processDefinitionTenantId` * `processDefinitionWithoutTenantId`  # Activate/Suspend Process Instance In Group * `suspend` * `processInstanceIds` * `processInstanceQuery` * `historicProcessInstanceQuery`
-pub async fn update_suspension_state(configuration: &configuration::Configuration, process_instance_suspension_state_dto: Option<models::ProcessInstanceSuspensionStateDto>) -> Result<(), Error<UpdateSuspensionStateError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_process_instance_suspension_state_dto = process_instance_suspension_state_dto;
+pub async fn update_suspension_state(configuration: &configuration::Configuration, params: UpdateSuspensionStateParams) -> Result<(), Error<UpdateSuspensionStateError>> {
 
-    let uri_str = format!("{}/process-instance/suspended", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-instance/suspended", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_process_instance_suspension_state_dto);
+    req_builder = req_builder.json(&params.process_instance_suspension_state_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1414,27 +1502,20 @@ pub async fn update_suspension_state(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateSuspensionStateError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Activates or suspends process instances asynchronously with a list of process instance ids, a process instance query, and/or a historical process instance query.
-pub async fn update_suspension_state_async_operation(configuration: &configuration::Configuration, process_instance_suspension_state_async_dto: Option<models::ProcessInstanceSuspensionStateAsyncDto>) -> Result<models::BatchDto, Error<UpdateSuspensionStateAsyncOperationError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_process_instance_suspension_state_async_dto = process_instance_suspension_state_async_dto;
+pub async fn update_suspension_state_async_operation(configuration: &configuration::Configuration, params: UpdateSuspensionStateAsyncOperationParams) -> Result<models::BatchDto, Error<UpdateSuspensionStateAsyncOperationError>> {
 
-    let uri_str = format!("{}/process-instance/suspended-async", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-instance/suspended-async", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_process_instance_suspension_state_async_dto);
+    req_builder = req_builder.json(&params.process_instance_suspension_state_async_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1455,28 +1536,20 @@ pub async fn update_suspension_state_async_operation(configuration: &configurati
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateSuspensionStateAsyncOperationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Activates or suspends a given process instance by id.
-pub async fn update_suspension_state_by_id(configuration: &configuration::Configuration, id: &str, suspension_state_dto: Option<models::SuspensionStateDto>) -> Result<(), Error<UpdateSuspensionStateByIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_suspension_state_dto = suspension_state_dto;
+pub async fn update_suspension_state_by_id(configuration: &configuration::Configuration, params: UpdateSuspensionStateByIdParams) -> Result<(), Error<UpdateSuspensionStateByIdError>> {
 
-    let uri_str = format!("{}/process-instance/{id}/suspended", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-instance/{id}/suspended", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_suspension_state_dto);
+    req_builder = req_builder.json(&params.suspension_state_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1486,9 +1559,282 @@ pub async fn update_suspension_state_by_id(configuration: &configuration::Config
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateSuspensionStateByIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for CorrelateMessageAsyncOperationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteAsyncHistoricQueryBasedError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteProcessInstanceError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteProcessInstanceVariableError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteProcessInstancesAsyncOperationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetActivityInstanceTreeError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessInstanceError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessInstanceVariableError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessInstanceVariableBinaryError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessInstanceVariablesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessInstancesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessInstancesCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for ModifyProcessInstanceError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for ModifyProcessInstanceAsyncOperationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for ModifyProcessInstanceVariablesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryProcessInstancesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for QueryProcessInstancesCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetProcessInstanceVariableError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetProcessInstanceVariableBinaryError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetRetriesByProcessError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetRetriesByProcessHistoricQueryBasedError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetVariablesAsyncOperationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateSuspensionStateError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateSuspensionStateAsyncOperationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateSuspensionStateByIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

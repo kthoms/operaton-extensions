@@ -35,6 +35,10 @@ docker compose up -d --wait   # Operaton 2.2.2 on http://localhost:8080 (demo / 
 cargo run                     # runs the scenario (uses the client from the folder above)
 ```
 
+The image's invoice demo moves the engine's clock while it starts, after `docker compose up --wait`
+already returns; `cargo run` therefore waits (at most 180 s) until the demo data is complete. Set
+`OPERATON_WITHOUT_DEMO=1` for an engine without the demo.
+
 Set `OPERATON_URL` for another engine (default `http://localhost:8080/engine-rest`), and
 `OPERATON_USER` and `OPERATON_PASSWORD` if its REST API uses basic authentication. Cockpit:
 http://localhost:8080/operaton/app/cockpit/ (demo / demo). Clean up with `docker compose down`.
@@ -54,7 +58,10 @@ completing it again: <status> <type>: <message>
   only the first is due within 36 hours. The first task is completed as approved, the second as
   rejected; the instances end in the end events "Expense paid" and "Expense rejected".
 - The last line is the error path: the first task no longer exists and the client returns the
-  engine's answer.
+  engine's answer (status 500, type `RestException`, "Cannot find task with id …" on the verified
+  versions).
+- Tasks are matched to their instance by the instance id that each start returned, and the
+  deployment (with every instance) is deleted at the end of the run, also when a step fails.
 
 ## How it works
 
@@ -63,7 +70,8 @@ completing it again: <status> <type>: <message>
 
 ## Run the tests
 
-`tests/example.rs` runs the scenario and asserts the end events, the due-date filter and the error:
+`tests/example.rs` runs the scenario and asserts the end events, the due-date filter, the due date
+that was set (exactly) and the error (exact status):
 `OPERATON_URL=http://localhost:8080/engine-rest cargo test --features integration` in this folder.
 The integration tests of the client (`tests/example.rs` there) run it against every verified Operaton
 version.

@@ -18,6 +18,56 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`create_comment`]
+#[derive(Clone, Debug, Default)]
+pub struct CreateCommentParams {
+    /// The id of the task to add the comment to.
+    pub id: String,
+    /// **Note:** Only the `message` and `processInstanceId` properties will be used. Every other property passed to this endpoint will be ignored.
+    pub comment_dto: Option<models::CommentDto>
+}
+
+/// struct for passing parameters to the method [`delete_task_comment`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteTaskCommentParams {
+    /// The id of the task.
+    pub id: String,
+    /// The id of the comment to be removed.
+    pub comment_id: String
+}
+
+/// struct for passing parameters to the method [`delete_task_comments`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteTaskCommentsParams {
+    /// The id of the task for which all comments are to be deleted.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_comment`]
+#[derive(Clone, Debug, Default)]
+pub struct GetCommentParams {
+    /// The id of the task.
+    pub id: String,
+    /// The id of the comment to be retrieved.
+    pub comment_id: String
+}
+
+/// struct for passing parameters to the method [`get_comments`]
+#[derive(Clone, Debug, Default)]
+pub struct GetCommentsParams {
+    /// The id of the task to retrieve the comments for.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`update_task_comment`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateTaskCommentParams {
+    /// The id associated of a task of a comment to be updated.
+    pub id: String,
+    /// **Note:** Only the `id` and `message` properties will be used. Every other property passed to this endpoint will be ignored.
+    pub comment_dto: Option<models::CommentDto>
+}
+
 
 /// struct for typed errors of method [`create_comment`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -85,21 +135,15 @@ pub enum UpdateTaskCommentError {
 
 
 /// Creates a comment for a task by id.
-pub async fn create_comment(configuration: &configuration::Configuration, id: &str, comment_dto: Option<models::CommentDto>) -> Result<models::CommentDto, Error<CreateCommentError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_comment_dto = comment_dto;
+pub async fn create_comment(configuration: &configuration::Configuration, params: CreateCommentParams) -> Result<models::CommentDto, Error<CreateCommentError>> {
 
-    let uri_str = format!("{}/task/{id}/comment/create", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/task/{id}/comment/create", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_comment_dto);
+    req_builder = req_builder.json(&params.comment_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -120,27 +164,19 @@ pub async fn create_comment(configuration: &configuration::Configuration, id: &s
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CommentDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<CreateCommentError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Removes a comment from a task by id.
-pub async fn delete_task_comment(configuration: &configuration::Configuration, id: &str, comment_id: &str) -> Result<(), Error<DeleteTaskCommentError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_comment_id = comment_id;
+pub async fn delete_task_comment(configuration: &configuration::Configuration, params: DeleteTaskCommentParams) -> Result<(), Error<DeleteTaskCommentError>> {
 
-    let uri_str = format!("{}/task/{id}/comment/{commentId}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, commentId=crate::apis::path_segment(p_path_comment_id)?);
+    let uri_str = format!("{}/task/{id}/comment/{commentId}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, commentId=crate::apis::path_segment(&params.comment_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -150,26 +186,19 @@ pub async fn delete_task_comment(configuration: &configuration::Configuration, i
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteTaskCommentError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Deletes all comments of a task by task id.
-pub async fn delete_task_comments(configuration: &configuration::Configuration, id: &str) -> Result<(), Error<DeleteTaskCommentsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn delete_task_comments(configuration: &configuration::Configuration, params: DeleteTaskCommentsParams) -> Result<(), Error<DeleteTaskCommentsError>> {
 
-    let uri_str = format!("{}/task/{id}/comment", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/task/{id}/comment", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -179,27 +208,19 @@ pub async fn delete_task_comments(configuration: &configuration::Configuration, 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteTaskCommentsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves a task comment by task id and comment id.
-pub async fn get_comment(configuration: &configuration::Configuration, id: &str, comment_id: &str) -> Result<models::CommentDto, Error<GetCommentError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_comment_id = comment_id;
+pub async fn get_comment(configuration: &configuration::Configuration, params: GetCommentParams) -> Result<models::CommentDto, Error<GetCommentError>> {
 
-    let uri_str = format!("{}/task/{id}/comment/{commentId}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, commentId=crate::apis::path_segment(p_path_comment_id)?);
+    let uri_str = format!("{}/task/{id}/comment/{commentId}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, commentId=crate::apis::path_segment(&params.comment_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -220,26 +241,19 @@ pub async fn get_comment(configuration: &configuration::Configuration, id: &str,
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CommentDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetCommentError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Gets the comments for a task by id.
-pub async fn get_comments(configuration: &configuration::Configuration, id: &str) -> Result<Vec<models::CommentDto>, Error<GetCommentsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_comments(configuration: &configuration::Configuration, params: GetCommentsParams) -> Result<Vec<models::CommentDto>, Error<GetCommentsError>> {
 
-    let uri_str = format!("{}/task/{id}/comment", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/task/{id}/comment", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -260,28 +274,20 @@ pub async fn get_comments(configuration: &configuration::Configuration, id: &str
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::CommentDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetCommentsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Updates a Comment.
-pub async fn update_task_comment(configuration: &configuration::Configuration, id: &str, comment_dto: Option<models::CommentDto>) -> Result<(), Error<UpdateTaskCommentError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_comment_dto = comment_dto;
+pub async fn update_task_comment(configuration: &configuration::Configuration, params: UpdateTaskCommentParams) -> Result<(), Error<UpdateTaskCommentError>> {
 
-    let uri_str = format!("{}/task/{id}/comment", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/task/{id}/comment", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_comment_dto);
+    req_builder = req_builder.json(&params.comment_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -291,9 +297,77 @@ pub async fn update_task_comment(configuration: &configuration::Configuration, i
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateTaskCommentError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for CreateCommentError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteTaskCommentError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteTaskCommentsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetCommentError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetCommentsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateTaskCommentError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

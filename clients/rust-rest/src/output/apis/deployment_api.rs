@@ -18,6 +18,136 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`create_deployment`]
+#[derive(Clone, Debug, Default)]
+pub struct CreateDeploymentParams {
+    /// The tenant id for the deployment to be created.
+    pub tenant_id: Option<String>,
+    /// The source for the deployment to be created.
+    pub deployment_source: Option<String>,
+    /// A flag indicating whether the process engine should perform duplicate checking on a per-resource basis. If set to true, only those resources that have actually changed are deployed. Checks are made against resources included previous deployments of the same name and source and only against the latest versions of those resources. If set to true, the option enable-duplicate-filtering is overridden and set to true.
+    pub deploy_changed_only: Option<bool>,
+    /// A flag indicating whether the process engine should perform duplicate checking for the deployment or not. This allows you to check if a deployment with the same name and the same resouces already exists and if true, not create a new deployment but instead return the existing deployment. The default value is false.
+    pub enable_duplicate_filtering: Option<bool>,
+    /// The name for the deployment to be created.
+    pub deployment_name: Option<String>,
+    /// Sets the date on which the process definitions contained in this deployment will be activated. This means that all process definitions will be deployed as usual, but they will be suspended from the start until the given activation date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub deployment_activation_time: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// The binary data to create the deployment resource. It is possible to have more than one form part with different form part names for the binary data to create a deployment.
+    pub data: Option<crate::upload::Upload>
+}
+
+/// struct for passing parameters to the method [`delete_deployment`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteDeploymentParams {
+    /// The id of the deployment to be deleted.
+    pub id: String,
+    /// `true`, if all process instances, historic process instances and jobs for this deployment should be deleted.
+    pub cascade: Option<bool>,
+    /// `true`, if only the built-in ExecutionListeners should be notified with the end event.
+    pub skip_custom_listeners: Option<bool>,
+    /// `true`, if all input/output mappings should not be invoked.
+    pub skip_io_mappings: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_deployment`]
+#[derive(Clone, Debug, Default)]
+pub struct GetDeploymentParams {
+    /// The id of the deployment.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_deployment_resource`]
+#[derive(Clone, Debug, Default)]
+pub struct GetDeploymentResourceParams {
+    /// The id of the deployment
+    pub id: String,
+    /// The id of the deployment resource
+    pub resource_id: String
+}
+
+/// struct for passing parameters to the method [`get_deployment_resource_data`]
+#[derive(Clone, Debug, Default)]
+pub struct GetDeploymentResourceDataParams {
+    /// The id of the deployment.
+    pub id: String,
+    /// The id of the deployment resource.
+    pub resource_id: String
+}
+
+/// struct for passing parameters to the method [`get_deployment_resources`]
+#[derive(Clone, Debug, Default)]
+pub struct GetDeploymentResourcesParams {
+    /// The id of the deployment to retrieve the deployment resources for.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_deployments`]
+#[derive(Clone, Debug, Default)]
+pub struct GetDeploymentsParams {
+    /// Filter by deployment id
+    pub id: Option<String>,
+    /// Filter by the deployment name. Exact match.
+    pub name: Option<String>,
+    /// Filter by the deployment name that the parameter is a substring of. The parameter can include the wildcard `%` to express like-strategy such as: starts with (`%`name), ends with (name`%`) or contains (`%`name`%`).
+    pub name_like: Option<String>,
+    /// Filter by the deployment source.
+    pub source: Option<String>,
+    /// Filter by the deployment source whereby source is equal to `null`.
+    pub without_source: Option<bool>,
+    /// Filter by a comma-separated list of tenant ids. A deployment must have one of the given tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include deployments which belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Include deployments which belong to no tenant. Can be used in combination with `tenantIdIn`. Value may only be `true`, as `false` is the default behavior.
+    pub include_deployments_without_tenant_id: Option<bool>,
+    /// Restricts to all deployments after the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restricts to all deployments before the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>
+}
+
+/// struct for passing parameters to the method [`get_deployments_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetDeploymentsCountParams {
+    /// Filter by deployment id
+    pub id: Option<String>,
+    /// Filter by the deployment name. Exact match.
+    pub name: Option<String>,
+    /// Filter by the deployment name that the parameter is a substring of. The parameter can include the wildcard `%` to express like-strategy such as: starts with (`%`name), ends with (name`%`) or contains (`%`name`%`).
+    pub name_like: Option<String>,
+    /// Filter by the deployment source.
+    pub source: Option<String>,
+    /// Filter by the deployment source whereby source is equal to `null`.
+    pub without_source: Option<bool>,
+    /// Filter by a comma-separated list of tenant ids. A deployment must have one of the given tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include deployments which belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Include deployments which belong to no tenant. Can be used in combination with `tenantIdIn`. Value may only be `true`, as `false` is the default behavior.
+    pub include_deployments_without_tenant_id: Option<bool>,
+    /// Restricts to all deployments after the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restricts to all deployments before the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub before: Option<chrono::DateTime<chrono::FixedOffset>>
+}
+
+/// struct for passing parameters to the method [`redeploy`]
+#[derive(Clone, Debug, Default)]
+pub struct RedeployParams {
+    /// The id of the deployment to re-deploy.
+    pub id: String,
+    pub redeployment_dto: Option<models::RedeploymentDto>
+}
+
 
 /// struct for typed errors of method [`create_deployment`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -120,45 +250,34 @@ pub enum RedeployError {
 
 
 /// Creates a deployment.  **Security Consideration**  Deployments can contain custom code in form of scripts or EL expressions to customize process behavior. This may be abused for remote execution of arbitrary code.
-pub async fn create_deployment(configuration: &configuration::Configuration, tenant_id: Option<&str>, deployment_source: Option<&str>, deploy_changed_only: Option<bool>, enable_duplicate_filtering: Option<bool>, deployment_name: Option<&str>, deployment_activation_time: Option<chrono::DateTime<chrono::FixedOffset>>, data: Option<crate::upload::Upload>) -> Result<models::DeploymentWithDefinitionsDto, Error<CreateDeploymentError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_form_tenant_id = tenant_id;
-    let p_form_deployment_source = deployment_source;
-    let p_form_deploy_changed_only = deploy_changed_only;
-    let p_form_enable_duplicate_filtering = enable_duplicate_filtering;
-    let p_form_deployment_name = deployment_name;
-    let p_form_deployment_activation_time = deployment_activation_time;
-    let p_form_data = data;
+pub async fn create_deployment(configuration: &configuration::Configuration, params: CreateDeploymentParams) -> Result<models::DeploymentWithDefinitionsDto, Error<CreateDeploymentError>> {
 
-    let uri_str = format!("{}/deployment/create", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/deployment/create", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
     let mut multipart_form = reqwest::multipart::Form::new();
-    if let Some(param_value) = p_form_tenant_id {
+    if let Some(param_value) = params.tenant_id {
         multipart_form = multipart_form.text("tenant-id", param_value.to_string());
     }
-    if let Some(param_value) = p_form_deployment_source {
+    if let Some(param_value) = params.deployment_source {
         multipart_form = multipart_form.text("deployment-source", param_value.to_string());
     }
-    if let Some(param_value) = p_form_deploy_changed_only {
+    if let Some(param_value) = params.deploy_changed_only {
         multipart_form = multipart_form.text("deploy-changed-only", param_value.to_string());
     }
-    if let Some(param_value) = p_form_enable_duplicate_filtering {
+    if let Some(param_value) = params.enable_duplicate_filtering {
         multipart_form = multipart_form.text("enable-duplicate-filtering", param_value.to_string());
     }
-    if let Some(param_value) = p_form_deployment_name {
+    if let Some(param_value) = params.deployment_name {
         multipart_form = multipart_form.text("deployment-name", param_value.to_string());
     }
-    if let Some(param_value) = p_form_deployment_activation_time {
+    if let Some(param_value) = params.deployment_activation_time {
         multipart_form = multipart_form.text("deployment-activation-time", crate::dates::format_date(&param_value)?);
     }
-    if let Some(param_value) = p_form_data {
+    if let Some(param_value) = params.data {
         multipart_form = multipart_form.part("data", param_value.into_part()?);
     }
     req_builder = req_builder.multipart(multipart_form);
@@ -182,38 +301,28 @@ pub async fn create_deployment(configuration: &configuration::Configuration, ten
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DeploymentWithDefinitionsDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<CreateDeploymentError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Deletes a deployment by id.
-pub async fn delete_deployment(configuration: &configuration::Configuration, id: &str, cascade: Option<bool>, skip_custom_listeners: Option<bool>, skip_io_mappings: Option<bool>) -> Result<(), Error<DeleteDeploymentError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_cascade = cascade;
-    let p_query_skip_custom_listeners = skip_custom_listeners;
-    let p_query_skip_io_mappings = skip_io_mappings;
+pub async fn delete_deployment(configuration: &configuration::Configuration, params: DeleteDeploymentParams) -> Result<(), Error<DeleteDeploymentError>> {
 
-    let uri_str = format!("{}/deployment/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/deployment/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
-    if let Some(ref param_value) = p_query_cascade {
+    if let Some(ref param_value) = params.cascade {
         req_builder = req_builder.query(&[("cascade", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_skip_custom_listeners {
+    if let Some(ref param_value) = params.skip_custom_listeners {
         req_builder = req_builder.query(&[("skipCustomListeners", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_skip_io_mappings {
+    if let Some(ref param_value) = params.skip_io_mappings {
         req_builder = req_builder.query(&[("skipIoMappings", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -223,26 +332,19 @@ pub async fn delete_deployment(configuration: &configuration::Configuration, id:
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteDeploymentError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves a deployment by id, according to the `Deployment` interface of the engine.
-pub async fn get_deployment(configuration: &configuration::Configuration, id: &str) -> Result<models::DeploymentDto, Error<GetDeploymentError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_deployment(configuration: &configuration::Configuration, params: GetDeploymentParams) -> Result<models::DeploymentDto, Error<GetDeploymentError>> {
 
-    let uri_str = format!("{}/deployment/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/deployment/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -263,27 +365,19 @@ pub async fn get_deployment(configuration: &configuration::Configuration, id: &s
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DeploymentDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetDeploymentError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves a deployment resource by resource id for the given deployment.
-pub async fn get_deployment_resource(configuration: &configuration::Configuration, id: &str, resource_id: &str) -> Result<models::DeploymentResourceDto, Error<GetDeploymentResourceError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_resource_id = resource_id;
+pub async fn get_deployment_resource(configuration: &configuration::Configuration, params: GetDeploymentResourceParams) -> Result<models::DeploymentResourceDto, Error<GetDeploymentResourceError>> {
 
-    let uri_str = format!("{}/deployment/{id}/resources/{resourceId}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, resourceId=crate::apis::path_segment(p_path_resource_id)?);
+    let uri_str = format!("{}/deployment/{id}/resources/{resourceId}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, resourceId=crate::apis::path_segment(&params.resource_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -304,27 +398,19 @@ pub async fn get_deployment_resource(configuration: &configuration::Configuratio
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DeploymentResourceDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetDeploymentResourceError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the binary content of a deployment resource for the given deployment by id.
-pub async fn get_deployment_resource_data(configuration: &configuration::Configuration, id: &str, resource_id: &str) -> Result<reqwest::Response, Error<GetDeploymentResourceDataError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_resource_id = resource_id;
+pub async fn get_deployment_resource_data(configuration: &configuration::Configuration, params: GetDeploymentResourceDataParams) -> Result<reqwest::Response, Error<GetDeploymentResourceDataError>> {
 
-    let uri_str = format!("{}/deployment/{id}/resources/{resourceId}/data", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, resourceId=crate::apis::path_segment(p_path_resource_id)?);
+    let uri_str = format!("{}/deployment/{id}/resources/{resourceId}/data", configuration.base_path, id=crate::apis::path_segment(&params.id)?, resourceId=crate::apis::path_segment(&params.resource_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -334,26 +420,19 @@ pub async fn get_deployment_resource_data(configuration: &configuration::Configu
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetDeploymentResourceDataError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves all deployment resources of a given deployment.
-pub async fn get_deployment_resources(configuration: &configuration::Configuration, id: &str) -> Result<Vec<models::DeploymentResourceDto>, Error<GetDeploymentResourcesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_deployment_resources(configuration: &configuration::Configuration, params: GetDeploymentResourcesParams) -> Result<Vec<models::DeploymentResourceDto>, Error<GetDeploymentResourcesError>> {
 
-    let uri_str = format!("{}/deployment/{id}/resources", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/deployment/{id}/resources", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -374,81 +453,61 @@ pub async fn get_deployment_resources(configuration: &configuration::Configurati
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::DeploymentResourceDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetDeploymentResourcesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for deployments that fulfill given parameters. Parameters may be the properties of deployments, such as the id or name or a range of the deployment time. The size of the result set can be retrieved by using the [Get Deployment count](#tag/Deployment/operation/getDeploymentsCount) method.
-pub async fn get_deployments(configuration: &configuration::Configuration, id: Option<&str>, name: Option<&str>, name_like: Option<&str>, source: Option<&str>, without_source: Option<bool>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, include_deployments_without_tenant_id: Option<bool>, after: Option<chrono::DateTime<chrono::FixedOffset>>, before: Option<chrono::DateTime<chrono::FixedOffset>>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::DeploymentDto>, Error<GetDeploymentsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_id = id;
-    let p_query_name = name;
-    let p_query_name_like = name_like;
-    let p_query_source = source;
-    let p_query_without_source = without_source;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_include_deployments_without_tenant_id = include_deployments_without_tenant_id;
-    let p_query_after = after;
-    let p_query_before = before;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
+pub async fn get_deployments(configuration: &configuration::Configuration, params: GetDeploymentsParams) -> Result<Vec<models::DeploymentDto>, Error<GetDeploymentsError>> {
 
-    let uri_str = format!("{}/deployment", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/deployment", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_id {
+    if let Some(ref param_value) = params.id {
         req_builder = req_builder.query(&[("id", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_name {
+    if let Some(ref param_value) = params.name {
         req_builder = req_builder.query(&[("name", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_name_like {
+    if let Some(ref param_value) = params.name_like {
         req_builder = req_builder.query(&[("nameLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_source {
+    if let Some(ref param_value) = params.source {
         req_builder = req_builder.query(&[("source", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_source {
+    if let Some(ref param_value) = params.without_source {
         req_builder = req_builder.query(&[("withoutSource", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_deployments_without_tenant_id {
+    if let Some(ref param_value) = params.include_deployments_without_tenant_id {
         req_builder = req_builder.query(&[("includeDeploymentsWithoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_after {
+    if let Some(ref param_value) = params.after {
         req_builder = req_builder.query(&[("after", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_before {
+    if let Some(ref param_value) = params.before {
         req_builder = req_builder.query(&[("before", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -469,65 +528,49 @@ pub async fn get_deployments(configuration: &configuration::Configuration, id: O
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::DeploymentDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetDeploymentsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of deployments that fulfill given parameters. Takes the same parameters as the [Get Deployments](#tag/Deployment/operation/getDeployments) method.
-pub async fn get_deployments_count(configuration: &configuration::Configuration, id: Option<&str>, name: Option<&str>, name_like: Option<&str>, source: Option<&str>, without_source: Option<bool>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, include_deployments_without_tenant_id: Option<bool>, after: Option<chrono::DateTime<chrono::FixedOffset>>, before: Option<chrono::DateTime<chrono::FixedOffset>>) -> Result<models::CountResultDto, Error<GetDeploymentsCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_id = id;
-    let p_query_name = name;
-    let p_query_name_like = name_like;
-    let p_query_source = source;
-    let p_query_without_source = without_source;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_include_deployments_without_tenant_id = include_deployments_without_tenant_id;
-    let p_query_after = after;
-    let p_query_before = before;
+pub async fn get_deployments_count(configuration: &configuration::Configuration, params: GetDeploymentsCountParams) -> Result<models::CountResultDto, Error<GetDeploymentsCountError>> {
 
-    let uri_str = format!("{}/deployment/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/deployment/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_id {
+    if let Some(ref param_value) = params.id {
         req_builder = req_builder.query(&[("id", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_name {
+    if let Some(ref param_value) = params.name {
         req_builder = req_builder.query(&[("name", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_name_like {
+    if let Some(ref param_value) = params.name_like {
         req_builder = req_builder.query(&[("nameLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_source {
+    if let Some(ref param_value) = params.source {
         req_builder = req_builder.query(&[("source", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_source {
+    if let Some(ref param_value) = params.without_source {
         req_builder = req_builder.query(&[("withoutSource", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_deployments_without_tenant_id {
+    if let Some(ref param_value) = params.include_deployments_without_tenant_id {
         req_builder = req_builder.query(&[("includeDeploymentsWithoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_after {
+    if let Some(ref param_value) = params.after {
         req_builder = req_builder.query(&[("after", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_before {
+    if let Some(ref param_value) = params.before {
         req_builder = req_builder.query(&[("before", &crate::dates::format_date(param_value)?)]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -548,24 +591,19 @@ pub async fn get_deployments_count(configuration: &configuration::Configuration,
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetDeploymentsCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries the registered deployment IDs for the current application.
-pub async fn get_registered_deployments(configuration: &configuration::Configuration, ) -> Result<Vec<String>, Error<GetRegisteredDeploymentsError>> {
+pub async fn get_registered_deployments(configuration: &configuration::Configuration) -> Result<Vec<String>, Error<GetRegisteredDeploymentsError>> {
 
-    let uri_str = format!("{}/deployment/registered", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/deployment/registered", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -586,28 +624,20 @@ pub async fn get_registered_deployments(configuration: &configuration::Configura
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;String&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetRegisteredDeploymentsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Re-deploys an existing deployment.  The deployment resources to re-deploy can be restricted by using the properties `resourceIds` or `resourceNames`. If no deployment resources to re-deploy are passed then all existing resources of the given deployment are re-deployed.  **Warning**: Deployments can contain custom code in form of scripts or EL expressions to customize process behavior. This may be abused for remote execution of arbitrary code. See the section on [security considerations for custom code](https://docs.operaton.org/docs/documentation/user-guide/process-engine/securing-custom-code/) in the user guide for details.
-pub async fn redeploy(configuration: &configuration::Configuration, id: &str, redeployment_dto: Option<models::RedeploymentDto>) -> Result<models::DeploymentWithDefinitionsDto, Error<RedeployError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_redeployment_dto = redeployment_dto;
+pub async fn redeploy(configuration: &configuration::Configuration, params: RedeployParams) -> Result<models::DeploymentWithDefinitionsDto, Error<RedeployError>> {
 
-    let uri_str = format!("{}/deployment/{id}/redeploy", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/deployment/{id}/redeploy", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_redeployment_dto);
+    req_builder = req_builder.json(&params.redeployment_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -628,9 +658,116 @@ pub async fn redeploy(configuration: &configuration::Configuration, id: &str, re
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DeploymentWithDefinitionsDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<RedeployError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for CreateDeploymentError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteDeploymentError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetDeploymentError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetDeploymentResourceError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetDeploymentResourceDataError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetDeploymentResourcesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetDeploymentsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetDeploymentsCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetRegisteredDeploymentsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for RedeployError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

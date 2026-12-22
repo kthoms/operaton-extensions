@@ -98,9 +98,11 @@ async fn dates_in_a_query_parameter() {
         answer(&server, 200, "application/json", r#"{"result":1}"#).await;
         metrics_api::get_metrics(
             &configuration(&server),
-            "activity-instances",
-            Some(date(input)),
-            Some(date(input)),
+            metrics_api::GetMetricsParams {
+                metrics_name: "activity-instances".to_owned(),
+                start_date: Some(date(input)),
+                end_date: Some(date(input)),
+            },
         )
         .await
         .unwrap();
@@ -130,9 +132,15 @@ async fn dates_in_a_body() {
             duedate: Some(Some(date(input))),
             ..Default::default()
         };
-        job_api::set_job_duedate(&configuration(&server), "j1", Some(dto))
-            .await
-            .unwrap();
+        job_api::set_job_duedate(
+            &configuration(&server),
+            job_api::SetJobDuedateParams {
+                id: "j1".to_owned(),
+                job_duedate_dto: Some(dto),
+            },
+        )
+        .await
+        .unwrap();
         let body: Value = serde_json::from_slice(&requests(&server).await[0].body).unwrap();
         assert_eq!(body, json!({ "duedate": expected }), "{name}");
     }
@@ -146,13 +154,12 @@ async fn dates_in_a_form_field() {
         let file = Upload::from_bytes("a.bpmn", "<x/>").unwrap();
         deployment_api::create_deployment(
             &configuration(&server),
-            None,
-            None,
-            None,
-            None,
-            Some("name"),
-            Some(date(input)),
-            Some(file),
+            deployment_api::CreateDeploymentParams {
+                deployment_name: Some("name".to_owned()),
+                deployment_activation_time: Some(date(input)),
+                data: Some(file),
+                ..Default::default()
+            },
         )
         .await
         .unwrap();
@@ -178,9 +185,12 @@ async fn dates_in_answers_are_read_in_every_form() {
             &json!({"id":"t","created":stamp,"due":null}).to_string(),
         )
         .await;
-        let task = task_api::get_task(&configuration(&server), "t")
-            .await
-            .unwrap();
+        let task = task_api::get_task(
+            &configuration(&server),
+            task_api::GetTaskParams { id: "t".to_owned() },
+        )
+        .await
+        .unwrap();
         assert_eq!(
             task.created.unwrap().unwrap(),
             date("2030-01-23T11:42:42Z"),
@@ -257,11 +267,13 @@ async fn incomplete_or_conflicting_credentials_are_refused_and_nothing_is_sent()
     answer(&server, 200, "application/json", "{}").await;
     let url = server.uri();
     let b = || Configuration::builder().base_url(url.clone());
-    assert!(
-        b().basic_auth("demo", "").build().is_err(),
-        "empty password"
-    );
+    // an empty password is valid basic authentication; an empty user, a colon in it, are not
+    b().basic_auth("demo", "").build().unwrap();
     assert!(b().basic_auth("", "demo").build().is_err(), "empty user");
+    assert!(
+        b().basic_auth("a:b", "c").build().is_err(),
+        "colon in the user"
+    );
     assert!(b().bearer_token("").build().is_err(), "empty token");
     assert!(
         b().bearer_token("a\nb").build().is_err(),
@@ -271,28 +283,44 @@ async fn incomplete_or_conflicting_credentials_are_refused_and_nothing_is_sent()
         b().basic_auth("a", "b").bearer_token("c").build().is_err(),
         "both"
     );
-    // fields are public: what the builder refuses is refused again at the call
-    let mut c = configuration(&server);
-    c.basic_auth = Some(("demo".into(), None));
-    assert!(
-        version_api::get_rest_api_version(&c).await.is_err(),
-        "user without password"
-    );
-    c.basic_auth = None;
-    c.bearer_access_token = Some(String::new());
-    assert!(
-        version_api::get_rest_api_version(&c).await.is_err(),
-        "empty token"
-    );
-    c.bearer_access_token = Some("x\r\nInjected: 1".into());
-    assert!(
-        version_api::get_rest_api_version(&c).await.is_err(),
-        "line break in a token"
-    );
-    c.bearer_access_token = Some("t".into());
-    c.basic_auth = Some(("a".into(), Some("b".into())));
-    assert!(version_api::get_rest_api_version(&c).await.is_err(), "both");
+    // the configuration is immutable; the checked copies refuse the same
+    let c = configuration(&server);
+    assert!(c.with_basic_auth("", "x").is_err());
+    assert!(c.with_basic_auth("a:b", "x").is_err());
+    assert!(c.with_bearer_token("").is_err());
+    assert!(c.with_bearer_token("x\r\nInjected: 1").is_err());
+    assert!(c.with_timeout(Duration::ZERO).is_err());
     assert!(requests(&server).await.is_empty(), "a call went out");
+    // a copy replaces the credentials of the other kind and shares the pool
+    let basic = c.with_basic_auth("demo", "").unwrap();
+    assert_eq!(basic.basic_user(), Some("demo"));
+    let bearer = basic.with_bearer_token("tok").unwrap();
+    assert!(bearer.has_bearer_token() && bearer.basic_user().is_none());
+    let plain = bearer.without_credentials();
+    assert!(!plain.has_bearer_token() && plain.basic_user().is_none());
+    version_api::get_rest_api_version(&basic).await.unwrap();
+    version_api::get_rest_api_version(&bearer).await.unwrap();
+    version_api::get_rest_api_version(&plain).await.unwrap();
+    let sent = requests(&server).await;
+    assert_eq!(
+        sent[0]
+            .headers
+            .get("authorization")
+            .unwrap()
+            .to_str()
+            .unwrap(),
+        "Basic ZGVtbzo="
+    );
+    assert_eq!(
+        sent[1]
+            .headers
+            .get("authorization")
+            .unwrap()
+            .to_str()
+            .unwrap(),
+        "Bearer tok"
+    );
+    assert!(sent[2].headers.get("authorization").is_none());
 }
 
 #[tokio::test]
@@ -363,7 +391,8 @@ async fn a_base_url_is_checked_whatever_way_it_is_built() {
     assert!(Configuration::new("file:///etc/passwd").is_err());
     let c = Configuration::new("http://localhost:8080/engine-rest/").unwrap();
     assert_eq!(
-        c.base_path, "http://localhost:8080/engine-rest",
+        c.base_url(),
+        "http://localhost:8080/engine-rest",
         "trailing slash dropped"
     );
 }
@@ -378,9 +407,12 @@ async fn an_error_with_the_engines_json_body() {
         r#"{"type":"InvalidRequestException","message":"Process instance x does not exist"}"#,
     )
     .await;
-    let error = process_instance_api::get_process_instance(&configuration(&server), "x")
-        .await
-        .unwrap_err();
+    let error = process_instance_api::get_process_instance(
+        &configuration(&server),
+        process_instance_api::GetProcessInstanceParams { id: "x".to_owned() },
+    )
+    .await
+    .unwrap_err();
     assert_eq!(error.status().unwrap().as_u16(), 404);
     assert_eq!(error.engine_type(), Some("InvalidRequestException"));
     assert_eq!(
@@ -395,21 +427,30 @@ async fn an_error_with_the_engines_json_body() {
             && text.contains("does not exist"),
         "{text}"
     );
-    match error {
-        Error::ResponseError(response) => {
-            assert!(response.entity.is_some() || response.error_type.is_some())
-        }
-        other => panic!("{other}"),
-    }
+    let Error::ResponseError(response) = error else {
+        panic!("{error}")
+    };
+    // the typed body is the variant of exactly this status (a 404 is Status404)
+    let Some(process_instance_api::GetProcessInstanceError::Status404(entity)) = response.entity
+    else {
+        panic!("{:?}", response.entity)
+    };
+    assert_eq!(
+        entity.message,
+        Some(Some("Process instance x does not exist".to_owned()))
+    );
 }
 
 #[tokio::test]
 async fn an_error_without_a_json_body_keeps_status_and_body() {
     let server = stub().await;
     answer(&server, 502, "text/html", "<html>Bad gateway</html>").await;
-    let error = process_instance_api::get_process_instance(&configuration(&server), "x")
-        .await
-        .unwrap_err();
+    let error = process_instance_api::get_process_instance(
+        &configuration(&server),
+        process_instance_api::GetProcessInstanceParams { id: "x".to_owned() },
+    )
+    .await
+    .unwrap_err();
     assert_eq!(error.status().unwrap().as_u16(), 502);
     assert_eq!(error.body(), Some("<html>Bad gateway</html>"));
     assert_eq!(error.engine_type(), None);
@@ -425,9 +466,12 @@ async fn an_answer_that_cannot_be_read_names_status_url_and_body() {
     ] {
         let server = stub().await;
         answer(&server, 200, content_type, body).await;
-        let error = process_instance_api::get_process_instance(&configuration(&server), "x")
-            .await
-            .unwrap_err();
+        let error = process_instance_api::get_process_instance(
+            &configuration(&server),
+            process_instance_api::GetProcessInstanceParams { id: "x".to_owned() },
+        )
+        .await
+        .unwrap_err();
         let Error::Unreadable(response) = &error else {
             panic!("{error}")
         };
@@ -466,11 +510,10 @@ async fn redirects_are_not_followed() {
             .await;
         let result = process_instance_api::delete_process_instance(
             &configuration(&server),
-            "p",
-            None,
-            None,
-            None,
-            None,
+            process_instance_api::DeleteProcessInstanceParams {
+                id: "p".to_owned(),
+                ..Default::default()
+            },
         )
         .await;
         let error = result.unwrap_err();
@@ -510,21 +553,39 @@ async fn path_parameters_are_one_segment_each_or_refused() {
         ("1", "."),
         ("1", ""),
     ] {
-        let error = process_instance_api::delete_process_instance_variable(&c, id, var)
-            .await
-            .unwrap_err();
+        let error = process_instance_api::delete_process_instance_variable(
+            &c,
+            process_instance_api::DeleteProcessInstanceVariableParams {
+                id: id.to_owned(),
+                var_name: var.to_owned(),
+            },
+        )
+        .await
+        .unwrap_err();
         assert!(
             matches!(error, Error::PathParameter(_)),
             "{id:?} {var:?}: {error}"
         );
     }
     assert!(requests(&server).await.is_empty(), "a request went out");
-    process_instance_api::delete_process_instance_variable(&c, "a/b c", "x%2E%2E?#ü/..")
-        .await
-        .unwrap();
-    process_instance_api::delete_process_instance_variable(&c, "%2E%2E", "..a")
-        .await
-        .unwrap();
+    process_instance_api::delete_process_instance_variable(
+        &c,
+        process_instance_api::DeleteProcessInstanceVariableParams {
+            id: "a/b c".to_owned(),
+            var_name: "x%2E%2E?#ü/..".to_owned(),
+        },
+    )
+    .await
+    .unwrap();
+    process_instance_api::delete_process_instance_variable(
+        &c,
+        process_instance_api::DeleteProcessInstanceVariableParams {
+            id: "%2E%2E".to_owned(),
+            var_name: "..a".to_owned(),
+        },
+    )
+    .await
+    .unwrap();
     let sent = requests(&server).await;
     assert_eq!(
         sent[0].url.path(),
@@ -550,9 +611,12 @@ async fn unknown_properties_and_enum_values_do_not_break_reading() {
             .to_string(),
     )
     .await;
-    let task = task_api::get_task(&configuration(&server), "t")
-        .await
-        .unwrap();
+    let task = task_api::get_task(
+        &configuration(&server),
+        task_api::GetTaskParams { id: "t".to_owned() },
+    )
+    .await
+    .unwrap();
     assert_eq!(task.name, Some(Some("n".to_owned())));
     let state = task.delegation_state.unwrap().unwrap();
     assert_eq!(
@@ -584,9 +648,15 @@ async fn variables_keep_their_types() {
         "json": {"type":"Json","value":"{\"a\": [1, 2]}"},
     }}))
     .unwrap();
-    process_definition_api::start_process_instance_by_key(&configuration(&server), "k", Some(dto))
-        .await
-        .unwrap();
+    process_definition_api::start_process_instance_by_key(
+        &configuration(&server),
+        process_definition_api::StartProcessInstanceByKeyParams {
+            key: "k".to_owned(),
+            start_process_instance_dto: Some(dto),
+        },
+    )
+    .await
+    .unwrap();
     let body = String::from_utf8(requests(&server).await[0].body.clone()).unwrap();
     for wanted in [
         r#""l":{"value":9223372036854775807,"type":"Long"}"#,
@@ -611,10 +681,15 @@ async fn variables_are_read_with_their_types() {
         r#"{"l":{"type":"Long","value":9223372036854775807},"d":{"type":"Double","value":5.0},"i":{"type":"Integer","value":-3},"s":{"type":"String","value":"2030-01-23T13:42:42.000+0200"},"n":{"type":"Null","value":null},"j":{"type":"Json","value":"{\"a\":1}"}}"#,
     )
     .await;
-    let variables =
-        process_instance_api::get_process_instance_variables(&configuration(&server), "p", None)
-            .await
-            .unwrap();
+    let variables = process_instance_api::get_process_instance_variables(
+        &configuration(&server),
+        process_instance_api::GetProcessInstanceVariablesParams {
+            id: "p".to_owned(),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
     let value = |name: &str| {
         variables[name]
             .value
@@ -653,31 +728,10 @@ async fn untyped_values_take_a_string_number_or_boolean() {
         query = Some(value.clone());
         let found = historic_variable_instance_api::get_historic_variable_instances(
             &c,
-            None,
-            None,
-            Some(value),
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
+            historic_variable_instance_api::GetHistoricVariableInstancesParams {
+                variable_value: Some(value),
+                ..Default::default()
+            },
         )
         .await;
         found.unwrap();
@@ -696,8 +750,8 @@ async fn untyped_values_take_a_string_number_or_boolean() {
         .collect();
     assert_eq!(values, ["plain", "5", "true"], "{query:?}");
     let list = historic_variable_instance_api::get_historic_variable_instances(
-        &c, None, None, None, None, None, None, None, None, None, None, None, None, None, None,
-        None, None, None, None, None, None, None, None, None, None, None,
+        &c,
+        historic_variable_instance_api::GetHistoricVariableInstancesParams::default(),
     )
     .await
     .unwrap();
@@ -742,7 +796,7 @@ async fn a_timeout_ends_the_call() {
 #[tokio::test]
 async fn the_default_timeout_is_thirty_seconds_and_unrepresentable_ones_are_refused() {
     assert_eq!(
-        Configuration::builder().build().unwrap().timeout,
+        Configuration::builder().build().unwrap().timeout(),
         Some(Duration::from_secs(30))
     );
     assert_eq!(
@@ -750,7 +804,7 @@ async fn the_default_timeout_is_thirty_seconds_and_unrepresentable_ones_are_refu
             .no_timeout()
             .build()
             .unwrap()
-            .timeout,
+            .timeout(),
         None
     );
     assert!(Configuration::builder()
@@ -786,17 +840,24 @@ async fn binary_answers_arrive_byte_for_byte_and_forms_as_text() {
         .mount(&server)
         .await;
     let c = configuration(&server);
-    let diagram = process_definition_api::get_process_definition_diagram(&c, "d")
-        .await
-        .unwrap();
+    let diagram = process_definition_api::get_process_definition_diagram(
+        &c,
+        process_definition_api::GetProcessDefinitionDiagramParams { id: "d".to_owned() },
+    )
+    .await
+    .unwrap();
     assert_eq!(diagram.bytes().await.unwrap().to_vec(), bytes);
     assert_eq!(
-        task_api::get_rendered_form(&c, "t").await.unwrap(),
+        task_api::get_rendered_form(&c, task_api::GetRenderedFormParams { id: "t".to_owned() })
+            .await
+            .unwrap(),
         "<form>ü</form>"
     );
     assert_eq!(
-        job_api::get_stacktrace(&c, "j").await.unwrap(),
-        "java.lang.Error\n\tat x"
+        job_api::get_stacktrace(&c, job_api::GetStacktraceParams { id: "j".to_owned() })
+            .await
+            .unwrap(),
+        Some("java.lang.Error\n\tat x".to_owned())
     );
 }
 
@@ -818,13 +879,10 @@ async fn an_upload_keeps_its_file_name_from_memory_and_from_a_file() {
         answer(&server, 200, "application/json", r#"{"id":"d"}"#).await;
         deployment_api::create_deployment(
             &configuration(&server),
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            Some(upload),
+            deployment_api::CreateDeploymentParams {
+                data: Some(upload),
+                ..Default::default()
+            },
         )
         .await
         .unwrap();
@@ -854,10 +912,12 @@ async fn binary_variable_upload_sends_the_value_type_and_the_bytes() {
         .unwrap();
     process_instance_api::set_process_instance_variable_binary(
         &configuration(&server),
-        "p",
-        "attachment",
-        Some(upload),
-        Some("File"),
+        process_instance_api::SetProcessInstanceVariableBinaryParams {
+            id: "p".to_owned(),
+            var_name: "attachment".to_owned(),
+            data: Some(upload),
+            value_type: Some("File".to_owned()),
+        },
     )
     .await
     .unwrap();
@@ -915,19 +975,34 @@ async fn no_content_is_none_where_the_document_lists_it_next_to_a_body() {
         .mount(&server)
         .await;
     let c = configuration(&server);
-    assert!(task_api::complete(&c, "a", None).await.unwrap().is_none());
+    assert!(task_api::complete(
+        &c,
+        task_api::CompleteParams {
+            id: "a".to_owned(),
+            ..Default::default()
+        }
+    )
+    .await
+    .unwrap()
+    .is_none());
     assert_eq!(
-        task_api::complete(&c, "b", None)
-            .await
-            .unwrap()
-            .unwrap()
-            .len(),
+        task_api::complete(
+            &c,
+            task_api::CompleteParams {
+                id: "b".to_owned(),
+                ..Default::default()
+            }
+        )
+        .await
+        .unwrap()
+        .unwrap()
+        .len(),
         1
     );
 }
 
 #[tokio::test]
-async fn a_trailing_slash_does_not_give_a_double_slash_whatever_way_the_configuration_was_made() {
+async fn a_trailing_slash_does_not_give_a_double_slash() {
     let server = stub().await;
     Mock::given(method("GET"))
         .and(path("/version"))
@@ -939,10 +1014,9 @@ async fn a_trailing_slash_does_not_give_a_double_slash_whatever_way_the_configur
     // through the builder
     let built = Configuration::new(format!("{}/", server.uri())).unwrap();
     version_api::get_rest_api_version(&built).await.unwrap();
-    // the field is public: set by hand
-    let mut by_hand = configuration(&server);
-    by_hand.base_path = format!("{}//", server.uri());
-    version_api::get_rest_api_version(&by_hand).await.unwrap();
+    // several slashes, and a path of an operation after them
+    let many = Configuration::new(format!("{}///", server.uri())).unwrap();
+    version_api::get_rest_api_version(&many).await.unwrap();
     let paths: Vec<String> = requests(&server)
         .await
         .iter()
@@ -988,9 +1062,12 @@ async fn a_success_answer_that_is_valid_json_but_does_not_fit_is_an_unreadable_a
         )
         .mount(&server)
         .await;
-    let error = task_api::get_task(&configuration(&server), "t")
-        .await
-        .unwrap_err();
+    let error = task_api::get_task(
+        &configuration(&server),
+        task_api::GetTaskParams { id: "t".to_owned() },
+    )
+    .await
+    .unwrap_err();
     assert!(matches!(error, Error::Unreadable(_)), "{error}");
 }
 
@@ -1124,12 +1201,23 @@ async fn an_unreadable_2xx_is_never_an_empty_result() {
             .await;
         // a model, a list of models, a map
         let model = version_api::get_rest_api_version(&c).await;
-        let list = task_api::query_tasks(&c, None, None, None).await;
-        let map = process_instance_api::get_process_instance_variables(&c, "x", None).await;
-        let list_of_strings =
-            operaton_rest_client::apis::deployment_api::get_deployment_resources(&c, "x")
-                .await
-                .map(|_| ());
+        let list = task_api::query_tasks(&c, task_api::QueryTasksParams::default()).await;
+        let map = process_instance_api::get_process_instance_variables(
+            &c,
+            process_instance_api::GetProcessInstanceVariablesParams {
+                id: "x".to_owned(),
+                ..Default::default()
+            },
+        )
+        .await;
+        let list_of_strings = operaton_rest_client::apis::deployment_api::get_deployment_resources(
+            &c,
+            operaton_rest_client::apis::deployment_api::GetDeploymentResourcesParams {
+                id: "x".to_owned(),
+            },
+        )
+        .await
+        .map(|_| ());
         assert!(
             matches!(model, Err(Error::Unreadable(_))),
             "model, {what}: {model:?}"
@@ -1155,7 +1243,7 @@ async fn an_unreadable_2xx_is_never_an_empty_result() {
         .await;
     assert!(
         matches!(
-            task_api::query_tasks(&c, None, None, None).await,
+            task_api::query_tasks(&c, task_api::QueryTasksParams::default()).await,
             Err(Error::Unreadable(_))
         ),
         "an object for a list"
@@ -1167,7 +1255,14 @@ async fn an_unreadable_2xx_is_never_an_empty_result() {
         .await;
     assert!(
         matches!(
-            process_instance_api::get_process_instance_variables(&c, "x", None).await,
+            process_instance_api::get_process_instance_variables(
+                &c,
+                process_instance_api::GetProcessInstanceVariablesParams {
+                    id: "x".to_owned(),
+                    ..Default::default()
+                }
+            )
+            .await,
             Err(Error::Unreadable(_))
         ),
         "a list for a map"
@@ -1184,9 +1279,15 @@ async fn an_operation_without_a_return_value_answered_with_html_is_an_error() {
         )
         .mount(&server)
         .await;
-    let error = task_api::claim(&configuration(&server), "t", None)
-        .await
-        .unwrap_err();
+    let error = task_api::claim(
+        &configuration(&server),
+        task_api::ClaimParams {
+            id: "t".to_owned(),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap_err();
     let Error::Unreadable(r) = &error else {
         panic!("{error}")
     };
@@ -1200,9 +1301,15 @@ async fn an_operation_without_a_return_value_answered_with_html_is_an_error() {
         .respond_with(ResponseTemplate::new(204))
         .mount(&server)
         .await;
-    task_api::claim(&configuration(&server), "t", None)
-        .await
-        .unwrap();
+    task_api::claim(
+        &configuration(&server),
+        task_api::ClaimParams {
+            id: "t".to_owned(),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
 }
 
 #[test]
@@ -1228,10 +1335,23 @@ async fn the_body_of_an_error_answer_is_never_dropped_because_it_is_not_utf8() {
         let c = configuration(&server);
         // an operation with a model result, one with a binary result and one without a result
         let model = version_api::get_rest_api_version(&c).await.unwrap_err();
-        let binary = process_definition_api::get_process_definition_diagram_by_key(&c, "k")
-            .await
-            .unwrap_err();
-        let none = task_api::claim(&c, "t", None).await.unwrap_err();
+        let binary = process_definition_api::get_process_definition_diagram_by_key(
+            &c,
+            process_definition_api::GetProcessDefinitionDiagramByKeyParams {
+                key: "k".to_owned(),
+            },
+        )
+        .await
+        .unwrap_err();
+        let none = task_api::claim(
+            &c,
+            task_api::ClaimParams {
+                id: "t".to_owned(),
+                ..Default::default()
+            },
+        )
+        .await
+        .unwrap_err();
         for error in [model.to_string(), binary.to_string(), none.to_string()] {
             assert!(
                 error.contains("502") && error.contains(expected),
@@ -1240,4 +1360,728 @@ async fn the_body_of_an_error_answer_is_never_dropped_because_it_is_not_utf8() {
         }
         assert_eq!(model.body(), Some(expected));
     }
+}
+
+/// A server that answers with a head that promises more body than it sends, then closes (or stalls).
+async fn cut_answer(head: &str, stall: bool) -> String {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let head = head.to_owned();
+    tokio::spawn(async move {
+        let (mut socket, _) = listener.accept().await.unwrap();
+        let mut buffer = [0u8; 4096];
+        let _ = socket.read(&mut buffer).await.unwrap();
+        socket.write_all(head.as_bytes()).await.unwrap();
+        if stall {
+            tokio::time::sleep(Duration::from_secs(20)).await;
+        }
+    });
+    format!("http://127.0.0.1:{port}")
+}
+
+#[tokio::test]
+async fn the_status_of_an_error_answer_survives_a_body_that_is_cut_short() {
+    for (status, stall) in [
+        ("500 Internal Server Error", false),
+        ("401 Unauthorized", false),
+        ("302 Found", false),
+        ("500 Internal Server Error", true),
+    ] {
+        let url = cut_answer(
+            &format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\nRetry-After: 5\r\nContent-Length: 100\r\n\r\n{{\"type\":\"X\""),
+            stall,
+        )
+        .await;
+        let configuration = Configuration::builder()
+            .base_url(url)
+            .timeout(Duration::from_millis(700))
+            .build()
+            .unwrap();
+        let error = version_api::get_rest_api_version(&configuration)
+            .await
+            .unwrap_err();
+        let code: u16 = status.split(' ').next().unwrap().parse().unwrap();
+        assert_eq!(
+            error.status().map(|s| s.as_u16()),
+            Some(code),
+            "{status} stall={stall}: {error}"
+        );
+        assert_eq!(
+            error.body(),
+            Some("{\"type\":\"X\""),
+            "the part that was read"
+        );
+        let Error::ResponseError(response) = &error else {
+            panic!("{error}")
+        };
+        assert!(response.read_error.is_some());
+        assert_eq!(response.headers.get("retry-after").unwrap(), "5");
+        assert!(
+            std::error::Error::source(&error).is_some(),
+            "the read error is the cause"
+        );
+        assert!(error.to_string().contains("cut short"), "{error}");
+    }
+}
+
+#[tokio::test]
+async fn the_headers_of_every_error_answer_are_kept_and_not_in_its_text() {
+    let server = stub().await;
+    Mock::given(wiremock::matchers::any())
+        .respond_with(
+            ResponseTemplate::new(429)
+                .insert_header("Retry-After", "5")
+                .insert_header("WWW-Authenticate", "Basic realm=planted-realm")
+                .insert_header("Set-Cookie", "session=planted-cookie"),
+        )
+        .mount(&server)
+        .await;
+    let error = process_instance_api::get_process_instance(
+        &configuration(&server),
+        process_instance_api::GetProcessInstanceParams { id: "x".to_owned() },
+    )
+    .await
+    .unwrap_err();
+    let headers = error.headers().unwrap();
+    assert_eq!(headers.get("retry-after").unwrap(), "5");
+    assert_eq!(
+        headers.get("www-authenticate").unwrap(),
+        "Basic realm=planted-realm"
+    );
+    let text = format!("{error} {error:?}");
+    assert!(
+        !text.contains("planted") && text.contains("retry-after"),
+        "{text}"
+    );
+}
+
+#[tokio::test]
+async fn the_typed_body_is_the_variant_of_the_status_never_the_first_that_fits() {
+    use operaton_rest_client::apis::{
+        process_instance_api::GetProcessInstanceError as E, user_api,
+    };
+    for (status, expected) in [(401, "Status401"), (404, "Status404"), (500, "Status500")] {
+        let server = stub().await;
+        answer(
+            &server,
+            status,
+            "application/json",
+            r#"{"type":"RestException","message":"m"}"#,
+        )
+        .await;
+        let error = process_instance_api::get_process_instance(
+            &configuration(&server),
+            process_instance_api::GetProcessInstanceParams { id: "x".to_owned() },
+        )
+        .await
+        .unwrap_err();
+        let Error::ResponseError(response) = error else {
+            panic!()
+        };
+        let name = match response.entity {
+            Some(E::Status401(_)) => "Status401",
+            Some(E::Status404(_)) => "Status404",
+            Some(E::Status500(_)) => "Status500",
+            other => panic!("{status}: {other:?}"),
+        };
+        assert_eq!(name, expected);
+    }
+    // a status the document does not name for the operation: no typed body
+    let server = stub().await;
+    answer(
+        &server,
+        502,
+        "application/json",
+        r#"{"type":"RestException","message":"m"}"#,
+    )
+    .await;
+    let error = process_instance_api::get_process_instance(
+        &configuration(&server),
+        process_instance_api::GetProcessInstanceParams { id: "x".to_owned() },
+    )
+    .await
+    .unwrap_err();
+    let Error::ResponseError(response) = error else {
+        panic!()
+    };
+    assert!(response.entity.is_none());
+    assert_eq!(response.error_type.as_deref(), Some("RestException"));
+    // the first variant of delete_user is a 403 with an untyped body, the second a 404
+    let server = stub().await;
+    answer(
+        &server,
+        404,
+        "application/json",
+        r#"{"type":"X","message":"m"}"#,
+    )
+    .await;
+    let error = user_api::delete_user(
+        &configuration(&server),
+        user_api::DeleteUserParams { id: "u".to_owned() },
+    )
+    .await
+    .unwrap_err();
+    let Error::ResponseError(response) = error else {
+        panic!()
+    };
+    assert!(
+        matches!(
+            response.entity,
+            Some(user_api::DeleteUserError::Status404(_))
+        ),
+        "{:?}",
+        response.entity
+    );
+}
+
+#[tokio::test]
+async fn a_client_that_follows_redirects_does_not_make_a_redirected_write_succeed() {
+    let target = stub().await;
+    Mock::given(wiremock::matchers::any())
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&target)
+        .await;
+    for code in [302, 307, 308] {
+        let engine = stub().await;
+        Mock::given(wiremock::matchers::any())
+            .respond_with(
+                ResponseTemplate::new(code)
+                    .insert_header("Location", format!("{}/login", target.uri())),
+            )
+            .mount(&engine)
+            .await;
+        // the user asks for a client that follows redirects: the policy is set after the user's function
+        let configuration = Configuration::builder()
+            .base_url(engine.uri())
+            .client_builder(|builder| builder.redirect(reqwest::redirect::Policy::limited(10)))
+            .build()
+            .unwrap();
+        let error = task_api::complete(
+            &configuration,
+            task_api::CompleteParams {
+                id: "t".to_owned(),
+                complete_task_dto: Some(
+                    serde_json::from_value(json!({"variables": {"s": {"value": "S3CRET"}}}))
+                        .unwrap(),
+                ),
+            },
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.status().map(|s| s.as_u16()), Some(code), "{error}");
+    }
+    assert!(
+        target.received_requests().await.unwrap().is_empty(),
+        "the redirect target got the request"
+    );
+}
+
+#[tokio::test]
+async fn default_headers_of_the_users_client_settings_are_not_in_the_debug_form() {
+    let configuration = Configuration::builder()
+        .client_builder(|builder| {
+            let mut headers = reqwest::header::HeaderMap::new();
+            headers.insert("x-api-key", "APIKEYSECRET".parse().unwrap());
+            builder.default_headers(headers)
+        })
+        .build()
+        .unwrap();
+    let text = format!(
+        "{configuration:?} {:?}",
+        Configuration::builder().client_builder(|b| b)
+    );
+    assert!(!text.contains("APIKEYSECRET"), "{text}");
+    // and the header is sent
+    let server = stub().await;
+    answer(&server, 200, "application/json", r#"{"version":"2.2.2"}"#).await;
+    let configuration = Configuration::builder()
+        .base_url(server.uri())
+        .client_builder(|builder| {
+            let mut headers = reqwest::header::HeaderMap::new();
+            headers.insert("x-api-key", "APIKEYSECRET".parse().unwrap());
+            builder.default_headers(headers)
+        })
+        .build()
+        .unwrap();
+    version_api::get_rest_api_version(&configuration)
+        .await
+        .unwrap();
+    assert_eq!(
+        requests(&server).await[0].headers.get("x-api-key").unwrap(),
+        "APIKEYSECRET"
+    );
+}
+
+#[tokio::test]
+async fn an_undocumented_204_is_nothing_not_an_error_and_not_an_empty_string() {
+    let server = stub().await;
+    Mock::given(wiremock::matchers::any())
+        .respond_with(ResponseTemplate::new(204))
+        .mount(&server)
+        .await;
+    let c = configuration(&server);
+    assert_eq!(
+        job_api::get_stacktrace(&c, job_api::GetStacktraceParams { id: "j".to_owned() })
+            .await
+            .unwrap(),
+        None
+    );
+    assert_eq!(
+        operaton_rest_client::apis::historic_job_log_api::get_stacktrace_historic_job_log(
+            &c,
+            operaton_rest_client::apis::historic_job_log_api::GetStacktraceHistoricJobLogParams {
+                id: "l".to_owned()
+            }
+        )
+        .await
+        .unwrap(),
+        None
+    );
+    assert_eq!(
+        operaton_rest_client::apis::historic_external_task_log_api::get_error_details_historic_external_task_log(
+            &c,
+            operaton_rest_client::apis::historic_external_task_log_api::GetErrorDetailsHistoricExternalTaskLogParams { id: "l".to_owned() }
+        )
+        .await
+        .unwrap(),
+        None
+    );
+    // a 200 with text is the text
+    server.reset().await;
+    answer(&server, 200, "text/plain", "java.lang.Error").await;
+    assert_eq!(
+        job_api::get_stacktrace(&c, job_api::GetStacktraceParams { id: "j".to_owned() })
+            .await
+            .unwrap()
+            .as_deref(),
+        Some("java.lang.Error")
+    );
+}
+
+#[tokio::test]
+async fn an_error_before_anything_is_sent_is_not_a_connection_error() {
+    let server = stub().await;
+    answer(&server, 204, "application/json", "").await;
+    // a date in a body that the engine's form cannot carry (an offset with seconds)
+    let dto = models::JobDuedateDto {
+        duedate: Some(Some(
+            chrono::DateTime::from_timestamp(0, 0)
+                .unwrap()
+                .with_timezone(&chrono::FixedOffset::east_opt(1801).unwrap()),
+        )),
+        ..Default::default()
+    };
+    let error = job_api::set_job_duedate(
+        &configuration(&server),
+        job_api::SetJobDuedateParams {
+            id: "j".to_owned(),
+            job_duedate_dto: Some(dto),
+        },
+    )
+    .await
+    .unwrap_err();
+    assert!(matches!(error, Error::Request(_)), "{error:?}");
+    assert!(
+        error.to_string().contains("nothing was sent") && error.to_string().contains("seconds"),
+        "{error}"
+    );
+    assert!(requests(&server).await.is_empty());
+}
+
+#[tokio::test]
+async fn the_text_of_an_error_carries_the_cause_once() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    drop(listener);
+    let configuration = Configuration::new(format!("http://127.0.0.1:{port}")).unwrap();
+    let error = version_api::get_rest_api_version(&configuration)
+        .await
+        .unwrap_err();
+    let text = error.to_string().to_lowercase();
+    assert!(
+        text.contains("refused") || text.contains("connect"),
+        "{text}"
+    );
+    // source() ends there: a reporter that walks the chain does not print the causes again
+    assert!(std::error::Error::source(&error).is_none());
+}
+
+#[tokio::test]
+async fn upload_names_are_checked_and_media_types_are_read_without_case() {
+    assert!(matches!(
+        Upload::from_bytes("a\r\nX: y.bpmn", "x"),
+        Err(operaton_rest_client::UploadError::ControlCharacter)
+    ));
+    assert!(matches!(
+        Upload::from_bytes("a\u{0}b", "x"),
+        Err(operaton_rest_client::UploadError::ControlCharacter)
+    ));
+    let text = format!(
+        "{:?}",
+        Upload::from_bytes("big.bin", vec![7u8; 5000]).unwrap()
+    );
+    assert!(
+        text.contains("5000 bytes") && !text.contains("7, 7"),
+        "{}",
+        &text[..text.len().min(200)]
+    );
+    let server = stub().await;
+    answer(
+        &server,
+        200,
+        "Application/JSON; charset=UTF-8",
+        r#"{"version":"2.2.2"}"#,
+    )
+    .await;
+    assert_eq!(
+        serde_json::to_value(
+            version_api::get_rest_api_version(&configuration(&server))
+                .await
+                .unwrap()
+        )
+        .unwrap()["version"],
+        "2.2.2"
+    );
+}
+
+#[test]
+fn basic_credentials_debug_form_hides_the_password() {
+    let auth = operaton_rest_client::BasicAuth::new("demo", "s3cr3t").unwrap();
+    assert_eq!(
+        format!("{auth:?}"),
+        "BasicAuth { user: \"demo\", password: \"[REDACTED]\" }"
+    );
+}
+
+// ---- further behaviours of the client
+
+#[tokio::test]
+async fn an_empty_binary_answer_is_an_empty_file_not_an_error() {
+    let server = stub().await;
+    answer(&server, 200, "image/png", "").await;
+    let diagram = process_definition_api::get_process_definition_diagram(
+        &configuration(&server),
+        process_definition_api::GetProcessDefinitionDiagramParams { id: "d".to_owned() },
+    )
+    .await
+    .unwrap();
+    assert_eq!(diagram.status().as_u16(), 200);
+    assert!(diagram.bytes().await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn text_after_the_json_is_unreadable_for_every_result_shape() {
+    for body in ["[]<html>", "[] []", "[]x"] {
+        let server = stub().await;
+        answer(&server, 200, "application/json", body).await;
+        let c = configuration(&server);
+        assert!(
+            matches!(
+                task_api::get_tasks(&c, Default::default()).await,
+                Err(Error::Unreadable(_))
+            ),
+            "{body}: list"
+        );
+        let server = stub().await;
+        answer(
+            &server,
+            200,
+            "application/json",
+            &format!("{{\"version\":\"1\"}}{body}"),
+        )
+        .await;
+        assert!(
+            matches!(
+                version_api::get_rest_api_version(&configuration(&server)).await,
+                Err(Error::Unreadable(_))
+            ),
+            "{body}: model"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_date_in_an_untyped_query_parameter_goes_out_in_the_engines_form() {
+    use operaton_rest_client::apis::historic_variable_instance_api as api;
+    let server = stub().await;
+    answer(&server, 200, "application/json", "[]").await;
+    let due = date("2030-01-23T13:42:42.123987+05:30");
+    api::get_historic_variable_instances(
+        &configuration(&server),
+        api::GetHistoricVariableInstancesParams {
+            variable_value: Some(operaton_rest_client::date_value(&due).unwrap()),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let sent = requests(&server).await;
+    let value = sent[0]
+        .url
+        .query_pairs()
+        .find(|(k, _)| k == "variableValue")
+        .unwrap()
+        .1
+        .to_string();
+    assert_eq!(value, "2030-01-23T13:42:42.123+0530");
+}
+
+#[tokio::test]
+async fn a_request_of_our_own_gets_no_credentials_and_no_other_origin() {
+    let server = stub().await;
+    answer(&server, 200, "application/json", "{}").await;
+    let c = Configuration::builder()
+        .base_url(server.uri())
+        .bearer_token("SECRET-TOKEN")
+        .build()
+        .unwrap();
+    c.client()
+        .get(format!("{}/x", c.base_url()))
+        .send()
+        .await
+        .unwrap();
+    assert!(requests(&server).await[0]
+        .headers
+        .get("authorization")
+        .is_none());
+}
+
+#[tokio::test]
+async fn a_cut_short_success_answer_is_an_error_for_every_operation_kind() {
+    let head =
+        |ct: &str| format!("HTTP/1.1 200 OK\r\nContent-Type: {ct}\r\nContent-Length: 100\r\n\r\n[");
+    let json = head("application/json");
+    let c = |url: String| {
+        Configuration::builder()
+            .base_url(url)
+            .timeout(Duration::from_millis(700))
+            .build()
+            .unwrap()
+    };
+    // model, list, text, void
+    for stall in [false, true] {
+        let url = cut_answer(&json, stall).await;
+        let e = version_api::get_rest_api_version(&c(url))
+            .await
+            .unwrap_err();
+        assert!(!matches!(e, Error::ResponseError(_)), "{e}");
+        let url = cut_answer(&json, stall).await;
+        assert!(task_api::get_tasks(&c(url), Default::default())
+            .await
+            .is_err());
+        let url = cut_answer(&head("text/plain"), stall).await;
+        assert!(job_api::get_stacktrace(
+            &c(url),
+            job_api::GetStacktraceParams { id: "j".to_owned() }
+        )
+        .await
+        .is_err());
+        let url = cut_answer(&head("text/plain"), stall).await;
+        assert!(
+            deployment_api::delete_deployment(
+                &c(url),
+                deployment_api::DeleteDeploymentParams {
+                    id: "d".to_owned(),
+                    ..Default::default()
+                }
+            )
+            .await
+            .is_err(),
+            "void operation, stall={stall}"
+        );
+        // binary: the answer is the response; reading its body fails, so there is no complete result
+        let url = cut_answer(&head("image/png"), stall).await;
+        let response = process_definition_api::get_process_definition_diagram(
+            &c(url),
+            process_definition_api::GetProcessDefinitionDiagramParams { id: "d".to_owned() },
+        )
+        .await
+        .unwrap();
+        assert!(response.bytes().await.is_err(), "binary, stall={stall}");
+    }
+}
+
+#[tokio::test]
+async fn every_public_setting_has_an_effect_on_a_request() {
+    let server = stub().await;
+    Mock::given(wiremock::matchers::any())
+        .respond_with(
+            ResponseTemplate::new(200)
+                .set_body_raw(r#"{"version":"2"}"#, "application/json")
+                .set_delay(Duration::from_millis(1200)),
+        )
+        .mount(&server)
+        .await;
+    let base = || Configuration::builder().base_url(server.uri());
+    // timeout and no_timeout, also changed later
+    let short = base().timeout(Duration::from_millis(300)).build().unwrap();
+    let e = version_api::get_rest_api_version(&short).await.unwrap_err();
+    assert!(matches!(&e, Error::Reqwest(r) if r.is_timeout()), "{e}");
+    version_api::get_rest_api_version(&base().no_timeout().build().unwrap())
+        .await
+        .unwrap();
+    assert!(version_api::get_rest_api_version(
+        &short.with_timeout(Duration::from_millis(200)).unwrap()
+    )
+    .await
+    .is_err());
+    version_api::get_rest_api_version(&short.with_timeout(Duration::from_secs(5)).unwrap())
+        .await
+        .unwrap();
+    // user_agent, client_builder, base_url, basic_auth, bearer_token
+    let c = base()
+        .user_agent("my-agent/1")
+        .client_builder(|b| {
+            b.default_headers(
+                [(
+                    reqwest::header::HeaderName::from_static("x-extra"),
+                    "1".parse().unwrap(),
+                )]
+                .into_iter()
+                .collect(),
+            )
+        })
+        .basic_auth("u", "p")
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap();
+    version_api::get_rest_api_version(&c).await.unwrap();
+    version_api::get_rest_api_version(&c.with_bearer_token("t").unwrap())
+        .await
+        .unwrap();
+    let sent = requests(&server).await;
+    let last = &sent[sent.len() - 2];
+    assert_eq!(last.headers.get("user-agent").unwrap(), "my-agent/1");
+    assert_eq!(last.headers.get("x-extra").unwrap(), "1");
+    assert_eq!(last.headers.get("authorization").unwrap(), "Basic dTpw");
+    let copy = &sent[sent.len() - 1];
+    assert_eq!(copy.headers.get("authorization").unwrap(), "Bearer t");
+    assert_eq!(
+        copy.headers.get("user-agent").unwrap(),
+        "my-agent/1",
+        "the copy keeps the settings"
+    );
+}
+
+#[tokio::test]
+async fn a_model_that_holds_a_secret_model_does_not_show_it_either() {
+    let user: models::UserDto = serde_json::from_value(json!({
+        "profile": {"id": "u", "firstName": "A"},
+        "credentials": {"password": "NESTED-SECRET", "authenticatedUserPassword": "NESTED-SECRET-2"}
+    }))
+    .unwrap();
+    // the model really holds the secret ...
+    assert!(serde_json::to_string(&user)
+        .unwrap()
+        .contains("NESTED-SECRET"));
+    // ... and no text form of it shows it
+    for text in [
+        format!("{user:?}"),
+        format!("{user:#?}"),
+        format!("{:?}", vec![user.clone()]),
+        format!("{:?}", Some(&user)),
+    ] {
+        assert!(!text.contains("NESTED-SECRET"), "{text}");
+    }
+    // every model file that names a secret model is this one (a new one would have to be added)
+    let mut holders = vec![];
+    for entry in
+        std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src/output/models")).unwrap()
+    {
+        let path = entry.unwrap().path();
+        let text = std::fs::read_to_string(&path).unwrap();
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        if name != "mod.rs"
+            && !name.contains("credentials")
+            && !name.contains("password_policy_request")
+            && [
+                "UserCredentialsDto",
+                "BasicUserCredentialsDto",
+                "PasswordPolicyRequestDto",
+            ]
+            .iter()
+            .any(|m| text.contains(m))
+        {
+            holders.push(name);
+        }
+    }
+    assert_eq!(holders, ["user_dto.rs"]);
+}
+
+#[tokio::test]
+async fn an_unusable_charset_never_costs_the_status() {
+    for charset in ["hex", "utf-7", "no-such-charset", "\"\""] {
+        let server = stub().await;
+        answer(
+            &server,
+            502,
+            &format!("text/html; charset={charset}"),
+            "<h1>Bad Gateway</h1>",
+        )
+        .await;
+        let e = version_api::get_rest_api_version(&configuration(&server))
+            .await
+            .unwrap_err();
+        assert_eq!(e.status().map(|s| s.as_u16()), Some(502), "{charset}: {e}");
+        assert!(matches!(e, Error::ResponseError(_)));
+        let server = stub().await;
+        answer(
+            &server,
+            200,
+            &format!("application/json; charset={charset}"),
+            r#"{"version":"1"}"#,
+        )
+        .await;
+        let e = version_api::get_rest_api_version(&configuration(&server)).await;
+        assert!(
+            matches!(e, Err(Error::Unreadable(_))) || e.is_ok(),
+            "{charset}"
+        );
+        // a binary answer with a bad charset is still the response
+        let server = stub().await;
+        answer(&server, 500, &format!("image/png; charset={charset}"), "x").await;
+        let e = process_definition_api::get_process_definition_diagram(
+            &configuration(&server),
+            process_definition_api::GetProcessDefinitionDiagramParams { id: "d".to_owned() },
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(e.status().map(|s| s.as_u16()), Some(500), "{charset}");
+    }
+}
+
+#[tokio::test]
+async fn the_configurations_credentials_win_over_a_default_authorization_header() {
+    let server = stub().await;
+    answer(&server, 200, "application/json", r#"{"version":"1"}"#).await;
+    let c = Configuration::builder()
+        .base_url(server.uri())
+        .client_builder(|b| {
+            b.default_headers(
+                [(
+                    reqwest::header::AUTHORIZATION,
+                    "Bearer FROM-DEFAULT".parse().unwrap(),
+                )]
+                .into_iter()
+                .collect(),
+            )
+        })
+        .bearer_token("FROM-CONFIGURATION")
+        .build()
+        .unwrap();
+    version_api::get_rest_api_version(&c).await.unwrap();
+    // without credentials in the configuration the default header of the user's own settings is sent
+    version_api::get_rest_api_version(&c.without_credentials())
+        .await
+        .unwrap();
+    let sent = requests(&server).await;
+    assert_eq!(
+        sent[0].headers.get("authorization").unwrap(),
+        "Bearer FROM-CONFIGURATION"
+    );
+    assert_eq!(
+        sent[1].headers.get("authorization").unwrap(),
+        "Bearer FROM-DEFAULT"
+    );
 }

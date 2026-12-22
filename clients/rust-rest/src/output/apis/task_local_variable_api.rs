@@ -18,6 +18,75 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`delete_task_local_variable`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteTaskLocalVariableParams {
+    /// The id of the task to delete the variable from.
+    pub id: String,
+    /// The name of the variable to be removed.
+    pub var_name: String
+}
+
+/// struct for passing parameters to the method [`get_task_local_variable`]
+#[derive(Clone, Debug, Default)]
+pub struct GetTaskLocalVariableParams {
+    /// The id of the task to retrieve the variable from.
+    pub id: String,
+    /// The name of the variable to get
+    pub var_name: String,
+    /// Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on the server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  Note: While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
+    pub deserialize_value: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_task_local_variable_binary`]
+#[derive(Clone, Debug, Default)]
+pub struct GetTaskLocalVariableBinaryParams {
+    /// The id of the task to retrieve the variable for.
+    pub id: String,
+    /// The name of the variable to retrieve.
+    pub var_name: String
+}
+
+/// struct for passing parameters to the method [`get_task_local_variables`]
+#[derive(Clone, Debug, Default)]
+pub struct GetTaskLocalVariablesParams {
+    /// The id of the task to retrieve the variables from.
+    pub id: String,
+    /// Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on the server side (default `true`).  If set to `true`, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to `false`, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note:** While `true` is the default value for reasons of backward compatibility, we recommend setting this parameter to `false` when developing web applications that are independent of the Java process applications deployed to the engine.
+    pub deserialize_values: Option<bool>
+}
+
+/// struct for passing parameters to the method [`modify_task_local_variables`]
+#[derive(Clone, Debug, Default)]
+pub struct ModifyTaskLocalVariablesParams {
+    /// The id of the task to set variables for.
+    pub id: String,
+    pub patch_variables_dto: Option<models::PatchVariablesDto>
+}
+
+/// struct for passing parameters to the method [`put_task_local_variable`]
+#[derive(Clone, Debug, Default)]
+pub struct PutTaskLocalVariableParams {
+    /// The id of the task to set the variable for.
+    pub id: String,
+    /// The name of the variable to set.
+    pub var_name: String,
+    pub variable_value_dto: Option<models::VariableValueDto>
+}
+
+/// struct for passing parameters to the method [`set_binary_task_local_variable`]
+#[derive(Clone, Debug, Default)]
+pub struct SetBinaryTaskLocalVariableParams {
+    /// The id of the task to retrieve the variable for.
+    pub id: String,
+    /// The name of the variable to retrieve.
+    pub var_name: String,
+    /// The binary data to be set. For File variables, this multipart can contain the filename, binary value and MIME type of the file variable to be set Only the filename is mandatory.
+    pub data: Option<crate::upload::Upload>,
+    /// The name of the variable type. Either Bytes for a byte array variable or File for a file variable.
+    pub value_type: Option<String>
+}
+
 
 /// struct for typed errors of method [`delete_task_local_variable`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -90,20 +159,14 @@ pub enum SetBinaryTaskLocalVariableError {
 
 
 /// Removes a local variable from a task by id.
-pub async fn delete_task_local_variable(configuration: &configuration::Configuration, id: &str, var_name: &str) -> Result<(), Error<DeleteTaskLocalVariableError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_var_name = var_name;
+pub async fn delete_task_local_variable(configuration: &configuration::Configuration, params: DeleteTaskLocalVariableParams) -> Result<(), Error<DeleteTaskLocalVariableError>> {
 
-    let uri_str = format!("{}/task/{id}/localVariables/{varName}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, varName=crate::apis::path_segment(p_path_var_name)?);
+    let uri_str = format!("{}/task/{id}/localVariables/{varName}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, varName=crate::apis::path_segment(&params.var_name)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -113,31 +176,22 @@ pub async fn delete_task_local_variable(configuration: &configuration::Configura
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteTaskLocalVariableError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves a variable from the context of a given task by id.
-pub async fn get_task_local_variable(configuration: &configuration::Configuration, id: &str, var_name: &str, deserialize_value: Option<bool>) -> Result<models::VariableValueDto, Error<GetTaskLocalVariableError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_var_name = var_name;
-    let p_query_deserialize_value = deserialize_value;
+pub async fn get_task_local_variable(configuration: &configuration::Configuration, params: GetTaskLocalVariableParams) -> Result<models::VariableValueDto, Error<GetTaskLocalVariableError>> {
 
-    let uri_str = format!("{}/task/{id}/localVariables/{varName}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, varName=crate::apis::path_segment(p_path_var_name)?);
+    let uri_str = format!("{}/task/{id}/localVariables/{varName}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, varName=crate::apis::path_segment(&params.var_name)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_deserialize_value {
+    if let Some(ref param_value) = params.deserialize_value {
         req_builder = req_builder.query(&[("deserializeValue", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -158,27 +212,19 @@ pub async fn get_task_local_variable(configuration: &configuration::Configuratio
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::VariableValueDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetTaskLocalVariableError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves a binary variable from the context of a given task by id. Applicable for byte array and file variables.
-pub async fn get_task_local_variable_binary(configuration: &configuration::Configuration, id: &str, var_name: &str) -> Result<reqwest::Response, Error<GetTaskLocalVariableBinaryError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_var_name = var_name;
+pub async fn get_task_local_variable_binary(configuration: &configuration::Configuration, params: GetTaskLocalVariableBinaryParams) -> Result<reqwest::Response, Error<GetTaskLocalVariableBinaryError>> {
 
-    let uri_str = format!("{}/task/{id}/localVariables/{varName}/data", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, varName=crate::apis::path_segment(p_path_var_name)?);
+    let uri_str = format!("{}/task/{id}/localVariables/{varName}/data", configuration.base_path, id=crate::apis::path_segment(&params.id)?, varName=crate::apis::path_segment(&params.var_name)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -188,30 +234,22 @@ pub async fn get_task_local_variable_binary(configuration: &configuration::Confi
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetTaskLocalVariableBinaryError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves all variables of a given task by id.
-pub async fn get_task_local_variables(configuration: &configuration::Configuration, id: &str, deserialize_values: Option<bool>) -> Result<std::collections::HashMap<String, models::VariableValueDto>, Error<GetTaskLocalVariablesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_deserialize_values = deserialize_values;
+pub async fn get_task_local_variables(configuration: &configuration::Configuration, params: GetTaskLocalVariablesParams) -> Result<std::collections::HashMap<String, models::VariableValueDto>, Error<GetTaskLocalVariablesError>> {
 
-    let uri_str = format!("{}/task/{id}/localVariables", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/task/{id}/localVariables", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_deserialize_values {
+    if let Some(ref param_value) = params.deserialize_values {
         req_builder = req_builder.query(&[("deserializeValues", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -232,28 +270,20 @@ pub async fn get_task_local_variables(configuration: &configuration::Configurati
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetTaskLocalVariablesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Updates or deletes the variables in the context of a task. Updates precede deletions. So, if a variable is updated AND deleted, the deletion overrides the update.
-pub async fn modify_task_local_variables(configuration: &configuration::Configuration, id: &str, patch_variables_dto: Option<models::PatchVariablesDto>) -> Result<(), Error<ModifyTaskLocalVariablesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_patch_variables_dto = patch_variables_dto;
+pub async fn modify_task_local_variables(configuration: &configuration::Configuration, params: ModifyTaskLocalVariablesParams) -> Result<(), Error<ModifyTaskLocalVariablesError>> {
 
-    let uri_str = format!("{}/task/{id}/localVariables", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/task/{id}/localVariables", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_patch_variables_dto);
+    req_builder = req_builder.json(&params.patch_variables_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -263,29 +293,20 @@ pub async fn modify_task_local_variables(configuration: &configuration::Configur
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<ModifyTaskLocalVariablesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Sets a variable in the context of a given task.
-pub async fn put_task_local_variable(configuration: &configuration::Configuration, id: &str, var_name: &str, variable_value_dto: Option<models::VariableValueDto>) -> Result<(), Error<PutTaskLocalVariableError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_var_name = var_name;
-    let p_body_variable_value_dto = variable_value_dto;
+pub async fn put_task_local_variable(configuration: &configuration::Configuration, params: PutTaskLocalVariableParams) -> Result<(), Error<PutTaskLocalVariableError>> {
 
-    let uri_str = format!("{}/task/{id}/localVariables/{varName}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, varName=crate::apis::path_segment(p_path_var_name)?);
+    let uri_str = format!("{}/task/{id}/localVariables/{varName}", configuration.base_path, id=crate::apis::path_segment(&params.id)?, varName=crate::apis::path_segment(&params.var_name)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_variable_value_dto);
+    req_builder = req_builder.json(&params.variable_value_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -295,34 +316,24 @@ pub async fn put_task_local_variable(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<PutTaskLocalVariableError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Sets the serialized value for a binary variable or the binary value for a file variable.
-pub async fn set_binary_task_local_variable(configuration: &configuration::Configuration, id: &str, var_name: &str, data: Option<crate::upload::Upload>, value_type: Option<&str>) -> Result<(), Error<SetBinaryTaskLocalVariableError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_path_var_name = var_name;
-    let p_form_data = data;
-    let p_form_value_type = value_type;
+pub async fn set_binary_task_local_variable(configuration: &configuration::Configuration, params: SetBinaryTaskLocalVariableParams) -> Result<(), Error<SetBinaryTaskLocalVariableError>> {
 
-    let uri_str = format!("{}/task/{id}/localVariables/{varName}/data", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?, varName=crate::apis::path_segment(p_path_var_name)?);
+    let uri_str = format!("{}/task/{id}/localVariables/{varName}/data", configuration.base_path, id=crate::apis::path_segment(&params.id)?, varName=crate::apis::path_segment(&params.var_name)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
     let mut multipart_form = reqwest::multipart::Form::new();
-    if let Some(param_value) = p_form_data {
+    if let Some(param_value) = params.data {
         multipart_form = multipart_form.part("data", param_value.into_part()?);
     }
-    if let Some(param_value) = p_form_value_type {
+    if let Some(param_value) = params.value_type {
         multipart_form = multipart_form.text("valueType", param_value.to_string());
     }
     req_builder = req_builder.multipart(multipart_form);
@@ -335,9 +346,83 @@ pub async fn set_binary_task_local_variable(configuration: &configuration::Confi
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetBinaryTaskLocalVariableError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for DeleteTaskLocalVariableError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetTaskLocalVariableError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetTaskLocalVariableBinaryError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetTaskLocalVariablesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for ModifyTaskLocalVariablesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for PutTaskLocalVariableError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetBinaryTaskLocalVariableError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}

@@ -40,7 +40,9 @@ async fn count(configuration: &Configuration) -> Result<i64, String> {
         .map_err(|e| e.to_string())?;
     let result = historic_process_instance_api::query_historic_process_instances_count(
         configuration,
-        Some(query),
+        historic_process_instance_api::QueryHistoricProcessInstancesCountParams {
+            historic_process_instance_query_dto: Some(query),
+        },
     )
     .await
     .map_err(|e| e.to_string())?;

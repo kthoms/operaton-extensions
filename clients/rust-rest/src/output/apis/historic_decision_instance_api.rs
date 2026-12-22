@@ -18,6 +18,159 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`delete_async`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteAsyncParams {
+    pub delete_historic_decision_instances_dto: Option<models::DeleteHistoricDecisionInstancesDto>
+}
+
+/// struct for passing parameters to the method [`get_historic_decision_instance`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricDecisionInstanceParams {
+    /// The id of the historic decision instance to be retrieved.
+    pub id: String,
+    /// Include input values in the result. Value may only be `true`, as `false` is the default behavior.
+    pub include_inputs: Option<bool>,
+    /// Include output values in the result. Value may only be `true`, as `false` is the default behavior.
+    pub include_outputs: Option<bool>,
+    /// Disables fetching of byte array input and output values. Value may only be `true`, as `false` is the default behavior.
+    pub disable_binary_fetching: Option<bool>,
+    /// Disables deserialization of input and output values that are custom objects. Value may only be `true`, as `false` is the default behavior.
+    pub disable_custom_object_deserialization: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_historic_decision_instances`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricDecisionInstancesParams {
+    /// Filter by decision instance id.
+    pub decision_instance_id: Option<String>,
+    /// Filter by decision instance ids. Must be a comma-separated list of decision instance ids.
+    pub decision_instance_id_in: Option<String>,
+    /// Filter by the decision definition the instances belongs to.
+    pub decision_definition_id: Option<String>,
+    /// Filter by the decision definitions the instances belongs to. Must be a comma-separated list of decision definition ids.
+    pub decision_definition_id_in: Option<String>,
+    /// Filter by the key of the decision definition the instances belongs to.
+    pub decision_definition_key: Option<String>,
+    /// Filter by the keys of the decision definition the instances belongs to. Must be a comma- separated list of decision definition keys.
+    pub decision_definition_key_in: Option<String>,
+    /// Filter by the name of the decision definition the instances belongs to.
+    pub decision_definition_name: Option<String>,
+    /// Filter by the name of the decision definition the instances belongs to, that the parameter is a substring of.
+    pub decision_definition_name_like: Option<String>,
+    /// Filter by the process definition the instances belongs to.
+    pub process_definition_id: Option<String>,
+    /// Filter by the key of the process definition the instances belongs to.
+    pub process_definition_key: Option<String>,
+    /// Filter by the process instance the instances belongs to.
+    pub process_instance_id: Option<String>,
+    /// Filter by the case definition the instances belongs to.
+    pub case_definition_id: Option<String>,
+    /// Filter by the key of the case definition the instances belongs to.
+    pub case_definition_key: Option<String>,
+    /// Filter by the case instance the instances belongs to.
+    pub case_instance_id: Option<String>,
+    /// Filter by the activity ids the instances belongs to. Must be a comma-separated list of acitvity ids.
+    pub activity_id_in: Option<String>,
+    /// Filter by the activity instance ids the instances belongs to. Must be a comma-separated list of acitvity instance ids.
+    pub activity_instance_id_in: Option<String>,
+    /// Filter by a comma-separated list of tenant ids. A historic decision instance must have one of the given tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include historic decision instances that belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Restrict to instances that were evaluated before the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM- dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub evaluated_before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to instances that were evaluated after the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM- dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub evaluated_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to instances that were evaluated by the given user.
+    pub user_id: Option<String>,
+    /// Restrict to instances that have a given root decision instance id. This also includes the decision instance with the given id.
+    pub root_decision_instance_id: Option<String>,
+    /// Restrict to instances those are the root decision instance of an evaluation. Value may only be `true`, as `false` is the default behavior.
+    pub root_decision_instances_only: Option<bool>,
+    /// Filter by the decision requirements definition the instances belongs to.
+    pub decision_requirements_definition_id: Option<String>,
+    /// Filter by the key of the decision requirements definition the instances belongs to.
+    pub decision_requirements_definition_key: Option<String>,
+    /// Include input values in the result. Value may only be `true`, as `false` is the default behavior.
+    pub include_inputs: Option<bool>,
+    /// Include output values in the result. Value may only be `true`, as `false` is the default behavior.
+    pub include_outputs: Option<bool>,
+    /// Disables fetching of byte array input and output values. Value may only be `true`, as `false` is the default behavior.
+    pub disable_binary_fetching: Option<bool>,
+    /// Disables deserialization of input and output values that are custom objects. Value may only be `true`, as `false` is the default behavior.
+    pub disable_custom_object_deserialization: Option<bool>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>
+}
+
+/// struct for passing parameters to the method [`get_historic_decision_instances_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetHistoricDecisionInstancesCountParams {
+    /// Filter by decision instance id.
+    pub decision_instance_id: Option<String>,
+    /// Filter by decision instance ids. Must be a comma-separated list of decision instance ids.
+    pub decision_instance_id_in: Option<String>,
+    /// Filter by the decision definition the instances belongs to.
+    pub decision_definition_id: Option<String>,
+    /// Filter by the decision definitions the instances belongs to. Must be a comma-separated list of decision definition ids.
+    pub decision_definition_id_in: Option<String>,
+    /// Filter by the key of the decision definition the instances belongs to.
+    pub decision_definition_key: Option<String>,
+    /// Filter by the keys of the decision definition the instances belongs to. Must be a comma- separated list of decision definition keys.
+    pub decision_definition_key_in: Option<String>,
+    /// Filter by the name of the decision definition the instances belongs to.
+    pub decision_definition_name: Option<String>,
+    /// Filter by the name of the decision definition the instances belongs to, that the parameter is a substring of.
+    pub decision_definition_name_like: Option<String>,
+    /// Filter by the process definition the instances belongs to.
+    pub process_definition_id: Option<String>,
+    /// Filter by the key of the process definition the instances belongs to.
+    pub process_definition_key: Option<String>,
+    /// Filter by the process instance the instances belongs to.
+    pub process_instance_id: Option<String>,
+    /// Filter by the case definition the instances belongs to.
+    pub case_definition_id: Option<String>,
+    /// Filter by the key of the case definition the instances belongs to.
+    pub case_definition_key: Option<String>,
+    /// Filter by the case instance the instances belongs to.
+    pub case_instance_id: Option<String>,
+    /// Filter by the activity ids the instances belongs to. Must be a comma-separated list of acitvity ids.
+    pub activity_id_in: Option<String>,
+    /// Filter by the activity instance ids the instances belongs to. Must be a comma-separated list of acitvity instance ids.
+    pub activity_instance_id_in: Option<String>,
+    /// Filter by a comma-separated list of tenant ids. A historic decision instance must have one of the given tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include historic decision instances that belong to no tenant. Value may only be `true`, as `false` is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Restrict to instances that were evaluated before the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM- dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub evaluated_before: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to instances that were evaluated after the given date. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM- dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.000+0200`.
+    pub evaluated_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Restrict to instances that were evaluated by the given user.
+    pub user_id: Option<String>,
+    /// Restrict to instances that have a given root decision instance id. This also includes the decision instance with the given id.
+    pub root_decision_instance_id: Option<String>,
+    /// Restrict to instances those are the root decision instance of an evaluation. Value may only be `true`, as `false` is the default behavior.
+    pub root_decision_instances_only: Option<bool>,
+    /// Filter by the decision requirements definition the instances belongs to.
+    pub decision_requirements_definition_id: Option<String>,
+    /// Filter by the key of the decision requirements definition the instances belongs to.
+    pub decision_requirements_definition_key: Option<String>
+}
+
+/// struct for passing parameters to the method [`set_removal_time_async_historic_decision_instance`]
+#[derive(Clone, Debug, Default)]
+pub struct SetRemovalTimeAsyncHistoricDecisionInstanceParams {
+    pub set_removal_time_to_historic_decision_instances_dto: Option<models::SetRemovalTimeToHistoricDecisionInstancesDto>
+}
+
 
 /// struct for typed errors of method [`delete_async`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -71,20 +224,15 @@ pub enum SetRemovalTimeAsyncHistoricDecisionInstanceError {
 
 
 /// Delete multiple historic decision instances asynchronously (batch). At least `historicDecisionInstanceIds` or `historicDecisionInstanceQuery`  has to be provided. If both are provided then all instances matching query  criterion and instances from the list will be deleted.
-pub async fn delete_async(configuration: &configuration::Configuration, delete_historic_decision_instances_dto: Option<models::DeleteHistoricDecisionInstancesDto>) -> Result<models::BatchDto, Error<DeleteAsyncError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_delete_historic_decision_instances_dto = delete_historic_decision_instances_dto;
+pub async fn delete_async(configuration: &configuration::Configuration, params: DeleteAsyncParams) -> Result<models::BatchDto, Error<DeleteAsyncError>> {
 
-    let uri_str = format!("{}/history/decision-instance/delete", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/decision-instance/delete", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_delete_historic_decision_instances_dto);
+    req_builder = req_builder.json(&params.delete_historic_decision_instances_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -105,42 +253,31 @@ pub async fn delete_async(configuration: &configuration::Configuration, delete_h
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteAsyncError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves a historic decision instance by id, according to the  `HistoricDecisionInstance` interface in the engine.
-pub async fn get_historic_decision_instance(configuration: &configuration::Configuration, id: &str, include_inputs: Option<bool>, include_outputs: Option<bool>, disable_binary_fetching: Option<bool>, disable_custom_object_deserialization: Option<bool>) -> Result<models::HistoricDecisionInstanceDto, Error<GetHistoricDecisionInstanceError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_include_inputs = include_inputs;
-    let p_query_include_outputs = include_outputs;
-    let p_query_disable_binary_fetching = disable_binary_fetching;
-    let p_query_disable_custom_object_deserialization = disable_custom_object_deserialization;
+pub async fn get_historic_decision_instance(configuration: &configuration::Configuration, params: GetHistoricDecisionInstanceParams) -> Result<models::HistoricDecisionInstanceDto, Error<GetHistoricDecisionInstanceError>> {
 
-    let uri_str = format!("{}/history/decision-instance/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/history/decision-instance/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_include_inputs {
+    if let Some(ref param_value) = params.include_inputs {
         req_builder = req_builder.query(&[("includeInputs", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_outputs {
+    if let Some(ref param_value) = params.include_outputs {
         req_builder = req_builder.query(&[("includeOutputs", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_disable_binary_fetching {
+    if let Some(ref param_value) = params.disable_binary_fetching {
         req_builder = req_builder.query(&[("disableBinaryFetching", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_disable_custom_object_deserialization {
+    if let Some(ref param_value) = params.disable_custom_object_deserialization {
         req_builder = req_builder.query(&[("disableCustomObjectDeserialization", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -161,157 +298,118 @@ pub async fn get_historic_decision_instance(configuration: &configuration::Confi
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::HistoricDecisionInstanceDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricDecisionInstanceError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for historic decision instances that fulfill the given parameters.  The size of the result set can be retrieved by using the  [Get Historic Decision Instance Count](#tag/Historic-Decision-Instance/operation/getHistoricDecisionInstancesCount)  method.
-pub async fn get_historic_decision_instances(configuration: &configuration::Configuration, decision_instance_id: Option<&str>, decision_instance_id_in: Option<&str>, decision_definition_id: Option<&str>, decision_definition_id_in: Option<&str>, decision_definition_key: Option<&str>, decision_definition_key_in: Option<&str>, decision_definition_name: Option<&str>, decision_definition_name_like: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, process_instance_id: Option<&str>, case_definition_id: Option<&str>, case_definition_key: Option<&str>, case_instance_id: Option<&str>, activity_id_in: Option<&str>, activity_instance_id_in: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, evaluated_before: Option<chrono::DateTime<chrono::FixedOffset>>, evaluated_after: Option<chrono::DateTime<chrono::FixedOffset>>, user_id: Option<&str>, root_decision_instance_id: Option<&str>, root_decision_instances_only: Option<bool>, decision_requirements_definition_id: Option<&str>, decision_requirements_definition_key: Option<&str>, include_inputs: Option<bool>, include_outputs: Option<bool>, disable_binary_fetching: Option<bool>, disable_custom_object_deserialization: Option<bool>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::HistoricDecisionInstanceDto>, Error<GetHistoricDecisionInstancesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_decision_instance_id = decision_instance_id;
-    let p_query_decision_instance_id_in = decision_instance_id_in;
-    let p_query_decision_definition_id = decision_definition_id;
-    let p_query_decision_definition_id_in = decision_definition_id_in;
-    let p_query_decision_definition_key = decision_definition_key;
-    let p_query_decision_definition_key_in = decision_definition_key_in;
-    let p_query_decision_definition_name = decision_definition_name;
-    let p_query_decision_definition_name_like = decision_definition_name_like;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_case_definition_id = case_definition_id;
-    let p_query_case_definition_key = case_definition_key;
-    let p_query_case_instance_id = case_instance_id;
-    let p_query_activity_id_in = activity_id_in;
-    let p_query_activity_instance_id_in = activity_instance_id_in;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_evaluated_before = evaluated_before;
-    let p_query_evaluated_after = evaluated_after;
-    let p_query_user_id = user_id;
-    let p_query_root_decision_instance_id = root_decision_instance_id;
-    let p_query_root_decision_instances_only = root_decision_instances_only;
-    let p_query_decision_requirements_definition_id = decision_requirements_definition_id;
-    let p_query_decision_requirements_definition_key = decision_requirements_definition_key;
-    let p_query_include_inputs = include_inputs;
-    let p_query_include_outputs = include_outputs;
-    let p_query_disable_binary_fetching = disable_binary_fetching;
-    let p_query_disable_custom_object_deserialization = disable_custom_object_deserialization;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
+pub async fn get_historic_decision_instances(configuration: &configuration::Configuration, params: GetHistoricDecisionInstancesParams) -> Result<Vec<models::HistoricDecisionInstanceDto>, Error<GetHistoricDecisionInstancesError>> {
 
-    let uri_str = format!("{}/history/decision-instance", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/decision-instance", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_decision_instance_id {
+    if let Some(ref param_value) = params.decision_instance_id {
         req_builder = req_builder.query(&[("decisionInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_instance_id_in {
+    if let Some(ref param_value) = params.decision_instance_id_in {
         req_builder = req_builder.query(&[("decisionInstanceIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_definition_id {
+    if let Some(ref param_value) = params.decision_definition_id {
         req_builder = req_builder.query(&[("decisionDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_definition_id_in {
+    if let Some(ref param_value) = params.decision_definition_id_in {
         req_builder = req_builder.query(&[("decisionDefinitionIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_definition_key {
+    if let Some(ref param_value) = params.decision_definition_key {
         req_builder = req_builder.query(&[("decisionDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_definition_key_in {
+    if let Some(ref param_value) = params.decision_definition_key_in {
         req_builder = req_builder.query(&[("decisionDefinitionKeyIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_definition_name {
+    if let Some(ref param_value) = params.decision_definition_name {
         req_builder = req_builder.query(&[("decisionDefinitionName", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_definition_name_like {
+    if let Some(ref param_value) = params.decision_definition_name_like {
         req_builder = req_builder.query(&[("decisionDefinitionNameLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_definition_id {
+    if let Some(ref param_value) = params.case_definition_id {
         req_builder = req_builder.query(&[("caseDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_definition_key {
+    if let Some(ref param_value) = params.case_definition_key {
         req_builder = req_builder.query(&[("caseDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_instance_id {
+    if let Some(ref param_value) = params.case_instance_id {
         req_builder = req_builder.query(&[("caseInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id_in {
+    if let Some(ref param_value) = params.activity_id_in {
         req_builder = req_builder.query(&[("activityIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_instance_id_in {
+    if let Some(ref param_value) = params.activity_instance_id_in {
         req_builder = req_builder.query(&[("activityInstanceIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_evaluated_before {
+    if let Some(ref param_value) = params.evaluated_before {
         req_builder = req_builder.query(&[("evaluatedBefore", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_evaluated_after {
+    if let Some(ref param_value) = params.evaluated_after {
         req_builder = req_builder.query(&[("evaluatedAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_user_id {
+    if let Some(ref param_value) = params.user_id {
         req_builder = req_builder.query(&[("userId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_root_decision_instance_id {
+    if let Some(ref param_value) = params.root_decision_instance_id {
         req_builder = req_builder.query(&[("rootDecisionInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_root_decision_instances_only {
+    if let Some(ref param_value) = params.root_decision_instances_only {
         req_builder = req_builder.query(&[("rootDecisionInstancesOnly", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_requirements_definition_id {
+    if let Some(ref param_value) = params.decision_requirements_definition_id {
         req_builder = req_builder.query(&[("decisionRequirementsDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_requirements_definition_key {
+    if let Some(ref param_value) = params.decision_requirements_definition_key {
         req_builder = req_builder.query(&[("decisionRequirementsDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_inputs {
+    if let Some(ref param_value) = params.include_inputs {
         req_builder = req_builder.query(&[("includeInputs", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_outputs {
+    if let Some(ref param_value) = params.include_outputs {
         req_builder = req_builder.query(&[("includeOutputs", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_disable_binary_fetching {
+    if let Some(ref param_value) = params.disable_binary_fetching {
         req_builder = req_builder.query(&[("disableBinaryFetching", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_disable_custom_object_deserialization {
+    if let Some(ref param_value) = params.disable_custom_object_deserialization {
         req_builder = req_builder.query(&[("disableCustomObjectDeserialization", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -332,125 +430,94 @@ pub async fn get_historic_decision_instances(configuration: &configuration::Conf
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricDecisionInstanceDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricDecisionInstancesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for the number of historic decision instances that fulfill the given parameters.  Takes the same parameters as the  [Get Historic Decision Instances](#tag/Historic-Decision-Instance/operation/getHistoricDecisionInstances)  method.
-pub async fn get_historic_decision_instances_count(configuration: &configuration::Configuration, decision_instance_id: Option<&str>, decision_instance_id_in: Option<&str>, decision_definition_id: Option<&str>, decision_definition_id_in: Option<&str>, decision_definition_key: Option<&str>, decision_definition_key_in: Option<&str>, decision_definition_name: Option<&str>, decision_definition_name_like: Option<&str>, process_definition_id: Option<&str>, process_definition_key: Option<&str>, process_instance_id: Option<&str>, case_definition_id: Option<&str>, case_definition_key: Option<&str>, case_instance_id: Option<&str>, activity_id_in: Option<&str>, activity_instance_id_in: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, evaluated_before: Option<chrono::DateTime<chrono::FixedOffset>>, evaluated_after: Option<chrono::DateTime<chrono::FixedOffset>>, user_id: Option<&str>, root_decision_instance_id: Option<&str>, root_decision_instances_only: Option<bool>, decision_requirements_definition_id: Option<&str>, decision_requirements_definition_key: Option<&str>) -> Result<models::CountResultDto, Error<GetHistoricDecisionInstancesCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_decision_instance_id = decision_instance_id;
-    let p_query_decision_instance_id_in = decision_instance_id_in;
-    let p_query_decision_definition_id = decision_definition_id;
-    let p_query_decision_definition_id_in = decision_definition_id_in;
-    let p_query_decision_definition_key = decision_definition_key;
-    let p_query_decision_definition_key_in = decision_definition_key_in;
-    let p_query_decision_definition_name = decision_definition_name;
-    let p_query_decision_definition_name_like = decision_definition_name_like;
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_key = process_definition_key;
-    let p_query_process_instance_id = process_instance_id;
-    let p_query_case_definition_id = case_definition_id;
-    let p_query_case_definition_key = case_definition_key;
-    let p_query_case_instance_id = case_instance_id;
-    let p_query_activity_id_in = activity_id_in;
-    let p_query_activity_instance_id_in = activity_instance_id_in;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_evaluated_before = evaluated_before;
-    let p_query_evaluated_after = evaluated_after;
-    let p_query_user_id = user_id;
-    let p_query_root_decision_instance_id = root_decision_instance_id;
-    let p_query_root_decision_instances_only = root_decision_instances_only;
-    let p_query_decision_requirements_definition_id = decision_requirements_definition_id;
-    let p_query_decision_requirements_definition_key = decision_requirements_definition_key;
+pub async fn get_historic_decision_instances_count(configuration: &configuration::Configuration, params: GetHistoricDecisionInstancesCountParams) -> Result<models::CountResultDto, Error<GetHistoricDecisionInstancesCountError>> {
 
-    let uri_str = format!("{}/history/decision-instance/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/decision-instance/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_decision_instance_id {
+    if let Some(ref param_value) = params.decision_instance_id {
         req_builder = req_builder.query(&[("decisionInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_instance_id_in {
+    if let Some(ref param_value) = params.decision_instance_id_in {
         req_builder = req_builder.query(&[("decisionInstanceIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_definition_id {
+    if let Some(ref param_value) = params.decision_definition_id {
         req_builder = req_builder.query(&[("decisionDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_definition_id_in {
+    if let Some(ref param_value) = params.decision_definition_id_in {
         req_builder = req_builder.query(&[("decisionDefinitionIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_definition_key {
+    if let Some(ref param_value) = params.decision_definition_key {
         req_builder = req_builder.query(&[("decisionDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_definition_key_in {
+    if let Some(ref param_value) = params.decision_definition_key_in {
         req_builder = req_builder.query(&[("decisionDefinitionKeyIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_definition_name {
+    if let Some(ref param_value) = params.decision_definition_name {
         req_builder = req_builder.query(&[("decisionDefinitionName", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_definition_name_like {
+    if let Some(ref param_value) = params.decision_definition_name_like {
         req_builder = req_builder.query(&[("decisionDefinitionNameLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_key {
+    if let Some(ref param_value) = params.process_definition_key {
         req_builder = req_builder.query(&[("processDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_instance_id {
+    if let Some(ref param_value) = params.process_instance_id {
         req_builder = req_builder.query(&[("processInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_definition_id {
+    if let Some(ref param_value) = params.case_definition_id {
         req_builder = req_builder.query(&[("caseDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_definition_key {
+    if let Some(ref param_value) = params.case_definition_key {
         req_builder = req_builder.query(&[("caseDefinitionKey", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_case_instance_id {
+    if let Some(ref param_value) = params.case_instance_id {
         req_builder = req_builder.query(&[("caseInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_id_in {
+    if let Some(ref param_value) = params.activity_id_in {
         req_builder = req_builder.query(&[("activityIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_activity_instance_id_in {
+    if let Some(ref param_value) = params.activity_instance_id_in {
         req_builder = req_builder.query(&[("activityInstanceIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_evaluated_before {
+    if let Some(ref param_value) = params.evaluated_before {
         req_builder = req_builder.query(&[("evaluatedBefore", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_evaluated_after {
+    if let Some(ref param_value) = params.evaluated_after {
         req_builder = req_builder.query(&[("evaluatedAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_user_id {
+    if let Some(ref param_value) = params.user_id {
         req_builder = req_builder.query(&[("userId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_root_decision_instance_id {
+    if let Some(ref param_value) = params.root_decision_instance_id {
         req_builder = req_builder.query(&[("rootDecisionInstanceId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_root_decision_instances_only {
+    if let Some(ref param_value) = params.root_decision_instances_only {
         req_builder = req_builder.query(&[("rootDecisionInstancesOnly", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_requirements_definition_id {
+    if let Some(ref param_value) = params.decision_requirements_definition_id {
         req_builder = req_builder.query(&[("decisionRequirementsDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_decision_requirements_definition_key {
+    if let Some(ref param_value) = params.decision_requirements_definition_key {
         req_builder = req_builder.query(&[("decisionRequirementsDefinitionKey", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -471,27 +538,20 @@ pub async fn get_historic_decision_instances_count(configuration: &configuration
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetHistoricDecisionInstancesCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Sets the removal time to multiple historic decision instances asynchronously (batch).  At least `historicDecisionInstanceIds` or `historicDecisionInstanceQuery` has to be provided. If both are provided, all instances matching query criterion and instances from the list will be updated with a removal time.
-pub async fn set_removal_time_async_historic_decision_instance(configuration: &configuration::Configuration, set_removal_time_to_historic_decision_instances_dto: Option<models::SetRemovalTimeToHistoricDecisionInstancesDto>) -> Result<models::BatchDto, Error<SetRemovalTimeAsyncHistoricDecisionInstanceError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_set_removal_time_to_historic_decision_instances_dto = set_removal_time_to_historic_decision_instances_dto;
+pub async fn set_removal_time_async_historic_decision_instance(configuration: &configuration::Configuration, params: SetRemovalTimeAsyncHistoricDecisionInstanceParams) -> Result<models::BatchDto, Error<SetRemovalTimeAsyncHistoricDecisionInstanceError>> {
 
-    let uri_str = format!("{}/history/decision-instance/set-removal-time", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/history/decision-instance/set-removal-time", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_set_removal_time_to_historic_decision_instances_dto);
+    req_builder = req_builder.json(&params.set_removal_time_to_historic_decision_instances_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -512,9 +572,62 @@ pub async fn set_removal_time_async_historic_decision_instance(configuration: &c
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SetRemovalTimeAsyncHistoricDecisionInstanceError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for DeleteAsyncError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetHistoricDecisionInstanceError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetHistoricDecisionInstancesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetHistoricDecisionInstancesCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SetRemovalTimeAsyncHistoricDecisionInstanceError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

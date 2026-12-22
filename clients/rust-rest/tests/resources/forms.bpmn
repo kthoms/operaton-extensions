@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  targetNamespace="http://example.org/rust-rest-forms">
+  <bpmn:process id="rust-rest-forms" isExecutable="true" operaton:historyTimeToLive="1">
+    <bpmn:startEvent id="s" operaton:formRef="rust-rest-form" operaton:formRefBinding="deployment" />
+    <bpmn:sequenceFlow id="f" sourceRef="s" targetRef="t" />
+    <bpmn:userTask id="t" operaton:formRef="rust-rest-form" operaton:formRefBinding="deployment" />
+  </bpmn:process>
+</bpmn:definitions>

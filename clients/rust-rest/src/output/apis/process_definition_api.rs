@@ -18,6 +18,557 @@ use serde::{Deserialize, Serialize, de::Error as _};
 use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
+/// struct for passing parameters to the method [`delete_process_definition`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteProcessDefinitionParams {
+    /// The id of the process definition to be deleted.
+    pub id: String,
+    /// `true`, if all process instances, historic process instances and jobs for this process definition should be deleted.
+    pub cascade: Option<bool>,
+    /// `true`, if only the built-in ExecutionListeners should be notified with the end event.
+    pub skip_custom_listeners: Option<bool>,
+    /// A boolean value to control whether input/output mappings should be executed during deletion. `true`, if input/output mappings should not be invoked.
+    pub skip_io_mappings: Option<bool>
+}
+
+/// struct for passing parameters to the method [`delete_process_definitions_by_key`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteProcessDefinitionsByKeyParams {
+    /// The key of the process definitions to be deleted.
+    pub key: String,
+    /// `true`, if all process instances, historic process instances and jobs for this process definition should be deleted.
+    pub cascade: Option<bool>,
+    /// `true`, if only the built-in ExecutionListeners should be notified with the end event.
+    pub skip_custom_listeners: Option<bool>,
+    /// A boolean value to control whether input/output mappings should be executed during deletion. `true`, if input/output mappings should not be invoked.
+    pub skip_io_mappings: Option<bool>
+}
+
+/// struct for passing parameters to the method [`delete_process_definitions_by_key_and_tenant_id`]
+#[derive(Clone, Debug, Default)]
+pub struct DeleteProcessDefinitionsByKeyAndTenantIdParams {
+    /// The key of the process definitions to be deleted.
+    pub key: String,
+    /// The id of the tenant the process definitions belong to.
+    pub tenant_id: String,
+    /// `true`, if all process instances, historic process instances and jobs for this process definition should be deleted.
+    pub cascade: Option<bool>,
+    /// `true`, if only the built-in ExecutionListeners should be notified with the end event.
+    pub skip_custom_listeners: Option<bool>,
+    /// A boolean value to control whether input/output mappings should be executed during deletion. `true`, if input/output mappings should not be invoked.
+    pub skip_io_mappings: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_activity_statistics`]
+#[derive(Clone, Debug, Default)]
+pub struct GetActivityStatisticsParams {
+    /// The id of the process definition.
+    pub id: String,
+    /// Whether to include the number of failed jobs in the result or not. Valid values are `true` or `false`.
+    pub failed_jobs: Option<bool>,
+    /// Valid values for this property are `true` or `false`. If this property has been set to `true` the result will include the corresponding number of incidents for each occurred incident type. If it is set to `false`, the incidents will not be included in the result. Cannot be used in combination with `incidentsForType`.
+    pub incidents: Option<bool>,
+    /// If this property has been set with any incident type (i.e., a string value) the result will only include the number of incidents for the assigned incident type. Cannot be used in combination with `incidents`. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
+    pub incidents_for_type: Option<String>
+}
+
+/// struct for passing parameters to the method [`get_activity_statistics_by_process_definition_key`]
+#[derive(Clone, Debug, Default)]
+pub struct GetActivityStatisticsByProcessDefinitionKeyParams {
+    /// The key of the process definition (the latest version thereof) to be retrieved.
+    pub key: String,
+    /// Whether to include the number of failed jobs in the result or not. Valid values are `true` or `false`.
+    pub failed_jobs: Option<bool>,
+    /// Valid values for this property are `true` or `false`. If this property has been set to `true` the result will include the corresponding number of incidents for each occurred incident type. If it is set to `false`, the incidents will not be included in the result. Cannot be used in combination with `incidentsForType`.
+    pub incidents: Option<bool>,
+    /// If this property has been set with any incident type (i.e., a string value) the result will only include the number of incidents for the assigned incident type. Cannot be used in combination with `incidents`. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
+    pub incidents_for_type: Option<String>
+}
+
+/// struct for passing parameters to the method [`get_activity_statistics_by_process_definition_key_and_tenant_id`]
+#[derive(Clone, Debug, Default)]
+pub struct GetActivityStatisticsByProcessDefinitionKeyAndTenantIdParams {
+    /// The key of the process definition (the latest version thereof) to be retrieved.
+    pub key: String,
+    /// The id of the tenant the process definition belongs to.
+    pub tenant_id: String,
+    /// Whether to include the number of failed jobs in the result or not. Valid values are `true` or `false`.
+    pub failed_jobs: Option<bool>,
+    /// Valid values for this property are `true` or `false`. If this property has been set to `true` the result will include the corresponding number of incidents for each occurred incident type. If it is set to `false`, the incidents will not be included in the result. Cannot be used in combination with `incidentsForType`.
+    pub incidents: Option<bool>,
+    /// If this property has been set with any incident type (i.e., a string value) the result will only include the number of incidents for the assigned incident type. Cannot be used in combination with `incidents`. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
+    pub incidents_for_type: Option<String>
+}
+
+/// struct for passing parameters to the method [`get_deployed_start_form`]
+#[derive(Clone, Debug, Default)]
+pub struct GetDeployedStartFormParams {
+    /// The id of the process definition to get the deployed start form for.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_deployed_start_form_by_key`]
+#[derive(Clone, Debug, Default)]
+pub struct GetDeployedStartFormByKeyParams {
+    /// The key of the process definition (the latest version thereof) to be retrieved.
+    pub key: String
+}
+
+/// struct for passing parameters to the method [`get_deployed_start_form_by_key_and_tenant_id`]
+#[derive(Clone, Debug, Default)]
+pub struct GetDeployedStartFormByKeyAndTenantIdParams {
+    /// The key of the process definition (the latest version thereof) to be retrieved.
+    pub key: String,
+    /// The id of the tenant the process definitions belong to.
+    pub tenant_id: String
+}
+
+/// struct for passing parameters to the method [`get_latest_process_definition_by_tenant_id`]
+#[derive(Clone, Debug, Default)]
+pub struct GetLatestProcessDefinitionByTenantIdParams {
+    /// The key of the process definition (the latest version thereof) to be retrieved.
+    pub key: String,
+    /// The id of the tenant the process definition belongs to.
+    pub tenant_id: String
+}
+
+/// struct for passing parameters to the method [`get_process_definition`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessDefinitionParams {
+    /// The id of the process definition to be retrieved.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_process_definition_bpmn20_xml`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessDefinitionBpmn20XmlParams {
+    /// The id of the process definition.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_process_definition_bpmn20_xml_by_key`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessDefinitionBpmn20XmlByKeyParams {
+    /// The key of the process definition (the latest version thereof) whose XML should be retrieved.
+    pub key: String
+}
+
+/// struct for passing parameters to the method [`get_process_definition_bpmn20_xml_by_key_and_tenant_id`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessDefinitionBpmn20XmlByKeyAndTenantIdParams {
+    /// The key of the process definition (the latest version thereof) whose XML should be retrieved.
+    pub key: String,
+    /// The id of the tenant the process definition belongs to.
+    pub tenant_id: String
+}
+
+/// struct for passing parameters to the method [`get_process_definition_by_key`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessDefinitionByKeyParams {
+    /// The key of the process definition (the latest version thereof) to be retrieved.
+    pub key: String
+}
+
+/// struct for passing parameters to the method [`get_process_definition_diagram`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessDefinitionDiagramParams {
+    /// The id of the process definition.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_process_definition_diagram_by_key`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessDefinitionDiagramByKeyParams {
+    /// The key of the process definition.
+    pub key: String
+}
+
+/// struct for passing parameters to the method [`get_process_definition_diagram_by_key_and_tenant_id`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessDefinitionDiagramByKeyAndTenantIdParams {
+    /// The key of the process definition.
+    pub key: String,
+    /// The id of the tenant the process definition belongs to.
+    pub tenant_id: String
+}
+
+/// struct for passing parameters to the method [`get_process_definition_statistics`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessDefinitionStatisticsParams {
+    /// Whether to include the number of failed jobs in the result or not. Valid values are `true` or `false`.
+    pub failed_jobs: Option<bool>,
+    /// Valid values for this property are `true` or `false`. If this property has been set to `true` the result will include the corresponding number of incidents for each occurred incident type. If it is set to `false`, the incidents will not be included in the result. Cannot be used in combination with `incidentsForType`.
+    pub incidents: Option<bool>,
+    /// If this property has been set with any incident type (i.e., a string value) the result will only include the number of incidents for the assigned incident type. Cannot be used in combination with `incidents`. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
+    pub incidents_for_type: Option<String>,
+    /// Valid values for this property are `true` or `false`. If this property has been set to `true` the result will include the corresponding number of root incidents for each occurred incident type. If it is set to `false`, the incidents will not be included in the result. Cannot be used in combination with `incidentsForType` or `incidents`.
+    pub root_incidents: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_process_definitions`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessDefinitionsParams {
+    /// Filter by process definition id.
+    pub process_definition_id: Option<String>,
+    /// Filter by a comma-separated list of process definition ids.
+    pub process_definition_id_in: Option<String>,
+    /// Filter by process definition name.
+    pub name: Option<String>,
+    /// Filter by process definition names that the parameter is a substring of.
+    pub name_like: Option<String>,
+    /// Filter by the deployment the id belongs to.
+    pub deployment_id: Option<String>,
+    /// Filter by the deploy time of the deployment the process definition belongs to. Only selects process definitions that have been deployed after (exclusive) a specific time. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.546+0200`.
+    pub deployed_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Filter by the deploy time of the deployment the process definition belongs to. Only selects process definitions that have been deployed at a specific time (exact match). By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.546+0200`.
+    pub deployed_at: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Filter by process definition key, i.e., the id in the BPMN 2.0 XML. Exact match.
+    pub key: Option<String>,
+    /// Filter by a comma-separated list of process definition keys.
+    pub keys_in: Option<String>,
+    /// Filter by process definition keys that the parameter is a substring of.
+    pub key_like: Option<String>,
+    /// Filter by process definition category. Exact match.
+    pub category: Option<String>,
+    /// Filter by process definition categories that the parameter is a substring of.
+    pub category_like: Option<String>,
+    /// Filter by process definition version.
+    pub version: Option<i32>,
+    /// Only include those process definitions that are latest versions. Value may only be `true`, as `false` is the default behavior.
+    pub latest_version: Option<bool>,
+    /// Filter by the name of the process definition resource. Exact match.
+    pub resource_name: Option<String>,
+    /// Filter by names of those process definition resources that the parameter is a substring of.
+    pub resource_name_like: Option<String>,
+    /// Filter by a user name who is allowed to start the process.
+    pub startable_by: Option<String>,
+    /// Only include active process definitions. Value may only be `true`, as `false` is the default behavior.
+    pub active: Option<bool>,
+    /// Only include suspended process definitions. Value may only be `true`, as `false` is the default behavior.
+    pub suspended: Option<bool>,
+    /// Filter by the incident id.
+    pub incident_id: Option<String>,
+    /// Filter by the incident type. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
+    pub incident_type: Option<String>,
+    /// Filter by the incident message. Exact match.
+    pub incident_message: Option<String>,
+    /// Filter by the incident message that the parameter is a substring of.
+    pub incident_message_like: Option<String>,
+    /// Filter by a comma-separated list of tenant ids. A process definition must have one of the given tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include process definitions which belong to no tenant. Value may only be true, as false is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Include process definitions which belong to no tenant. Can be used in combination with `tenantIdIn`. Value may only be `true`, as `false` is the default behavior.
+    pub include_process_definitions_without_tenant_id: Option<bool>,
+    /// Filter by the version tag.
+    pub version_tag: Option<String>,
+    /// Filter by the version tag that the parameter is a substring of.
+    pub version_tag_like: Option<String>,
+    /// Only include process definitions without a `versionTag`.
+    pub without_version_tag: Option<bool>,
+    /// Filter by process definitions which are startable in Tasklist..
+    pub startable_in_tasklist: Option<bool>,
+    /// Filter by process definitions which are not startable in Tasklist.
+    pub not_startable_in_tasklist: Option<bool>,
+    /// Filter by process definitions which the user is allowed to start in Tasklist. If the user doesn't have these permissions the result will be empty list. The permissions are: * `CREATE` permission for all Process instances * `CREATE_INSTANCE` and `READ` permission on Process definition level
+    pub startable_permission_check: Option<bool>,
+    /// Sort the results lexicographically by a given criterion. Must be used in conjunction with the sortOrder parameter.
+    pub sort_by: Option<String>,
+    /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
+    pub sort_order: Option<String>,
+    /// Pagination of results. Specifies the index of the first result to return.
+    pub first_result: Option<i32>,
+    /// Pagination of results. Specifies the maximum number of results to return. Will return less results if there are no more results left.
+    pub max_results: Option<i32>
+}
+
+/// struct for passing parameters to the method [`get_process_definitions_count`]
+#[derive(Clone, Debug, Default)]
+pub struct GetProcessDefinitionsCountParams {
+    /// Filter by process definition id.
+    pub process_definition_id: Option<String>,
+    /// Filter by a comma-separated list of process definition ids.
+    pub process_definition_id_in: Option<String>,
+    /// Filter by process definition name.
+    pub name: Option<String>,
+    /// Filter by process definition names that the parameter is a substring of.
+    pub name_like: Option<String>,
+    /// Filter by the deployment the id belongs to.
+    pub deployment_id: Option<String>,
+    /// Filter by the deploy time of the deployment the process definition belongs to. Only selects process definitions that have been deployed after (exclusive) a specific time. By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.546+0200`.
+    pub deployed_after: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Filter by the deploy time of the deployment the process definition belongs to. Only selects process definitions that have been deployed at a specific time (exact match). By [default](https://docs.operaton.org/docs/documentation/reference/rest/overview/date-format/), the date must have the format `yyyy-MM-dd'T'HH:mm:ss.SSSZ`, e.g., `2013-01-23T14:42:45.546+0200`.
+    pub deployed_at: Option<chrono::DateTime<chrono::FixedOffset>>,
+    /// Filter by process definition key, i.e., the id in the BPMN 2.0 XML. Exact match.
+    pub key: Option<String>,
+    /// Filter by a comma-separated list of process definition keys.
+    pub keys_in: Option<String>,
+    /// Filter by process definition keys that the parameter is a substring of.
+    pub key_like: Option<String>,
+    /// Filter by process definition category. Exact match.
+    pub category: Option<String>,
+    /// Filter by process definition categories that the parameter is a substring of.
+    pub category_like: Option<String>,
+    /// Filter by process definition version.
+    pub version: Option<i32>,
+    /// Only include those process definitions that are latest versions. Value may only be `true`, as `false` is the default behavior.
+    pub latest_version: Option<bool>,
+    /// Filter by the name of the process definition resource. Exact match.
+    pub resource_name: Option<String>,
+    /// Filter by names of those process definition resources that the parameter is a substring of.
+    pub resource_name_like: Option<String>,
+    /// Filter by a user name who is allowed to start the process.
+    pub startable_by: Option<String>,
+    /// Only include active process definitions. Value may only be `true`, as `false` is the default behavior.
+    pub active: Option<bool>,
+    /// Only include suspended process definitions. Value may only be `true`, as `false` is the default behavior.
+    pub suspended: Option<bool>,
+    /// Filter by the incident id.
+    pub incident_id: Option<String>,
+    /// Filter by the incident type. See the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/incidents/#incident-types) for a list of incident types.
+    pub incident_type: Option<String>,
+    /// Filter by the incident message. Exact match.
+    pub incident_message: Option<String>,
+    /// Filter by the incident message that the parameter is a substring of.
+    pub incident_message_like: Option<String>,
+    /// Filter by a comma-separated list of tenant ids. A process definition must have one of the given tenant ids.
+    pub tenant_id_in: Option<String>,
+    /// Only include process definitions which belong to no tenant. Value may only be true, as false is the default behavior.
+    pub without_tenant_id: Option<bool>,
+    /// Include process definitions which belong to no tenant. Can be used in combination with `tenantIdIn`. Value may only be `true`, as `false` is the default behavior.
+    pub include_process_definitions_without_tenant_id: Option<bool>,
+    /// Filter by the version tag.
+    pub version_tag: Option<String>,
+    /// Filter by the version tag that the parameter is a substring of.
+    pub version_tag_like: Option<String>,
+    /// Only include process definitions without a `versionTag`.
+    pub without_version_tag: Option<bool>,
+    /// Filter by process definitions which are startable in Tasklist..
+    pub startable_in_tasklist: Option<bool>,
+    /// Filter by process definitions which are not startable in Tasklist.
+    pub not_startable_in_tasklist: Option<bool>,
+    /// Filter by process definitions which the user is allowed to start in Tasklist. If the user doesn't have these permissions the result will be empty list. The permissions are: * `CREATE` permission for all Process instances * `CREATE_INSTANCE` and `READ` permission on Process definition level
+    pub startable_permission_check: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_rendered_start_form`]
+#[derive(Clone, Debug, Default)]
+pub struct GetRenderedStartFormParams {
+    /// The id of the process definition to get the rendered start form for.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_rendered_start_form_by_key`]
+#[derive(Clone, Debug, Default)]
+pub struct GetRenderedStartFormByKeyParams {
+    /// The key of the process definition (the latest version thereof) to be retrieved.
+    pub key: String
+}
+
+/// struct for passing parameters to the method [`get_rendered_start_form_by_key_and_tenant_id`]
+#[derive(Clone, Debug, Default)]
+pub struct GetRenderedStartFormByKeyAndTenantIdParams {
+    /// The key of the process definition (the latest version thereof) to be retrieved.
+    pub key: String,
+    /// The id of the tenant the process definition belongs to.
+    pub tenant_id: String
+}
+
+/// struct for passing parameters to the method [`get_start_form`]
+#[derive(Clone, Debug, Default)]
+pub struct GetStartFormParams {
+    /// The id of the process definition to get the start form key for.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`get_start_form_by_key`]
+#[derive(Clone, Debug, Default)]
+pub struct GetStartFormByKeyParams {
+    /// The key of the process definition (the latest version thereof) for which the form key is to be retrieved.
+    pub key: String
+}
+
+/// struct for passing parameters to the method [`get_start_form_by_key_and_tenant_id`]
+#[derive(Clone, Debug, Default)]
+pub struct GetStartFormByKeyAndTenantIdParams {
+    /// The key of the process definition (the latest version thereof) for which the form key is to be retrieved.
+    pub key: String,
+    /// The id of the tenant the process definition belongs to.
+    pub tenant_id: String
+}
+
+/// struct for passing parameters to the method [`get_start_form_variables`]
+#[derive(Clone, Debug, Default)]
+pub struct GetStartFormVariablesParams {
+    /// The id of the process definition to retrieve the variables for.
+    pub id: String,
+    /// A comma-separated list of variable names. Allows restricting the list of requested variables to the variable names in the list. It is best practice to restrict the list of variables to the variables actually required by the form in order to minimize fetching of data. If the query parameter is ommitted all variables are fetched. If the query parameter contains non-existent variable names, the variable names are ignored.
+    pub variable_names: Option<String>,
+    /// Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note**: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
+    pub deserialize_values: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_start_form_variables_by_key`]
+#[derive(Clone, Debug, Default)]
+pub struct GetStartFormVariablesByKeyParams {
+    /// The key of the process definition (the latest version thereof) to be retrieved.
+    pub key: String,
+    /// A comma-separated list of variable names. Allows restricting the list of requested variables to the variable names in the list. It is best practice to restrict the list of variables to the variables actually required by the form in order to minimize fetching of data. If the query parameter is ommitted all variables are fetched. If the query parameter contains non-existent variable names, the variable names are ignored.
+    pub variable_names: Option<String>,
+    /// Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note**: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
+    pub deserialize_values: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_start_form_variables_by_key_and_tenant_id`]
+#[derive(Clone, Debug, Default)]
+pub struct GetStartFormVariablesByKeyAndTenantIdParams {
+    /// The key of the process definition (the latest version thereof) to be retrieved.
+    pub key: String,
+    /// The id of the tenant the process definition belongs to.
+    pub tenant_id: String,
+    /// A comma-separated list of variable names. Allows restricting the list of requested variables to the variable names in the list. It is best practice to restrict the list of variables to the variables actually required by the form in order to minimize fetching of data. If the query parameter is ommitted all variables are fetched. If the query parameter contains non-existent variable names, the variable names are ignored.
+    pub variable_names: Option<String>,
+    /// Determines whether serializable variable values (typically variables that store custom Java objects) should be deserialized on server side (default true).  If set to true, a serializable variable will be deserialized on server side and transformed to JSON using [Jackson's](https://github.com/FasterXML/jackson) POJO/bean property introspection feature. Note that this requires the Java classes of the variable value to be on the REST API's classpath.  If set to false, a serializable variable will be returned in its serialized format. For example, a variable that is serialized as XML will be returned as a JSON string containing XML.  **Note**: While true is the default value for reasons of backward compatibility, we recommend setting this parameter to false when developing web applications that are independent of the Java process applications deployed to the engine.
+    pub deserialize_values: Option<bool>
+}
+
+/// struct for passing parameters to the method [`get_static_called_process_definitions`]
+#[derive(Clone, Debug, Default)]
+pub struct GetStaticCalledProcessDefinitionsParams {
+    /// The id of the process definition.
+    pub id: String
+}
+
+/// struct for passing parameters to the method [`restart_process_instance`]
+#[derive(Clone, Debug, Default)]
+pub struct RestartProcessInstanceParams {
+    /// The id of the process definition of the process instances to restart.
+    pub id: String,
+    pub restart_process_instance_dto: Option<models::RestartProcessInstanceDto>
+}
+
+/// struct for passing parameters to the method [`restart_process_instance_async_operation`]
+#[derive(Clone, Debug, Default)]
+pub struct RestartProcessInstanceAsyncOperationParams {
+    /// The id of the process definition of the process instances to restart.
+    pub id: String,
+    pub restart_process_instance_dto: Option<models::RestartProcessInstanceDto>
+}
+
+/// struct for passing parameters to the method [`start_process_instance`]
+#[derive(Clone, Debug, Default)]
+pub struct StartProcessInstanceParams {
+    /// The id of the process definition to be retrieved.
+    pub id: String,
+    pub start_process_instance_dto: Option<models::StartProcessInstanceDto>
+}
+
+/// struct for passing parameters to the method [`start_process_instance_by_key`]
+#[derive(Clone, Debug, Default)]
+pub struct StartProcessInstanceByKeyParams {
+    /// The key of the process definition (the latest version thereof) to be retrieved.
+    pub key: String,
+    pub start_process_instance_dto: Option<models::StartProcessInstanceDto>
+}
+
+/// struct for passing parameters to the method [`start_process_instance_by_key_and_tenant_id`]
+#[derive(Clone, Debug, Default)]
+pub struct StartProcessInstanceByKeyAndTenantIdParams {
+    /// The key of the process definition (the latest version thereof) to be retrieved.
+    pub key: String,
+    /// The id of the tenant the process definition belongs to.
+    pub tenant_id: String,
+    pub start_process_instance_dto: Option<models::StartProcessInstanceDto>
+}
+
+/// struct for passing parameters to the method [`submit_form`]
+#[derive(Clone, Debug, Default)]
+pub struct SubmitFormParams {
+    /// The id of the process definition to submit the form for.
+    pub id: String,
+    pub start_process_instance_form_dto: Option<models::StartProcessInstanceFormDto>
+}
+
+/// struct for passing parameters to the method [`submit_form_by_key`]
+#[derive(Clone, Debug, Default)]
+pub struct SubmitFormByKeyParams {
+    /// The key of the process definition to submit the form for.
+    pub key: String,
+    pub start_process_instance_form_dto: Option<models::StartProcessInstanceFormDto>
+}
+
+/// struct for passing parameters to the method [`submit_form_by_key_and_tenant_id`]
+#[derive(Clone, Debug, Default)]
+pub struct SubmitFormByKeyAndTenantIdParams {
+    /// The key of the process definition to submit the form for.
+    pub key: String,
+    /// The id of the tenant the process definition belongs to.
+    pub tenant_id: String,
+    pub start_process_instance_form_dto: Option<models::StartProcessInstanceFormDto>
+}
+
+/// struct for passing parameters to the method [`update_history_time_to_live_by_process_definition_id`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateHistoryTimeToLiveByProcessDefinitionIdParams {
+    /// The id of the process definition to change history time to live.
+    pub id: String,
+    pub history_time_to_live_dto: Option<models::HistoryTimeToLiveDto>
+}
+
+/// struct for passing parameters to the method [`update_history_time_to_live_by_process_definition_key`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateHistoryTimeToLiveByProcessDefinitionKeyParams {
+    /// The key of the process definition to change history time to live.
+    pub key: String,
+    pub history_time_to_live_dto: Option<models::HistoryTimeToLiveDto>
+}
+
+/// struct for passing parameters to the method [`update_history_time_to_live_by_process_definition_key_and_tenant_id`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdParams {
+    /// The key of the process definition to change history time to live.
+    pub key: String,
+    /// The id of the tenant the process definition belongs to.
+    pub tenant_id: String,
+    pub history_time_to_live_dto: Option<models::HistoryTimeToLiveDto>
+}
+
+/// struct for passing parameters to the method [`update_process_definition_suspension_state`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateProcessDefinitionSuspensionStateParams {
+    /// **Note**: Unallowed property is `processDefinitionId`.
+    pub process_definition_suspension_state_dto: Option<models::ProcessDefinitionSuspensionStateDto>
+}
+
+/// struct for passing parameters to the method [`update_process_definition_suspension_state_by_id`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateProcessDefinitionSuspensionStateByIdParams {
+    /// The id of the process definition to activate or suspend.
+    pub id: String,
+    /// **Note**: Unallowed properties are `processDefinitionId` and `processDefinitionKey`.
+    pub process_definition_suspension_state_dto: Option<models::ProcessDefinitionSuspensionStateDto>
+}
+
+/// struct for passing parameters to the method [`update_process_definition_suspension_state_by_key`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateProcessDefinitionSuspensionStateByKeyParams {
+    /// The key of the process definition (the latest version thereof) to be activated/suspended.
+    pub key: String,
+    /// **Note**: Unallowed properties are `processDefinitionId` and `processDefinitionKey`.
+    pub process_definition_suspension_state_dto: Option<models::ProcessDefinitionSuspensionStateDto>
+}
+
+/// struct for passing parameters to the method [`update_process_definition_suspension_state_by_key_and_tenant_id`]
+#[derive(Clone, Debug, Default)]
+pub struct UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdParams {
+    /// The key of the process definition (the latest version thereof) to be activated/suspended.
+    pub key: String,
+    /// The id of the tenant the process definition belongs to.
+    pub tenant_id: String,
+    /// **Note**: Unallowed properties are `processDefinitionId` and `processDefinitionKey`.
+    pub process_definition_suspension_state_dto: Option<models::ProcessDefinitionSuspensionStateDto>
+}
+
 
 /// struct for typed errors of method [`delete_process_definition`]
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -514,31 +1065,23 @@ pub enum UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdError {
 
 
 /// Deletes a process definition by id.
-pub async fn delete_process_definition(configuration: &configuration::Configuration, id: &str, cascade: Option<bool>, skip_custom_listeners: Option<bool>, skip_io_mappings: Option<bool>) -> Result<(), Error<DeleteProcessDefinitionError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_cascade = cascade;
-    let p_query_skip_custom_listeners = skip_custom_listeners;
-    let p_query_skip_io_mappings = skip_io_mappings;
+pub async fn delete_process_definition(configuration: &configuration::Configuration, params: DeleteProcessDefinitionParams) -> Result<(), Error<DeleteProcessDefinitionError>> {
 
-    let uri_str = format!("{}/process-definition/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
-    if let Some(ref param_value) = p_query_cascade {
+    if let Some(ref param_value) = params.cascade {
         req_builder = req_builder.query(&[("cascade", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_skip_custom_listeners {
+    if let Some(ref param_value) = params.skip_custom_listeners {
         req_builder = req_builder.query(&[("skipCustomListeners", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_skip_io_mappings {
+    if let Some(ref param_value) = params.skip_io_mappings {
         req_builder = req_builder.query(&[("skipIoMappings", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -548,38 +1091,28 @@ pub async fn delete_process_definition(configuration: &configuration::Configurat
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteProcessDefinitionError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Deletes process definitions by a given key which belong to no tenant id.
-pub async fn delete_process_definitions_by_key(configuration: &configuration::Configuration, key: &str, cascade: Option<bool>, skip_custom_listeners: Option<bool>, skip_io_mappings: Option<bool>) -> Result<(), Error<DeleteProcessDefinitionsByKeyError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_query_cascade = cascade;
-    let p_query_skip_custom_listeners = skip_custom_listeners;
-    let p_query_skip_io_mappings = skip_io_mappings;
+pub async fn delete_process_definitions_by_key(configuration: &configuration::Configuration, params: DeleteProcessDefinitionsByKeyParams) -> Result<(), Error<DeleteProcessDefinitionsByKeyError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?);
+    let uri_str = format!("{}/process-definition/key/{key}", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
-    if let Some(ref param_value) = p_query_cascade {
+    if let Some(ref param_value) = params.cascade {
         req_builder = req_builder.query(&[("cascade", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_skip_custom_listeners {
+    if let Some(ref param_value) = params.skip_custom_listeners {
         req_builder = req_builder.query(&[("skipCustomListeners", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_skip_io_mappings {
+    if let Some(ref param_value) = params.skip_io_mappings {
         req_builder = req_builder.query(&[("skipIoMappings", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -589,39 +1122,28 @@ pub async fn delete_process_definitions_by_key(configuration: &configuration::Co
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteProcessDefinitionsByKeyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Deletes process definitions by a given key and which belong to a tenant id.
-pub async fn delete_process_definitions_by_key_and_tenant_id(configuration: &configuration::Configuration, key: &str, tenant_id: &str, cascade: Option<bool>, skip_custom_listeners: Option<bool>, skip_io_mappings: Option<bool>) -> Result<(), Error<DeleteProcessDefinitionsByKeyAndTenantIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_path_tenant_id = tenant_id;
-    let p_query_cascade = cascade;
-    let p_query_skip_custom_listeners = skip_custom_listeners;
-    let p_query_skip_io_mappings = skip_io_mappings;
+pub async fn delete_process_definitions_by_key_and_tenant_id(configuration: &configuration::Configuration, params: DeleteProcessDefinitionsByKeyAndTenantIdParams) -> Result<(), Error<DeleteProcessDefinitionsByKeyAndTenantIdError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?, tenant_id=crate::apis::path_segment(p_path_tenant_id)?);
+    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::DELETE, &uri_str);
 
-    if let Some(ref param_value) = p_query_cascade {
+    if let Some(ref param_value) = params.cascade {
         req_builder = req_builder.query(&[("cascade", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_skip_custom_listeners {
+    if let Some(ref param_value) = params.skip_custom_listeners {
         req_builder = req_builder.query(&[("skipCustomListeners", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_skip_io_mappings {
+    if let Some(ref param_value) = params.skip_io_mappings {
         req_builder = req_builder.query(&[("skipIoMappings", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -631,38 +1153,28 @@ pub async fn delete_process_definitions_by_key_and_tenant_id(configuration: &con
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<DeleteProcessDefinitionsByKeyAndTenantIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves runtime statistics of a given process definition, grouped by activities. These statistics include the number of running activity instances, optionally the number of failed jobs and also optionally the number of incidents either grouped by incident types or for a specific incident type. **Note**: This does not include historic data.
-pub async fn get_activity_statistics(configuration: &configuration::Configuration, id: &str, failed_jobs: Option<bool>, incidents: Option<bool>, incidents_for_type: Option<&str>) -> Result<Vec<models::ActivityStatisticsResultDto>, Error<GetActivityStatisticsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_failed_jobs = failed_jobs;
-    let p_query_incidents = incidents;
-    let p_query_incidents_for_type = incidents_for_type;
+pub async fn get_activity_statistics(configuration: &configuration::Configuration, params: GetActivityStatisticsParams) -> Result<Vec<models::ActivityStatisticsResultDto>, Error<GetActivityStatisticsError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/statistics", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/statistics", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_failed_jobs {
+    if let Some(ref param_value) = params.failed_jobs {
         req_builder = req_builder.query(&[("failedJobs", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incidents {
+    if let Some(ref param_value) = params.incidents {
         req_builder = req_builder.query(&[("incidents", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incidents_for_type {
+    if let Some(ref param_value) = params.incidents_for_type {
         req_builder = req_builder.query(&[("incidentsForType", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -683,38 +1195,28 @@ pub async fn get_activity_statistics(configuration: &configuration::Configuratio
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetActivityStatisticsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves runtime statistics of the latest version of the given process definition which belongs to no tenant, grouped by activities. These statistics include the number of running activity instances, optionally the number of failed jobs and also optionally the number of incidents either grouped by incident types or for a specific incident type. **Note**: This does not include historic data.
-pub async fn get_activity_statistics_by_process_definition_key(configuration: &configuration::Configuration, key: &str, failed_jobs: Option<bool>, incidents: Option<bool>, incidents_for_type: Option<&str>) -> Result<Vec<models::ActivityStatisticsResultDto>, Error<GetActivityStatisticsByProcessDefinitionKeyError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_query_failed_jobs = failed_jobs;
-    let p_query_incidents = incidents;
-    let p_query_incidents_for_type = incidents_for_type;
+pub async fn get_activity_statistics_by_process_definition_key(configuration: &configuration::Configuration, params: GetActivityStatisticsByProcessDefinitionKeyParams) -> Result<Vec<models::ActivityStatisticsResultDto>, Error<GetActivityStatisticsByProcessDefinitionKeyError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/statistics", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?);
+    let uri_str = format!("{}/process-definition/key/{key}/statistics", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_failed_jobs {
+    if let Some(ref param_value) = params.failed_jobs {
         req_builder = req_builder.query(&[("failedJobs", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incidents {
+    if let Some(ref param_value) = params.incidents {
         req_builder = req_builder.query(&[("incidents", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incidents_for_type {
+    if let Some(ref param_value) = params.incidents_for_type {
         req_builder = req_builder.query(&[("incidentsForType", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -735,39 +1237,28 @@ pub async fn get_activity_statistics_by_process_definition_key(configuration: &c
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetActivityStatisticsByProcessDefinitionKeyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves runtime statistics of the latest version of the given process definition for a tenant, grouped by activities. These statistics include the number of running activity instances, optionally the number of failed jobs and also optionally the number of incidents either grouped by incident types or for a specific incident type. **Note**: This does not include historic data.
-pub async fn get_activity_statistics_by_process_definition_key_and_tenant_id(configuration: &configuration::Configuration, key: &str, tenant_id: &str, failed_jobs: Option<bool>, incidents: Option<bool>, incidents_for_type: Option<&str>) -> Result<Vec<models::ActivityStatisticsResultDto>, Error<GetActivityStatisticsByProcessDefinitionKeyAndTenantIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_path_tenant_id = tenant_id;
-    let p_query_failed_jobs = failed_jobs;
-    let p_query_incidents = incidents;
-    let p_query_incidents_for_type = incidents_for_type;
+pub async fn get_activity_statistics_by_process_definition_key_and_tenant_id(configuration: &configuration::Configuration, params: GetActivityStatisticsByProcessDefinitionKeyAndTenantIdParams) -> Result<Vec<models::ActivityStatisticsResultDto>, Error<GetActivityStatisticsByProcessDefinitionKeyAndTenantIdError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/statistics", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?, tenant_id=crate::apis::path_segment(p_path_tenant_id)?);
+    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/statistics", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_failed_jobs {
+    if let Some(ref param_value) = params.failed_jobs {
         req_builder = req_builder.query(&[("failedJobs", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incidents {
+    if let Some(ref param_value) = params.incidents {
         req_builder = req_builder.query(&[("incidents", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incidents_for_type {
+    if let Some(ref param_value) = params.incidents_for_type {
         req_builder = req_builder.query(&[("incidentsForType", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -788,26 +1279,19 @@ pub async fn get_activity_statistics_by_process_definition_key_and_tenant_id(con
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetActivityStatisticsByProcessDefinitionKeyAndTenantIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the deployed form that can be referenced from a start event. For further information please refer to [User Guide](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#embedded-task-forms).
-pub async fn get_deployed_start_form(configuration: &configuration::Configuration, id: &str) -> Result<String, Error<GetDeployedStartFormError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_deployed_start_form(configuration: &configuration::Configuration, params: GetDeployedStartFormParams) -> Result<String, Error<GetDeployedStartFormError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/deployed-start-form", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/deployed-start-form", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -815,28 +1299,21 @@ pub async fn get_deployed_start_form(configuration: &configuration::Configuratio
     let url = resp.url().to_string();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp.text().await?)
+        Ok(crate::http::read_text(resp, status, &url).await?)
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetDeployedStartFormError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the deployed form that can be referenced from a start event. For further information please refer to [User Guide](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#embedded-task-forms).
-pub async fn get_deployed_start_form_by_key(configuration: &configuration::Configuration, key: &str) -> Result<String, Error<GetDeployedStartFormByKeyError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
+pub async fn get_deployed_start_form_by_key(configuration: &configuration::Configuration, params: GetDeployedStartFormByKeyParams) -> Result<String, Error<GetDeployedStartFormByKeyError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/deployed-start-form", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?);
+    let uri_str = format!("{}/process-definition/key/{key}/deployed-start-form", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -844,29 +1321,21 @@ pub async fn get_deployed_start_form_by_key(configuration: &configuration::Confi
     let url = resp.url().to_string();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp.text().await?)
+        Ok(crate::http::read_text(resp, status, &url).await?)
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetDeployedStartFormByKeyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the deployed form that can be referenced from a start event. For further information please refer to [User Guide](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#embedded-task-forms).
-pub async fn get_deployed_start_form_by_key_and_tenant_id(configuration: &configuration::Configuration, key: &str, tenant_id: &str) -> Result<String, Error<GetDeployedStartFormByKeyAndTenantIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_path_tenant_id = tenant_id;
+pub async fn get_deployed_start_form_by_key_and_tenant_id(configuration: &configuration::Configuration, params: GetDeployedStartFormByKeyAndTenantIdParams) -> Result<String, Error<GetDeployedStartFormByKeyAndTenantIdError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/deployed-start-form", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?, tenant_id=crate::apis::path_segment(p_path_tenant_id)?);
+    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/deployed-start-form", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -874,29 +1343,21 @@ pub async fn get_deployed_start_form_by_key_and_tenant_id(configuration: &config
     let url = resp.url().to_string();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp.text().await?)
+        Ok(crate::http::read_text(resp, status, &url).await?)
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetDeployedStartFormByKeyAndTenantIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the latest version of the process definition for tenant according to the `ProcessDefinition` interface in the engine.
-pub async fn get_latest_process_definition_by_tenant_id(configuration: &configuration::Configuration, key: &str, tenant_id: &str) -> Result<models::ProcessDefinitionDto, Error<GetLatestProcessDefinitionByTenantIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_path_tenant_id = tenant_id;
+pub async fn get_latest_process_definition_by_tenant_id(configuration: &configuration::Configuration, params: GetLatestProcessDefinitionByTenantIdParams) -> Result<models::ProcessDefinitionDto, Error<GetLatestProcessDefinitionByTenantIdError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?, tenant_id=crate::apis::path_segment(p_path_tenant_id)?);
+    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -917,26 +1378,19 @@ pub async fn get_latest_process_definition_by_tenant_id(configuration: &configur
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetLatestProcessDefinitionByTenantIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves a process definition according to the `ProcessDefinition` interface in the engine.
-pub async fn get_process_definition(configuration: &configuration::Configuration, id: &str) -> Result<models::ProcessDefinitionDto, Error<GetProcessDefinitionError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_process_definition(configuration: &configuration::Configuration, params: GetProcessDefinitionParams) -> Result<models::ProcessDefinitionDto, Error<GetProcessDefinitionError>> {
 
-    let uri_str = format!("{}/process-definition/{id}", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -957,26 +1411,19 @@ pub async fn get_process_definition(configuration: &configuration::Configuration
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessDefinitionError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the BPMN 2.0 XML of a process definition.
-pub async fn get_process_definition_bpmn20_xml(configuration: &configuration::Configuration, id: &str) -> Result<models::ProcessDefinitionDiagramDto, Error<GetProcessDefinitionBpmn20XmlError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_process_definition_bpmn20_xml(configuration: &configuration::Configuration, params: GetProcessDefinitionBpmn20XmlParams) -> Result<models::ProcessDefinitionDiagramDto, Error<GetProcessDefinitionBpmn20XmlError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/xml", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/xml", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -997,26 +1444,19 @@ pub async fn get_process_definition_bpmn20_xml(configuration: &configuration::Co
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessDefinitionBpmn20XmlError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves latest version the BPMN 2.0 XML of a process definition.
-pub async fn get_process_definition_bpmn20_xml_by_key(configuration: &configuration::Configuration, key: &str) -> Result<models::ProcessDefinitionDiagramDto, Error<GetProcessDefinitionBpmn20XmlByKeyError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
+pub async fn get_process_definition_bpmn20_xml_by_key(configuration: &configuration::Configuration, params: GetProcessDefinitionBpmn20XmlByKeyParams) -> Result<models::ProcessDefinitionDiagramDto, Error<GetProcessDefinitionBpmn20XmlByKeyError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/xml", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?);
+    let uri_str = format!("{}/process-definition/key/{key}/xml", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1037,27 +1477,19 @@ pub async fn get_process_definition_bpmn20_xml_by_key(configuration: &configurat
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessDefinitionBpmn20XmlByKeyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves latest version the BPMN 2.0 XML of a process definition. Returns the XML for the latest version of the process definition for tenant.
-pub async fn get_process_definition_bpmn20_xml_by_key_and_tenant_id(configuration: &configuration::Configuration, key: &str, tenant_id: &str) -> Result<models::ProcessDefinitionDiagramDto, Error<GetProcessDefinitionBpmn20XmlByKeyAndTenantIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_path_tenant_id = tenant_id;
+pub async fn get_process_definition_bpmn20_xml_by_key_and_tenant_id(configuration: &configuration::Configuration, params: GetProcessDefinitionBpmn20XmlByKeyAndTenantIdParams) -> Result<models::ProcessDefinitionDiagramDto, Error<GetProcessDefinitionBpmn20XmlByKeyAndTenantIdError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/xml", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?, tenant_id=crate::apis::path_segment(p_path_tenant_id)?);
+    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/xml", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1078,26 +1510,19 @@ pub async fn get_process_definition_bpmn20_xml_by_key_and_tenant_id(configuratio
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessDefinitionBpmn20XmlByKeyAndTenantIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the latest version of the process definition which belongs to no tenant according to the `ProcessDefinition` interface in the engine.
-pub async fn get_process_definition_by_key(configuration: &configuration::Configuration, key: &str) -> Result<models::ProcessDefinitionDto, Error<GetProcessDefinitionByKeyError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
+pub async fn get_process_definition_by_key(configuration: &configuration::Configuration, params: GetProcessDefinitionByKeyParams) -> Result<models::ProcessDefinitionDto, Error<GetProcessDefinitionByKeyError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?);
+    let uri_str = format!("{}/process-definition/key/{key}", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1118,26 +1543,19 @@ pub async fn get_process_definition_by_key(configuration: &configuration::Config
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessDefinitionByKeyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the diagram of a process definition.  If the process definition's deployment contains an image resource with the same file name as the process definition, the deployed image will be returned by the Get Diagram endpoint. Example: `someProcess.bpmn` and `someProcess.png`. Supported file extentions for the image are: `svg`, `png`, `jpg`, and `gif`.
-pub async fn get_process_definition_diagram(configuration: &configuration::Configuration, id: &str) -> Result<reqwest::Response, Error<GetProcessDefinitionDiagramError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_process_definition_diagram(configuration: &configuration::Configuration, params: GetProcessDefinitionDiagramParams) -> Result<reqwest::Response, Error<GetProcessDefinitionDiagramError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/diagram", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/diagram", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1147,26 +1565,19 @@ pub async fn get_process_definition_diagram(configuration: &configuration::Confi
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessDefinitionDiagramError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the diagram for the latest version of the process definition which belongs to no tenant.  If the process definition's deployment contains an image resource with the same file name as the process definition, the deployed image will be returned by the Get Diagram endpoint. Example: `someProcess.bpmn` and `someProcess.png`. Supported file extentions for the image are: `svg`, `png`, `jpg`, and `gif`.
-pub async fn get_process_definition_diagram_by_key(configuration: &configuration::Configuration, key: &str) -> Result<reqwest::Response, Error<GetProcessDefinitionDiagramByKeyError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
+pub async fn get_process_definition_diagram_by_key(configuration: &configuration::Configuration, params: GetProcessDefinitionDiagramByKeyParams) -> Result<reqwest::Response, Error<GetProcessDefinitionDiagramByKeyError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/diagram", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?);
+    let uri_str = format!("{}/process-definition/key/{key}/diagram", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1176,27 +1587,19 @@ pub async fn get_process_definition_diagram_by_key(configuration: &configuration
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessDefinitionDiagramByKeyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the diagram for the latest version of the process definition for tenant.  If the process definition's deployment contains an image resource with the same file name as the process definition, the deployed image will be returned by the Get Diagram endpoint. Example: `someProcess.bpmn` and `someProcess.png`. Supported file extentions for the image are: `svg`, `png`, `jpg`, and `gif`.
-pub async fn get_process_definition_diagram_by_key_and_tenant_id(configuration: &configuration::Configuration, key: &str, tenant_id: &str) -> Result<reqwest::Response, Error<GetProcessDefinitionDiagramByKeyAndTenantIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_path_tenant_id = tenant_id;
+pub async fn get_process_definition_diagram_by_key_and_tenant_id(configuration: &configuration::Configuration, params: GetProcessDefinitionDiagramByKeyAndTenantIdParams) -> Result<reqwest::Response, Error<GetProcessDefinitionDiagramByKeyAndTenantIdError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/diagram", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?, tenant_id=crate::apis::path_segment(p_path_tenant_id)?);
+    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/diagram", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1206,41 +1609,31 @@ pub async fn get_process_definition_diagram_by_key_and_tenant_id(configuration: 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessDefinitionDiagramByKeyAndTenantIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves runtime statistics of the process engine, grouped by process definitions. These statistics include the number of running process instances, optionally the number of failed jobs and also optionally the number of incidents either grouped by incident types or for a specific incident type. **Note**: This does not include historic data.
-pub async fn get_process_definition_statistics(configuration: &configuration::Configuration, failed_jobs: Option<bool>, incidents: Option<bool>, incidents_for_type: Option<&str>, root_incidents: Option<bool>) -> Result<Vec<models::ProcessDefinitionStatisticsResultDto>, Error<GetProcessDefinitionStatisticsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_failed_jobs = failed_jobs;
-    let p_query_incidents = incidents;
-    let p_query_incidents_for_type = incidents_for_type;
-    let p_query_root_incidents = root_incidents;
+pub async fn get_process_definition_statistics(configuration: &configuration::Configuration, params: GetProcessDefinitionStatisticsParams) -> Result<Vec<models::ProcessDefinitionStatisticsResultDto>, Error<GetProcessDefinitionStatisticsError>> {
 
-    let uri_str = format!("{}/process-definition/statistics", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-definition/statistics", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_failed_jobs {
+    if let Some(ref param_value) = params.failed_jobs {
         req_builder = req_builder.query(&[("failedJobs", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incidents {
+    if let Some(ref param_value) = params.incidents {
         req_builder = req_builder.query(&[("incidents", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incidents_for_type {
+    if let Some(ref param_value) = params.incidents_for_type {
         req_builder = req_builder.query(&[("incidentsForType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_root_incidents {
+    if let Some(ref param_value) = params.root_incidents {
         req_builder = req_builder.query(&[("rootIncidents", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1261,169 +1654,127 @@ pub async fn get_process_definition_statistics(configuration: &configuration::Co
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionStatisticsResultDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessDefinitionStatisticsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Queries for process definitions that fulfill given parameters. Parameters may be the properties of  process definitions, such as the name, key or version. The size of the result set can be retrieved by using the [Get Definition Count](#tag/Process-Definition/operation/getProcessDefinitionsCount) method.
-pub async fn get_process_definitions(configuration: &configuration::Configuration, process_definition_id: Option<&str>, process_definition_id_in: Option<&str>, name: Option<&str>, name_like: Option<&str>, deployment_id: Option<&str>, deployed_after: Option<chrono::DateTime<chrono::FixedOffset>>, deployed_at: Option<chrono::DateTime<chrono::FixedOffset>>, key: Option<&str>, keys_in: Option<&str>, key_like: Option<&str>, category: Option<&str>, category_like: Option<&str>, version: Option<i32>, latest_version: Option<bool>, resource_name: Option<&str>, resource_name_like: Option<&str>, startable_by: Option<&str>, active: Option<bool>, suspended: Option<bool>, incident_id: Option<&str>, incident_type: Option<&str>, incident_message: Option<&str>, incident_message_like: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, include_process_definitions_without_tenant_id: Option<bool>, version_tag: Option<&str>, version_tag_like: Option<&str>, without_version_tag: Option<bool>, startable_in_tasklist: Option<bool>, not_startable_in_tasklist: Option<bool>, startable_permission_check: Option<bool>, sort_by: Option<&str>, sort_order: Option<&str>, first_result: Option<i32>, max_results: Option<i32>) -> Result<Vec<models::ProcessDefinitionDto>, Error<GetProcessDefinitionsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_id_in = process_definition_id_in;
-    let p_query_name = name;
-    let p_query_name_like = name_like;
-    let p_query_deployment_id = deployment_id;
-    let p_query_deployed_after = deployed_after;
-    let p_query_deployed_at = deployed_at;
-    let p_query_key = key;
-    let p_query_keys_in = keys_in;
-    let p_query_key_like = key_like;
-    let p_query_category = category;
-    let p_query_category_like = category_like;
-    let p_query_version = version;
-    let p_query_latest_version = latest_version;
-    let p_query_resource_name = resource_name;
-    let p_query_resource_name_like = resource_name_like;
-    let p_query_startable_by = startable_by;
-    let p_query_active = active;
-    let p_query_suspended = suspended;
-    let p_query_incident_id = incident_id;
-    let p_query_incident_type = incident_type;
-    let p_query_incident_message = incident_message;
-    let p_query_incident_message_like = incident_message_like;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_include_process_definitions_without_tenant_id = include_process_definitions_without_tenant_id;
-    let p_query_version_tag = version_tag;
-    let p_query_version_tag_like = version_tag_like;
-    let p_query_without_version_tag = without_version_tag;
-    let p_query_startable_in_tasklist = startable_in_tasklist;
-    let p_query_not_startable_in_tasklist = not_startable_in_tasklist;
-    let p_query_startable_permission_check = startable_permission_check;
-    let p_query_sort_by = sort_by;
-    let p_query_sort_order = sort_order;
-    let p_query_first_result = first_result;
-    let p_query_max_results = max_results;
+pub async fn get_process_definitions(configuration: &configuration::Configuration, params: GetProcessDefinitionsParams) -> Result<Vec<models::ProcessDefinitionDto>, Error<GetProcessDefinitionsError>> {
 
-    let uri_str = format!("{}/process-definition", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-definition", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id_in {
+    if let Some(ref param_value) = params.process_definition_id_in {
         req_builder = req_builder.query(&[("processDefinitionIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_name {
+    if let Some(ref param_value) = params.name {
         req_builder = req_builder.query(&[("name", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_name_like {
+    if let Some(ref param_value) = params.name_like {
         req_builder = req_builder.query(&[("nameLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deployment_id {
+    if let Some(ref param_value) = params.deployment_id {
         req_builder = req_builder.query(&[("deploymentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deployed_after {
+    if let Some(ref param_value) = params.deployed_after {
         req_builder = req_builder.query(&[("deployedAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_deployed_at {
+    if let Some(ref param_value) = params.deployed_at {
         req_builder = req_builder.query(&[("deployedAt", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_key {
+    if let Some(ref param_value) = params.key {
         req_builder = req_builder.query(&[("key", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_keys_in {
+    if let Some(ref param_value) = params.keys_in {
         req_builder = req_builder.query(&[("keysIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_key_like {
+    if let Some(ref param_value) = params.key_like {
         req_builder = req_builder.query(&[("keyLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_category {
+    if let Some(ref param_value) = params.category {
         req_builder = req_builder.query(&[("category", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_category_like {
+    if let Some(ref param_value) = params.category_like {
         req_builder = req_builder.query(&[("categoryLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_version {
+    if let Some(ref param_value) = params.version {
         req_builder = req_builder.query(&[("version", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_latest_version {
+    if let Some(ref param_value) = params.latest_version {
         req_builder = req_builder.query(&[("latestVersion", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_resource_name {
+    if let Some(ref param_value) = params.resource_name {
         req_builder = req_builder.query(&[("resourceName", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_resource_name_like {
+    if let Some(ref param_value) = params.resource_name_like {
         req_builder = req_builder.query(&[("resourceNameLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_startable_by {
+    if let Some(ref param_value) = params.startable_by {
         req_builder = req_builder.query(&[("startableBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_active {
+    if let Some(ref param_value) = params.active {
         req_builder = req_builder.query(&[("active", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_suspended {
+    if let Some(ref param_value) = params.suspended {
         req_builder = req_builder.query(&[("suspended", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_id {
+    if let Some(ref param_value) = params.incident_id {
         req_builder = req_builder.query(&[("incidentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_type {
+    if let Some(ref param_value) = params.incident_type {
         req_builder = req_builder.query(&[("incidentType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_message {
+    if let Some(ref param_value) = params.incident_message {
         req_builder = req_builder.query(&[("incidentMessage", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_message_like {
+    if let Some(ref param_value) = params.incident_message_like {
         req_builder = req_builder.query(&[("incidentMessageLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_process_definitions_without_tenant_id {
+    if let Some(ref param_value) = params.include_process_definitions_without_tenant_id {
         req_builder = req_builder.query(&[("includeProcessDefinitionsWithoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_version_tag {
+    if let Some(ref param_value) = params.version_tag {
         req_builder = req_builder.query(&[("versionTag", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_version_tag_like {
+    if let Some(ref param_value) = params.version_tag_like {
         req_builder = req_builder.query(&[("versionTagLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_version_tag {
+    if let Some(ref param_value) = params.without_version_tag {
         req_builder = req_builder.query(&[("withoutVersionTag", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_startable_in_tasklist {
+    if let Some(ref param_value) = params.startable_in_tasklist {
         req_builder = req_builder.query(&[("startableInTasklist", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_not_startable_in_tasklist {
+    if let Some(ref param_value) = params.not_startable_in_tasklist {
         req_builder = req_builder.query(&[("notStartableInTasklist", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_startable_permission_check {
+    if let Some(ref param_value) = params.startable_permission_check {
         req_builder = req_builder.query(&[("startablePermissionCheck", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_by {
+    if let Some(ref param_value) = params.sort_by {
         req_builder = req_builder.query(&[("sortBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_sort_order {
+    if let Some(ref param_value) = params.sort_order {
         req_builder = req_builder.query(&[("sortOrder", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_first_result {
+    if let Some(ref param_value) = params.first_result {
         req_builder = req_builder.query(&[("firstResult", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_max_results {
+    if let Some(ref param_value) = params.max_results {
         req_builder = req_builder.query(&[("maxResults", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1444,153 +1795,115 @@ pub async fn get_process_definitions(configuration: &configuration::Configuratio
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessDefinitionsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Requests the number of process definitions that fulfill the query criteria. Takes the same filtering parameters as the [Get Definitions](#tag/Process-Definition/operation/getProcessDefinitions) method.
-pub async fn get_process_definitions_count(configuration: &configuration::Configuration, process_definition_id: Option<&str>, process_definition_id_in: Option<&str>, name: Option<&str>, name_like: Option<&str>, deployment_id: Option<&str>, deployed_after: Option<chrono::DateTime<chrono::FixedOffset>>, deployed_at: Option<chrono::DateTime<chrono::FixedOffset>>, key: Option<&str>, keys_in: Option<&str>, key_like: Option<&str>, category: Option<&str>, category_like: Option<&str>, version: Option<i32>, latest_version: Option<bool>, resource_name: Option<&str>, resource_name_like: Option<&str>, startable_by: Option<&str>, active: Option<bool>, suspended: Option<bool>, incident_id: Option<&str>, incident_type: Option<&str>, incident_message: Option<&str>, incident_message_like: Option<&str>, tenant_id_in: Option<&str>, without_tenant_id: Option<bool>, include_process_definitions_without_tenant_id: Option<bool>, version_tag: Option<&str>, version_tag_like: Option<&str>, without_version_tag: Option<bool>, startable_in_tasklist: Option<bool>, not_startable_in_tasklist: Option<bool>, startable_permission_check: Option<bool>) -> Result<models::CountResultDto, Error<GetProcessDefinitionsCountError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_query_process_definition_id = process_definition_id;
-    let p_query_process_definition_id_in = process_definition_id_in;
-    let p_query_name = name;
-    let p_query_name_like = name_like;
-    let p_query_deployment_id = deployment_id;
-    let p_query_deployed_after = deployed_after;
-    let p_query_deployed_at = deployed_at;
-    let p_query_key = key;
-    let p_query_keys_in = keys_in;
-    let p_query_key_like = key_like;
-    let p_query_category = category;
-    let p_query_category_like = category_like;
-    let p_query_version = version;
-    let p_query_latest_version = latest_version;
-    let p_query_resource_name = resource_name;
-    let p_query_resource_name_like = resource_name_like;
-    let p_query_startable_by = startable_by;
-    let p_query_active = active;
-    let p_query_suspended = suspended;
-    let p_query_incident_id = incident_id;
-    let p_query_incident_type = incident_type;
-    let p_query_incident_message = incident_message;
-    let p_query_incident_message_like = incident_message_like;
-    let p_query_tenant_id_in = tenant_id_in;
-    let p_query_without_tenant_id = without_tenant_id;
-    let p_query_include_process_definitions_without_tenant_id = include_process_definitions_without_tenant_id;
-    let p_query_version_tag = version_tag;
-    let p_query_version_tag_like = version_tag_like;
-    let p_query_without_version_tag = without_version_tag;
-    let p_query_startable_in_tasklist = startable_in_tasklist;
-    let p_query_not_startable_in_tasklist = not_startable_in_tasklist;
-    let p_query_startable_permission_check = startable_permission_check;
+pub async fn get_process_definitions_count(configuration: &configuration::Configuration, params: GetProcessDefinitionsCountParams) -> Result<models::CountResultDto, Error<GetProcessDefinitionsCountError>> {
 
-    let uri_str = format!("{}/process-definition/count", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-definition/count", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_process_definition_id {
+    if let Some(ref param_value) = params.process_definition_id {
         req_builder = req_builder.query(&[("processDefinitionId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_process_definition_id_in {
+    if let Some(ref param_value) = params.process_definition_id_in {
         req_builder = req_builder.query(&[("processDefinitionIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_name {
+    if let Some(ref param_value) = params.name {
         req_builder = req_builder.query(&[("name", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_name_like {
+    if let Some(ref param_value) = params.name_like {
         req_builder = req_builder.query(&[("nameLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deployment_id {
+    if let Some(ref param_value) = params.deployment_id {
         req_builder = req_builder.query(&[("deploymentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deployed_after {
+    if let Some(ref param_value) = params.deployed_after {
         req_builder = req_builder.query(&[("deployedAfter", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_deployed_at {
+    if let Some(ref param_value) = params.deployed_at {
         req_builder = req_builder.query(&[("deployedAt", &crate::dates::format_date(param_value)?)]);
     }
-    if let Some(ref param_value) = p_query_key {
+    if let Some(ref param_value) = params.key {
         req_builder = req_builder.query(&[("key", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_keys_in {
+    if let Some(ref param_value) = params.keys_in {
         req_builder = req_builder.query(&[("keysIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_key_like {
+    if let Some(ref param_value) = params.key_like {
         req_builder = req_builder.query(&[("keyLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_category {
+    if let Some(ref param_value) = params.category {
         req_builder = req_builder.query(&[("category", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_category_like {
+    if let Some(ref param_value) = params.category_like {
         req_builder = req_builder.query(&[("categoryLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_version {
+    if let Some(ref param_value) = params.version {
         req_builder = req_builder.query(&[("version", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_latest_version {
+    if let Some(ref param_value) = params.latest_version {
         req_builder = req_builder.query(&[("latestVersion", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_resource_name {
+    if let Some(ref param_value) = params.resource_name {
         req_builder = req_builder.query(&[("resourceName", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_resource_name_like {
+    if let Some(ref param_value) = params.resource_name_like {
         req_builder = req_builder.query(&[("resourceNameLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_startable_by {
+    if let Some(ref param_value) = params.startable_by {
         req_builder = req_builder.query(&[("startableBy", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_active {
+    if let Some(ref param_value) = params.active {
         req_builder = req_builder.query(&[("active", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_suspended {
+    if let Some(ref param_value) = params.suspended {
         req_builder = req_builder.query(&[("suspended", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_id {
+    if let Some(ref param_value) = params.incident_id {
         req_builder = req_builder.query(&[("incidentId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_type {
+    if let Some(ref param_value) = params.incident_type {
         req_builder = req_builder.query(&[("incidentType", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_message {
+    if let Some(ref param_value) = params.incident_message {
         req_builder = req_builder.query(&[("incidentMessage", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_incident_message_like {
+    if let Some(ref param_value) = params.incident_message_like {
         req_builder = req_builder.query(&[("incidentMessageLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_tenant_id_in {
+    if let Some(ref param_value) = params.tenant_id_in {
         req_builder = req_builder.query(&[("tenantIdIn", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_tenant_id {
+    if let Some(ref param_value) = params.without_tenant_id {
         req_builder = req_builder.query(&[("withoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_include_process_definitions_without_tenant_id {
+    if let Some(ref param_value) = params.include_process_definitions_without_tenant_id {
         req_builder = req_builder.query(&[("includeProcessDefinitionsWithoutTenantId", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_version_tag {
+    if let Some(ref param_value) = params.version_tag {
         req_builder = req_builder.query(&[("versionTag", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_version_tag_like {
+    if let Some(ref param_value) = params.version_tag_like {
         req_builder = req_builder.query(&[("versionTagLike", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_without_version_tag {
+    if let Some(ref param_value) = params.without_version_tag {
         req_builder = req_builder.query(&[("withoutVersionTag", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_startable_in_tasklist {
+    if let Some(ref param_value) = params.startable_in_tasklist {
         req_builder = req_builder.query(&[("startableInTasklist", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_not_startable_in_tasklist {
+    if let Some(ref param_value) = params.not_startable_in_tasklist {
         req_builder = req_builder.query(&[("notStartableInTasklist", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_startable_permission_check {
+    if let Some(ref param_value) = params.startable_permission_check {
         req_builder = req_builder.query(&[("startablePermissionCheck", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1611,26 +1924,19 @@ pub async fn get_process_definitions_count(configuration: &configuration::Config
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetProcessDefinitionsCountError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the rendered form for a process definition. This method can be used to get the HTML rendering of a [Generated Task Form](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#generated-task-forms).
-pub async fn get_rendered_start_form(configuration: &configuration::Configuration, id: &str) -> Result<String, Error<GetRenderedStartFormError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_rendered_start_form(configuration: &configuration::Configuration, params: GetRenderedStartFormParams) -> Result<String, Error<GetRenderedStartFormError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/rendered-form", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/rendered-form", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1638,28 +1944,21 @@ pub async fn get_rendered_start_form(configuration: &configuration::Configuratio
     let url = resp.url().to_string();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp.text().await?)
+        Ok(crate::http::read_text(resp, status, &url).await?)
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetRenderedStartFormError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves  the rendered form for the latest version of the process definition which belongs to no tenant. This method can be used to get the HTML rendering of a [Generated Task Form](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#generated-task-forms).
-pub async fn get_rendered_start_form_by_key(configuration: &configuration::Configuration, key: &str) -> Result<String, Error<GetRenderedStartFormByKeyError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
+pub async fn get_rendered_start_form_by_key(configuration: &configuration::Configuration, params: GetRenderedStartFormByKeyParams) -> Result<String, Error<GetRenderedStartFormByKeyError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/rendered-form", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?);
+    let uri_str = format!("{}/process-definition/key/{key}/rendered-form", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1667,29 +1966,21 @@ pub async fn get_rendered_start_form_by_key(configuration: &configuration::Confi
     let url = resp.url().to_string();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp.text().await?)
+        Ok(crate::http::read_text(resp, status, &url).await?)
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetRenderedStartFormByKeyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves  the rendered form for the latest version of the process definition for a tenant. This method can be used to get the HTML rendering of a [Generated Task Form](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#generated-task-forms).
-pub async fn get_rendered_start_form_by_key_and_tenant_id(configuration: &configuration::Configuration, key: &str, tenant_id: &str) -> Result<String, Error<GetRenderedStartFormByKeyAndTenantIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_path_tenant_id = tenant_id;
+pub async fn get_rendered_start_form_by_key_and_tenant_id(configuration: &configuration::Configuration, params: GetRenderedStartFormByKeyAndTenantIdParams) -> Result<String, Error<GetRenderedStartFormByKeyAndTenantIdError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/rendered-form", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?, tenant_id=crate::apis::path_segment(p_path_tenant_id)?);
+    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/rendered-form", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1697,28 +1988,21 @@ pub async fn get_rendered_start_form_by_key_and_tenant_id(configuration: &config
     let url = resp.url().to_string();
 
     if !status.is_client_error() && !status.is_server_error() {
-        Ok(resp.text().await?)
+        Ok(crate::http::read_text(resp, status, &url).await?)
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetRenderedStartFormByKeyAndTenantIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the key of the start form for a process definition. The form key corresponds to the `FormData#formKey` property in the engine.
-pub async fn get_start_form(configuration: &configuration::Configuration, id: &str) -> Result<models::FormDto, Error<GetStartFormError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_start_form(configuration: &configuration::Configuration, params: GetStartFormParams) -> Result<models::FormDto, Error<GetStartFormError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/startForm", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/startForm", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1739,26 +2023,19 @@ pub async fn get_start_form(configuration: &configuration::Configuration, id: &s
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::FormDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetStartFormError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the key of the start form for the latest version of the process definition which belongs to no tenant. The form key corresponds to the `FormData#formKey` property in the engine.
-pub async fn get_start_form_by_key(configuration: &configuration::Configuration, key: &str) -> Result<models::FormDto, Error<GetStartFormByKeyError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
+pub async fn get_start_form_by_key(configuration: &configuration::Configuration, params: GetStartFormByKeyParams) -> Result<models::FormDto, Error<GetStartFormByKeyError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/startForm", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?);
+    let uri_str = format!("{}/process-definition/key/{key}/startForm", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1779,27 +2056,19 @@ pub async fn get_start_form_by_key(configuration: &configuration::Configuration,
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::FormDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetStartFormByKeyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the key of the start form for the latest version of the process definition for a tenant. The form key corresponds to the `FormData#formKey` property in the engine.
-pub async fn get_start_form_by_key_and_tenant_id(configuration: &configuration::Configuration, key: &str, tenant_id: &str) -> Result<models::FormDto, Error<GetStartFormByKeyAndTenantIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_path_tenant_id = tenant_id;
+pub async fn get_start_form_by_key_and_tenant_id(configuration: &configuration::Configuration, params: GetStartFormByKeyAndTenantIdParams) -> Result<models::FormDto, Error<GetStartFormByKeyAndTenantIdError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/startForm", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?, tenant_id=crate::apis::path_segment(p_path_tenant_id)?);
+    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/startForm", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1820,34 +2089,25 @@ pub async fn get_start_form_by_key_and_tenant_id(configuration: &configuration::
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::FormDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetStartFormByKeyAndTenantIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the start form variables for a process definition (only if they are defined via the  [Generated Task Form](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#generated-task-forms) approach). The start form variables take form data specified on the start event into account. If form fields are defined, the variable types and default values of the form fields are taken into account.
-pub async fn get_start_form_variables(configuration: &configuration::Configuration, id: &str, variable_names: Option<&str>, deserialize_values: Option<bool>) -> Result<std::collections::HashMap<String, models::VariableValueDto>, Error<GetStartFormVariablesError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_query_variable_names = variable_names;
-    let p_query_deserialize_values = deserialize_values;
+pub async fn get_start_form_variables(configuration: &configuration::Configuration, params: GetStartFormVariablesParams) -> Result<std::collections::HashMap<String, models::VariableValueDto>, Error<GetStartFormVariablesError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/form-variables", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/form-variables", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_variable_names {
+    if let Some(ref param_value) = params.variable_names {
         req_builder = req_builder.query(&[("variableNames", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deserialize_values {
+    if let Some(ref param_value) = params.deserialize_values {
         req_builder = req_builder.query(&[("deserializeValues", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1868,34 +2128,25 @@ pub async fn get_start_form_variables(configuration: &configuration::Configurati
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetStartFormVariablesError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the start form variables for the latest process definition which belongs to no tenant (only if they are defined via the  [Generated Task Form](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#generated-task-forms) approach). The start form variables take form data specified on the start event into account. If form fields are defined, the variable types and default values of the form fields are taken into account.
-pub async fn get_start_form_variables_by_key(configuration: &configuration::Configuration, key: &str, variable_names: Option<&str>, deserialize_values: Option<bool>) -> Result<std::collections::HashMap<String, models::VariableValueDto>, Error<GetStartFormVariablesByKeyError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_query_variable_names = variable_names;
-    let p_query_deserialize_values = deserialize_values;
+pub async fn get_start_form_variables_by_key(configuration: &configuration::Configuration, params: GetStartFormVariablesByKeyParams) -> Result<std::collections::HashMap<String, models::VariableValueDto>, Error<GetStartFormVariablesByKeyError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/form-variables", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?);
+    let uri_str = format!("{}/process-definition/key/{key}/form-variables", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_variable_names {
+    if let Some(ref param_value) = params.variable_names {
         req_builder = req_builder.query(&[("variableNames", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deserialize_values {
+    if let Some(ref param_value) = params.deserialize_values {
         req_builder = req_builder.query(&[("deserializeValues", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1916,35 +2167,25 @@ pub async fn get_start_form_variables_by_key(configuration: &configuration::Conf
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetStartFormVariablesByKeyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Retrieves the start form variables for the latest process definition for a tenant (only if they are defined via the  [Generated Task Form](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#generated-task-forms) approach). The start form variables take form data specified on the start event into account. If form fields are defined, the variable types and default values of the form fields are taken into account.
-pub async fn get_start_form_variables_by_key_and_tenant_id(configuration: &configuration::Configuration, key: &str, tenant_id: &str, variable_names: Option<&str>, deserialize_values: Option<bool>) -> Result<std::collections::HashMap<String, models::VariableValueDto>, Error<GetStartFormVariablesByKeyAndTenantIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_path_tenant_id = tenant_id;
-    let p_query_variable_names = variable_names;
-    let p_query_deserialize_values = deserialize_values;
+pub async fn get_start_form_variables_by_key_and_tenant_id(configuration: &configuration::Configuration, params: GetStartFormVariablesByKeyAndTenantIdParams) -> Result<std::collections::HashMap<String, models::VariableValueDto>, Error<GetStartFormVariablesByKeyAndTenantIdError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/form-variables", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?, tenant_id=crate::apis::path_segment(p_path_tenant_id)?);
+    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/form-variables", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
-    if let Some(ref param_value) = p_query_variable_names {
+    if let Some(ref param_value) = params.variable_names {
         req_builder = req_builder.query(&[("variableNames", &param_value.to_string())]);
     }
-    if let Some(ref param_value) = p_query_deserialize_values {
+    if let Some(ref param_value) = params.deserialize_values {
         req_builder = req_builder.query(&[("deserializeValues", &param_value.to_string())]);
     }
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -1965,26 +2206,19 @@ pub async fn get_start_form_variables_by_key_and_tenant_id(configuration: &confi
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetStartFormVariablesByKeyAndTenantIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// For the given process, returns a list of called process definitions corresponding to the `CalledProcessDefinition` interface in the engine. The list contains all process definitions that are referenced statically by call activities in the given process. This endpoint does not resolve process definitions that are referenced with expressions. Each called process definition contains a list of call activity ids, which specifies the call activities that are calling that process. This endpoint does not resolve references to case definitions.
-pub async fn get_static_called_process_definitions(configuration: &configuration::Configuration, id: &str) -> Result<Vec<models::CalledProcessDefinitionDto>, Error<GetStaticCalledProcessDefinitionsError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
+pub async fn get_static_called_process_definitions(configuration: &configuration::Configuration, params: GetStaticCalledProcessDefinitionsParams) -> Result<Vec<models::CalledProcessDefinitionDto>, Error<GetStaticCalledProcessDefinitionsError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/static-called-process-definitions", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/static-called-process-definitions", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::GET, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2005,28 +2239,20 @@ pub async fn get_static_called_process_definitions(configuration: &configuration
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::CalledProcessDefinitionDto&gt;`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<GetStaticCalledProcessDefinitionsError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Restarts process instances that were canceled or terminated synchronously. Can also restart completed process instances. It will create a new instance using the original instance information. To execute the restart asynchronously, use the [Restart Process Instance Async](#tag/Process-Definition/operation/restartProcessInstanceAsyncOperation) method.  For more information about the difference between synchronous and asynchronous execution, please refer to the related section of the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/process-instance-restart/#execution).
-pub async fn restart_process_instance(configuration: &configuration::Configuration, id: &str, restart_process_instance_dto: Option<models::RestartProcessInstanceDto>) -> Result<(), Error<RestartProcessInstanceError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_restart_process_instance_dto = restart_process_instance_dto;
+pub async fn restart_process_instance(configuration: &configuration::Configuration, params: RestartProcessInstanceParams) -> Result<(), Error<RestartProcessInstanceError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/restart", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/restart", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_restart_process_instance_dto);
+    req_builder = req_builder.json(&params.restart_process_instance_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2036,28 +2262,20 @@ pub async fn restart_process_instance(configuration: &configuration::Configurati
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<RestartProcessInstanceError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Restarts process instances that were canceled or terminated asynchronously. Can also restart completed process instances. It will create a new instance using the original instance information. To execute the restart asynchronously, use the [Restart Process Instance](#tag/Process-Definition/operation/restartProcessInstance) method.  For more information about the difference between synchronous and asynchronous execution, please refer to the related section of the [User Guide](https://docs.operaton.org/docs/documentation/user-guide/process-engine/process-instance-restart/#execution).
-pub async fn restart_process_instance_async_operation(configuration: &configuration::Configuration, id: &str, restart_process_instance_dto: Option<models::RestartProcessInstanceDto>) -> Result<models::BatchDto, Error<RestartProcessInstanceAsyncOperationError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_restart_process_instance_dto = restart_process_instance_dto;
+pub async fn restart_process_instance_async_operation(configuration: &configuration::Configuration, params: RestartProcessInstanceAsyncOperationParams) -> Result<models::BatchDto, Error<RestartProcessInstanceAsyncOperationError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/restart-async", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/restart-async", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_restart_process_instance_dto);
+    req_builder = req_builder.json(&params.restart_process_instance_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2078,28 +2296,20 @@ pub async fn restart_process_instance_async_operation(configuration: &configurat
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<RestartProcessInstanceAsyncOperationError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Instantiates a given process definition. Process variables and business key may be supplied in the request body.
-pub async fn start_process_instance(configuration: &configuration::Configuration, id: &str, start_process_instance_dto: Option<models::StartProcessInstanceDto>) -> Result<models::ProcessInstanceWithVariablesDto, Error<StartProcessInstanceError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_start_process_instance_dto = start_process_instance_dto;
+pub async fn start_process_instance(configuration: &configuration::Configuration, params: StartProcessInstanceParams) -> Result<models::ProcessInstanceWithVariablesDto, Error<StartProcessInstanceError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/start", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/start", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_start_process_instance_dto);
+    req_builder = req_builder.json(&params.start_process_instance_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2120,28 +2330,20 @@ pub async fn start_process_instance(configuration: &configuration::Configuration
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<StartProcessInstanceError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Instantiates a given process definition, starts the latest version of the process definition which belongs to no tenant. Process variables and business key may be supplied in the request body.
-pub async fn start_process_instance_by_key(configuration: &configuration::Configuration, key: &str, start_process_instance_dto: Option<models::StartProcessInstanceDto>) -> Result<models::ProcessInstanceWithVariablesDto, Error<StartProcessInstanceByKeyError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_body_start_process_instance_dto = start_process_instance_dto;
+pub async fn start_process_instance_by_key(configuration: &configuration::Configuration, params: StartProcessInstanceByKeyParams) -> Result<models::ProcessInstanceWithVariablesDto, Error<StartProcessInstanceByKeyError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/start", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?);
+    let uri_str = format!("{}/process-definition/key/{key}/start", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_start_process_instance_dto);
+    req_builder = req_builder.json(&params.start_process_instance_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2162,29 +2364,20 @@ pub async fn start_process_instance_by_key(configuration: &configuration::Config
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<StartProcessInstanceByKeyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Instantiates a given process definition, starts the latest version of the process definition for tenant. Process variables and business key may be supplied in the request body.
-pub async fn start_process_instance_by_key_and_tenant_id(configuration: &configuration::Configuration, key: &str, tenant_id: &str, start_process_instance_dto: Option<models::StartProcessInstanceDto>) -> Result<models::ProcessInstanceWithVariablesDto, Error<StartProcessInstanceByKeyAndTenantIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_path_tenant_id = tenant_id;
-    let p_body_start_process_instance_dto = start_process_instance_dto;
+pub async fn start_process_instance_by_key_and_tenant_id(configuration: &configuration::Configuration, params: StartProcessInstanceByKeyAndTenantIdParams) -> Result<models::ProcessInstanceWithVariablesDto, Error<StartProcessInstanceByKeyAndTenantIdError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/start", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?, tenant_id=crate::apis::path_segment(p_path_tenant_id)?);
+    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/start", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_start_process_instance_dto);
+    req_builder = req_builder.json(&params.start_process_instance_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2205,28 +2398,20 @@ pub async fn start_process_instance_by_key_and_tenant_id(configuration: &configu
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<StartProcessInstanceByKeyAndTenantIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Starts a process instance using a set of process variables and the business key. If the start event has Form Field Metadata defined, the process engine will perform backend validation for any form fields which have validators defined. See [Documentation on Generated Task Forms](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#generated-task-forms).
-pub async fn submit_form(configuration: &configuration::Configuration, id: &str, start_process_instance_form_dto: Option<models::StartProcessInstanceFormDto>) -> Result<models::ProcessInstanceDto, Error<SubmitFormError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_start_process_instance_form_dto = start_process_instance_form_dto;
+pub async fn submit_form(configuration: &configuration::Configuration, params: SubmitFormParams) -> Result<models::ProcessInstanceDto, Error<SubmitFormError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/submit-form", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/submit-form", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_start_process_instance_form_dto);
+    req_builder = req_builder.json(&params.start_process_instance_form_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2247,28 +2432,20 @@ pub async fn submit_form(configuration: &configuration::Configuration, id: &str,
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SubmitFormError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Starts the latest version of the process definition which belongs to no tenant using a set of process variables and the business key. If the start event has Form Field Metadata defined, the process engine will perform backend validation for any form fields which have validators defined. See [Documentation on Generated Task Forms](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#generated-task-forms).
-pub async fn submit_form_by_key(configuration: &configuration::Configuration, key: &str, start_process_instance_form_dto: Option<models::StartProcessInstanceFormDto>) -> Result<models::ProcessInstanceDto, Error<SubmitFormByKeyError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_body_start_process_instance_form_dto = start_process_instance_form_dto;
+pub async fn submit_form_by_key(configuration: &configuration::Configuration, params: SubmitFormByKeyParams) -> Result<models::ProcessInstanceDto, Error<SubmitFormByKeyError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/submit-form", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?);
+    let uri_str = format!("{}/process-definition/key/{key}/submit-form", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_start_process_instance_form_dto);
+    req_builder = req_builder.json(&params.start_process_instance_form_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2289,29 +2466,20 @@ pub async fn submit_form_by_key(configuration: &configuration::Configuration, ke
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SubmitFormByKeyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Starts the latest version of the process definition for a tenant using a set of process variables and the business key. If the start event has Form Field Metadata defined, the process engine will perform backend validation for any form fields which have validators defined. See [Documentation on Generated Task Forms](https://docs.operaton.org/docs/documentation/user-guide/task-forms/#generated-task-forms).
-pub async fn submit_form_by_key_and_tenant_id(configuration: &configuration::Configuration, key: &str, tenant_id: &str, start_process_instance_form_dto: Option<models::StartProcessInstanceFormDto>) -> Result<models::ProcessInstanceDto, Error<SubmitFormByKeyAndTenantIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_path_tenant_id = tenant_id;
-    let p_body_start_process_instance_form_dto = start_process_instance_form_dto;
+pub async fn submit_form_by_key_and_tenant_id(configuration: &configuration::Configuration, params: SubmitFormByKeyAndTenantIdParams) -> Result<models::ProcessInstanceDto, Error<SubmitFormByKeyAndTenantIdError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/submit-form", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?, tenant_id=crate::apis::path_segment(p_path_tenant_id)?);
+    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/submit-form", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::POST, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_start_process_instance_form_dto);
+    req_builder = req_builder.json(&params.start_process_instance_form_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2332,28 +2500,20 @@ pub async fn submit_form_by_key_and_tenant_id(configuration: &configuration::Con
             ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceDto`")))),
         }
     } else {
-        let content = resp.text().await?;
-        let entity: Option<SubmitFormByKeyAndTenantIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Updates history time to live for process definition. The field is used within [History cleanup](https://docs.operaton.org/docs/documentation/user-guide/process-engine/history/history-cleanup). The value of the update is mandatory by default and does not allow `null` values. To enable them, please set the feature flag `enforceHistoryTimeToLive` to `false`. Read more in [Configuration Properties] (https://docs.operaton.org/docs/documentation/reference/deployment-descriptors/tags/process-engine#configuration-properties)
-pub async fn update_history_time_to_live_by_process_definition_id(configuration: &configuration::Configuration, id: &str, history_time_to_live_dto: Option<models::HistoryTimeToLiveDto>) -> Result<(), Error<UpdateHistoryTimeToLiveByProcessDefinitionIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_history_time_to_live_dto = history_time_to_live_dto;
+pub async fn update_history_time_to_live_by_process_definition_id(configuration: &configuration::Configuration, params: UpdateHistoryTimeToLiveByProcessDefinitionIdParams) -> Result<(), Error<UpdateHistoryTimeToLiveByProcessDefinitionIdError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/history-time-to-live", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/history-time-to-live", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_history_time_to_live_dto);
+    req_builder = req_builder.json(&params.history_time_to_live_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2363,28 +2523,20 @@ pub async fn update_history_time_to_live_by_process_definition_id(configuration:
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateHistoryTimeToLiveByProcessDefinitionIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Updates history time to live for the latest version of the process definition which belongs to no tenant. The field is used within [History cleanup](https://docs.operaton.org/docs/documentation/user-guide/process-engine/history/history-cleanup). The value of the update is mandatory by default and does not allow `null` values. To enable them, please set the feature flag `enforceHistoryTimeToLive` to `false`. Read more in [Configuration Properties] (https://docs.operaton.org/docs/documentation/reference/deployment-descriptors/tags/process-engine#configuration-properties)
-pub async fn update_history_time_to_live_by_process_definition_key(configuration: &configuration::Configuration, key: &str, history_time_to_live_dto: Option<models::HistoryTimeToLiveDto>) -> Result<(), Error<UpdateHistoryTimeToLiveByProcessDefinitionKeyError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_body_history_time_to_live_dto = history_time_to_live_dto;
+pub async fn update_history_time_to_live_by_process_definition_key(configuration: &configuration::Configuration, params: UpdateHistoryTimeToLiveByProcessDefinitionKeyParams) -> Result<(), Error<UpdateHistoryTimeToLiveByProcessDefinitionKeyError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/history-time-to-live", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?);
+    let uri_str = format!("{}/process-definition/key/{key}/history-time-to-live", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_history_time_to_live_dto);
+    req_builder = req_builder.json(&params.history_time_to_live_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2394,29 +2546,20 @@ pub async fn update_history_time_to_live_by_process_definition_key(configuration
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateHistoryTimeToLiveByProcessDefinitionKeyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Updates history time to live for the latest version of the process definition for a tenant. The field is used within [History cleanup](https://docs.operaton.org/docs/documentation/user-guide/process-engine/history/history-cleanup).
-pub async fn update_history_time_to_live_by_process_definition_key_and_tenant_id(configuration: &configuration::Configuration, key: &str, tenant_id: &str, history_time_to_live_dto: Option<models::HistoryTimeToLiveDto>) -> Result<(), Error<UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_path_tenant_id = tenant_id;
-    let p_body_history_time_to_live_dto = history_time_to_live_dto;
+pub async fn update_history_time_to_live_by_process_definition_key_and_tenant_id(configuration: &configuration::Configuration, params: UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdParams) -> Result<(), Error<UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/history-time-to-live", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?, tenant_id=crate::apis::path_segment(p_path_tenant_id)?);
+    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/history-time-to-live", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_history_time_to_live_dto);
+    req_builder = req_builder.json(&params.history_time_to_live_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2426,27 +2569,20 @@ pub async fn update_history_time_to_live_by_process_definition_key_and_tenant_id
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Activates or suspends process definitions with the given process definition key.
-pub async fn update_process_definition_suspension_state(configuration: &configuration::Configuration, process_definition_suspension_state_dto: Option<models::ProcessDefinitionSuspensionStateDto>) -> Result<(), Error<UpdateProcessDefinitionSuspensionStateError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_body_process_definition_suspension_state_dto = process_definition_suspension_state_dto;
+pub async fn update_process_definition_suspension_state(configuration: &configuration::Configuration, params: UpdateProcessDefinitionSuspensionStateParams) -> Result<(), Error<UpdateProcessDefinitionSuspensionStateError>> {
 
-    let uri_str = format!("{}/process-definition/suspended", configuration.base_path.trim_end_matches('/'));
+    let uri_str = format!("{}/process-definition/suspended", configuration.base_path);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_process_definition_suspension_state_dto);
+    req_builder = req_builder.json(&params.process_definition_suspension_state_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2456,28 +2592,20 @@ pub async fn update_process_definition_suspension_state(configuration: &configur
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateProcessDefinitionSuspensionStateError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Activates or suspends a given process definition by id.
-pub async fn update_process_definition_suspension_state_by_id(configuration: &configuration::Configuration, id: &str, process_definition_suspension_state_dto: Option<models::ProcessDefinitionSuspensionStateDto>) -> Result<(), Error<UpdateProcessDefinitionSuspensionStateByIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_id = id;
-    let p_body_process_definition_suspension_state_dto = process_definition_suspension_state_dto;
+pub async fn update_process_definition_suspension_state_by_id(configuration: &configuration::Configuration, params: UpdateProcessDefinitionSuspensionStateByIdParams) -> Result<(), Error<UpdateProcessDefinitionSuspensionStateByIdError>> {
 
-    let uri_str = format!("{}/process-definition/{id}/suspended", configuration.base_path.trim_end_matches('/'), id=crate::apis::path_segment(p_path_id)?);
+    let uri_str = format!("{}/process-definition/{id}/suspended", configuration.base_path, id=crate::apis::path_segment(&params.id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_process_definition_suspension_state_dto);
+    req_builder = req_builder.json(&params.process_definition_suspension_state_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2487,28 +2615,20 @@ pub async fn update_process_definition_suspension_state_by_id(configuration: &co
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateProcessDefinitionSuspensionStateByIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Activates or suspends a given process definition by latest version of process definition key which belongs to no tenant.
-pub async fn update_process_definition_suspension_state_by_key(configuration: &configuration::Configuration, key: &str, process_definition_suspension_state_dto: Option<models::ProcessDefinitionSuspensionStateDto>) -> Result<(), Error<UpdateProcessDefinitionSuspensionStateByKeyError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_body_process_definition_suspension_state_dto = process_definition_suspension_state_dto;
+pub async fn update_process_definition_suspension_state_by_key(configuration: &configuration::Configuration, params: UpdateProcessDefinitionSuspensionStateByKeyParams) -> Result<(), Error<UpdateProcessDefinitionSuspensionStateByKeyError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/suspended", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?);
+    let uri_str = format!("{}/process-definition/key/{key}/suspended", configuration.base_path, key=crate::apis::path_segment(&params.key)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_process_definition_suspension_state_dto);
+    req_builder = req_builder.json(&params.process_definition_suspension_state_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2518,29 +2638,20 @@ pub async fn update_process_definition_suspension_state_by_key(configuration: &c
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateProcessDefinitionSuspensionStateByKeyError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
 /// Activates or suspends a given process definition by the latest version of the process definition for tenant.
-pub async fn update_process_definition_suspension_state_by_key_and_tenant_id(configuration: &configuration::Configuration, key: &str, tenant_id: &str, process_definition_suspension_state_dto: Option<models::ProcessDefinitionSuspensionStateDto>) -> Result<(), Error<UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdError>> {
-    // add a prefix to parameters to efficiently prevent name collisions
-    let p_path_key = key;
-    let p_path_tenant_id = tenant_id;
-    let p_body_process_definition_suspension_state_dto = process_definition_suspension_state_dto;
+pub async fn update_process_definition_suspension_state_by_key_and_tenant_id(configuration: &configuration::Configuration, params: UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdParams) -> Result<(), Error<UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdError>> {
 
-    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/suspended", configuration.base_path.trim_end_matches('/'), key=crate::apis::path_segment(p_path_key)?, tenant_id=crate::apis::path_segment(p_path_tenant_id)?);
+    let uri_str = format!("{}/process-definition/key/{key}/tenant-id/{tenant_id}/suspended", configuration.base_path, key=crate::apis::path_segment(&params.key)?, tenant_id=crate::apis::path_segment(&params.tenant_id)?);
     let mut req_builder = configuration.client.request(reqwest::Method::PUT, &uri_str);
 
     if let Some(ref user_agent) = configuration.user_agent {
         req_builder = req_builder.header(reqwest::header::USER_AGENT, user_agent.clone());
     }
-    if let Some(ref auth_conf) = configuration.basic_auth {
-        req_builder = req_builder.basic_auth(auth_conf.0.to_owned(), auth_conf.1.to_owned());
-    };
-    req_builder = req_builder.json(&p_body_process_definition_suspension_state_dto);
+    req_builder = req_builder.json(&params.process_definition_suspension_state_dto);
 
     let resp = crate::http::send(configuration, req_builder).await?;
 
@@ -2550,9 +2661,546 @@ pub async fn update_process_definition_suspension_state_by_key_and_tenant_id(con
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {
-        let content = resp.text().await?;
-        let entity: Option<UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdError> = serde_json::from_str(&content).ok();
-        Err(Error::ResponseError(Box::new(ResponseContent::new(status, content, entity))))
+        Err(crate::http::error_response(resp).await)
     }
 }
 
+
+impl crate::error::ErrorEntity for DeleteProcessDefinitionError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteProcessDefinitionsByKeyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for DeleteProcessDefinitionsByKeyAndTenantIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetActivityStatisticsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetActivityStatisticsByProcessDefinitionKeyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetActivityStatisticsByProcessDefinitionKeyAndTenantIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetDeployedStartFormError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetDeployedStartFormByKeyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetDeployedStartFormByKeyAndTenantIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetLatestProcessDefinitionByTenantIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessDefinitionError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessDefinitionBpmn20XmlError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessDefinitionBpmn20XmlByKeyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessDefinitionBpmn20XmlByKeyAndTenantIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            403 => serde_json::from_str(body).ok().map(Self::Status403),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessDefinitionByKeyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessDefinitionDiagramError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessDefinitionDiagramByKeyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessDefinitionDiagramByKeyAndTenantIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessDefinitionStatisticsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessDefinitionsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetProcessDefinitionsCountError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetRenderedStartFormError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetRenderedStartFormByKeyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetRenderedStartFormByKeyAndTenantIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetStartFormError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetStartFormByKeyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetStartFormByKeyAndTenantIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetStartFormVariablesError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetStartFormVariablesByKeyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetStartFormVariablesByKeyAndTenantIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for GetStaticCalledProcessDefinitionsError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for RestartProcessInstanceError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for RestartProcessInstanceAsyncOperationError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for StartProcessInstanceError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for StartProcessInstanceByKeyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for StartProcessInstanceByKeyAndTenantIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SubmitFormError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SubmitFormByKeyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for SubmitFormByKeyAndTenantIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByProcessDefinitionIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByProcessDefinitionKeyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateProcessDefinitionSuspensionStateError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateProcessDefinitionSuspensionStateByIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateProcessDefinitionSuspensionStateByKeyError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}
+
+impl crate::error::ErrorEntity for UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdError {
+    fn from_status(status: u16, body: &str) -> Option<Self> {
+        match status {
+            400 => serde_json::from_str(body).ok().map(Self::Status400),
+            404 => serde_json::from_str(body).ok().map(Self::Status404),
+            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            _ => None,
+        }
+    }
+}

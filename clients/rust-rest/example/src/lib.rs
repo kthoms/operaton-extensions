@@ -18,10 +18,10 @@
 use chrono::{DateTime, Duration, FixedOffset};
 use operaton_rest_client::apis::{
     deployment_api, historic_activity_instance_api, historic_process_instance_api,
-    process_definition_api, task_api,
+    process_definition_api, process_instance_api, task_api,
 };
+use operaton_rest_client::serde_json::json;
 use operaton_rest_client::{format_date, models, Configuration, Error, Upload};
-use serde_json::{json, Value};
 
 /// The model, deployed under its own name.
 const MODEL: &str = include_str!("../expense-approval.bpmn");
@@ -37,62 +37,108 @@ pub struct Summary {
     pub approved_ended_at: String,
     /// The name of the end event of the rejected expense.
     pub rejected_ended_at: String,
+    /// The due date that was set on the first task, as it was sent.
+    pub first_due_sent: DateTime<FixedOffset>,
     /// The due date of the first task as the engine returned it.
     pub first_due: DateTime<FixedOffset>,
     /// Status, `type` and message of the engine's answer to completing a task a second time.
     pub second_completion: (u16, String, String),
 }
 
-/// A run of the scenario against the engine at `base_url`.
-pub async fn run(base_url: &str) -> Result<Summary, Box<dyn std::error::Error>> {
-    let configuration = Configuration::builder().base_url(base_url).build()?;
+/// The models have `Option<Option<T>>` fields (outer: the property is there; inner: it is not
+/// `null`). A value that the scenario needs and that is not there is an error, not a default.
+fn need<T>(value: Option<Option<T>>, what: &str) -> Result<T, String> {
+    value
+        .flatten()
+        .ok_or_else(|| format!("the engine's answer has no {what}"))
+}
+
+type Failure = Box<dyn std::error::Error>;
+
+/// A run of the scenario against the engine at `base_url`. The deployment, and with it every
+/// instance of the run, is deleted at the end, also when a step fails.
+pub async fn run(base_url: &str) -> Result<Summary, Failure> {
+    let mut builder = Configuration::builder().base_url(base_url);
     // an engine with basic authentication: OPERATON_USER and OPERATON_PASSWORD
-    let configuration = match (
+    if let (Ok(user), Ok(password)) = (
         std::env::var("OPERATON_USER"),
         std::env::var("OPERATON_PASSWORD"),
     ) {
-        (Ok(user), Ok(password)) => Configuration::builder()
-            .base_url(base_url)
-            .basic_auth(user, password)
-            .build()?,
-        _ => configuration,
-    };
+        builder = builder.basic_auth(user, password);
+    }
+    let configuration = builder.build()?;
+    wait_for_demo(&configuration).await?;
 
     // 1. deploy the model; the upload keeps its file name
     let deployment = deployment_api::create_deployment(
         &configuration,
-        None,
-        None,
-        None,
-        None,
-        Some("expense-approval"),
-        None,
-        Some(Upload::from_bytes("expense-approval.bpmn", MODEL)?),
+        deployment_api::CreateDeploymentParams {
+            deployment_name: Some("expense-approval".to_owned()),
+            data: Some(Upload::from_bytes("expense-approval.bpmn", MODEL)?),
+            ..Default::default()
+        },
     )
     .await?;
-    let deployment_id = text(&serde_json::to_value(&deployment)?, "id")?;
+    let deployment_id = need(deployment.id.clone(), "deployment id")?;
+    let definition = need(
+        deployment.deployed_process_definitions.clone(),
+        "process definitions",
+    )?
+    .into_values()
+    .find(|d| d.key == Some(Some("expense-approval".to_owned())))
+    .ok_or("the deployment has no expense-approval process")?;
+    let definition_id = need(definition.id, "process definition id")?;
     println!("deployed expense-approval ({deployment_id})");
 
-    // 2. start two instances with typed variables
+    let result = scenario(&configuration, &definition_id).await;
+    let cleanup = deployment_api::delete_deployment(
+        &configuration,
+        deployment_api::DeleteDeploymentParams {
+            id: deployment_id.clone(),
+            cascade: Some(true),
+            ..Default::default()
+        },
+    )
+    .await;
+    match (result, cleanup) {
+        (Ok(mut summary), Ok(())) => {
+            summary.deployment_id = deployment_id;
+            Ok(summary)
+        }
+        (Err(failure), Ok(())) => Err(failure),
+        (Ok(_), Err(error)) => Err(error.into()),
+        (Err(failure), Err(error)) => {
+            Err(format!("{failure}; and the clean-up failed: {error}").into())
+        }
+    }
+}
+
+async fn scenario(configuration: &Configuration, definition_id: &str) -> Result<Summary, Failure> {
+    // 2. start two instances with typed variables; the answer names each instance, so what follows
+    // is matched by business key, never by position
+    let mut instances = Vec::new();
     for (key, who, amount) in [("EXP-1001", "Alice", 89.90), ("EXP-1002", "Bob", 12400.0)] {
-        let start: models::StartProcessInstanceDto = serde_json::from_value(json!({
-            "businessKey": key,
-            "variables": {
-                "employee": {"type": "String", "value": who},
-                "amount": {"type": "Double", "value": amount},
+        let start: models::StartProcessInstanceDto =
+            operaton_rest_client::serde_json::from_value(json!({
+                "businessKey": key,
+                "variables": {
+                    "employee": {"type": "String", "value": who},
+                    "amount": {"type": "Double", "value": amount},
+                },
+            }))?;
+        let instance = process_definition_api::start_process_instance(
+            configuration,
+            process_definition_api::StartProcessInstanceParams {
+                id: definition_id.to_owned(),
+                start_process_instance_dto: Some(start),
             },
-        }))?;
-        process_definition_api::start_process_instance_by_key(
-            &configuration,
-            "expense-approval",
-            Some(start),
         )
         .await?;
+        instances.push((key, need(instance.id, "process instance id")?));
     }
 
-    // 3. a due date for each task: tomorrow, and the day after. PUT /task replaces the whole task,
-    // so each update starts from the task that was read
-    let tasks = tasks_of(&configuration).await?;
+    // 3. a due date for each task: tomorrow, and the day after. PUT /task replaces the whole task, so
+    // each update starts from the task that was read
     let now = DateTime::from_timestamp(
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)?
@@ -101,72 +147,129 @@ pub async fn run(base_url: &str) -> Result<Summary, Box<dyn std::error::Error>> 
     )
     .ok_or("the clock is out of range")?
     .fixed_offset();
-    for (index, task) in tasks.iter().enumerate() {
-        let mut update = task.clone();
-        update["due"] = json!(format_date(&(now + Duration::days(1 + index as i64)))?);
-        let dto: models::TaskDto = serde_json::from_value(update)?;
-        task_api::update_task(&configuration, &text(task, "id")?, Some(dto)).await?;
+    let mut first_due_sent = None;
+    let mut tasks = Vec::new();
+    for (index, (key, instance)) in instances.iter().enumerate() {
+        let task_id = task_of(configuration, instance).await?;
+        let read = task_api::get_task(
+            configuration,
+            task_api::GetTaskParams {
+                id: task_id.clone(),
+            },
+        )
+        .await?;
+        // the read task as the update expects it
+        let mut task: models::TaskDto = operaton_rest_client::serde_json::from_value(
+            operaton_rest_client::serde_json::to_value(&read)?,
+        )?;
+        let due = now + Duration::days(1 + index as i64);
+        task.due = Some(Some(due));
+        task_api::update_task(
+            configuration,
+            task_api::UpdateTaskParams {
+                id: task_id.clone(),
+                task_dto: Some(task),
+            },
+        )
+        .await?;
+        if *key == "EXP-1001" {
+            first_due_sent = Some(due);
+        }
+        tasks.push((*key, instance.clone(), task_id));
     }
-    // the due date comes back as a date; GET /task takes its date filters as strings, so the
-    // formatter writes them in the engine's form
-    let before = format_date(&(now + Duration::hours(36)))?;
-    let after = format_date(&now)?;
-    let due_soon = tasks_due_between(&configuration, &after, &before).await?;
-    println!("due within 36 hours: {}", due_soon.join(", "));
-    let first = tasks_of(&configuration).await?;
-    let first = first
+    let first_due_sent = first_due_sent.ok_or("EXP-1001 was not started")?;
+    let first_task = &tasks
         .iter()
-        .find(|t| t["processInstanceId"] == tasks[0]["processInstanceId"])
-        .ok_or("the first task is gone")?;
-    let first_due =
-        operaton_rest_client::parse_date(first["due"].as_str().ok_or("the task has no due date")?)?;
+        .find(|t| t.0 == "EXP-1001")
+        .ok_or("EXP-1001 has no task")?
+        .2;
+    let read = task_api::get_task(
+        configuration,
+        task_api::GetTaskParams {
+            id: first_task.clone(),
+        },
+    )
+    .await?;
+    let first_due = need(read.due, "due date")?;
+
+    // GET /task takes its date filters as strings, so the formatter writes them in the engine's form
+    let after = format_date(&now)?;
+    let before = format_date(&(now + Duration::hours(36)))?;
+    let mut due_soon = Vec::new();
+    for (key, instance, _) in &tasks {
+        let found = task_api::get_tasks(
+            configuration,
+            task_api::GetTasksParams {
+                process_instance_id: Some(instance.clone()),
+                due_after: Some(after.clone()),
+                due_before: Some(before.clone()),
+                ..Default::default()
+            },
+        )
+        .await?;
+        if !found.is_empty() {
+            due_soon.push((*key).to_owned());
+        }
+    }
+    due_soon.sort();
+    println!("due within 36 hours: {}", due_soon.join(", "));
 
     // 4. decide: the first expense is approved, the second rejected
-    let mut first_task = None;
-    for task in &tasks_of(&configuration).await? {
-        let id = text(task, "id")?;
-        let approved = task["processInstanceId"] == tasks[0]["processInstanceId"];
-        let complete: models::CompleteTaskDto = serde_json::from_value(
+    for (key, _, task_id) in &tasks {
+        let approved = *key == "EXP-1001";
+        let complete: models::CompleteTaskDto = operaton_rest_client::serde_json::from_value(
             json!({"variables": {"approved": {"type": "Boolean", "value": approved}}}),
         )?;
-        task_api::complete(&configuration, &id, Some(complete)).await?;
-        if approved {
-            first_task = Some(id);
-        }
+        task_api::complete(
+            configuration,
+            task_api::CompleteParams {
+                id: task_id.clone(),
+                complete_task_dto: Some(complete),
+            },
+        )
+        .await?;
     }
 
     // 5. how did each instance end: the history
-    let query: models::HistoricProcessInstanceQueryDto = serde_json::from_value(
-        json!({"processDefinitionKey": "expense-approval", "finished": true, "sortBy": "businessKey", "sortOrder": "asc"}),
-    )?;
-    let finished = historic_process_instance_api::query_historic_process_instances(
-        &configuration,
-        None,
-        None,
-        Some(query),
-    )
-    .await?;
-    let mut ended = vec![];
-    for h in &finished {
-        let h = serde_json::to_value(h)?;
-        let end_events: models::HistoricActivityInstanceQueryDto = serde_json::from_value(
-            json!({"processInstanceId": h["id"], "activityType": "noneEndEvent"}),
-        )?;
+    let mut ended = Vec::new();
+    for (key, instance) in &instances {
         let events = historic_activity_instance_api::query_historic_activity_instances(
-            &configuration,
-            None,
-            None,
-            Some(end_events),
+            configuration,
+            historic_activity_instance_api::QueryHistoricActivityInstancesParams {
+                historic_activity_instance_query_dto: Some(
+                    operaton_rest_client::serde_json::from_value(
+                        json!({"processInstanceId": instance, "activityType": "noneEndEvent"}),
+                    )?,
+                ),
+                ..Default::default()
+            },
         )
         .await?;
-        let event =
-            serde_json::to_value(events.first().ok_or("an instance without an end event")?)?;
-        ended.push((text(&h, "businessKey")?, text(&event, "activityName")?));
+        let event = events
+            .into_iter()
+            .next()
+            .ok_or_else(|| format!("{key} has no end event"))?;
+        ended.push((*key, need(event.activity_name, "activity name")?));
+        let finished = historic_process_instance_api::query_historic_process_instances(
+            configuration,
+            historic_process_instance_api::QueryHistoricProcessInstancesParams {
+                historic_process_instance_query_dto: Some(
+                    operaton_rest_client::serde_json::from_value(
+                        json!({"processInstanceId": instance, "finished": true}),
+                    )?,
+                ),
+                ..Default::default()
+            },
+        )
+        .await?;
+        if finished.len() != 1 {
+            return Err(format!("{key} has not finished").into());
+        }
     }
     let end_of = |key: &str| {
         ended
             .iter()
-            .find(|(k, _)| k == key)
+            .find(|(k, _)| *k == key)
             .map(|(_, end)| end.clone())
             .ok_or(format!("{key} has not ended"))
     };
@@ -174,17 +277,28 @@ pub async fn run(base_url: &str) -> Result<Summary, Box<dyn std::error::Error>> 
     println!("EXP-1001: {approved_ended_at}; EXP-1002: {rejected_ended_at}");
 
     // 6. an error: the task no longer exists
-    let again: models::CompleteTaskDto = serde_json::from_value(json!({}))?;
-    let first_task = first_task.ok_or("no task was completed")?;
-    let second_completion = match task_api::complete(&configuration, &first_task, Some(again)).await
-    {
+    let again = task_api::complete(
+        configuration,
+        task_api::CompleteParams {
+            id: first_task.clone(),
+            complete_task_dto: Some(models::CompleteTaskDto::new()),
+        },
+    )
+    .await;
+    let second_completion = match again {
         Err(error @ Error::ResponseError(_)) => (
             error
                 .status()
                 .map(|s| s.as_u16())
                 .ok_or("an error without a status")?,
-            error.engine_type().unwrap_or_default().to_owned(),
-            error.engine_message().unwrap_or_default().to_owned(),
+            error
+                .engine_type()
+                .ok_or("the error has no engine type")?
+                .to_owned(),
+            error
+                .engine_message()
+                .ok_or("the error has no engine message")?
+                .to_owned(),
         ),
         Err(other) => return Err(other.into()),
         Ok(_) => return Err("completing a task twice did not fail".into()),
@@ -194,173 +308,87 @@ pub async fn run(base_url: &str) -> Result<Summary, Box<dyn std::error::Error>> 
         second_completion.0, second_completion.1, second_completion.2
     );
 
-    deployment_api::delete_deployment(&configuration, &deployment_id, Some(true), None, None)
-        .await?;
+    // the instance is gone from the runtime too
+    match process_instance_api::get_process_instance(
+        configuration,
+        process_instance_api::GetProcessInstanceParams {
+            id: instances[0].1.clone(),
+        },
+    )
+    .await
+    {
+        Err(error) if error.status().map(|s| s.as_u16()) == Some(404) => {}
+        other => return Err(format!("a finished instance is still running: {other:?}").into()),
+    }
     Ok(Summary {
-        deployment_id,
+        deployment_id: String::new(),
         due_soon,
         approved_ended_at,
         rejected_ended_at,
+        first_due_sent,
         first_due,
         second_completion,
     })
 }
 
-fn text(value: &Value, field: &str) -> Result<String, String> {
-    Ok(value[field]
-        .as_str()
-        .ok_or(format!("{field} is missing in {value}"))?
-        .to_owned())
-}
-
-/// The open tasks of the process, as JSON, in the order of their business keys.
-async fn tasks_of(configuration: &Configuration) -> Result<Vec<Value>, Box<dyn std::error::Error>> {
-    let query: models::TaskQueryDto = serde_json::from_value(
-        json!({"processDefinitionKey": "expense-approval", "sorting": [{"sortBy": "created", "sortOrder": "asc"}]}),
-    )?;
-    let found = task_api::query_tasks(configuration, None, None, Some(query)).await?;
-    Ok(found
-        .iter()
-        .map(serde_json::to_value)
-        .collect::<Result<_, _>>()?)
-}
-
-/// The business keys of the tasks due between the two dates, through the string filters of `GET /task`.
-async fn tasks_due_between(
-    configuration: &Configuration,
-    after: &str,
-    before: &str,
-) -> Result<Vec<String>, Box<dyn std::error::Error>> {
-    let all = tasks_of(configuration).await?;
-    let mut keys = vec![];
-    for task in all {
-        let instance = text(&task, "processInstanceId")?;
-        let found = get_tasks_of_instance(configuration, &instance, after, before).await?;
-        if found > 0 {
-            let process = operaton_rest_client::apis::process_instance_api::get_process_instance(
-                configuration,
-                &instance,
-            )
-            .await?;
-            keys.push(text(&serde_json::to_value(process)?, "businessKey")?);
-        }
-    }
-    keys.sort();
-    Ok(keys)
-}
-
-async fn get_tasks_of_instance(
-    configuration: &Configuration,
-    instance: &str,
-    after: &str,
-    before: &str,
-) -> Result<usize, Error<task_api::GetTasksError>> {
-    let (pi, da, db) = (Some(instance), Some(after), Some(before));
-    let tasks = task_api::get_tasks(
+/// The one open task of an instance.
+async fn task_of(configuration: &Configuration, instance: &str) -> Result<String, Failure> {
+    let found = task_api::get_tasks(
         configuration,
-        None,
-        None,
-        pi,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        da,
-        None,
-        db,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
-        None,
+        task_api::GetTasksParams {
+            process_instance_id: Some(instance.to_owned()),
+            ..Default::default()
+        },
     )
     .await?;
-    Ok(tasks.len())
+    match found.as_slice() {
+        [task] => Ok(need(task.id.clone(), "task id")?),
+        other => Err(format!("expected one task of {instance}, found {}", other.len()).into()),
+    }
+}
+
+/// Set to `1` for an engine without the invoice demo.
+pub const WITHOUT_DEMO: &str = "OPERATON_WITHOUT_DEMO";
+
+/// The image's invoice demo moves the engine's clock while it starts, after `/engine` already
+/// answers (so after `docker compose up --wait`). A run that starts then would see due dates and
+/// history times of a clock that jumps. This waits, at most 180 s, until the number of historic
+/// `invoice` instances is above 0 and has not changed for 3 s.
+async fn wait_for_demo(configuration: &Configuration) -> Result<(), Failure> {
+    if std::env::var(WITHOUT_DEMO).is_ok_and(|v| v == "1") {
+        return Ok(());
+    }
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+    let mut last = (-1_i64, std::time::Instant::now());
+    let mut state = String::from("no answer yet");
+    while std::time::Instant::now() < deadline {
+        let query = serde_json::from_value(json!({"processDefinitionKey": "invoice"}))?;
+        match historic_process_instance_api::query_historic_process_instances_count(
+            configuration,
+            historic_process_instance_api::QueryHistoricProcessInstancesCountParams {
+                historic_process_instance_query_dto: Some(query),
+            },
+        )
+        .await
+        {
+            Ok(result) => {
+                let n = serde_json::to_value(result)?
+                    .get("count")
+                    .and_then(|c| c.as_i64())
+                    .ok_or("the count answer has no count")?;
+                state = format!("{n} historic invoice instances");
+                if n != last.0 {
+                    last = (n, std::time::Instant::now());
+                } else if n > 0 && last.1.elapsed() >= std::time::Duration::from_secs(3) {
+                    return Ok(());
+                }
+            }
+            Err(error) => state = error.to_string(),
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    }
+    Err(format!(
+        "the engine's invoice demo did not finish within 180 s ({state}); for an engine without the demo set {WITHOUT_DEMO}=1"
+    )
+    .into())
 }
