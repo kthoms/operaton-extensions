@@ -13,7 +13,7 @@
 
   <name>Operaton Elasticsearch connector</name>
   <description>Index, get, update, delete, search and bulk-index documents in Elasticsearch from BPMN service tasks, with query results mapped to process variables.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/elasticsearch</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/elasticsearch</url>
 
   <properties>
     <jackson.version>2.23.0</jackson.version>

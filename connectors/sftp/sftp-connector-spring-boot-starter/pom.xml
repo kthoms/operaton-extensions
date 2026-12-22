@@ -13,7 +13,7 @@
 
   <name>Operaton SFTP Connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton SFTP connector and its inbound poller.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/sftp</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/sftp</url>
 
   <dependencyManagement>
     <dependencies>

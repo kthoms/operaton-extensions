@@ -13,7 +13,7 @@
 
   <name>Operaton DMN from Excel Plugin - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton DMN from Excel plugin.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/dmn-xlsx</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/dmn-xlsx</url>
 
   <dependencyManagement>
     <dependencies>

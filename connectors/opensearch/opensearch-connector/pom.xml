@@ -13,7 +13,7 @@
 
   <name>Operaton OpenSearch connector</name>
   <description>Index, get, update, delete, search and bulk-index documents in OpenSearch from BPMN service tasks, with query results mapped to process variables.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/opensearch</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/opensearch</url>
 
   <properties>
     <jackson.version>2.23.0</jackson.version>

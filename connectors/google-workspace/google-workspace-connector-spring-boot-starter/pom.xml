@@ -13,7 +13,7 @@
 
   <name>Operaton Google Workspace connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton Google Workspace connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/google-workspace</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/google-workspace</url>
 
   <dependencyManagement>
     <dependencies>

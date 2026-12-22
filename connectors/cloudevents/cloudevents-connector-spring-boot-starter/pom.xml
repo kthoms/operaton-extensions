@@ -13,7 +13,7 @@
 
   <name>Operaton CloudEvents connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton CloudEvents connector (operaton.extensions.connector.cloudevents.*).</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/cloudevents</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/cloudevents</url>
 
   <dependencyManagement>
     <dependencies>

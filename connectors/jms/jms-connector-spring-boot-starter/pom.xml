@@ -13,7 +13,7 @@
 
   <name>Operaton JMS connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton JMS connector: it uses the application's ConnectionFactory beans (operaton.extensions.connector.jms.*).</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/jms</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/jms</url>
 
   <dependencyManagement>
     <dependencies>

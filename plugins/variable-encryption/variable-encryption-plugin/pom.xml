@@ -13,7 +13,7 @@
 
   <name>Operaton Variable Encryption Plugin</name>
   <description>Encrypts selected process variables at rest with AES-256-GCM, transparently to the engine API, including their history.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/variable-encryption</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/variable-encryption</url>
 
   <properties>
     <jakarta.xml.bind.version>4.0.5</jakarta.xml.bind.version>

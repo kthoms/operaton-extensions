@@ -13,7 +13,7 @@
 
   <name>Operaton LDAP connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton LDAP connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/ldap</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/ldap</url>
 
   <dependencyManagement>
     <dependencies>

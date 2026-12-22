@@ -7,7 +7,7 @@ This file holds the lengthy procedures your short-rules `CLAUDE.md` links out to
 ## Configuration — this repo
 
 ```
-BASE_BRANCH         — develop
+BASE_BRANCH         — main
 REPO_LAYOUT         — single repository, worktrees as siblings (operaton-extensions-worktrees/ beside the main checkout)
 WORKTREE_ROOT       — ../operaton-extensions-worktrees (the worktree skill's default)
 TRACKER             — GitHub Issues (kthoms/operaton-extensions)
@@ -216,8 +216,8 @@ By hand (the fallback):
 # 1. Fetch, then create worktree + branch from the REMOTE tip of the base branch.
 #    --no-track: otherwise the new branch's upstream is the base branch itself.
 #    Folder name: the branch name with any "/" replaced by "-".
-git -C <bare-repo-root> fetch origin develop
-git -C <bare-repo-root> worktree add --no-track -b <name> ../operaton-extensions-worktrees/<folder> origin/develop
+git -C <bare-repo-root> fetch origin main
+git -C <bare-repo-root> worktree add --no-track -b <name> ../operaton-extensions-worktrees/<folder> origin/main
 ```
 
 This repository has no setup step yet (`POST_CREATE_CMD` empty: no build file). Once it has one, never skip it in a new worktree: stale or missing dependencies produce confusing failures that look like code bugs.
@@ -233,7 +233,7 @@ If your repo uses a bare-clone-plus-worktrees layout, cleaning up a branch means
 ### 1. Check branch state before touching anything
 
 - Any uncommitted changes?
-- Any commits not yet in the base branch (`git log develop..HEAD --oneline`)?
+- Any commits not yet in the base branch (`git log main..HEAD --oneline`)?
 - Is the remote branch already gone?
 
 Safe to delete only if the working tree is clean AND everything is merged, or the user explicitly says they don't care about unmerged work.
@@ -259,7 +259,7 @@ By hand (the fallback), from the bare repo root:
 ```bash
 git -C <bare-repo-root> fetch origin
 git -C <bare-repo-root> worktree remove ../operaton-extensions-worktrees/<folder>
-git -C <bare-repo-root> merge-base --is-ancestor <branch> origin/develop \
+git -C <bare-repo-root> merge-base --is-ancestor <branch> origin/main \
   && git -C <bare-repo-root> branch -D <branch> \
   && git -C <bare-repo-root> push origin --delete <branch>
 ```
@@ -282,7 +282,7 @@ Agent-isolated worktrees are **not** automatically cleaned up if the agent made 
 
 ```bash
 # For one agent worktree from `git -C <bare-repo-root> worktree list`; repeat per worktree.
-WT=<agent-worktree-path>; BASE=origin/develop
+WT=<agent-worktree-path>; BASE=origin/main
 git -C <bare-repo-root> fetch -q origin
 # Live process inside: /proc on Linux (fast), lsof where there is no /proc (it walks the tree, slower)
 if [ -d /proc/self ]; then LIVE=$(for p in /proc/[0-9]*; do readlink "$p/cwd" 2>/dev/null; done | awk -v w="$WT" '$0 == w || index($0, w "/") == 1' | wc -l)
@@ -379,7 +379,7 @@ if: always() && <your-real-condition> && needs.<upstream-job>.result == 'success
 
 ## Git Merge Protocol
 
-No merge queue is in use; PRs into `develop` merge one at a time (ship, or auto-merge for Dependabot).
+No merge queue is in use; PRs into `main` merge one at a time (ship, or auto-merge for Dependabot).
 
 **A dirty working tree first.** If there are modified files, commit them first (a WIP commit you can squash later) — merging with a dirty working tree fails with "local changes would be overwritten" and leaves the tree in a half-merged state. Never set them aside with a hand-rolled `git stash`: the stash stack is shared by every worktree and session of the repository, and a bare `pop` can restore someone else's work.
 
@@ -460,7 +460,7 @@ Always check: no duplicate sequence numbers, full quality gate green, and — fo
 
 ## Git Workflow Details
 
-**Standard flow:** branch off the base branch → commit → push → open a PR targeting the base branch (not straight to production) → review → merge → delete the branch. Never commit directly to `develop`, `main` or `release`; a trivial fix also goes through a feature branch and PR.
+**Standard flow:** branch off the base branch → commit → push → open a PR targeting the base branch, through review, never a direct push → merge → delete the branch. Never commit directly to `main` or `release`; a trivial fix also goes through a feature branch and PR.
 
 **Multiple PRs from one branch:** a merged PR does not block opening a new PR from the same branch. New commits on an already-merged-once branch just need a push and a new PR — don't create a fresh branch and cherry-pick, that's wasted motion.
 
@@ -759,7 +759,7 @@ After any compaction (manual or automatic), **read the summary and act on it** �
 
 The failure mode this prevents: stopping to "verify context" after every compaction even when the summary clearly states the next step — that kills momentum and forces the user to repeat themselves.
 
-**Still never, regardless of what the summary says:** commit or push outside what CLAUDE.md "Commits and PRs" allows (feature branches into develop only), take any destructive action based on the summary alone, or discard the summary and start over as if it's a new conversation.
+**Still never, regardless of what the summary says:** commit or push outside what CLAUDE.md "Commits and PRs" allows (feature branches into main only), take any destructive action based on the summary alone, or discard the summary and start over as if it's a new conversation.
 
 **What to preserve when compacting:** architectural decisions and their rationale, key open decisions from any spec docs in flight, file paths created/modified, completed vs. pending work, current blockers.
 

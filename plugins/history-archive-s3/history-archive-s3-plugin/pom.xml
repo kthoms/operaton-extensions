@@ -13,7 +13,7 @@
 
   <name>Operaton History Archive S3 Plugin</name>
   <description>Archives the history of finished process instances as JSON documents on S3-compatible storage, so the engine database can be cleaned while the history stays retrievable.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/history-archive-s3</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/history-archive-s3</url>
 
   <properties>
     <jackson.version>2.23.0</jackson.version>

@@ -13,7 +13,7 @@
 
   <name>Operaton S3 Connector</name>
   <description>Stores, fetches, lists, copies, deletes and presigns objects on S3-compatible storage from BPMN processes.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/s3</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/s3</url>
 
   <properties>
     <jackson.test.version>2.23.0</jackson.test.version>
