@@ -742,7 +742,7 @@ export class GroupApi extends runtime.BaseAPI {
         const requestOptions = await this.getQueryGroupsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(GroupDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(GroupDtoFromJSON), 'objects');
     }
 
     /**
@@ -791,7 +791,7 @@ export class GroupApi extends runtime.BaseAPI {
         const requestOptions = await this.postQueryGroupsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(GroupDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(GroupDtoFromJSON), 'objects');
     }
 
     /**

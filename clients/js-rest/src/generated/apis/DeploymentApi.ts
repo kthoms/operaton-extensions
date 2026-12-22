@@ -619,7 +619,7 @@ export class DeploymentApi extends runtime.BaseAPI {
         const requestOptions = await this.getDeploymentResourcesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeploymentResourceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeploymentResourceDtoFromJSON), 'objects');
     }
 
     /**
@@ -713,7 +713,7 @@ export class DeploymentApi extends runtime.BaseAPI {
         const requestOptions = await this.getDeploymentsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeploymentDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeploymentDtoFromJSON), 'objects');
     }
 
     /**
@@ -829,7 +829,7 @@ export class DeploymentApi extends runtime.BaseAPI {
         const requestOptions = await this.getRegisteredDeploymentsRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
+        return new runtime.JSONApiResponse<any>(response, undefined, 'strings');
     }
 
     /**

@@ -867,7 +867,7 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionRequirementsDefinitionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DecisionRequirementsDefinitionDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DecisionRequirementsDefinitionDtoFromJSON), 'objects');
     }
 
     /**

@@ -886,7 +886,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricProcessInstanceDurationReportRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DurationReportResultDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DurationReportResultDtoFromJSON), 'objects');
     }
 
     /**
@@ -1144,7 +1144,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricProcessInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricProcessInstanceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricProcessInstanceDtoFromJSON), 'objects');
     }
 
     /**
@@ -1435,7 +1435,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricProcessInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricProcessInstanceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricProcessInstanceDtoFromJSON), 'objects');
     }
 
     /**

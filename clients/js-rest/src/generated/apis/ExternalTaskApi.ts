@@ -713,7 +713,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.fetchAndLockRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(LockedExternalTaskDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(LockedExternalTaskDtoFromJSON), 'objects');
     }
 
     /**
@@ -982,7 +982,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getExternalTasksRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExternalTaskDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExternalTaskDtoFromJSON), 'objects');
     }
 
     /**
@@ -1182,7 +1182,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getTopicNamesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
+        return new runtime.JSONApiResponse<any>(response, undefined, 'strings');
     }
 
     /**
@@ -1381,7 +1381,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.queryExternalTasksRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExternalTaskDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExternalTaskDtoFromJSON), 'objects');
     }
 
     /**

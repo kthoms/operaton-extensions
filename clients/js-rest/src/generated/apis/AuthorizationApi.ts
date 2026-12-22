@@ -642,7 +642,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
         const requestOptions = await this.queryAuthorizationsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(AuthorizationDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(AuthorizationDtoFromJSON), 'objects');
     }
 
     /**

@@ -166,7 +166,7 @@ export class HistoryCleanupApi extends runtime.BaseAPI {
         const requestOptions = await this.findCleanupJobsRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDtoFromJSON), 'objects');
     }
 
     /**

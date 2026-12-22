@@ -429,7 +429,7 @@ export class HistoricActivityInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricActivityInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricActivityInstanceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricActivityInstanceDtoFromJSON), 'objects');
     }
 
     /**
@@ -588,7 +588,7 @@ export class HistoricActivityInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricActivityInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricActivityInstanceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricActivityInstanceDtoFromJSON), 'objects');
     }
 
     /**

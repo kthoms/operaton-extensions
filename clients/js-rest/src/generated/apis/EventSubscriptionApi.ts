@@ -234,7 +234,7 @@ export class EventSubscriptionApi extends runtime.BaseAPI {
         const requestOptions = await this.getEventSubscriptionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(EventSubscriptionDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(EventSubscriptionDtoFromJSON), 'objects');
     }
 
     /**

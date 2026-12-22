@@ -805,7 +805,7 @@ export class JobApi extends runtime.BaseAPI {
         const requestOptions = await this.getJobsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDtoFromJSON), 'objects');
     }
 
     /**
@@ -993,9 +993,14 @@ export class JobApi extends runtime.BaseAPI {
      * Retrieves the exception stacktrace corresponding to the passed job id.
      * Get Exception Stacktrace
      */
-    async getStacktraceRaw(requestParameters: GetStacktraceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<string>> {
+    async getStacktraceRaw(requestParameters: GetStacktraceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<string | undefined>> {
         const requestOptions = await this.getStacktraceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        if (response.status === 204) {
+            // undocumented, but what the engine answers: there is nothing to return
+            return new runtime.VoidApiResponse(response) as unknown as runtime.ApiResponse<string | undefined>;
+        }
 
         if (this.isJsonMime(response.headers.get('content-type'))) {
             return new runtime.JSONApiResponse<string>(response, undefined, 'string');
@@ -1008,7 +1013,7 @@ export class JobApi extends runtime.BaseAPI {
      * Retrieves the exception stacktrace corresponding to the passed job id.
      * Get Exception Stacktrace
      */
-    async getStacktrace(requestParameters: GetStacktraceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<string> {
+    async getStacktrace(requestParameters: GetStacktraceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<string | undefined> {
         const response = await this.getStacktraceRaw(requestParameters, initOverrides);
         return await response.value();
     }
@@ -1050,7 +1055,7 @@ export class JobApi extends runtime.BaseAPI {
         const requestOptions = await this.queryJobsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDtoFromJSON), 'objects');
     }
 
     /**

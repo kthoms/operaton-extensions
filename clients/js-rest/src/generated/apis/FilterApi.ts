@@ -421,7 +421,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.executeFilterListRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
+        return new runtime.JSONApiResponse<any>(response, undefined, 'objects');
     }
 
     /**
@@ -694,7 +694,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.getFilterListRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(FilterDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(FilterDtoFromJSON), 'objects');
     }
 
     /**
@@ -850,7 +850,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.postExecuteFilterListRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
+        return new runtime.JSONApiResponse<any>(response, undefined, 'objects');
     }
 
     /**

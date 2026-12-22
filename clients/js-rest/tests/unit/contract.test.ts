@@ -13,7 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+
+import ts from "typescript";
 
 import { describe, expect, it } from "vitest";
 
@@ -394,9 +396,12 @@ describe("compatibility declaration", () => {
     expect(readme.split("\n")[2]).toBe(sentence);
     expect(readme).toContain("\n### Design notes and best-guess decisions\n");
     const generator = /^generator\.version=(.*)$/m.exec(read("openapi/spec.properties"))?.[1];
+    const pin = /<operaton\.version>(.+)<\/operaton\.version>/.exec(
+      read("../../compatibility/operaton-2.2/pom.xml"),
+    )?.[1];
     // the document's version is the one Operaton version number in the README, besides that of the generator: the pins of the matrix drift
     const versions = (readme.match(/(?<![\d.])\d+\.\d+\.\d+(?![\d.])/g) ?? []).filter(
-      (found) => found !== OPERATON_REST_API_VERSION && found !== generator,
+      (found) => found !== OPERATON_REST_API_VERSION && found !== generator && found !== pin,
     );
     expect(versions).toEqual([]);
   });
@@ -429,12 +434,55 @@ describe("compatibility declaration", () => {
     expect(section).not.toMatch(/table is generated/i);
   });
 
-  it("links in the READMEs with absolute URLs only, because npmjs.com does not resolve a path of the repository", () => {
+  it("links in the READMEs relative, as DOC-10 asks, and every link resolves to a file or folder", () => {
     for (const file of ["README.md", "example/README.md"]) {
-      const relative = [...read(file).matchAll(/\]\((?!https?:\/\/|#|mailto:)([^)]+)\)/g)].map(
-        (m) => m[1],
-      );
-      expect(relative, file).toEqual([]);
+      const links = [...read(file).matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1] ?? "");
+      expect(
+        links.filter((link) =>
+          /^https?:\/\/(?:github\.com\/kthoms\/operaton-extensions)/.test(link),
+        ),
+        `${file}: a link into this repository must be relative`,
+      ).toEqual([]);
+      for (const link of links.filter((l) => !/^(?:https?:|mailto:|#)/.test(l))) {
+        const target = link.replace(/#.*$/, "");
+        expect(
+          existsSync(
+            new URL(
+              file.includes("/") ? `../../example/${target}` : `../../${target}`,
+              import.meta.url,
+            ),
+          ),
+          `${file}: ${link}`,
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("starts the example engine at the pin of compatibility/operaton-2.2, and says so in the READMEs", () => {
+    const pin = /<operaton\.version>(.+)<\/operaton\.version>/.exec(
+      read("../../compatibility/operaton-2.2/pom.xml"),
+    )?.[1];
+    expect(pin).toBeDefined();
+    expect(read("example/compose.yaml")).toContain(`image: operaton/operaton:${pin}`);
+    expect(read("example/README.md")).toContain(`Operaton ${pin} on http`);
+    expect(read("README.md")).toContain(`operaton/operaton:${pin}\`). Save it`);
+  });
+
+  it("has README ts blocks that are valid TypeScript (syntax)", () => {
+    for (const file of ["README.md", "example/README.md"]) {
+      const blocks = [...read(file).matchAll(/```ts\n([\s\S]*?)```/g)].map((m) => m[1] ?? "");
+      for (const block of blocks) {
+        const result = ts.transpileModule(block, {
+          reportDiagnostics: true,
+          compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2023 },
+        });
+        expect(
+          (result.diagnostics ?? []).map((d) =>
+            ts.flattenDiagnosticMessageText(d.messageText, "\n"),
+          ),
+          `${file}: ${block.slice(0, 60)}`,
+        ).toEqual([]);
+      }
     }
   });
 

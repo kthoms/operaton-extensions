@@ -60,6 +60,11 @@ export async function runExpenseApproval(baseUrl: string): Promise<ExampleResult
       "OPERATON_USER is set but OPERATON_PASSWORD is not: set both for an engine with basic authentication, or neither",
     );
   }
+  if (user === undefined && password !== undefined) {
+    throw new Error(
+      "OPERATON_PASSWORD is set but OPERATON_USER is not: set both for an engine with basic authentication, or neither",
+    );
+  }
   const configuration = createConfiguration({
     baseUrl,
     // the demo image needs no credentials; with authentication enabled, set OPERATON_USER and OPERATON_PASSWORD

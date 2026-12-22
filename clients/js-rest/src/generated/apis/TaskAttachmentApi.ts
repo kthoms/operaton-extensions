@@ -397,7 +397,7 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
         const requestOptions = await this.getAttachmentsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(AttachmentDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(AttachmentDtoFromJSON), 'objects');
     }
 
     /**

@@ -85,7 +85,7 @@ export class MessageApi extends runtime.BaseAPI {
         const requestOptions = await this.deliverMessageRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(MessageCorrelationResultWithVariableDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(MessageCorrelationResultWithVariableDtoFromJSON), 'objects');
     }
 
     /**

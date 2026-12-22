@@ -16,6 +16,7 @@
 /** Hooks that the generated runtime calls (see openapi/postprocess.sh): checks, timeout, authentication, uploads, JSON bodies. */
 import { formatDate, parseEngineDate } from "./dates.js";
 
+const DATE_TIME_START = /^[+-]?\d{4,6}-\d{2}-\d{2}T/;
 const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/;
 
 /** The timeout of a call in milliseconds when none is configured. */
@@ -39,11 +40,22 @@ export function callSignal(
   return signal ?? deadline;
 }
 
-/** The reasons of a signal: the `TimeoutError` of the deadline and the `AbortError` of the caller. */
-export function isSignalReason(error: unknown): error is DOMException {
-  return (
-    error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError")
+/**
+ * The init a `pre` middleware returned, with what every call has put back: the deadline and the signal
+ * of the caller (combined with one the middleware set), and the manual redirect, unless the middleware
+ * chose a `redirect` itself.
+ */
+export function keepCallGuards(own: RequestInit, returned: RequestInit): RequestInit {
+  const signals = [own.signal, returned.signal].filter(
+    (signal, index, all): signal is AbortSignal =>
+      signal !== null && signal !== undefined && all.indexOf(signal) === index,
   );
+  const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
+  return {
+    ...returned,
+    redirect: returned.redirect ?? "manual",
+    ...(signal === undefined ? {} : { signal }),
+  };
 }
 
 /**
@@ -243,24 +255,27 @@ function basicCredentials(username: string, password: string): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-/** Waits for the work, or for the signal of the call: the token function cannot be cancelled, the wait can. */
-function untilDone<T>(work: Promise<T> | T, signal: AbortSignal | undefined): Promise<T> {
-  if (signal === undefined) {
-    return Promise.resolve(work);
-  }
+/**
+ * Waits for the work, or for the signal of the call: the token function cannot be cancelled, the wait
+ * can. The function is not called for a call that is over already, and a rejection that comes after
+ * the call ended is handled here, never left unhandled.
+ */
+function untilDone<T>(work: () => Promise<T> | T, signal: AbortSignal | undefined): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    if (signal.aborted) {
+    if (signal?.aborted === true) {
       reject(signal.reason as Error);
       return;
     }
     const onAbort = (): void => {
-      reject(signal.reason as Error);
+      reject(signal?.reason as Error);
     };
-    signal.addEventListener("abort", onAbort, { once: true });
-    Promise.resolve(work)
+    signal?.addEventListener("abort", onAbort, { once: true });
+    new Promise<T>((done) => {
+      done(work());
+    })
       .then(resolve, reject)
       .finally(() => {
-        signal.removeEventListener("abort", onAbort);
+        signal?.removeEventListener("abort", onAbort);
       });
   });
 }
@@ -287,7 +302,7 @@ export async function withAuthentication(
     return withHeader(headers, "Authorization", `Basic ${basicCredentials(username, password)}`);
   }
   if (accessToken !== undefined) {
-    const token: unknown = await untilDone(accessToken(), signal);
+    const token: unknown = await untilDone(accessToken, signal);
     checkToken(token);
     if (typeof token !== "string") throw new TypeError("unreachable: checkToken refused it");
     return withHeader(headers, "Authorization", `Bearer ${token}`);
@@ -327,15 +342,25 @@ export function jsonBody(value: unknown): string | undefined {
       if (isDate(original)) {
         return formatDate(original);
       }
-      // an object with its own toJSON (dayjs, Luxon, moment) that gives an ISO date-time: the engine's form
+      // an object with its own toJSON (dayjs, Luxon, moment, Temporal): an ISO date-time in the engine's form, or a refusal
       if (
-        typeof written === "string" &&
         typeof original === "object" &&
         original !== null &&
-        typeof (original as { toJSON?: unknown }).toJSON === "function" &&
-        ISO_DATE_TIME.test(written)
+        typeof (original as { toJSON?: unknown }).toJSON === "function"
       ) {
-        return formatDate(parseEngineDate(written));
+        if (written === null) {
+          throw new RangeError(
+            `cannot send the object at '${key}': its toJSON gave null (an invalid date?)`,
+          );
+        }
+        if (typeof written === "string" && DATE_TIME_START.test(written)) {
+          if (!ISO_DATE_TIME.test(written)) {
+            throw new RangeError(
+              `cannot send the date-time at '${key}': it is not in a form the engine takes (an ISO date-time with a zone offset or Z, a four-digit year, no zone name)`,
+            );
+          }
+          return formatDate(parseEngineDate(written));
+        }
       }
       if (typeof written === "number" && !Number.isFinite(written)) {
         throw new RangeError(
@@ -448,6 +473,22 @@ function isBlob(value: unknown): value is Blob {
 }
 
 /**
+ * A file name arrives at the engine unchanged or is refused. Spaces, umlauts, other Unicode and single
+ * quotes arrive as they are. A control character cannot be written into the part header and a double
+ * quote is written as `%22` by `FormData`, so the engine would store another name: both are refused.
+ */
+function checkFileName(field: string, name: string): void {
+  if (Array.from(name).some((char) => char.charCodeAt(0) < 0x20 || char.charCodeAt(0) === 0x7f)) {
+    throw new RangeError(`'${field}': the file name contains a control character`);
+  }
+  if (name.includes('"')) {
+    throw new RangeError(
+      `'${field}': the file name contains a double quote, which a multipart form cannot carry unchanged (it would arrive as %22)`,
+    );
+  }
+}
+
+/**
  * Appends a file part under its own file name. A plain `Blob` has no name and would be sent as
  * `blob`, which the engine stores as the name of the deployed resource: it is refused.
  */
@@ -464,6 +505,7 @@ export function appendFilePart(
           "Pass a File (new File([content], 'process.bpmn')) or { name: 'process.bpmn', content }.",
       );
     }
+    checkFileName(field, name);
     form.append(field, value, name);
     return;
   }
@@ -482,6 +524,7 @@ export function appendFilePart(
         `'${field}': the content must be a string, a Blob, an ArrayBuffer or a typed array, not ${content === null ? "null" : typeof content}`,
       );
     }
+    checkFileName(field, name);
     form.append(field, new Blob([content as BlobPart]), name);
     return;
   }

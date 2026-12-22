@@ -419,7 +419,7 @@ export class JobDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getJobDefinitionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDefinitionDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDefinitionDtoFromJSON), 'objects');
     }
 
     /**
@@ -554,7 +554,7 @@ export class JobDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.queryJobDefinitionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDefinitionDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDefinitionDtoFromJSON), 'objects');
     }
 
     /**

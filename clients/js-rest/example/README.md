@@ -36,7 +36,7 @@ has to be installed and built first:
 ```bash
 npm ci --prefix ..            # the client's own dependencies (tsup builds it)
 npm run build --prefix ..     # build the client (the example imports its dist/)
-docker compose up -d --wait   # Operaton 2.2.3 on http://localhost:8080 (demo / demo)
+docker compose up -d --wait   # Operaton 2.2.2 on http://localhost:8080 (demo / demo)
 npm install                   # the example's dependencies, the client from the folder above
 npm start                     # runs the scenario
 ```
@@ -64,7 +64,7 @@ completing it again: 500 RestException: Cannot complete task <id>: Cannot find t
 
 ## How it works
 
-[`src/expense-approval.ts`](https://github.com/kthoms/operaton-extensions/blob/main/clients/js-rest/example/src/expense-approval.ts) has the scenario as `runExpenseApproval(baseUrl)`,
+[`src/expense-approval.ts`](src/expense-approval.ts) has the scenario as `runExpenseApproval(baseUrl)`,
 with its steps numbered in the comments: 1 deploy, 2 start, 3 due dates, 4 decide, 5 history, 6 error; the
 integration test of the client runs it against every verified Operaton version.
 
@@ -72,5 +72,5 @@ integration test of the client runs it against every verified Operaton version.
 
 The example is run end to end by `tests/integration/example.integration.test.ts` of the client
 (`npm run test:integration` in `clients/js-rest` with `OPERATON_URL` and `OPERATON_VERSION` set, see
-the [README](https://github.com/kthoms/operaton-extensions/tree/main/clients/js-rest#development)); it asserts both end events, the variables, the due-date
+the [README](../README.md#development)); it asserts both end events, the variables, the due-date
 filter and the error.

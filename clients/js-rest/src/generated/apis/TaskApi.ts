@@ -1590,7 +1590,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.completeRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'objectMap');
     }
 
     /**
@@ -1882,7 +1882,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getFormVariablesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'objectMap');
     }
 
     /**
@@ -2012,7 +2012,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getTaskCountByCandidateGroupRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TaskCountByCandidateGroupResultDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TaskCountByCandidateGroupResultDtoFromJSON), 'objects');
     }
 
     /**
@@ -2458,7 +2458,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getTasksRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TaskWithAttachmentAndCommentDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TaskWithAttachmentAndCommentDtoFromJSON), 'objects');
     }
 
     /**
@@ -3037,7 +3037,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.queryTasksRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TaskWithAttachmentAndCommentDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TaskWithAttachmentAndCommentDtoFromJSON), 'objects');
     }
 
     /**
@@ -3227,7 +3227,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.submitRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'objectMap');
     }
 
     /**

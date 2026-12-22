@@ -215,7 +215,7 @@ export class TaskIdentityLinkApi extends runtime.BaseAPI {
         const requestOptions = await this.getIdentityLinksRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(IdentityLinkDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(IdentityLinkDtoFromJSON), 'objects');
     }
 
     /**

@@ -480,7 +480,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricJobLogsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricJobLogDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricJobLogDtoFromJSON), 'objects');
     }
 
     /**
@@ -648,9 +648,14 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
      * Retrieves the corresponding exception stacktrace to the passed historic job log by id.
      * Get Job Log Exception Stacktrace
      */
-    async getStacktraceHistoricJobLogRaw(requestParameters: GetStacktraceHistoricJobLogRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<string>> {
+    async getStacktraceHistoricJobLogRaw(requestParameters: GetStacktraceHistoricJobLogRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<string | undefined>> {
         const requestOptions = await this.getStacktraceHistoricJobLogRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        if (response.status === 204) {
+            // undocumented, but what the engine answers: there is nothing to return
+            return new runtime.VoidApiResponse(response) as unknown as runtime.ApiResponse<string | undefined>;
+        }
 
         if (this.isJsonMime(response.headers.get('content-type'))) {
             return new runtime.JSONApiResponse<string>(response, undefined, 'string');
@@ -663,7 +668,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
      * Retrieves the corresponding exception stacktrace to the passed historic job log by id.
      * Get Job Log Exception Stacktrace
      */
-    async getStacktraceHistoricJobLog(requestParameters: GetStacktraceHistoricJobLogRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<string> {
+    async getStacktraceHistoricJobLog(requestParameters: GetStacktraceHistoricJobLogRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<string | undefined> {
         const response = await this.getStacktraceHistoricJobLogRaw(requestParameters, initOverrides);
         return await response.value();
     }
@@ -705,7 +710,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricJobLogsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricJobLogDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricJobLogDtoFromJSON), 'objects');
     }
 
     /**

@@ -347,7 +347,7 @@ export class TaskCommentApi extends runtime.BaseAPI {
         const requestOptions = await this.getCommentsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CommentDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CommentDtoFromJSON), 'objects');
     }
 
     /**

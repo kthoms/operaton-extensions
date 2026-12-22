@@ -513,7 +513,7 @@ export class BatchApi extends runtime.BaseAPI {
         const requestOptions = await this.getBatchStatisticsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(BatchStatisticsDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(BatchStatisticsDtoFromJSON), 'objects');
     }
 
     /**
@@ -685,7 +685,7 @@ export class BatchApi extends runtime.BaseAPI {
         const requestOptions = await this.getBatchesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(BatchDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(BatchDtoFromJSON), 'objects');
     }
 
     /**

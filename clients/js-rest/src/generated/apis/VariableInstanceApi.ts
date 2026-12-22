@@ -534,7 +534,7 @@ export class VariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getVariableInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(VariableInstanceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(VariableInstanceDtoFromJSON), 'objects');
     }
 
     /**
@@ -681,7 +681,7 @@ export class VariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryVariableInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(VariableInstanceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(VariableInstanceDtoFromJSON), 'objects');
     }
 
     /**

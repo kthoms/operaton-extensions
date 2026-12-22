@@ -798,7 +798,7 @@ export class HistoricTaskInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricTaskInstanceReportRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricTaskInstanceReportResultDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricTaskInstanceReportResultDtoFromJSON), 'objects');
     }
 
     /**
@@ -1088,7 +1088,7 @@ export class HistoricTaskInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricTaskInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricTaskInstanceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricTaskInstanceDtoFromJSON), 'objects');
     }
 
     /**
@@ -1411,7 +1411,7 @@ export class HistoricTaskInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricTaskInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricTaskInstanceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricTaskInstanceDtoFromJSON), 'objects');
     }
 
     /**

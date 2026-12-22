@@ -28,7 +28,7 @@
  */
 
 import { formatDate, parseEngineDate } from "../dates";
-import { OperatonApiError, checkVoidResponse, readJson, type AnswerShape } from "../errors";
+import { OperatonApiError, checkNotRedirected, checkVoidResponse, readJson, type AnswerShape } from "../errors";
 import {
     DEFAULT_TIMEOUT_MS,
     appendFilePart,
@@ -36,8 +36,8 @@ import {
     checkConfiguration,
     checkHeaders,
     describeFailure,
-    isSignalReason,
     jsonBody,
+    keepCallGuards,
     mergeHeaders,
     type NamedContent,
     pathParameter,
@@ -73,7 +73,15 @@ export class Configuration {
 
     /** The JSON, text and inspect forms of a Configuration hold no password, token or header value. */
     toJSON(): Record<string, unknown> {
-        return redactedConfiguration({ ...this.configuration, basePath: this.basePath });
+        // through the getters: the parameters may be another Configuration (DefaultConfig.config = ...)
+        return redactedConfiguration({
+            basePath: this.basePath,
+            timeout: this.timeout,
+            username: this.username,
+            password: this.password,
+            accessToken: this.configuration.accessToken,
+            headers: this.headers,
+        });
     }
 
     toString(): string {
@@ -181,16 +189,7 @@ export class BaseAPI {
     }
 
     protected async request(context: RequestOpts, initOverrides?: RequestInit | InitOverrideFunction): Promise<Response> {
-        let params: FetchParams;
-        try {
-            params = await this.createFetchParams(context, initOverrides);
-        } catch (e) {
-            if (isSignalReason(e)) {
-                throw new FetchError(e, `${context.method} ${context.path} failed: ${e.name}: ${e.message}`);
-            }
-            throw e;
-        }
-        const { url, init } = params;
+        const { url, init } = await this.createFetchParams(context, initOverrides);
         const response = await this.fetchApi(url, init);
         if (response && (response.status >= 200 && response.status < 300)) {
             return response;
@@ -199,6 +198,7 @@ export class BaseAPI {
     }
 
     private async createFetchParams(context: RequestOpts, initOverrides?: RequestInit | InitOverrideFunction) {
+        checkConfiguration({ basePath: this.configuration.basePath, timeout: this.configuration.timeout, headers: this.configuration.headers });
         let url = this.configuration.basePath + context.path;
         if (context.query !== undefined && Object.keys(context.query).length !== 0) {
             // only add the querystring to the URL if there are query parameters.
@@ -236,11 +236,21 @@ export class BaseAPI {
             overriddenInit.signal = signal;
         }
         // after the overrides, so that an override of the headers keeps the authentication
-        overriddenInit.headers = await withAuthentication(overriddenInit.headers, {
-            username: this.configuration.username,
-            password: this.configuration.password,
-            accessToken: this.configuration.accessToken,
-        }, signal);
+        try {
+            overriddenInit.headers = await withAuthentication(overriddenInit.headers, {
+                username: this.configuration.username,
+                password: this.configuration.password,
+                accessToken: this.configuration.accessToken,
+            }, signal);
+        } catch (e) {
+            // decided by the signal of this call, not by the class of the error: a token function that
+            // raised a TimeoutError of its own is not the deadline of the call
+            if (signal !== undefined && signal.aborted && e === signal.reason) {
+                const reason = e instanceof Error ? e : new Error(String(e));
+                throw new FetchError(reason, `${context.method} ${context.path} failed: ${reason.name}: ${reason.message}`);
+            }
+            throw e;
+        }
         overriddenInit.headers = withoutContentTypeForForm(overriddenInit.headers, overriddenInit.body);
 
         let body: any;
@@ -272,6 +282,7 @@ export class BaseAPI {
                 }) || fetchParams;
             }
         }
+        fetchParams = { url: fetchParams.url, init: keepCallGuards(init, fetchParams.init) };
         checkHeaders(fetchParams.init.headers);
         let response: Response | undefined = undefined;
         try {
@@ -296,6 +307,7 @@ export class BaseAPI {
               }
             }
         }
+        await checkNotRedirected(fetchParams.url, response);
         for (const middleware of this.middleware) {
             if (middleware.post) {
                 response = await middleware.post({

@@ -887,7 +887,7 @@ export class TenantApi extends runtime.BaseAPI {
         const requestOptions = await this.queryTenantsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TenantDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TenantDtoFromJSON), 'objects');
     }
 
     /**

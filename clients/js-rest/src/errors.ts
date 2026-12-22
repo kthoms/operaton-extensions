@@ -83,11 +83,14 @@ export class OperatonApiError extends Error {
    * JSON and is not, does not hide the status: the error is raised with that failure as its `cause`.
    */
   static async fromResponse(response: Response): Promise<OperatonApiError> {
-    let body = "";
-    try {
-      body = decodeBody(new Uint8Array(await response.arrayBuffer()), charsetOf(response));
-    } catch (error) {
-      return new OperatonApiError(response, body, { cause: error });
+    const read = await readBytes(response);
+    const body = decodeBody(read.bytes, charsetOf(response));
+    if (read.error !== undefined) {
+      // the answer was cut short: the status stays, with the part that arrived and the read error
+      return new OperatonApiError(response, body, {
+        cause: read.error,
+        summary: `the body was cut short: ${reasonText(read.error)}${body === "" ? "" : `; read so far: ${body.slice(0, 200)}`}`,
+      });
     }
     if (!isJson(response.headers.get("content-type")) || body === "") {
       return new OperatonApiError(response, body);
@@ -101,7 +104,56 @@ export class OperatonApiError extends Error {
 }
 
 /** What an operation's answer has to be: the shape of its result type. */
-export type AnswerShape = "object" | "array" | "map" | "string";
+export type AnswerShape =
+  "object" | "array" | "objects" | "strings" | "map" | "objectMap" | "string";
+
+/** What the body of an answer gave until it ended or failed: the bytes read, and the error if it failed. */
+async function readBytes(response: Response): Promise<{ bytes: Uint8Array; error?: unknown }> {
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  let error: unknown;
+  if (response.body !== null) {
+    const reader = response.body.getReader();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        chunks.push(value);
+        length += value.length;
+      }
+    } catch (failure) {
+      error = failure;
+    }
+  }
+  const bytes = new Uint8Array(length);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return error === undefined ? { bytes } : { bytes, error };
+}
+
+const WANTED: Record<AnswerShape, string> = {
+  object: "an object",
+  array: "an array",
+  objects: "an array of objects",
+  strings: "an array of strings",
+  map: "an object (a map)",
+  objectMap: "an object (a map) of objects",
+  string: "a string",
+};
+
+function reasonText(error: unknown): string {
+  return error instanceof Error
+    ? error.message
+    : typeof error === "string"
+      ? error
+      : "unknown error";
+}
+
+const isObject = (value: unknown): boolean =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function describeShape(value: unknown): string {
   if (value === null) return "null";
@@ -113,11 +165,17 @@ function fits(value: unknown, shape: AnswerShape): boolean {
   switch (shape) {
     case "array":
       return Array.isArray(value);
+    case "objects":
+      return Array.isArray(value) && value.every(isObject);
+    case "strings":
+      return Array.isArray(value) && value.every((item) => typeof item === "string");
     case "string":
       return typeof value === "string";
     case "object":
     case "map":
-      return typeof value === "object" && value !== null && !Array.isArray(value);
+      return isObject(value);
+    case "objectMap":
+      return isObject(value) && Object.values(value as Record<string, unknown>).every(isObject);
   }
 }
 
@@ -143,7 +201,20 @@ export async function readJson<T = unknown>(
   transformer: (json: unknown) => T = (json) => json as T,
   shape?: AnswerShape,
 ): Promise<T> {
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  const read = await readBytes(response);
+  const bytes = read.bytes;
+  if (
+    read.error instanceof DOMException &&
+    (read.error.name === "TimeoutError" || read.error.name === "AbortError")
+  ) {
+    throw read.error; // the deadline or the signal of the call ended the reading: not a cut-short answer
+  }
+  if (read.error !== undefined) {
+    throw new OperatonApiError(response, decodeBody(bytes, charsetOf(response)), {
+      cause: read.error,
+      summary: `the answer was cut short: ${reasonText(read.error)}`,
+    });
+  }
   const charset = charsetOf(response);
   let body: string;
   try {
@@ -165,8 +236,8 @@ export async function readJson<T = unknown>(
   }
   if (shape !== undefined && !fits(json, shape)) {
     throw new OperatonApiError(response, body, {
-      cause: new TypeError(`expected ${shape}, got ${describeShape(json)}`),
-      summary: `the answer does not fit the result type: expected ${shape}, got ${describeShape(json)}`,
+      cause: new TypeError(`expected ${WANTED[shape]}, got ${describeShape(json)}`),
+      summary: `the answer does not fit the result type: expected ${WANTED[shape]}, got ${describeShape(json)}`,
     });
   }
   try {
@@ -206,4 +277,27 @@ function decodeBody(bytes: Uint8Array, charset: string): string {
     // an unknown charset label: the body is still kept, as UTF-8
     return new TextDecoder().decode(bytes);
   }
+}
+
+/**
+ * The engine never answers with a redirect to a success. A `fetch` of the caller's own that follows
+ * redirects (the client asks for `redirect: "manual"`, which it may ignore) hands back the answer of
+ * another URL: a write may have been sent there, to a login page or another host. That is an
+ * {@link OperatonApiError}, never a result.
+ */
+export async function checkNotRedirected(requestUrl: string, response: Response): Promise<void> {
+  if (response.url === "") return;
+  let moved = response.redirected;
+  if (!moved) {
+    try {
+      moved = new URL(response.url).href !== new URL(requestUrl).href;
+    } catch {
+      moved = response.url !== requestUrl;
+    }
+  }
+  if (!moved) return;
+  const read = await readBytes(response.clone());
+  throw new OperatonApiError(response, decodeBody(read.bytes, charsetOf(response)), {
+    summary: `the request to ${new URL(requestUrl).pathname} was answered by another URL (a followed redirect), which is never accepted: a write may have been sent there`,
+  });
 }

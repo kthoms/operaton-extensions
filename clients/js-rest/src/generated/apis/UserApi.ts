@@ -621,7 +621,7 @@ export class UserApi extends runtime.BaseAPI {
         const requestOptions = await this.getUsersRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(UserProfileDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(UserProfileDtoFromJSON), 'objects');
     }
 
     /**

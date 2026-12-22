@@ -370,7 +370,7 @@ export class TaskVariableApi extends runtime.BaseAPI {
         const requestOptions = await this.getTaskVariablesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'objectMap');
     }
 
     /**

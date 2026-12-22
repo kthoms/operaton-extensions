@@ -24,6 +24,8 @@ import {
   DeploymentApi,
   FetchError,
   FilterApi,
+  HistoricExternalTaskLogApi,
+  HistoricJobLogApi,
   JobApi,
   OperatonApiError,
   ProcessDefinitionApi,
@@ -33,6 +35,7 @@ import {
   createConfiguration,
   querystring,
 } from "../../src/index.js";
+import { appendFilePart } from "../../src/http.js";
 import { jsonStub, startStub } from "./stub.js";
 
 const PASSWORD = "pw-s3cr3t";
@@ -478,4 +481,417 @@ describe("the values of a list parameter", () => {
     expect(() => querystring({ a: [new Date("nonsense")] } as never)).toThrow(RangeError);
     expect(() => querystring({ a: new Set([Number.NaN]) })).toThrow(RangeError);
   });
+});
+
+describe("a token function and the signal of the call", () => {
+  it("is not called for a call that is over already, and no rejection is left unhandled", async () => {
+    const unhandled: unknown[] = [];
+    const listener = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", listener);
+    try {
+      const stub = await jsonStub({ version: "2.2.3" });
+      let calls = 0;
+      const api = new VersionApi(
+        createConfiguration({
+          baseUrl: stub.baseUrl,
+          bearerToken: () => {
+            calls++;
+            return Promise.reject(new Error("idp down"));
+          },
+        }),
+      );
+      const error = await rejection(() => api.getRestAPIVersion({ signal: AbortSignal.abort() }));
+      expect(error).toBeInstanceOf(FetchError);
+      expect(calls).toBe(0);
+      expect(stub.requests).toHaveLength(0);
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", listener);
+    }
+  });
+
+  it("that rejects after the deadline ended the call leaves no unhandled rejection either", async () => {
+    const unhandled: unknown[] = [];
+    const listener = (reason: unknown): void => {
+      unhandled.push(reason);
+    };
+    process.on("unhandledRejection", listener);
+    try {
+      const stub = await jsonStub({ version: "2.2.3" });
+      const error = await rejection(() =>
+        new VersionApi(
+          createConfiguration({
+            baseUrl: stub.baseUrl,
+            timeout: 50,
+            bearerToken: () =>
+              new Promise<string>((_resolve, reject) =>
+                setTimeout(() => {
+                  reject(new Error("idp down, late"));
+                }, 150),
+              ),
+          }),
+        ).getRestAPIVersion(),
+      );
+      expect(error).toBeInstanceOf(FetchError);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off("unhandledRejection", listener);
+    }
+  });
+
+  it("ends with a FetchError caused by the reason of the caller, whatever it is", async () => {
+    const stub = await jsonStub({ version: "2.2.3" });
+    const controller = new AbortController();
+    setTimeout(() => {
+      controller.abort(new Error("user cancelled"));
+    }, 30);
+    const error = await rejection(() =>
+      new VersionApi(
+        createConfiguration({
+          baseUrl: stub.baseUrl,
+          bearerToken: () => new Promise<string>(() => undefined),
+        }),
+      ).getRestAPIVersion({ signal: controller.signal }),
+    );
+    expect(error).toBeInstanceOf(FetchError);
+    expect(error.cause).toMatchObject({ message: "user cancelled" });
+  });
+
+  it("does not report a TimeoutError of the token function itself as the deadline of the call", async () => {
+    const stub = await jsonStub({ version: "2.2.3" });
+    const own = new DOMException("the identity provider timed out", "TimeoutError");
+    const error = await rejection(() =>
+      new VersionApi(
+        createConfiguration({
+          baseUrl: stub.baseUrl,
+          timeout: 5000,
+          bearerToken: () => Promise.reject(own),
+        }),
+      ).getRestAPIVersion(),
+    );
+    expect(error).toBe(own);
+    expect(error).not.toBeInstanceOf(FetchError);
+  });
+});
+
+describe("a pre middleware that returns an init of its own", () => {
+  const replaceInit = (api: VersionApi): VersionApi =>
+    api.withPreMiddleware(({ url }) => Promise.resolve({ url, init: { method: "GET" } }));
+
+  it("keeps the deadline", async () => {
+    const stub = await startStub(() => undefined); // never answers
+    const started = Date.now();
+    const error = await rejection(() =>
+      replaceInit(
+        new VersionApi(createConfiguration({ baseUrl: stub.baseUrl, timeout: 150 })),
+      ).getRestAPIVersion(),
+    );
+    expect(error).toBeInstanceOf(FetchError);
+    expect(error.cause instanceof Error ? error.cause.name : undefined).toBe("TimeoutError");
+    expect(Date.now() - started).toBeLessThan(3000);
+  });
+
+  it("keeps the signal of the caller, combined with one the middleware set", async () => {
+    const stub = await startStub(() => undefined);
+    const own = new AbortController();
+    const caller = new AbortController();
+    setTimeout(() => {
+      caller.abort();
+    }, 50);
+    const api = new VersionApi(createConfiguration({ baseUrl: stub.baseUrl })).withPreMiddleware(
+      ({ url }) => Promise.resolve({ url, init: { method: "GET", signal: own.signal } }),
+    );
+    const error = await rejection(() => api.getRestAPIVersion({ signal: caller.signal }));
+    expect(error).toBeInstanceOf(FetchError);
+    expect(error.cause instanceof Error ? error.cause.name : undefined).toBe("AbortError");
+  });
+
+  it("keeps the manual redirect: a 302 is the API error, not a followed redirect", async () => {
+    const stub = await startStub((request) =>
+      request.url.endsWith("/version")
+        ? { status: 302, headers: { Location: "/engine-rest/elsewhere" } }
+        : { body: '{"version":"2.2.3"}' },
+    );
+    const error = asApiError(
+      await rejection(() =>
+        replaceInit(
+          new VersionApi(createConfiguration({ baseUrl: stub.baseUrl })),
+        ).getRestAPIVersion(),
+      ),
+    );
+    expect(error.status).toBe(302);
+    expect(stub.requests.map((r) => r.url)).toEqual(["/engine-rest/version"]);
+  });
+});
+
+describe("a toJSON that is no date the engine takes", () => {
+  it.each([
+    ["null (an invalid dayjs or moment object)", { toJSON: () => null }],
+    ["no zone (a PlainDateTime)", { toJSON: () => "2030-01-23T13:42:42" }],
+    ["a zone name", { toJSON: () => "2030-01-23T13:42:42+02:00[Europe/Berlin]" }],
+    ["a six-digit year", { toJSON: () => "+002030-01-23T13:42:42.000Z" }],
+    ["no seconds", { toJSON: () => "2030-01-23T13:42Z" }],
+  ])(
+    "is refused with a RangeError that names the key, and nothing is sent: %s",
+    async (_name, value) => {
+      const stub = await jsonStub({ id: "i1" });
+      const error = await rejection(() =>
+        new ProcessDefinitionApi(
+          createConfiguration({ baseUrl: stub.baseUrl }),
+        ).startProcessInstanceByKey({
+          key: "order",
+          startProcessInstanceDto: { variables: { v: { value, type: "Date" } } },
+        }),
+      );
+      expect(error).toBeInstanceOf(RangeError);
+      expect(error.message).toContain("'value'");
+      expect(stub.requests).toHaveLength(0);
+    },
+  );
+});
+
+describe("the redacted form of a Configuration that holds another one", () => {
+  it("shows the effective base path, timeout, header names and [redacted], no value", () => {
+    const outer = new Configuration();
+    outer.config = new Configuration({
+      basePath: "http://example.org/engine-rest",
+      timeout: 5,
+      username: "demo",
+      password: PASSWORD,
+      headers: { "X-Api-Key": HEADER },
+    });
+    const text = String(outer);
+    expect(text).toContain("http://example.org/engine-rest");
+    expect(text).toContain('"timeout":5');
+    expect(text).toContain("[redacted]");
+    expect(text).toContain("X-Api-Key");
+    expect(text).not.toContain(PASSWORD);
+    expect(text).not.toContain(HEADER);
+    expect(inspect(outer)).toBe(text);
+  });
+});
+
+describe("elements of a list and of a map of models", () => {
+  it("must be objects: [null], a string in a list of models, a number in a map are the API error", async () => {
+    const cases: [string, (c: Configuration) => Promise<unknown>, string[]][] = [
+      ["a list of models", (c) => new TaskApi(c).getTasks(), ["[null]", '["x"]', "[1]", "[[]]"]],
+      [
+        "a map of models",
+        (c) => new ProcessInstanceApi(c).getProcessInstanceVariables({ id: "i" }),
+        ['{"a":null}', '{"a":1}', '{"a":[]}'],
+      ],
+      [
+        "a list of strings",
+        (c) => new DeploymentApi(c).getRegisteredDeployments(),
+        ["[1]", "[null]", "[{}]"],
+      ],
+      [
+        "an untyped list of objects",
+        (c) => new FilterApi(c).executeFilterList({ id: "f" }),
+        ["[null]", "[1]"],
+      ],
+    ];
+    for (const [name, call, bodies] of cases) {
+      for (const body of bodies) {
+        const stub = await startStub(() => ({ body }));
+        const error = asApiError(
+          await rejection(() => call(createConfiguration({ baseUrl: stub.baseUrl }))),
+        );
+        expect(error.status, `${name}: ${body}`).toBe(200);
+        expect(error.body).toBe(body);
+      }
+    }
+  });
+});
+
+describe("a fetch of the caller's own that follows redirects", () => {
+  const following = {
+    fetch: (url: string, init: RequestInit): Promise<Response> =>
+      fetch(url, { ...init, redirect: "follow" }),
+  };
+
+  it.each([302, 307])("never turns a %i on a write into a success", async (status) => {
+    const stub = await startStub((request) =>
+      request.url.includes("/process-definition/")
+        ? { status, headers: { Location: "/engine-rest/elsewhere" } }
+        : { body: '{"id":"i1"}' },
+    );
+    const error = asApiError(
+      await rejection(() =>
+        new ProcessDefinitionApi(
+          createConfiguration({ baseUrl: stub.baseUrl, ...following }),
+        ).startProcessInstanceByKey({ key: "order", startProcessInstanceDto: {} }),
+      ),
+    );
+    expect(error.message).toContain("followed redirect");
+    expect(error.url).toContain("/elsewhere");
+  });
+
+  it("is fine for an answer from the URL that was asked", async () => {
+    const stub = await jsonStub({ version: "2.2.3" });
+    const answer = await new VersionApi(
+      createConfiguration({ baseUrl: stub.baseUrl, ...following }),
+    ).getRestAPIVersion();
+    expect(answer.version).toBe("2.2.3");
+  });
+});
+
+describe("an answer that is cut short", () => {
+  const cut = (status: number, extra: Record<string, string>) =>
+    startStub((_request, response) => {
+      response.writeHead(status, {
+        "Content-Length": "500",
+        "Content-Type": "text/plain",
+        ...extra,
+      });
+      response.write("part of the body");
+      setTimeout(() => {
+        response.destroy();
+      }, 30);
+      return undefined;
+    });
+
+  it.each([502, 500])(
+    "keeps the status %i, the part that arrived and the read error as cause",
+    async (status) => {
+      const stub = await cut(status, {});
+      const error = asApiError(
+        await rejection(() =>
+          new VersionApi(createConfiguration({ baseUrl: stub.baseUrl })).getRestAPIVersion(),
+        ),
+      );
+      expect(error.status).toBe(status);
+      expect(error.body).toBe("part of the body");
+      expect(error.cause).toBeInstanceOf(Error);
+      expect(error.message).toContain("cut short");
+    },
+  );
+
+  it("keeps the status of a redirect", async () => {
+    const stub = await cut(302, { Location: "https://login.example.org/" });
+    const error = asApiError(
+      await rejection(() =>
+        new VersionApi(createConfiguration({ baseUrl: stub.baseUrl })).getRestAPIVersion(),
+      ),
+    );
+    expect(error.status).toBe(302);
+    expect(error.headers.get("location")).toBe("https://login.example.org/");
+    expect(error.cause).toBeInstanceOf(Error);
+  });
+
+  it("is the API error for a 2xx answer too, with the 200", async () => {
+    const stub = await cut(200, { "Content-Type": "application/json" });
+    const error = asApiError(
+      await rejection(() =>
+        new VersionApi(createConfiguration({ baseUrl: stub.baseUrl })).getRestAPIVersion(),
+      ),
+    );
+    expect(error.status).toBe(200);
+    expect(error.cause).toBeInstanceOf(Error);
+  });
+});
+
+describe("settings that stay mutable after construction", () => {
+  it("are checked again at the call: user info, query and fragment in the base path, a bad timeout, a header", async () => {
+    const stub = await jsonStub({ version: "2.2.3" });
+    const options: { basePath: string; timeout?: number; headers?: Record<string, string> } = {
+      basePath: stub.baseUrl,
+    };
+    const configuration = new Configuration(options);
+    const api = new VersionApi(configuration);
+    await expect(api.getRestAPIVersion()).resolves.toBeDefined();
+    const changes: [string, () => void][] = [
+      ["user info", () => (options.basePath = "http://user:s3cr3t@127.0.0.1:1/engine-rest")],
+      ["a query", () => (options.basePath = "http://127.0.0.1:1/engine-rest?token=s3cr3t")],
+      ["a fragment", () => (options.basePath = "http://127.0.0.1:1/engine-rest#s3cr3t")],
+      ["a timeout", () => ((options.basePath = stub.baseUrl), (options.timeout = -1))],
+      [
+        "a header",
+        () => ((options.timeout = undefined), (options.headers = { "X-Key": "a\nb-s3cr3t" })),
+      ],
+    ];
+    for (const [name, change] of changes) {
+      change();
+      const error = await rejection(() => api.getRestAPIVersion());
+      expect(error, name).toBeInstanceOf(Error);
+      expect(error.message, name).not.toContain("s3cr3t");
+    }
+    expect(stub.requests).toHaveLength(1);
+  });
+
+  it("also through DefaultConfig-style replacement of the inner configuration", async () => {
+    const stub = await jsonStub({ version: "2.2.3" });
+    const outer = new Configuration({ basePath: stub.baseUrl });
+    const inner = { basePath: stub.baseUrl };
+    outer.config = new Configuration(inner);
+    inner.basePath = "http://user:s3cr3t@127.0.0.1:1/engine-rest";
+    const error = await rejection(() => new VersionApi(outer).getRestAPIVersion());
+    expect(error.message).not.toContain("s3cr3t");
+    expect(stub.requests).toHaveLength(0);
+  });
+});
+
+describe("the three text operations that answer 204", () => {
+  const calls: [string, (c: Configuration) => Promise<string | undefined>][] = [
+    ["getStacktrace", (c) => new JobApi(c).getStacktrace({ id: "j" })],
+    [
+      "getStacktraceHistoricJobLog",
+      (c) => new HistoricJobLogApi(c).getStacktraceHistoricJobLog({ id: "l" }),
+    ],
+    [
+      "getErrorDetailsHistoricExternalTaskLog",
+      (c) => new HistoricExternalTaskLogApi(c).getErrorDetailsHistoricExternalTaskLog({ id: "l" }),
+    ],
+  ];
+
+  it.each(calls)(
+    "%s: 204 is undefined, not an error and not an empty string",
+    async (_name, call) => {
+      const stub = await startStub(() => ({ status: 204, headers: {} }));
+      expect(await call(createConfiguration({ baseUrl: stub.baseUrl }))).toBeUndefined();
+    },
+  );
+
+  it.each(calls)("%s: 200 is still the text", async (_name, call) => {
+    const stub = await startStub(() => ({
+      headers: { "Content-Type": "text/plain" },
+      body: "java.lang.Exception: boom",
+    }));
+    expect(await call(createConfiguration({ baseUrl: stub.baseUrl }))).toBe(
+      "java.lang.Exception: boom",
+    );
+  });
+});
+
+describe("upload file names", () => {
+  const parts = (name: string): unknown[] => {
+    const seen: unknown[] = [];
+    appendFilePart(
+      { append: (...args: unknown[]) => seen.push(args) },
+      "data",
+      new File(["x"], name),
+    );
+    return seen;
+  };
+
+  it.each(["with space.bpmn", "äöü ß € ñ.bpmn", "it's.bpmn", "日本語.bpmn", "a;b,c.bpmn"])(
+    "passes %s on unchanged",
+    (name) => {
+      expect(parts(name)).toHaveLength(1);
+    },
+  );
+
+  it.each([["a\nb"], ["a\rb"], ["a\u0000b"], ["a\tb"], ["a\u007fb"], ['a"b']])(
+    "refuses a name that cannot arrive unchanged: %j",
+    (name) => {
+      expect(() => parts(name)).toThrow(RangeError);
+      expect(() =>
+        appendFilePart({ append: () => undefined }, "data", { name, content: "x" }),
+      ).toThrow(RangeError);
+    },
+  );
 });

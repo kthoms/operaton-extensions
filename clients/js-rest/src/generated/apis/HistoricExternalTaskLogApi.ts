@@ -299,9 +299,14 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
      * Retrieves the corresponding error details of the passed historic external task log by id.
      * Get External Task Log Error Details
      */
-    async getErrorDetailsHistoricExternalTaskLogRaw(requestParameters: GetErrorDetailsHistoricExternalTaskLogRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<string>> {
+    async getErrorDetailsHistoricExternalTaskLogRaw(requestParameters: GetErrorDetailsHistoricExternalTaskLogRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<string | undefined>> {
         const requestOptions = await this.getErrorDetailsHistoricExternalTaskLogRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        if (response.status === 204) {
+            // undocumented, but what the engine answers: there is nothing to return
+            return new runtime.VoidApiResponse(response) as unknown as runtime.ApiResponse<string | undefined>;
+        }
 
         if (this.isJsonMime(response.headers.get('content-type'))) {
             return new runtime.JSONApiResponse<string>(response, undefined, 'string');
@@ -314,7 +319,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
      * Retrieves the corresponding error details of the passed historic external task log by id.
      * Get External Task Log Error Details
      */
-    async getErrorDetailsHistoricExternalTaskLog(requestParameters: GetErrorDetailsHistoricExternalTaskLogRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<string> {
+    async getErrorDetailsHistoricExternalTaskLog(requestParameters: GetErrorDetailsHistoricExternalTaskLogRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<string | undefined> {
         const response = await this.getErrorDetailsHistoricExternalTaskLogRaw(requestParameters, initOverrides);
         return await response.value();
     }
@@ -483,7 +488,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricExternalTaskLogsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricExternalTaskLogDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricExternalTaskLogDtoFromJSON), 'objects');
     }
 
     /**
@@ -638,7 +643,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricExternalTaskLogsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricExternalTaskLogDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricExternalTaskLogDtoFromJSON), 'objects');
     }
 
     /**

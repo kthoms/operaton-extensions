@@ -1195,7 +1195,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessInstanceVariablesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'objectMap');
     }
 
     /**
@@ -1369,7 +1369,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessInstanceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessInstanceDtoFromJSON), 'objects');
     }
 
     /**
@@ -1725,7 +1725,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryProcessInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessInstanceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessInstanceDtoFromJSON), 'objects');
     }
 
     /**

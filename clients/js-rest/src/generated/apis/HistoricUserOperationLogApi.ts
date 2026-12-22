@@ -614,7 +614,7 @@ export class HistoricUserOperationLogApi extends runtime.BaseAPI {
         const requestOptions = await this.queryUserOperationEntriesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(UserOperationLogEntryDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(UserOperationLogEntryDtoFromJSON), 'objects');
     }
 
     /**

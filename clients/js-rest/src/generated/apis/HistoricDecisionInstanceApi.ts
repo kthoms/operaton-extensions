@@ -637,7 +637,7 @@ export class HistoricDecisionInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricDecisionInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricDecisionInstanceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricDecisionInstanceDtoFromJSON), 'objects');
     }
 
     /**

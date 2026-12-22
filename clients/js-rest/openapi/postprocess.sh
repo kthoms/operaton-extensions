@@ -60,7 +60,7 @@ RUNTIME="$GEN/runtime.ts"
 
 # the hand-written code the edits below call, and the types of the hooks they add
 replace 1 'export const BASE_PATH: string = ' 'import { formatDate, parseEngineDate } from "../dates";
-import { OperatonApiError, checkVoidResponse, readJson, type AnswerShape } from "../errors";
+import { OperatonApiError, checkNotRedirected, checkVoidResponse, readJson, type AnswerShape } from "../errors";
 import {
     DEFAULT_TIMEOUT_MS,
     appendFilePart,
@@ -68,8 +68,8 @@ import {
     checkConfiguration,
     checkHeaders,
     describeFailure,
-    isSignalReason,
     jsonBody,
+    keepCallGuards,
     mergeHeaders,
     type NamedContent,
     pathParameter,
@@ -133,31 +133,39 @@ replace 1 '        const overriddenInit: RequestInit = {
             overriddenInit.signal = signal;
         }
         // after the overrides, so that an override of the headers keeps the authentication
-        overriddenInit.headers = await withAuthentication(overriddenInit.headers, {
-            username: this.configuration.username,
-            password: this.configuration.password,
-            accessToken: this.configuration.accessToken,
-        }, signal);
-        overriddenInit.headers = withoutContentTypeForForm(overriddenInit.headers, overriddenInit.body);
-' "$RUNTIME"
-
-# timeout: one signal per call (see createFetchParams), which also covers reading the answer; a call the signal
-# ended before it was sent (a token function that did not answer) is a FetchError as well
-replace 1 '        const { url, init } = await this.createFetchParams(context, initOverrides);' '        let params: FetchParams;
         try {
-            params = await this.createFetchParams(context, initOverrides);
+            overriddenInit.headers = await withAuthentication(overriddenInit.headers, {
+                username: this.configuration.username,
+                password: this.configuration.password,
+                accessToken: this.configuration.accessToken,
+            }, signal);
         } catch (e) {
-            if (isSignalReason(e)) {
-                throw new FetchError(e, `${context.method} ${context.path} failed: ${e.name}: ${e.message}`);
+            // decided by the signal of this call, not by the class of the error: a token function that
+            // raised a TimeoutError of its own is not the deadline of the call
+            if (signal !== undefined && signal.aborted && e === signal.reason) {
+                const reason = e instanceof Error ? e : new Error(String(e));
+                throw new FetchError(reason, `${context.method} ${context.path} failed: ${reason.name}: ${reason.message}`);
             }
             throw e;
         }
-        const { url, init } = params;' "$RUNTIME"
-# headers a middleware set are checked too
+        overriddenInit.headers = withoutContentTypeForForm(overriddenInit.headers, overriddenInit.body);
+' "$RUNTIME"
+
+# settings that stay mutable after the construction (the parameters object, DefaultConfig.config) are checked again at each call
+replace 1 '        let url = this.configuration.basePath + context.path;' '        checkConfiguration({ basePath: this.configuration.basePath, timeout: this.configuration.timeout, headers: this.configuration.headers });
+        let url = this.configuration.basePath + context.path;' "$RUNTIME"
+# after the pre middlewares: the headers are checked, and the deadline, the signal of the caller and the manual
+# redirect are put back when a middleware returned an init of its own
 replace 1 '        let response: Response | undefined = undefined;
-        try {' '        checkHeaders(fetchParams.init.headers);
+        try {' '        fetchParams = { url: fetchParams.url, init: keepCallGuards(init, fetchParams.init) };
+        checkHeaders(fetchParams.init.headers);
         let response: Response | undefined = undefined;
         try {' "$RUNTIME"
+# a fetch of the caller's own that followed a redirect: the write went to another URL, which is never a success
+replace 1 '        for (const middleware of this.middleware) {
+            if (middleware.post) {' '        await checkNotRedirected(fetchParams.url, response);
+        for (const middleware of this.middleware) {
+            if (middleware.post) {' "$RUNTIME"
 
 # errors: status, body, type and message of the engine
 replace 1 "throw new ResponseError(response, 'Response returned an error code');" 'throw await OperatonApiError.fromResponse(response);' "$RUNTIME"
@@ -267,7 +275,15 @@ replace 1 '    constructor(private configuration: ConfigurationParameters = {}) 
 
     /** The JSON, text and inspect forms of a Configuration hold no password, token or header value. */
     toJSON(): Record<string, unknown> {
-        return redactedConfiguration({ ...this.configuration, basePath: this.basePath });
+        // through the getters: the parameters may be another Configuration (DefaultConfig.config = ...)
+        return redactedConfiguration({
+            basePath: this.basePath,
+            timeout: this.timeout,
+            username: this.username,
+            password: this.password,
+            accessToken: this.configuration.accessToken,
+            headers: this.headers,
+        });
     }
 
     toString(): string {
@@ -289,8 +305,8 @@ replace 1 '        const headers = Object.assign({}, this.configuration.headers,
 # whatever fails is an OperatonApiError. The shape comes from the call of each operation
 replace 1 '    constructor(public raw: Response, private transformer: ResponseTransformer<T> = (jsonValue: any) => jsonValue) {}' '    constructor(public raw: Response, private transformer: ResponseTransformer<T> = (jsonValue: any) => jsonValue, private shape?: AnswerShape) {}' "$RUNTIME"
 replace_re 163 "\\(jsonValue\\) => ([A-Za-z0-9]+FromJSON)\\(jsonValue\\)\\);" "(jsonValue) => \\1(jsonValue), 'object');" "${APIS[@]}"
-replace_re 73 "\\(jsonValue\\) => jsonValue\\.map\\(([A-Za-z0-9]+)\\)\\);" "(jsonValue) => jsonValue.map(\\1), 'array');" "${APIS[@]}"
-replace_re 10 "\\(jsonValue\\) => runtime\\.mapValues\\(jsonValue, ([A-Za-z0-9]+)\\)\\);" "(jsonValue) => runtime.mapValues(jsonValue, \\1), 'map');" "${APIS[@]}"
+replace_re 73 "\\(jsonValue\\) => jsonValue\\.map\\(([A-Za-z0-9]+)\\)\\);" "(jsonValue) => jsonValue.map(\\1), 'objects');" "${APIS[@]}"
+replace_re 10 "\\(jsonValue\\) => runtime\\.mapValues\\(jsonValue, ([A-Za-z0-9]+)\\)\\);" "(jsonValue) => runtime.mapValues(jsonValue, \\1), 'objectMap');" "${APIS[@]}"
 replace 4 'JSONApiResponse<string>(response)' "JSONApiResponse<string>(response, undefined, 'string')" "${APIS[@]}"
 python3 - "$GEN" <<'PY'
 import glob
@@ -307,7 +323,14 @@ pattern = re.compile(
 def shape(match):
     global total
     declared = match.group(2)
-    kind = "array" if declared.startswith("Array<") else "object" if declared == "object" else None
+    if declared == "Array<string>":
+        kind = "strings"
+    elif declared == "object":
+        kind = "object"
+    elif declared == "Array<object>" or declared.startswith("Array<{"):
+        kind = "objects"
+    else:
+        kind = None
     if kind is None:
         sys.exit(f"postprocess: unknown result type {declared!r} of an untyped JSON answer")
     total += 1
@@ -365,6 +388,42 @@ for api, names in OPERATIONS.items():
         text, found = wrapper.subn(r"\1string>\2", text)
         if found != 1:
             sys.exit(f"postprocess: expected 1 x {name} returning a Blob in {api}, found {found}")
+    open(path, "w", encoding="utf-8").write(text)
+PY
+
+# three text operations answer 204 (no content) on every engine, although the document lists only 200: a job
+# without a failure, and a creation entry of the historic job log and of the historic external task log. The
+# client returns undefined for them, never an error and never an empty string that looks like content
+python3 - "$GEN" <<'PY'
+import re
+import sys
+
+OPERATIONS = {
+    "JobApi": "getStacktrace",
+    "HistoricJobLogApi": "getStacktraceHistoricJobLog",
+    "HistoricExternalTaskLogApi": "getErrorDetailsHistoricExternalTaskLog",
+}
+for api, name in OPERATIONS.items():
+    path = f"{sys.argv[1]}/apis/{api}.ts"
+    text = open(path, encoding="utf-8").read()
+    raw = re.compile(
+        rf"(async {name}Raw\([^)]*\): Promise<runtime\.ApiResponse<)string(>> \{{\n[^\n]*\n"
+        r"        const response = await this\.request\(requestOptions, initOverrides\);\n)"
+    )
+    text, found = raw.subn(
+        r"\1string | undefined\2\n"
+        "        if (response.status === 204) {\n"
+        "            // undocumented, but what the engine answers: there is nothing to return\n"
+        "            return new runtime.VoidApiResponse(response) as unknown as runtime.ApiResponse<string | undefined>;\n"
+        "        }\n",
+        text,
+    )
+    if found != 1:
+        sys.exit(f"postprocess: expected 1 x {name}Raw in {api}, found {found}")
+    wrapper = re.compile(rf"(async {name}\([^)]*\): Promise<)string(> \{{)")
+    text, found = wrapper.subn(r"\1string | undefined\2", text)
+    if found != 1:
+        sys.exit(f"postprocess: expected 1 x {name} in {api}, found {found}")
     open(path, "w", encoding="utf-8").write(text)
 PY
 

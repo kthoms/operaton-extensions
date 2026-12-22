@@ -633,7 +633,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricVariableInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricVariableInstanceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricVariableInstanceDtoFromJSON), 'objects');
     }
 
     /**
@@ -804,7 +804,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricVariableInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricVariableInstanceDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricVariableInstanceDtoFromJSON), 'objects');
     }
 
     /**

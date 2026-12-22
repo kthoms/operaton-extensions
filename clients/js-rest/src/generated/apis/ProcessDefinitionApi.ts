@@ -1299,7 +1299,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getActivityStatisticsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ActivityStatisticsResultDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ActivityStatisticsResultDtoFromJSON), 'objects');
     }
 
     /**
@@ -1357,7 +1357,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getActivityStatisticsByProcessDefinitionKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ActivityStatisticsResultDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ActivityStatisticsResultDtoFromJSON), 'objects');
     }
 
     /**
@@ -1423,7 +1423,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getActivityStatisticsByProcessDefinitionKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ActivityStatisticsResultDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ActivityStatisticsResultDtoFromJSON), 'objects');
     }
 
     /**
@@ -2082,7 +2082,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessDefinitionStatisticsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessDefinitionStatisticsResultDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessDefinitionStatisticsResultDtoFromJSON), 'objects');
     }
 
     /**
@@ -2264,7 +2264,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessDefinitionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessDefinitionDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessDefinitionDtoFromJSON), 'objects');
     }
 
     /**
@@ -2776,7 +2776,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getStartFormVariablesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'objectMap');
     }
 
     /**
@@ -2830,7 +2830,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getStartFormVariablesByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'objectMap');
     }
 
     /**
@@ -2892,7 +2892,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getStartFormVariablesByKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'objectMap');
     }
 
     /**
@@ -2938,7 +2938,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getStaticCalledProcessDefinitionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CalledProcessDefinitionDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CalledProcessDefinitionDtoFromJSON), 'objects');
     }
 
     /**

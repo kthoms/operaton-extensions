@@ -468,7 +468,7 @@ export class HistoricDetailApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricDetailsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricDetailDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricDetailDtoFromJSON), 'objects');
     }
 
     /**
@@ -731,7 +731,7 @@ export class HistoricDetailApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricDetailsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricDetailDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricDetailDtoFromJSON), 'objects');
     }
 
     /**

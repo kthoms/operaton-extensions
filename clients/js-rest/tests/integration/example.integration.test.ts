@@ -20,12 +20,17 @@ import { runExpenseApproval } from "../../example/src/expense-approval.js";
 import { OPERATON_URL, configuration } from "./engine.js";
 
 describe("the example (example/)", () => {
-  it("refuses OPERATON_USER without OPERATON_PASSWORD, and names the variable", async () => {
+  it.each([
+    ["OPERATON_USER without OPERATON_PASSWORD", "demo", undefined, /OPERATON_PASSWORD/],
+    ["OPERATON_PASSWORD without OPERATON_USER", undefined, "demo", /OPERATON_USER/],
+  ])("refuses %s, and names the missing variable", async (_name, user, password, message) => {
     const before = { user: process.env.OPERATON_USER, password: process.env.OPERATON_PASSWORD };
-    process.env.OPERATON_USER = "demo";
-    delete process.env.OPERATON_PASSWORD;
+    if (user === undefined) delete process.env.OPERATON_USER;
+    else process.env.OPERATON_USER = user;
+    if (password === undefined) delete process.env.OPERATON_PASSWORD;
+    else process.env.OPERATON_PASSWORD = password;
     try {
-      await expect(runExpenseApproval(OPERATON_URL)).rejects.toThrow(/OPERATON_PASSWORD/);
+      await expect(runExpenseApproval(OPERATON_URL)).rejects.toThrow(message);
     } finally {
       if (before.user === undefined) delete process.env.OPERATON_USER;
       else process.env.OPERATON_USER = before.user;

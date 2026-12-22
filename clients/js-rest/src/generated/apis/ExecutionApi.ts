@@ -785,7 +785,7 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.getExecutionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExecutionDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExecutionDtoFromJSON), 'objects');
     }
 
     /**
@@ -1057,7 +1057,7 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.getLocalExecutionVariablesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'objectMap');
     }
 
     /**
@@ -1268,7 +1268,7 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.queryExecutionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExecutionDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExecutionDtoFromJSON), 'objects');
     }
 
     /**

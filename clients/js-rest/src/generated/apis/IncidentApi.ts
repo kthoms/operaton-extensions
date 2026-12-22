@@ -468,7 +468,7 @@ export class IncidentApi extends runtime.BaseAPI {
         const requestOptions = await this.getIncidentsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(IncidentDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(IncidentDtoFromJSON), 'objects');
     }
 
     /**

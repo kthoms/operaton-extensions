@@ -478,7 +478,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.evaluateDecisionByIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
+        return new runtime.JSONApiResponse<any>(response, undefined, 'objects');
     }
 
     /**
@@ -527,7 +527,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.evaluateDecisionByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
+        return new runtime.JSONApiResponse<any>(response, undefined, 'objects');
     }
 
     /**
@@ -584,7 +584,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.evaluateDecisionByKeyAndTenantRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
+        return new runtime.JSONApiResponse<any>(response, undefined, 'objects');
     }
 
     /**
@@ -1189,7 +1189,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionDefinitionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DecisionDefinitionDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DecisionDefinitionDtoFromJSON), 'objects');
     }
 
     /**

@@ -222,7 +222,7 @@ export class ProcessInstanceCommentApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessInstanceCommentsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CommentDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CommentDtoFromJSON), 'objects');
     }
 
     /**

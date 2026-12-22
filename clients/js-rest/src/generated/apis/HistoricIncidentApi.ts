@@ -440,7 +440,7 @@ export class HistoricIncidentApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricIncidentsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricIncidentDtoFromJSON), 'array');
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricIncidentDtoFromJSON), 'objects');
     }
 
     /**
