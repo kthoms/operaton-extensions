@@ -489,6 +489,51 @@ echo ok
         self.assertEqual(len(calls), 1)
 
 
+class GeneratorDownloadTest(unittest.TestCase):
+    """tools/rest-client/generate.sh falls back to the mirror when Maven Central refuses a download,
+    and still trusts only the checksum. A fake curl stands in for the network."""
+
+    def run_generate(self, refused):
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = Path(tmp) / "calls"
+            bin_dir = Path(tmp) / "bin"
+            bin_dir.mkdir()
+            curl = bin_dir / "curl"
+            curl.write_text(f"""#!/usr/bin/env bash
+while [ $# -gt 1 ]; do [ "$1" != -o ] || out="$2"; shift; done
+echo "$1" >> "{calls}"
+case "$1" in {refused}) exit 22 ;; esac
+echo "not the pinned file" > "$out"
+""")
+            for tool in ("java", "unzip"):
+                (bin_dir / tool).write_text("#!/usr/bin/env bash\nexit 1\n")
+            for tool in bin_dir.iterdir():
+                tool.chmod(0o755)
+            env = dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}", REST_CLIENT_CACHE=f"{tmp}/cache",
+                       MAVEN_CENTRAL="https://central.test", MAVEN_CENTRAL_MIRROR="https://mirror.test")
+            r = subprocess.run(["bash", str(ROOT / "tools/rest-client/generate.sh"), "clients/js-rest", "--check"],
+                               env=env, capture_output=True, text=True)
+            left = [p.name for p in (Path(tmp) / "cache").iterdir()]
+            return r, [c.split("/")[2] for c in calls.read_text().splitlines()], left
+
+    def test_mirror_after_central_and_checksum_still_checked(self):
+        r, hosts, left = self.run_generate("https://central.test/*")
+        self.assertEqual(hosts, ["central.test", "mirror.test"])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("has sha256", r.stderr)  # the mirror's file is not trusted without its checksum
+        self.assertEqual(left, [])
+
+    def test_central_alone_when_it_answers(self):
+        self.assertEqual(self.run_generate("none")[1], ["central.test"])
+
+    def test_fails_when_both_refuse(self):
+        r, hosts, left = self.run_generate("https://*")
+        self.assertEqual(hosts, ["central.test", "mirror.test"])
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("cannot download org/openapitools/", r.stderr)
+        self.assertEqual(left, [])
+
+
 class ReleaseInfoTest(unittest.TestCase):
     def test_released_version_at_ref(self):
         out = subprocess.run([sys.executable, str(ROOT / ".github/scripts/ext.py"), "released-version",
@@ -562,6 +607,7 @@ class RestClientGenerateTest(unittest.TestCase):
         lines = [f"{k}={v}" for k, v in {**self.keys, **keys}.items() if v is not None]
         (self.ext / "openapi/spec.properties").write_text("\n".join(lines) + "\n" + extra, encoding="utf-8")
         env = {**os.environ, "PATH": f"{self.dir}/bin:{os.environ['PATH']}", "MAVEN_CENTRAL": f"file://{self.dir}/m2",
+               "MAVEN_CENTRAL_MIRROR": f"file://{self.dir}/no-mirror",  # stays offline
                "REST_CLIENT_CACHE": str(self.dir / "cache")}
         return subprocess.run(["bash", str(self.dir / "tools/rest-client/generate.sh"), ext_path, *args], env=env,
                               capture_output=True, text=True, check=False)
@@ -680,6 +726,9 @@ class BuildSelectionTest(unittest.TestCase):
         if "compatibility: [2.0, 2.1, 2.2]" not in pinned:
             raise AssertionError("connectors/s3/extension.yml has no compatibility line to pin")
         manifest.write_text(pinned, encoding="utf-8")
+        # Its version too: it moves with every release and differs between main and release.
+        subprocess.run(["bash", ".github/scripts/set-version.sh", "connectors/s3", "0.3.0-SNAPSHOT"], cwd=cls.dir,
+                       check=True, capture_output=True, text=True)
         for minor in ("2.0", "2.1", "2.2"):
             if not (cls.dir / f"compatibility/operaton-{minor}/pom.xml").is_file():
                 raise AssertionError(f"compatibility/operaton-{minor}/pom.xml is missing; the minor tests need it")
@@ -913,6 +962,20 @@ class BuildSelectionTest(unittest.TestCase):
         self.assertEqual(kv["mode"], "patch-all")
         self.assertEqual(kv["plans"], "[]")
         json.loads(kv["targets"])  # a JSON array, whatever patch candidates the real repo currently has
+
+    def test_a_moved_ref_of_an_own_link_is_not_a_release_change(self):
+        manifest = "connectors/s3/extension.yml"
+        own = "github.com/kthoms/operaton-extensions/blob/"
+        self.assertIn(own + "HEAD/", (self.dir / manifest).read_text(encoding="utf-8"))
+        tag = "connectors/s3/v0.2.0"
+        self.git("tag", tag, self.base)
+        try:
+            self.change({manifest: lambda t: t.replace(own + "HEAD/", own + "develop/")})
+            self.assertEqual(self.needs_release(), "false")
+            self.change({manifest: lambda t: t.replace(own + "develop/", "github.com/other/project/blob/HEAD/")})
+            self.assertEqual(self.needs_release(), "true")
+        finally:
+            self.git("tag", "-d", tag)
 
     def test_origin_yml_alone_is_not_a_release_change(self):
         # the last x.y.0 tag of the extension is the base commit; origin.yml is the record of the upstream

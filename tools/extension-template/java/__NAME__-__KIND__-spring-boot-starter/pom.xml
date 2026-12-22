@@ -14,7 +14,7 @@
 
   <name>Operaton __TITLE__ - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton __TITLE__: TODO same sentence as extension.yml</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/__KINDS__/__NAME__</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/__KINDS__/__NAME__</url>
 
   <dependencyManagement>
     <dependencies>
