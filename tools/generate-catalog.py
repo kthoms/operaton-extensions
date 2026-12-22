@@ -125,11 +125,18 @@ def table(kind, rows):
 
 
 def summary(rows):
-    minors = sorted({m.strip() for group in rows.values() for d in group for m in d["compat"].split(",")},
-                    key=lambda v: [int(x) for x in v.split(".")])
+    # minors before 2.0 are declared by REST API clients only (SCOPE-4): the headline says so
+    def minors(entries):
+        return sorted({m.strip() for d in entries for m in d["compat"].split(",")},
+                      key=lambda v: [int(x) for x in v.split(".")])
+
+    every = [d for group in rows.values() for d in group]
+    current = [m for m in minors(every) if int(m.split(".")[0]) >= 2]
+    older = [m for m in minors(every) if m not in current]
+    since = f" (REST API clients from {older[0]})" if older else ""
     names = {"plugin": "plugins", "connector": "connectors", "client-sdk": "clients"}
     counts = " · ".join(f"{len(rows[k])} {names[k]}" for k in ("plugin", "connector", "client-sdk"))
-    return f"**{counts}** for Operaton {', '.join(minors)}, each tested against every Operaton minor it supports."
+    return f"**{counts}** for Operaton {', '.join(current)}{since}, each tested against every Operaton minor it supports."
 
 
 def starter(rows):

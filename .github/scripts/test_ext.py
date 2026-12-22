@@ -1137,5 +1137,23 @@ exec "{sys.executable}" "$@"
                 self.assertEqual(out.returncode, 1)
                 self.assertIn("usage", out.stderr)
 
+
+class CatalogSummaryTest(unittest.TestCase):
+    """The headline of the README's catalog (tools/generate-catalog.py)."""
+
+    def summary(self, *client_minors):
+        return catalog.summary({
+            "plugin": [{"compat": "2.0, 2.1, 2.10"}],
+            "connector": [],
+            "client-sdk": [{"compat": minors} for minors in client_minors],
+        })
+
+    def test_minors_before_2_are_not_claimed_for_every_extension(self):
+        self.assertIn("for Operaton 2.0, 2.1, 2.10 (REST API clients from 1.0), each", self.summary("1.0, 1.1, 2.0"))
+
+    def test_without_a_rest_client_only_the_current_minors(self):
+        self.assertIn("for Operaton 2.0, 2.1, 2.10, each", self.summary("2.0"))
+
+
 if __name__ == "__main__":
     unittest.main()
