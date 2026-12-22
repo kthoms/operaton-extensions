@@ -17,7 +17,7 @@
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>
-    <jackson.test.version>2.23.0</jackson.test.version>
+    <jackson.test.version>2.23.1</jackson.test.version>
   </properties>
 
   <dependencyManagement>
