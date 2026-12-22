@@ -415,16 +415,16 @@ class InboundTest {
                 .correlationKey("ref", "$.ref")
                 // not the whole body: it would hit the variable limit before the correlation key does
                 .variable("received", "const:yes")
-                .maxVariableLength(50)
                 .build());
         ProcessInstance waiting =
-                runtime().startProcessInstanceByKey("wait-message", "o-15", Map.of("ref", "r".repeat(50)));
+                runtime().startProcessInstanceByKey("wait-message", "o-15", Map.of("ref", "r".repeat(2000)));
 
-        EmulatorSupport.sendToQueue("in-long-corr", "{\"ref\":\"" + "r".repeat(51) + "\"}");
+        EmulatorSupport.sendToQueue("in-long-corr", "{\"ref\":\"" + "r".repeat(2001) + "\"}");
 
         assertThat(deadLetters("in-long-corr", 1)).singleElement().satisfies(m -> {
             assertThat(m.getDeadLetterReason()).isEqualTo("operaton-mapping-failure");
-            assertThat(m.getDeadLetterErrorDescription()).contains("correlation key 'ref' has 51 characters");
+            assertThat(m.getDeadLetterErrorDescription())
+                    .contains("correlation key 'ref' has 2001 characters, the limit is 2000 (string-variable-limit)");
             assertThat(m.getDeliveryCount()).isZero();
         });
         assertThat(runtime()
@@ -432,6 +432,34 @@ class InboundTest {
                         .processInstanceId(waiting.getId())
                         .count())
                 .isEqualTo(1);
+    }
+
+    /** A body of exactly max-body-bytes is accepted, one byte more is poison before it is decoded; the body is not named. */
+    @Test
+    @Deployment(resources = "bpmn/wait-task.bpmn")
+    void aBodyOverMaxBodyBytesIsPoisonAndOneAtTheCapIsAccepted() {
+        start(subscription("bodycap", "in-body-cap")
+                .startProcess("wait-task")
+                .businessKey("$.k")
+                .maxBodyBytes(64)
+                .build());
+        String atCap = "{\"k\":\"" + "a".repeat(56) + "\"}";
+        String overCap = "{\"k\":\"" + "b".repeat(57) + "\"}";
+        assertThat(atCap.getBytes(java.nio.charset.StandardCharsets.UTF_8)).hasSize(64);
+        assertThat(overCap.getBytes(java.nio.charset.StandardCharsets.UTF_8)).hasSize(65);
+
+        EmulatorSupport.sendToQueue("in-body-cap", overCap);
+        EmulatorSupport.sendToQueue("in-body-cap", atCap);
+
+        assertThat(deadLetters("in-body-cap", 1)).singleElement().satisfies(m -> {
+            assertThat(m.getDeadLetterReason()).isEqualTo("operaton-mapping-failure");
+            assertThat(m.getDeadLetterErrorDescription())
+                    .contains("the body has 65 bytes, more than max-body-bytes (64)")
+                    .doesNotContain("bbbbbbbbbb");
+            assertThat(m.getDeliveryCount()).isZero();
+        });
+        await().atMost(Duration.ofSeconds(30)).until(() -> byBusinessKey("a".repeat(56)) != null);
+        assertThat(runtime().createProcessInstanceQuery().count()).isEqualTo(1);
     }
 
     private static List<ServiceBusReceivedMessage> deadLettersNow(String queue) {
@@ -494,26 +522,11 @@ class InboundTest {
                 .satisfies(m -> assertThat(m.getDeadLetterReason()).isEqualTo("MaxDeliveryCountExceeded"));
     }
 
-    @Test
-    @Deployment(resources = "bpmn/wait-task.bpmn")
-    void aValueLongerThanTheVariableLimitMakesTheMessagePoison() {
-        start(subscription("long", "in-longvar")
-                .startProcess("wait-task")
-                .businessKey("$.orderId")
-                .variable("note", "$.note")
-                .maxVariableLength(50)
-                .build());
-
-        EmulatorSupport.sendToQueue("in-longvar", "{\"orderId\":\"o-11\",\"note\":\"" + "x".repeat(51) + "\"}");
-
-        assertThat(deadLetters("in-longvar", 1))
-                .singleElement()
-                .satisfies(
-                        m -> assertThat(m.getDeadLetterErrorDescription()).contains("51 characters, the limit is 50"));
-        assertThat(runtime().createProcessInstanceQuery().count()).isZero();
-    }
-
-    /** The default limit is 2000: a value of exactly 2000 characters is stored, one more is poison. */
+    /**
+     * The default limit is 2000: a value of exactly 2000 characters is stored as a string; one more needs the JSON
+     * serializer, which this engine lacks, so the message is poison with the reason (see
+     * StringVariableLimitInboundTest for the engine with Spin JSON).
+     */
     @Test
     @Deployment(resources = "bpmn/wait-task.bpmn")
     void aValueOfExactlyTheDefaultLimitIsStoredByTheEngine() {
@@ -533,7 +546,7 @@ class InboundTest {
 
     @Test
     @Deployment(resources = "bpmn/wait-task.bpmn")
-    void aValueOneCharacterOverTheDefaultLimitIsPoisonAndNeverStartsAProcess() {
+    void withoutAJsonSerializerAValueOneCharacterOverTheDefaultLimitIsPoisonAndNeverStartsAProcess() {
         start(subscription("over", "in-var-2001")
                 .startProcess("wait-task")
                 .businessKey("$.orderId")
@@ -544,7 +557,11 @@ class InboundTest {
 
         assertThat(deadLetters("in-var-2001", 1)).singleElement().satisfies(m -> {
             assertThat(m.getDeadLetterReason()).isEqualTo("operaton-mapping-failure");
-            assertThat(m.getDeadLetterErrorDescription()).contains("2001 characters, the limit is 2000");
+            assertThat(m.getDeadLetterErrorDescription())
+                    .contains("variable 'note' cannot be stored")
+                    .contains("a text of 2001 characters (more than 2000, the string-variable-limit)")
+                    .contains("operaton-spin-dataformat-json-jackson")
+                    .doesNotContain("xxxxxxxxxx");
         });
         assertThat(runtime().createProcessInstanceQuery().count()).isZero();
     }

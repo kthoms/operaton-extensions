@@ -58,7 +58,7 @@ public class StripeConnectorPlugin extends AbstractProcessEnginePlugin {
     /**
      * Longest text a delegate stores as a string variable, 1 to 4000, default 2000, the width of the engine's text
      * column ACT_RU_VARIABLE.TEXT_ on Oracle; on PostgreSQL, MySQL, MariaDB, SQL Server, DB2 and H2 the column
-     * holds 4000. A longer text fails the delegate with an explanation. A value outside 1 to 4000 stops the engine
+     * holds 4000. A longer text is stored as a JSON object value (Spin JSON needed). A value outside 1 to 4000 stops the engine
      * at startup. With a ready registry, set it on the registry instead: a different value here stops the engine at
      * startup.
      */

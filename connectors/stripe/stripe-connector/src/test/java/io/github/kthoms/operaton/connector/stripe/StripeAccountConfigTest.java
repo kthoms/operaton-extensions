@@ -35,6 +35,25 @@ class StripeAccountConfigTest {
     }
 
     @Test
+    void maxCallDurationIsBoundedByTheRequestTimeoutAndOneHour() {
+        rejects(c -> c.setMaxCallDuration(null), "max-call-duration must be at least request-timeout");
+        rejects(
+                c -> {
+                    c.setRequestTimeout(Duration.ofSeconds(20));
+                    c.setMaxCallDuration(Duration.ofSeconds(19));
+                },
+                "max-call-duration must be at least request-timeout");
+        rejects(c -> c.setMaxCallDuration(Duration.ofHours(2)), "max-call-duration must not exceed PT1H");
+        StripeAccountConfig boundary = valid();
+        boundary.setRequestTimeout(Duration.ofSeconds(20));
+        boundary.setMaxCallDuration(Duration.ofSeconds(20));
+        boundary.validate("shop");
+        boundary.setMaxCallDuration(Duration.ofHours(1));
+        boundary.validate("shop");
+        assertThat(valid().getMaxCallDuration()).isEqualTo(Duration.ofMinutes(2));
+    }
+
+    @Test
     void theDefaultsAreValid() {
         StripeAccountConfig config = valid();
         assertThatCode(() -> config.validate("shop")).doesNotThrowAnyException();
@@ -191,7 +210,7 @@ class StripeAccountConfigTest {
 
         StripeAccountConfig copy = original.copy();
 
-        assertThat(fields).isEqualTo(10);
+        assertThat(fields).isEqualTo(11);
         assertThat(copy).isNotSameAs(original);
         for (Field field : StripeAccountConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {

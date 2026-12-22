@@ -71,6 +71,27 @@ class ConfigurationTest {
                 "Telegram bot 'ops': request-timeout must be a positive duration");
         invalidBot(b -> b.setMaxRetries(-1), "Telegram bot 'ops': max-retries must not be negative");
         invalidBot(
+                b -> b.setMaxCallDuration(null),
+                "Telegram bot 'ops': max-call-duration must be at least request-timeout, was null");
+        invalidBot(
+                b -> {
+                    b.setRequestTimeout(Duration.ofSeconds(20));
+                    b.setMaxCallDuration(Duration.ofSeconds(19));
+                },
+                "Telegram bot 'ops': max-call-duration must be at least request-timeout, was PT19S");
+        invalidBot(
+                b -> {
+                    b.setInboundMode(TelegramBotConfig.InboundMode.POLLING);
+                    b.setRequestTimeout(Duration.ofSeconds(30));
+                    b.setPollTimeout(Duration.ofSeconds(60));
+                    b.setMaxCallDuration(Duration.ofSeconds(89));
+                },
+                "Telegram bot 'ops': max-call-duration must be at least request-timeout + poll-timeout (PT1M30S) when inbound-mode is polling,"
+                        + " so that one long poll fits; was PT1M29S");
+        invalidBot(
+                b -> b.setMaxCallDuration(Duration.ofHours(2)),
+                "Telegram bot 'ops': max-call-duration must not exceed PT1H, was PT2H");
+        invalidBot(
                 b -> b.setDefaultParseMode("bold"),
                 "Invalid parse mode 'bold'; use HTML, MarkdownV2 or Markdown (or leave it out for plain text)");
         invalidBot(b -> b.setPollLimit(101), "Telegram bot 'ops': poll-limit must be 1 to 100");
@@ -136,9 +157,9 @@ class ConfigurationTest {
                 .hasMessage("The default Telegram bot 'b' is not configured; configured: [a]");
         assertThatThrownBy(() -> new TelegramBotRegistry(Map.of("a", bot()), null, 0))
                 .hasMessageContaining("string-variable-limit must be between 1 and 4000")
-                .hasMessageContaining("not 0");
+                .hasMessageContaining("was 0");
         assertThatThrownBy(() -> new TelegramBotRegistry(Map.of("a", bot()), null, 4001))
-                .hasMessageContaining("not 4001");
+                .hasMessageContaining("was 4001");
         assertThat(new TelegramBotRegistry(Map.of("a", bot()), null, 4000).stringVariableLimit())
                 .isEqualTo(4000);
         assertThat(new TelegramBotRegistry(Map.of("a", bot()), null, 1).stringVariableLimit())
@@ -333,7 +354,7 @@ class ConfigurationTest {
 
         TelegramBotConfig copy = original.copy();
 
-        assertThat(fields).isEqualTo(20);
+        assertThat(fields).isEqualTo(21);
         assertThat(copy).isNotSameAs(original);
         for (Field field : TelegramBotConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {

@@ -97,12 +97,29 @@ final class XlsxCodec {
                             "The sheet has more than %d rows (maxRows)".formatted(settings.maxRows()));
                 }
             }
-            return new Table(sheet.getSheetName(), rows);
+            return new Table(checkedSheetName(sheet.getSheetName()), rows);
         } catch (SpreadsheetOperationException e) {
             throw e;
         } catch (InvalidFormatException | IOException | RuntimeException e) {
             throw SpreadsheetOperationException.libraryFailure("The document cannot be read as XLSX", e);
         }
+    }
+
+    /** The longest sheet name the XLSX format allows (ECMA-376; Excel and POI refuse longer names when writing). */
+    static final int MAX_SHEET_NAME_LENGTH = 31;
+
+    /**
+     * The name of the sheet read, which becomes the string variable {@code spreadsheetSheet}. The format allows 31
+     * characters and the connector stores the name as a plain string on that basis (CFG-9), so a crafted workbook with
+     * a longer name is refused instead of stored unchecked.
+     */
+    private static String checkedSheetName(String name) {
+        if (name.length() > MAX_SHEET_NAME_LENGTH) {
+            throw new SpreadsheetOperationException(
+                    "The sheet name has %d characters; the XLSX format allows at most %d"
+                            .formatted(name.length(), MAX_SHEET_NAME_LENGTH));
+        }
+        return name;
     }
 
     private static void checkSignature(byte[] bytes) {

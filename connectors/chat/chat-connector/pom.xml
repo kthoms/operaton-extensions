@@ -5,7 +5,7 @@
   <parent>
     <groupId>io.github.kthoms.operaton.connector.chat</groupId>
     <artifactId>chat-connector-parent</artifactId>
-    <version>0.2.0-SNAPSHOT</version>
+    <version>0.3.0-SNAPSHOT</version>
   </parent>
 
   <artifactId>chat-connector</artifactId>
@@ -40,6 +40,17 @@
     <dependency>
       <groupId>org.operaton.bpm</groupId>
       <artifactId>operaton-engine-plugin-connect</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <!-- Spin JSON: the delegate stores texts over the string-variable-limit as JSON object values -->
+    <dependency>
+      <groupId>org.operaton.bpm</groupId>
+      <artifactId>operaton-engine-plugin-spin</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.operaton.spin</groupId>
+      <artifactId>operaton-spin-dataformat-json-jackson</artifactId>
       <scope>test</scope>
     </dependency>
     <dependency>

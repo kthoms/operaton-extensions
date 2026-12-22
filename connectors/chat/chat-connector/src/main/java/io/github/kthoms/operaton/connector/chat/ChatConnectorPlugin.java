@@ -53,7 +53,7 @@ public class ChatConnectorPlugin extends AbstractProcessEnginePlugin implements 
     }
 
     /**
-     * Length the {@code responseBody} result is cut to, 1 to 4000, so it fits a string variable. Default
+     * Longest text a delegate stores as a string variable, 1 to 4000 (a longer one becomes a JSON object value, Spin JSON needed; the delegate converts responseBody, the connector returns it whole). Default
      * 2000, the width of the engine's text column ACT_RU_VARIABLE.TEXT_ on Oracle; on PostgreSQL, MySQL,
      * MariaDB, SQL Server, DB2 and H2 the column holds 4000. A value outside 1 to 4000 stops the engine at
      * startup. With a ready registry, set it on the registry instead: a different value here stops

@@ -1,0 +1,20 @@
+id: idempotent-start
+kind: plugin
+title: "Idempotent Start"
+shortDescription: "Rejects a second start of a process with the same business key, or returns the instance that already runs, atomically under concurrent starts."
+icon: "🧩"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.idempotent-start", artifactId: idempotent-start-plugin, version: "0.1.0" }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.idempotent-start", artifactId: idempotent-start-plugin-spring-boot-starter, label: "Spring Boot starter", version: "0.1.0" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/plugins/idempotent-start/README.md"

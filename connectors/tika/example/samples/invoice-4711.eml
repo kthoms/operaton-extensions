@@ -1,0 +1,9 @@
+From: Dora Debitor <dora@example.com>
+To: mailroom@example.org
+Subject: Invoice 4711
+Date: Wed, 04 Mar 2026 05:06:07 +0000
+Message-ID: <4711@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+
+Please find invoice 4711 for the consulting hours of February. The amount is due in 30 days.

@@ -44,7 +44,7 @@ native user queries, `potentialStarter` and tenant criteria.
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.identity-scim</groupId>
   <artifactId>identity-scim-plugin-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -136,7 +136,8 @@ Plugin properties (setters on `ScimIdentityProviderPlugin`; enumerations as stri
 
 | Plugin property (Spring Boot) | Default | Meaning |
 |---|---|---|
-| `baseUrl` (`base-url`) | required | Base URL of the SCIM service, e.g. `https://scim.example.com/v2`. A warning is logged for `http` with credentials. |
+| `baseUrl` (`base-url`) | required | Base URL of the SCIM service, e.g. `https://scim.example.com/v2`. Plain `http` to a non-loopback host needs `allow-insecure-http`. |
+| `allowInsecureHttp` (`allow-insecure-http`) | `false` | Allows `http://` URLs (base URL and token URLs) for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so credentials and directory data do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `usersEndpoint`, `groupsEndpoint` (`users-endpoint`, `groups-endpoint`) | `/Users`, `/Groups` | Resource paths below the base URL. |
 | `authenticationType` (`authentication-type`) | `bearer` | `none`, `bearer`, `basic` or `oauth2` (client credentials). |
 | `bearerToken` (`bearer-token`) | | Token for `bearer`. |
@@ -226,3 +227,21 @@ On Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
 - Read-only; no tenants; no native or `potentialStarter` queries; one engine per plugin instance.
 - SCIM servers differ: the plugin needs `filter` on users and groups, `startIndex`/`count`, `totalResults`, and (for `group-members`) a filter on `members[value eq …]`. Sorting is optional on the server side; `sortBy` is only sent for a single ordering attribute.
 - Not verified against Entra ID, Okta or Keycloak themselves, only against the stubs.
+
+## Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of the plugin | pre-approved: no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | parameter of `preInit`, where the plugin sets the identity provider session factory | pre-approved: no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.identity.ReadOnlyIdentityProvider` | the provider contract `ScimIdentityProviderSession` implements; the engine calls it for user, group and tenant lookups | none found: the public identity package has the consumer side (`IdentityService`, `UserQuery`), no provider interface | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.Session`, `org.operaton.bpm.engine.impl.interceptor.SessionFactory` | `ScimIdentityProviderFactory` creates the session for each engine call | none: the identity provider session factory is set on the impl configuration only | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.identity.IdentityProviderException` | thrown for every SCIM failure (`ScimHttpException` extends it), so the engine reports it as an identity failure | none: the provider contract declares this exception | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.Page`, `org.operaton.bpm.engine.impl.Direction`, `org.operaton.bpm.engine.impl.QueryOrderingProperty`, `org.operaton.bpm.engine.impl.UserQueryProperty`, `org.operaton.bpm.engine.impl.GroupQueryProperty` | paging and sort mapping of `ScimUserQuery` and `ScimGroupQuery`, so SCIM results follow the engine query contract | none found: the provider's query contract is typed on these (not checked against the public `UserQuery` and `GroupQuery` interfaces) | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.UserQueryImpl`, `org.operaton.bpm.engine.impl.GroupQueryImpl`, `org.operaton.bpm.engine.impl.TenantQueryImpl` | base classes of `ScimUserQuery`, `ScimGroupQuery` and `ScimTenantQuery` | none found: same reason as the query contract above | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandExecutor`, `org.operaton.bpm.engine.impl.interceptor.CommandContext` | the executor the SCIM queries are built on, and the command context used for the per-user and per-group authorization check | none found: the public API exposes no command context | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.context.Context` | `ScimIdentityProviderSession` reads the current engine configuration and command context | none found: `ProcessEngineContext` manages the context lifecycle only | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.UserEntity`, `org.operaton.bpm.engine.impl.persistence.entity.GroupEntity` | the user and group objects the provider returns, built from the SCIM resources | none found: the provider contract returns these entities (not checked against the public `User` and `Group` interfaces) | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.plugin.AdministratorAuthorizationPlugin` (`example/src/main` only) | the example grants the administrator group full rights through the engine's built-in plugin | partial: the public `AuthorizationService` can create the same grants per resource; not used in the example | no (grandfathered) |

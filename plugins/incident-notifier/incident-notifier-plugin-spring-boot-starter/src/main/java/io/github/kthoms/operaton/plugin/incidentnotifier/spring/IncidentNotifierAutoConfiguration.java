@@ -63,6 +63,7 @@ public class IncidentNotifierAutoConfiguration {
         plugin.setMailSsl(e.isSsl());
         plugin.setMailTimeoutMillis((int) e.getTimeout().toMillis());
         plugin.setWebhookUrl(p.getWebhook().getUrl());
+        plugin.setAllowInsecureHttp(p.isAllowInsecureHttp());
         plugin.setWebhookHeaders(Map.copyOf(p.getWebhook().getHeaders()));
         plugin.setWebhookTimeoutMillis((int) p.getWebhook().getTimeout().toMillis());
         plugin.setSlackWebhookUrl(p.getSlack().getUrl());

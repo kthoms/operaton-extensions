@@ -21,6 +21,8 @@ public class HistoryOpenSearchProperties {
     private boolean enabled = true;
     /** OpenSearch endpoints, tried round-robin. */
     private List<String> uris = new ArrayList<>(List.of("http://localhost:9200"));
+    /** Allows http:// URIs on non-loopback hosts (SEC-3); logs a warning at startup. Off by default. */
+    private boolean allowInsecureHttp;
     /** User name for basic authentication. */
     private String username;
     /** Password for basic authentication. */
@@ -155,6 +157,14 @@ public class HistoryOpenSearchProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
+    }
+
+    public boolean isAllowInsecureHttp() {
+        return allowInsecureHttp;
+    }
+
+    public void setAllowInsecureHttp(boolean allowInsecureHttp) {
+        this.allowInsecureHttp = allowInsecureHttp;
     }
 
     public List<String> getUris() {

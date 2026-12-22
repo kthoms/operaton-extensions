@@ -13,6 +13,14 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import javax.crypto.SecretKey;
 import org.junit.jupiter.api.Test;
+import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.cfg.CompositeProcessEnginePlugin;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
+import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
+import org.operaton.bpm.engine.impl.variable.serializer.TypedValueSerializer;
+import org.operaton.bpm.engine.impl.variable.serializer.VariableSerializerFactory;
+import org.operaton.bpm.engine.variable.value.TypedValue;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
@@ -106,6 +114,56 @@ class VariableEncryptionAutoConfigurationTest {
     void canBeDisabled() {
         runner.withPropertyValues(PREFIX + "enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(VariableEncryptionPlugin.class));
+    }
+
+    /** The Spring Boot starter of the engine hands its plugin beans to the engine inside one composite plugin. */
+    @Test
+    void theEncryptionStaysLastWhenThePluginSitsInsideACompositeWithAPluginThatSetsTheFallbackFactory() {
+        runner.withPropertyValues(
+                        PREFIX + "keys.k1=" + KEY, PREFIX + "active-key-id=k1", PREFIX + "variable-names=iban")
+                .run(context -> {
+                    VariableEncryptionPlugin plugin = context.getBean(VariableEncryptionPlugin.class);
+                    for (boolean encryptionFirst : new boolean[] {true, false}) {
+                        AbstractProcessEnginePlugin late = new AbstractProcessEnginePlugin() {
+                            @Override
+                            public void postInit(ProcessEngineConfigurationImpl configuration) {
+                                configuration.setFallbackSerializerFactory(new VariableSerializerFactory() {
+                                    @Override
+                                    public TypedValueSerializer<?> getSerializer(String name) {
+                                        return null;
+                                    }
+
+                                    @Override
+                                    public TypedValueSerializer<?> getSerializer(TypedValue value) {
+                                        return null;
+                                    }
+                                });
+                            }
+                        };
+                        StandaloneInMemProcessEngineConfiguration cfg = new StandaloneInMemProcessEngineConfiguration();
+                        cfg.setProcessEngineName("composite-" + encryptionFirst);
+                        cfg.setJdbcUrl("jdbc:h2:mem:composite" + encryptionFirst);
+                        cfg.setDatabaseSchemaUpdate("true");
+                        cfg.setJobExecutorActivate(false);
+                        cfg.getProcessEnginePlugins()
+                                .add(
+                                        encryptionFirst
+                                                ? new CompositeProcessEnginePlugin(plugin, late)
+                                                : new CompositeProcessEnginePlugin(late, plugin));
+                        ProcessEngine engine = cfg.buildProcessEngine();
+                        try {
+                            assertThat(cfg.getVariableSerializers().getSerializerByName("string"))
+                                    .extracting(s -> s.getClass().getSimpleName())
+                                    .isEqualTo("EncryptingSerializer");
+                            assertThat(cfg.getFallbackSerializerFactory()
+                                            .getClass()
+                                            .getSimpleName())
+                                    .isEqualTo("EncryptingSerializerFactory");
+                        } finally {
+                            engine.close();
+                        }
+                    }
+                });
     }
 
     @Configuration(proxyBeanMethods = false)

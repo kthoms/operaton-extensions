@@ -30,7 +30,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.google-workspace</groupId>
   <artifactId>google-workspace-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -59,11 +59,34 @@ Spring Boot: add the starter instead; it registers the plugin and the delegate b
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.google-workspace</groupId>
   <artifactId>google-workspace-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
 Shared engine / distribution: put the jar into the engine's `lib/`. The plugin's `accounts` is a map of beans, which the `processEnginePlugins` property mechanism of `bpm-platform.xml` cannot set (it converts only int, long, float and boolean properties); register the plugin in a Spring-based engine configuration or from a small subclass that builds its accounts in code.
+
+```java
+public class EnvGoogleWorkspacePlugin extends GoogleWorkspacePlugin {
+    public EnvGoogleWorkspacePlugin() {
+        this(System::getenv);
+    }
+
+    EnvGoogleWorkspacePlugin(UnaryOperator<String> env) {
+        GoogleAccountConfig config = new GoogleAccountConfig();
+        config.setServiceAccountKeyJson(env.apply("GOOGLE_SERVICE_ACCOUNT_KEY"));
+        config.setSubject(env.apply("GOOGLE_SUBJECT"));
+        setAccounts(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvGoogleWorkspacePlugin</class>
+</plugin>
+```
+
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine (the test `SharedEnginePluginTest` registers exactly this class).
 
 ### Google side
 
@@ -178,7 +201,7 @@ It is opt-in because a BPMN error without a catching boundary event ends the exe
 
 HTTP 429 and HTTP 403 with the reasons `rateLimitExceeded`, `userRateLimitExceeded` or `sharingRateLimitExceeded` (the request was refused) are retried for every operation. HTTP 500, 502, 503 and 504 are retried for the idempotent operations only (`sheets.read`, `sheets.update`, `drive.download`, `drive.list`): Google may have applied an append, upload, folder creation, share or send before it failed, so a retry could duplicate it. Set `retry-unsafe-operations: true` to retry those too and accept duplicates.
 
-The wait is `retry-delay` doubled per retry, plus up to 25 % jitter, never more than `max-retry-wait`; a `Retry-After` header is honoured exactly, and a request to wait longer than `max-retry-wait` fails the call at once. After `max-retries` retries the last error is thrown. Note that the engine's own job retries repeat a failed service task: `drive.upload`, `sheets.append`, `drive.share` and `gmail.send` repeated by the engine duplicate their effect unless the process guards against it (`drive.create-folder` has `reuseExisting`).
+The wait is `retry-delay` doubled per retry, plus up to 25 % jitter, never more than `max-retry-wait`; a `Retry-After` header is honoured exactly, and a request to wait longer than `max-retry-wait` fails the call at once. After `max-retries` retries the last error is thrown; no retry starts when it could not finish inside `max-call-duration`. Note that the engine's own job retries repeat a failed service task: `drive.upload`, `sheets.append`, `drive.share` and `gmail.send` repeated by the engine duplicate their effect unless the process guards against it (`drive.create-folder` has `reuseExisting`).
 
 ## Configuration
 
@@ -203,6 +226,7 @@ Spring Boot properties under `operaton.extensions.connector.google-workspace.` (
 | `accounts.<name>.max-retries` | `4` | Retries of a retryable answer, 0 to 10 |
 | `accounts.<name>.retry-delay` | `500ms` | First backoff, doubles per retry |
 | `accounts.<name>.max-retry-wait` | `30s` | Longest single wait; longer `Retry-After` fails at once |
+| `accounts.<name>.max-call-duration` | `30m` | The longest one connector call may take in all: the access token request, the API request and its repeat after a rejected token, with the waits between all attempts. No retry or request starts when it could not finish inside it (the wait plus one `request-timeout` must still fit). At least `request-timeout`, otherwise the engine refuses to start; at most `1h`. The default is above the worst case of the default retry settings (a token request and an API request of 7 minutes each, and both again after a 401), so it does not shorten a call that ran before this setting existed. |
 | `accounts.<name>.retry-unsafe-operations` | `false` | Also retry 5xx for append, upload, create-folder, share, send |
 | `accounts.<name>.max-upload-size` | `26214400` | Largest upload in bytes (25 MiB); larger content fails the call |
 | `accounts.<name>.max-download-size` | `26214400` | Largest download in bytes; larger files fail the call |

@@ -43,7 +43,7 @@ class CopySnapshotTest {
         GcpConnectionConfig copy = original.copy();
 
         assertThat(copy).isNotSameAs(original);
-        assertThat(fields).isEqualTo(12);
+        assertThat(fields).isEqualTo(13);
         for (Field field : GcpConnectionConfig.class.getDeclaredFields()) {
             if (!Modifier.isStatic(field.getModifiers())) {
                 field.setAccessible(true);

@@ -20,7 +20,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.azure-blob</groupId>
   <artifactId>azure-blob-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -36,7 +36,7 @@ Configure at least one store (see Configuration); the application refuses to sta
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.azure-blob</groupId>
   <artifactId>azure-blob-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -51,7 +51,7 @@ configuration.getProcessEnginePlugins().add(blob);
 // after the engine is closed: blob.close();
 ```
 
-**Shared engine / distribution**: put `azure-blob-connector-0.1.0.jar` and the jars it depends on (Azure SDK for Java, `jackson-datatype-jsr310`, MSAL; the other Jackson jars are the engine's, which the connector uses) into the engine's `lib/` and add `io.github.kthoms.operaton.connector.azureblob.AzureBlobConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`. The dependencies bring the JDK HTTP client of the Azure SDK, not Netty, so no Netty version has to match the host.
+**Shared engine / distribution**: put `azure-blob-connector-0.2.0.jar` and the jars it depends on (Azure SDK for Java, `jackson-datatype-jsr310`, MSAL; the other Jackson jars are the engine's, which the connector uses) into the engine's `lib/` and add `io.github.kthoms.operaton.connector.azureblob.AzureBlobConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`. The dependencies bring the JDK HTTP client of the Azure SDK, not Netty, so no Netty version has to match the host.
 
 ## Usage
 
@@ -123,6 +123,8 @@ A `GET` SAS grants read access, a `PUT` SAS grants create and write access to th
 ## Configuration
 
 Stores are configured by name; a call selects one with `store`. Properties of the starter are under `operaton.extensions.connector.azure-blob.` and map one to one onto `AzureBlobConnectorPlugin` / `AzureBlobStoreConfig` setters.
+
+Credential and endpoint names (`token`, `secret`, `url`, `password`, `accountKey`, `sasToken`, `connectionString`, `clientSecret`, `endpoint`, ... in any case) are refused as call parameters, on connectors and delegates alike.
 
 | Property | Default | Meaning |
 |---|---|---|

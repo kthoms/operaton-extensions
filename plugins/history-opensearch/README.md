@@ -59,7 +59,7 @@ decision instances and identity links are not indexed (they are logs, not curren
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.history-opensearch</groupId>
   <artifactId>history-opensearch-plugin-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -168,6 +168,7 @@ password and API key, ...) stop startup.
 |---|---|---|
 | `enabled` | `true` | Register the plugin (Spring Boot only). |
 | `uris` | `http://localhost:9200` | Endpoints; requests rotate over them and skip one that fails. |
+| `allow-insecure-http` | `false` | Allows `http://` URIs for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so credentials and history data do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `username`, `password` | none | Basic authentication. |
 | `api-key` | none | API key (base64 `id:secret`), sent as `Authorization: ApiKey ...`; excludes basic auth. |
 | `tls.trust-store`, `.trust-store-password`, `.trust-store-type` | JVM default, `PKCS12` | Trust store for the server certificate. |
@@ -262,3 +263,26 @@ Design notes and best-guess decisions:
   aliases (retention is the operator's), decision instances, jobs and user operation logs, nested documents, process
   instance migration events (a `migrate` event merges like an update), a dead-letter queue for permanently rejected
   documents (they are logged with context and counted). Compatibility with Operaton 1.x was not tried.
+
+## Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of `HistoryOpenSearchPlugin` | CODE-6 requires every plugin class to extend it; there is no public base class to extend instead | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | `preInit` parameter: reads the history handler, interceptor and history level settings, and sets the handler and close interceptor in them | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.history.handler.HistoryEventHandler` | the interface `OpenSearchHistoryEventHandler` implements; the plugin adds it to `customHistoryEventHandlers`, so the engine pushes each history event to it | none found: the public `HistoryService` offers queries over stored history, not a push of events; the handler hook is impl API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.history.event.HistoryEvent` | the event the engine hands to the handler; the document mapper reads its class and getters to build each OpenSearch document | none found: the event stream carries only this type; the public history entities are query results | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.history.event.HistoricScopeInstanceEvent` | `instanceof` test in `DocumentMapper.anchor`: the start time of a scope event (process, activity, task) becomes the document's anchor time | none found: the start time is reachable only on this event type from the stream; the public history entities are query results | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.history.event.HistoricIncidentEventEntity` | `instanceof` test in `DocumentMapper.anchor`: the incident's create time becomes the anchor time | none found: as for `HistoricScopeInstanceEvent` | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.history.event.HistoricVariableUpdateEventEntity` | `instanceof` tests in `DocumentMapper`: variable fields are added to the document, the variable instance id is its document id, and the create event's timestamp is its anchor | none found: as for `HistoricScopeInstanceEvent`; the public `HistoricVariableInstance` is a query result | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.history.event.HistoricActivityInstanceEventEntity` | cast inline, no import (not caught by the `CODE-13` grep, found by eye), in `DocumentMapper.documentId`: the activity instance id becomes the document id for an activity-instance category event | none found: as for `HistoricScopeInstanceEvent` | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.history.event.HistoricTaskInstanceEventEntity` | cast inline, no import (not caught by the `CODE-13` grep, found by eye), in `DocumentMapper.documentId`: the task id becomes the document id for a task-instance category event | none found: as for `HistoricScopeInstanceEvent` | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.cfg.TransactionState` | `COMMITTED` and `ROLLED_BACK` keys of `addTransactionListener`: buffered documents are sent after the commit and dropped on rollback | none found: the transaction listener hook is impl API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.context.Context` | `Context.getCommandContext()`: the command the events are raised in, which keys the per-transaction buffer | none found: the handler receives no command context parameter, and the public API has no accessor for it | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandContext` | key of the per-transaction buffer and source of its transaction context (`getTransactionContext()`) | none found: as for `Context`; the command context is impl API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandInterceptor` | base class of `CloseOnEngineShutdownInterceptor`: runs the plugin's close action when the engine's own shutdown command passes the interceptor chain | none found: the public plugin interface has no shutdown callback; the interceptor chain is impl API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.Command` | the command the interceptor inspects, matched by simple class name against the engine's shutdown command | none found: as for `CommandInterceptor` | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.SchemaOperationProcessEngineClose` | named as a string, no import (not caught by the `CODE-13` grep, found by eye): `CloseOnEngineShutdownInterceptor` compares `command.getClass().getSimpleName()` against the literal `"SchemaOperationProcessEngineClose"`, to run the shutdown hook when this package-private engine command passes the interceptor chain. No test here asserts the type still exists under this name on every supported engine version | none found: the engine's own schema-close command has no public type or event to hook | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.util.ClockUtil` | the engine clock (`getCurrentTime()`): the time of each handled event batch and of each bulk send | none found: `Instant.now()` would not follow the engine clock, and the public `ProcessEngineConfiguration` has no clock accessor | no (grandfathered) |

@@ -16,7 +16,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.telegram</groupId>
   <artifactId>telegram-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -49,11 +49,33 @@ Spring Boot: the starter registers the plugin, the registry, the delegate bean `
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.telegram</groupId>
   <artifactId>telegram-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
 Shared engine / distribution: put `telegram-connector.jar` into the engine's `lib/` and add the plugin to the engine configuration as above. The inbound side starts when the engine has been built.
+
+```java
+public class EnvTelegramConnectorPlugin extends TelegramConnectorPlugin {
+    public EnvTelegramConnectorPlugin() {
+        this(System::getenv);
+    }
+
+    EnvTelegramConnectorPlugin(UnaryOperator<String> env) {
+        TelegramBotConfig config = new TelegramBotConfig();
+        config.setToken(env.apply("TELEGRAM_BOT_TOKEN"));
+        setBots(Map.of("default", config));
+    }
+}
+```
+
+```xml
+<plugin>
+  <class>com.example.EnvTelegramConnectorPlugin</class>
+</plugin>
+```
+
+Registered like this, with no `<properties>`, the plugin serves the connectors of every deployment of the engine (the test `SharedEnginePluginTest` registers exactly this class).
 
 ## Usage
 
@@ -154,7 +176,7 @@ operaton.extensions.connector.telegram:
 - **Target** (exactly one): `start-process` (process definition key), `start-message` (a message start event's name), `correlate-message` (delivers to a waiting instance; needs `business-key` or `correlation-keys`). A correlating route only ever reaches a waiting execution, never a message start event of the same name. No waiting instance matching (a stale button): the update is dropped, and a callback is answered with `unmatched-answer-text` as an alert; several matching instances: the update is dropped with an ERROR log.
 - **Match**: `text-pattern` (message types) or `data-pattern` (callback queries) is a Java regular expression the whole text must match; named groups are `group:<name>`. A message's caption counts as its text. In groups Telegram appends `@BotName` to commands (`/ticket@MyBot`).
 - **Sender**: every route needs `allowed-chat-ids` and/or `allowed-user-ids` (both set: both must match) or an explicit `allow-any-sender: true`, because anyone who finds the bot can write to it. A refused sender is logged at WARN (no names, no text) and the update is dropped.
-- **Values**: `business-key`, `correlation-keys` and `variables` map a name to `chatId`, `userId`, `messageId`, `updateId` (numbers), `username`, `firstName`, `text`, `data`, `callbackQueryId` or `group:<name>` (text). A value the update does not carry (a user without a username, an optional group that did not match) drops the update with an ERROR log naming the route and the reference; use a second route for the other shape. Text is never cut. A text variable longer than `string-variable-limit` is stored whole as an object value in the JSON data format, which needs the engine's JSON serializer (`operaton-engine-plugin-spin` and `operaton-spin-dataformat-json-jackson`); without it the update is dropped with an ERROR log that names the route, the variable and the length. A correlation key longer than `string-variable-limit` (no string variable can equal it) and a business key longer than 255 characters (the engine's column) drop the update the same way. Telegram messages hold up to 4096 characters, so a route that maps `text` or a free-text group needs Spin or a limit that fits.
+- **Values**: `business-key`, `correlation-keys` and `variables` map a name to `chatId`, `userId`, `messageId`, `updateId` (numbers), `username`, `firstName`, `text`, `data`, `callbackQueryId` or `group:<name>` (text). A value the update does not carry (a user without a username, an optional group that did not match) drops the update with an ERROR log naming the route and the reference; use a second route for the other shape. Text is never cut. A text variable longer than `string-variable-limit` is stored whole as an object value in the JSON data format, which needs the engine's JSON serializer (`operaton-engine-plugin-spin` and `operaton-spin-dataformat-json-jackson`); without it the update fails before anything is started: the webhook answers 500, polling retries it up to `max-handling-attempts` times and then drops it (see [Long texts and the string-variable-limit](#long-texts-and-the-string-variable-limit)); the ERROR log names the route, the variable and the length. A correlation key longer than `string-variable-limit` (no string variable can equal it) and a business key longer than 255 characters (the engine's column) drop the update the same way. Telegram messages hold up to 4096 characters, so a route that maps `text` or a free-text group needs Spin or a limit that fits.
 - **Button presses** are answered with `answerCallbackQuery` after they were handled (stops the spinner in the client; `answer-text` is shown as a notification). A failing answer is logged (WARN for an error from Telegram, ERROR for anything else) and never retried, because the press was handled. A press whose update is dropped as invalid (a value it does not carry, a value too long, several waiting instances) is answered with `unmatched-answer-text` as an alert, so the user sees that it was refused; a press from a refused sender or one that matches no route is not answered. Set `answer-callback: false` to answer yourself: map `callbackQueryId` in `variables` and call `answerCallbackQuery`.
 - **Long polling** (`inbound-mode: polling`): one daemon thread per bot calls `getUpdates` (after one `deleteWebhook`, since a bot is polled or has a webhook) and asks only for the update types its routes use.
 - **Webhook** (`inbound-mode: webhook`): Telegram posts to `POST <base-path>/<bot>` (default `/telegram/webhook/<bot>`, Spring Boot servlet applications; any other web layer calls `TelegramConnectorPlugin.webhookHandler(bot)`). `webhook-secret-token` is required and compared in constant time with the header `X-Telegram-Bot-Api-Secret-Token`. With `webhook-url` set (a public HTTPS URL) the connector registers the webhook, secret and update types with `setWebhook` at startup and fails the startup if Telegram refuses; without it you register it yourself.
@@ -165,6 +187,13 @@ operaton.extensions.connector.telegram:
 
 **Outbound calls and job retries.** Only flood control (429) is retried inside a call, by sleeping in the calling thread (the job executor thread and its transaction for a service task) for up to `max-retry-wait`, at most `max-retries` times. A transport failure or a 5xx answer fails the call; the job retry then sends again, and if Telegram had already carried out the first request the chat gets the message twice. Configure job retries with that in mind.
 
+### Long texts and the string-variable-limit
+
+A string variable is stored in a column of 2000 characters on Oracle and 4000 on the other databases. The connector writes text into variables in two places, and both go through `LongText`, a per-connector copy of the helper that CIB seven uses for its AI agent connector: text up to `string-variable-limit` (default 2000, 1 to 4000; any other value stops the application at startup) is stored as a string, longer text as an object value in the JSON data format that reads back as the same string. That needs Spin JSON (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`) in the engine.
+
+- **Inbound.** The variables of a route (see [Receiving updates](#receiving-updates), Values). Without Spin an update with a text over the limit fails before anything is started or correlated: the webhook answers 500 and Telegram resends the update, polling retries it up to `max-handling-attempts` times and then drops it with an ERROR log, and Telegram does not redeliver it, because the polling offset has moved past it: only the webhook path recovers once Spin is added (Telegram resends). So add Spin (or raise `string-variable-limit`, at most 4000) before you enable polling. A correlation key over the limit is dropped too.
+- **Outbound.** The delegate stores `telegramFileId` through `LongText`. The [Bot API](https://core.telegram.org/bots/api#file) documents no maximum for a `file_id`, so the delegate assumes it fits 512 characters; 512 is an assumption, not a documented limit. `sendDocument` and `sendPhoto` send a file, and a failure to store the answer afterwards would make every job retry send the file again, so with a `string-variable-limit` below 512 and no Spin the delegate refuses them before the request. With the default limit they need no Spin. If, against that assumption, Telegram answers a `fileId` longer than the limit on an engine without Spin, the file has been sent and the job does not fail (`ERR-9`): a `WARN` names the method, the chat and the message id (never the value), `telegramFileId` (`<resultPrefix>FileId`) stays unset, and `telegramOk` is set; `telegramMessageId`, `telegramChatId` and `telegramDate` are set only when the answer carries them (see below). A process that reads `telegramFileId` must expect it to be unset after `sendDocument` and `sendPhoto` on such an engine. `sendMessage` and the other methods answer with numbers only (`messageId`, `chatId`, `date`) and are never refused. The same holds if Telegram confirms a send (`ok: true`) with an answer in which `message_id`, `chat.id` or `date` is missing or not a number, in which (for `sendDocument` and `sendPhoto`) the file id is missing, or which is not a message at all, none of which the Bot API documents: the call completes, a `WARN` names the method, the chat and the field (never its value), the variable that field fills (`messageId`, `chatId`, `date`, `fileId`) stays unset while the variables of the readable fields are set (for an answer that is not a message all four stay unset), and a process must expect each of these variables to be unset after a confirmed call. The connector (Connect API) returns its results to the output mapping of the modeller, which stores them; map a long text there with `${S(value)}`.
+
 ## Configuration
 
 Spring Boot prefix `operaton.extensions.connector.telegram.`; on a plain engine the same names are the setters of `TelegramConnectorPlugin` (`bots`, `defaultBot`, `stringVariableLimit`, `routes`, `autoStartInbound`, `shutdownTimeout`), `TelegramBotConfig` and `InboundRoute`.
@@ -173,7 +202,7 @@ Spring Boot prefix `operaton.extensions.connector.telegram.`; on a plain engine 
 |---|---|---|
 | `enabled` | `true` | Starter only: `false` switches the auto-configuration off. |
 | `default-bot` | | Bot used when a call names none; optional with exactly one bot. |
-| `string-variable-limit` | `2000` | Longest text from an update stored as a string variable, 1 to 4000; longer text is never cut (see Values). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup. |
+| `string-variable-limit` | `2000` | Longest text the connector stores as a string variable (text from an update, the delegate's `fileId`), 1 to 4000; longer text is never cut but stored as a JSON object value (see [Long texts](#long-texts-and-the-string-variable-limit)). 2000 is the text column on Oracle; on the other databases you may raise it to 4000. A value outside 1 to 4000 stops the application at startup. Plugin setter `setStringVariableLimit`. |
 | `shutdown-timeout` | `PT10S` | How long stopping waits for an update in progress. |
 | `webhook.base-path` | `/telegram/webhook` | Starter only: path prefix of the webhook endpoint. |
 | `bots.<name>.token` | (required) | Bot token from BotFather. Never logged, never in a message. |
@@ -184,6 +213,7 @@ Spring Boot prefix `operaton.extensions.connector.telegram.`; on a plain engine 
 | `bots.<name>.max-retries` | `2` | Retries after flood control (429); `0` turns them off. |
 | `bots.<name>.retry-delay` | `PT1S` | Wait before a retry when Telegram names none. |
 | `bots.<name>.max-retry-wait` | `PT30S` | Longest wait accepted for one retry; a longer request fails the call. |
+| `bots.<name>.max-call-duration` | `PT5M` | The longest one call may take across all attempts, including the waits between them: no retry starts when it could not finish inside it (the wait plus one attempt must still fit; an attempt is `request-timeout`, a long poll adds `poll-timeout`). At least `request-timeout`, and with `inbound-mode: polling` at least `request-timeout + poll-timeout`, otherwise the engine refuses to start; at most `PT1H`. The default is above the worst case of the default retry settings (240 s for a long poll), so it does not shorten a call that ran before this setting existed. |
 | `bots.<name>.default-chat-id` | | Chat used when a call names none. |
 | `bots.<name>.default-parse-mode` | | `HTML`, `MarkdownV2` or `Markdown`. |
 | `bots.<name>.max-upload-bytes` | `52428800` | Largest file uploaded from memory (the Bot API's limit for documents). |
@@ -227,6 +257,8 @@ Verified in CI against these Operaton versions (from `extension.yml`):
 
 ## Development
 
+Ported code: `internal/LongText.java` is ported from CIB seven (Apache-2.0) via the AI LLM connector of this repository (this copy is taken from the aws-dynamodb connector), see `NOTICE` and `origin.yml`.
+
 ```bash
 cd connectors/telegram   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify         # unit and engine tests, the starter's tests, the example's integration tests (Docker)
@@ -249,4 +281,4 @@ Design decisions (best guesses, to be confirmed in review):
 - The webhook endpoint is a plain servlet controller in the starter; the core module has a framework-neutral `TelegramWebhookHandler` for other web layers.
 - Answers of the Bot API are read into memory up to 8 MiB (ample for 100 updates); a larger answer is cut off while it arrives and fails the call.
 
-Sources and licenses: written from scratch against the public Bot API documentation (https://core.telegram.org/bots/api). `internal/Json.java` is copied from this repository's chat connector (Apache-2.0, same owner; its header names the origin), so no NOTICE entry is needed.
+Sources and licenses: written from scratch against the public Bot API documentation (https://core.telegram.org/bots/api). `internal/Json.java` is copied from this repository's chat connector (Apache-2.0, same owner; its header names the origin), which needs no NOTICE entry; `internal/LongText.java` is ported code, see above.

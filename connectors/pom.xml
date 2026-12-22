@@ -62,6 +62,13 @@
     <module>hubspot</module>
     <module>pagerduty</module>
     <module>aws-dynamodb</module>
+    <module>data-transform</module>
+    <module>gcs</module>
+    <module>gitlab</module>
+    <module>smb</module>
+    <module>zendesk</module>
+    <module>kubernetes-job</module>
+    <module>tika</module>
     <!-- extensions:end -->
   </modules>
 </project>

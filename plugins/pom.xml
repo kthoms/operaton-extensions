@@ -37,6 +37,11 @@
     <module>business-calendar</module>
     <module>process-migration</module>
     <module>audit-export</module>
+    <module>health-probes</module>
+    <module>idempotent-start</module>
+    <module>secrets-provider</module>
+    <module>sla-deadlines</module>
+    <module>template-engines</module>
     <!-- extensions:end -->
   </modules>
 </project>

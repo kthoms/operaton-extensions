@@ -24,7 +24,7 @@ The connector is registered through the Operaton Connect SPI (`META-INF/services
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.odata</groupId>
   <artifactId>odata-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -40,7 +40,7 @@ Configure at least one service (see Configuration); the application refuses to s
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.odata</groupId>
   <artifactId>odata-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -58,7 +58,7 @@ configuration.getProcessEnginePlugins().add(odata);
 // ... after the engine is closed: odata.close();
 ```
 
-**Shared engine / distribution**: put `odata-connector-0.1.0.jar` into the engine's `lib/`. The plugin's `services` are objects, which the engine's `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `ODataPlugin` that builds its services in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
+**Shared engine / distribution**: put `odata-connector-0.2.0.jar` into the engine's `lib/`. The plugin's `services` are objects, which the engine's `bpm-platform.xml` property mapping (text, int, long, float, boolean only) cannot set, so a shared engine needs a small subclass of `ODataPlugin` that builds its services in the constructor from environment variables, registered in `bpm-platform.xml` by its class name.
 
 **Service side**: create a technical user or an application registration for the process engine with exactly the permissions the process needs (read or write on the entity sets, execute on the actions). Put the password, token or client secret in the environment, never in the model or the repository.
 
@@ -162,7 +162,7 @@ A string variable is stored in a `VARCHAR(4000)` column, `NVARCHAR2(2000)` on Or
 
   A status not in the table (401, 429, 5xx) never becomes a BPMN error: an unlisted failure stays an incident, so an unhandled business case is never silently dropped.
 - **Error messages carry no data.** Incident messages are stored in the engine database and shown in Cockpit. The messages name the service, the operation, the entity set, the HTTP status and the OData error codes (`error.code` and `error.details[].code`, only when they are short machine tokens); never the service's free-text messages, which can echo entity values, never a key or a filter, and never a credential. The engine also stores the stack trace of a failed job, including the causes of an exception, for example the JDK's own exception for a network failure; their messages are not controlled by the connector.
-- **Job lock time.** An operation runs inside the job's lock (default 5 minutes). Every operation has one deadline, `operation-timeout` (default 3 minutes), that all its HTTP calls (one per page, a CSRF or token request), retries and waits share; every configured duration must be at most 4 minutes, so a job that waits for the service finishes before its lock expires. An operation that has already created or changed something when the deadline hits is not rolled back.
+- **Job lock time.** An operation runs inside the job's lock (default 5 minutes). Every operation has one deadline, `max-call-duration` (default 3 minutes), that all its HTTP calls (one per page, a CSRF or token request), retries and waits share; every configured duration must be at most 4 minutes, so a job that waits for the service finishes before its lock expires. An operation that has already created or changed something when the deadline hits is not rolled back.
 - **Retries.** HTTP 429 is retried for every operation (the request was not processed): the wait is `Retry-After` (seconds or HTTP date), else `retry-delay` doubling per retry up to `max-retry-wait`; a longer wait, a wait that does not fit into the operation's deadline, or `max-retries` exhausted ends the retries with the `ODataApiException`. HTTP 502, 503 and 504 are retried the same way for `GET` (`read`, `query`, `function`), for `update` without `ifMatch` (the same `PATCH` or `PUT` body gives the same entity) and for `delete` without `ifMatch`; not for `create` and `action` (`POST`) and not for `update` or `delete` with `ifMatch`: a gateway may answer 502, 503 or 504 after the service applied the change, so a repeat with the old ETag answers 412 (for a delete, possibly before it looks for the entity), which cannot be told from a change by somebody else, and the failure of the first attempt is reported instead. A `delete` (without `ifMatch`) whose repeat after a 502, 503 or 504 answers 404 is taken as done: the result has `status` 404 and `alreadyDeleted` `true` (never `NOT_FOUND`, never a BPMN error); a 404 on the first attempt, or after an HTTP 429 (not processed), is a real 404. Other failures, 500 and I/O errors included, are not retried inside the call: the engine's job retries do that.
 - **No redirects.** A redirect answer is a failure (HTTP 3xx) and is never followed. A `@odata.nextLink` on another origin than the service root (scheme, host, port) or with user info is refused, so the credentials cannot be sent to another host. A service that repeats a next link is stopped.
 - **Never logged.** Passwords, tokens and client secrets are not part of any log line, exception message or `toString()`. `service-root` and `token-url` must be https; http is accepted for `localhost`, `127.0.0.1` and `[::1]` only (local stubs and tests).
@@ -188,12 +188,14 @@ Services are configured by name; a call selects one with `service`. Properties o
 | `services.<name>.max-page-size` | | `Prefer: odata.maxpagesize` of every query, 1 to 100000; absent: the server decides. |
 | `services.<name>.max-results` | `1000` | The most entities a query collects over all pages, and the largest `maxResults` a call may ask for; 1 to 100000. |
 | `services.<name>.connect-timeout` | `PT10S` | Time allowed to connect. |
-| `services.<name>.request-timeout` | `PT30S` | One deadline per HTTP request: connecting, the answer headers and the whole body (or what is left of `operation-timeout`, when that is less). A server that stalls the body is cut off here too. |
-| `services.<name>.operation-timeout` | `PT3M` | One deadline for everything an operation does: a query makes one request per page, a change may fetch a CSRF token first, each with its retries and waits. The operation fails when it expires. |
+| `services.<name>.request-timeout` | `PT30S` | One deadline per HTTP request: connecting, the answer headers and the whole body (or what is left of `max-call-duration`, when that is less). A server that stalls the body is cut off here too. |
+| `services.<name>.max-call-duration` | `PT3M` | One deadline for everything an operation does: a query makes one request per page, a change may fetch a CSRF token first, each with its retries and waits. The operation fails when it expires. |
 | `services.<name>.max-retries` | `3` | Retries of an HTTP 429 (and of 502, 503, 504 for reads, functions, updates without `ifMatch` and deletes, both without `ifMatch`), 0 to 10. |
 | `services.<name>.retry-delay` | `PT1S` | The first wait of a retry without `Retry-After`; doubles per retry. |
 | `services.<name>.max-retry-wait` | `PT30S` | The longest wait; a longer `Retry-After` fails the call at once. |
 | `services.<name>.string-variable-limit` | `2000` | The longest text the delegate stores as a string variable (2000 is the column width on Oracle, 4000 on the other databases); a longer result text is stored as a JSON object value. 1 to 4000, refused otherwise at startup. |
+
+`operation-timeout` is the former name of `max-call-duration`: it is still honoured and logs a deprecation warning naming the service; setting both fails the start.
 
 Durations are ISO-8601 (`PT30S`) or Spring Boot's short form (`30s`), at most 4 minutes each.
 

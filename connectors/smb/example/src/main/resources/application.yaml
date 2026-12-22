@@ -1,0 +1,42 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+  sql:
+    init:
+      mode: always
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      smb:
+        default-server: bank
+        servers:
+          bank:
+            # the Samba server of compose.yaml: SMB 3 with signed messages (the defaults), a throwaway account
+            host: localhost
+            port: 1445
+            share: bank
+            username: payroll
+            password: payroll
+        inbound:
+          acknowledgements:
+            # the bank writes payroll-<period>.ack here; the file continues the process of that period
+            server: bank
+            directory: /acknowledgements
+            glob: "payroll-*.ack"
+            poll-interval: PT10S
+            stable-polls: 2
+            completion: move
+            processed-directory: /acknowledgements/processed
+            failed-directory: /acknowledgements/failed
+            message-name: bank-acknowledgement
+            business-key-pattern: "payroll-(\\d{4}-\\d{2})\\.ack"
+            # a file is retried every poll until the process of its period waits for it
+            max-attempts: 10

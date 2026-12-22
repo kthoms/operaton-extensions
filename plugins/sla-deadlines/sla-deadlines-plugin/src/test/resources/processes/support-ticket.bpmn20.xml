@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:operaton="http://operaton.org/schema/1.0/bpmn" targetNamespace="http://sla-deadlines.test">
+  <message id="cancelMessage" name="cancel"/>
+  <process id="support-ticket" isExecutable="true" operaton:historyTimeToLive="1">
+    <extensionElements>
+      <operaton:properties>
+        <operaton:property name="sla.duration" value="PT8H"/>
+        <operaton:property name="sla.name" value="resolution"/>
+      </operaton:properties>
+    </extensionElements>
+    <startEvent id="start"/>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="triage"/>
+    <userTask id="triage" name="Triage ticket">
+      <extensionElements>
+        <operaton:properties>
+          <operaton:property name="sla.duration" value="PT4H"/>
+          <operaton:property name="sla.name" value="first-response"/>
+        </operaton:properties>
+      </extensionElements>
+    </userTask>
+    <sequenceFlow id="f2" sourceRef="triage" targetRef="resolve"/>
+    <userTask id="resolve" name="Resolve ticket"/>
+    <sequenceFlow id="f3" sourceRef="resolve" targetRef="end"/>
+    <endEvent id="end"/>
+    <boundaryEvent id="withdrawn" attachedToRef="triage">
+      <messageEventDefinition messageRef="cancelMessage"/>
+    </boundaryEvent>
+    <sequenceFlow id="f4" sourceRef="withdrawn" targetRef="archive"/>
+    <userTask id="archive" name="Archive ticket"/>
+    <sequenceFlow id="f5" sourceRef="archive" targetRef="end"/>
+  </process>
+</definitions>

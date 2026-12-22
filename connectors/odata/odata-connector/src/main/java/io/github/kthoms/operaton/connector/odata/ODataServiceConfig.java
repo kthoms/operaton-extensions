@@ -11,6 +11,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Configuration of one named OData v4 service: where it lives, how to authenticate, and the
@@ -34,6 +36,8 @@ import java.util.regex.Pattern;
  * variable, and they do not appear in {@link #toString()}, logs or exception messages.
  */
 public class ODataServiceConfig {
+
+    private static final Logger LOG = LoggerFactory.getLogger(ODataServiceConfig.class);
 
     /** Value of {@link #getAuthentication()}: no credentials. */
     public static final String AUTH_NONE = "none";
@@ -99,7 +103,9 @@ public class ODataServiceConfig {
     private int maxResults = DEFAULT_MAX_RESULTS;
     private Duration connectTimeout = Duration.ofSeconds(10);
     private Duration requestTimeout = Duration.ofSeconds(30);
-    private Duration operationTimeout = Duration.ofMinutes(3);
+    private Duration maxCallDuration = Duration.ofMinutes(3);
+    private boolean maxCallDurationSet;
+    private Duration operationTimeoutAlias;
     private int maxRetries = 3;
     private Duration retryDelay = Duration.ofSeconds(1);
     private Duration maxRetryWait = Duration.ofSeconds(30);
@@ -276,17 +282,33 @@ public class ODataServiceConfig {
     }
 
     /**
-     * One deadline for everything an operation does (a query makes one request per page, each with
-     * its retries and waits, and a change may fetch a CSRF token first); the operation fails when it
-     * expires. Default 3 minutes, at most 4: below the engine's default job lock time (5 minutes),
-     * so a job does not run twice.
+     * One deadline for everything an operation does (a query makes one request per page, each with its retries
+     * and waits, and a change may fetch a CSRF token first); the operation fails when it expires, and no retry
+     * starts when it could not finish inside it. At least {@code request-timeout}; default 3 minutes, at most 4:
+     * below the engine's default job lock time (5 minutes), so a job does not run twice.
      */
-    public Duration getOperationTimeout() {
-        return operationTimeout;
+    public Duration getMaxCallDuration() {
+        return operationTimeoutAlias != null && !maxCallDurationSet ? operationTimeoutAlias : maxCallDuration;
     }
 
+    public void setMaxCallDuration(Duration maxCallDuration) {
+        this.maxCallDuration = maxCallDuration;
+        this.maxCallDurationSet = true;
+    }
+
+    /** @deprecated the former name of {@code max-call-duration}; use {@link #getMaxCallDuration()} */
+    @Deprecated
+    public Duration getOperationTimeout() {
+        return getMaxCallDuration();
+    }
+
+    /**
+     * @deprecated the former name of {@code max-call-duration}; still honoured (a warning names the service at
+     *     startup), but setting both names fails the startup.
+     */
+    @Deprecated
     public void setOperationTimeout(Duration operationTimeout) {
-        this.operationTimeout = operationTimeout;
+        this.operationTimeoutAlias = operationTimeout;
     }
 
     /**
@@ -352,7 +374,9 @@ public class ODataServiceConfig {
         copy.maxResults = maxResults;
         copy.connectTimeout = connectTimeout;
         copy.requestTimeout = requestTimeout;
-        copy.operationTimeout = operationTimeout;
+        copy.maxCallDuration = maxCallDuration;
+        copy.maxCallDurationSet = maxCallDurationSet;
+        copy.operationTimeoutAlias = operationTimeoutAlias;
         copy.maxRetries = maxRetries;
         copy.retryDelay = retryDelay;
         copy.maxRetryWait = maxRetryWait;
@@ -433,7 +457,22 @@ public class ODataServiceConfig {
         }
         checkBounded(where, "connect-timeout", connectTimeout, true);
         checkBounded(where, "request-timeout", requestTimeout, true);
-        checkBounded(where, "operation-timeout", operationTimeout, true);
+        if (operationTimeoutAlias != null) {
+            if (maxCallDurationSet) {
+                throw new ODataException(where + "both operation-timeout (the former name) and max-call-duration are"
+                        + " set; remove operation-timeout");
+            }
+            LOG.warn(
+                    "OData service '{}': operation-timeout is deprecated, it was renamed max-call-duration;"
+                            + " its value is used as max-call-duration",
+                    name);
+        }
+        Duration effective = getMaxCallDuration();
+        checkBounded(where, "max-call-duration", effective, true);
+        if (effective.compareTo(requestTimeout) < 0) {
+            throw new ODataException(where + "max-call-duration must be at least request-timeout, was " + effective
+                    + " (request-timeout " + requestTimeout + ")");
+        }
         if (maxRetries < 0 || maxRetries > 10) {
             throw new ODataException(where + "max-retries must be between 0 and 10, was " + maxRetries);
         }

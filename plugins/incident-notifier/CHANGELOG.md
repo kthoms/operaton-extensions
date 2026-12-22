@@ -2,6 +2,27 @@
 
 All notable changes to this extension. Generated at release time from Conventional Commits; do not edit by hand.
 
+## [0.2.0](https://github.com/kthoms/operaton-extensions/compare/plugins/incident-notifier/v0.1.0...plugins/incident-notifier/v0.2.0) (2026-12-16)
+
+### ⚠ Breaking Changes
+
+- **extensions:** refuse plain http to non-loopback hosts unless opted in (SEC-3) (#306) ([788412e](https://github.com/kthoms/operaton-extensions/commit/788412ed546da64644783b0c9828c34f9076cc76))
+
+### Features
+
+- give every Java extension its own Maven Wrapper (#212) ([6a4eacf](https://github.com/kthoms/operaton-extensions/commit/6a4eacf5cad7aa08d3c9ae25a4fa0368c393b0f8))
+- **backport:** agent that brings upstream changes into ported extensions (#204) ([3c92ce5](https://github.com/kthoms/operaton-extensions/commit/3c92ce5e69a8cb31a08a706e98954f9de0f888fa))
+
+### Bug Fixes
+
+- **extensions:** refuse plain http to non-loopback hosts unless opted in (SEC-3) (#306) ([788412e](https://github.com/kthoms/operaton-extensions/commit/788412ed546da64644783b0c9828c34f9076cc76))
+- **extensions:** bound the size of answers read from external systems (#287) ([9b42eaf](https://github.com/kthoms/operaton-extensions/commit/9b42eaf849e4fcbbc3ba271b16e8fb826767b20d))
+- **plugin-incident-notifier:** close() returns only after the interrupted sends reported their outcome ([4d1cbfd](https://github.com/kthoms/operaton-extensions/commit/4d1cbfd37648292da0b8c80bbfc11c6098491702))
+- **plugin-incident-notifier:** a sink failure never skips later COMMITTED listeners, shutdown names abandoned digests ([a41ea51](https://github.com/kthoms/operaton-extensions/commit/a41ea51b53efd58b9bbbff640d125e21cbfd00ec))
+- **examples:** publish example ports on the loopback interface only (#222) ([18aaf3b](https://github.com/kthoms/operaton-extensions/commit/18aaf3b6f518adbeccbc64b1c237c1909be2c4b5))
+- bound the whole HTTP exchange, response body included, by the request timeout (#171) ([97d4b35](https://github.com/kthoms/operaton-extensions/commit/97d4b357fda2b9b6c92bf0e86205039c5893d320))
+- **connectors:** fall back to the shared registry outside a command on Operaton 2.2 (#163) ([c7f8e08](https://github.com/kthoms/operaton-extensions/commit/c7f8e08b8073dd9adb6fb1d1218d0759875bacd9))
+
 ## [0.1.0](https://github.com/kthoms/operaton-extensions/tree/plugins/incident-notifier/v0.1.0/plugins/incident-notifier) (2026-12-06)
 
 ### Features

@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.telegram;
 
+import io.github.kthoms.operaton.connector.telegram.internal.LongText;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,10 +27,15 @@ public final class TelegramBotRegistry implements AutoCloseable {
      * The longest text stored in a string variable that every supported database accepts is 2000 characters (Oracle);
      * this is the default of {@code string-variable-limit}.
      */
-    public static final int DEFAULT_STRING_VARIABLE_LIMIT = 2000;
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
 
-    /** The widest string variable column of the supported databases. */
-    public static final int MAX_STRING_VARIABLE_LIMIT = 4000;
+    /**
+     * The widest string variable column of the supported databases.
+     *
+     * @deprecated public in 0.1.0, kept for compatibility; no replacement API (the registry checks the limit itself)
+     */
+    @Deprecated(forRemoval = false)
+    public static final int MAX_STRING_VARIABLE_LIMIT = LongText.MAX_STRING_VARIABLE_LIMIT;
 
     private final Map<String, TelegramBotConfig> configs;
     private final String defaultBot;
@@ -44,7 +50,7 @@ public final class TelegramBotRegistry implements AutoCloseable {
      * @throws TelegramException for an empty or invalid configuration
      */
     public TelegramBotRegistry(Map<String, TelegramBotConfig> configs, String defaultBot, int stringVariableLimit) {
-        this.stringVariableLimit = checkStringVariableLimit(stringVariableLimit);
+        this.stringVariableLimit = LongText.checkLimit(stringVariableLimit);
         if (configs == null || configs.isEmpty()) {
             throw new TelegramException(
                     "No Telegram bot configured: define at least one under operaton.extensions.connector.telegram.bots");
@@ -70,13 +76,15 @@ public final class TelegramBotRegistry implements AutoCloseable {
         this.defaultBot = defaultBot == null || defaultBot.isBlank() ? null : defaultBot;
     }
 
-    /** Checks that a limit is within 1 to 4000; returns it. */
+    /**
+     * Checks that a limit is within 1 to 4000; returns it.
+     *
+     * @deprecated public in 0.1.0, kept for compatibility; no replacement API (the limit is checked by the registry)
+     * @throws TelegramException unless the limit is between 1 and 4000
+     */
+    @Deprecated(forRemoval = false)
     public static int checkStringVariableLimit(int limit) {
-        if (limit < 1 || limit > MAX_STRING_VARIABLE_LIMIT) {
-            throw new TelegramException("string-variable-limit must be between 1 and " + MAX_STRING_VARIABLE_LIMIT
-                    + " (the widest string variable column of a supported database), not " + limit);
-        }
-        return limit;
+        return LongText.checkLimit(limit);
     }
 
     /**

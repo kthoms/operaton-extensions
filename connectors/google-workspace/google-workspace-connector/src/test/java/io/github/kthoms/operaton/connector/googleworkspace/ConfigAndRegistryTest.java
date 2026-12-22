@@ -33,6 +33,25 @@ class ConfigAndRegistryTest {
     }
 
     @Test
+    void maxCallDurationIsBoundedByTheRequestTimeoutAndOneHour() {
+        rejects(c -> c.setMaxCallDuration(null), "max-call-duration must be at least request-timeout");
+        rejects(
+                c -> {
+                    c.setRequestTimeout(Duration.ofSeconds(20));
+                    c.setMaxCallDuration(Duration.ofSeconds(19));
+                },
+                "max-call-duration must be at least request-timeout");
+        rejects(c -> c.setMaxCallDuration(Duration.ofHours(2)), "max-call-duration must not exceed PT1H");
+        GoogleAccountConfig boundary = valid();
+        boundary.setRequestTimeout(Duration.ofSeconds(20));
+        boundary.setMaxCallDuration(Duration.ofSeconds(20));
+        new GoogleWorkspaceRegistry(Map.of("a", boundary), null);
+        boundary.setMaxCallDuration(Duration.ofHours(1));
+        new GoogleWorkspaceRegistry(Map.of("a", boundary), null);
+        assertThat(new GoogleAccountConfig().getMaxCallDuration()).isEqualTo(Duration.ofMinutes(30));
+    }
+
+    @Test
     void validatesEveryLimitAndSetting() {
         rejects(c -> c.setServiceAccountKeyPath("/some/file"), "exactly one of service-account-key-path");
         rejects(c -> c.setServiceAccountKeyJson(null), "exactly one of service-account-key-path");

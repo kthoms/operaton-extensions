@@ -44,7 +44,7 @@ When not to use it:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ai-llm</groupId>
   <artifactId>ai-llm-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <!-- Connect, which runs the llm-* connectors (not needed for the delegates) -->
 <dependency>
@@ -75,7 +75,7 @@ Add `ai-llm-connector` and `operaton-engine-plugin-connect`, and register both p
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.ai-llm</groupId>
   <artifactId>ai-llm-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -278,6 +278,7 @@ settings as setters (`AiLlmPlugin`, `LlmModelConfig`).
 | `string-variable-limit` | int | `2000` | Longest text `resultVariable` stores as a string variable, 1 to 4000; longer text is stored as a JSON object value. See [Long answers](#long-answers). Upgrading from 0.1.x: the default was 4000; set 4000 on a database other than Oracle to keep the old behaviour. |
 | `models.<name>.provider` | string | (required) | `openai` (OpenAI and compatible servers), `azure-openai` or `anthropic`. |
 | `models.<name>.base-url` | string | provider's | API base URL, e.g. `http://localhost:11434/v1` (Ollama), `http://localhost:8000/v1` (vLLM), `http://localhost:1234/v1` (LM Studio), `https://<resource>.openai.azure.com/openai/v1` (Azure, required). |
+| `models.<name>.allow-insecure-http` | boolean | `false` | Allows an `http://` base URL for a host that is not a loopback address (an Ollama or vLLM server on another machine), and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so the API key and the prompts do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `models.<name>.model` | string | (required) | Model name; deployment name for Azure. |
 | `models.<name>.api-key` | string | none | API key, e.g. `${OPENAI_API_KEY}`. Optional for `openai`, required otherwise. Never logged. |
 | `models.<name>.temperature` | double | provider's | 0.0 to 2.0. |

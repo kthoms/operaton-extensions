@@ -127,6 +127,8 @@ public final class StripeClient {
 
     private StripeReply send(String operation, HttpRequest request, String idempotencyKey) {
         String description = operation + " on Stripe account '" + account + "'";
+        long start = System.nanoTime();
+        Duration slept = Duration.ZERO;
         int retries = 0;
         while (true) {
             Raw raw = null;
@@ -149,7 +151,23 @@ public final class StripeClient {
             }
             Duration wait =
                     requested != null ? requested : config.getRetryDelay().multipliedBy(1L << Math.min(retries, 20));
-            if (retries >= config.getMaxRetries() || wait.compareTo(config.getMaxRetryWait()) > 0) {
+            Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+            if (slept.compareTo(elapsed) > 0) {
+                elapsed = slept; // a sleeper that does not really sleep (tests) still counts
+            }
+            // max-call-duration: the next attempt must be able to finish inside it, whatever it takes
+            boolean overBudget =
+                    elapsed.plus(wait).plus(config.getRequestTimeout()).compareTo(config.getMaxCallDuration()) > 0;
+            if (retries >= config.getMaxRetries() || wait.compareTo(config.getMaxRetryWait()) > 0 || overBudget) {
+                if (overBudget && retries < config.getMaxRetries() && wait.compareTo(config.getMaxRetryWait()) <= 0) {
+                    LOG.warn(
+                            "Stripe answered {} for {}; not retrying: another attempt after {} could pass"
+                                    + " max-call-duration {}",
+                            raw == null ? "with an I/O failure" : "HTTP " + raw.status(),
+                            description,
+                            wait,
+                            config.getMaxCallDuration());
+                }
                 if (raw != null) {
                     throw apiFailure(description, raw, idempotencyKey);
                 }
@@ -163,6 +181,7 @@ public final class StripeClient {
                     retries,
                     config.getMaxRetries(),
                     wait);
+            slept = slept.plus(wait);
             try {
                 sleeper.sleep(wait);
             } catch (InterruptedException e) {

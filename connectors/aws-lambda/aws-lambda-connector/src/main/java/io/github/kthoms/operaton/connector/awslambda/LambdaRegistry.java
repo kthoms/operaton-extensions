@@ -4,6 +4,7 @@
  */
 package io.github.kthoms.operaton.connector.awslambda;
 
+import io.github.kthoms.operaton.connector.awslambda.internal.LongText;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,10 +27,10 @@ public final class LambdaRegistry implements AutoCloseable {
      * Default of the string variable limit: the text column of {@code ACT_RU_VARIABLE} and the
      * incident message are {@code NVARCHAR2(2000)} on Oracle, so 2000 is safe on every database.
      */
-    public static final int DEFAULT_STRING_VARIABLE_LIMIT = 2000;
+    public static final int DEFAULT_STRING_VARIABLE_LIMIT = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
 
     /** The largest string variable limit: the text column is 4000 wide on every other database. */
-    public static final int MAX_STRING_VARIABLE_LIMIT = 4000;
+    public static final int MAX_STRING_VARIABLE_LIMIT = LongText.MAX_STRING_VARIABLE_LIMIT;
 
     private final Map<String, LambdaConfig> configs;
     private final String defaultConnection;
@@ -45,7 +46,8 @@ public final class LambdaRegistry implements AutoCloseable {
      * @param configs the connections by name; at least one
      * @param defaultConnection the connection used when a call names none; may be {@code null} when
      *     there is exactly one connection
-     * @param stringVariableLimit length that text results and messages are cut to, 1 to 4000
+     * @param stringVariableLimit longest text stored as a String variable, 1 to 4000; longer texts are stored as JSON object values
+     *     (and messages are cut to it)
      */
     public LambdaRegistry(Map<String, LambdaConfig> configs, String defaultConnection, int stringVariableLimit) {
         if (configs == null || configs.isEmpty()) {
@@ -69,10 +71,7 @@ public final class LambdaRegistry implements AutoCloseable {
             throw new LambdaConnectorException("The default Lambda connection '" + defaultConnection
                     + "' is not configured; configured: " + configs.keySet());
         }
-        if (stringVariableLimit < 1 || stringVariableLimit > MAX_STRING_VARIABLE_LIMIT) {
-            throw new LambdaConnectorException("string-variable-limit must be between 1 and "
-                    + MAX_STRING_VARIABLE_LIMIT + ", was " + stringVariableLimit);
-        }
+        LongText.checkLimit(stringVariableLimit);
         this.configs = snapshots;
         this.defaultConnection = defaultConnection == null || defaultConnection.isBlank() ? null : defaultConnection;
         this.stringVariableLimit = stringVariableLimit;
@@ -177,7 +176,7 @@ public final class LambdaRegistry implements AutoCloseable {
         return configs.get(name);
     }
 
-    /** The length that text results and messages are cut to. */
+    /** The longest text stored as a String variable; messages are cut to it. */
     public int stringVariableLimit() {
         return stringVariableLimit;
     }

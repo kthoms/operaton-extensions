@@ -46,7 +46,7 @@ When not to use it:
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.vector-store</groupId>
   <artifactId>vector-store-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <!-- Connect, which runs the vector-store-* connectors (not needed for the delegates) -->
 <dependency>
@@ -302,6 +302,7 @@ database fails the task, not the start.
 |---|---|---|
 | `provider` | `openai` | `openai` (OpenAI and compatible endpoints) or `azure-openai`. |
 | `base-url` | OpenAI's | API base URL, e.g. `http://localhost:11434/v1` for Ollama; required for Azure. |
+| `allow-insecure-http` | `false` | Allows an `http://` base URL for a host that is not a loopback address, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so the API key and the texts to embed do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `model` | | Embedding model (deployment name for Azure). Required. |
 | `api-key` | | Optional for `openai` (local servers need none), required for Azure. Never logged, never accepted as process data. |
 | `dimensions` | model's own | Shorten the vectors, for models that support it (OpenAI `text-embedding-3`). |

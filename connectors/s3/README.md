@@ -18,7 +18,7 @@ The connectors are registered through the Operaton Connect SPI (`META-INF/servic
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.s3</groupId>
   <artifactId>s3-connector-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 <dependency>
   <groupId>org.operaton.bpm</groupId>
@@ -34,7 +34,7 @@ Configure at least one store (see Configuration); the application refuses to sta
 <dependency>
   <groupId>io.github.kthoms.operaton.connector.s3</groupId>
   <artifactId>s3-connector</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -49,7 +49,7 @@ configuration.getProcessEnginePlugins().add(s3);
 // after the engine is closed: s3.close();
 ```
 
-**Shared engine / distribution**: put `s3-connector-0.1.0.jar` and the AWS SDK jars it depends on into the engine's `lib/` and add `io.github.kthoms.operaton.connector.s3.S3ConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`.
+**Shared engine / distribution**: put `s3-connector-0.2.0.jar` and the AWS SDK jars it depends on into the engine's `lib/` and add `io.github.kthoms.operaton.connector.s3.S3ConnectorPlugin` with its `stores` to the process engine plugins in `bpm-platform.xml`.
 
 ## Usage
 
@@ -84,6 +84,8 @@ All operations take the optional parameters `store` (name of a configured store;
 
 `content` accepts only these types. A `java.io.File` or `java.nio.file.Path` value is refused, so a variable or expression cannot make the connector read files from the engine host.
 
+A call fails on a parameter name the operation does not accept (a typo such as `versoinId` is not silently ignored); the error lists the known names. Credential and endpoint names (`token`, `secret`, `url`, `password`, `accessKey`, `secretKey`, `sessionToken`, `endpoint`, `region`, ... in any case) are refused on connectors and delegates alike. A delegate reads only the parameters of its operation from its local variables and leaves every other local variable alone, apart from refusing those names.
+
 A file variable reaches the connector as a stream, so its file name and content type are not passed: set `contentType` explicitly.
 
 **Download into a file variable.** A connector output mapping cannot store a typed value directly, so `s3-get` returns a `download` object; pick the form you need:
@@ -115,6 +117,7 @@ Stores are configured by name; a call selects one with `store`. Properties of th
 | `string-variable-limit` | `2000` | Longest text a delegate stores as a string variable; longer texts become a JSON object value (needs Spin JSON). 1 to 4000: 2000 is the width on Oracle, 4000 on the other databases, where you may raise it; anything else stops the start. Plugin setter `setStringVariableLimit`; with an `S3StoreRegistry` passed to the plugin, the third constructor argument. See [Usage](#usage). |
 | `stores.<name>.endpoint` | AWS | Endpoint override for S3-compatible services, e.g. `http://localhost:9000` |
 | `stores.<name>.public-endpoint` | `endpoint` | Endpoint written into presigned URLs when clients reach the store under another address |
+| `stores.<name>.allow-insecure-http` | `false` | Allows `http://` endpoints (also `public-endpoint`) for hosts that are not loopback addresses, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only (MinIO or LocalStack on the same machine), so access keys, signed requests and presigned URLs do not travel in clear text. Only `http` and `https` endpoints are accepted either way Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `stores.<name>.region` | `us-east-1` with an endpoint, else the AWS region chain | AWS region |
 | `stores.<name>.bucket` | none | Default bucket; a call may override it |
 | `stores.<name>.path-style-access` | `true` with an endpoint, else `false` | Path-style addressing (MinIO and most others need it) |

@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPathPattern": "/api/v4/projects/acme(%2F|/)platform/issues/57/notes"
+  },
+  "response": {
+    "status": 201,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "id": 2002,
+      "body": "noted"
+    }
+  }
+}

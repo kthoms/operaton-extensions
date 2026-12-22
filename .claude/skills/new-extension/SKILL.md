@@ -32,7 +32,7 @@ the rules.
    written from scratch has none. Ideas from n8n or Camunda 8 connectors: reimplement, copy nothing.
 4. **Scaffold.** `tools/new-extension.sh <kind> <name> "<Title>"`. Fill `extension.yml`
    (shortDescription, compatibility — start with the minors you will actually verify — and
-   `requires`, `operatonVersion`, `coordinates`, `tags`, `authors`; schema in
+   `operatonVersion`, `technologies` (connector: what it adapts; `MAN-12`), `coordinates`, `tags`, `authors`; schema in
    `docs/conventions/repository-design.md#the-manifest-extensionyml`; no coordinate `version`, the
    release adds it).
 5. **Design in best guess.** Decide the API (BPMN usage: connector id / delegate / external task
@@ -62,7 +62,18 @@ the rules.
 10. **Catalog.** Run `tools/generate-catalog.py` (the catalog tables are generated from `extension.yml`) and remove the idea from `docs/backlog.md`.
 11. **Verify the whole extension once:** `./mvnw -B -pl <kinds>/<name> -amd verify` (Docker
     needed for the example; on Colima set `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`).
-12. **Review, commit, PR.** Run the code review (review-code skill) and fix what it finds;
-    commit with Conventional Commits (`feat(<kind>-<name>): …`); push; open a PR to `develop`
-    with the summary, the verified minors, the sources/licenses, the best-guess decisions and
-    the test evidence. Never merge to `main`, tag or release.
+12. **Review and commit.** Run the code review (review-code skill) and fix what it finds;
+    commit with Conventional Commits (`feat(<kind>-<name>): …`).
+13. **Fresh-context requirement loop (`PR-7`).** Fetch `origin develop` yourself. For round
+    `<r>` (starting at 1) dispatch a NEW subagent (full permissions: the round runs the per-minor
+    loop) whose prompt is only: `Invoke the review-extension skill with the arguments
+    "--branch <branch> --round <r>". Run every command as cd <worktree path> && ...; origin develop
+    is already fetched.` Nothing else from this session: it must not see your reasoning. Never resume
+    a previous round's subagent. Fix every finding it reports and commit. Stop when a round reports no
+    blocking finding; then fix each of its non-blocking findings or justify it in the README's
+    `## Development`. After round 3 with a blocking finding still open, stop and name it in the PR
+    body for the maintainer. Re-run the checks whose inputs your fixes changed, and when a round's
+    fixes changed code, tests or build files, run review-code again before step 14.
+14. **Push and open the PR** to `develop` with `.github/pull_request_template.md` filled in: the
+    summary, `Closes #<issue>`, the verified minors, the sources/licenses, the best-guess decisions,
+    the test evidence and the last round's verdict line. Never merge to `main`, tag or release.

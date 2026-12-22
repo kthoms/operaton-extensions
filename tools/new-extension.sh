@@ -92,6 +92,12 @@ if [[ "$KIND" == client ]]; then
   sed -i.bak "s/^buildSystem: .*/buildSystem: $BUILD/" "$TARGET/extension.yml" && rm -f "$TARGET/extension.yml.bak"
 fi
 
+if [[ "$KIND" == plugin ]]; then
+  # technologies (what a connector adapts) is a connector key: drop the template's entry for a plugin
+  sed -i.bak -e '/^technologies:$/d' -e '/^  - { name: "TODO the system or protocol/d' "$TARGET/extension.yml" \
+    && rm -f "$TARGET/extension.yml.bak"
+fi
+
 if [[ "$KIND" != client ]]; then
   AGG="$ROOT/$KINDS/pom.xml"
   if ! grep -q "<module>$NAME</module>" "$AGG"; then
@@ -104,7 +110,11 @@ fi
 
 echo "Created $KINDS/$NAME"
 echo "Next:"
-echo "  1. fill extension.yml (shortDescription, compatibility, requires, operatonVersion, coordinates) and the TODOs in README.md and example/README.md"
+if [[ "$KIND" == connector ]]; then
+  echo "  1. fill extension.yml (shortDescription, compatibility, operatonVersion, technologies, coordinates) and the TODOs in README.md and example/README.md"
+else
+  echo "  1. fill extension.yml (shortDescription, compatibility, operatonVersion, coordinates) and the TODOs in README.md and example/README.md"
+fi
 [[ "$KIND" == client ]] && echo "  2. add the native project for '$NAME' (docs/conventions/clients.md)"
 [[ "$KIND" != client ]] && echo "  2. implement under $KINDS/$NAME/$NAME-$KIND/ (${CLASS}Plugin) and map its settings in $NAME-$KIND-spring-boot-starter/ (${CLASS}Properties), then: ./mvnw -B -pl $KINDS/$NAME -amd verify"
 [[ "$KIND" == plugin ]] && echo "     a library or test helper registers no plugin: delete the starter module, its <module> and coordinate, point example/pom.xml at $NAME-$KIND, and say why in the README's ## Development (STRUCT-7)"

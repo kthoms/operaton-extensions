@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
+             xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+             targetNamespace="http://operaton.org/extensions/secrets-provider/test">
+  <!-- its start condition calls a bean that tries secret(): evaluated through RuntimeService.createConditionEvaluation -->
+  <process id="conditional-start" isExecutable="true" operaton:historyTimeToLive="P1D">
+    <startEvent id="start">
+      <conditionalEventDefinition>
+        <condition>${conditionProbe.check()}</condition>
+      </conditionalEventDefinition>
+    </startEvent>
+    <sequenceFlow id="f1" sourceRef="start" targetRef="end"/>
+    <endEvent id="end"/>
+  </process>
+</definitions>

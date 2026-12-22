@@ -27,7 +27,7 @@ Plain engine:
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.incident-notifier</groupId>
   <artifactId>incident-notifier-plugin</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -53,7 +53,7 @@ Spring Boot (the Operaton starter picks up the plugin bean):
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.incident-notifier</groupId>
   <artifactId>incident-notifier-plugin-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -126,6 +126,7 @@ Plugin property (Java / `bpm-platform.xml`) and Spring Boot property (prefix `op
 | `mailSsl` | `email.ssl` | `false` | Implicit TLS (SMTPS). |
 | `mailTimeoutMillis` | `email.timeout` | 10 s | Connect/read/write timeout. |
 | `webhookUrl` | `webhook.url` | none | Generic webhook; enables the channel. |
+| `allowInsecureHttp` | `allow-insecure-http` | `false` | Allows `http://` webhook URLs (`webhookUrl`, `slackWebhookUrl`, `teamsWebhookUrl`) for hosts that are not loopback addresses, and logs a warning at startup. Without it, plain http is accepted for `localhost`, `127.x.x.x`, `::1` and `0:0:0:0:0:0:0:1` only, so the incident details and webhook secrets do not travel in clear text. Only `http` and `https` are accepted either way. Upgrading from earlier versions: a plain `http://` URL to a non-loopback host (for example a Docker service name such as `http://minio:9000`) is now refused at startup; set `allow-insecure-http=true` for it, or use `https`. |
 | `webhookHeaders` (Map; `webhookHeadersLines` in `bpm-platform.xml`: one `Name=value` per line, blank and `#` lines ignored) | `webhook.headers.<name>` | none | Extra headers, e.g. `Authorization`. |
 | `webhookTimeoutMillis` | `webhook.timeout` | 10 s | Timeout of all webhook channels, covering the whole exchange: the response headers and the complete body (Spring Boot: `webhook.timeout`). |
 | `slackWebhookUrl` | `slack.url` | none | Slack incoming webhook. |
@@ -173,3 +174,17 @@ Tests: unit tests (renderer, JSON, dispatcher, configuration validation), embedd
 ### Sources and attribution
 
 Port and generalisation of [camunda-community-hub/email-incident-notification-plugin](https://github.com/camunda-community-hub/email-incident-notification-plugin) (Apache-2.0, Copyright 2020 J-IT IT-Dienstleistungs GesmbH): the idea of decorating the incident handlers, the placeholder syntax, per-instance recipient variables and the mail grouping. Ported files keep the original header with a "Ported from" line; see [NOTICE](NOTICE). New compared to the source: asynchronous delivery after commit, per-definition throttling, webhook/Slack/Teams channels, Spring Boot starter, Operaton/Jakarta APIs.
+
+## Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of the plugin | pre-approved: no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | parameter of the lifecycle hooks, where the plugin reads the registered incident handlers and installs its decorating handlers | pre-approved: no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.incident.IncidentHandler` | the handler SPI: `IncidentNotifyingHandler` decorates each registered handler, keeping its behaviour and adding the notification | none found: incident handlers are registered on the impl configuration only; the public `HistoricIncidentQuery` reads after the fact | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.incident.IncidentContext` | parameter of the decorated callbacks (`handleIncident`, `resolveIncident`, `deleteIncident`), read for the incident's execution and definition | none: the handler SPI is typed on it | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.cfg.TransactionState` | `COMMITTED`: the notification is sent once the incident change is committed | none found: transaction listeners are impl-only | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.context.Context` | reads the current command context and engine configuration inside the handler | none found: `ProcessEngineContext` manages the context lifecycle only | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity`, `org.operaton.bpm.engine.impl.persistence.entity.ProcessDefinitionEntity` | the execution and definition the notification payload names | partial: public `RuntimeService` and `RepositoryService` queries could return them; the handler reads them in the failing command's transaction | no (grandfathered) |

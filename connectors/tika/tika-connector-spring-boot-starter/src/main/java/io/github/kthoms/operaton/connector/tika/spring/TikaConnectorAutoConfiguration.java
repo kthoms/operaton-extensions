@@ -1,0 +1,57 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.connector.tika.spring;
+
+import io.github.kthoms.operaton.connector.tika.TikaConnectorPlugin;
+import io.github.kthoms.operaton.connector.tika.connector.TikaDelegate;
+import io.github.kthoms.operaton.connector.tika.document.TikaService;
+import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+
+/**
+ * Configures the Tika connector: the {@link TikaConnectorPlugin} (a process engine plugin, picked up by the Operaton
+ * starter and closed with the context), the {@code tika} delegate bean and the {@link TikaService}. Switched off with
+ * {@code operaton.extensions.connector.tika.enabled=false}.
+ */
+@AutoConfiguration(afterName = "org.operaton.bpm.spring.boot.starter.OperatonBpmAutoConfiguration")
+@ConditionalOnClass(TikaConnectorPlugin.class)
+@ConditionalOnProperty(prefix = "operaton.extensions.connector.tika", name = "enabled", matchIfMissing = true)
+@EnableConfigurationProperties(TikaConnectorProperties.class)
+public class TikaConnectorAutoConfiguration {
+
+    @Bean
+    @ConditionalOnMissingBean
+    TikaConnectorPlugin tikaConnectorPlugin(TikaConnectorProperties properties) {
+        TikaConnectorPlugin plugin = new TikaConnectorPlugin();
+        plugin.setMaxDocumentBytes(properties.getMaxDocumentSize().toBytes());
+        plugin.setMaxTextLength(properties.getMaxTextLength());
+        plugin.setParseTimeoutMillis(properties.getParseTimeout().toMillis());
+        plugin.setMaxConcurrentParses(properties.getMaxConcurrentParses());
+        plugin.setMaxMetadataEntries(properties.getMaxMetadataEntries());
+        plugin.setMaxMetadataValueLength(properties.getMaxMetadataValueLength());
+        plugin.setMaxMetadataValues(properties.getMaxMetadataValues());
+        plugin.setMaxUnpackedBytes(properties.getMaxUnpackedSize().toBytes());
+        plugin.setStringVariableLimit(properties.getStringVariableLimit());
+        // Spring resolves ${tika} from the context
+        plugin.setRegisterDelegateBean(false);
+        return plugin;
+    }
+
+    @Bean(name = TikaConnectorPlugin.DELEGATE_BEAN)
+    @ConditionalOnMissingBean(name = TikaConnectorPlugin.DELEGATE_BEAN)
+    TikaDelegate tika(TikaConnectorPlugin plugin) {
+        return plugin.getDelegate();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    TikaService tikaService(TikaConnectorPlugin plugin) {
+        return plugin.getService();
+    }
+}

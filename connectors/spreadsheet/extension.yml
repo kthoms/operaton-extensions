@@ -8,7 +8,9 @@ compatibility: [2.0, 2.1, 2.2]
 since: 2.2
 status: incubating
 operatonVersion: "2.2"
-requires: "Operaton 2.0, 2.1, 2.2"
+technologies:
+  - { name: "Apache POI", version: "5.5", property: poi.version }
+  - { name: "Apache Commons CSV", version: "1.14", property: commons-csv.version }
 tags:
   - { label: "Java", category: runtime }
   - { label: "Incubating", category: concept }

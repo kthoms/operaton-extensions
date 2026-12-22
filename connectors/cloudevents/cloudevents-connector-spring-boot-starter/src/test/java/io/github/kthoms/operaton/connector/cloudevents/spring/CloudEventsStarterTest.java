@@ -17,12 +17,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.github.kthoms.operaton.connector.cloudevents.CloudEventsConnectorPlugin;
 import io.github.kthoms.operaton.connector.cloudevents.connector.CloudEventsDelegate;
 import io.github.kthoms.operaton.connector.cloudevents.outbound.CloudEventTargets;
+import java.lang.reflect.Proxy;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.ProcessEngineConfiguration;
+import org.operaton.bpm.engine.RepositoryService;
+import org.operaton.bpm.engine.RuntimeService;
 import org.operaton.bpm.engine.impl.cfg.StandaloneInMemProcessEngineConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.assertj.AssertableWebApplicationContext;
@@ -79,6 +83,48 @@ class CloudEventsStarterTest {
                 PREFIX + "inbound.routes.placed.process-definition-key=starter",
                 PREFIX + "inbound.routes.placed.business-key=$.orderId",
                 PREFIX + "inbound.routes.placed.variables.customer=$.customer.name");
+    }
+
+    @Test
+    void anEngineConfigurationThatIsNotAnImplementationStopsTheApplicationAtStartup() {
+        ProcessEngineConfiguration foreign = new ProcessEngineConfiguration() {
+            @Override
+            public ProcessEngine buildProcessEngine() {
+                throw new UnsupportedOperationException("not needed by the test");
+            }
+        };
+        ProcessEngine engine = (ProcessEngine) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[] {ProcessEngine.class}, (proxy, method, args) -> {
+                    return switch (method.getName()) {
+                        case "getProcessEngineConfiguration" -> foreign;
+                        case "getRuntimeService" ->
+                            Proxy.newProxyInstance(
+                                    getClass().getClassLoader(), new Class<?>[] {RuntimeService.class}, (p, m, a) -> {
+                                        throw new UnsupportedOperationException(m.getName());
+                                    });
+                        case "getRepositoryService" ->
+                            Proxy.newProxyInstance(
+                                    getClass().getClassLoader(),
+                                    new Class<?>[] {RepositoryService.class},
+                                    (p, m, a) -> {
+                                        throw new UnsupportedOperationException(m.getName());
+                                    });
+                        default -> throw new UnsupportedOperationException(method.getName());
+                    };
+                });
+
+        new WebApplicationContextRunner()
+                .withBean(ProcessEngine.class, () -> engine)
+                .withConfiguration(AutoConfigurations.of(CloudEventsConnectorAutoConfiguration.class))
+                .withPropertyValues(
+                        PREFIX + "inbound.enabled=true",
+                        PREFIX + "inbound.token=tok-secret-value",
+                        PREFIX + "inbound.routes.placed.type=com.acme.order.*",
+                        PREFIX + "inbound.routes.placed.process-definition-key=starter")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("not a ProcessEngineConfigurationImpl"));
     }
 
     @Test
@@ -206,23 +252,61 @@ class CloudEventsStarterTest {
     }
 
     @Test
-    void maxVariableLengthDefaultsTo2000() {
-        assertThat(new CloudEventsConnectorProperties().getInbound().getMaxVariableLength())
+    void stringVariableLimitDefaultsTo2000AndIsBound() {
+        assertThat(new CloudEventsConnectorProperties().getStringVariableLimit())
                 .isEqualTo(2000);
         inbound()
-                .withPropertyValues(PREFIX + "inbound.max-variable-length=4000")
-                .run(context -> assertThat(context).hasNotFailed());
+                .withPropertyValues(
+                        PREFIX + "string-variable-limit=4000",
+                        PREFIX + "targets.crm.url=https://crm.example.com/events")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(CloudEventsConnectorPlugin.class).getStringVariableLimit())
+                            .isEqualTo(4000);
+                });
+        // the bound value reaches the plugin and the receiver: with a limit of 5 and an engine without Spin, a
+        // mapped text of 6 characters is a deployment fault (500), one of 5 characters is stored
+        inbound()
+                .withPropertyValues(
+                        PREFIX + "string-variable-limit=5", PREFIX + "targets.crm.url=https://crm.example.com/events")
+                .run(context -> {
+                    assertThat(context.getBean(CloudEventsConnectorPlugin.class).getStringVariableLimit())
+                            .isEqualTo(5);
+                    MockMvc mvc = mvc(context);
+                    mvc.perform(post("/operaton-cloudevents")
+                                    .contentType("application/cloudevents+json")
+                                    .header("Authorization", "Bearer tok-secret-value")
+                                    .content(EVENT.formatted("l-1", "o-l1").replace("Ada", "Ada12")))
+                            .andExpect(status().isAccepted());
+                    mvc.perform(post("/operaton-cloudevents")
+                                    .contentType("application/cloudevents+json")
+                                    .header("Authorization", "Bearer tok-secret-value")
+                                    .content(EVENT.formatted("l-2", "o-l2").replace("Ada", "Ada123")))
+                            .andExpect(status().is(500))
+                            .andExpect(jsonPath("$.error").value("internal_error"));
+                });
     }
 
     @ParameterizedTest
     @ValueSource(ints = {0, 4001})
-    void aMaxVariableLengthOutsideOneTo4000PreventsStartup(int limit) {
+    void aStringVariableLimitOutsideOneTo4000PreventsStartup(int limit) {
         inbound()
-                .withPropertyValues(PREFIX + "inbound.max-variable-length=" + limit)
+                .withPropertyValues(PREFIX + "string-variable-limit=" + limit)
                 .run(context -> assertThat(context)
                         .hasFailed()
                         .getFailure()
-                        .hasStackTraceContaining("maxVariableLength must be between 1 and 4000, was " + limit));
+                        .hasStackTraceContaining("string-variable-limit must be between 1 and 4000, was " + limit));
+    }
+
+    @Test
+    void theRetiredInboundMaxVariableLengthIsRefusedNotIgnored() {
+        inbound()
+                .withPropertyValues(PREFIX + "inbound.max-variable-length=4000")
+                .run(context -> assertThat(context)
+                        .hasFailed()
+                        .getFailure()
+                        .hasStackTraceContaining("inbound.max-variable-length was replaced")
+                        .hasStackTraceContaining("string-variable-limit"));
     }
 
     @Test

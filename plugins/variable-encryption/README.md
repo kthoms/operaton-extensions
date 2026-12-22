@@ -51,8 +51,8 @@ Java type name, for files the file name, mime type and encoding, for strings the
   [migrating existing data](#migrating-existing-data).
 * **Every engine on the same database needs the plugin and the keys.** An engine without the plugin reads the
   stored marker text instead of the value and writes plaintext when a variable is set.
-* **A process application that registers its own serializer under the same name** as an engine serializer
-  replaces the encrypting wrapper for that process application.
+* **Process application serializers** are wrapped too: the registry the engine builds for a process application
+  (`join`) encrypts what its serializers store.
 
 ## Installation
 
@@ -62,7 +62,7 @@ Java type name, for files the file name, mime type and encoding, for strings the
 <dependency>
   <groupId>io.github.kthoms.operaton.plugin.variable-encryption</groupId>
   <artifactId>variable-encryption-plugin-spring-boot-starter</artifactId>
-  <version>0.1.0</version>
+  <version>0.2.0</version>
 </dependency>
 ```
 
@@ -90,8 +90,12 @@ or in `operaton.cfg.xml`:
 </list></property>
 ```
 
-The plugin installs itself when the engine has been built, so it also wraps the serializers other plugins
-(Spin) register; the order in the plugin list does not matter. Spin is optional: JSON and XML values are
+The plugin installs itself in `postInit`, before the job executor can run a job, and replaces the engine's
+serializer registry by one that wraps every serializer added to it. Serializers other plugins register in
+`postInit` are therefore wrapped whatever the order in the plugin list. In `preInit` the plugin appends an internal installer to the
+engine's top-level plugin list (also when the plugin itself sits inside a composite plugin, as with Spring Boot), so
+the installation runs after the `postInit` of every other plugin and sees what they set, such as the fallback factory
+of the Spin plugin. Spin is optional: JSON and XML values are
 encrypted when the Spin plugin is present, and `EncryptedVariables.encrypted(...)` tags them only then.
 
 **Shared engine / distribution**: put the jar into the container's `lib/` and add the plugin class and its
@@ -204,6 +208,36 @@ by plaintext), so enabling the plugin on a running system needs a migration step
 
 History written before the plugin was enabled stays plaintext until it is removed by history cleanup.
 
+### Upgrading from 0.1.0
+
+Two changes can stop a 0.1.0 installation from starting or reading:
+
+1. **Plaintext rows are now refused.** 0.1.0 stored designated variables in plaintext in two cases that this version
+   closes: variables written by a job that ran while the engine was starting, and variables written through a
+   serializer that a process application registers. After the upgrade such rows are refused on read (the default, a
+   defence against replaced rows), so running instances can fail. Before upgrading, look for them (all value types
+   count: numbers, booleans and dates keep `TEXT_` empty in plaintext):
+
+   ```sql
+   select NAME_, count(*) from ACT_RU_VARIABLE
+    where NAME_ in ('iban', 'birthDate')            -- your designated names
+      and (TEXT_ is null or TEXT_ not like '$operaton-ve$%')
+    group by NAME_;
+   -- the same over ACT_HI_VARINST and ACT_HI_DETAIL (columns NAME_ and TEXT_)
+   ```
+
+   Variables designated only by tag (`EncryptedVariables.encrypted(...)`) cannot be found by name. If there are
+   rows, follow the migration above: start with `allow-plaintext-read: true`, set each such variable again (it is
+   re-encrypted on write), then set `allow-plaintext-read` back to `false`. History rows of ended instances and
+   `ACT_HI_DETAIL` stay plaintext until history cleanup or a manual purge. Plaintext is deliberately not accepted
+   automatically: that would also accept a row an attacker replaced by plaintext.
+2. **A custom serializer registry is rejected (breaking).** 0.1.0 changed the engine's registry in place; this
+   version replaces it by a wrapping registry and therefore fails engine startup with a `VariableEncryptionException`
+   when the registry is not the engine's `DefaultVariableSerializers` itself (a subclass or another
+   `VariableSerializers` implementation set with `setVariableTypes`). Remove the custom registry or register its
+   serializers with `customPreVariableSerializers` / `customPostVariableSerializers`. One plugin instance per engine
+   is supported; a second instance fails startup too.
+
 ## Configuration
 
 Spring Boot prefix `operaton.extensions.plugin.variable-encryption.`; the plugin's setters have the same
@@ -267,8 +301,21 @@ Design notes and best-guess decisions:
   replaces every standard serializer by a wrapper with the same name and type and decides in `writeValue`
   and `readValue`, where `ValueFields.getName()` is available. The stored serializer name does not change, so rows
   written before the plugin existed stay readable, and the wrapper uses only the `ValueFields` and
-  `TypedValueSerializer` interfaces. Serializers registered later are wrapped through
-  `postProcessEngineBuild`; the fallback factory of the Spin plugin is wrapped too.
+  `TypedValueSerializer` interfaces.
+* **Install timing.** The engine's `init()` ends with `postInit`
+  (`ProcessEngineConfigurationImpl.java:1129` in 2.0.0 and 2.1.6, `:1140` in 2.2.2), `buildProcessEngine` then constructs
+  `ProcessEngineImpl` (`:1058`/`:1069`), whose constructor registers the engine with the job executor
+  (`ProcessEngineImpl.java:106`) and, with `jobExecutorActivate`, starts it (`JobExecutor.java:117-123`, 2.2.2: `:120-126`);
+  `postProcessEngineBuild` (`:1059`/`:1070`) runs only after that, so a job running at once would have written
+  variables unencrypted. The plugin therefore installs in `postInit`, which runs after `initSerialization` (`:1104`, 2.2.2: `:1115`).
+  The installed registry (a `DefaultVariableSerializers` subclass) wraps every serializer added later, also
+  the ones of the registry that `join` creates for process applications, and wraps the fallback factory handed to
+  the lookup by value. Because the installer is last in the top-level list, every other plugin's `postInit` has run when it
+  installs. A guard in front of every command fails the command, a job at engine start included, when a plugin replaces
+  the registry or the fallback factory after the installer (the case of a plugin that appends further plugins in its
+  own `preInit`); `postProcessEngineBuild` then closes the engine and fails the build. A custom registry class (not
+  `DefaultVariableSerializers`) is rejected instead of copied. Decision: serializers are wrapped on arrival, not rejected. A registry or fallback factory replaced after the
+  installer is not wrapped but detected, as above; one replaced while the engine runs is rejected by the guard.
 * **Tagging works through subclasses** of the engine's typed value classes (a tagged `StringValue` is a
   `StringValue`), so the standard serializer is selected and the same-command read returns a value of the
   expected type.
@@ -291,3 +338,27 @@ Design notes and best-guess decisions:
   clients, per-instance binding. Operaton 1.x is out of scope.
 * Sources: the design follows the engine's `TypedValueSerializer`, `ValueFields`, `TypedValueField`
   and history event producer (Apache-2.0, read, nothing copied), so there is no NOTICE entry.
+
+## Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | Base class of `VariableEncryptionPlugin` and of its internal `Installer` plugin. | `CODE-6` requires every plugin class to extend it; there is no public base class to extend instead. | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | The `preInit` parameter, where the plugin sets the plugin list and the command interceptors. `VariableEncryptor` installs the serializers, `InstallationGuardInterceptor` holds the configuration, and `postProcessEngineBuild` casts the engine's configuration to read it back. | For the `preInit` parameter: pre-approved, no alternative, mandated by `CODE-6`. For the other uses: none found, `ProcessEngineConfiguration` (public) exposes no plugin-list, interceptor or serializer accessor. | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin` | Element of the engine's plugin list; the plugin adds its internal `Installer` as the last top-level plugin. | `CODE-6` requires the plugin to be registered through `processEnginePlugins`; there is no public interface to register instead. | yes |
+| `org.operaton.bpm.engine.impl.interceptor.CommandInterceptor` | Base class of `InstallationGuardInterceptor`, which fails commands while the encryption is not in place. | None found: custom interceptors are registered only on the engine's internal configuration. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.Command` | Parameter of `InstallationGuardInterceptor.execute`. | None found: the parameter type is fixed by `CommandInterceptor`. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.variable.serializer.DefaultVariableSerializers` | `VariableEncryptor` compares the engine's registry with this class, and `EncryptingVariableSerializers` extends it. | None found: the serializer registry is not exposed by the public `ProcessEngineConfiguration`. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.variable.serializer.NullValueSerializer` | Serializer kind that is left unwrapped and recognised by the encrypting registry. | None found: the serializer types are engine-internal; no public serializer extension point was found. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.variable.serializer.TypedValueSerializer` | Interface that `EncryptingSerializer` implements, to wrap the engine's serializers. | None found: no public serializer extension point was found. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.variable.serializer.VariableSerializerFactory` | Factory of the fallback serializers (the Spin plugin's), wrapped by `EncryptingSerializerFactory`. | None found: no public serializer extension point was found. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.variable.serializer.VariableSerializers` | The engine's serializer registry, read by `VariableEncryptor` and joined with `EncryptingVariableSerializers`. | None found: the public `ProcessEngineConfiguration` exposes no serializer registry. | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.variable.serializer.ValueFields` | Interface that `EncryptingSerializer.writeValue` writes into; `FieldSnapshot` implements it to capture what the serializer wrote before encrypting. | None found: no public serializer extension point was found. | no (grandfathered) |
+| `org.operaton.bpm.engine.variable.impl.value.FileValueImpl` | Base of `MarkedFile`, the file value tagged as encrypted; `EncryptedVariables` reads its bytes. | None found among the public engine types checked: a tagged value has to extend a concrete engine value class. | no (grandfathered) |
+| `org.operaton.bpm.engine.variable.impl.value.ObjectValueImpl` | Base of `MarkedObject`, the object value tagged as encrypted. | None found among the public engine types checked: a tagged value has to extend a concrete engine value class. | no (grandfathered) |
+| `org.operaton.bpm.engine.variable.impl.value.PrimitiveTypeValueImpl` | Base of the tagged string, boolean and primitive values (`MarkedString`, `MarkedBoolean`, `MarkedShort`, and the others). | None found among the public engine types checked: a tagged value has to extend a concrete engine value class. | no (grandfathered) |
+| `org.operaton.bpm.engine.variable.impl.value.UntypedValueImpl` | Parameter of `EncryptingSerializer.convertToTypedValue`. | None found: the parameter type is fixed by the serializer contract. | no (grandfathered) |
+| `org.operaton.spin.plugin.variable.value.impl.JsonValueImpl` | Base of `MarkedJson`, the JSON value tagged as encrypted. `SpinTagging` also names this class in a string, without an import. | None found in the public Spin API checked: a tagged value has to extend a concrete class. | no (grandfathered) |
+| `org.operaton.spin.plugin.variable.value.impl.XmlValueImpl` | Base of `MarkedXml`, the XML value tagged as encrypted. `SpinTagging` also names this class in a string, without an import. | None found in the public Spin API checked: a tagged value has to extend a concrete class. | no (grandfathered) |
