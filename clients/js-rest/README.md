@@ -280,7 +280,11 @@ that a gateway answers with a login page and a `200`, and a void operation answe
 HTML. The way around it: for a `Blob` result check `blob.type` (`text/html` for a login page); for a text or
 void operation call the `...Raw` method and read `content-type` from `raw.headers`. The body of an error answer is decoded with its declared charset, else as UTF-8 with replacement
 characters, and is never dropped; an answer that is cut short (fewer bytes than its `Content-Length`) keeps
-its status: the `OperatonApiError` has the part that was read as `body` and the read error as `cause`.
+its status: the `OperatonApiError` has the part that was read as `body` and the read error as `cause`. The same
+holds for a `2xx` answer that ends early, for every kind of result (binary, text, none, model, list): never a
+complete result, never a bare `TypeError: terminated`. A deadline or a cancellation that ends the reading
+is not that: it is the `TimeoutError` of the deadline, or the reason of your own signal (`AbortError`, or
+what you passed to `abort()`). A binary answer with no bytes is an empty `Blob` (or `File`) with its type.
 `error.headers` is not enumerable and is not in the text of the error, so `console.error(error)` and a log of `String(error)` print neither `Set-Cookie` nor `Location`; read them from `error.headers`. `ResponseError`, which
 the generator's runtime exports, does not exist here: nothing throws it.
 
@@ -293,7 +297,20 @@ Configuration and API objects show no password, token or header value when print
 `util.inspect`, `String`, `JSON.stringify`): they print the base path, the timeout and the header names.
 A header you configure is not in that text either (the names only). The generated models are plain objects and have no text form of their own: a `UserCredentialsDto`,
 `BasicUserCredentialsDto` or `PasswordPolicyRequestDto` you build, and every model field called
-`password`, shows its value if you print it, so do not log those objects.
+`password`, shows its value if you print it, and so does a model that contains one (a `UserDto` with its
+credentials, a list of them), so do not log those objects.
+
+A `pre` middleware (`withPreMiddleware`) and an `initOverrides` of yours run after the headers and the
+authentication of the client are set, and both apply: a header you return replaces the client's header of
+the same name (your own `Authorization` wins), and a header you leave out is kept, so an init of its own
+(`{ method: "GET" }`) never drops the authentication, the `Content-Type` of the body, the deadline or the
+signal of the call. A middleware cannot remove a header this way.
+
+**Unknown body fields.** The typed DTOs send only the fields the client knows; a field of a newer engine has
+to be put into the body by hand (an `initOverrides` that returns `body`). The engine does not reject a body
+field it does not know: it ignores it silently, on every verified minor (1.0 to 2.2; the integration test
+`a body field the engine does not know` sends one to `POST /task` and gets the unchanged result). A filter
+that only a newer engine knows therefore does not narrow the result on an older engine: it returns more.
 
 A `basePath` with a trailing slash is used without it, and a header you configure that the client also
 sets (`Content-Type`, in any letter case) is sent once.
@@ -475,6 +492,10 @@ Package exports besides the generated classes and types: `createConfiguration` a
 `DEFAULT_BASE_URL` and `DEFAULT_TIMEOUT_MS`. The generated `Configuration` class can be used directly
 (`new Configuration({ basePath, username, password, accessToken, timeout, headers, fetchApi,
 middleware })`); it makes the same checks as `createConfiguration` and refuses the same values.
+Every setting of it has an effect on the request (`queryParamsStringify` and `credentials` as well, besides
+those above; the unit tests send a real request for each), also when you change the options object after
+the construction. The `middleware` array is read when an API object is built; an element pushed to it later
+counts, a replaced array does not.
 
 ## Compatibility
 

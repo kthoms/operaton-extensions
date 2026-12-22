@@ -177,3 +177,32 @@ describe("upload file names", () => {
     expect((await deployments.getDeployments({ name: "sdk-it-ctl" })).length).toBe(before);
   });
 });
+
+describe("a body field the engine does not know", () => {
+  it("is ignored silently, so the result is not narrowed by it (on every minor)", async () => {
+    const key = unique("sdk-it-unknown");
+    const created = await deployments.createDeployment({
+      deploymentName: unique("sdk-it-unknown"),
+      data: new File([orderProcess(key, unique("t"))], `${key}.bpmn`),
+    });
+    deploymentIds.push(created.id!);
+    const definitions = new ProcessDefinitionApi(configuration);
+    await definitions.startProcessInstanceByKey({ key, startProcessInstanceDto: {} });
+    const tasks = new TaskApi(configuration);
+
+    const known = await tasks.queryTasks({ taskQueryDto: { processDefinitionKey: key } });
+    expect(known).toHaveLength(1);
+    // the typed DTOs never send a field the client does not know: it has to be put into the body by hand
+    const withUnknown = await tasks.queryTasks(
+      { taskQueryDto: { processDefinitionKey: key } },
+      ({ init }) =>
+        Promise.resolve({
+          body: {
+            ...(init.body as object),
+            aFilterOfANewerEngine: "matches-nothing",
+          } as unknown as BodyInit,
+        }),
+    );
+    expect(withUnknown.map((task) => task.id)).toEqual(known.map((task) => task.id));
+  });
+});

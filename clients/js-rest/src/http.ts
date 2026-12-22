@@ -53,9 +53,18 @@ export function keepCallGuards(own: RequestInit, returned: RequestInit): Request
   const signal = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
   return {
     ...returned,
+    // a middleware can replace a header (its own `Authorization` wins) but cannot lose one by returning an init without it
+    headers: mergeHeaders(headersToRecord(own.headers), headersToRecord(returned.headers)),
     redirect: returned.redirect ?? "manual",
     ...(signal === undefined ? {} : { signal }),
   };
+}
+
+function headersToRecord(headers: HeadersInit | undefined): Record<string, string> {
+  if (headers === undefined) return {};
+  if (headers instanceof Headers) return Object.fromEntries(headers.entries());
+  if (Array.isArray(headers)) return Object.fromEntries(headers);
+  return { ...headers };
 }
 
 /**

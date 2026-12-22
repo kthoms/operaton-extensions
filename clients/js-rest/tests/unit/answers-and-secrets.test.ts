@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 import { createServer } from "node:http";
+import { createServer as createNetServer, type Socket } from "node:net";
 import type { AddressInfo } from "node:net";
 import { inspect } from "node:util";
 
@@ -892,6 +893,313 @@ describe("upload file names", () => {
       expect(() =>
         appendFilePart({ append: () => undefined }, "data", { name, content: "x" }),
       ).toThrow(RangeError);
+    },
+  );
+});
+
+describe("a 2xx answer whose body ends early, for every kind of result", () => {
+  /** A raw TCP server: the head says 500 bytes, 16 arrive, then the connection closes (or stalls). */
+  async function rawServer(
+    head: string,
+    behaviour: "close" | "stall",
+  ): Promise<{ baseUrl: string; close: () => void }> {
+    const sockets: Socket[] = [];
+    const server = createNetServer((socket) => {
+      sockets.push(socket);
+      socket.on("error", () => undefined);
+      socket.once("data", () => {
+        socket.write(`${head}\r\n\r\npart of the body`);
+        if (behaviour === "close") setTimeout(() => socket.destroy(), 20);
+      });
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const { port } = server.address() as AddressInfo;
+    return {
+      baseUrl: `http://127.0.0.1:${port}/engine-rest`,
+      close: () => {
+        sockets.forEach((socket) => socket.destroy());
+        server.close();
+      },
+    };
+  }
+
+  const kinds: [string, string, (c: Configuration) => Promise<unknown>][] = [
+    [
+      "binary",
+      "Content-Type: application/octet-stream",
+      (c) => new DeploymentApi(c).getDeploymentResourceData({ id: "d", resourceId: "r" }),
+    ],
+    ["text", "Content-Type: text/plain", (c) => new JobApi(c).getStacktrace({ id: "j" })],
+    [
+      "void",
+      "Content-Type: application/json",
+      (c) => new DeploymentApi(c).deleteDeployment({ id: "d" }),
+    ],
+    ["model", "Content-Type: application/json", (c) => new VersionApi(c).getRestAPIVersion()],
+    ["list", "Content-Type: application/json", (c) => new TaskApi(c).getTasks()],
+  ];
+
+  it.each(kinds)(
+    "%s: the API error with status 200, the part that arrived and the cause",
+    async (_kind, type, call) => {
+      const server = await rawServer(`HTTP/1.1 200 OK\r\n${type}\r\nContent-Length: 500`, "close");
+      try {
+        const error = asApiError(
+          await rejection(() => call(createConfiguration({ baseUrl: server.baseUrl }))),
+        );
+        expect(error.status).toBe(200);
+        expect(error.body).toBe("part of the body");
+        expect(error.cause).toBeInstanceOf(Error);
+        expect(error.message).toContain("cut short");
+      } finally {
+        server.close();
+      }
+    },
+  );
+
+  it.each(kinds)(
+    "%s: a deadline during the reading is still the TimeoutError",
+    async (_kind, type, call) => {
+      const server = await rawServer(`HTTP/1.1 200 OK\r\n${type}\r\nContent-Length: 500`, "stall");
+      try {
+        const error = await rejection(() =>
+          call(createConfiguration({ baseUrl: server.baseUrl, timeout: 300 })),
+        );
+        expect(error).not.toBeInstanceOf(OperatonApiError);
+        expect(error.name).toBe("TimeoutError");
+      } finally {
+        server.close();
+      }
+    },
+  );
+
+  it("a signal of the caller with a reason of its own during the reading gives that reason", async () => {
+    const server = await rawServer(
+      "HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: 500",
+      "stall",
+    );
+    try {
+      const controller = new AbortController();
+      setTimeout(() => {
+        controller.abort(new Error("user cancelled"));
+      }, 100);
+      const error = await rejection(() =>
+        new DeploymentApi(
+          createConfiguration({ baseUrl: server.baseUrl }),
+        ).getDeploymentResourceData({ id: "d", resourceId: "r" }, { signal: controller.signal }),
+      );
+      expect(error.message).toBe("user cancelled");
+    } finally {
+      server.close();
+    }
+  });
+
+  it("keeps the type of a Blob, and an empty file stays an empty Blob", async () => {
+    const filled = await startStub(() => ({
+      headers: {
+        "Content-Type": "image/png",
+        "Content-Disposition": 'attachment; filename="a.png"',
+      },
+      body: Uint8Array.from([1, 2, 3]),
+    }));
+    const file = await new DeploymentApi(
+      createConfiguration({ baseUrl: filled.baseUrl }),
+    ).getDeploymentResourceData({ id: "d", resourceId: "r" });
+    expect(file.type).toBe("image/png");
+    expect(file.name).toBe("a.png");
+    expect([...new Uint8Array(await file.arrayBuffer())]).toEqual([1, 2, 3]);
+    const empty = await startStub(() => ({ headers: { "Content-Type": "image/png" }, body: "" }));
+    const nothing = await new DeploymentApi(
+      createConfiguration({ baseUrl: empty.baseUrl }),
+    ).getDeploymentResourceData({ id: "d", resourceId: "r" });
+    expect(nothing.size).toBe(0);
+    expect(nothing.type).toBe("image/png");
+  });
+});
+
+describe("every public setting has an effect on a real request, also when it is changed later", () => {
+  type Params = ConstructorParameters<typeof Configuration>[0];
+  it("basePath, headers, username/password, accessToken, queryParamsStringify, credentials, fetchApi, middleware, timeout", async () => {
+    const stub = await jsonStub({ version: "2.2.3" });
+    const other = await jsonStub({ version: "2.2.3" });
+    const seen: RequestInit[] = [];
+    const params: NonNullable<Params> = {
+      basePath: other.baseUrl, // changed to the stub below
+      fetchApi: (url, init) => {
+        seen.push(init);
+        return fetch(url, init);
+      },
+    };
+    const configuration = new Configuration(params);
+    const api = new VersionApi(configuration);
+
+    // basePath, later
+    params.basePath = stub.baseUrl;
+    await api.getRestAPIVersion();
+    expect(stub.requests).toHaveLength(1);
+    expect(other.requests).toHaveLength(0);
+
+    // headers, later
+    params.headers = { "X-Later": "1" };
+    await api.getRestAPIVersion();
+    expect(stub.requests[1]!.headers["x-later"]).toBe("1");
+
+    // basic credentials, later
+    params.username = "demo";
+    params.password = "pw";
+    await api.getRestAPIVersion();
+    expect(stub.requests[2]!.headers.authorization).toBe(
+      `Basic ${Buffer.from("demo:pw").toString("base64")}`,
+    );
+
+    // a token instead, later
+    delete params.username;
+    delete params.password;
+    params.accessToken = "tok";
+    await api.getRestAPIVersion();
+    expect(stub.requests[3]!.headers.authorization).toBe("Bearer tok");
+
+    // credentials reach the fetch
+    params.credentials = "include";
+    await api.getRestAPIVersion();
+    expect(seen.at(-1)?.credentials).toBe("include");
+
+    // the fetch of our own was used all along
+    expect(seen).toHaveLength(5);
+  });
+
+  it("queryParamsStringify decides the query string, also when set later", async () => {
+    const stub = await jsonStub([]);
+    const params: NonNullable<Params> = { basePath: stub.baseUrl };
+    const api = new TaskApi(new Configuration(params));
+    await api.getTasks({ maxResults: 1 });
+    expect(stub.requests[0]!.url).toBe("/engine-rest/task?maxResults=1");
+    params.queryParamsStringify = () => "custom=1";
+    await api.getTasks({ maxResults: 1 });
+    expect(stub.requests[1]!.url).toBe("/engine-rest/task?custom=1");
+  });
+
+  it("middleware is applied (the array is read when the API object is built, and a push to it later counts)", async () => {
+    const stub = await jsonStub({ version: "2.2.3" });
+    const middleware: NonNullable<Params>["middleware"] = [];
+    const api = new VersionApi(new Configuration({ basePath: stub.baseUrl, middleware }));
+    middleware.push({
+      pre: (context) =>
+        Promise.resolve({
+          url: context.url,
+          init: {
+            ...context.init,
+            headers: { ...(context.init.headers as Record<string, string>), "X-Mw": "1" },
+          },
+        }),
+    });
+    await api.getRestAPIVersion();
+    expect(stub.requests[0]!.headers["x-mw"]).toBe("1");
+  });
+
+  it("timeout ends a stalled call, also when it is set later; 0 turns the deadline off", async () => {
+    const stub = await startStub((_request, response) => {
+      setTimeout(() => {
+        response.writeHead(200, { "Content-Type": "application/json" });
+        response.end('{"version":"2.2.3"}');
+      }, 250);
+      return undefined;
+    });
+    const params: NonNullable<Params> = { basePath: stub.baseUrl, timeout: 5000 };
+    const api = new VersionApi(new Configuration(params));
+    await expect(api.getRestAPIVersion()).resolves.toBeDefined();
+    params.timeout = 50;
+    expect((await rejection(() => api.getRestAPIVersion())).cause).toMatchObject({
+      name: "TimeoutError",
+    });
+    params.timeout = 0;
+    await expect(api.getRestAPIVersion()).resolves.toBeDefined();
+  });
+
+  it("the options of createConfiguration take effect: baseUrl, basic, headers, fetch, timeout", async () => {
+    const stub = await jsonStub({ version: "2.2.3" });
+    let fetched = 0;
+    await new VersionApi(
+      createConfiguration({
+        baseUrl: stub.baseUrl,
+        basic: { username: "demo", password: "pw" },
+        headers: { "X-Opt": "1" },
+        fetch: (url, init) => {
+          fetched++;
+          return fetch(url, init);
+        },
+        timeout: 1000,
+      }),
+    ).getRestAPIVersion();
+    expect(fetched).toBe(1);
+    expect(stub.requests[0]!.headers["x-opt"]).toBe("1");
+    expect(stub.requests[0]!.headers.authorization).toMatch(/^Basic /);
+  });
+});
+
+describe("a middleware of the caller and the authentication", () => {
+  it.each([
+    ["basic", { basic: { username: "demo", password: "pw" } }, /^Basic /],
+    ["bearer", { bearerToken: "tok" }, /^Bearer tok$/],
+  ])(
+    "%s: an init of its own without headers, or with others, keeps the Authorization header",
+    async (_name, auth, expected) => {
+      const stub = await jsonStub({ version: "2.2.3" });
+      const api = new VersionApi(createConfiguration({ baseUrl: stub.baseUrl, ...auth }));
+      await api
+        .withPreMiddleware(({ url }) => Promise.resolve({ url, init: { method: "GET" } }))
+        .getRestAPIVersion();
+      await api
+        .withPreMiddleware(({ url }) =>
+          Promise.resolve({ url, init: { method: "GET", headers: { "X-Mw": "1" } } }),
+        )
+        .getRestAPIVersion();
+      expect(stub.requests[0]!.headers.authorization).toMatch(expected);
+      expect(stub.requests[1]!.headers.authorization).toMatch(expected);
+      expect(stub.requests[1]!.headers["x-mw"]).toBe("1");
+    },
+  );
+
+  it("a header the middleware sets itself wins, an Authorization too", async () => {
+    const stub = await jsonStub({ version: "2.2.3" });
+    await new VersionApi(createConfiguration({ baseUrl: stub.baseUrl, bearerToken: "tok" }))
+      .withPreMiddleware(({ url }) =>
+        Promise.resolve({
+          url,
+          init: { method: "GET", headers: { authorization: "Bearer other" } },
+        }),
+      )
+      .getRestAPIVersion();
+    expect(stub.requests[0]!.headers.authorization).toBe("Bearer other");
+  });
+
+  it("the Content-Type of a body survives a middleware that returns headers of its own", async () => {
+    const stub = await jsonStub({ id: "i1" });
+    await new ProcessDefinitionApi(createConfiguration({ baseUrl: stub.baseUrl }))
+      .withPreMiddleware(({ url, init }) =>
+        Promise.resolve({ url, init: { ...init, headers: { "X-Mw": "1" } } }),
+      )
+      .startProcessInstanceByKey({ key: "order", startProcessInstanceDto: {} });
+    expect(stub.requests[0]!.headers["content-type"]).toContain("application/json");
+  });
+});
+
+describe("an answer with an unusable charset", () => {
+  it.each(["hex", "utf-7", "nonsense-9", "x-user-defined-9"])(
+    "an error answer keeps its status: %s",
+    async (charset) => {
+      const stub = await startStub(() => ({
+        status: 502,
+        headers: { "Content-Type": `text/html; charset=${charset}` },
+        body: "bad gateway",
+      }));
+      const error = asApiError(
+        await rejection(() =>
+          new VersionApi(createConfiguration({ baseUrl: stub.baseUrl })).getRestAPIVersion(),
+        ),
+      );
+      expect(error.status).toBe(502);
+      expect(error.body).toContain("bad gateway");
     },
   );
 });

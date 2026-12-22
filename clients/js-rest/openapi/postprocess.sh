@@ -60,7 +60,7 @@ RUNTIME="$GEN/runtime.ts"
 
 # the hand-written code the edits below call, and the types of the hooks they add
 replace 1 'export const BASE_PATH: string = ' 'import { formatDate, parseEngineDate } from "../dates";
-import { OperatonApiError, checkNotRedirected, checkVoidResponse, readJson, type AnswerShape } from "../errors";
+import { OperatonApiError, checkNotRedirected, checkVoidResponse, readBlob, readJson, readText, rememberSignal, type AnswerShape } from "../errors";
 import {
     DEFAULT_TIMEOUT_MS,
     appendFilePart,
@@ -161,6 +161,20 @@ replace 1 '        let response: Response | undefined = undefined;
         checkHeaders(fetchParams.init.headers);
         let response: Response | undefined = undefined;
         try {' "$RUNTIME"
+# every kind of answer is read to its end through one reader (a body that ends early is an OperatonApiError)
+replace 1 '        const blob = await this.raw.blob();' '        const blob = await readBlob(this.raw);' "$RUNTIME"
+replace 1 '        return await this.raw.text();' '        return await readText(this.raw);' "$RUNTIME"
+# the signal of the call goes with the response: the reading of the body tells a cancellation from a cut-short answer
+replace 1 '        return response;
+    }
+
+    /**
+     * Create a shallow clone' '        rememberSignal(response, fetchParams.init.signal);
+        return response;
+    }
+
+    /**
+     * Create a shallow clone' "$RUNTIME"
 # a fetch of the caller's own that followed a redirect: the write went to another URL, which is never a success
 replace 1 '        for (const middleware of this.middleware) {
             if (middleware.post) {' '        await checkNotRedirected(fetchParams.url, response);

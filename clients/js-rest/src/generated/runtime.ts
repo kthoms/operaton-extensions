@@ -28,7 +28,7 @@
  */
 
 import { formatDate, parseEngineDate } from "../dates";
-import { OperatonApiError, checkNotRedirected, checkVoidResponse, readJson, type AnswerShape } from "../errors";
+import { OperatonApiError, checkNotRedirected, checkVoidResponse, readBlob, readJson, readText, rememberSignal, type AnswerShape } from "../errors";
 import {
     DEFAULT_TIMEOUT_MS,
     appendFilePart,
@@ -318,6 +318,7 @@ export class BaseAPI {
                 }) || response;
             }
         }
+        rememberSignal(response, fetchParams.init.signal);
         return response;
     }
 
@@ -580,7 +581,7 @@ export class BlobApiResponse {
      * would stringify instead of wrapping.
      */
     async value(): Promise<HttpFile> {
-        const blob = await this.raw.blob();
+        const blob = await readBlob(this.raw);
         const name = parseContentDispositionFilename(this.raw.headers) ?? '';
         if (typeof File !== 'undefined' && blob instanceof Blob) {
             try {
@@ -641,6 +642,6 @@ export class TextApiResponse {
     constructor(public raw: Response) {}
 
     async value(): Promise<string> {
-        return await this.raw.text();
+        return await readText(this.raw);
     };
 }

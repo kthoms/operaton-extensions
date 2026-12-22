@@ -107,6 +107,50 @@ export class OperatonApiError extends Error {
 export type AnswerShape =
   "object" | "array" | "objects" | "strings" | "map" | "objectMap" | "string";
 
+const callSignals = new WeakMap<Response, AbortSignal>();
+
+/** Remembers the signal of the call that got the response, so that the reading of its body can tell a cancellation from a cut-short answer. */
+export function rememberSignal(response: Response, signal: AbortSignal | null | undefined): void {
+  if (signal !== null && signal !== undefined) callSignals.set(response, signal);
+}
+
+/**
+ * The whole body of a 2xx answer, for every kind of result (binary, text, void, JSON). An answer that
+ * ends early (fewer bytes than its `Content-Length`, a closed connection) is an {@link OperatonApiError}
+ * with the status, the part that arrived as `body` and the read error as `cause`, never a result. The
+ * deadline or the cancellation of the call that ends the reading is not that: its reason is thrown as
+ * it is (a `TimeoutError`, the `AbortError` or the reason of the caller's signal).
+ */
+export async function readCompleteBytes(response: Response): Promise<Uint8Array> {
+  const read = await readBytes(response);
+  if (read.error === undefined) return read.bytes;
+  const signal = callSignals.get(response);
+  if (signal?.aborted === true) {
+    throw signal.reason;
+  }
+  if (
+    read.error instanceof DOMException &&
+    (read.error.name === "TimeoutError" || read.error.name === "AbortError")
+  ) {
+    throw read.error;
+  }
+  throw new OperatonApiError(response, decodeBody(read.bytes, charsetOf(response)), {
+    cause: read.error,
+    summary: `the answer was cut short: ${reasonText(read.error)}`,
+  });
+}
+
+/** The body of a binary answer: all bytes, the `Content-Type` as the type, an empty file for no bytes. */
+export async function readBlob(response: Response): Promise<Blob> {
+  const bytes = await readCompleteBytes(response);
+  return new Blob([bytes as BlobPart], { type: response.headers.get("content-type") ?? "" });
+}
+
+/** The body of a text answer, as UTF-8. */
+export async function readText(response: Response): Promise<string> {
+  return new TextDecoder().decode(await readCompleteBytes(response));
+}
+
 /** What the body of an answer gave until it ended or failed: the bytes read, and the error if it failed. */
 async function readBytes(response: Response): Promise<{ bytes: Uint8Array; error?: unknown }> {
   const chunks: Uint8Array[] = [];
@@ -201,20 +245,7 @@ export async function readJson<T = unknown>(
   transformer: (json: unknown) => T = (json) => json as T,
   shape?: AnswerShape,
 ): Promise<T> {
-  const read = await readBytes(response);
-  const bytes = read.bytes;
-  if (
-    read.error instanceof DOMException &&
-    (read.error.name === "TimeoutError" || read.error.name === "AbortError")
-  ) {
-    throw read.error; // the deadline or the signal of the call ended the reading: not a cut-short answer
-  }
-  if (read.error !== undefined) {
-    throw new OperatonApiError(response, decodeBody(bytes, charsetOf(response)), {
-      cause: read.error,
-      summary: `the answer was cut short: ${reasonText(read.error)}`,
-    });
-  }
+  const bytes = await readCompleteBytes(response);
   const charset = charsetOf(response);
   let body: string;
   try {
@@ -256,9 +287,11 @@ export async function readJson<T = unknown>(
  * an {@link OperatonApiError}. Binary and text operations cannot be checked this way.
  */
 export async function checkVoidResponse(response: Response): Promise<void> {
+  // read to the end: a body that ends early is an error, and the connection is released
+  const bytes = await readCompleteBytes(response);
   const type = response.headers.get("content-type") ?? "";
   if (/^(?:text\/html|application\/xhtml\+xml)\b/i.test(type)) {
-    const body = await response.text();
+    const body = decodeBody(bytes, charsetOf(response));
     throw new OperatonApiError(response, body, {
       summary: `an answer without content was expected, got ${type}: ${body.slice(0, 200)}`,
     });
