@@ -222,6 +222,30 @@ class AuthenticationTest {
     }
 
     @Test
+    void aNameUnderDotLocalhostIsNotTrustedToBeThisMachineAndASchemeInCapitalsIsAccepted() {
+        assertThatThrownBy(() -> OperatonClientConfig.builder()
+                        .baseUrl("http://engine.localhost/engine-rest")
+                        .build())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("not the local machine");
+        assertThat(OperatonClientConfig.builder()
+                        .baseUrl("HTTP://localhost:8080/engine-rest")
+                        .build()
+                        .baseUrl())
+                .isEqualTo("http://localhost:8080/engine-rest");
+        assertThatThrownBy(() -> OperatonClientConfig.builder()
+                        .baseUrl("HTTP://engine.example.com/engine-rest")
+                        .build())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("plain http");
+        assertThat(OperatonClientConfig.builder()
+                        .baseUrl("HTTPS://engine.example.com/engine-rest")
+                        .build()
+                        .baseUrl())
+                .isEqualTo("https://engine.example.com/engine-rest");
+    }
+
+    @Test
     void httpsToAnyHostAndPlainHttpToTheLocalMachineAreAccepted() {
         for (String url : new String[] {
             "https://engine.example.com/engine-rest",
@@ -229,8 +253,7 @@ class AuthenticationTest {
             "http://LOCALHOST/engine-rest",
             "http://127.0.0.1:8080/engine-rest",
             "http://127.1.2.3/engine-rest",
-            "http://[::1]:8080/engine-rest",
-            "http://engine.localhost/engine-rest"
+            "http://[::1]:8080/engine-rest"
         }) {
             assertThat(OperatonClientConfig.builder().baseUrl(url).build().baseUrl())
                     .as(url)

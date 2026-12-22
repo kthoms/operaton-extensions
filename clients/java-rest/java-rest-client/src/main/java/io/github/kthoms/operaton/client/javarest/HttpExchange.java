@@ -18,11 +18,13 @@ import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Objects;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.TimeoutException;
 import java.util.zip.GZIPInputStream;
 
 /**
@@ -42,21 +44,13 @@ import java.util.zip.GZIPInputStream;
  */
 public final class HttpExchange {
 
-    /** Closes the stream of an answer whose deadline ran out. Its one daemon thread ends after 5 s without work. */
-    private static final ScheduledExecutorService WATCHDOG = watchdog();
-
-    private static ScheduledExecutorService watchdog() {
-        java.util.concurrent.ScheduledThreadPoolExecutor executor =
-                new java.util.concurrent.ScheduledThreadPoolExecutor(1, task -> {
-                    Thread thread = new Thread(task, "operaton-rest-client-timeout");
-                    thread.setDaemon(true);
-                    return thread;
-                });
-        executor.setKeepAliveTime(5, TimeUnit.SECONDS);
-        executor.allowCoreThreadTimeOut(true);
-        executor.setRemoveOnCancelPolicy(true);
-        return executor;
-    }
+    /** Reads the bodies. A daemon thread per exchange in flight, ended after 5 s without work. */
+    private static final ExecutorService READERS =
+            new ThreadPoolExecutor(0, Integer.MAX_VALUE, 5, TimeUnit.SECONDS, new SynchronousQueue<>(), task -> {
+                Thread thread = new Thread(task, "operaton-rest-client-reader");
+                thread.setDaemon(true);
+                return thread;
+            });
 
     private HttpExchange() {
         throw new AssertionError("static methods only");
@@ -224,6 +218,7 @@ public final class HttpExchange {
     public static Answer send(ApiClient client, String operation, HttpRequest.Builder request) throws ApiException {
         Objects.requireNonNull(client, "client");
         Objects.requireNonNull(request, "request");
+        requireBaseUrl(client, operation, request);
         if (client.getReadTimeout() != null) {
             request.timeout(client.getReadTimeout());
         }
@@ -231,6 +226,51 @@ public final class HttpExchange {
             client.getRequestInterceptor().accept(request);
         }
         return execute(client.getHttpClient(), request.build(), client.getReadTimeout(), operation);
+    }
+
+    /**
+     * The credentials of the client go only to the base URL it was configured with: the request must be for the same scheme, host and
+     * port, below the same path, and with no dot segments (an HTTP client does not resolve them, a server may). A URL taken from an
+     * answer ({@code links[].href}) or typed wrongly cannot carry them elsewhere, or around the check for plain http.
+     */
+    private static void requireBaseUrl(ApiClient client, String operation, HttpRequest.Builder request)
+            throws ApiException {
+        java.net.URI target;
+        try {
+            target = request.build().uri();
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            throw new ApiException(400, operation + ": the request has no valid URI: " + e.getMessage());
+        }
+        java.net.URI base = java.net.URI.create(client.getBaseUri());
+        boolean same = target.getScheme().equalsIgnoreCase(base.getScheme())
+                && target.getHost() != null
+                && target.getHost().equalsIgnoreCase(base.getHost())
+                && port(target) == port(base)
+                && target.getRawUserInfo() == null;
+        String path = target.getRawPath() == null ? "" : target.getRawPath();
+        String basePath = base.getRawPath() == null ? "" : base.getRawPath();
+        boolean below = path.equals(basePath) || path.startsWith(basePath + "/");
+        boolean dots = java.util.Arrays.asList(path.split("/", -1)).stream()
+                .anyMatch(segment -> segment.equals(".")
+                        || segment.equals("..")
+                        || segment.equalsIgnoreCase("%2e")
+                        || segment.equalsIgnoreCase("%2e%2e")
+                        || segment.equalsIgnoreCase(".%2e")
+                        || segment.equalsIgnoreCase("%2e."));
+        if (!same || !below || dots) {
+            throw new ApiException(
+                    400,
+                    operation + ": the request is not for the base URL of this client (" + target.getScheme() + "://"
+                            + target.getRawAuthority() + path
+                            + "): the credentials are sent only to the base URL, below its path and without dot segments");
+        }
+    }
+
+    private static int port(java.net.URI uri) {
+        if (uri.getPort() != -1) {
+            return uri.getPort();
+        }
+        return uri.getScheme().equalsIgnoreCase("https") ? 443 : 80;
     }
 
     /**
@@ -276,66 +316,78 @@ public final class HttpExchange {
         }
 
         InputStream in = response.body();
-        AtomicBoolean timedOut = new AtomicBoolean();
-        AtomicReference<IOException> closeFailure = new AtomicReference<>();
-        ScheduledFuture<?> watchdog = null;
-        if (timeout != null) {
-            long remaining = Math.max(0, deadline - System.nanoTime());
-            watchdog = WATCHDOG.schedule(
-                    () -> {
-                        timedOut.set(true);
-                        try {
-                            in.close();
-                        } catch (IOException e) {
-                            closeFailure.set(e);
-                        }
-                    },
-                    remaining,
-                    TimeUnit.NANOSECONDS);
-        }
         ByteArrayOutputStream read = new ByteArrayOutputStream();
-        IOException failure = null;
-        try {
+        // The body is read by another thread and waited for here: the wait ends at the deadline and at an interrupt of
+        // the caller.
+        // (Blocking in the JDK's body stream drops an interrupt on Java 17.)
+        Future<?> reading = READERS.submit(() -> {
             byte[] chunk = new byte[8192];
             int n;
             while ((n = in.read(chunk)) != -1) {
-                read.write(chunk, 0, n);
+                synchronized (read) {
+                    read.write(chunk, 0, n);
+                }
             }
-        } catch (IOException e) {
-            failure = e;
-        } finally {
-            if (watchdog != null) {
-                watchdog.cancel(false);
+            return null;
+        });
+        IOException failure = null;
+        boolean timedOut = false;
+        InterruptedException interrupted = null;
+        try {
+            try {
+                if (timeout == null) {
+                    reading.get();
+                } else {
+                    reading.get(Math.max(0, deadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+                }
+            } catch (TimeoutException e) {
+                if (reading.isDone() && !reading.isCancelled()) {
+                    reading.get(); // the last byte arrived at the deadline: a complete answer is not a timeout
+                } else {
+                    timedOut = true;
+                }
             }
+        } catch (InterruptedException e) {
+            interrupted = e;
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause();
+            failure = cause instanceof IOException
+                    ? (IOException) cause
+                    : new IOException("reading the answer failed", cause);
+        }
+        if (timedOut || interrupted != null) {
+            reading.cancel(true);
         }
         try {
-            in.close();
+            in.close(); // also ends a read that is still blocked
         } catch (IOException e) {
-            if (failure == null) {
+            if (failure == null && !timedOut && interrupted == null) {
                 failure = e;
-            } else {
+            } else if (failure != null) {
                 failure.addSuppressed(e);
             }
         }
-        byte[] raw = read.toByteArray();
+        byte[] raw;
+        synchronized (read) {
+            raw = read.toByteArray();
+        }
         int status = response.statusCode();
         HttpHeaders headers = response.headers();
-        if (failure != null || timedOut.get()) {
+        if (failure != null || timedOut || interrupted != null) {
             IOException cause;
             String what;
-            if (timedOut.get()) {
+            if (interrupted != null) {
+                Thread.currentThread().interrupt(); // the caller's cancel signal is kept
+                cause = new java.io.InterruptedIOException("the thread was interrupted while reading the answer");
+                cause.initCause(interrupted);
+                what = "was interrupted";
+            } else if (timedOut) {
                 cause = new HttpTimeoutException(
                         "the read timeout of " + timeout + " ran out while reading the answer");
-                if (failure != null) {
-                    cause.addSuppressed(failure);
-                }
                 what = "timed out";
             } else {
                 cause = failure;
                 what = "could not be read completely";
-            }
-            if (closeFailure.get() != null) {
-                cause.addSuppressed(closeFailure.get());
             }
             String partial = new String(raw, StandardCharsets.UTF_8);
             throw new ApiException(

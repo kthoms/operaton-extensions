@@ -17,8 +17,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Contract rules 16 to 22 of the second pass over the sibling clients. */
-class SecondPassRulesTest {
+/** Secrets never printed, answers that cannot be read, connection errors, base URL and header handling, charsets, models with passwords. */
+class AnswersSecretsAndHeadersTest {
 
     private static final String SECRET = "s3cr3t-value-0815";
 
@@ -34,7 +34,7 @@ class SecondPassRulesTest {
         stub.close();
     }
 
-    // ------------------------------------------------------------------------------------------------- 16 printing
+    // ----------------------------------------------------------------- printing
 
     @Test
     void printingTheConfigurationTheBuilderTheClientAndTheApiObjectsShowsNoSecret() throws Exception {
@@ -72,7 +72,7 @@ class SecondPassRulesTest {
                 });
     }
 
-    // ------------------------------------------------------------------------------------------------- 17 wrong shape
+    // ----------------------------------------------------------------- wrong shape
 
     @Test
     void aValidJsonAnswerThatDoesNotFitTheTypeIsTheSameErrorAsBrokenJson() {
@@ -104,7 +104,7 @@ class SecondPassRulesTest {
                 });
     }
 
-    // ------------------------------------------------------------------------------------------------- 19 connection
+    // ----------------------------------------------------------------- connection
     // error
 
     @Test
@@ -149,7 +149,7 @@ class SecondPassRulesTest {
                 .contains("refused");
     }
 
-    // ------------------------------------------------------------------------------------------------- 20 base URL,
+    // ----------------------------------------------------------------- base URL,
     // headers
 
     @Test
@@ -197,7 +197,7 @@ class SecondPassRulesTest {
                 .containsExactly("application/json; charset=utf-8");
     }
 
-    // ------------------------------------------------------------------------------------------------- 23 credential
+    // ----------------------------------------------------------------- credential
     // encoding
 
     @Test
@@ -227,7 +227,7 @@ class SecondPassRulesTest {
                 .hasMessageNotContaining("€");
     }
 
-    // ------------------------------------------------------------------------------------------------- 24 headers in
+    // ----------------------------------------------------------------- headers in
     // errors
 
     @Test
@@ -261,7 +261,7 @@ class SecondPassRulesTest {
                 });
     }
 
-    // ------------------------------------------------------------------------------------------------- 25 result
+    // ----------------------------------------------------------------- result
     // shapes
 
     private void assertUnreadable(StubServer.Response answer, java.util.concurrent.Callable<?> call, String what) {
@@ -337,7 +337,7 @@ class SecondPassRulesTest {
                 .isEmpty();
     }
 
-    // ------------------------------------------------------------------------------------------------- 26 void and a
+    // ----------------------------------------------------------------- void and a
     // web page
 
     @Test
@@ -362,7 +362,7 @@ class SecondPassRulesTest {
         assertThat(stub.last().method()).isEqualTo("DELETE");
     }
 
-    // ------------------------------------------------------------------------------------------------- 28 raw variants
+    // ----------------------------------------------------------------- raw variants
 
     @Test
     void theWithHttpInfoVariantsRaiseForEveryStatusOutside2xxLikeThePlainOnes() throws Exception {
@@ -378,7 +378,7 @@ class SecondPassRulesTest {
         assertThat(ok.getStatusCode()).isEqualTo(200);
     }
 
-    // ------------------------------------------------------------------------------------------------- 7 timeouts
+    // ----------------------------------------------------------------- timeouts
 
     @Test
     void aTimeoutThePlatformCannotRepresentIsRefused() {
@@ -404,7 +404,7 @@ class SecondPassRulesTest {
                 .build();
     }
 
-    // ------------------------------------------------------------------------------------------------- 29 models with
+    // ----------------------------------------------------------------- models with
     // a password
 
     @Test
@@ -449,7 +449,7 @@ class SecondPassRulesTest {
                 .contains("value: JsonNullable[x]");
     }
 
-    // ------------------------------------------------------------------------------------------------- 30 error body
+    // ----------------------------------------------------------------- error body
     // charset
 
     @Test
@@ -485,21 +485,36 @@ class SecondPassRulesTest {
                         ApiException.class, e -> assertThat(e.getResponseBody()).isEqualTo("grüße"));
     }
 
-    // ------------------------------------------------------------------------------------------------- 31 to 34
-    // (rust-rest pass)
+    // ----------------------------------------------------------------- redirects, base URL, default headers
 
     @Test
-    void aClientWhoseHttpClientBuilderIsChangedLaterToFollowRedirectsSendsNothing() throws Exception {
+    void aBuilderSetLaterOrChangedLaterStillDoesNotFollowRedirects() throws Exception {
         ApiClient client = stub.apiClient();
-        client.setHttpClientBuilder(
-                java.net.http.HttpClient.newBuilder().followRedirects(java.net.http.HttpClient.Redirect.ALWAYS));
+        java.net.http.HttpClient.Builder later = java.net.http.HttpClient.newBuilder();
+        client.setHttpClientBuilder(later);
+        later.followRedirects(
+                java.net.http.HttpClient.Redirect.ALWAYS); // changed after it was set, before the first call
         stub.answering(StubServer.Response.json(302, "{}").withLocation("http://127.0.0.1:1/elsewhere"));
 
-        for (int attempt = 0; attempt < 2; attempt++) {
-            assertThatThrownBy(() -> new ProcessInstanceApi(client).deleteProcessInstance("p1", null, null, null, null))
-                    .isInstanceOfSatisfying(
-                            ApiException.class, e -> assertThat(e.getMessage()).contains("follows redirects"));
-        }
+        assertThatThrownBy(() -> new ProcessInstanceApi(client).deleteProcessInstance("p1", null, null, null, null))
+                .isInstanceOfSatisfying(
+                        ApiException.class, e -> assertThat(e.getCode()).isEqualTo(302));
+        assertThat(client.getHttpClient().followRedirects()).isEqualTo(java.net.http.HttpClient.Redirect.NEVER);
+        assertThat(stub.requests).hasSize(1);
+    }
+
+    @Test
+    void anHttpClientThatFollowsRedirectsIsRefusedByTheLowLevelCall() {
+        java.net.http.HttpClient following = java.net.http.HttpClient.newBuilder()
+                .followRedirects(java.net.http.HttpClient.Redirect.ALWAYS)
+                .build();
+        java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(
+                        java.net.URI.create(stub.baseUrl() + "/version"))
+                .build();
+
+        assertThatThrownBy(() -> HttpExchange.execute(following, request, java.time.Duration.ofSeconds(5), "probe"))
+                .isInstanceOfSatisfying(
+                        ApiException.class, e -> assertThat(e.getMessage()).contains("follows redirects"));
         assertThat(stub.requests).isEmpty();
     }
 
@@ -557,7 +572,7 @@ class SecondPassRulesTest {
         }
     }
 
-    // ------------------------------------------------------------------------------------------------- 35 undocumented
+    // ----------------------------------------------------------------- undocumented
     // 204
 
     @Test

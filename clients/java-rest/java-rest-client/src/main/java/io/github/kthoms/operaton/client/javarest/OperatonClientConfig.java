@@ -73,10 +73,10 @@ public final class OperatonClientConfig {
     }
 
     /**
-     * Creates an {@code ApiClient} with these settings. Each call returns a new one (the {@code ApiClient} is mutable and not
-     * synchronized). Without {@link Builder#httpClientBuilder(HttpClient.Builder)} the clients are independent. With it, every
-     * call sets the connect timeout and the redirect policy on that one builder, so the clients of one config share it; each
-     * {@code ApiClient} builds its own {@code HttpClient} from it on first use and keeps it.
+     * Creates an {@code ApiClient} with these settings. Each call returns a new one. Without {@link Builder#httpClientBuilder(HttpClient.Builder)} the clients are independent. With
+     * it, the clients of one config (and of every other config that is given the same builder) share that one builder; each
+     * {@code ApiClient} sets its own connect timeout and the redirect policy {@code NEVER} on it just before it builds its own
+     * {@code HttpClient}, on first use, and keeps that {@code HttpClient}.
      */
     public ApiClient apiClient() {
         HttpClient.Builder http =
@@ -90,7 +90,8 @@ public final class OperatonClientConfig {
         apiClient.setReadTimeout(readTimeout);
         Consumer<HttpRequest.Builder> authentication = authentication();
         if (authentication != null) {
-            apiClient.setRequestInterceptor(authentication);
+            // set apart from the interceptor of the caller: both apply, the authentication last
+            apiClient.setAuthentication(authentication);
         }
         return apiClient;
     }
@@ -147,7 +148,7 @@ public final class OperatonClientConfig {
          * HTTP basic authentication. Cannot be combined with {@link #bearerToken(String)}.
          *
          * @throws IllegalArgumentException if the user is null, empty or contains a colon (RFC 7617 forbids it: the server would read
-         *     the part after it as the start of the password) or the password is null; the message never contains a credential
+         *     the part after it as the start of the password) or the password is null (an empty password is sent); the message never contains a credential
          */
         public Builder basicAuth(String user, String password) {
             if (user == null || user.isEmpty()) {
@@ -157,6 +158,7 @@ public final class OperatonClientConfig {
                 throw new IllegalArgumentException("the user of basicAuth must not contain a colon (RFC 7617)");
             }
             if (password == null) {
+                // an empty password is valid basic authentication and is sent
                 throw new IllegalArgumentException("basicAuth needs a password");
             }
             this.basicUser = user;
@@ -252,13 +254,13 @@ public final class OperatonClientConfig {
                 throw new IllegalStateException(
                         "baseUrl must not contain a user name or password: use basicAuth(user, password) (the value is not shown)");
             }
-            if (uri.getHost() == null
-                    || uri.getScheme() == null
-                    || !(uri.getScheme().equals("http") || uri.getScheme().equals("https"))) {
+            // a URI scheme is case-insensitive: HTTP://localhost is http
+            String scheme = uri.getScheme() == null ? null : uri.getScheme().toLowerCase(java.util.Locale.ROOT);
+            if (uri.getHost() == null || scheme == null || !(scheme.equals("http") || scheme.equals("https"))) {
                 throw new IllegalStateException(
                         "baseUrl must be an absolute http or https URL (the value is not shown)");
             }
-            if (uri.getScheme().equals("http") && !allowInsecureHttp && !isLoopback(uri.getHost())) {
+            if (scheme.equals("http") && !allowInsecureHttp && !isLoopback(uri.getHost())) {
                 throw new IllegalStateException(
                         "baseUrl is plain http to host '" + uri.getHost()
                                 + "', which is not the local machine: use https, or allowInsecureHttp(true) on a network you trust");
@@ -270,7 +272,7 @@ public final class OperatonClientConfig {
             requirePositive("connectTimeout", connectTimeout);
             requirePositive("readTimeout", readTimeout);
             Builder checked = new Builder();
-            checked.baseUrl = normalized;
+            checked.baseUrl = scheme + normalized.substring(normalized.indexOf(':'));
             checked.basicUser = basicUser;
             checked.basicPassword = basicPassword;
             checked.bearerToken = bearerToken;
@@ -281,16 +283,27 @@ public final class OperatonClientConfig {
             return new OperatonClientConfig(checked);
         }
 
-        /** {@code localhost}, {@code *.localhost}, an IPv4 address in 127.0.0.0/8 and {@code [::1]}: decided by the text, no lookup. */
+        /** {@code localhost}, an IPv4 address in 127.0.0.0/8 and {@code [::1]}: decided by the text, no lookup (a name is never trusted to resolve to this machine). */
         static boolean isLoopback(String host) {
             String h = host.toLowerCase(java.util.Locale.ROOT);
-            if (h.equals("localhost") || h.endsWith(".localhost") || h.equals("[::1]") || h.equals("::1")) {
+            if (h.equals("localhost") || h.equals("[::1]") || h.equals("::1")) {
                 return true;
             }
             return h.matches("127(\\.\\d{1,3}){3}");
         }
 
         private static void requirePositive(String name, Duration value) {
+            requireTimeout(name, value);
+        }
+    }
+
+    /**
+     * The one check of a timeout, for the builder and for the setters of {@link ApiClient}.
+     *
+     * @throws IllegalArgumentException if it is zero, negative or too long to be represented
+     */
+    static void requireTimeout(String name, Duration value) {
+        {
             Objects.requireNonNull(value, name);
             if (value.isZero() || value.isNegative()) {
                 throw new IllegalArgumentException(name + " must be positive, got " + value);

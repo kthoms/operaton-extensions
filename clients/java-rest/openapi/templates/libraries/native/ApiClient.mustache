@@ -26,7 +26,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpConnectTimeoutException;
 import java.net.http.HttpRequest;
 import java.time.Duration;
-import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -62,9 +61,42 @@ public class ApiClient {
   protected int port;
   protected String basePath;
   protected Consumer<HttpRequest.Builder> interceptor;
+  private Consumer<HttpRequest.Builder> authentication;
+  private HttpClient.Builder redirectsOff(HttpClient.Builder b) {
+    return b.followRedirects(HttpClient.Redirect.NEVER);
+  }
   private HttpClient httpClient;
   protected Duration readTimeout;
   protected Duration connectTimeout;
+  private ObjectMapper mapperCopy;
+
+  /**
+   * Sets a header of a request, the one way every header of the caller goes in. A name that is not a token, a value with a control
+   * character or a line break, a character above U+00FF and a header the JDK keeps for itself ({@code Host}, {@code Content-Length},
+   * ...) are refused with an {@link ApiException} (code 400, no request sent) that names the header and never shows its value
+   * (it may be a key).
+   */
+  public static void setHeader(HttpRequest.Builder request, String name, String value) throws ApiException {
+    if (name == null || name.isEmpty() || !name.chars().allMatch(c -> c > 0x20 && c < 0x7f && "()<>@,;:\\\"/[]?={} ".indexOf(c) < 0)) {
+      throw new ApiException(400, "A header name must be a token (letters, digits and !#$%&'*+-.^_`|~): the name is not shown");
+    }
+    if (value == null) {
+      throw new ApiException(400, "The header '" + name + "' has no value");
+    }
+    for (int i = 0; i < value.length(); i++) {
+      char c = value.charAt(i);
+      if ((c < 0x20 && c != '\t') || c == 0x7f || c > 0xff) {
+        throw new ApiException(
+            400, "The header '" + name + "' has a value with a control or non-Latin-1 character at index " + i + ": the value is not shown");
+      }
+    }
+    try {
+      request.setHeader(name, value);
+    } catch (IllegalArgumentException e) {
+      // the JDK's message can contain the value: only the name is kept
+      throw new ApiException(400, "The header '" + name + "' cannot be set (the HTTP client keeps it for itself): the value is not shown");
+    }
+  }
 
   /**
    * A path parameter for a URL: percent-encoded so that it stays in its one segment, and never empty, {@code .} or {@code ..}: a
@@ -85,11 +117,10 @@ public class ApiClient {
     if (value == null) {
       return "";
     }
-    if (value instanceof OffsetDateTime) {
-      // the engine's one date form (OperatonDates): not ISO_OFFSET_DATE_TIME, which it answers with 400 or reads wrongly
-      return OperatonDates.format((OffsetDateTime) value);
-    }
-    return value.toString();
+    // a date of any type is written in the engine's one date form (OperatonDates), or refused (a LocalDateTime): never in the
+    // language's own form, which the engine answers with 400 or reads wrongly
+    String date = OperatonDates.formatIfDate(value);
+    return date != null ? date : value.toString();
   }
 
   /**
@@ -184,7 +215,7 @@ public class ApiClient {
    * @param baseUri Base URI, checked by {@code OperatonClientConfig}
    */
   ApiClient(HttpClient.Builder builder, ObjectMapper mapper, String baseUri) {
-    this.builder = builder;
+    this.builder = redirectsOff(builder);
     this.mapper = mapper;
     updateBaseUri(baseUri);
     interceptor = null;
@@ -198,6 +229,9 @@ public class ApiClient {
     mapper.setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
     mapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
     mapper.configure(DeserializationFeature.FAIL_ON_INVALID_SUBTYPE, false);
+    // text after the JSON ("[]<html>") is an unreadable answer, not an empty result; "" is not a number
+    mapper.enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
+    OperatonNumbers.refuseEmptyStringsAsNumbers(mapper);
     mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     mapper.enable(SerializationFeature.WRITE_ENUMS_USING_TO_STRING);
     mapper.enable(DeserializationFeature.READ_ENUMS_USING_TO_STRING);
@@ -214,6 +248,7 @@ public class ApiClient {
         .changeDefaultPropertyInclusion(v -> v.withValueInclusion(JsonInclude.Include.NON_NULL))
         .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
         .disable(DeserializationFeature.FAIL_ON_INVALID_SUBTYPE)
+        .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
         .disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS)
         .enable(EnumFeature.WRITE_ENUMS_USING_TO_STRING)
         .enable(EnumFeature.READ_ENUMS_USING_TO_STRING)
@@ -247,7 +282,12 @@ public class ApiClient {
    * @return This object.
    */
   public ApiClient setHttpClientBuilder(HttpClient.Builder builder) {
-    this.builder = builder;
+    java.util.Objects.requireNonNull(builder, "builder");
+    // the settings of this client apply to a builder that is set later: the connect timeout, and no redirects
+    this.builder = redirectsOff(builder);
+    if (connectTimeout != null) {
+      builder.connectTimeout(connectTimeout);
+    }
     this.httpClient = null;
     return this;
   }
@@ -263,6 +303,11 @@ public class ApiClient {
    */
   public synchronized HttpClient getHttpClient() {
     if (httpClient == null) {
+      // a builder that other clients share carries their settings: this client's own are set just before it builds
+      if (connectTimeout != null) {
+        builder.connectTimeout(connectTimeout);
+      }
+      redirectsOff(builder);
       httpClient = builder.build();
     }
     return httpClient;
@@ -276,7 +321,8 @@ public class ApiClient {
    * @return This object.
    */
   public ApiClient setObjectMapper(ObjectMapper mapper) {
-    this.mapper = mapper;
+    this.mapper = java.util.Objects.requireNonNull(mapper, "mapper");
+    this.mapperCopy = null;
     return this;
   }
 
@@ -287,7 +333,11 @@ public class ApiClient {
    */
   public ObjectMapper getObjectMapper() {
 {{^useJackson3}}
-    return mapper.copy();
+    // a copy that the caller cannot use to change the client's own mapper; made once, not per call
+    if (mapperCopy == null) {
+      mapperCopy = mapper.copy();
+    }
+    return mapperCopy;
 {{/useJackson3}}
 {{#useJackson3}}
     return mapper;
@@ -324,13 +374,30 @@ public class ApiClient {
     return this;
   }
 
+  /** What OperatonClientConfig sets: the authentication, which every request gets after the interceptor of the caller. */
+  void setAuthentication(Consumer<HttpRequest.Builder> authentication) {
+    this.authentication = authentication;
+  }
+
   /**
    * Get the custom interceptor.
    *
    * @return The custom interceptor that was set, or null if there isn't any.
    */
   public Consumer<HttpRequest.Builder> getRequestInterceptor() {
-    return interceptor;
+    Consumer<HttpRequest.Builder> user = interceptor;
+    Consumer<HttpRequest.Builder> auth = authentication;
+    if (auth == null) {
+      return user;
+    }
+    if (user == null) {
+      return auth;
+    }
+    // both apply, the authentication last: an interceptor of the caller never removes or replaces it by accident
+    return request -> {
+      user.accept(request);
+      auth.accept(request);
+    };
   }
 
   /**
@@ -345,6 +412,7 @@ public class ApiClient {
    * @return This object.
    */
   public ApiClient setReadTimeout(Duration readTimeout) {
+    OperatonClientConfig.requireTimeout("readTimeout", readTimeout);
     this.readTimeout = readTimeout;
     return this;
   }
@@ -376,6 +444,7 @@ public class ApiClient {
    * @return This object.
    */
   public ApiClient setConnectTimeout(Duration connectTimeout) {
+    OperatonClientConfig.requireTimeout("connectTimeout", connectTimeout);
     this.connectTimeout = connectTimeout;
     this.builder.connectTimeout(connectTimeout);
     this.httpClient = null;

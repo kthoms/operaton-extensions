@@ -24,6 +24,7 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Matcher;
@@ -40,9 +41,12 @@ import java.util.regex.Pattern;
  * what other tools write: {@code +0200}, {@code +02:00}, {@code Z} and zero to nine fraction digits.
  *
  * <p>An offset with seconds (historic local mean times) cannot be written without the seconds, which would shift the time, so
- * such a value is written in UTC, the same instant. Where the OpenAPI document has an untyped {@code value}
- * ({@code VariableValueDto}), a {@link Date}, a {@link Calendar}, an {@link Instant} and a {@link ZonedDateTime} are written in this
- * form as well; a {@link LocalDateTime} has no time zone and is refused.
+ * such a value is written in UTC, the same instant. One conversion, {@link #toOffsetDateTime(Object)}, serves every place a date
+ * can be written: a query parameter, a body value, an untyped {@code value} ({@code VariableValueDto}) and a map key. It takes an
+ * {@link OffsetDateTime}, a {@link ZonedDateTime}, an {@link Instant}, a {@link Date} (also {@link java.sql.Timestamp}), a
+ * {@link Calendar} and an {@code XMLGregorianCalendar} that has a time zone. A value without a time zone
+ * ({@link LocalDateTime}, {@code LocalDate}, {@code LocalTime}, {@code OffsetTime}, an {@code XMLGregorianCalendar} without
+ * zone, {@link java.sql.Date}, {@link java.sql.Time}) is refused with an {@link IllegalArgumentException} that says so.
  *
  * <p>Use {@link #format(OffsetDateTime)} for the date filters of {@code GET /task} ({@code dueAfter}, {@code createdOn}, ...),
  * which the OpenAPI document declares as plain strings. Every {@link OffsetDateTime} in a request body, query parameter or form
@@ -104,69 +108,118 @@ public final class OperatonDates {
         }
     }
 
-    /** The Jackson module that writes and reads every {@link OffsetDateTime} as above. Registered by {@code ApiClient}. */
+    /**
+     * The one conversion of every date-like value to an instant with an offset: used by the query parameters
+     * ({@code ApiClient.valueToString}) and by the Jackson serializers, so that a date is written in the engine's form wherever it
+     * is. Returns null for a value that is not a date.
+     *
+     * @param value any value
+     * @return the date as an {@link OffsetDateTime} (an {@link Instant} and a {@link Date} in UTC), or null if {@code value} is not
+     *     a date type
+     * @throws IllegalArgumentException for a date without a time zone ({@link LocalDateTime}, {@code LocalDate}, {@code LocalTime},
+     *     {@code OffsetTime}, an {@code XMLGregorianCalendar} without a time zone) and for a {@code java.sql.Time} or
+     *     {@code java.sql.Date}, which are not instants: the engine would read them in its own time zone, so they are refused
+     */
+    public static OffsetDateTime toOffsetDateTime(Object value) {
+        if (value instanceof OffsetDateTime) {
+            return (OffsetDateTime) value;
+        }
+        if (value instanceof ZonedDateTime) {
+            return ((ZonedDateTime) value).toOffsetDateTime();
+        }
+        if (value instanceof Instant) {
+            return ((Instant) value).atOffset(ZoneOffset.UTC);
+        }
+        if (value instanceof java.sql.Time || value instanceof java.sql.Date) {
+            throw new IllegalArgumentException("a " + value.getClass().getName()
+                    + " is a date or a time of day without a time zone, so the engine would read it in its own: use an"
+                    + " OffsetDateTime, an Instant or a java.util.Date");
+        }
+        if (value instanceof Date) {
+            return Instant.ofEpochMilli(((Date) value).getTime()).atOffset(ZoneOffset.UTC);
+        }
+        if (value instanceof Calendar) {
+            Calendar c = (Calendar) value;
+            return c.toInstant().atZone(c.getTimeZone().toZoneId()).toOffsetDateTime();
+        }
+        if (value instanceof javax.xml.datatype.XMLGregorianCalendar) {
+            javax.xml.datatype.XMLGregorianCalendar x = (javax.xml.datatype.XMLGregorianCalendar) value;
+            if (x.getTimezone() == javax.xml.datatype.DatatypeConstants.FIELD_UNDEFINED) {
+                throw new IllegalArgumentException(
+                        "an XMLGregorianCalendar without a time zone has no instant: set its time zone, or use an OffsetDateTime");
+            }
+            return toOffsetDateTime(x.toGregorianCalendar());
+        }
+        if (value instanceof LocalDateTime
+                || value instanceof java.time.LocalDate
+                || value instanceof java.time.LocalTime
+                || value instanceof java.time.OffsetTime) {
+            throw new IllegalArgumentException("a " + value.getClass().getSimpleName()
+                    + " has no time zone, so the engine would read it in its own: use an OffsetDateTime"
+                    + " (or an Instant, a ZonedDateTime, a Date)");
+        }
+        return null;
+    }
+
+    /**
+     * A date-like value in the engine's form, or null if {@code value} is not a date.
+     *
+     * @throws IllegalArgumentException as {@link #toOffsetDateTime(Object)}
+     */
+    public static String formatIfDate(Object value) {
+        OffsetDateTime date = toOffsetDateTime(value);
+        return date == null ? null : format(date);
+    }
+
+    /** The Jackson module that writes and reads every date type above as described. Registered by {@code ApiClient}. */
     public static SimpleModule module() {
         SimpleModule module = new SimpleModule("OperatonDates");
-        module.addSerializer(OffsetDateTime.class, new Serializer());
-        module.addSerializer(
-                ZonedDateTime.class, new Converting<>(ZonedDateTime.class, ZonedDateTime::toOffsetDateTime));
-        module.addSerializer(Instant.class, new Converting<>(Instant.class, i -> i.atOffset(ZoneOffset.UTC)));
-        module.addSerializer(
-                Date.class, new Converting<>(Date.class, d -> d.toInstant().atOffset(ZoneOffset.UTC)));
-        module.addSerializer(
+        for (Class<?> type : List.of(
+                OffsetDateTime.class,
+                ZonedDateTime.class,
+                Instant.class,
+                Date.class,
                 Calendar.class,
-                new Converting<>(
-                        Calendar.class,
-                        c -> c.toInstant().atZone(c.getTimeZone().toZoneId()).toOffsetDateTime()));
-        module.addSerializer(LocalDateTime.class, new Refusing());
+                javax.xml.datatype.XMLGregorianCalendar.class,
+                LocalDateTime.class,
+                java.time.LocalDate.class,
+                java.time.LocalTime.class,
+                java.time.OffsetTime.class)) {
+            addSerializers(module, type);
+        }
         module.addDeserializer(OffsetDateTime.class, new Deserializer());
         return module;
     }
 
-    private static final class Serializer extends StdSerializer<OffsetDateTime> {
-        private static final long serialVersionUID = 1L;
-
-        Serializer() {
-            super(OffsetDateTime.class);
-        }
-
-        @Override
-        public void serialize(OffsetDateTime value, JsonGenerator generator, SerializerProvider provider)
-                throws IOException {
-            generator.writeString(format(value));
-        }
+    @SuppressWarnings("unchecked")
+    private static <T> void addSerializers(SimpleModule module, Class<?> type) {
+        module.addSerializer((Class<T>) type, new Writing<>((Class<T>) type, false));
+        module.addKeySerializer((Class<T>) type, new Writing<>((Class<T>) type, true));
     }
 
-    /** A type that is an instant with or without a zone, written through {@link #format(OffsetDateTime)}. */
-    private static final class Converting<T> extends StdSerializer<T> {
+    /** Writes a date value (or a map key) in the engine's form, or refuses it, through {@link #toOffsetDateTime(Object)}. */
+    private static final class Writing<T> extends StdSerializer<T> {
         private static final long serialVersionUID = 1L;
-        private final transient java.util.function.Function<T, OffsetDateTime> toOffset;
+        private final boolean key;
 
-        Converting(Class<T> type, java.util.function.Function<T, OffsetDateTime> toOffset) {
+        Writing(Class<T> type, boolean key) {
             super(type);
-            this.toOffset = toOffset;
+            this.key = key;
         }
 
         @Override
         public void serialize(T value, JsonGenerator generator, SerializerProvider provider) throws IOException {
-            generator.writeString(format(toOffset.apply(value)));
-        }
-    }
-
-    private static final class Refusing extends StdSerializer<LocalDateTime> {
-        private static final long serialVersionUID = 1L;
-
-        Refusing() {
-            super(LocalDateTime.class);
-        }
-
-        @Override
-        public void serialize(LocalDateTime value, JsonGenerator generator, SerializerProvider provider)
-                throws IOException {
-            throw JsonMappingException.from(
-                    generator,
-                    "a LocalDateTime has no time zone, so the engine would read it in its own: use an OffsetDateTime"
-                            + " (or an Instant, a ZonedDateTime, a Date)");
+            String text;
+            try {
+                text = format(toOffsetDateTime(value));
+            } catch (IllegalArgumentException e) {
+                throw JsonMappingException.from(generator, e.getMessage(), e);
+            }
+            if (key) {
+                generator.writeFieldName(text);
+            } else {
+                generator.writeString(text);
+            }
         }
     }
 

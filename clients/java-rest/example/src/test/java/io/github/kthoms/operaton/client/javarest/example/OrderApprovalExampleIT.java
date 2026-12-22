@@ -40,30 +40,28 @@ class OrderApprovalExampleIT {
      * once until the historic invoice instances are more than 0 and unchanged for 3 s, bounded, before the test compares times.
      */
     @org.junit.jupiter.api.BeforeAll
-    static void awaitTheDemoData() throws Exception {
+    static void awaitTheDemoData() {
         io.github.kthoms.operaton.client.javarest.api.HistoricProcessInstanceApi history =
                 new io.github.kthoms.operaton.client.javarest.api.HistoricProcessInstanceApi(client());
-        long deadline = System.nanoTime() + Duration.ofMinutes(2).toNanos();
-        int last = -1;
-        long stableSince = System.nanoTime();
-        while (System.nanoTime() < deadline) {
-            int count = history.getHistoricProcessInstances(io.github.kthoms.operaton.client.javarest.api
-                            .HistoricProcessInstanceApi.APIGetHistoricProcessInstancesRequest.newBuilder()
-                            .processDefinitionKey("invoice")
-                            .build())
-                    .size();
-            if (count != last) {
-                last = count;
-                stableSince = System.nanoTime();
-            } else if (count > 0
-                    && System.nanoTime() - stableSince >= Duration.ofSeconds(3).toNanos()) {
-                return;
-            }
-            Thread.sleep(250);
-        }
-        throw new IllegalStateException("the engine has " + Math.max(last, 0)
-                + " historic invoice instances that did not settle (more than 0, unchanged for 3 s) within 2 minutes:"
-                + " the image's demo data is not loaded");
+        java.util.concurrent.atomic.AtomicInteger last = new java.util.concurrent.atomic.AtomicInteger(-1);
+        java.util.concurrent.atomic.AtomicLong stableSince =
+                new java.util.concurrent.atomic.AtomicLong(System.nanoTime());
+        org.awaitility.Awaitility.await("the invoice demo data of the engine image")
+                .atMost(Duration.ofMinutes(2))
+                .pollInterval(Duration.ofMillis(250))
+                .until(() -> {
+                    int count = history.getHistoricProcessInstances(io.github.kthoms.operaton.client.javarest.api
+                                    .HistoricProcessInstanceApi.APIGetHistoricProcessInstancesRequest.newBuilder()
+                                    .processDefinitionKey("invoice")
+                                    .build())
+                            .size();
+                    if (count != last.getAndSet(count)) {
+                        stableSince.set(System.nanoTime());
+                    }
+                    return count > 0
+                            && System.nanoTime() - stableSince.get()
+                                    >= Duration.ofSeconds(3).toNanos();
+                });
     }
 
     private static ApiClient client() {

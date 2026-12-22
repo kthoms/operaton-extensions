@@ -35,10 +35,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * The rules of the contract that every REST API client keeps at one chokepoint: path parameters, redirects, answers that cannot be
+ * What the client guarantees at its one chokepoint: path parameters, redirects, answers that cannot be
  * read, the timeout of the whole exchange, numbers, and one {@code HttpClient} per {@code ApiClient}.
  */
-class ContractRulesTest {
+class RequestAndAnswerHandlingTest {
 
     private static final Path DOCUMENT = Path.of("target/openapi/openapi.json");
     private static final Path API_CLASSES = Path.of("target/classes/io/github/kthoms/operaton/client/javarest/api");
@@ -93,7 +93,9 @@ class ContractRulesTest {
                     operations.add(new PathOperation(
                             method.getValue().get("operationId").asText(),
                             path.getKey(),
-                            names.stream().map(ContractRulesTest::camel).toList()));
+                            names.stream()
+                                    .map(RequestAndAnswerHandlingTest::camel)
+                                    .toList()));
                 }
             });
         });
@@ -163,7 +165,7 @@ class ContractRulesTest {
             throws Exception {
         // every path parameter except the bad one gets a good value: call() sets a single value for a list of names, so
         // the bad one is
-        // set by name afterwards in a second pass
+        // set by name afterwards
         Object builder = method.getParameterTypes()[0].getMethod("newBuilder").invoke(null);
         callBuilder(builder, allPathParameters, bad, badValue);
         Object request = builder.getClass().getMethod("build").invoke(builder);

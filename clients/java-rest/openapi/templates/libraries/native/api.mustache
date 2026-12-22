@@ -60,28 +60,21 @@ public class {{classname}} {
      * @param headers a map of header names and values to add; may be null
      * @return the same HttpRequest.Builder instance with the additional headers set
      */
-    static HttpRequest.Builder withAdditionalHeaders(HttpRequest.Builder builder, Map<String, String> headers) {
+    static HttpRequest.Builder withAdditionalHeaders(HttpRequest.Builder builder, Map<String, String> headers) throws ApiException {
         if (headers != null) {
             for (Map.Entry<String, String> entry : headers.entrySet()) {
                 // replaces a header the client sets itself (Content-Type, Accept), in any letter case: never sent twice
-                builder.setHeader(entry.getKey(), entry.getValue());
+                ApiClient.setHeader(builder, entry.getKey(), entry.getValue());
             }
         }
         return builder;
     }
   }
-  private final HttpClient memberVarHttpClient;
-  private final ObjectMapper memberVarObjectMapper;
-  private final String memberVarBaseUri;
-  private final Consumer<HttpRequest.Builder> memberVarInterceptor;
-  private final Duration memberVarReadTimeout;
+  /** Every call reads the settings of this client at the time of the call: a setting changed later takes effect. */
+  private final ApiClient apiClient;
 
   public {{classname}}(ApiClient apiClient) {
-    memberVarHttpClient = apiClient.getHttpClient();
-    memberVarObjectMapper = apiClient.getObjectMapper();
-    memberVarBaseUri = apiClient.getBaseUri();
-    memberVarInterceptor = apiClient.getRequestInterceptor();
-    memberVarReadTimeout = apiClient.getReadTimeout();
+    this.apiClient = java.util.Objects.requireNonNull(apiClient, "apiClient");
   }
 
   {{#operation}}
@@ -319,7 +312,7 @@ public class {{classname}} {
     // the whole exchange is bounded by the read timeout, a failure after the answer arrived keeps its status, and a status outside 2xx
     // raises an ApiException: see HttpExchange. (asyncNative is not supported by this template.)
     HttpExchange.Answer localVarAnswer = HttpExchange.execute(
-        memberVarHttpClient, localVarRequestBuilder.build(), memberVarReadTimeout, "{{operationId}}");
+        apiClient.getHttpClient(), localVarRequestBuilder.build(), apiClient.getReadTimeout(), "{{operationId}}");
     {{#vendorExtensions.x-java-text-plain-string}}
     // 204 (no content) is answered on every engine by some operations the document lists only with 200 (the stacktrace of a job
     // without a failure): that is "nothing" (null), not an error and not an empty string that looks like content
@@ -328,13 +321,13 @@ public class {{classname}} {
     {{^vendorExtensions.x-java-text-plain-string}}
     {{#returnType}}
     {{#isResponseFile}}
-    {{{returnType}}} responseValue = localVarAnswer.body().length == 0 ? null : localVarAnswer.binary();
+    {{{returnType}}} responseValue = localVarAnswer.status() == 204 ? null : localVarAnswer.binary();
     {{/isResponseFile}}
     {{^isResponseFile}}{{#isResponseBinary}}
     {{{returnType}}} responseValue = localVarAnswer.body();
     {{/isResponseBinary}}
     {{^isResponseBinary}}
-    {{{returnType}}} responseValue = localVarAnswer.json(memberVarObjectMapper, new TypeReference<{{{returnType}}}>() {});
+    {{{returnType}}} responseValue = localVarAnswer.json(apiClient.getObjectMapper(), new TypeReference<{{{returnType}}}>() {});
     {{/isResponseBinary}}{{/isResponseFile}}
     return new ApiResponse<{{{returnType}}}>(localVarAnswer.status(), localVarAnswer.headers().map(), responseValue);
     {{/returnType}}
@@ -420,18 +413,18 @@ public class {{classname}} {
       if (localVarQueryStringJoiner.length() != 0) {
         queryJoiner.add(localVarQueryStringJoiner.toString());
       }
-      localVarRequestBuilder.uri(URI.create(memberVarBaseUri + localVarPath + '?' + queryJoiner.toString()));
+      localVarRequestBuilder.uri(URI.create(apiClient.getBaseUri() + localVarPath + '?' + queryJoiner.toString()));
     } else {
-      localVarRequestBuilder.uri(URI.create(memberVarBaseUri + localVarPath));
+      localVarRequestBuilder.uri(URI.create(apiClient.getBaseUri() + localVarPath));
     }
     {{/hasQueryParams}}
     {{^hasQueryParams}}
-    localVarRequestBuilder.uri(URI.create(memberVarBaseUri + localVarPath));
+    localVarRequestBuilder.uri(URI.create(apiClient.getBaseUri() + localVarPath));
     {{/hasQueryParams}}
 
     {{#headerParams}}
     if ({{paramName}} != null) {
-      localVarRequestBuilder.header("{{baseName}}", ApiClient.valueToString({{paramName}}));
+      ApiClient.setHeader(localVarRequestBuilder, "{{baseName}}", ApiClient.valueToString({{paramName}}));
     }
     {{/headerParams}}
     {{#bodyParam}}
@@ -455,7 +448,7 @@ public class {{classname}} {
     {{/isString}}
     {{^isString}}
     try {
-      byte[] localVarPostBody = memberVarObjectMapper.writeValueAsBytes({{paramName}});
+      byte[] localVarPostBody = apiClient.getObjectMapper().writeValueAsBytes({{paramName}});
       {{#useGzipFeature}}
       Supplier<InputStream> localVarRequestBodySupplier = () -> new ByteArrayInputStream(localVarPostBody);
       localVarRequestBuilder.header("Content-Encoding", "gzip");
@@ -513,13 +506,13 @@ public class {{classname}} {
     localVarRequestBuilder.method("{{httpMethod}}", HttpRequest.BodyPublishers.noBody());
     {{/hasFormParams}}
     {{/bodyParam}}
-    if (memberVarReadTimeout != null) {
-      localVarRequestBuilder.timeout(memberVarReadTimeout);
+    if (apiClient.getReadTimeout() != null) {
+      localVarRequestBuilder.timeout(apiClient.getReadTimeout());
     }
     // Add custom headers if provided
     localVarRequestBuilder = HttpRequestBuilderExtensions.withAdditionalHeaders(localVarRequestBuilder, headers);
-    if (memberVarInterceptor != null) {
-      memberVarInterceptor.accept(localVarRequestBuilder);
+    if (apiClient.getRequestInterceptor() != null) {
+      apiClient.getRequestInterceptor().accept(localVarRequestBuilder);
     }
     return localVarRequestBuilder;
   }

@@ -76,38 +76,9 @@ final class Engine {
     }
 
     private static void awaitTheDemoData() {
-        long deadline = System.nanoTime() + SETTLE_LIMIT.toNanos();
-        io.github.kthoms.operaton.client.javarest.api.HistoricProcessInstanceApi history =
-                new io.github.kthoms.operaton.client.javarest.api.HistoricProcessInstanceApi(apiClient());
-        int last = -1;
-        long stableSince = System.nanoTime();
-        while (System.nanoTime() < deadline) {
-            int count;
-            try {
-                count = history.getHistoricProcessInstances(io.github.kthoms.operaton.client.javarest.api
-                                .HistoricProcessInstanceApi.APIGetHistoricProcessInstancesRequest.newBuilder()
-                                .processDefinitionKey("invoice")
-                                .build())
-                        .size();
-            } catch (ApiException e) {
-                throw new IllegalStateException("cannot count the historic invoice instances of " + BASE_URL, e);
-            }
-            if (count != last) {
-                last = count;
-                stableSince = System.nanoTime();
-            } else if (count > 0 && System.nanoTime() - stableSince >= SETTLE.toNanos()) {
-                return;
-            }
-            try {
-                Thread.sleep(250);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException("interrupted while waiting for the invoice demo data", e);
-            }
-        }
-        throw new IllegalStateException("the engine " + VERSION + " at " + BASE_URL + " has " + Math.max(last, 0)
-                + " historic invoice instances that did not settle (more than 0, unchanged for " + SETTLE + ") within "
-                + SETTLE_LIMIT + ": the image's demo data is not loaded, and engine times cannot be trusted");
+        // another class: Awaitility runs the condition on its own thread, which would wait for this class to finish
+        // initializing
+        DemoData.await(apiClient(), "the engine " + VERSION + " at " + BASE_URL, SETTLE, SETTLE_LIMIT);
     }
 
     static ApiClient apiClient() {

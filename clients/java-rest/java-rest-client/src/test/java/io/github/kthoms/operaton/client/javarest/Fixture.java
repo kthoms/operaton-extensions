@@ -67,4 +67,32 @@ final class Fixture {
                         .POST(form.publisher()));
         return answer.json(apiClient.getObjectMapper(), DeploymentWithDefinitionsDto.class);
     }
+
+    static byte[] resource(String name) {
+        try (InputStream in = Fixture.class.getResourceAsStream("/it/" + name)) {
+            if (in == null) {
+                throw new IllegalStateException("/it/" + name + " is missing from the test resources");
+            }
+            return in.readAllBytes();
+        } catch (IOException e) {
+            throw new IllegalStateException("cannot read /it/" + name, e);
+        }
+    }
+
+    /** Deploys the model {@code it-form.bpmn} together with the two forms it refers to, byte for byte as they are stored. */
+    static DeploymentWithDefinitionsDto deployForms(ApiClient apiClient, String deploymentName) throws Exception {
+        MultipartFormData form = new MultipartFormData()
+                .addText("deployment-name", deploymentName)
+                .addFile("model", BinaryContent.of("it-form.bpmn", resource("it-form.bpmn")))
+                .addFile("start", BinaryContent.of("it-start.form", resource("it-start.form")))
+                .addFile("task", BinaryContent.of("it-task.form", resource("it-task.form")));
+        return HttpExchange.send(
+                        apiClient,
+                        "createDeployment",
+                        HttpRequest.newBuilder(URI.create(apiClient.getBaseUri() + "/deployment/create"))
+                                .header("Content-Type", form.contentType())
+                                .header("Accept", "application/json")
+                                .POST(form.publisher()))
+                .json(apiClient.getObjectMapper(), DeploymentWithDefinitionsDto.class);
+    }
 }

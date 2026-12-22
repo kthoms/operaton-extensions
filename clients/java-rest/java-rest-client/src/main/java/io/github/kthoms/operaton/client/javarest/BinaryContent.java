@@ -39,6 +39,9 @@ public final class BinaryContent {
     private final String contentType;
     private final byte[] bytes;
 
+    private static final java.util.regex.Pattern ENCODED_WORD =
+            java.util.regex.Pattern.compile("(?:^|(?<=\\s))=\\?[^?\\s]+\\?[QqBb]\\?\\S*?\\?=");
+
     private BinaryContent(String fileName, String contentType, byte[] bytes) {
         this.fileName = fileName;
         this.contentType = contentType;
@@ -61,11 +64,38 @@ public final class BinaryContent {
      * non-ASCII characters (sent as UTF-8) arrive unchanged. A double quote would end the quoted name early and a control character
      * (a line break) would add headers, so they are refused instead of being changed.
      *
-     * @throws IllegalArgumentException for a name with a double quote or a control character
+     * @throws IllegalArgumentException for a name with a double quote or a control character, a blank name, one that starts or ends
+     *     with a space, or one that has an encoded word ({@code =?UTF-8?Q?...?=}): the engine changes those
      */
     static void requireSendableFileName(String fileName) {
+        // the engine cuts off a leading or trailing space, decodes an encoded word (=?UTF-8?Q?a=20b?=) and turns a
+        // blank name into an
+        // empty one: such a name would not arrive as it was given
+        if (fileName.isBlank()) {
+            throw new IllegalArgumentException("fileName must not be blank: the engine would keep an empty name");
+        }
+        if (fileName.charAt(0) == ' ' || fileName.charAt(fileName.length() - 1) == ' ') {
+            throw new IllegalArgumentException(
+                    "fileName must not start or end with a space: the engine cuts it off, so the name would not arrive as given");
+        }
+        // the engine's Java decodes an encoded word that starts the name or follows white space, up to the first "?="
+        // (a "?" inside the
+        // text does not protect it), and it knows charsets that this JVM may not: the charset is not looked up, every
+        // such word is refused
+        if (ENCODED_WORD.matcher(fileName).find()) {
+            throw new IllegalArgumentException(
+                    "fileName must not contain an encoded word such as =?UTF-8?Q?...?=: the engine may decode it, so the name might not arrive as given");
+        }
         for (int i = 0; i < fileName.length(); i++) {
             char c = fileName.charAt(i);
+            if (Character.isSurrogate(c)
+                    && !(Character.isHighSurrogate(c)
+                            && i + 1 < fileName.length()
+                            && Character.isLowSurrogate(fileName.charAt(i + 1)))
+                    && !(Character.isLowSurrogate(c) && i > 0 && Character.isHighSurrogate(fileName.charAt(i - 1)))) {
+                throw new IllegalArgumentException("fileName must not contain a lone surrogate (found U+"
+                        + String.format("%04X", (int) c) + " at index " + i + "): it cannot be encoded as UTF-8");
+            }
             if (c < 0x20 || c == 0x7f || c == '"') {
                 throw new IllegalArgumentException(
                         "fileName must not contain a double quote or a control character (found U+"

@@ -27,7 +27,8 @@ public final class OperatonRestApi {
     public static final Duration DEFAULT_CONNECT_TIMEOUT = Duration.ofSeconds(10);
 
     /**
-     * Time {@code ApiClient} waits, per request, for the response headers when it is created without a configuration: 60 seconds.
+     * Bound of one whole exchange (sending the request and reading the complete answer, body included) when the {@code ApiClient} is
+     * created without a configuration: 60 seconds.
      */
     public static final Duration DEFAULT_READ_TIMEOUT = Duration.ofSeconds(60);
 

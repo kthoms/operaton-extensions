@@ -1,3 +1,5 @@
+# Copyright 2026 the Operaton Extensions contributors
+# SPDX-License-Identifier: Apache-2.0
 # Configuration of openapi-generator-maven-plugin (see ../java-rest-client/pom.xml); options of the java generator, library native.
 # Everything the generator makes up is pinned here (CLI-9), so a generator update cannot rename public API.
 generatorName: java
@@ -14,6 +16,8 @@ additionalProperties:
   enumUnknownDefaultCase: true
   openApiNullable: true
   failOnUnknownProperties: false
+  # no toUrlQueryString() on the models: the generator's version does not encode dates in the engine's form
+  supportUrlQuery: false
   sourceFolder: src/main/java
 # files are BinaryContent (bytes in memory, with a file name), not java.io.File on the disk
 typeMappings:
