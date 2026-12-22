@@ -665,11 +665,13 @@ inside, recent edits, uncommitted changes or commits not in the base branch is s
 ## Project Rules
 
 - **What this is:** extensions for the Operaton process engine in three kinds: plugins and
-  connectors (Java, built with Maven) and external task clients for other languages (JS/TS,
-  Python, Go, Rust). Goal: "Is there an extension for …?" is answered with yes over time.
+  connectors (Java, built with Maven) and clients: external task clients for other languages (JS/TS,
+  Python, Go, Rust, C#, Bash) and REST API clients generated from Operaton's OpenAPI document (`clients/<language>-rest`:
+  Java, JS/TS, C#, Python, Rust). Goal: "Is there an extension for …?" is answered with yes over time.
 - **Layout:** top level separates `plugins/`, `connectors/` (a multi-module Maven repository with
   `parent/pom.xml` as the only shared build file; the root `pom.xml` only aggregates) and
-  `clients/<language>/` (not in the Maven reactor; each uses its language's own toolchain).
+  `clients/<language>/`, `clients/<language>-rest/` (only `java-rest` is in the Maven reactor; the others use their
+  language's own toolchain).
   Every extension has an `extension.yml` manifest (id, kind, title, shortDescription, buildSystem, compatibility, status, install coordinates; the entry schema of operaton/operaton-starter) and
   is self-contained; structure, formatting and content of every module follow the central
   conventions in `docs/conventions/` (design: `docs/conventions/repository-design.md`), so
@@ -690,7 +692,8 @@ inside, recent edits, uncommitted changes or commits not in the base branch is s
   an Operaton engine) use Testcontainers where the language has it, otherwise a container started
   by the test. CI uses the native `setup-*` actions. Give every engine container its own host port
   when several run at once.
-- **Compatibility:** Operaton 2.x only (1.x is out of scope). Every extension declares the Operaton minor versions it supports and CI
+- **Compatibility:** Operaton 2.x only (1.x is out of scope), except the REST API clients (`clients/*-rest`), which
+  may declare Operaton 1.0 and newer. Every extension declares the Operaton minor versions it supports and CI
   verifies each one in a matrix (one entry per minor, x.y.0 included, at its latest patch); the
   versions are kept current by Dependabot.
 - **Sources:** candidates come from Camunda 7 community extensions, CIB seven and the kinds of

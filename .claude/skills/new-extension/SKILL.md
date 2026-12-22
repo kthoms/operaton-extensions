@@ -14,7 +14,8 @@ the rules.
 ## Inputs
 
 - kind: `plugin` | `connector` | `client`
-- name: kebab-case (for a client: `js`, `python`, `go`, `rust`)
+- name: kebab-case (for a client: `js`, `python`, `go`, `rust`, `dotnet`, `bash`; a REST API client: `java-rest`,
+  `js-rest`, `python-rest`, `rust-rest`, `dotnet-rest`)
 - a one-sentence purpose (from the user, the issue, or the catalog backlog row)
 
 ## Steps
@@ -48,7 +49,7 @@ the rules.
    (CLAUDE.md #1 rule). No static mutable state; thread-safe under the job executor.
 7. **Test.** Engine tests with `ProcessEngineExtension` (H2) for the engine-facing behaviour;
    Testcontainers for the external system (toolchains you do not have locally run from Docker images:
-   `golang:1.x`, `rust:1`). Run against every declared minor (2.x only; 1.x is out of scope):
+   `golang:1.x`, `rust:1`). Run against every declared minor (2.x only; 1.x is out of scope, except for the REST API clients `clients/*-rest`):
    `./mvnw -B -pl <kinds>/<name>/<name>-<kind> -am verify -Doperaton.version=<pin>`
    with each pin from `compatibility/operaton-<minor>/pom.xml`. A minor that cannot be made to
    work is removed from `compatibility` (never claimed). Clients: unit tests plus integration

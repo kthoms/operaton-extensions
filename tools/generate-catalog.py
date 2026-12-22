@@ -33,7 +33,7 @@ apiVersion: operaton-starter/v1
 
 repository:
   name: "Operaton Extensions"
-  description: "Connectors, engine plugins and external task client SDKs for Operaton."
+  description: "Connectors, engine plugins, external task clients and REST API clients for Operaton."
   maintainer:
     name: "Karsten Thoms"
     url: "https://github.com/kthoms"
@@ -52,9 +52,17 @@ CLIENT_PACKAGE = {
     "rust": "`operaton-external-task-client` (crates.io)",
     "dotnet": "`Kthoms.Operaton.ExternalTaskClient` (NuGet)",
     "bash": "`operaton-etc.sh` (file from the release tag)",
+    "java-rest": "`io.github.kthoms.operaton.client.java-rest:java-rest-client` (Maven Central)",
+    "js-rest": "`@kthoms/operaton-rest-client` (npm)",
+    "dotnet-rest": "`Kthoms.Operaton.RestClient` (NuGet)",
+    "python-rest": "`operaton-rest-client` (PyPI)",
+    "rust-rest": "`operaton-rest-client` (crates.io)",
 }
-CLIENT_LANGUAGE = {"js": "TypeScript / JavaScript", "python": "Python", "go": "Go", "rust": "Rust", "dotnet": "C# / .NET", "bash": "Bash"}
-CLIENT_ORDER = ["js", "python", "go", "rust", "dotnet", "bash"]
+CLIENT_LANGUAGE = {"js": "TypeScript / JavaScript", "python": "Python", "go": "Go", "rust": "Rust", "dotnet": "C# / .NET", "bash": "Bash",
+                   "java-rest": "Java (REST API)", "js-rest": "TypeScript / JavaScript (REST API)", "dotnet-rest": "C# / .NET (REST API)",
+                   "python-rest": "Python (REST API)", "rust-rest": "Rust (REST API)"}
+CLIENT_ORDER = ["js", "python", "go", "rust", "dotnet", "bash",
+                "java-rest", "js-rest", "dotnet-rest", "python-rest", "rust-rest"]
 
 
 def status_label(data):

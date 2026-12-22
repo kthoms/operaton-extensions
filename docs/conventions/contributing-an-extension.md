@@ -18,6 +18,7 @@ requirement ID.
    ```bash
    tools/new-extension.sh <plugin|connector> <name>
    tools/new-extension.sh client <language>      # js | python | go | rust | dotnet | bash
+   tools/new-extension.sh client <language>-rest # REST API client: java | js | python | rust | dotnet
    ```
    This creates `<kinds>/<name>/` (or `clients/<language>/`) from `tools/extension-template/` ([module-structure.md](module-structure.md)):
    for a plugin or connector the artifact with a plugin class `<Name>Plugin`, the Spring Boot starter

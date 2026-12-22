@@ -2,7 +2,7 @@
 
 # Operaton Extensions
 
-**Plugins, connectors and external task clients for the [Operaton](https://operaton.org) BPMN engine.**
+**Plugins, connectors and clients for the [Operaton](https://operaton.org) BPMN engine.**
 
 Connect your processes to Kafka, S3, LLMs, mail and databases, see them in OpenTelemetry and
 Micrometer, encrypt their variables, and work on external tasks from TypeScript, Python, Go or
@@ -32,7 +32,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
 - **Connectors** integrate external systems for use from BPMN: service tasks, delegates, and
   inbound triggers that start processes or correlate messages.
-- **Clients** are external task clients for languages other than Java.
+- **Clients** are external task clients for languages other than Java, and clients of the whole REST API.
 
 Every entry links to its README: when to use it, how to install it, how to use it, and a runnable
 example. The Status column shows the latest released version, with " - Incubating" while it is
@@ -137,7 +137,7 @@ yet shows its status, "Incubating".
 | [Variable Encryption Plugin](plugins/variable-encryption/README.md) | Encrypts selected process variables at rest with AES-256-GCM, transparently to the engine API, including their history. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 <!-- catalog:plugins:end -->
 
-### 🌐 External task clients
+### 🌐 Clients
 
 <!-- catalog:clients:begin -->
 | Language | Package | What it does | Operaton | Status |
@@ -214,7 +214,7 @@ client.subscribe("ship-order", async ({ task, taskService }) => {
 client.start();
 ```
 
-All four support long polling, typed variables, failures with retries and BPMN errors.
+All of them support long polling, typed variables, failures with retries and BPMN errors.
 
 ## Why this repository
 
@@ -235,18 +235,19 @@ All four support long polling, typed variables, failures with retries and BPMN e
 | Path | Content |
 |---|---|
 | `plugins/<name>/`, `connectors/<name>/` | one Java extension each: artifact, starter (where `STRUCT-7` asks for one), `example/`, docs |
-| `clients/<language>/` | one external task client each (`js`, `python`, `go`, `rust`) |
+| `clients/<language>/` | one external task client each (`js`, `python`, `go`, `rust`, `dotnet`, `bash`) |
+| `clients/<language>-rest/` | one client of the whole REST API each, generated from its OpenAPI document |
 | `<extension>/extension.yml` | manifest of every extension: kind, compatibility, status |
 | `parent/` | the shared parent POM |
 | `compatibility/` | one POM per supported Operaton minor |
 | `docs/` | [conventions](docs/conventions/README.md) and the [backlog](docs/backlog.md) |
-| `tools/` | extension template, `new-extension.sh`, `generate-catalog.py` |
+| `tools/` | extension template, `new-extension.sh`, `generate-catalog.py`, `rest-client/generate.sh` |
 | `.github/` | workflows and scripts: change-based build matrix, per-extension releases |
 
 ## Building
 
 Requires JDK 21 (bytecode targets Java 17) and Docker (integration tests use Testcontainers).
-Clients are not in the Maven reactor; build them with their own toolchain
+Clients other than `java-rest` are not in the Maven reactor; build them with their own toolchain
 ([clients.md](docs/conventions/clients.md)).
 
 ```bash

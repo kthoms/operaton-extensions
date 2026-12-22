@@ -14,7 +14,7 @@
 #                        duplicates are dropped, anything that is not an extension path is refused
 #   <patch-release-all>  true or false
 #   <remote>             remote holding the release branch (default origin)
-#   <kinds>              all (default), java (plugins/ and connectors/) or clients (clients/): filters
+#   <kinds>              all (default), java (plugins/ and connectors/) or clients (clients/, java-rest included): filters
 #                        the selection made when <extensions> is empty; ignored otherwise
 #
 # Run from a checkout of <ref> with all branches and tags fetched. Prints key=value lines for
