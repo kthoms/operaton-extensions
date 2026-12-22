@@ -13,7 +13,7 @@
 
   <name>Operaton BPMN Lint Plugin - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton BPMN Lint plugin.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/bpmn-lint</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/bpmn-lint</url>
 
   <dependencyManagement>
     <dependencies>

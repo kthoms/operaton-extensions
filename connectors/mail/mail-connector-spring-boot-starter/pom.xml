@@ -13,7 +13,7 @@
 
   <name>Operaton Mail connector - Spring Boot starter</name>
   <description>Auto-configuration of the Operaton mail connectors and the inbound mail poller for Spring Boot.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/mail</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/mail</url>
 
   <dependencyManagement>
     <dependencies>

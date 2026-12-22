@@ -13,7 +13,7 @@
 
   <name>Operaton Apache Camel connector</name>
   <description>Connect Apache Camel to Operaton processes: send process variables to any Camel endpoint from a service task, and start processes, correlate messages, signal and work external tasks from Camel routes with the operaton-bpm component.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/camel</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/camel</url>
 
   <dependencies>
     <!-- The host application provides the engine: Operaton is always 'provided' -->

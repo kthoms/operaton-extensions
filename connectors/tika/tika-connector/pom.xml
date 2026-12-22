@@ -13,7 +13,7 @@
 
   <name>Operaton Apache Tika connector</name>
   <description>Detect the media type of documents and extract their text, metadata and language with Apache Tika in service tasks.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/tika</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/tika</url>
 
   <dependencies>
     <!-- The host application provides the engine: Operaton is always 'provided' -->

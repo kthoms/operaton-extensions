@@ -13,7 +13,7 @@
 
   <name>Operaton JMS connector</name>
   <description>Jakarta Messaging (JMS 3.x) for Operaton processes, independent of the broker: send to queues and topics after the engine transaction committed, request/reply over a temporary queue, and listeners that start processes or correlate messages and commit the JMS session only after the engine call succeeded.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/jms</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/jms</url>
 
   <dependencies>
     <!-- The host application provides the engine: Operaton is always 'provided' -->

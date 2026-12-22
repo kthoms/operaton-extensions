@@ -13,7 +13,7 @@
 
   <name>Operaton AI LLM connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration of the Operaton AI LLM connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/ai-llm</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/ai-llm</url>
 
   <dependencyManagement>
     <dependencies>

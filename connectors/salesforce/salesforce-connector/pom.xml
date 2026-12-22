@@ -13,7 +13,7 @@
 
   <name>Operaton Salesforce connector</name>
   <description>Creates, updates, upserts, reads, queries and deletes Salesforce records from BPMN service tasks, authenticating with OAuth 2.0 client credentials or the JWT bearer flow.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/salesforce</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/salesforce</url>
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>

@@ -1,12 +1,14 @@
 # Auto-merge configuration, read by .github/workflows/auto-merge.yml.
 #
 # A PR is merged (squash) when it matches one rule, every check is green and no review thread is
-# open. Whatever the rules say, only PRs targeting `develop` or `release` are ever merged; PRs to
-# `main` never are.
+# open. Whatever the rules say, only PRs targeting `main` or `release` are ever merged. Accepted
+# trade-off: an agent/Dependabot PR auto-merged into `main` reaches the branch the monthly release
+# schedule runs from unattended with real publishing secrets, with no human promotion step in
+# between (see docs/conventions/repository-design.md).
 #
 # Rule fields (all given criteria must hold; a rule needs at least one of labels/includes/title):
 #   author:        GitHub login of the PR author (e.g. 'dependabot[bot]')
-#   base:          list of base branch patterns ('*' wildcard, e.g. 'develop' or 'feature/*')
+#   base:          list of base branch patterns ('*' wildcard, e.g. 'main' or 'feature/*')
 #   labels:        labels that must all be present on the PR
 #   includes:      title patterns ('*' wildcard, substring match); one must match
 #   excludes:      title patterns; none may match (overrides includes)
@@ -16,31 +18,31 @@
 #                  dependabot.yml already restricts the update types per branch.
 
 auto-merge-rules:
-  # Dependabot Maven updates on develop (dependabot.yml ignores major updates)
+  # Dependabot Maven updates on main (dependabot.yml ignores major updates)
   - author: 'dependabot[bot]'
-    base: ['develop']
+    base: ['main']
     labels: ['dependencies:maven']
     includes: ['*']
     update-types: ['patch', 'minor']
 
-  # Dependabot GitHub Actions updates on develop
+  # Dependabot GitHub Actions updates on main
   - author: 'dependabot[bot]'
-    base: ['develop']
+    base: ['main']
     labels: ['dependencies:github-actions']
     includes: ['*']
     update-types: ['patch', 'minor']
 
   # zizmorcore/zizmor-action: explicitly allowed, whatever labels Dependabot managed to apply
   - author: 'dependabot[bot]'
-    base: ['develop']
+    base: ['main']
     labels: ['dependencies']
     includes: ['*zizmorcore/zizmor-action*']
     update-types: ['patch', 'minor']
 
-  # Dependabot Maven updates on the release branch, exactly like develop's Maven rule (dependabot.yml
+  # Dependabot Maven updates on the release branch, exactly like main's Maven rule (dependabot.yml
   # ignores major there). Only Maven: the compatibility/* entry carries `dependencies` and
   # `compatibility`, not `dependencies:maven`, so new Operaton patches never match; the client
-  # ecosystems need a human look, as on develop, because the monthly Patch Release All publishes
+  # ecosystems need a human look, as on main, because the monthly Patch Release All publishes
   # what lands on release.
   - author: 'dependabot[bot]'
     base: ['release']
@@ -50,13 +52,13 @@ auto-merge-rules:
 
   # Agent / maintainer PRs explicitly marked for auto-merge
   - author: 'kthoms'
-    base: ['develop']
+    base: ['main']
     labels: ['auto-merge']
 
 # The Dependabot labels `dependencies:<ecosystem>` must exist in the repository (Dependabot does
 # not create labels); they are created once via the GitHub API / settings. Without them the label
 # based rules above never match.
 #
-# Note: client ecosystems (npm, pip, gomod, cargo, nuget; bash has none) on develop and release, and Dependabot PRs on
-#       compatibility/* (new Operaton patches) on develop and release, are not auto-merged: they
+# Note: client ecosystems (npm, pip, gomod, cargo, nuget; bash has none) on main and release, and Dependabot PRs on
+#       compatibility/* (new Operaton patches) on main and release, are not auto-merged: they
 #       need a human look.

@@ -13,7 +13,7 @@
 
   <name>Operaton Data Transform Connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton Data Transform Connector (operaton.extensions.connector.data-transform.*).</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/data-transform</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/data-transform</url>
 
   <dependencyManagement>
     <dependencies>

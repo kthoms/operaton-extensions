@@ -13,7 +13,7 @@
 
   <name>Operaton GitLab connector</name>
   <description>Creates and updates GitLab issues, adds comments, creates merge requests and runs pipelines, optionally waiting for the result, from BPMN processes.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/gitlab</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/gitlab</url>
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>
