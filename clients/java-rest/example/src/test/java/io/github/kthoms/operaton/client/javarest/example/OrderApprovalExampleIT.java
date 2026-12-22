@@ -1,0 +1,84 @@
+/*
+ * Copyright 2026 the Operaton Extensions contributors
+ * SPDX-License-Identifier: Apache-2.0
+ */
+package io.github.kthoms.operaton.client.javarest.example;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.kthoms.operaton.client.javarest.ApiClient;
+import io.github.kthoms.operaton.client.javarest.OperatonClientConfig;
+import io.github.kthoms.operaton.client.javarest.api.HistoricActivityInstanceApi;
+import io.github.kthoms.operaton.client.javarest.api.ProcessInstanceApi;
+import io.github.kthoms.operaton.client.javarest.model.HistoricActivityInstanceDto;
+import java.time.Duration;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.DockerImageName;
+
+/** The example end to end against a real engine: the order is approved, shipped and finished, and the second completion fails. */
+@Testcontainers
+class OrderApprovalExampleIT {
+
+    @Container
+    static final GenericContainer<?> ENGINE = new GenericContainer<>(
+                    DockerImageName.parse("operaton/operaton:" + System.getProperty("operaton.version", "2.2.3")))
+            .withExposedPorts(8080)
+            .waitingFor(
+                    Wait.forHttp("/engine-rest/version").forStatusCode(200).withStartupTimeout(Duration.ofMinutes(4)));
+
+    private static ApiClient client() {
+        return OperatonClientConfig.builder()
+                .baseUrl("http://" + ENGINE.getHost() + ":" + ENGINE.getMappedPort(8080) + "/engine-rest")
+                .build()
+                .apiClient();
+    }
+
+    @Test
+    void theOrderIsApprovedShippedAndFinished() throws Exception {
+        ApiClient client = client();
+
+        OrderApprovalExample.Result result = OrderApprovalExample.run(client);
+
+        // the process instance ran to the end event "Order shipped" and left no running instance behind
+        List<HistoricActivityInstanceDto> activities = new HistoricActivityInstanceApi(client)
+                .getHistoricActivityInstances(
+                        HistoricActivityInstanceApi.APIGetHistoricActivityInstancesRequest.newBuilder()
+                                .processInstanceId(result.processInstanceId())
+                                .sortBy("occurrence")
+                                .sortOrder("asc")
+                                .build());
+        assertThat(activities)
+                .extracting(HistoricActivityInstanceDto::getActivityId)
+                .containsExactly("OrderReceived", "ReviewOrder", "OrderApproved", "ShipOrder", "OrderShipped");
+        assertThat(new ProcessInstanceApi(client)
+                        .getProcessInstances(ProcessInstanceApi.APIGetProcessInstancesRequest.newBuilder()
+                                .processInstanceIds(result.processInstanceId())
+                                .build()))
+                .isEmpty();
+
+        assertThat(result.finalState()).isEqualTo("COMPLETED");
+        assertThat(result.businessKey()).startsWith("order-");
+        assertThat(result.dueDate()).isNotNull();
+        assertThat(result.historyVariables())
+                .containsEntry("customer", "ACME Corp.")
+                .containsEntry("amount", 1299.90)
+                .containsEntry("items", 3)
+                .containsEntry("approved", true);
+    }
+
+    @Test
+    void completingAFinishedTaskAgainIsRaisedWithTheEnginesTypeAndMessage() throws Exception {
+        OrderApprovalExample.Result result = OrderApprovalExample.run(client());
+
+        assertThat(result.errorOnCompletingAgain().getCode()).isEqualTo(500);
+        assertThat(result.errorOnCompletingAgain().getEngineErrorType()).isEqualTo("RestException");
+        assertThat(result.errorOnCompletingAgain().getEngineErrorMessage())
+                .contains("Cannot complete task")
+                .contains("task is null");
+    }
+}

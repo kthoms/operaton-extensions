@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>io.github.kthoms.operaton.client.java-rest</groupId>
+    <artifactId>java-rest-client-parent</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>java-rest-client</artifactId>
+  <packaging>jar</packaging>
+
+  <name>Operaton Java REST API Client</name>
+  <description>Typed Java client for the Operaton REST API, generated from its OpenAPI document, for Operaton 1.0 to 2.2</description>
+  <url>https://github.com/kthoms/operaton-extensions/tree/develop/clients/java-rest</url>
+
+  <properties>
+    <!-- The OpenAPI document the client is generated from: org.operaton.bpm:operaton-engine-rest-openapi on Maven Central
+         (CLI-9). A property of its own, NOT operaton.version: every matrix run (-Doperaton.version=<pin>) tests the same
+         generated code. Keep it equal to REST_API_VERSION in OperatonRestApi (a unit test compares them). -->
+    <operaton-rest-api.version>2.2.3</operaton-rest-api.version>
+    <openapi-generator.version>7.28.0</openapi-generator.version>
+    <maven-dependency-plugin.version>3.10.0</maven-dependency-plugin.version>
+
+    <!-- The client's own dependencies, the same in every matrix run: the Operaton BOM that the parent imports
+         (operaton.version differs per run) must not decide them, so they are managed below. -->
+    <jackson.version>2.21.8</jackson.version>
+    <jackson-annotations.version>2.21</jackson-annotations.version>
+    <jackson-databind-nullable.version>0.2.13</jackson-databind-nullable.version>
+    <jspecify.version>1.0.0</jspecify.version>
+
+    <openapi.document>${project.build.directory}/openapi/openapi.json</openapi.document>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-core</artifactId>
+        <version>${jackson.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-databind</artifactId>
+        <version>${jackson.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-annotations</artifactId>
+        <version>${jackson-annotations.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.openapitools</groupId>
+        <artifactId>jackson-databind-nullable</artifactId>
+        <version>${jackson-databind-nullable.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.jspecify</groupId>
+        <artifactId>jspecify</artifactId>
+        <version>${jspecify.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-annotations</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.openapitools</groupId>
+      <artifactId>jackson-databind-nullable</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.jspecify</groupId>
+      <artifactId>jspecify</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.assertj</groupId>
+      <artifactId>assertj-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.testcontainers</groupId>
+      <artifactId>testcontainers-junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.awaitility</groupId>
+      <artifactId>awaitility</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <testResources>
+      <testResource>
+        <filtering>false</filtering>
+        <directory>src/test/resources</directory>
+        <excludes>
+          <exclude>pins.properties</exclude>
+        </excludes>
+      </testResource>
+      <!-- the build's pins, for the test that compares them with the constants (CLI-10) -->
+      <testResource>
+        <filtering>true</filtering>
+        <directory>src/test/resources</directory>
+        <includes>
+          <include>pins.properties</include>
+        </includes>
+      </testResource>
+    </testResources>
+    <plugins>
+      <!-- 1. the official OpenAPI document, unmodified, from Maven Central -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>${maven-dependency-plugin.version}</version>
+        <executions>
+          <execution>
+            <id>unpack-openapi-document</id>
+            <goals>
+              <goal>unpack</goal>
+            </goals>
+            <phase>generate-sources</phase>
+            <configuration>
+              <artifactItems>
+                <artifactItem>
+                  <groupId>org.operaton.bpm</groupId>
+                  <artifactId>operaton-engine-rest-openapi</artifactId>
+                  <version>${operaton-rest-api.version}</version>
+                  <type>jar</type>
+                  <includes>openapi.json</includes>
+                  <outputDirectory>${project.build.directory}/openapi</outputDirectory>
+                </artifactItem>
+              </artifactItems>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- 2. the client: ../openapi/config.yaml and ../openapi/templates/; generated code is never committed -->
+      <plugin>
+        <groupId>org.openapitools</groupId>
+        <artifactId>openapi-generator-maven-plugin</artifactId>
+        <version>${openapi-generator.version}</version>
+        <executions>
+          <execution>
+            <id>generate-client</id>
+            <goals>
+              <goal>generate</goal>
+            </goals>
+            <phase>generate-sources</phase>
+            <configuration>
+              <inputSpec>${openapi.document}</inputSpec>
+              <generatorName>java</generatorName>
+              <library>native</library>
+              <configurationFile>${project.basedir}/../openapi/config.yaml</configurationFile>
+              <templateDirectory>${project.basedir}/../openapi/templates</templateDirectory>
+              <skipIfSpecIsUnchanged>false</skipIfSpecIsUnchanged>
+              <generateApiTests>false</generateApiTests>
+              <generateModelTests>false</generateModelTests>
+              <generateApiDocumentation>false</generateApiDocumentation>
+              <generateModelDocumentation>false</generateModelDocumentation>
+              <!-- only the Java sources of the runtime: no generated POM, README, Gradle or CI files -->
+              <supportingFilesToGenerate>ApiClient.java,ApiException.java,ApiResponse.java,Configuration.java,Pair.java,ServerConfiguration.java,ServerVariable.java</supportingFilesToGenerate>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <configuration>
+          <systemPropertyVariables>
+            <operaton.version>${operaton.version}</operaton.version>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>

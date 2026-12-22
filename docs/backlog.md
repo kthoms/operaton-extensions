@@ -23,7 +23,6 @@ Ordered by priority, highest first.
 
 | Kind | Extension | What and why | Source / reuse | Test approach |
 |---|---|---|---|---|
-| client | java-rest | Typed Java client for the Operaton REST API (start, correlate, query, complete tasks) for applications that run beside a remote engine. Guess: lives in the Maven reactor under clients/java-rest, to be confirmed in the scaffold PR. | Port of camunda-community-hub/camunda-platform-7-rest-client-java (Apache-2.0, attribution) | Testcontainers Operaton engine per supported minor |
 | connector | esign | Send documents for e-signature with DocuSign (envelopes, recipients, templates) and correlate the signed/declined/voided events back into the process. | Fresh (DocuSign eSignature REST API) | WireMock and signed Connect event fixtures |
 | connector | push-notifications | Send mobile push notifications through Firebase Cloud Messaging (HTTP v1, service-account OAuth) and Apple Push Notification service (token auth), with invalid-token results returned to the process. | Fresh (FCM HTTP v1 and APNs REST APIs) | WireMock per provider |
 | plugin | task-events | Streams user task events (created, assigned, completed, deleted) after commit to task lists over Server-Sent Events, filtered by engine authorization. | Fresh | Embedded engine with an HTTP SSE client in the test |
