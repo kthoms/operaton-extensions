@@ -33,6 +33,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
+import org.operaton.bpm.engine.runtime.Incident;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 
 /** The Java client against the real server (Netty, plaintext on loopback) and against a scripted fake. */
@@ -162,9 +163,9 @@ class ExternalTaskClientTest {
                                     .getRuntimeService()
                                     .createIncidentQuery()
                                     .processInstanceId(instance.getId())
-                                    .singleResult()
-                                    .getIncidentMessage())
-                            .isEqualTo("the handler returned no result"));
+                                    .list())
+                            .extracting(Incident::getIncidentMessage)
+                            .containsExactly("the handler returned no result"));
         }
     }
 
