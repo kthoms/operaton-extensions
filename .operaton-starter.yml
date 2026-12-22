@@ -14,6 +14,7 @@ extensions:
   - include: clients/dotnet/extension.yml
   - include: clients/go/extension.yml
   - include: clients/js/extension.yml
+  - include: clients/js-rest/extension.yml
   - include: clients/python/extension.yml
   - include: clients/python-rest/extension.yml
   - include: clients/rust/extension.yml

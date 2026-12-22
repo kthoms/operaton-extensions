@@ -1,0 +1,13 @@
+Operaton TypeScript / JavaScript REST API Client
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+Generated code
+==============
+
+src/generated/ is generated from the OpenAPI document of the Operaton REST API (Apache-2.0,
+Copyright the Operaton contributors), the artifact org.operaton.bpm:operaton-engine-rest-openapi
+2.2.3, with OpenAPI Generator 7.28.0 (Apache-2.0, https://openapi-generator.tech), generator
+`typescript-fetch`. The generated runtime (src/generated/runtime.ts) is OpenAPI Generator's template
+output, changed by openapi/postprocess.sh as described in README.md ("Development").
