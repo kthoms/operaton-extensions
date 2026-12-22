@@ -119,7 +119,9 @@ after it, `publish-npm.yml` publishes the tagged package with a one-time code ty
   (`java-rest`: in its POM); no copy of the document is committed.
 - `openapi/config.yaml` configures the generator. Changes to the generated code are made with its options,
   `openapi/templates/` or `openapi/postprocess.sh` (plain text edits that fail when they do not find their
-  text; no formatter), never by hand. `tools/rest-client/generate.sh <extension>` generates, `--check`
+  text; no formatter), never by hand. A template copied from the generator is third-party code (Apache-2.0): it carries the
+  `Ported from` line in a template comment and is listed in both `NOTICE` files ([LIC-4](extension-guidelines.md)); it needs
+  no `origin.yml`, because the pinned generator version names its origin. `tools/rest-client/generate.sh <extension>` generates, `--check`
   compares (the `lint` stage runs it). `java-rest` has no `spec.properties`: its POM
   pins the document as a dependency to unpack and the generator as `openapi-generator-maven-plugin`, which runs
   in `generate-sources` with `openapi/config.yaml`. It commits no generated code.
@@ -148,16 +150,26 @@ Every REST API client does the following, whatever its generator does by default
   exactly three fraction digits (finer ones cut off towards the past, not rounded), offset without a colon. A value
   without a time zone is refused, or impossible by type. Reading accepts `+0200`, `+02:00`, `Z` and zero to
   nine fraction digits. The formatter is public: the date filters of `GET /task` (`dueAfter`, `createdOn`, …)
-  are plain strings in the document, and the README shows how to pass a date to them.
+  are plain strings in the document, as are the `dueDates` of `GET /job`, and the README shows how to pass a date to them.
+  A date-time object in an untyped `value` (a variable) is sent in the same form or refused.
+- **Path parameters.** An empty value, `.` and `..` raise an error before a request is sent; in every other value the
+  characters that end a segment (`/`, `?`, `#`) are percent-encoded, as are `%`, spaces and non-ASCII ones. URL parsers resolve dot segments, `%2E%2E` included: deleting the variable `..`
+  of a process instance would call `DELETE /process-instance/{id}/` and delete the instance.
 - **Variables.** `value` keeps string, integer, 64-bit integer, double, boolean and null. A string that looks like a
   date stays a string; the text of a `Json` or `Object` variable is not parsed. A limit of the language
   (JavaScript numbers above 2^53) is documented and has a test that shows it.
 - **Errors.** An answer outside 2xx raises the client's error with status, body and, when the body is the engine's
-  error, its `type` and `message`. Nothing is swallowed and no status is lost.
+  error, its `type` and `message`. Nothing is swallowed and no status is lost. Redirects are not followed: a 3xx is such
+  an error (a write redirected to a login page is not a success, and variables do not go to another host). A 2xx answer
+  whose body cannot be read as the operation's type raises an error with status, URL and body.
 - **Authentication.** None, basic and bearer. The document declares basic only: bearer is a default header or
-  a hook, documented with an example. A generated setting without effect is removed or made to work.
+  a hook, documented with an example. A generated setting without effect is removed or made to work. Incomplete
+  credentials (a user without a password, an empty token) are refused, not sent as a call without authentication.
+- **Secrets.** Password, token and header values never appear in an error message, a log or the text form of an object.
+  A base URL with user info, a query or a fragment is refused, and so is a token with a line break, without repeating the value.
 - **Robustness.** Unknown properties and unknown enum values in an answer do not break reading it. The
-  client has a default timeout, configurable and documented; no retries unless configured.
+  client has a default timeout, configurable and documented; no retries unless configured. The README says that the
+  timeout must be longer than the `asyncResponseTimeout` of a fetch-and-lock, and that the outcome of a write is unknown after a timeout.
 - **Binary and text answers.** Diagrams, resources and binary variables arrive byte for byte; stack traces and forms as text.
 - **Upload.** Deploying keeps the resource's file name, from a file and from memory. The document has one file per
   deployment call; the README names this limit and the ways around it. The same goes for the CSV form of the two reports.
@@ -166,7 +178,10 @@ Every REST API client does the following, whatever its generator does by default
 
 - Unit tests run against a local HTTP stub: the date forms (UTC, `+05:30`, a negative offset, microseconds, zero
   milliseconds, before 1970) in body, query and form; no, basic and bearer authentication; error with and
-  without a JSON body; unknown property and unknown enum value; timeout.
+  without a JSON body; redirect; unreadable 2xx answer; unknown property and unknown enum value; timeout; secrets in
+  error texts.
+- A unit test over **all** generated operations with a path parameter (enumerated from the generated code or the document,
+  not a hand-written list) shows that an empty value, `.` and `..` are refused and that nothing is sent.
 - Integration tests run unchanged against `operaton/operaton:<version>` of **every** declared minor:
   `GET /version` equals `OPERATON_VERSION`; deploy, start with typed variables, query the task; due date set,
   read back and found by query, equal to the millisecond; complete; history variables; message
