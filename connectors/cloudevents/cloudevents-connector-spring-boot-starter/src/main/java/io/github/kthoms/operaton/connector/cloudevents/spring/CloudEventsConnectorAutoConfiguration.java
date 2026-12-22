@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import javax.sql.DataSource;
 import org.operaton.bpm.engine.ProcessEngine;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -56,6 +57,7 @@ public class CloudEventsConnectorAutoConfiguration {
             properties.getTargets().forEach((name, target) -> targets.add(target.toTarget(name)));
             plugin.setTargets(targets);
             plugin.setDefaultTarget(properties.getDefaultTarget());
+            plugin.setStringVariableLimit(properties.getStringVariableLimit());
             plugin.setDeliveryFailureMode(properties.getDelivery().getFailureMode());
             plugin.setAfterCommitThreads(properties.getDelivery().getThreads());
             plugin.setAfterCommitQueueCapacity(properties.getDelivery().getQueueCapacity());
@@ -135,7 +137,8 @@ public class CloudEventsConnectorAutoConfiguration {
                     .idempotencyStore(store)
                     .allowUnauthenticated(inbound.isAllowUnauthenticated())
                     .maxBodySize(inbound.getMaxBodySize().toBytes())
-                    .maxVariableLength(inbound.getMaxVariableLength())
+                    .stringVariableLimit(properties.getStringVariableLimit())
+                    .engineConfiguration(engineConfiguration(processEngine))
                     .processingTimeout(inbound.getIdempotency().getProcessingTimeout())
                     .idempotencyTtl(inbound.getIdempotency().getTtl())
                     .onDuplicate(inbound.getOnDuplicate())
@@ -149,6 +152,21 @@ public class CloudEventsConnectorAutoConfiguration {
                 builder.verifier(verifier.build());
             }
             return builder.build();
+        }
+
+        /**
+         * The engine's configuration, which says whether the engine can store a JSON object value (CFG-9). Another kind
+         * of configuration stops the application at startup: every event with a text over the limit would otherwise
+         * answer 500.
+         */
+        private static ProcessEngineConfigurationImpl engineConfiguration(ProcessEngine processEngine) {
+            if (processEngine.getProcessEngineConfiguration() instanceof ProcessEngineConfigurationImpl impl) {
+                return impl;
+            }
+            throw new IllegalStateException("The engine's configuration is a "
+                    + processEngine.getProcessEngineConfiguration().getClass().getName()
+                    + ", not a ProcessEngineConfigurationImpl: the CloudEvents endpoint cannot tell whether the engine"
+                    + " can store a text over the string-variable-limit as a JSON object value");
         }
 
         @Bean

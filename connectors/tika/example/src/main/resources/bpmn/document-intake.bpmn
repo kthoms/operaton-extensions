@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:operaton="http://operaton.org/schema/1.0/bpmn"
+                  id="Definitions_document_intake" targetNamespace="http://operaton.org/extensions/tika-example">
+  <bpmn:process id="document-intake" name="Document intake" isExecutable="true" operaton:historyTimeToLive="P30D">
+    <bpmn:startEvent id="documentReceived" name="Document received">
+      <bpmn:outgoing>flowToDetect</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="flowToDetect" sourceRef="documentReceived" targetRef="detectMediaType"/>
+    <bpmn:serviceTask id="detectMediaType" name="Detect media type">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">DETECT</operaton:inputParameter>
+            <operaton:inputParameter name="document">${document}</operaton:inputParameter>
+            <operaton:outputParameter name="mediaType">${mediaType}</operaton:outputParameter>
+            <operaton:outputParameter name="readable">${supported}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>tika</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToDetect</bpmn:incoming>
+      <bpmn:outgoing>flowToReadable</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToReadable" sourceRef="detectMediaType" targetRef="isReadable"/>
+    <bpmn:exclusiveGateway id="isReadable" name="Readable?" default="flowUnreadable">
+      <bpmn:incoming>flowToReadable</bpmn:incoming>
+      <bpmn:outgoing>flowReadable</bpmn:outgoing>
+      <bpmn:outgoing>flowUnreadable</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="flowReadable" name="yes" sourceRef="isReadable" targetRef="extractText">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${readable}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flowUnreadable" name="no" sourceRef="isReadable" targetRef="reviewUnreadable"/>
+    <!-- The first 1500 characters are enough to route a document and stay a plain String variable (the engine stores
+         a string variable in at most 2000 characters on Oracle; the connector refuses a longer one). A text that
+         must be kept whole is stored with the textVariable parameter (a JSON object value) or read by the delegate,
+         see the connector's README. The metadata map is stored by the metadataVariable parameter as a JSON object
+         value, which Cockpit and the REST API show as JSON. -->
+    <bpmn:serviceTask id="extractText" name="Extract text">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">EXTRACT_TEXT</operaton:inputParameter>
+            <operaton:inputParameter name="document">${document}</operaton:inputParameter>
+            <operaton:inputParameter name="maxChars">1500</operaton:inputParameter>
+            <operaton:inputParameter name="truncate">true</operaton:inputParameter>
+            <operaton:outputParameter name="text">${text}</operaton:outputParameter>
+            <operaton:outputParameter name="textTruncated">${truncated}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>tika</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowReadable</bpmn:incoming>
+      <bpmn:outgoing>flowToMetadata</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToMetadata" sourceRef="extractText" targetRef="extractMetadata"/>
+    <bpmn:serviceTask id="extractMetadata" name="Extract metadata">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">EXTRACT_METADATA</operaton:inputParameter>
+            <operaton:inputParameter name="document">${document}</operaton:inputParameter>
+            <operaton:inputParameter name="metadataVariable">metadata</operaton:inputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>tika</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToMetadata</bpmn:incoming>
+      <bpmn:outgoing>flowToLanguage</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToLanguage" sourceRef="extractMetadata" targetRef="detectLanguage"/>
+    <bpmn:serviceTask id="detectLanguage" name="Detect language">
+      <bpmn:extensionElements>
+        <operaton:connector>
+          <operaton:inputOutput>
+            <operaton:inputParameter name="operation">DETECT_LANGUAGE</operaton:inputParameter>
+            <operaton:inputParameter name="text">${text}</operaton:inputParameter>
+            <operaton:outputParameter name="language">${language}</operaton:outputParameter>
+          </operaton:inputOutput>
+          <operaton:connectorId>tika</operaton:connectorId>
+        </operaton:connector>
+      </bpmn:extensionElements>
+      <bpmn:incoming>flowToLanguage</bpmn:incoming>
+      <bpmn:outgoing>flowToClass</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:sequenceFlow id="flowToClass" sourceRef="detectLanguage" targetRef="documentClass"/>
+    <bpmn:exclusiveGateway id="documentClass" name="Document class" default="flowOther">
+      <bpmn:incoming>flowToClass</bpmn:incoming>
+      <bpmn:outgoing>flowInvoice</bpmn:outgoing>
+      <bpmn:outgoing>flowContract</bpmn:outgoing>
+      <bpmn:outgoing>flowOther</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="flowInvoice" name="invoice" sourceRef="documentClass" targetRef="bookInvoice">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${text.toLowerCase().contains('invoice') || text.toLowerCase().contains('rechnung')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flowContract" name="contract" sourceRef="documentClass" targetRef="reviewContract">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">${text.toLowerCase().contains('contract') || text.toLowerCase().contains('vertrag')}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flowOther" name="other" sourceRef="documentClass" targetRef="sortDocument"/>
+    <bpmn:userTask id="bookInvoice" name="Book invoice" operaton:candidateGroups="accounting">
+      <bpmn:incoming>flowInvoice</bpmn:incoming>
+      <bpmn:outgoing>flowInvoiceDone</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="reviewContract" name="Review contract" operaton:candidateGroups="legal">
+      <bpmn:incoming>flowContract</bpmn:incoming>
+      <bpmn:outgoing>flowContractDone</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:userTask id="sortDocument" name="Sort document" operaton:candidateGroups="mailroom">
+      <bpmn:incoming>flowOther</bpmn:incoming>
+      <bpmn:outgoing>flowOtherDone</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="flowInvoiceDone" sourceRef="bookInvoice" targetRef="documentRouted"/>
+    <bpmn:sequenceFlow id="flowContractDone" sourceRef="reviewContract" targetRef="documentRouted"/>
+    <bpmn:sequenceFlow id="flowOtherDone" sourceRef="sortDocument" targetRef="documentRouted"/>
+    <bpmn:endEvent id="documentRouted" name="Document routed">
+      <bpmn:incoming>flowInvoiceDone</bpmn:incoming>
+      <bpmn:incoming>flowContractDone</bpmn:incoming>
+      <bpmn:incoming>flowOtherDone</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:userTask id="reviewUnreadable" name="Review unreadable document" operaton:candidateGroups="mailroom">
+      <bpmn:incoming>flowUnreadable</bpmn:incoming>
+      <bpmn:outgoing>flowUnreadableDone</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:sequenceFlow id="flowUnreadableDone" sourceRef="reviewUnreadable" targetRef="documentReviewed"/>
+    <bpmn:endEvent id="documentReviewed" name="Document reviewed">
+      <bpmn:incoming>flowUnreadableDone</bpmn:incoming>
+    </bpmn:endEvent>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="Diagram_document_intake">
+    <bpmndi:BPMNPlane id="Plane_document_intake" bpmnElement="document-intake">
+      <bpmndi:BPMNShape id="Shape_documentReceived" bpmnElement="documentReceived">
+        <dc:Bounds x="152" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="131" y="225" width="78" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_detectMediaType" bpmnElement="detectMediaType">
+        <dc:Bounds x="240" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_isReadable" bpmnElement="isReadable" isMarkerVisible="true">
+        <dc:Bounds x="390" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="383" y="151" width="64" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_extractText" bpmnElement="extractText">
+        <dc:Bounds x="490" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_extractMetadata" bpmnElement="extractMetadata">
+        <dc:Bounds x="640" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_detectLanguage" bpmnElement="detectLanguage">
+        <dc:Bounds x="790" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_documentClass" bpmnElement="documentClass" isMarkerVisible="true">
+        <dc:Bounds x="940" y="175" width="50" height="50"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="921" y="151" width="88" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_bookInvoice" bpmnElement="bookInvoice">
+        <dc:Bounds x="1060" y="40" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_reviewContract" bpmnElement="reviewContract">
+        <dc:Bounds x="1060" y="160" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_sortDocument" bpmnElement="sortDocument">
+        <dc:Bounds x="1060" y="280" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_documentRouted" bpmnElement="documentRouted">
+        <dc:Bounds x="1240" y="182" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1284" y="191" width="78" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_reviewUnreadable" bpmnElement="reviewUnreadable">
+        <dc:Bounds x="365" y="320" width="100" height="80"/>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Shape_documentReviewed" bpmnElement="documentReviewed">
+        <dc:Bounds x="522" y="342" width="36" height="36"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="501" y="385" width="78" height="27"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Edge_flowToDetect" bpmnElement="flowToDetect">
+        <di:waypoint x="188" y="200"/><di:waypoint x="240" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToReadable" bpmnElement="flowToReadable">
+        <di:waypoint x="340" y="200"/><di:waypoint x="390" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowReadable" bpmnElement="flowReadable">
+        <di:waypoint x="440" y="200"/><di:waypoint x="490" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="456" y="182" width="18" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowUnreadable" bpmnElement="flowUnreadable">
+        <di:waypoint x="415" y="225"/><di:waypoint x="415" y="320"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="424" y="262" width="14" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToMetadata" bpmnElement="flowToMetadata">
+        <di:waypoint x="590" y="200"/><di:waypoint x="640" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToLanguage" bpmnElement="flowToLanguage">
+        <di:waypoint x="740" y="200"/><di:waypoint x="790" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowToClass" bpmnElement="flowToClass">
+        <di:waypoint x="890" y="200"/><di:waypoint x="940" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowInvoice" bpmnElement="flowInvoice">
+        <di:waypoint x="965" y="175"/><di:waypoint x="965" y="80"/><di:waypoint x="1060" y="80"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="974" y="62" width="38" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowContract" bpmnElement="flowContract">
+        <di:waypoint x="990" y="200"/><di:waypoint x="1060" y="200"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="1001" y="182" width="46" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowOther" bpmnElement="flowOther">
+        <di:waypoint x="965" y="225"/><di:waypoint x="965" y="320"/><di:waypoint x="1060" y="320"/>
+        <bpmndi:BPMNLabel><dc:Bounds x="974" y="302" width="30" height="14"/></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowInvoiceDone" bpmnElement="flowInvoiceDone">
+        <di:waypoint x="1160" y="80"/><di:waypoint x="1258" y="80"/><di:waypoint x="1258" y="182"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowContractDone" bpmnElement="flowContractDone">
+        <di:waypoint x="1160" y="200"/><di:waypoint x="1240" y="200"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowOtherDone" bpmnElement="flowOtherDone">
+        <di:waypoint x="1160" y="320"/><di:waypoint x="1258" y="320"/><di:waypoint x="1258" y="218"/>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Edge_flowUnreadableDone" bpmnElement="flowUnreadableDone">
+        <di:waypoint x="465" y="360"/><di:waypoint x="522" y="360"/>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

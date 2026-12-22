@@ -53,7 +53,8 @@ compatibility: [2.0, 2.1, 2.2]   # Operaton minors, each verified in CI
 since: 2.2                 # first Operaton minor it was built for
 status: incubating         # incubating | stable | deprecated
 operatonVersion: "2.2"     # the newest minor in compatibility
-requires: "Operaton 2.0, 2.1, 2.2"   # "Operaton " + compatibility, ascending, joined by ", "
+technologies:              # connectors (required) and optionally others: what it adapts
+  - { name: "Apache Kafka", version: "4.4", property: kafka-clients.version }   # version = major.minor of the POM property
 tags:                      # { label, category }; "Incubating" (concept) exactly when status is incubating
   - { label: "Java", category: runtime }
   - { label: "Incubating", category: concept }
@@ -67,9 +68,9 @@ documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/co
 ```
 
 Required keys: `id`, `kind`, `title`, `shortDescription`, `icon`, `buildSystem`, `compatibility`,
-`since`, `status`, `operatonVersion`, `requires`, `tags`, `coordinates`, `authors`, `license` and
-`documentationUrl`. `ext.py manifest-check` (run by `check-structure.sh`) validates all of it:
-`requires` and `operatonVersion` must follow from `compatibility`, the `Incubating` tag from
+`since`, `status`, `operatonVersion`, `tags`, `coordinates`, `authors`, `license` and
+`documentationUrl`, plus `technologies` for a connector. `ext.py manifest-check` (run by `check-structure.sh`) validates all of it:
+`operatonVersion` must follow from `compatibility`, each `technologies` version from its POM property (`MAN-12`), the `Incubating` tag from
 `status`, `documentationUrl` from the folder, and the coordinates from the build system. A Maven
 coordinate of a plugin or connector has the groupId `io.github.kthoms.operaton.<kind>.<id>` and the
 artifactId `<id>-<kind>` or `<id>-<kind>-<suffix>`; a client has one coordinate of the registry's

@@ -25,6 +25,7 @@ public final class SshServerRegistry implements AutoCloseable {
 
     private final Map<String, SshServer> servers = new LinkedHashMap<>();
     private final String defaultServer;
+    private final int stringVariableLimit;
     private volatile boolean closed;
 
     /**
@@ -43,11 +44,12 @@ public final class SshServerRegistry implements AutoCloseable {
      * @param defaultServer the server used when a call names none; may be {@code null} when there is
      *     exactly one server
      * @param stringVariableLimit the longest string variable of the engine's database: 2000 on
-     *     Oracle (the default), at most 4000 on the other databases; every server's output cap
-     *     defaults to it and cannot exceed it
+     *     Oracle (the default), at most 4000 on the other databases; the delegate stores output up
+     *     to this length as a string variable and longer output as a JSON object value
      */
     public SshServerRegistry(Map<String, SshServerConfig> configs, String defaultServer, int stringVariableLimit) {
         SshServerConfig.checkStringVariableLimit(stringVariableLimit);
+        this.stringVariableLimit = stringVariableLimit;
         if (configs == null || configs.isEmpty()) {
             throw new SshConnectorException(
                     "No SSH server configured: define at least one server under operaton.extensions.connector.ssh.servers");
@@ -71,6 +73,11 @@ public final class SshServerRegistry implements AutoCloseable {
             throw e;
         }
         this.defaultServer = defaultServer == null || defaultServer.isBlank() ? null : defaultServer;
+    }
+
+    /** The longest string variable of the engine's database, as given to this registry. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
     }
 
     /**

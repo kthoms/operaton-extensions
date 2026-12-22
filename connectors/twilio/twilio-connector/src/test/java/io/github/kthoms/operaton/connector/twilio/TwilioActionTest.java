@@ -74,6 +74,53 @@ class TwilioActionTest {
 
     // --- send -------------------------------------------------------------------------------
 
+    /** ERR-9: Twilio accepted the message, a non-numeric counter must not fail the job (a retry would send again). */
+    @ParameterizedTest
+    @CsvSource({"num_segments, numSegments", "error_code, errorCode"})
+    void aConfirmedSendWithANonNumericCounterCompletesAndLeavesThatResultUnsetWithAWarning(
+            String field, String result) {
+        ch.qos.logback.classic.Logger logger =
+                (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(TwilioAction.class);
+        ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
+                new ch.qos.logback.core.read.ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            String json = TwilioStub.messageJson("queued", TwilioStub.TO, TwilioStub.FROM);
+            json = json.contains("\"" + field + "\":null")
+                    ? json.replace("\"" + field + "\":null", "\"" + field + "\":\"abc\"")
+                    : json.replace("\"" + field + "\":\"1\"", "\"" + field + "\":\"abc\"");
+            stubSend(201, json);
+
+            Map<String, Object> out = run(TwilioAction.SEND_MESSAGE, "to", TwilioStub.TO, "body", "Hi");
+
+            assertThat(requests(TwilioStub.MESSAGES_PATH)).isEqualTo(1);
+            assertThat(out).doesNotContainKey(result).containsEntry("messageSid", TwilioStub.MESSAGE_SID);
+            assertThat(appender.list)
+                    .filteredOn(e -> e.getLevel() == ch.qos.logback.classic.Level.WARN)
+                    .singleElement()
+                    .satisfies(e -> assertThat(e.getFormattedMessage())
+                            .contains(TwilioStub.MESSAGE_SID)
+                            .contains("'" + field + "'")
+                            .contains(result)
+                            .doesNotContain("abc"));
+        } finally {
+            logger.detachAppender(appender);
+        }
+    }
+
+    @Test
+    void aFetchWithANonNumericCounterStillFailsLoudlyBecauseItChangesNothing() {
+        TwilioStub.SERVER.stubFor(get(urlPathEqualTo(TwilioStub.MESSAGE_PATH))
+                .willReturn(aResponse()
+                        .withBody(TwilioStub.messageJson("delivered", TwilioStub.TO, TwilioStub.FROM)
+                                .replace("\"num_segments\":\"1\"", "\"num_segments\":\"abc\""))));
+
+        assertThatThrownBy(() -> run(TwilioAction.FETCH_MESSAGE, "messageSid", TwilioStub.MESSAGE_SID))
+                .isInstanceOf(TwilioException.class)
+                .hasMessageContaining("non-numeric 'num_segments'");
+    }
+
     @Test
     void sendsASmsWithTheAccountsDefaultSenderAndBasicAuthentication() {
         stubSend(201, TwilioStub.messageJson("queued", TwilioStub.TO, TwilioStub.FROM));

@@ -1,0 +1,23 @@
+id: kubernetes-job
+kind: connector
+title: "Kubernetes Job"
+shortDescription: "Runs a Kubernetes Job from a BPMN service task and continues the process when it finishes, with success and failure mapping, a bounded log tail and cleanup."
+icon: "🔌"
+buildSystem: maven
+compatibility: [2.0, 2.1, 2.2]
+since: 2.2
+status: incubating
+operatonVersion: "2.2"
+technologies:
+  - { name: "Kubernetes Jobs" }
+  - { name: "Fabric8 Kubernetes Client", version: "7.9", property: fabric8.version }
+tags:
+  - { label: "Java", category: runtime }
+  - { label: "Incubating", category: concept }
+coordinates:
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.kubernetes-job", artifactId: kubernetes-job-connector, version: "0.1.0" }
+  - { type: maven, groupId: "io.github.kthoms.operaton.connector.kubernetes-job", artifactId: kubernetes-job-connector-spring-boot-starter, label: "Spring Boot starter", version: "0.1.0" }
+authors:
+  - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
+license: "Apache-2.0"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/connectors/kubernetes-job/README.md"

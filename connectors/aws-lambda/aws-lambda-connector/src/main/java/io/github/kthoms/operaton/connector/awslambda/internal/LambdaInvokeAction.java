@@ -19,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.operaton.bpm.engine.delegate.BpmnError;
+import org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl;
 import org.operaton.bpm.engine.variable.value.FileValue;
 
 /**
@@ -36,6 +37,9 @@ public final class LambdaInvokeAction {
 
     /** The {@code X-Amz-Function-Error} value of an error the function raised and returned deliberately. */
     private static final String HANDLED = "Handled";
+
+    /** Lambda's quota for the response of a synchronous invocation, in bytes (6 MB); a character is at least a byte. */
+    static final long MAX_SYNC_RESPONSE_BYTES = 6L * 1024 * 1024;
 
     /** The parameters of the operation; any other name on a call fails it. */
     public static final Set<String> PARAMETER_NAMES = Set.of(
@@ -55,7 +59,31 @@ public final class LambdaInvokeAction {
         return execute(LambdaRegistry.current(), parameters);
     }
 
+    /**
+     * The connector path: the texts of the result are returned as they are and reach variables only through the
+     * modeller's output mapping.
+     */
     public static Map<String, Object> execute(LambdaRegistry registry, Map<String, Object> parameters) {
+        return run(registry, parameters, null);
+    }
+
+    /**
+     * The delegate path: the result is stored as variables by the caller through {@link LongText}. A synchronous call
+     * (its response can be longer than any {@code string-variable-limit}) is refused before the call when the
+     * engine cannot store such text, because a failure to store the result after the
+     * function ran would make every job retry invoke it again.
+     */
+    public static Map<String, Object> executeForVariables(
+            LambdaRegistry registry, Map<String, Object> parameters, ProcessEngineConfigurationImpl configuration) {
+        if (configuration == null) {
+            throw new LambdaConnectorException(
+                    ID + ": cannot store the result as variables: no process engine" + " configuration is active");
+        }
+        return run(registry, parameters, configuration);
+    }
+
+    private static Map<String, Object> run(
+            LambdaRegistry registry, Map<String, Object> parameters, ProcessEngineConfigurationImpl configuration) {
         Params p = new Params(ID, parameters);
         p.rejectUnknown(PARAMETER_NAMES);
         LambdaConnection connection = registry.connection(p.string("connection"));
@@ -64,6 +92,19 @@ public final class LambdaInvokeAction {
                 ? InvocationType.parse(p.string("invocationType"))
                 : InvocationType.REQUEST_RESPONSE;
         FunctionErrorMode errorMode = functionErrorMode(p);
+        int limit = registry.stringVariableLimit();
+        if (configuration != null && type != InvocationType.EVENT) {
+            // a synchronous response is at most 6 MB, more than any string-variable-limit; an asynchronous (Event)
+            // invocation has only the request id, the executed version and an unexpected body, which the delegate
+            // leaves unset when it cannot store them after the confirmed call (ERR-9)
+            LongText.requireStorable(
+                    configuration,
+                    "invoke " + functionName,
+                    "its result can hold a text of up to " + MAX_SYNC_RESPONSE_BYTES + " characters"
+                            + " (a synchronous response is at most 6 MB), more than the string-variable-limit of "
+                            + limit,
+                    (int) Math.min(MAX_SYNC_RESPONSE_BYTES, Integer.MAX_VALUE));
+        }
         InvokeCall call = new InvokeCall(
                 functionName,
                 p.string("qualifier"),
@@ -74,7 +115,6 @@ public final class LambdaInvokeAction {
 
         InvokeResult result = connection.invoke(call);
 
-        int limit = registry.stringVariableLimit();
         String payloadText = result.payload().length == 0 ? null : new String(result.payload(), StandardCharsets.UTF_8);
         String errorType = null;
         String errorMessage = null;
@@ -98,7 +138,6 @@ public final class LambdaInvokeAction {
             }
         }
 
-        boolean overflow = payloadText != null && payloadText.length() > limit;
         Map<String, Object> out = new HashMap<>();
         out.put("functionName", functionName);
         out.put("invocationType", type.awsName());
@@ -106,11 +145,10 @@ public final class LambdaInvokeAction {
         out.put("requestId", result.requestId());
         out.put("executedVersion", result.executedVersion());
         out.put("functionError", result.functionError());
-        out.put("errorType", Text.cut(errorType, limit));
-        out.put("errorMessage", Text.cut(errorMessage, limit));
-        out.put("payload", overflow ? null : payloadText);
+        out.put("errorType", errorType);
+        out.put("errorMessage", errorMessage);
+        out.put("payload", payloadText);
         out.put("payloadLength", result.payload().length);
-        out.put("payloadOverflow", overflow);
         out.put("payloadBytes", result.payload());
         out.put("logTail", result.logTail());
         return out;

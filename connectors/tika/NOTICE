@@ -1,0 +1,51 @@
+Operaton Apache Tika connector
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+This extension contains code ported from CIB seven connect/ai-agent
+https://github.com/cibseven/cibseven/tree/main/connect/ai-agent
+Apache License 2.0, Copyright CIB software GmbH and/or licensed to CIB software GmbH
+The upstream LICENSE at v3.0.0 has no copyright line. The NOTICE file of that project (root NOTICE at v3.0.0),
+reproduced as Apache License 2.0 section 4(d) requires:
+
+    Camunda
+    Copyright 2013-2025 Camunda Services GmbH
+
+    This product includes software developed by The Apache Software
+    Foundation (http://www.apache.org/).
+
+    This product includes software developed by Odysseus Software GmbH
+    (http://www.odysseus.de/).
+
+    This product includes software developed by Quartz
+    (http://www.quartz-scheduler.org/)
+
+Source: https://github.com/cibseven/cibseven/blob/v3.0.0/NOTICE
+
+Ported files (original header kept, "Ported from" line added):
+- tika-connector/src/main/java/io/github/kthoms/operaton/connector/tika/internal/LongText.java
+  (from AgentResponseImpl via connectors/pdf and connectors/ai-llm internal/LongText.java:
+  texts over the string-variable-limit stored as JSON object values)
+
+Libraries this extension depends on (none of them is copied into this repository; the artifact declares them as
+Maven dependencies, resolved from Maven Central), by license, as declared in their POMs, for Apache Tika 3.4.0:
+
+- Apache License 2.0: Apache Tika (tika-core, tika-parser-text-module, tika-parser-html-module,
+  tika-parser-xml-module, tika-parser-miscoffice-module, tika-parser-microsoft-module, tika-parser-mail-module,
+  tika-parser-mail-commons, tika-parser-zip-commons, tika-parser-xmp-commons, tika-langdetect-optimaize), Apache POI,
+  Apache Commons (io, codec, csv, compress, lang3, collections4, math3, logging), Apache Log4j API, Apache XMLBeans,
+  Apache PDFBox JempBox and XmpBox (XMP metadata only, not the PDF parser), Apache James mime4j, Jackcess and
+  Jackcess Encrypt, java-libpst, SparseBitSet, Optimaize language-detector, JSONIC, Google Guava, JetBrains
+  annotations.
+- MIT License: jsoup, Bouncy Castle (bcprov, bcpkix, bcutil, bcjmail; the Bouncy Castle licence).
+- BSD 3-Clause / Eclipse Distribution License 1.0: curvesapi, Jakarta XML Binding API, Jakarta Activation API, the
+  Eclipse GlassFish JAXB runtime, its angus-activation runtime (Eclipse Angus Activation, EDL 1.0) and its txw2 and
+  istack-commons modules.
+- ICU License (permissive, MIT-style; Copyright International Business Machines Corporation and others): the charset
+  detector inside tika-parser-text-module (org.apache.tika.parser.txt), which Apache Tika derives from ICU4J. It is no
+  separate dependency; Tika's LICENSE.txt carries it under "Charset detection code from ICU4J".
+
+Excluded on purpose: com.github.albfernandez:juniversalchardet, which the Tika text module declares and which is
+tri-licensed MPL 1.1 / GPL 3.0 / LGPL 3.0. The artifact's POM excludes it; Tika's ICU-derived charset detector
+remains (see the ICU License above).

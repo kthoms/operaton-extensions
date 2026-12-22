@@ -63,7 +63,6 @@ Spring Boot: the starter registers the plugin from properties and exposes a `Cor
 
 Shared engine or distribution: put the jar into the shared `lib/` folder and register the plugin in `bpm-platform.xml`. The engine converts a plugin property only to `int`, `long`, `float` or `boolean` and otherwise passes the text on, and the `Duration`, `double` and `Boolean` setters cannot be reached that way, so each has a counterpart with its own name. The engine reads each `<property>` text as written, so it is not trimmed (`<property name="maxAttempts"> 5 </property>` fails with a number format error; the text setters below strip their own elements), and it resolves `${name}` against the JVM's system properties (an undefined name becomes the empty string); this was checked in the engine sources of 2.0, 2.1 and 2.2.
 
-
 ```xml
 <plugin>
   <class>io.github.kthoms.operaton.plugin.correlationinbox.CorrelationInboxPlugin</class>
@@ -223,3 +222,32 @@ Tests: engine tests on embedded H2 run the delivery jobs by hand with a frozen c
 - Ambiguity detection asks the engine's `CorrelationHandler.correlateMessage` first (it returns `null` for "no match" and throws `MismatchingMessageCorrelationException` only for more than one match), then correlates through the public `MessageCorrelationBuilder`. No parsing of exception messages.
 - Best guesses: the defaults (10 s, factor 2, cap 1 h, 10 attempts, 3 job retries), `Duration` setters, the table name, message id unique per database, no default time to live, `deadReason` and `lastError` stored in the row, delivered entries retained until purged.
 - Not in this extension: broadcast correlation, ordering guarantees, structured (object) variables, other databases than H2 and PostgreSQL, a Cockpit plugin or REST API (the table and `CorrelationInbox` are the interface), metrics.
+
+## Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of `CorrelationInboxPlugin` | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | parameter of the `preInit` and `postInit` hooks, where the job handler and session factory are registered; `CorrelationInbox` and the job handler also read the running engine's configuration (job handlers, command executor, correlation handler) | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEnginePlugin` | the Spring Boot starter registers the plugin as a `ProcessEnginePlugin` bean | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.interceptor.CommandContext` | the transaction context of the inbox steps: tenant manager, job manager, database session, runtime service; the parameter of the job handler and of `onDelete` | none: public services each open their own command, while the inbox steps share the caller's transaction and session | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandExecutor` | `CorrelationInbox` runs its public operations through `getCommandExecutorTxRequired()` | none: the public API has no command executor | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.jobexecutor.JobHandler` | `CorrelationInboxJobHandler` is registered as the custom job type of the scheduled deliveries | none: custom job types are registered only on the impl configuration | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.jobexecutor.JobHandlerConfiguration` | `InboxJobConfiguration` implements it: the payload (the entry id) of each delivery job | none: the job handler contract is typed with this interface | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.TenantManager` | checks the tenants the caller may see (`isAuthenticatedTenant`) and may submit for | none found: the tenant check is on the impl manager | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.util.ClockUtil` | the inbox's current time for due times, expiry and retries | none: no clock in the public API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.MessageCorrelationBuilderImpl` | `executionsOnly()` restricts a delivery to waiting executions, and the builder is wrapped into a `CorrelationSet` | none: the public `MessageCorrelationBuilder` has no executions-only switch (the code's own comment says so) | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.context.Context` | `Context.getCommandContext()` in `onDelete`, to reach the current command | none: no public equivalent of the current command context | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.ExecutionEntity` | parameter of the job handler's `execute`, mandated by the job handler contract | none: the job handler contract is typed with this entity | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.JobEntity` | parameter of `onDelete`; the job found by `getJobManager().findJobById` on cancel | none: the public `Job` is a read model; the job handler contract is typed with this entity | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.MessageEntity` | the delivery job, created in `schedule` with the handler type and configuration and sent to the job manager | none: creating a job of a custom type is impl only | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.runtime.CorrelationHandlerResult` | the result of the engine's correlation handler, read for the match | none found: `MessageCorrelationBuilder.correlateWithResult()` opens its own command, while the inbox matches inside the job's command and without the user's authorization | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.runtime.CorrelationSet` | the match conditions, built from the impl builder and passed to the correlation handler | none: built from the impl builder (see `MessageCorrelationBuilderImpl`) | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.cfg.TransactionContext` | `InboxTxSession` attaches its commit and rollback listeners to the transaction context | none: transaction listeners are impl only | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.cfg.TransactionState` | the `COMMITTING` and `ROLLINGBACK` states of those listeners | none: transaction listeners are impl only | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.cfg.standalone.StandaloneTransactionContext` | the listeners are attached only when the engine runs standalone (`instanceof` check) | none: transaction listeners are impl only | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.Session` | `InboxTxSession` implements it: it commits or rolls back the database connection with the command | none: no public session SPI | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.SessionFactory` | `InboxTxSession.Factory`, registered through `customSessionFactories` | none: no public session SPI | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.db.sql.DbSqlSession` | reached via `commandContext.getDbSqlSession()` (no import, caught by eye, not the `CODE-13` grep): its underlying MyBatis `SqlSession` and JDBC `Connection`, which the inbox writes to directly and registers with `InboxTxSession` | none: raw JDBC on the command's own connection has no public equivalent | no (grandfathered) |

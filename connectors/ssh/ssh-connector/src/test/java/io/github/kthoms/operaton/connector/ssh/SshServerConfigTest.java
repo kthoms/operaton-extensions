@@ -30,7 +30,7 @@ class SshServerConfigTest {
     private static void assertInvalid(Consumer<SshServerConfig> change, String message) {
         SshServerConfig config = valid();
         change.accept(config);
-        assertThatThrownBy(() -> config.validate("web", SshServerConfig.DEFAULT_STRING_VARIABLE_LIMIT))
+        assertThatThrownBy(() -> config.validate("web"))
                 .isInstanceOf(SshConnectorException.class)
                 .hasMessageStartingWith("SSH server 'web': ")
                 .hasMessageContaining(message)
@@ -39,13 +39,12 @@ class SshServerConfigTest {
 
     @Test
     void aCompleteConfigurationIsValid() {
-        assertThatCode(() -> valid().validate("web", SshServerConfig.DEFAULT_STRING_VARIABLE_LIMIT))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> valid().validate("web")).doesNotThrowAnyException();
         SshServerConfig config = valid();
         assertThat(config.getPort()).isEqualTo(22);
         assertThat(config.getCommandTimeout()).isEqualTo(Duration.ofMinutes(5));
         assertThat(config.getMaxOutputBytes())
-                .as("unset: the string-variable-limit applies")
+                .as("unset: the default of 65536 applies")
                 .isNull();
     }
 
@@ -57,10 +56,9 @@ class SshServerConfigTest {
         assertInvalid(c -> c.setUsername(null), "username is required");
         assertInvalid(c -> c.setPassword(""), "set password or private-key");
         assertInvalid(c -> c.setPrivateKeyPassphrase("pass"), "private-key-passphrase requires private-key");
-        assertInvalid(
-                c -> c.setMaxOutputBytes(0), "max-output-bytes must be between 1 and 2000, the string-variable-limit");
-        assertInvalid(
-                c -> c.setMaxOutputBytes(-1), "max-output-bytes must be between 1 and 2000, the string-variable-limit");
+        assertInvalid(c -> c.setMaxOutputBytes(0), "max-output-bytes must be between 1 and 1048576, was 0");
+        assertInvalid(c -> c.setMaxOutputBytes(-1), "max-output-bytes must be between 1 and 1048576, was -1");
+        assertInvalid(c -> c.setMaxOutputBytes(1048577), "max-output-bytes must be between 1 and 1048576, was 1048577");
         assertInvalid(c -> c.setConnectTimeout(Duration.ZERO), "connect-timeout must be a positive duration");
         assertInvalid(c -> c.setAuthTimeout(null), "auth-timeout must be a positive duration");
         assertInvalid(c -> c.setCommandTimeout(Duration.ofSeconds(-1)), "command-timeout must be a positive duration");
@@ -76,8 +74,7 @@ class SshServerConfigTest {
         assertThat(config.getHeartbeatMaxMissed()).isEqualTo(3);
         config.setHeartbeatInterval(Duration.ZERO);
         config.setHeartbeatMaxMissed(0); // irrelevant while the heartbeat is off
-        assertThatCode(() -> config.validate("web", SshServerConfig.DEFAULT_STRING_VARIABLE_LIMIT))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> config.validate("web")).doesNotThrowAnyException();
         assertThat(config.copy().getHeartbeatInterval()).isEqualTo(Duration.ZERO);
     }
 
@@ -85,49 +82,51 @@ class SshServerConfigTest {
     void theHeartbeatIntervalIsZeroOrAtLeastOneMillisecond() {
         SshServerConfig config = valid();
         config.setHeartbeatInterval(Duration.ZERO);
-        assertThatCode(() -> config.validate("web", SshServerConfig.DEFAULT_STRING_VARIABLE_LIMIT))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> config.validate("web")).doesNotThrowAnyException();
         config.setHeartbeatInterval(Duration.ofMillis(1));
-        assertThatCode(() -> config.validate("web", SshServerConfig.DEFAULT_STRING_VARIABLE_LIMIT))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> config.validate("web")).doesNotThrowAnyException();
         assertInvalid(c -> c.setHeartbeatInterval(Duration.ofNanos(999_000)), "heartbeat-interval must be zero");
     }
 
     @Test
-    void theOutputCapDefaultsToTheStringVariableLimitOf2000AndCannotExceedIt() {
-        // stdout and stderr become string variables: NVARCHAR2(2000) on Oracle, varchar(4000) elsewhere;
-        // a larger cap would let the flush fail after the command ran, and a job retry would run it again
+    void theOutputCapDefaultsTo64KiBAndIsIndependentOfTheStringVariableLimit() {
+        // stdout and stderr up to the string-variable-limit are string variables, longer output is a JSON
+        // object value: the cap is a size cap of its own and may exceed the limit
         try (SshServer server = new SshServer("web", valid())) {
             assertThat(server.settings().stringVariableLimit()).isEqualTo(2000);
-            assertThat(server.settings().maxOutputBytes()).isEqualTo(2000);
+            assertThat(server.settings().maxOutputBytes()).isEqualTo(65536);
+            assertThat(server.outputCap(null)).isEqualTo(65536);
+            assertThat(server.outputCap(10)).isEqualTo(10);
+            assertThatThrownBy(() -> server.outputCap(65537))
+                    .isInstanceOf(SshConnectorException.class)
+                    .hasMessageContaining("exceeds the max-output-bytes 65536");
         }
-        assertInvalid(
-                c -> c.setMaxOutputBytes(2001),
-                "max-output-bytes must be between 1 and 2000, the string-variable-limit, was 2001. stdout and "
-                        + "stderr become string variables, which Operaton stores in at most 2000 characters on Oracle");
-        SshServerConfig atTheDefault = valid();
-        atTheDefault.setMaxOutputBytes(2000);
-        assertThatCode(() -> new SshServer("web", atTheDefault).close()).doesNotThrowAnyException();
+        SshServerConfig large = valid();
+        large.setMaxOutputBytes(SshServerConfig.MAX_MAX_OUTPUT_BYTES);
+        try (SshServer server = new SshServer("web", large)) {
+            assertThat(server.settings().maxOutputBytes()).isEqualTo(1048576);
+        }
+        SshServerConfig small = valid();
+        small.setMaxOutputBytes(1);
+        assertThatCode(() -> new SshServer("web", small).close()).doesNotThrowAnyException();
     }
 
     @Test
-    void aRaisedStringVariableLimitAllowsUpTo4000() {
-        SshServerConfig raised = valid();
-        raised.setMaxOutputBytes(4000);
-        try (SshServer server = new SshServer("web", raised, 4000)) {
-            assertThat(server.settings().maxOutputBytes()).isEqualTo(4000);
+    void theStringVariableLimitIsValidatedFrom1To4000() {
+        SshServerConfig capAboveTheLimit = valid();
+        capAboveTheLimit.setMaxOutputBytes(4001);
+        try (SshServer server = new SshServer("web", capAboveTheLimit, 4000)) {
+            assertThat(server.settings().maxOutputBytes()).isEqualTo(4001);
             assertThat(server.settings().stringVariableLimit()).isEqualTo(4000);
         }
         try (SshServer server = new SshServer("web", valid(), 4000)) {
             assertThat(server.settings().maxOutputBytes())
-                    .as("the default follows the limit")
-                    .isEqualTo(4000);
+                    .as("the default does not follow the limit")
+                    .isEqualTo(65536);
         }
-        SshServerConfig tooLarge = valid();
-        tooLarge.setMaxOutputBytes(4001);
-        assertThatThrownBy(() -> new SshServer("web", tooLarge, 4000))
-                .isInstanceOf(SshConnectorException.class)
-                .hasMessageStartingWith("SSH server 'web': max-output-bytes must be between 1 and 4000");
+        for (int valid : new int[] {1, 2000, 4000}) {
+            assertThatCode(() -> new SshServer("web", valid(), valid).close()).doesNotThrowAnyException();
+        }
         for (int invalid : new int[] {0, 4001}) {
             assertThatThrownBy(() -> new SshServer("web", valid(), invalid))
                     .isInstanceOf(SshConnectorException.class)
@@ -155,8 +154,7 @@ class SshServerConfigTest {
     void acceptsAnMd5Fingerprint() {
         SshServerConfig config = valid();
         config.setHostKeyFingerprint("MD5:7b:a9:3a:4c:66:42:1f:52:0e:35:bd:2a:3c:07:4a:1b");
-        assertThatCode(() -> config.validate("web", SshServerConfig.DEFAULT_STRING_VARIABLE_LIMIT))
-                .doesNotThrowAnyException();
+        assertThatCode(() -> config.validate("web")).doesNotThrowAnyException();
     }
 
     @Test

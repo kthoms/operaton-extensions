@@ -7,6 +7,7 @@ package io.github.kthoms.operaton.connector.cloudevents.spring;
 import io.github.kthoms.operaton.connector.cloudevents.inbound.CloudEventRoute;
 import io.github.kthoms.operaton.connector.cloudevents.inbound.CloudEventsHandler;
 import io.github.kthoms.operaton.connector.cloudevents.inbound.DuplicateResponse;
+import io.github.kthoms.operaton.connector.cloudevents.internal.LongText;
 import io.github.kthoms.operaton.connector.cloudevents.outbound.AfterCommitDispatcher;
 import io.github.kthoms.operaton.connector.cloudevents.outbound.CloudEventTarget;
 import io.github.kthoms.operaton.connector.cloudevents.outbound.DeliveryFailureMode;
@@ -29,6 +30,13 @@ public class CloudEventsConnectorProperties {
     /** The target used when a task names none; optional when there is exactly one target. */
     private String defaultTarget;
 
+    /**
+     * The longest text stored as a string variable, 1 to 4000 (default 2000, the text column on Oracle; 4000 fits the
+     * other databases). A longer text (a mapped inbound value, the id, type or source the delegate writes) is stored as
+     * a JSON object value, which needs Spin JSON.
+     */
+    private int stringVariableLimit = LongText.DEFAULT_STRING_VARIABLE_LIMIT;
+
     private final Delivery delivery = new Delivery();
     private final Inbound inbound = new Inbound();
 
@@ -46,6 +54,14 @@ public class CloudEventsConnectorProperties {
 
     public void setDefaultTarget(String defaultTarget) {
         this.defaultTarget = defaultTarget;
+    }
+
+    public int getStringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    public void setStringVariableLimit(int stringVariableLimit) {
+        this.stringVariableLimit = stringVariableLimit;
     }
 
     public Delivery getDelivery() {
@@ -251,11 +267,6 @@ public class CloudEventsConnectorProperties {
         private boolean allowUnauthenticated;
 
         private DataSize maxBodySize = DataSize.ofBytes(CloudEventsHandler.DEFAULT_MAX_BODY_SIZE);
-        /**
-         * The longest string a mapped variable may have, 1 to 4000 (default 2000, the text column on Oracle; 4000 fits
-         * the other databases); longer values are refused with 422.
-         */
-        private int maxVariableLength = CloudEventsHandler.DEFAULT_MAX_VARIABLE_LENGTH;
         /** The answer to a duplicate event: {@code OK} (200) or {@code CONFLICT} (409). */
         private DuplicateResponse onDuplicate = DuplicateResponse.OK;
         /** Origins that may pass the webhook validation handshake; empty: every origin. */
@@ -306,12 +317,17 @@ public class CloudEventsConnectorProperties {
             this.allowUnauthenticated = allowUnauthenticated;
         }
 
-        public int getMaxVariableLength() {
-            return maxVariableLength;
-        }
-
+        /**
+         * Retired: a mapped text over the limit is no longer a 422 but stored as a JSON object value. Refuses the old
+         * property so that it is not ignored silently.
+         *
+         * @throws IllegalArgumentException always
+         */
         public void setMaxVariableLength(int maxVariableLength) {
-            this.maxVariableLength = maxVariableLength;
+            throw new IllegalArgumentException("inbound.max-variable-length was replaced by the setting"
+                    + " operaton.extensions.connector.cloudevents.string-variable-limit (1 to 4000, default 2000): a"
+                    + " longer text is no longer a 422 but stored as a JSON object value, which needs Spin JSON;"
+                    + " remove inbound.max-variable-length");
         }
 
         public DataSize getMaxBodySize() {

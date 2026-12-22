@@ -18,6 +18,7 @@
     <property name="processEnginePlugins">
       <list>
         <bean class="org.operaton.connect.plugin.impl.ConnectProcessEnginePlugin"/>
+        <bean class="org.operaton.spin.plugin.impl.SpinProcessEnginePlugin"/>
         <bean class="io.github.kthoms.operaton.connector.sms.SmsConnectorPlugin">
           <property name="defaultConfig" value="twilio"/>
           <!-- three attempts, a minute apart; the tests run the jobs themselves -->

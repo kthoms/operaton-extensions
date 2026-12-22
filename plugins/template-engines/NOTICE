@@ -1,0 +1,33 @@
+Operaton Template Engines
+Copyright 2026 the Operaton Extensions contributors
+
+Licensed under the Apache License, Version 2.0.
+
+Third-party code
+================
+
+- camunda-community-hub/camunda-7-template-engines-jsr223
+  https://github.com/camunda-community-hub/camunda-7-template-engines-jsr223
+  Apache-2.0, Copyright Camunda Services GmbH and/or licensed to Camunda Services GmbH (upstream file headers at release 2.2.0, tag commit 7f9637b4f8254bac26ba75c6f323141571f6135a)
+  The upstream LICENSE has no copyright line. The NOTICE file of that project (at commit 7f9637b4f8254bac26ba75c6f323141571f6135a, release 2.2.0), reproduced as Apache License
+  2.0 section 4(d) requires:
+
+      Camunda
+      Copyright 2014-2023 Camunda Services GmbH
+
+  Ported (original header kept, "Ported from" line added; the header lists what changed) into template-engines-plugin:
+  - VelocityScriptEngine.java (from the velocity module's VelocityScriptEngine: the JSR 223 wrapper, restructured on
+    TemplateScriptEngine, strict references, class path resource loader, secure introspection)
+  - VelocityScriptEngineFactory.java (from the velocity module's VelocityScriptEngineFactory)
+  - META-INF/services/javax.script.ScriptEngineFactory (the registration pattern of the upstream modules)
+
+  The Mustache and Thymeleaf script engines, the shared base classes (TemplateScriptEngine, TemplateScriptEngineFactory,
+  LibraryVersion) and all tests are written for this repository; the upstream project has no such engines.
+
+Dependencies of the released artifact (binary dependencies, not copied code)
+============================================================================
+
+- Mustache.java (com.github.spullara.mustache.java:compiler), Apache-2.0
+- Apache Velocity Engine (org.apache.velocity:velocity-engine-core) and Apache Commons Lang, Apache-2.0
+- Thymeleaf (org.thymeleaf:thymeleaf), AttoParser, Unbescape and OGNL, Apache-2.0; OGNL needs Javassist, which is
+  licensed under MPL-1.1, LGPL-2.1 or Apache-2.0 at the user's choice: it is used under the Apache License 2.0

@@ -20,9 +20,9 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * The class: every provider's {@link ChatResult#responseBody()} is cut to the string-variable limit
- * (default 2000, the engine's text column on Oracle; at most 4000, the column elsewhere), so the
- * {@code responseBody} result always fits a string variable. A body up to the limit is kept whole.
+ * The class: every provider's {@link ChatResult#responseBody()} is the whole answer, whatever the
+ * string-variable limit (default 2000, the engine's text column on Oracle; at most 4000, the column elsewhere):
+ * the delegate stores a longer text as a JSON object value, the connector returns it whole.
  */
 class ResponseBodyLimitTest {
 
@@ -71,62 +71,39 @@ class ResponseBodyLimitTest {
         return head + "x".repeat(length - head.length() - 2) + "\"}";
     }
 
-    @ParameterizedTest(name = "{0}, limit {1}, body of {2}")
+    @ParameterizedTest(name = "{0}, body of {1}")
     @CsvSource({
-        "slack-api, 2000, 2000",
-        "slack-api, 2000, 2001",
-        "slack-api, 4000, 4000",
-        "slack-api, 4000, 4001",
-        "slack-webhook, 2000, 2000",
-        "slack-webhook, 2000, 2001",
-        "slack-webhook, 4000, 4001",
-        "teams-webhook, 2000, 2000",
-        "teams-webhook, 2000, 2001",
-        "teams-webhook, 4000, 4001",
-        "mattermost-webhook, 2000, 2000",
-        "mattermost-webhook, 2000, 2001",
-        "mattermost-webhook, 4000, 4001",
-        "mattermost-api, 2000, 2000",
-        "mattermost-api, 2000, 2001",
-        "mattermost-api, 4000, 4001",
-        "generic-webhook, 2000, 2000",
-        "generic-webhook, 2000, 2001",
-        "generic-webhook, 4000, 4000",
-        "generic-webhook, 4000, 4001"
+        "slack-api, 2000",
+        "slack-api, 2001",
+        "slack-api, 4000",
+        "slack-api, 4001",
+        "slack-webhook, 2000",
+        "slack-webhook, 2001",
+        "slack-webhook, 4001",
+        "teams-webhook, 2000",
+        "teams-webhook, 2001",
+        "teams-webhook, 4001",
+        "mattermost-webhook, 2000",
+        "mattermost-webhook, 2001",
+        "mattermost-webhook, 4001",
+        "mattermost-api, 2000",
+        "mattermost-api, 2001",
+        "mattermost-api, 4001",
+        "generic-webhook, 2000",
+        "generic-webhook, 2001",
+        "generic-webhook, 4000",
+        "generic-webhook, 4001"
     })
-    void everyProviderCutsTheResponseBodyToTheLimit(String providerId, int limit, int length) {
+    void everyProviderReturnsTheWholeResponseBody(String providerId, int length) {
         Provider provider = PROVIDERS.get(providerId);
         String body = provider.body().apply(length);
         assertThat(body).hasSize(length);
         wm.stubFor(post(provider.path()).willReturn(aResponse().withStatus(200).withBody(body)));
-        ChatClient client = limit == ChatClient.DEFAULT_STRING_VARIABLE_LIMIT
-                ? new ChatClient(providerId, provider.config().apply(wm))
-                : new ChatClient(providerId, provider.config().apply(wm), limit);
+        ChatClient client = new ChatClient(providerId, provider.config().apply(wm));
 
         ChatResult result = client.send(ChatMessage.builder().text("hi").build());
 
-        assertThat(result.responseBody()).isEqualTo(body.substring(0, Math.min(length, limit)));
-    }
-
-    @ParameterizedTest(name = "limit {0}")
-    @ValueSource(ints = {2000, 4000})
-    void theCutNeverSplitsASurrogatePair(int limit) {
-        // an emoji (two chars) whose high surrogate is the last char the limit would keep
-        String body = "g".repeat(limit - 1) + "\uD83D\uDE00" + "tail";
-        wm.stubFor(post("/relay/messages")
-                .willReturn(aResponse()
-                        .withStatus(200)
-                        .withHeader("Content-Type", "text/plain; charset=UTF-8")
-                        .withBody(body)));
-        ChatClient client = new ChatClient("relay", Channels.generic(wm), limit);
-
-        String cut = client.send(ChatMessage.builder().text("hi").build()).responseBody();
-
-        assertThat(cut).isEqualTo("g".repeat(limit - 1));
-        assertThat(Character.isHighSurrogate(cut.charAt(cut.length() - 1))).isFalse();
-        // the emoji fits whole when the limit leaves room for both chars
-        assertThat(ChatClient.cut(body, limit + 1)).isEqualTo("g".repeat(limit - 1) + "\uD83D\uDE00");
-        assertThat(ChatClient.cut("\uD83D\uDE00", 1)).isEmpty();
+        assertThat(result.responseBody()).isEqualTo(body);
     }
 
     @ParameterizedTest

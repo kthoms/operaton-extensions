@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.logging.Logger;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.endpoint.ApiVersion;
@@ -73,9 +74,28 @@ class StalledDatabaseTest {
     @Autowired
     HealthContributorRegistry registry;
 
+    /**
+     * Every test starts from, and leaves behind, a database that answers: the gate is open and no evaluation of an
+     * earlier stall is still running. A probe reports DOWN "still running" while the stalled call of the previous
+     * test has not returned yet (it returns some milliseconds after the gate opens), and the first probe of a cold
+     * engine can exceed its 500 ms time-out, so a test that asserts the pre-stall probe is UP waits for that first.
+     */
+    @BeforeEach
+    void startFromAnAnsweringDatabase() {
+        openTheGateAndWaitUntilTheDatabaseAnswers();
+    }
+
     @AfterEach
-    void open() {
+    void leaveAnAnsweringDatabase() {
+        openTheGateAndWaitUntilTheDatabaseAnswers();
+    }
+
+    private void openTheGateAndWaitUntilTheDatabaseAnswers() {
         GATE.latch.countDown();
+        await().atMost(Duration.ofSeconds(30))
+                .untilAsserted(() -> assertThat(
+                                health.healthForPath("readiness").getStatus().getCode())
+                        .isEqualTo("UP"));
     }
 
     @Test

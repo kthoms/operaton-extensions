@@ -99,7 +99,7 @@ public final class SshServer implements AutoCloseable {
      * @param name the name of the server, used in messages
      * @param config the settings; validated here
      * @param stringVariableLimit the longest string variable of the engine's database, between 1 and
-     *     4000 (2000 on Oracle); the output cap defaults to it and cannot exceed it
+     *     4000 (2000 on Oracle); the delegate stores output up to this length as a string variable
      * @throws SshConnectorException for invalid settings, an unreadable private key, or when the SSH
      *     library offers no cipher or signature algorithm besides CBC and SHA-1 ones
      */
@@ -110,9 +110,10 @@ public final class SshServer implements AutoCloseable {
         // a private copy: whoever holds the object passed in cannot change host, credentials or the
         // trust anchor after validation
         this.config = Objects.requireNonNull(config, "config").copy();
-        this.config.validate(name, stringVariableLimit);
-        this.maxOutputBytes =
-                this.config.getMaxOutputBytes() != null ? this.config.getMaxOutputBytes() : stringVariableLimit;
+        this.config.validate(name);
+        this.maxOutputBytes = this.config.getMaxOutputBytes() != null
+                ? this.config.getMaxOutputBytes()
+                : SshServerConfig.DEFAULT_MAX_OUTPUT_BYTES;
         this.keyPairs = loadKeys(name, this.config);
         this.client = SshClient.setUpDefaultClient();
         client.setServerKeyVerifier(new HostKeyVerifier(name, this.config));
@@ -214,7 +215,7 @@ public final class SshServer implements AutoCloseable {
      */
     public SshCommandResult execute(SshCommand command) {
         Duration timeout = resolveTimeout(command.timeout());
-        int cap = resolveCap(command.maxOutputBytes());
+        int cap = outputCap(command.maxOutputBytes());
         startClient();
         ClientSession session = connect();
         try {
@@ -244,18 +245,25 @@ public final class SshServer implements AutoCloseable {
         return requested;
     }
 
-    private int resolveCap(Integer requested) {
+    /** The longest string variable of the engine's database, as configured for the plugin. */
+    public int stringVariableLimit() {
+        return stringVariableLimit;
+    }
+
+    /**
+     * The cap of stdout and of stderr, each, in bytes, for a call: the server's {@code
+     * max-output-bytes}, or the lower value the call asks for.
+     *
+     * @param requested the call's {@code maxOutputBytes}, or {@code null}
+     * @throws SshConnectorException when the call asks for less than 1 or for more than the server's cap
+     */
+    public int outputCap(Integer requested) {
         int limit = maxOutputBytes;
         if (requested == null) {
             return limit;
         }
         if (requested < 1) {
             throw new SshConnectorException("maxOutputBytes must be positive, was " + requested);
-        }
-        if (requested > stringVariableLimit) {
-            throw new SshConnectorException("maxOutputBytes must be at most " + stringVariableLimit
-                    + ", the string-variable-limit, was " + requested + ". "
-                    + SshServerConfig.stringVariableLimitReason());
         }
         if (requested > limit) {
             throw new SshConnectorException("maxOutputBytes " + requested + " exceeds the max-output-bytes " + limit
@@ -354,7 +362,7 @@ public final class SshServer implements AutoCloseable {
                 String stream = stdout.exceeded() ? "stdout" : "stderr";
                 throw new SshOutputTooLargeException(
                         "The command on SSH server '" + name + "' wrote more than " + cap + " bytes to " + stream
-                                + "; the channel was closed. Raise max-output-bytes of the server, or make the "
+                                + "; the channel was closed. Raise max-output-bytes of the server (and of the call), or make the "
                                 + "command print less",
                         stream,
                         cap);

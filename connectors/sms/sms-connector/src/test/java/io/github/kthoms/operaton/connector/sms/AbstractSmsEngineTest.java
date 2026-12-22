@@ -24,6 +24,7 @@ import org.operaton.bpm.engine.impl.persistence.entity.JobEntity;
 import org.operaton.bpm.engine.repository.Deployment;
 import org.operaton.bpm.engine.runtime.ProcessInstance;
 import org.operaton.bpm.engine.test.junit5.ProcessEngineExtension;
+import org.operaton.bpm.engine.variable.value.TypedValue;
 
 /**
  * Base of the engine tests: an embedded engine (H2) with the Connect plugin and the SMS plugin, whose
@@ -91,6 +92,18 @@ abstract class AbstractSmsEngineTest {
             throw new AssertionError("no variable '" + variable + "' in process instance " + instance.getId());
         }
         return value.getValue();
+    }
+
+    static TypedValue historicTyped(ProcessInstance instance, String variable) {
+        HistoricVariableInstance value = engine.getHistoryService()
+                .createHistoricVariableInstanceQuery()
+                .processInstanceId(instance.getId())
+                .variableName(variable)
+                .singleResult();
+        if (value == null) {
+            throw new AssertionError("no variable '" + variable + "' in process instance " + instance.getId());
+        }
+        return value.getTypedValue();
     }
 
     static boolean ended(ProcessInstance instance) {

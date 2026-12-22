@@ -31,7 +31,8 @@ public class TwilioConnectorAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public TwilioAccountRegistry twilioAccountRegistry(TwilioConnectorProperties properties) {
-        return new TwilioAccountRegistry(properties.getAccounts(), properties.getDefaultAccount());
+        return new TwilioAccountRegistry(
+                properties.getAccounts(), properties.getDefaultAccount(), properties.getStringVariableLimit());
     }
 
     @Bean

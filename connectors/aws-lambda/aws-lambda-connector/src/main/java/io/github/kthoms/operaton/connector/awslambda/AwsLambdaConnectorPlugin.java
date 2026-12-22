@@ -62,7 +62,8 @@ public class AwsLambdaConnectorPlugin extends AbstractProcessEnginePlugin implem
     }
 
     /**
-     * Length that text results and error messages are cut to, 1 to 4000, default 2000. Applies when
+     * Longest text the delegate stores as a String variable (a longer one becomes a JSON object value; error
+     * messages are cut to it), 1 to 4000, default 2000. Applies when
      * the plugin builds its own registry; with a ready registry, set it on the registry instead:
      * a different value here stops the engine at startup.
      */

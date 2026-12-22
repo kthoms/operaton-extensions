@@ -22,7 +22,7 @@ requirement ID.
    This creates `<kinds>/<name>/` (or `clients/<language>/`) from `tools/extension-template/` ([module-structure.md](module-structure.md)).
 4. **Fill the manifest** `extension.yml` ([schema](repository-design.md#the-manifest-extensionyml)):
    `title`, `shortDescription`, `since`, `compatibility` (start with the minors you can verify) and
-   `requires` and `operatonVersion` derived from it, `status` (with the `Incubating` tag while it is
+   `operatonVersion` derived from it, `technologies` (a connector's adapted systems), `status` (with the `Incubating` tag while it is
    incubating), `coordinates` (Maven groupId and artifactIds, or the registry package name), `tags`
    and `authors`. Leave the coordinates' `version` out: the release adds it. `check-structure.sh`
    rejects an inconsistent manifest and any `TODO` left in it. Keep the POM `<name>` and

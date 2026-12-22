@@ -1,0 +1,23 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/operaton
+    username: operaton
+    password: operaton
+operaton:
+  bpm:
+    admin-user:
+      id: demo
+      password: demo
+    database:
+      schema-update: true
+  extensions:
+    connector:
+      kubernetes-job:
+        # the k3s cluster of compose.yaml writes this kubeconfig (relative to the example folder)
+        kubeconfig: k3s/kubeconfig.yaml
+        allowed-namespaces: default
+        # the image of the Jobs: a process may run exactly this one
+        allowed-images: busybox:1\.37\.0
+        allowed-env-names: CUSTOMER_FILE
+        default-active-deadline: PT10M
+        max-active-deadline: PT30M

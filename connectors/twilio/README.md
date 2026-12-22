@@ -151,6 +151,14 @@ A WhatsApp template:
 </bpmn:serviceTask>
 ```
 
+### Long texts and the string-variable-limit
+
+A string variable is stored in a column of 2000 characters on Oracle and 4000 on other databases. A delegate stores a result text longer than `string-variable-limit` (default 2000, 1 to 4000; any other value stops the engine) as an object value in the JSON data format, which reads back as the same string in expressions and delegates; that needs Spin JSON (`operaton-engine-plugin-spin`, `operaton-spin-dataformat-json-jackson`) in the engine and fails with an explanation without it. In practice only `errorMessage` can be that long. A connector leaves storing to your output mapping.
+
+A send, a verification start and a code check must not fail while storing their result, because the job would run again and send the message or the code again. A delegate therefore computes before the call, for the operation and for the results the call does not list in `omitResults`, the longest text its result can hold. The numbers: SIDs 34 characters (two letters and 32 hex digits); message dates 31 (RFC 2822, for example `Thu, 30 Jul 2015 20:12:31 +0000`); message `status` up to 19 (`partially_delivered`), `direction` up to 14 (`outbound-reply`); message `to` and `from` up to 25 (`whatsapp:` plus an E.164 number of 16 characters; an alphanumeric sender id is 11); `priceUnit` 3; verification `status` up to 20 (`max_attempts_reached`), `channel` up to 8 (`whatsapp`) and verification `to` up to 254 (an email address, RFC 5321; a phone number is 16). Twilio's `errorMessage` (the [Message resource](https://www.twilio.com/docs/messaging/api/message-resource) documents a nullable string without a maximum) is **assumed** to fit 512 characters and `price` (a decimal string, also without a documented maximum) 32: assumptions, not documented numbers. That makes the bound **512** for `twilio-send-message` (**34** when the call lists `errorMessage` in `omitResults`, because the SID and the dates still have to be stored) and **254** for `twilio-verify-start` and `twilio-verify-check` (they have no `errorMessage`, so `omitResults=errorMessage` is rejected there as not a result of the operation). If the bound exceeds `string-variable-limit` and the engine has no JSON serializer, the operation is refused before any request. With the default limit of 2000 these operations need no Spin; a send needs it with a limit below 512, a verification with a limit below 254. `twilio-fetch-message` is not refused: a read changes nothing, so a failure to store the result is harmless to repeat.
+
+After Twilio confirmed a send, a verification start or a code check, nothing fails the job any more (`ERR-9`; a retry would send the message or the code again). Two things can leave a result variable unset after a confirmed call, each with a `WARN` (operation, account, Twilio SID, the result name; never the value) and every other result variable still set. First, a result text longer than `string-variable-limit` when the engine has no JSON serializer (in practice Twilio's `errorMessage`, beyond the assumed 512 characters): `twilioErrorMessage` (with your `resultPrefix`). Second, a result that Twilio answers as an object or a list instead of a text, number or boolean: any text result of the operation (`status`, `to`, `from`, `price`, `priceUnit`, `direction`, `messagingServiceSid`, the dates; `verificationSid`, `status`, `channel`, `to` of a verification) stays unset, as do `numSegments`, `numMedia` and `errorCode` (`twilioNumSegments`, ...) when a send answers a non-numeric `num_segments`, `num_media` or `error_code` (Twilio documents numbers). A process must therefore expect any result except the SID to be unset after a confirmed call; the SID is set unless Twilio answered it as an object. Every other failure still fails the task; `twilio-fetch-message` still fails when its result cannot be stored or is an object or a list.
+
 ### Errors
 
 - Every failure is an exception that reaches the engine, so the job fails, retries and creates an incident. `TwilioApiException` carries `getHttpStatus()`, `getTwilioCode()` (for example 21211, invalid `To` number) and `getMoreInfo()`; the message names the account, the operation, the HTTP status and Twilio's error code and text, with phone numbers masked and the account's secrets removed. `TwilioTimeoutException` is a call that exceeded `request-timeout`.
@@ -210,6 +218,7 @@ Prefix `operaton.extensions.connector.twilio.` (Spring Boot starter); on a plain
 |---|---|---|
 | `enabled` | `true` | switch the auto-configuration off |
 | `default-account` | | account used when a call names none; optional with exactly one account |
+| `string-variable-limit` | `2000` | longest text a delegate stores as a string variable, 1 to 4000 (2000 is the text column on Oracle, 4000 fits the other databases); a longer text is stored as a JSON object value (Spin JSON needed), see "Long texts" |
 | `accounts.<name>.account-sid` | | account SID `AC...` (required) |
 | `accounts.<name>.auth-token` | | auth token (secret); use this or an API key |
 | `accounts.<name>.api-key-sid` / `api-key-secret` | | API key `SK...` and its secret (secret); the calls still run in `account-sid` |
@@ -246,6 +255,8 @@ Operaton 2.2's `Context.getProcessEngineConfiguration()` throws `IllegalStateExc
 
 ## Development
 
+Ported code: `delegate/LongText.java` is ported from CIB seven (Apache-2.0) via the AI LLM connector of this repository (this copy is taken from the notion connector), see `NOTICE` and `origin.yml`.
+
 ```bash
 cd connectors/twilio   # the extension's root, with its own Maven Wrapper
 ./mvnw -B verify
@@ -263,4 +274,4 @@ Design decisions and best guesses:
 - A send is not idempotent at Twilio, so only throttling answers (where Twilio did not process the request) are retried; a server error on a send surfaces as an incident.
 - The Verify channel defaults to `sms`; this and the default sender, Messaging Service and Verify Service of an account are the only defaults.
 - Sender kinds other than numbers, WhatsApp and alphanumeric ids (short codes) are not validated specially: a short code such as `12345` is refused as `from`; use a Messaging Service for those. No message scheduling, `ValidityPeriod`, `MaxPrice` or `SendAt` parameters; no Verify custom codes, rate-limit or fraud-guard parameters.
-- Sources: written from the public Twilio API references (Messages, Content, Verify); no Twilio SDK code was used or ported.
+- Sources: written from the public Twilio API references (Messages, Content, Verify); no Twilio SDK code was used or ported; the only ported code is `delegate/LongText.java` (see above).

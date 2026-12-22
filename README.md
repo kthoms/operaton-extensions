@@ -26,7 +26,7 @@ Rust: tested against every supported Operaton version, documented, and released 
 ## Extension catalog
 
 <!-- catalog:summary:begin -->
-**25 plugins · 51 connectors · 6 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
+**26 plugins · 53 connectors · 6 clients** for Operaton 2.0, 2.1, 2.2, each tested against every Operaton minor it supports.
 <!-- catalog:summary:end -->
 
 - **Plugins** extend the engine itself: history, metrics, tracing, identity, security, testing.
@@ -54,6 +54,7 @@ yet shows its status, "Incubating".
 | [AMQP connector](connectors/amqp/README.md) | Publish to and consume from RabbitMQ (AMQP 0-9-1) in Operaton processes: publish with confirms after the engine transaction commits, start processes and correlate messages from queues with acknowledgement only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Apache Camel connector](connectors/camel/README.md) | Connect Apache Camel to Operaton processes: send process variables to any Camel endpoint from a service task, and start processes, correlate messages, signal and work external tasks from Camel routes with the operaton-bpm component. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Apache Pulsar connector](connectors/pulsar/README.md) | Produce to Apache Pulsar topics from BPMN after the engine transaction commits, and start processes or correlate messages from Pulsar subscriptions, acknowledging a message only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Apache Tika connector](connectors/tika/README.md) | Detect the media type of documents and extract their text, metadata and language with Apache Tika in service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [AWS DynamoDB Connector](connectors/aws-dynamodb/README.md) | Read, write, update, query and delete Amazon DynamoDB items from BPMN processes. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [AWS Lambda connector](connectors/aws-lambda/README.md) | Invokes AWS Lambda functions synchronously or asynchronously from BPMN, maps function errors to BPMN errors and checks the payload size before the call. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [AWS SQS and SNS connector](connectors/aws-sqs-sns/README.md) | Send to Amazon SQS and publish to SNS from BPMN after the engine transaction commits, and start processes or correlate messages from SQS queues. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
@@ -73,6 +74,7 @@ yet shows its status, "Incubating".
 | [Jira connector](connectors/jira/README.md) | Creates, reads, updates, searches, transitions, comments on and assigns Jira issues (Jira Cloud and Data Center) from BPMN processes. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 | [JMS connector](connectors/jms/README.md) | Jakarta Messaging (JMS 3.x) for Operaton processes, independent of the broker: send to queues and topics after the engine transaction committed, request/reply over a temporary queue, and listeners that start processes or correlate messages and commit the JMS session only after the engine call succeeded. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Kafka connector](connectors/kafka/README.md) | Produce to and consume from Apache Kafka in Operaton processes: send records after the engine transaction commits, start processes and correlate messages from records. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Kubernetes Job](connectors/kubernetes-job/README.md) | Runs a Kubernetes Job from a BPMN service task and continues the process when it finishes, with success and failure mapping, a bounded log tail and cleanup. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [LDAP connector](connectors/ldap/README.md) | Search, read, add, modify, delete and authenticate entries in an LDAP directory from BPMN service tasks. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Mail connector](connectors/mail/README.md) | Sends, polls and deletes mail over SMTP/IMAP from BPMN, and starts or correlates processes from incoming mail. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Microsoft Graph connector](connectors/msgraph/README.md) | Sends Outlook mail, transfers SharePoint and OneDrive files, posts Teams messages and creates Planner and To Do tasks through Microsoft Graph from BPMN processes. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
@@ -130,6 +132,7 @@ yet shows its status, "Incubating".
 | [Scenario Testing](plugins/scenario-testing/README.md) | Runs a process from start to end against scenarios that define how each wait state behaves, then asserts the path taken, including deferred actions and time jumps. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Secrets Provider](plugins/secrets-provider/README.md) | Resolves secrets in engine expressions with a secret() function backed by environment variables, a mounted secrets directory or HashiCorp Vault, and keeps their values out of variables and history. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [SLA Deadlines](plugins/sla-deadlines/README.md) | Declares SLAs on processes and user tasks as extension properties and reports breaches as log events, listener callbacks and Micrometer counters. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
+| [Template Engines](plugins/template-engines/README.md) | Adds the JSR 223 template engines Mustache, Velocity and Thymeleaf to the Operaton engine for script tasks, input/output mappings and connector inputs. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Typed Variables](plugins/typed-variables/README.md) | Declares process variable names and types once and gives delegates, listeners, external task workers and tests type-safe access to them. | 2.0, 2.1, 2.2 | 0.1.0 - Incubating |
 | [Variable Encryption Plugin](plugins/variable-encryption/README.md) | Encrypts selected process variables at rest with AES-256-GCM, transparently to the engine API, including their history. | 2.0, 2.1, 2.2 | 0.2.0 - Incubating |
 <!-- catalog:plugins:end -->
