@@ -2,7 +2,7 @@ apiVersion: operaton-starter/v1
 
 repository:
   name: "Operaton Extensions"
-  description: "Connectors, engine plugins and external task client SDKs for Operaton."
+  description: "Connectors, engine plugins, external task clients and REST API clients for Operaton."
   maintainer:
     name: "Karsten Thoms"
     url: "https://github.com/kthoms"
