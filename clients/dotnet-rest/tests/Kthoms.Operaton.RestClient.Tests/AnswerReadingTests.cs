@@ -155,11 +155,14 @@ public class AnswerReadingTests
         Assert.Equal(200, e.Status);
     }
 
-    [Fact]
-    public async Task AnAnswerThatCannotBeDecompressedKeepsItsStatus()
+    [Theory]
+    [InlineData("gzip", System.Net.DecompressionMethods.GZip)]
+    [InlineData("deflate", System.Net.DecompressionMethods.Deflate)]
+    [InlineData("br", System.Net.DecompressionMethods.Brotli)]
+    public async Task AnAnswerThatCannotBeDecompressedKeepsItsStatus(string encoding, System.Net.DecompressionMethods method)
     {
-        using var stub = new StubServer(_ => new Reply(502, "this is not gzip data"u8.ToArray(), "text/plain", new Dictionary<string, string> { ["Content-Encoding"] = "gzip" }));
-        using var client = ClientOf(stub.BaseUrl, o => o.ConfigureHandler = h => h.AutomaticDecompression = System.Net.DecompressionMethods.GZip);
+        using var stub = new StubServer(_ => new Reply(502, "this is not compressed data at all"u8.ToArray(), "text/plain", new Dictionary<string, string> { ["Content-Encoding"] = encoding }));
+        using var client = ClientOf(stub.BaseUrl, o => o.ConfigureHandler = h => h.AutomaticDecompression = method);
         var e = await Assert.ThrowsAsync<OperatonApiException>(() => client.Api<IVersionApi>().GetRestAPIVersionAsync());
         Assert.Equal(502, e.Status);
         Assert.NotNull(e.InnerException);
@@ -203,6 +206,36 @@ public class AnswerReadingTests
         var e = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.Api<IVersionApi>().GetRestAPIVersionAsync(cancel.Token));
         Assert.IsNotType<OperatonApiException>(e);
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(10));
+    }
+
+    [Fact]
+    public async Task ACancelledCallCarriesTheTokenOfTheCallerInEveryPhase()
+    {
+        // while the body is read
+        using (var server = new CallerClientTests.CutShortServer("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 500", "{\"version\":\"", TimeSpan.FromSeconds(30)))
+        {
+            using var client = ClientOf(server.BaseUrl, o => o.Timeout = TimeSpan.FromSeconds(20));
+            using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+            var e = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.Api<IVersionApi>().GetRestAPIVersionAsync(cancel.Token));
+            Assert.Equal(cancel.Token, e.CancellationToken);
+        }
+
+        // while the answer is awaited
+        using (var slow = new StubServer(_ => new Reply(200, "{}"u8.ToArray(), "application/json", Delay: TimeSpan.FromSeconds(20))))
+        {
+            using var client = Helpers.Client(slow, o => o.Timeout = TimeSpan.FromSeconds(30));
+            using var cancel = new CancellationTokenSource(TimeSpan.FromMilliseconds(300));
+            var e = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.Api<IVersionApi>().GetRestAPIVersionAsync(cancel.Token));
+            Assert.Equal(cancel.Token, e.CancellationToken);
+        }
+
+        // before it starts
+        using var stub = new StubServer();
+        using var third = Helpers.Client(stub);
+        using var already = new CancellationTokenSource();
+        await already.CancelAsync();
+        var before = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => third.Api<IVersionApi>().GetRestAPIVersionAsync(already.Token));
+        Assert.Equal(already.Token, before.CancellationToken);
     }
 
     [Fact]

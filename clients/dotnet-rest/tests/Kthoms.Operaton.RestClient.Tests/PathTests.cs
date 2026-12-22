@@ -56,6 +56,55 @@ public class PathTests
     }
 
     [Fact]
+    public async Task EveryRequiredReferenceParameterOfEveryOperationThatIsNullIsRefusedBeforeASend()
+    {
+        using var stub = new StubServer();
+        using var client = Helpers.Client(stub);
+        var swept = 0;
+        foreach (var (operation, method) in Methods())
+        {
+            var api = ApiFor(client, operation);
+            var parameters = method.GetParameters();
+            for (var i = 0; i < parameters.Length; i++)
+            {
+                var parameter = parameters[i];
+                if (parameter.HasDefaultValue || parameter.ParameterType.IsValueType)
+                {
+                    continue;
+                }
+
+                var arguments = Arguments(method, "x");
+                arguments[i] = null;
+                var before = stub.Requests.Count;
+                Exception? error = null;
+                try
+                {
+                    await (Task)method.Invoke(api, arguments)!;
+                }
+                catch (Exception e)
+                {
+                    error = Helpers.Unwrap(e);
+                }
+
+                Assert.True(error is ArgumentNullException, operation.Api + "." + operation.Name + " with a null " + parameter.Name + ": " + error);
+                Assert.Equal(before, stub.Requests.Count);
+                swept++;
+            }
+        }
+
+        Assert.Equal(RequiredReferenceParameters, swept);
+
+        // a required parameter of a value type cannot be left out; there is one, and 0 is a real resource type for it
+        var valueTypes = Methods()
+            .SelectMany(m => m.Method.GetParameters().Where(p => !p.HasDefaultValue && p.ParameterType.IsValueType).Select(p => m.Operation.Api + "." + m.Operation.Name + "." + p.Name))
+            .ToList();
+        Assert.Equal(new[] { "AuthorizationApi.IsUserAuthorized.resourceType" }, valueTypes);
+    }
+
+    /// <summary>The required parameters of reference type in the 399 operations of the pinned document (path and query strings, required bodies).</summary>
+    private const int RequiredReferenceParameters = 297;
+
+    [Fact]
     public async Task EmptyDotAndDotDotArePathParametersRefusedBeforeASendForEveryOperationWithOne()
     {
         using var stub = new StubServer();

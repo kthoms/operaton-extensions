@@ -63,8 +63,7 @@ public class AuthenticationTests
         // and the generated configuration takes it the same way, at the call
         using var stub = new StubServer(_ => Reply.Json("""{"version":"x"}"""));
         using var client = Helpers.Client(stub);
-        client.Configuration.Username = "demo";
-        client.Configuration.Password = string.Empty;
+        client.Configuration.SetCredentials("demo", string.Empty);
         await client.Api<IVersionApi>().GetRestAPIVersionAsync();
         Assert.Equal("Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("demo:")), stub.Requests.Single().Header("Authorization"));
     }
@@ -108,11 +107,9 @@ public class AuthenticationTests
         using var stub = new StubServer();
         foreach (var configure in new Action<Configuration>[]
         {
-            c => c.Username = "demo",
-            c => c.Password = "secret",
             c => c.AccessToken = string.Empty,
             c => c.AccessToken = "a b",
-            c => { c.Username = "demo"; c.Password = "secret"; c.AccessToken = "token"; },
+            c => { c.SetCredentials("demo", "secret"); c.AccessToken = "token"; },
         })
         {
             var configuration = new Configuration { BasePath = stub.BaseUrl };
@@ -121,7 +118,36 @@ public class AuthenticationTests
             await Assert.ThrowsAsync<ArgumentException>(() => api.GetRestAPIVersionAsync());
         }
 
+        // an incomplete pair cannot be set at all: user name and password change together
+        var configured = new Configuration { BasePath = stub.BaseUrl };
+        Assert.Throws<ArgumentException>(() => configured.SetCredentials("demo", null!));
+        Assert.Throws<ArgumentException>(() => configured.SetCredentials(string.Empty, "secret"));
+        Assert.Throws<ArgumentException>(() => configured.SetCredentials("a:b", "secret"));
+        Assert.Null(configured.Username);
+        Assert.Null(configured.Password);
         Assert.Empty(stub.Requests);
+    }
+
+    [Fact]
+    public async Task ChangingTheCredentialsWhileCallsRunNeverSendsTheUserOfOnePairWithThePasswordOfAnother()
+    {
+        using var stub = new StubServer(_ => Reply.Json("""{"version":"x"}"""));
+        using var client = Helpers.Client(stub);
+        client.Configuration.SetCredentials("user-a", "pass-a");
+        var api = client.Api<IVersionApi>();
+        using var stop = new CancellationTokenSource();
+        var swapper = Task.Run(() =>
+        {
+            for (var i = 0; !stop.IsCancellationRequested; i++)
+            {
+                client.Configuration.SetCredentials(i % 2 == 0 ? "user-b" : "user-a", i % 2 == 0 ? "pass-b" : "pass-a");
+            }
+        });
+        await Task.WhenAll(Enumerable.Range(0, 200).Select(_ => api.GetRestAPIVersionAsync()));
+        await stop.CancelAsync();
+        await swapper;
+        var pairs = stub.Requests.Select(r => Encoding.UTF8.GetString(Convert.FromBase64String(r.Header("Authorization")!["Basic ".Length..]))).Distinct().Order().ToList();
+        Assert.All(pairs, pair => Assert.Contains(pair, new[] { "user-a:pass-a", "user-b:pass-b" }));
     }
 
     [Fact]

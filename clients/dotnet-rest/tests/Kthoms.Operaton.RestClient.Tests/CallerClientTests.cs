@@ -51,6 +51,48 @@ public class CallerClientTests
         Assert.DoesNotContain("elsewhere", e.Message, StringComparison.Ordinal); // where the redirect led to is the caller's Location header, not a message
     }
 
+    private sealed class RewritingHandler(Uri target, bool restore) : DelegatingHandler(new HttpClientHandler { AllowAutoRedirect = false })
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var original = request.RequestUri;
+            request.RequestUri = target;
+            var response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            if (restore)
+            {
+                request.RequestUri = original;
+            }
+
+            return response;
+        }
+    }
+
+    [Fact]
+    public async Task AHandlerThatRewritesTheUrlIsNamedAsOneCauseAndRestoringTheUrlIsTheWayOut()
+    {
+        using var stub = new StubServer(_ => Reply.Json("{}"));
+        var rewritten = new Uri(stub.BaseUrl + "/engine-rest/rewritten");
+
+        using (var own = new HttpClient(new RewritingHandler(rewritten, restore: false)))
+        using (var client = Helpers.Client(stub, o => o.HttpClient = own))
+        {
+            var e = await Assert.ThrowsAsync<OperatonApiException>(() => client.Api<ITaskApi>().CompleteAsync("t", new CompleteTaskDto()));
+            Assert.Contains("WAS SENT", e.Message, StringComparison.Ordinal); // the write succeeded, the message says so
+            Assert.Contains("follows redirects", e.Message, StringComparison.Ordinal); // both causes are named
+            Assert.Contains("handler of the HttpClient changed the URL", e.Message, StringComparison.Ordinal);
+            Assert.Contains("restore request.RequestUri", e.Message, StringComparison.Ordinal);
+        }
+
+        var before = stub.Requests.Count;
+        using (var own = new HttpClient(new RewritingHandler(rewritten, restore: true)))
+        using (var client = Helpers.Client(stub, o => o.HttpClient = own))
+        {
+            await client.Api<ITaskApi>().CompleteAsync("t", new CompleteTaskDto());
+            Assert.Equal(before + 1, stub.Requests.Count);
+            Assert.EndsWith("/engine-rest/rewritten", stub.Requests.Last().RawUrl, StringComparison.Ordinal);
+        }
+    }
+
     [Theory]
     [InlineData(301)]
     [InlineData(302)]
@@ -231,21 +273,18 @@ public class CallerClientTests
         using var client = Helpers.Client(stub);
         var api = client.Api<IVersionApi>();
         await api.GetRestAPIVersionAsync();
-        client.Configuration.Username = "demo";
-        client.Configuration.Password = "pw-1";
+        client.Configuration.SetCredentials("demo", "pw-1");
         await api.GetRestAPIVersionAsync();
         await api.GetRestAPIVersionAsync();
-        client.Configuration.Password = "pw-2";
+        client.Configuration.SetCredentials("demo", "pw-2");
         await api.GetRestAPIVersionAsync();
-        client.Configuration.Username = null!;
-        client.Configuration.Password = null!;
+        client.Configuration.ClearCredentials();
         await api.GetRestAPIVersionAsync();
         static string Basic(string password) => "Basic " + Convert.ToBase64String(Encoding.UTF8.GetBytes("demo:" + password));
         Assert.Equal(new[] { null, Basic("pw-1"), Basic("pw-1"), Basic("pw-2"), null }, stub.Requests.Select(r => r.Header("Authorization")));
 
         // and at the same time: parallel calls all carry them
-        client.Configuration.Username = "demo";
-        client.Configuration.Password = "pw-3";
+        client.Configuration.SetCredentials("demo", "pw-3");
         await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => api.GetRestAPIVersionAsync()));
         Assert.All(stub.Requests.Skip(5), r => Assert.Equal(Basic("pw-3"), r.Header("Authorization")));
     }
@@ -263,7 +302,7 @@ public class CallerClientTests
         var methods = typeof(Kthoms.Operaton.RestClient.Client.Configuration)
             .GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.DeclaredOnly)
             .Where(m => !m.IsSpecialName).Select(m => m.Name).Order(StringComparer.Ordinal);
-        Assert.Empty(methods);
+        Assert.Equal(new[] { "ClearCredentials", "SetCredentials" }, methods); // user name and password are set together, the properties only read
         Assert.Empty(typeof(Kthoms.Operaton.RestClient.Client.IReadableConfiguration).GetProperties().Select(p => p.Name).Except(SettingChecks.Keys));
     }
 
@@ -409,10 +448,8 @@ public class CallerClientTests
 
         Assert.ThrowsAny<ArgumentException>(() => client.Configuration.Timeout = TimeSpan.FromSeconds(-5));
 
-        // credentials and headers are checked at the call, nothing is sent
-        client.Configuration.Username = "demo";
-        await Assert.ThrowsAsync<ArgumentException>(() => client.Api<IVersionApi>().GetRestAPIVersionAsync());
-        client.Configuration.Username = null!;
+        // the token and the headers are checked at the call, nothing is sent
+        Assert.Throws<ArgumentException>(() => client.Configuration.SetCredentials("demo", null!)); // an incomplete pair cannot be set
         client.Configuration.AccessToken = "to\r\nken";
         await Assert.ThrowsAsync<ArgumentException>(() => client.Api<IVersionApi>().GetRestAPIVersionAsync());
         client.Configuration.AccessToken = null!;

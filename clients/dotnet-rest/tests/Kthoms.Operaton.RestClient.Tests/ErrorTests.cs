@@ -36,6 +36,21 @@ public class ErrorTests
     }
 
     [Theory]
+    [InlineData("2030-01-23T13:42:42.000+0200")]
+    [InlineData("2030-01-23T13:42:42.000+02:00")]
+    [InlineData("2030-01-23T13:42:42Z")]
+    [InlineData("2030-01-23")]
+    [InlineData("1.50")]
+    public async Task AnEngineMessageThatLooksLikeADateStaysTheTextTheEngineSent(string message)
+    {
+        using var stub = new StubServer(_ => Reply.Json("{\"type\":\"T\",\"message\":\"" + message + "\"}", 400));
+        using var client = Helpers.Client(stub);
+        var e = await Assert.ThrowsAsync<OperatonApiException>(() => client.Api<IProcessInstanceApi>().GetProcessInstanceAsync("x"));
+        Assert.Equal(message, e.EngineMessage);
+        Assert.Contains(message, e.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
     [InlineData(400)]
     [InlineData(401)]
     [InlineData(500)]

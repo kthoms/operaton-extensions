@@ -117,7 +117,7 @@ replace_re 2 'new JsonSerializerSettings\s*\{[^;]*?OverrideSpecifiedNames = fals
 replace 209 'Newtonsoft.Json.JsonConvert.SerializeObject(this, Newtonsoft.Json.Formatting.Indented)' 'Newtonsoft.Json.JsonConvert.SerializeObject(this, Newtonsoft.Json.Formatting.Indented, Kthoms.Operaton.RestClient.OperatonJson.CreateSettings())' "${MODELS[@]}"
 replace 2 'Newtonsoft.Json.JsonConvert.SerializeObject(obj)' 'Newtonsoft.Json.JsonConvert.SerializeObject(obj, Kthoms.Operaton.RestClient.OperatonJson.CreateSettings())' "$CLIENT/ClientUtils.cs"
 
-# enums: an unknown value of an answer reads as null (as 0 for a required one) instead of failing the whole answer
+# enums: an unknown value of an answer reads as null for an optional property (a required one fails the answer, loudly) instead of failing the whole answer
 replace 54 '[JsonConverter(typeof(StringEnumConverter))]' '[JsonConverter(typeof(Kthoms.Operaton.RestClient.OperatonEnumConverter))]' "${MODELS[@]}"
 
 # dates: every date-time in a query parameter and in a form field goes through the one formatter
@@ -153,6 +153,22 @@ replace 1 '            var finalToken = cancellationToken;
             var requestedUri = req.RequestUri;
 ' "$CLIENT/ApiClient.cs"
 replace 1 'throw new TaskCanceledException($"[{req.Method}] {req.RequestUri} was timeout.",' 'throw new TaskCanceledException($"[{requestedMethod}] {Kthoms.Operaton.RestClient.OperatonApiException.Describe(requestedUri)} was timeout.",' "$CLIENT/ApiClient.cs"
+# a call the caller cancelled ends with the caller's own token in the exception, not with the linked one of the call
+replace 1 '                    throw new TaskCanceledException($"[{requestedMethod}] {Kthoms.Operaton.RestClient.OperatonApiException.Describe(requestedUri)} was timeout.",
+                        new TimeoutException(original.Message, original));
+                }
+                throw;' '                    throw new TaskCanceledException($"[{requestedMethod}] {Kthoms.Operaton.RestClient.OperatonApiException.Describe(requestedUri)} was timeout.",
+                        new TimeoutException(original.Message, original));
+                }
+                if (cancellationToken.IsCancellationRequested && original.CancellationToken != cancellationToken)
+                {
+                    throw new OperationCanceledException(original.Message, original, cancellationToken);
+                }
+                throw;' "$CLIENT/ApiClient.cs"
+# a file or bytes that were downloaded are not also kept as a text (a second copy of the whole file)
+replace 1 'string rawContent = await Kthoms.Operaton.RestClient.OperatonJson.ReadLenientAsync(response).ConfigureAwait(false);' 'string rawContent = responseData is Kthoms.Operaton.RestClient.Client.FileParameter || responseData is byte[]
+                ? null
+                : await Kthoms.Operaton.RestClient.OperatonJson.ReadLenientAsync(response).ConfigureAwait(false);' "$CLIENT/ApiClient.cs"
 
 replace 1 '            return transformed;
         }' '            Kthoms.Operaton.RestClient.OperatonJson.CarryReadError(response, transformed);
@@ -405,6 +421,7 @@ write("ApiClient.cs", text)
 # a user agent in the default headers replaces the client's own instead of being sent in addition
 text = read("ApiClient.cs")
 text = exact(text, "if (configuration.UserAgent != null)", 'if (configuration.UserAgent != null && !Kthoms.Operaton.RestClient.OperatonAuthentication.HasHeader(configuration.DefaultHeaders, "User-Agent"))', 1)
+text = exact(text, 'request.Headers.TryAddWithoutValidation("User-Agent", configuration.UserAgent);', 'Kthoms.Operaton.RestClient.OperatonAuthentication.AddHeader(request, "User-Agent", configuration.UserAgent);', 1)
 write("ApiClient.cs", text)
 
 files = sorted(glob.glob(api_dir + "/*.cs"))
@@ -447,6 +464,36 @@ if total != 4:
     sys.exit(f"postprocess: expected 4 password properties in the models' ToString, found {total}")
 PY
 
+# basic credentials are one value: user name and password change together (SetCredentials), so a call never reads the user name of one
+# pair with the password of another; the properties only read it, and every operation builds its header from one read
+replace 1 '        public virtual string Username { get; set; }' '        public virtual string Username => credentials?.Username;' "$CLIENT/Configuration.cs"
+replace 1 '        public virtual string Password { get; set; }' '        public virtual string Password => credentials?.Password;
+
+        private volatile Kthoms.Operaton.RestClient.BasicCredentials credentials;
+
+        /// <summary>
+        /// Sets user name and password together, for the calls that start afterwards (a call reads the pair once): a user name that is not
+        /// empty and a password that is not null (an empty one is valid). A call that runs is not changed.
+        /// </summary>
+        /// <param name="username">The user name.</param>
+        /// <param name="password">The password; sent as UTF-8.</param>
+        public virtual void SetCredentials(string username, string password)
+        {
+            credentials = Kthoms.Operaton.RestClient.BasicCredentials.Create(username, password);
+        }
+
+        /// <summary>Removes the basic credentials, for the calls that start afterwards.</summary>
+        public virtual void ClearCredentials()
+        {
+            credentials = null;
+        }
+
+        /// <summary>The pair as it is now, one read.</summary>
+        internal Kthoms.Operaton.RestClient.BasicCredentials Basic => credentials;' "$CLIENT/Configuration.cs"
+replace_re 798 'if \(!string\.IsNullOrEmpty\(this\.Configuration\.Username\) \|\| !string\.IsNullOrEmpty\(this\.Configuration\.Password\) && !localVarRequestOptions\.HeaderParameters\.ContainsKey\("Authorization"\)\)\n +\{\n +localVarRequestOptions\.HeaderParameters\.Add\("Authorization", "Basic " \+ Kthoms\.Operaton\.RestClient\.Client\.ClientUtils\.Base64Encode\(this\.Configuration\.Username \+ ":" \+ this\.Configuration\.Password\)\);' 'if (Kthoms.Operaton.RestClient.OperatonAuthentication.BasicHeader(this.Configuration) is { } basicHeader && !localVarRequestOptions.HeaderParameters.ContainsKey("Authorization"))
+            {
+                localVarRequestOptions.HeaderParameters.Add("Authorization", basicHeader);' "$GEN/Api/"*.cs
+
 # the secrets of the configuration are not serialized (Newtonsoft.Json or System.Text.Json)
 python3 - "$CLIENT/Configuration.cs" <<'PY'
 import re
@@ -477,6 +524,11 @@ replace 1 '            List<Tuple<HttpContent, string, string>> contentList = ne
 
             List<Tuple<HttpContent, string, string>> contentList = new List<Tuple<HttpContent, string, string>>();' "$CLIENT/ApiClient.cs"
 replace 1 '// Todo make content headers actually content headers' '// a Content-Type here is not a header of the request: the content below is built from it' "$CLIENT/ApiClient.cs"
+# every header goes through one check (name, value, and whether the request can carry it); the content type is not a header of the request
+replace 1 '                        request.Headers.TryAddWithoutValidation(headerParam.Key, value);' '                        if (!headerParam.Key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))
+                        {
+                            Kthoms.Operaton.RestClient.OperatonAuthentication.AddHeader(request, headerParam.Key, value);
+                        }' "$CLIENT/ApiClient.cs"
 replace 1 'request.Headers.Add(headerParam.Key, headerParam.Value);' 'Kthoms.Operaton.RestClient.OperatonAuthentication.AddDefaultHeader(request, headerParam.Key, headerParam.Value);' "$CLIENT/ApiClient.cs"
 
 # path parameters: one segment each, percent-encoded; empty, "." and ".." are refused (the HTTP stack resolves them away)
@@ -491,40 +543,18 @@ replace 1 'public virtual TimeSpan Timeout { get; set; }' 'public virtual TimeSp
 
         private TimeSpan _timeout;' "$CLIENT/Configuration.cs"
 
-# uploads: a part has the file name it was given; a stream without a name is refused instead of sent as "no_name_provided"
-replace 1 'public string Name { get; set; } = "no_name_provided";' 'public string Name { get; set; } = string.Empty;' "$CLIENT/FileParameter.cs"
-replace 1 '            if (content is FileStream fs)
-            {
-                Name = fs.Name;
-            }
-            Content = content;' '            if (content is not FileStream fs)
-            {
-                throw new ArgumentException("a stream without a file name cannot be uploaded: the engine keeps the name as the name of the resource. Use new FileParameter(name, stream), or OperatonFile.FromBytes, FromText or FromPath.", nameof(content));
-            }
-            Name = Kthoms.Operaton.RestClient.OperatonFile.RequireName(Path.GetFileName(fs.Name));
-            Content = content;' "$CLIENT/FileParameter.cs"
-replace 1 '            if (content is not FileStream fs)' '            ArgumentNullException.ThrowIfNull(content);
-            if (content is not FileStream fs)' "$CLIENT/FileParameter.cs"
-replace 3 '            Content = content;
-        }' '            Content = content ?? throw new ArgumentNullException(nameof(content));
-        }' "$CLIENT/FileParameter.cs"
-replace 2 '            Name = filename;' '            Name = Kthoms.Operaton.RestClient.OperatonFile.RequireName(filename);' "$CLIENT/FileParameter.cs"
-replace 1 '                    foreach (var file in fileParam.Value)
+# uploads: FileParameter is written by hand (src/Kthoms.Operaton.RestClient/FileParameter.cs): a file owns its bytes, has a name the engine
+# keeps unchanged and a content type that can be sent, and every request gets its own stream; the generated class is removed
+[ -f "$CLIENT/FileParameter.cs" ] || { echo "postprocess: no generated FileParameter.cs" >&2; exit 1; }
+rm "$CLIENT/FileParameter.cs"
+replace 1 'foreach (var file in fileParam.Value)
                     {
-                        var content = new StreamContent(file.Content);' '                    foreach (var file in fileParam.Value)
+                        var content = new StreamContent(file.Content);
+                        content.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);' 'foreach (var file in fileParam.Value)
                     {
-                        Kthoms.Operaton.RestClient.OperatonFile.RequireName(file.Name);
-                        var content = new StreamContent(file.Content);' "$CLIENT/ApiClient.cs"
-
-# a downloaded file has the name and the type the engine gave it, or no name; the check of an upload does not apply (an upload
-# of a file without a name is refused)
-replace 1 '        public static implicit operator FileParameter(Stream s) => new FileParameter(s);' '        public static implicit operator FileParameter(Stream s) => new FileParameter(s);
-
-        internal static FileParameter OfAnswer(Stream content, string name, string contentType) => new FileParameter("answer", content) { Name = name, ContentType = contentType };' "$CLIENT/FileParameter.cs"
-
-# a stream is sent as often as it is used: a seekable one is rewound to where it started, one that cannot be is refused the second time
-replace 1 'var content = new StreamContent(file.Content);' 'var content = new StreamContent(Kthoms.Operaton.RestClient.OperatonFile.ContentForSend(file));' "$CLIENT/ApiClient.cs"
-replace 1 'var streamContent = new StreamContent(fp.Content);' 'var streamContent = new StreamContent(Kthoms.Operaton.RestClient.OperatonFile.ContentForSend(fp));' "$CLIENT/ApiClient.cs"
+                        var content = new StreamContent(file.Open());
+                        content.Headers.ContentType = file.MediaType;' "$CLIENT/ApiClient.cs"
+replace 1 'var streamContent = new StreamContent(fp.Content);' 'var streamContent = new StreamContent(fp.Open());' "$CLIENT/ApiClient.cs"
 
 # retries of a job: the engine tells an absent due date (keep the due dates) from a null one (clear them); a null DueDate is left out like
 # every null, ClearDueDate sends it

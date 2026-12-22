@@ -124,14 +124,36 @@ namespace Kthoms.Operaton.RestClient.Client
         /// </summary>
         /// <value>The username.</value>
         [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
-        public virtual string Username { get; set; }
+        public virtual string Username => credentials?.Username;
 
         /// <summary>
         /// Gets or sets the password (HTTP basic authentication).
         /// </summary>
         /// <value>The password.</value>
         [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
-        public virtual string Password { get; set; }
+        public virtual string Password => credentials?.Password;
+
+        private volatile Kthoms.Operaton.RestClient.BasicCredentials credentials;
+
+        /// <summary>
+        /// Sets user name and password together, for the calls that start afterwards (a call reads the pair once): a user name that is not
+        /// empty and a password that is not null (an empty one is valid). A call that runs is not changed.
+        /// </summary>
+        /// <param name="username">The user name.</param>
+        /// <param name="password">The password; sent as UTF-8.</param>
+        public virtual void SetCredentials(string username, string password)
+        {
+            credentials = Kthoms.Operaton.RestClient.BasicCredentials.Create(username, password);
+        }
+
+        /// <summary>Removes the basic credentials, for the calls that start afterwards.</summary>
+        public virtual void ClearCredentials()
+        {
+            credentials = null;
+        }
+
+        /// <summary>The pair as it is now, one read.</summary>
+        internal Kthoms.Operaton.RestClient.BasicCredentials Basic => credentials;
 
         /// <summary>
         /// Gets or sets the access token for OAuth2 authentication.

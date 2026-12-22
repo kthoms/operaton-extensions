@@ -88,7 +88,10 @@ public sealed class OperatonApiException : ApiException
         return new OperatonApiException(status, message, body, headers, null, null, cause);
     }
 
-    /// <summary>An answer that came from another URL than the request: a redirect that an <see cref="HttpClient"/> of the caller's own followed.</summary>
+    /// <summary>
+    /// An answer that came from another URL, or as another method, than the request: a redirect that an <see cref="HttpClient"/> of the
+    /// caller's own followed, or a handler of that client that rewrote the URL of the request. The request was sent in both cases.
+    /// </summary>
     internal static async Task<Exception> RedirectFollowedAsync(HttpResponseMessage response, HttpMethod requestedMethod, Uri requested)
     {
         var body = await OperatonJson.ReadLenientAsync(response).ConfigureAwait(false);
@@ -98,7 +101,8 @@ public sealed class OperatonApiException : ApiException
         var answeredFrom = response.RequestMessage?.RequestUri;
         var message = "The call " + requestedMethod + " " + Describe(requested) + " was answered as " + response.RequestMessage?.Method + " from "
             + (answeredFrom is null ? "another URL" : answeredFrom.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped))
-            + " (status " + status + "): the HttpClient follows redirects, which turns a write into another request; set AllowAutoRedirect = false on its handler";
+            + " (status " + status + "): the request WAS SENT and may have been carried out. Either the HttpClient follows redirects (which turns a write into another request: set AllowAutoRedirect = false on its handler), "
+            + "or a handler of the HttpClient changed the URL (or the method) of the request: let it restore request.RequestUri (and Method) before it returns the answer";
         var headers = new Multimap<string, string>();
         foreach (var header in response.Headers.Concat(response.Content.Headers))
         {
@@ -122,7 +126,14 @@ public sealed class OperatonApiException : ApiException
         JToken parsed;
         try
         {
-            parsed = JToken.Parse(body);
+            // a message that looks like a date ("2030-01-23T13:42:42.000+0200") stays the text the engine sent
+            using var reader = new JsonTextReader(new StringReader(body)) { DateParseHandling = DateParseHandling.None, FloatParseHandling = FloatParseHandling.Decimal };
+            parsed = JToken.Load(reader);
+            if (reader.Read())
+            {
+                // text after the JSON: not an error of the engine
+                return (null, null);
+            }
         }
         catch (JsonReaderException)
         {

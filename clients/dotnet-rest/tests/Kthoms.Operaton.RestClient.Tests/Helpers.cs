@@ -18,13 +18,20 @@ using Kthoms.Operaton.RestClient.Api;
 
 namespace Kthoms.Operaton.RestClient.Tests;
 
-public sealed record Part(string Name, string? FileName, byte[] Content)
+public sealed record Part(string Name, string? FileName, byte[] Content, string? ContentType = null)
 {
     public string Text => Encoding.UTF8.GetString(Content);
 }
 
 public static class Helpers
 {
+    public static byte[] ReadAllBytes(this Stream stream)
+    {
+        using var copy = new MemoryStream();
+        stream.CopyTo(copy);
+        return copy.ToArray();
+    }
+
     public static OperatonClient Client(StubServer stub, Action<OperatonClientOptions>? configure = null)
     {
         var options = new OperatonClientOptions { BaseUrl = stub.BaseUrl, Timeout = TimeSpan.FromSeconds(10) };
@@ -54,7 +61,7 @@ public static class Helpers
             content = content.EndsWith("\r\n", StringComparison.Ordinal) ? content[..^2] : content;
             var name = Regex.Match(headers, "name=\"?([^\";\\r\\n]+)\"?").Groups[1].Value;
             var file = Regex.Match(headers, "filename\\*?=(?:utf-8'')?\"?([^\";\\r\\n]+)\"?", RegexOptions.IgnoreCase);
-            parts.Add(new Part(name, file.Success ? FileName(file.Groups[1].Value) : null, latin1.GetBytes(content)));
+            parts.Add(new Part(name, file.Success ? FileName(file.Groups[1].Value) : null, latin1.GetBytes(content), Regex.Match(headers, "^Content-Type:[ \\t]*(.+?)\\s*$", RegexOptions.IgnoreCase | RegexOptions.Multiline).Groups[1].Value is { Length: > 0 } partType ? partType : null));
         }
 
         return parts;

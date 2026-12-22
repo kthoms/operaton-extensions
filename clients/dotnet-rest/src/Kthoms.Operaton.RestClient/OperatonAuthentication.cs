@@ -22,11 +22,15 @@ internal static class OperatonAuthentication
 {
     internal static bool HasControlOrSpace(string value) => value.Any(c => char.IsControl(c) || c == ' ');
 
+    /// <summary>A header name is a token (RFC 9110, 5.6.2): letters, digits and ! # $ % &amp; ' * + - . ^ _ ` | ~, nothing else.</summary>
+    internal static bool IsToken(string name) =>
+        name.Length > 0 && name.All(c => c < 128 && (char.IsAsciiLetterOrDigit(c) || "!#$%&'*+-.^_`|~".Contains(c, StringComparison.Ordinal)));
+
     internal static void RequireHeaderName(string name)
     {
-        if (string.IsNullOrEmpty(name) || name.Any(c => c <= ' ' || c >= 127 || c == ':' || c == '(' || c == ')' || c == '"' || c == ';'))
+        if (string.IsNullOrEmpty(name) || !IsToken(name))
         {
-            throw new ArgumentException("a header name is empty or has characters a header name cannot have");
+            throw new ArgumentException("a header name is empty or is not a token (letters, digits and !#$%&'*+-.^_`|~ only): '" + (name ?? "") + "'");
         }
     }
 
@@ -49,9 +53,9 @@ internal static class OperatonAuthentication
 
     internal static void RequireHeaderValue(string name, string? value)
     {
-        if (value is null || value.Any(c => c is '\r' or '\n' or '\0'))
+        if (value is null || value.Any(c => char.IsControl(c) && c != '\t'))
         {
-            throw new ArgumentException("the value of the header '" + name + "' is null or has a line break (the value is not shown)");
+            throw new ArgumentException("the value of the header '" + name + "' is null or has a control character such as a line break (the value is not shown)");
         }
     }
 
@@ -62,30 +66,40 @@ internal static class OperatonAuthentication
     internal static void Check(string? username, string? password, string? token)
     {
         var basicStarted = username is not null || password is not null;
-        if (basicStarted && (string.IsNullOrEmpty(username) || password is null))
+        if (basicStarted)
+        {
+            CheckBasic(username, password);
+        }
+
+        CheckToken(token, basicStarted);
+    }
+
+    internal static void CheckBasic(string? username, string? password)
+    {
+        if (string.IsNullOrEmpty(username) || password is null)
         {
             throw new ArgumentException("incomplete basic credentials: a user name (not empty) and a password (null is none, an empty one is valid) are needed, a call without them would go out unauthenticated");
         }
 
-        if (basicStarted)
+        // sent as UTF-8, which the engine decodes since JDK 18; a lone surrogate cannot be encoded, and a ':' in the user name
+        // would move part of it into the password
+        try
         {
-            // sent as UTF-8, which the engine decodes since JDK 18; a lone surrogate cannot be encoded, and a ':' in the user name
-            // would move part of it into the password
-            try
-            {
-                _ = new UTF8Encoding(false, true).GetBytes(username + ":" + password);
-            }
-            catch (EncoderFallbackException)
-            {
-                throw new ArgumentException("the user name or the password is not valid Unicode text (a lone surrogate) and cannot be sent as UTF-8; the values are not shown");
-            }
-
-            if (username!.Contains(':', StringComparison.Ordinal))
-            {
-                throw new ArgumentException("the user name has a ':', which basic authentication cannot carry; the value is not shown");
-            }
+            _ = new UTF8Encoding(false, true).GetBytes(username + ":" + password);
+        }
+        catch (EncoderFallbackException)
+        {
+            throw new ArgumentException("the user name or the password is not valid Unicode text (a lone surrogate) and cannot be sent as UTF-8; the values are not shown");
         }
 
+        if (username.Contains(':', StringComparison.Ordinal))
+        {
+            throw new ArgumentException("the user name has a ':', which basic authentication cannot carry; the value is not shown");
+        }
+    }
+
+    internal static void CheckToken(string? token, bool basicStarted)
+    {
         if (token is not null)
         {
             if (string.IsNullOrWhiteSpace(token))
@@ -105,20 +119,50 @@ internal static class OperatonAuthentication
         }
     }
 
+    /// <summary>The credentials of the configuration as one pair: one read of a <see cref="Configuration"/>, checked.</summary>
+    internal static BasicCredentials? Credentials(IReadableConfiguration configuration)
+    {
+        if (configuration is Configuration own)
+        {
+            return own.Basic;
+        }
+
+        var username = configuration.Username;
+        var password = configuration.Password;
+        return username is null && password is null ? null : BasicCredentials.Create(username, password);
+    }
+
+    /// <summary>The value of the Authorization header for basic authentication, or null when none is set.</summary>
+    internal static string? BasicHeader(IReadableConfiguration configuration) =>
+        Credentials(configuration) is { } basic ? "Basic " + Convert.ToBase64String(new UTF8Encoding(false).GetBytes(basic.Username + ":" + basic.Password)) : null;
+
     internal static void Apply(HttpRequestMessage request, IReadableConfiguration configuration)
     {
-        Check(configuration.Username, configuration.Password, configuration.AccessToken);
+        var basic = Credentials(configuration);
+        CheckToken(configuration.AccessToken, basic is not null);
         if (configuration.AccessToken is not null && !request.Headers.Contains("Authorization"))
         {
-            request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + configuration.AccessToken);
+            AddHeader(request, "Authorization", "Bearer " + configuration.AccessToken);
+        }
+    }
+
+    /// <summary>
+    /// Adds a header to the request after checking name and value; a header the request cannot carry (the platform keeps it for the
+    /// content or the answer: Allow, Expires, Last-Modified, Content-*) is refused by name, never dropped.
+    /// </summary>
+    internal static void AddHeader(HttpRequestMessage request, string name, string value)
+    {
+        RequireHeaderName(name);
+        RequireHeaderValue(name, value);
+        if (!request.Headers.TryAddWithoutValidation(name, value))
+        {
+            throw new ArgumentException("the header '" + name + "' cannot be sent as a header of a request (it belongs to the content or to an answer); the call is refused");
         }
     }
 
     internal static void AddDefaultHeader(HttpRequestMessage request, string name, string value)
     {
-        RequireHeaderName(name);
         RequireNotManaged(name);
-        RequireHeaderValue(name, value);
-        request.Headers.TryAddWithoutValidation(name, value);
+        AddHeader(request, name, value);
     }
 }

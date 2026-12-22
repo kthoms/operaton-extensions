@@ -154,9 +154,8 @@ namespace Kthoms.Operaton.RestClient.Client
                 {
                     foreach (var file in fileParam.Value)
                     {
-                        Kthoms.Operaton.RestClient.OperatonFile.RequireName(file.Name);
-                        var content = new StreamContent(Kthoms.Operaton.RestClient.OperatonFile.ContentForSend(file));
-                        content.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
+                        var content = new StreamContent(file.Open());
+                        content.Headers.ContentType = file.MediaType;
                         multipartContent.Add(content, fileParam.Key, file.Name);
                     }
                 }
@@ -196,7 +195,7 @@ namespace Kthoms.Operaton.RestClient.Client
 
             if (configuration.UserAgent != null && !Kthoms.Operaton.RestClient.OperatonAuthentication.HasHeader(configuration.DefaultHeaders, "User-Agent"))
             {
-                request.Headers.TryAddWithoutValidation("User-Agent", configuration.UserAgent);
+                Kthoms.Operaton.RestClient.OperatonAuthentication.AddHeader(request, "User-Agent", configuration.UserAgent);
             }
 
             if (configuration.DefaultHeaders != null)
@@ -214,7 +213,10 @@ namespace Kthoms.Operaton.RestClient.Client
                     foreach (var value in headerParam.Value)
                     {
                         // a Content-Type here is not a header of the request: the content below is built from it
-                        request.Headers.TryAddWithoutValidation(headerParam.Key, value);
+                        if (!headerParam.Key.Equals("Content-Type", StringComparison.OrdinalIgnoreCase))
+                        {
+                            Kthoms.Operaton.RestClient.OperatonAuthentication.AddHeader(request, headerParam.Key, value);
+                        }
                     }
                 }
             }
@@ -246,7 +248,7 @@ namespace Kthoms.Operaton.RestClient.Client
                     {
                         contentType = contentType ?? "application/octet-stream";
 
-                        var streamContent = new StreamContent(Kthoms.Operaton.RestClient.OperatonFile.ContentForSend(fp));
+                        var streamContent = new StreamContent(fp.Open());
                         streamContent.Headers.ContentType = new MediaTypeHeaderValue(contentType);
                         request.Content = streamContent;
                     }
@@ -271,7 +273,9 @@ namespace Kthoms.Operaton.RestClient.Client
         private async Task<ApiResponse<T>> ToApiResponse<T>(HttpResponseMessage response, object responseData, Uri uri)
         {
             T result = (T)responseData;
-            string rawContent = await Kthoms.Operaton.RestClient.OperatonJson.ReadLenientAsync(response).ConfigureAwait(false);
+            string rawContent = responseData is Kthoms.Operaton.RestClient.Client.FileParameter || responseData is byte[]
+                ? null
+                : await Kthoms.Operaton.RestClient.OperatonJson.ReadLenientAsync(response).ConfigureAwait(false);
 
             var transformed = new ApiResponse<T>(response.StatusCode, new Multimap<string, string>(), result, rawContent)
             {
@@ -359,6 +363,10 @@ namespace Kthoms.Operaton.RestClient.Client
                 {
                     throw new TaskCanceledException($"[{requestedMethod}] {Kthoms.Operaton.RestClient.OperatonApiException.Describe(requestedUri)} was timeout.",
                         new TimeoutException(original.Message, original));
+                }
+                if (cancellationToken.IsCancellationRequested && original.CancellationToken != cancellationToken)
+                {
+                    throw new OperationCanceledException(original.Message, original, cancellationToken);
                 }
                 throw;
             }

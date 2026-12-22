@@ -19,7 +19,11 @@ namespace Kthoms.Operaton.RestClient;
 /// <summary>Files for an upload, with the name the engine keeps (the name of the deployed resource).</summary>
 public static class OperatonFile
 {
-    /// <summary>Returns the name, or refuses an empty one or one with a control character or a double quote. Spaces, umlauts, apostrophes and other characters arrive unchanged; a double quote is refused.</summary>
+    /// <summary>
+    /// Returns the name, or refuses one the engine would store under another name: an empty or blank one, one with a leading or trailing
+    /// blank (the engine cuts it off), one that ends in a backslash (it arrives as text of the header), one with a control character, a lone surrogate or a
+    /// double quote. Inner spaces, umlauts, apostrophes, semicolons, slashes and other backslashes arrive unchanged.
+    /// </summary>
     public static string RequireName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
@@ -32,6 +36,25 @@ public static class OperatonFile
             throw new ArgumentException("the file name has a control character (a tab, a line break, NUL, ...): it would reach the engine as another name, or break the request", nameof(name));
         }
 
+        try
+        {
+            _ = new System.Text.UTF8Encoding(false, true).GetBytes(name);
+        }
+        catch (System.Text.EncoderFallbackException)
+        {
+            throw new ArgumentException("the file name is not valid Unicode text (a lone surrogate) and cannot be sent as UTF-8; rename the file", nameof(name));
+        }
+
+        if (char.IsWhiteSpace(name[0]) || char.IsWhiteSpace(name[^1]))
+        {
+            throw new ArgumentException("the file name starts or ends with a blank: the engine cuts it off and keeps another name; rename the file", nameof(name));
+        }
+
+        if (name[^1] == '\\')
+        {
+            throw new ArgumentException("the file name ends in a backslash: in the multipart header it escapes the closing quote and the engine keeps another name; rename the file", nameof(name));
+        }
+
         if (name.Contains('"', StringComparison.Ordinal))
         {
             throw new ArgumentException("the file name has a double quote: the multipart header of a file name cannot carry one without it arriving as another name; rename the file", nameof(name));
@@ -40,43 +63,11 @@ public static class OperatonFile
         return name;
     }
 
-    private sealed class Start(long position)
-    {
-        internal long Position { get; } = position;
-    }
-
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FileParameter, Start> Starts = new();
-
-    /// <summary>
-    /// The stream of a file for one request. A file can be sent as often as it is used: a seekable stream is rewound to where it was the
-    /// first time; one that cannot be rewound is refused the second time, loudly, instead of sending an empty file.
-    /// </summary>
-    internal static Stream ContentForSend(FileParameter file)
-    {
-        var stream = file.Content;
-        lock (Starts)
-        {
-            if (!Starts.TryGetValue(file, out var start))
-            {
-                Starts.Add(file, new Start(stream.CanSeek ? stream.Position : -1));
-                return stream;
-            }
-
-            if (start.Position < 0 || !stream.CanSeek)
-            {
-                throw new InvalidOperationException("the file '" + file.Name + "' was sent before and its stream cannot be rewound: create the file again (OperatonFile.FromBytes, FromText, FromPath) for every call");
-            }
-
-            stream.Position = start.Position;
-            return stream;
-        }
-    }
-
     /// <summary>A file from memory.</summary>
     public static FileParameter FromBytes(string name, byte[] content, string contentType = "application/octet-stream")
     {
         ArgumentNullException.ThrowIfNull(content);
-        return new FileParameter(RequireName(name), contentType, new MemoryStream(content, writable: false));
+        return new FileParameter(name, contentType, content);
     }
 
     /// <summary>A text file from memory, UTF-8 without a byte order mark.</summary>

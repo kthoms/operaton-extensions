@@ -233,9 +233,9 @@ namespace Kthoms.Operaton.RestClient.Api
 
             // authentication (basicAuth) required
             // http basic authentication required
-            if (!string.IsNullOrEmpty(this.Configuration.Username) || !string.IsNullOrEmpty(this.Configuration.Password) && !localVarRequestOptions.HeaderParameters.ContainsKey("Authorization"))
+            if (Kthoms.Operaton.RestClient.OperatonAuthentication.BasicHeader(this.Configuration) is { } basicHeader && !localVarRequestOptions.HeaderParameters.ContainsKey("Authorization"))
             {
-                localVarRequestOptions.HeaderParameters.Add("Authorization", "Basic " + Kthoms.Operaton.RestClient.Client.ClientUtils.Base64Encode(this.Configuration.Username + ":" + this.Configuration.Password));
+                localVarRequestOptions.HeaderParameters.Add("Authorization", basicHeader);
             }
 
             // make the HTTP request
@@ -304,9 +304,9 @@ namespace Kthoms.Operaton.RestClient.Api
 
             // authentication (basicAuth) required
             // http basic authentication required
-            if (!string.IsNullOrEmpty(this.Configuration.Username) || !string.IsNullOrEmpty(this.Configuration.Password) && !localVarRequestOptions.HeaderParameters.ContainsKey("Authorization"))
+            if (Kthoms.Operaton.RestClient.OperatonAuthentication.BasicHeader(this.Configuration) is { } basicHeader && !localVarRequestOptions.HeaderParameters.ContainsKey("Authorization"))
             {
-                localVarRequestOptions.HeaderParameters.Add("Authorization", "Basic " + Kthoms.Operaton.RestClient.Client.ClientUtils.Base64Encode(this.Configuration.Username + ":" + this.Configuration.Password));
+                localVarRequestOptions.HeaderParameters.Add("Authorization", basicHeader);
             }
 
             // make the HTTP request

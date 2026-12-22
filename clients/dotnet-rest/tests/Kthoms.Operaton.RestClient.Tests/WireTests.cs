@@ -77,6 +77,17 @@ public class WireTests
     }
 
     [Fact]
+    public async Task ARequiredEnumThatWasLeftOutIsRefusedBeforeAnythingIsSent()
+    {
+        using var stub = new StubServer(_ => new Reply(204));
+        using var client = Helpers.Client(stub);
+        var instruction = new ProcessInstanceModificationInstructionDto { ActivityId = "u" };
+        var e = await Assert.ThrowsAnyAsync<Exception>(() => client.Api<IProcessInstanceApi>().ModifyProcessInstanceAsync("p", new ProcessInstanceModificationDto(instructions: new() { instruction })));
+        Assert.Contains("Type", Helpers.Everything(e), StringComparison.Ordinal);
+        Assert.Empty(stub.Requests);
+    }
+
+    [Fact]
     public async Task ADateInAnUntypedValueIsInTheEnginesFormOrRefused()
     {
         using var stub = new StubServer(_ => Reply.Json("{}"));

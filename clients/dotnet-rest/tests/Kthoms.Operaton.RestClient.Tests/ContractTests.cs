@@ -67,7 +67,7 @@ public class ContractTests
     {
         var folder = Path.Combine(SourceModel.ExtensionFolder, "src", "Kthoms.Operaton.RestClient", "output");
         var files = Directory.GetFiles(folder, "*.cs", SearchOption.AllDirectories);
-        Assert.Equal(277, files.Length); // the pinned document 52 APIs, 210 models, 15 client files; a change shows up here
+        Assert.Equal(276, files.Length); // the pinned document 52 APIs, 210 models, 14 client files (FileParameter is written by hand); a change shows up here
         foreach (var file in files)
         {
             var head = string.Join("\n", File.ReadLines(file).Take(3));

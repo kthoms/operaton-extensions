@@ -186,10 +186,7 @@ public static class Engine
 
         """;
 
-    /// <summary>
-    /// A deployment of several files in one call. The document has one file part, so the generated call deploys one file: this is the
-    /// way around it, a multipart request of your own through the same <see cref="HttpClient"/> (the engine deploys every part).
-    /// </summary>
+    /// <summary>A process with a start form whose form file is a JSON form (<c>operaton-forms</c>) deployed next to it.</summary>
     public static string FormJsonProcess(string key, string formFile) => $"""
         <?xml version="1.0" encoding="UTF-8"?>
         <bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -206,6 +203,10 @@ public static class Engine
 
         """;
 
+    /// <summary>
+    /// A deployment of several files in one call. The document has one file part, so the generated call deploys one file: this is the
+    /// way around it, a multipart request of your own through the same <see cref="HttpClient"/> (the engine deploys every part).
+    /// </summary>
     public static async Task<DeploymentWithDefinitionsDto> DeployFiles(string name, params (string Name, byte[] Content)[] files)
     {
         using var http = new HttpClient();

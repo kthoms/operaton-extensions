@@ -43,7 +43,7 @@ public sealed class OperatonClientOptions
 
     /// <summary>
     /// Your own <see cref="HttpClient"/> (for example from <c>IHttpClientFactory</c>, with a retry handler). It is not disposed by the
-    /// client, and its settings apply: redirects are followed if it follows them, and its own <c>Timeout</c> applies as well.
+    /// client, and its settings apply, and its own <c>Timeout</c> applies as well. A redirect it follows ends the call with an error that names the host the redirect led to (a write never counts as done from another URL).
     /// Without one the client creates its own: no redirects, no cookies, no timeout of its own besides <see cref="Timeout"/>.
     /// </summary>
     [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]

@@ -96,7 +96,7 @@ public class BodiesTests
     }
 
     [Fact]
-    public async Task ANamelessOrNullUploadIsRefusedBeforeASend()
+    public void ANamelessOrNullUploadIsRefusedBeforeASend()
     {
         using var stub = new StubServer();
         using var client = Helpers.Client(stub);
@@ -108,9 +108,10 @@ public class BodiesTests
         Assert.Throws<ArgumentNullException>(() => new FileParameter((Stream)null!));
         Assert.Throws<ArgumentNullException>(() => OperatonFile.FromBytes("a", null!));
         Assert.Throws<ArgumentException>(() => OperatonFile.FromBytes(string.Empty, new byte[1]));
-        var renamed = new FileParameter("a.bpmn", new MemoryStream()) { Name = string.Empty };
-        await Assert.ThrowsAsync<ArgumentException>(() => client.Api<IDeploymentApi>().CreateDeploymentAsync(data: renamed));
-        await Assert.ThrowsAsync<ArgumentException>(() => client.Api<IProcessInstanceApi>().SetProcessInstanceVariableBinaryAsync("1", "v", renamed, "File"));
+        var renamed = OperatonFile.FromText("a.bpmn", "<x/>");
+        Assert.Throws<ArgumentException>(() => renamed.Name = string.Empty); // the name is checked when it is set, a file never holds an unusable one
+        Assert.Throws<ArgumentException>(() => renamed.ContentType = "not a type");
+        Assert.Equal("a.bpmn", renamed.Name);
         Assert.Empty(stub.Requests);
     }
 
@@ -223,29 +224,32 @@ public class BodiesTests
         var memory = OperatonFile.FromText("a.bpmn", "<process/>");
         await api.CreateDeploymentAsync(data: memory);
         await api.CreateDeploymentAsync(data: memory);
-        var seekable = new FileParameter("b.bpmn", new MemoryStream("<b/>"u8.ToArray()));
-        await api.CreateDeploymentAsync(data: seekable);
-        await api.CreateDeploymentAsync(data: seekable);
+        var fromStream = new FileParameter("b.bpmn", new MemoryStream("<b/>"u8.ToArray()));
+        await api.CreateDeploymentAsync(data: fromStream);
+        await api.CreateDeploymentAsync(data: fromStream);
+        var oneWay = new FileParameter("c.bpmn", new OneWayStream("<c/>"u8.ToArray())); // a stream that cannot be rewound is read once, here
+        await api.CreateDeploymentAsync(data: oneWay);
+        await api.CreateDeploymentAsync(data: oneWay);
         var requests = stub.Requests;
-        Assert.Equal(4, requests.Count);
-        Assert.Equal(new[] { "<process/>", "<process/>", "<b/>", "<b/>" }, requests.Select(r => Helpers.Parts(r).Single(p => p.FileName is not null).Text));
+        Assert.Equal(6, requests.Count);
+        Assert.Equal(new[] { "<process/>", "<process/>", "<b/>", "<b/>", "<c/>", "<c/>" }, requests.Select(r => Helpers.Parts(r).Single(p => p.FileName is not null).Text));
     }
 
     [Fact]
-    public async Task AFileWhoseStreamCannotBeRewoundIsRefusedTheSecondTimeLoudly()
+    public async Task OneFileSentInParallelArrivesCompleteEveryTime()
     {
         using var stub = new StubServer(_ => Reply.Json("{}"));
         using var client = Helpers.Client(stub);
         var api = client.Api<IDeploymentApi>();
-        var oneWay = new FileParameter("c.bpmn", new OneWayStream("<c/>"u8.ToArray()));
-        await api.CreateDeploymentAsync(data: oneWay);
-        var e = await Assert.ThrowsAsync<InvalidOperationException>(() => api.CreateDeploymentAsync(data: oneWay));
-        Assert.Contains("c.bpmn", e.Message, StringComparison.Ordinal);
-        Assert.Single(stub.Requests); // nothing was sent with an empty file
+        var text = new string('x', 200_000);
+        var file = OperatonFile.FromText("big.bpmn", text);
+        await Task.WhenAll(Enumerable.Range(0, 40).Select(_ => Task.Run(() => api.CreateDeploymentAsync(data: file))));
+        Assert.Equal(40, stub.Requests.Count);
+        Assert.All(stub.Requests, r => Assert.Equal(text, Helpers.Parts(r).Single(p => p.FileName is not null).Text));
     }
 
     [Fact]
-    public async Task ASeekableStreamIsSentFromWhereItStood()
+    public async Task ASeekableStreamIsReadFromWhereItStoodAndTheFileKeepsThose()
     {
         using var stub = new StubServer(_ => Reply.Json("{}"));
         using var client = Helpers.Client(stub);
@@ -253,9 +257,104 @@ public class BodiesTests
         var stream = new MemoryStream("XX<d/>"u8.ToArray()) { Position = 2 };
         var file = new FileParameter("d.bpmn", stream);
         await api.CreateDeploymentAsync(data: file);
+        stream.Position = 0; // whatever happens to the stream afterwards does not change the file
+        stream.SetLength(0);
         await api.CreateDeploymentAsync(data: file);
         Assert.All(stub.Requests, r => Assert.Equal("<d/>", Helpers.Parts(r).Single(p => p.FileName is not null).Text));
     }
+
+    [Fact]
+    public void ASecondFileOverTheSameStreamOrOverAStreamAtItsEndIsRefusedNotEmpty()
+    {
+        var stream = new MemoryStream("<e/>"u8.ToArray());
+        _ = new FileParameter("e.bpmn", stream);
+        Assert.Throws<ArgumentException>(() => new FileParameter("f.bpmn", stream));
+        var oneWay = new OneWayStream("<g/>"u8.ToArray());
+        _ = new FileParameter("g.bpmn", oneWay);
+        Assert.Throws<ArgumentException>(() => new FileParameter("h.bpmn", oneWay));
+        var read = new MemoryStream("<i/>"u8.ToArray());
+        read.ReadExactly(new byte[4]);
+        Assert.Throws<ArgumentException>(() => new FileParameter("i.bpmn", read));
+        Assert.Empty(new FileParameter("empty.bpmn", new MemoryStream()).Content.ReadAllBytes()); // an empty file is a file
+    }
+
+    [Fact]
+    public void TheContentOfAFileCannotBeReplacedAndEveryReadStartsAtTheBeginning()
+    {
+        var file = OperatonFile.FromText("a.txt", "abc");
+        Assert.Null(typeof(FileParameter).GetProperty(nameof(FileParameter.Content))!.SetMethod);
+        Assert.Equal("abc", new StreamReader(file.Content).ReadToEnd());
+        Assert.Equal("abc", new StreamReader(file.Content).ReadToEnd());
+        var bytes = new byte[] { 1, 2, 3 };
+        var fromBytes = OperatonFile.FromBytes("b.bin", bytes);
+        bytes[0] = 9; // the file owns its bytes
+        Assert.Equal(new byte[] { 1, 2, 3 }, fromBytes.Content.ReadAllBytes());
+    }
+
+    [Theory]
+    [InlineData("text/plain; charset=UTF-8")]
+    [InlineData("application/xml; charset=utf-8")]
+    [InlineData("multipart/form-data; boundary=x")]
+    public async Task ADownloadedFileWithATypeThatHasParametersCanBeUploadedWithTheSameType(string type)
+    {
+        using var stub = new StubServer(r => r.Method == "GET"
+            ? new Reply(200, "hello"u8.ToArray(), type, new Dictionary<string, string> { ["Content-Disposition"] = "attachment; filename=\"a.txt\"" })
+            : new Reply(204));
+        using var client = Helpers.Client(stub);
+        var api = client.Api<IProcessInstanceApi>();
+        var downloaded = (await api.GetProcessInstanceVariableBinaryWithHttpInfoAsync("1", "v")).Data;
+        Assert.Equal(type, downloaded.ContentType, ignoreCase: true);
+        await api.SetProcessInstanceVariableBinaryAsync("1", "v", downloaded, "File");
+        var part = Helpers.Parts(stub.Requests.Last()).Single(p => p.FileName is not null);
+        Assert.Equal("hello", part.Text);
+        Assert.Equal(type, part.ContentType, ignoreCase: true);
+        Assert.Null((await api.GetProcessInstanceVariableBinaryWithHttpInfoAsync("1", "v")).RawContent); // a download is not also kept as a text
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("not a type")]
+    [InlineData("text/plain, text/xml")]
+    [InlineData("text")]
+    public void AContentTypeThatCannotBeSentIsRefusedWhenTheFileIsCreated(string type)
+    {
+        Assert.Throws<ArgumentException>(() => OperatonFile.FromText("a.txt", "x", type));
+        Assert.Throws<ArgumentException>(() => new FileParameter("a.txt", type, new MemoryStream()));
+        Assert.Throws<ArgumentNullException>(() => OperatonFile.FromText("a.txt", "x", null!));
+    }
+
+    [Theory]
+    [InlineData(" lead.txt")]
+    [InlineData("trail.txt ")]
+    [InlineData(" ü.txt")]
+    [InlineData("end\\")]
+    [InlineData("a.txt\u00a0")]
+    public void AFileNameTheEngineWouldStoreUnderAnotherNameIsRefusedByTheName(string name)
+    {
+        var e = Assert.Throws<ArgumentException>(() => OperatonFile.FromText(name, "x"));
+        Assert.DoesNotContain("x", e.Message.Replace("text", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => new FileParameter(name, new MemoryStream()));
+        Assert.Throws<ArgumentException>(() => new FileParameter(name, "text/plain", new MemoryStream()));
+        Assert.Throws<ArgumentException>(() => new FileParameter("ok.txt", new MemoryStream()) { Name = name });
+    }
+
+    [Fact]
+    public void AFileNameWithALoneSurrogateIsRefused()
+    {
+        var name = "lone" + '\ud800' + "surrogate.txt"; // built at run time: the test framework would replace it in a data row
+        Assert.Throws<ArgumentException>(() => OperatonFile.FromText(name, "x"));
+        Assert.Throws<ArgumentException>(() => new FileParameter(name, new MemoryStream()));
+    }
+
+    [Theory]
+    [InlineData("in ner.txt")]
+    [InlineData("a\\b.txt")]
+    [InlineData("a/b.txt")]
+    [InlineData("a;b.txt")]
+    [InlineData("a%22b.txt")]
+    [InlineData("it''s.txt")]
+    public void NamesWithInnerSpacesBackslashesSlashesAndSemicolonsAreAccepted(string name) =>
+        Assert.Equal(name, OperatonFile.FromText(name, "x").Name);
 
     [Fact]
     public void TheDueDateOfRetriesIsLeftOutWhenNullAndSentAsNullOnRequest()

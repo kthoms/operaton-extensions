@@ -87,6 +87,7 @@ public class SecretsAndErrorsTests
             ("number", "42"u8.ToArray(), "application/json", all),
             ("object for a list", "{}"u8.ToArray(), "application/json", new[] { "tasks", "topics" }),
             ("array for a map or a model", "[]"u8.ToArray(), "application/json", new[] { "model", "variables" }),
+            ("array of a string for a map or a model", "[\"x\"]"u8.ToArray(), "application/json", new[] { "model", "variables" }),
             ("array of numbers for strings", "[1,{}]"u8.ToArray(), "application/json", new[] { "topics" }),
             ("bad UTF-8", new byte[] { (byte)'{', (byte)'"', (byte)'a', (byte)'"', (byte)':', (byte)'"', 0xff, 0xfe, (byte)'"', (byte)'}' }, "application/json", new[] { "model" }),
             ("bad UTF-8 in a list", new byte[] { (byte)'[', (byte)'"', 0xc3, 0x28, (byte)'"', (byte)']' }, "application/json", new[] { "topics" }),

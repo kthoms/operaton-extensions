@@ -135,6 +135,8 @@ public class ScenarioIntegrationTests : IClassFixture<ScenarioFixture>
             ["big"] = V(1L << 40, "Long"),
             ["huge"] = V(long.MaxValue, "Long"),
             ["ratio"] = V(0.1, "Double"),
+            ["exact1"] = V(907.3038322028689, "Double"),
+            ["exact2"] = V(0.9046212365765801, "Double"),
             ["flag"] = V(true, "Boolean"),
             ["nothing"] = V(null, "Null"),
             ["json"] = V("{\"a\":[1,2,{\"b\":null}]}", "Json"),
@@ -147,6 +149,11 @@ public class ScenarioIntegrationTests : IClassFixture<ScenarioFixture>
         Assert.Equal(("Long", 1L << 40), (v["big"].Type, v["big"].Value));
         Assert.Equal(("Long", long.MaxValue), (v["huge"].Type, v["huge"].Value));
         Assert.Equal(("Double", 0.1), (v["ratio"].Type, v["ratio"].Value));
+        // doubles arrive exactly: the same bits, not the nearest shorter number
+        Assert.Equal(("Double", 907.3038322028689), (v["exact1"].Type, v["exact1"].Value));
+        Assert.Equal(("Double", 0.9046212365765801), (v["exact2"].Type, v["exact2"].Value));
+        Assert.Equal(BitConverter.DoubleToInt64Bits(907.3038322028689), BitConverter.DoubleToInt64Bits(Assert.IsType<double>(v["exact1"].Value)));
+        Assert.Equal(BitConverter.DoubleToInt64Bits(0.9046212365765801), BitConverter.DoubleToInt64Bits(Assert.IsType<double>(v["exact2"].Value)));
         Assert.Equal(("Boolean", true), (v["flag"].Type, v["flag"].Value));
         Assert.Equal("Null", v["nothing"].Type);
         Assert.Null(v["nothing"].Value);
@@ -282,6 +289,24 @@ public class ScenarioIntegrationTests : IClassFixture<ScenarioFixture>
     }
 
     [Fact]
+    public async Task ADownloadedFileWithACharsetInItsTypeCanBeUploadedAgainWithTheSameType()
+    {
+        // a File variable with an encoding is answered with a type that has a parameter ("text/plain; charset=UTF-8" on some engines, "application/octet-stream; charset=UTF-8" on others)
+        var id = await StartOrder();
+        var text = "Grüße ✓";
+        await instances.SetProcessInstanceVariableAsync(id, "note", new VariableValueDto(Convert.ToBase64String(Encoding.UTF8.GetBytes(text)), "File", new Dictionary<string, object> { ["filename"] = "note.txt", ["mimetype"] = "text/plain", ["encoding"] = "UTF-8" }));
+        var downloaded = await instances.GetProcessInstanceVariableBinaryAsync(id, "note");
+        Assert.Contains("charset", downloaded.ContentType, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("note.txt", downloaded.Name);
+        await instances.SetProcessInstanceVariableBinaryAsync(id, "copy", downloaded, "File");
+        var copy = await instances.GetProcessInstanceVariableBinaryAsync(id, "copy");
+        Assert.Equal(text, Encoding.UTF8.GetString(await Bytes(copy)));
+        Assert.NotEmpty(copy.ContentType); // the engine keeps the media type of the upload, the charset it keeps in the value info only on a File with an encoding
+        var info = (await instances.GetProcessInstanceVariableAsync(id, "copy", deserializeValue: false)).ValueInfo;
+        Assert.Equal("note.txt", info["filename"]);
+    }
+
+    [Fact]
     public async Task ReadsTheDeployedFormsAsText()
     {
         var key = Engine.Unique("sdk-it-form");
@@ -363,16 +388,37 @@ public class ScenarioIntegrationTests : IClassFixture<ScenarioFixture>
     }
 
     [Theory]
-    [InlineData("with space.bpmn")]
-    [InlineData("Ümlaut äöü ß € 日本.bpmn")]
-    [InlineData("it's.bpmn")]
-    [InlineData("semi;colon,comma.bpmn")]
-    [InlineData("100%.bpmn")]
+    [InlineData("with space.txt")]
+    [InlineData("Ümlaut äöü ß € 日本.txt")]
+    [InlineData("it's.txt")]
+    [InlineData("semi;colon,comma.txt")]
+    [InlineData("100%.txt")]
+    [InlineData("in  ner  spaces.txt")]
+    [InlineData("back\\slash.txt")]
+    [InlineData("a/b.txt")]
+    [InlineData("a%22b.txt")]
+    [InlineData("=?UTF-8?Q?a=20b?=")]
+    [InlineData("=?UTF-8?B?YWJj?=")]
+    [InlineData("=?x?=")]
+    [InlineData("=?UTF-8?Q?a?b=20c?=.txt")]
+    [InlineData("a=?UTF-8?Q?b?=.txt")]
+    [InlineData("(=?UTF-8?Q?a=20b?=).txt")]
+    [InlineData("=?UTF-8?Q?a b?=.txt")]
+    [InlineData("=?no-such-charset?Q?a?=.txt")]
+    [InlineData("=?IBM037?Q?a?=.txt")]
+    [InlineData("=?IBM037?B?gQ==?=.txt")]
+    [InlineData("=?UTF-32?B?AAAAYQ==?=.txt")]
+    [InlineData("=?Cp1047?Q?a?=.txt")]
+    [InlineData("=?x-MacRoman?Q?a=20b?=.txt")]
+    [InlineData("=?CESU-8?Q?a?=.txt")]
+    [InlineData("=?ISO8859_1?Q?a=E4?=.txt")]
+    [InlineData("x =?UTF-8?Q?a?=.txt")]
+    [InlineData("x =?IBM037?Q?a?=.txt")]
     public async Task AnUploadedFileNameArrivesAtTheEngineUnchanged(string fileName)
     {
         var created = await deployments.CreateDeploymentAsync(
             deploymentName: Engine.Unique("sdk-it-name"),
-            data: OperatonFile.FromText(fileName, Engine.OrderProcess(Engine.Unique("sdk-it-name"), Engine.Unique("t")), "text/xml"));
+            data: OperatonFile.FromText(fileName, "a plain text resource: no process definition is created, so no other test sees an odd resource name", "text/plain"));
         f.DeploymentIds.Add(created.Id);
         var resource = Assert.Single(await deployments.GetDeploymentResourcesAsync(created.Id));
         Assert.Equal(fileName, resource.Name);
@@ -392,7 +438,7 @@ public class ScenarioIntegrationTests : IClassFixture<ScenarioFixture>
         Assert.Throws<ArgumentException>(() => OperatonFile.FromText(fileName, "x"));
         Assert.Throws<ArgumentException>(() => new FileParameter(fileName, new MemoryStream()));
         Assert.Throws<ArgumentException>(() => new FileParameter(fileName, "text/xml", new MemoryStream()));
-        await Assert.ThrowsAsync<ArgumentException>(() => deployments.CreateDeploymentAsync(data: new FileParameter("ok.bpmn", new MemoryStream()) { Name = fileName }));
+        Assert.Throws<ArgumentException>(() => new FileParameter("ok.bpmn", new MemoryStream()) { Name = fileName });
         Assert.Equal(before, (await deployments.GetDeploymentsCountAsync()).Count);
     }
 

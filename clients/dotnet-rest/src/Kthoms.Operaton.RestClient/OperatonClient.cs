@@ -52,11 +52,14 @@ public sealed class OperatonClient : IDisposable
             BasePath = baseUrl,
             Timeout = timeout,
             // the generated properties are not annotated as nullable, and null is their "not set"
-            Username = options.Username!,
-            Password = options.Password!,
             AccessToken = options.BearerToken!,
             UserAgent = "Kthoms.Operaton.RestClient/" + (typeof(OperatonClient).Assembly.GetName().Version?.ToString(3) ?? "unknown"),
         };
+        if (options.Username is not null || options.Password is not null)
+        {
+            Configuration.SetCredentials(options.Username!, options.Password!);
+        }
+
         foreach (var header in options.Headers)
         {
             Configuration.DefaultHeaders[header.Key] = header.Value;
@@ -79,7 +82,7 @@ public sealed class OperatonClient : IDisposable
         }
     }
 
-    /// <summary>The configuration every API of this client shares; the token and the timeout can be changed after the creation.</summary>
+    /// <summary>The configuration every API of this client shares; the base path, the timeout, the token, the headers and the user agent can be changed, and user name and password together with <c>SetCredentials</c>, with effect on the calls that start afterwards.</summary>
     public Configuration Configuration { get; }
 
     /// <summary>One API of the REST API, as an interface (<c>IDeploymentApi</c>) or a class (<c>DeploymentApi</c>).</summary>

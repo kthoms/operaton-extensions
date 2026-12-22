@@ -78,7 +78,8 @@ internal static class OperatonJson
             using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
             await stream.CopyToAsync(memory, cancellationToken).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is IOException or HttpRequestException or InvalidDataException)
+        // InvalidOperationException: what the Brotli decoder throws for data it cannot decode (gzip and deflate throw InvalidDataException)
+        catch (Exception e) when (e is IOException or HttpRequestException or InvalidDataException or InvalidOperationException)
         {
             // cancellation and timeouts are the caller's: a read that failed because the call was cancelled ends the call with the cancellation,
             // not with a read error (the language's cancel signal is kept)
@@ -140,8 +141,9 @@ internal static class OperatonJson
 
         if (type == typeof(FileParameter))
         {
-            var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-            return FileParameter.OfAnswer(stream, FileNameOf(response), response.Content.Headers.ContentType?.ToString() ?? "application/octet-stream");
+            var bytes = await response.Content.ReadAsByteArrayAsync().ConfigureAwait(false);
+            var answeredType = response.Content.Headers.ContentType is { } header ? System.Net.Http.Headers.MediaTypeHeaderValue.Parse(header.ToString()) : null;
+            return FileParameter.OfAnswer(bytes, FileNameOf(response), answeredType);
         }
 
         return await ReadAsync(response, type, settings).ConfigureAwait(false);
@@ -316,6 +318,19 @@ internal sealed class OperatonDateConverter : JsonConverter
 /// </summary>
 internal sealed class OperatonEnumConverter : StringEnumConverter
 {
+    /// <inheritdoc />
+    public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
+    {
+        // a required enum that was left out is the default value of its type: a number without a name, which the engine would read as no
+        // type at all (or as another one); it is refused here, before anything is sent
+        if (value is not null && !Enum.IsDefined(value.GetType(), value))
+        {
+            throw new JsonSerializationException("the enum property of type " + value.GetType().Name + " has no value (it was left out or is not one of the values of the API): set it");
+        }
+
+        base.WriteJson(writer, value, serializer);
+    }
+
     /// <inheritdoc />
     public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
     {
