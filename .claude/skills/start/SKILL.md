@@ -14,7 +14,7 @@ The first thing you do in a fresh worktree, before writing any code: read the ti
 ## Configuration — adapt these to your repo/tracker
 
 ```
-INTEGRATION_BRANCH    — the branch shipped work lands on before promotion (e.g. develop, main)
+INTEGRATION_BRANCH    — the branch shipped work lands on before promotion (e.g. main)
 ISSUE_CMD             — command that returns full ticket content: title, body, comments, state
                          (examples below assume `gh issue view` — swap for your tracker's CLI/API).
                          Empty when the repository has no tracker: the skill then takes a task
@@ -35,7 +35,7 @@ REPORT_CAP            — word cap per subagent report (defaults used below: 400
 ### Values for this repo
 
 ```
-INTEGRATION_BRANCH=develop
+INTEGRATION_BRANCH=main
 ISSUE_CMD=gh issue view
 BRANCH_ISSUE_PATTERN={number}-{slug}
 WORKTREE_LAYOUT=siblings

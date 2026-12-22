@@ -13,7 +13,7 @@
 
   <name>Operaton PDF connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton PDF connector (operaton.extensions.connector.pdf.*).</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/pdf</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/pdf</url>
 
   <dependencyManagement>
     <dependencies>

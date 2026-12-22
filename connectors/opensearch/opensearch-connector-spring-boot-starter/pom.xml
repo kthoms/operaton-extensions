@@ -13,7 +13,7 @@
 
   <name>Operaton OpenSearch connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton OpenSearch connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/opensearch</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/opensearch</url>
 
   <properties>
     <jackson.version>2.23.0</jackson.version>

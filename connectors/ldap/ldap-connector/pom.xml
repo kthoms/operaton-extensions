@@ -13,7 +13,7 @@
 
   <name>Operaton LDAP connector</name>
   <description>Search, read, add, modify, delete and authenticate entries in an LDAP directory from BPMN service tasks.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/ldap</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/ldap</url>
 
   <dependencies>
     <!-- The host application provides the engine: Operaton is always 'provided' -->

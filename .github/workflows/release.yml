@@ -1,5 +1,5 @@
-# Releases, started by hand (and the monthly patch releases). Merging or pushing to main releases
-# nothing. See docs/conventions/repository-design.md#release.
+# Releases, started by hand (and the monthly patch releases, run directly on schedule). Merging or
+# pushing to main releases nothing by itself. See docs/conventions/repository-design.md#release.
 #
 # Run it from (the "Use workflow from" branch):
 #   main                            minor release of `extension` (one or more, separated by spaces
@@ -8,20 +8,21 @@
 #   release                         patch release of `extension`, or of every patch candidate of
 #                                   `kinds` on release when `extension` is empty
 #   main with "Patch Release All"   patch release of every patch candidate of `kinds` on release
-#   monthly schedule                only dispatches "Patch Release All" on main (job `schedule`)
+#   monthly schedule                a real Patch Release All release on main (job `detect` runs
+#                                   directly; main is the default branch, already admitted into the
+#                                   `release` environment, so no dispatch indirection is needed)
 #
 # `release` is the single long-lived branch holding every released extension at its latest released
 # minor line; a patch candidate is an extension on it with a tag of its line, in the state the last
 # update of `release` left, and changes since.
 #
-#   schedule        the monthly run: dispatches this workflow on main with Patch Release All
 #   detect          what to release (release-targets.sh) and, for minor releases, the plans
 #   release         one release-extension.yml call per extension (matrix)
 #   release-branch  updates `release` once for the whole run (release-branch.sh): minor, sync each
 #                   released extension; patch, bump each to its next patch version
-#   develop         every released extension's released version in its install metadata
+#   main-metadata   every released extension's released version in its install metadata
 #                   (extension.yml coordinates, its README, the catalog), and for minor releases its
-#                   next minor development version and its CHANGELOG.md, on develop
+#                   next minor development version and its CHANGELOG.md, on main
 #
 # Releases and dry runs read the publishing secrets from the `release` environment, which only main
 # and release may use; a real release whose secrets are missing fails.
@@ -29,7 +30,7 @@ name: Release
 
 on:
   schedule:
-    - cron: '0 4 1 * *' # monthly: dispatches Patch Release All on main (job `schedule`)
+    - cron: '0 4 1 * *' # monthly: a real Patch Release All release on main (job `detect` runs directly)
   workflow_dispatch:
     inputs:
       extension:
@@ -59,41 +60,21 @@ on:
 
 permissions: {}
 
-# One group for every real release run (main, release, Patch Release All, also when dispatched by
-# the schedule): a run detects what to release only after the previous run has finished, so two
-# runs never release the same extension. Dry runs push nothing and get a group of their own, so
-# they never displace a pending real release (GitHub keeps one pending run per group and cancels
-# the older one). The scheduled run itself only dispatches and gets a group of its own too, so it
-# never waits as the pending run of `release` (where a later real dispatch would cancel it).
+# One group for every real release run (main, release, Patch Release All, also the scheduled run,
+# which is real too): a run detects what to release only after the previous run has finished, so
+# two runs never release the same extension. Dry runs push nothing and get a group of their own,
+# so they never displace a pending real release (GitHub keeps one pending run per group and
+# cancels the older one; if the scheduled run is still pending behind a running real release when a
+# later real dispatch queues, GitHub cancels the schedule's pending run — the next month's run
+# picks up what it would have released).
 concurrency:
   # The event test is needed: on a schedule `inputs.dry_run` is null, and null == false is true.
-  group: "${{ github.event_name == 'workflow_dispatch' && inputs.dry_run == false && 'release' || format('release-other-{0}', github.run_id) }}"
+  group: "${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.dry_run == false)) && 'release' || format('release-other-{0}', github.run_id) }}"
   cancel-in-progress: false
 
 jobs:
-  # A schedule runs from the default branch (develop), which the environment `release` does not
-  # admit, and publish-npm.yml accepts only dispatched release runs: so the monthly run dispatches
-  # "Patch Release All" on main and releases nothing itself. A workflow_dispatch made with the
-  # GITHUB_TOKEN does start a run (the exception to "events caused by the GITHUB_TOKEN start no
-  # workflow": https://docs.github.com/en/actions/security-for-github-actions/security-guides/automatic-token-authentication#using-the-github_token-in-a-workflow).
-  schedule:
-    name: Dispatch Patch Release All on main
-    if: github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: write # gh workflow run
-    steps:
-      - name: Dispatch
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPO: ${{ github.repository }}
-        run: |
-          gh workflow run release.yml --repo "$REPO" --ref main -f patch_release_all=true -f dry_run=false
-          echo "Dispatched Release on main with patch_release_all=true, dry_run=false" >> "$GITHUB_STEP_SUMMARY"
-
   detect:
     name: Detect what to release
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -117,7 +98,10 @@ jobs:
           EVENT_REF: ${{ github.ref }}
           EXTENSION: ${{ inputs.extension }}
           KINDS: ${{ inputs.kinds || 'all' }}
-          PATCH_ALL: ${{ inputs.patch_release_all == true }}
+          # A schedule run is always a real Patch Release All: inputs.patch_release_all is null there,
+          # so it's forced true rather than relying on the (absent) input.
+          PATCH_ALL: ${{ github.event_name == 'schedule' && true || inputs.patch_release_all == true }}
+          # inputs.dry_run is null on a schedule trigger, so this correctly evaluates false: a real release.
           DRY_RUN: ${{ inputs.dry_run == true }}
         run: |
           .github/scripts/release-targets.sh "$EVENT" "$EVENT_REF" "$EXTENSION" "$PATCH_ALL" origin "$KINDS" > "$RUNNER_TEMP/targets"
@@ -163,7 +147,7 @@ jobs:
 
   # Runs after all releases, also when some of them failed: `release` is updated for every extension
   # whose release finished (its tag and its GitHub release exist, lib.sh release_finished; like the
-  # develop job: the outputs of a reusable
+  # main-metadata job below: the outputs of a reusable
   # workflow in a matrix cannot be told apart), one commit per extension on one checkout, and pushed
   # once. One job instead of one push per matrix job: no race between parallel pushes. After a
   # failure, "Re-run failed jobs" of the run applies it again (release-branch.sh is idempotent).
@@ -190,7 +174,7 @@ jobs:
 
       # `release` requires pull requests and the build-result check, which GITHUB_TOKEN cannot
       # bypass: the push uses the deploy key in the bypass list of the "Protect branches" ruleset
-      # (the same key and pattern as "Push to develop" below). A push by a deploy key starts
+      # (the same key and pattern as "Push to main" below). A push by a deploy key starts
       # build.yml on `release`, which verifies the synced tree against every declared minor.
       - name: Update and push release
         env:
@@ -255,10 +239,10 @@ jobs:
           exit 1
 
   # Runs after all releases, also when some of them failed: every extension whose release finished (tag and GitHub release) is
-  # prepared on develop. Reusable-workflow outputs of a matrix cannot be told apart, so the released
+  # recorded on main. Reusable-workflow outputs of a matrix cannot be told apart, so the released
   # extensions are recognised by their tags and GitHub releases (a tag is pushed before the registries are published).
-  develop:
-    name: Prepare develop
+  main-metadata:
+    name: Record on main
     needs:
       - detect
       - release
@@ -269,12 +253,12 @@ jobs:
     runs-on: ubuntu-latest
     environment: release # holds DEVELOP_DEPLOY_KEY; deployable from main and the release branch only
     permissions:
-      contents: read # the push to develop uses the deploy key
+      contents: read # the push to main uses the deploy key
     steps:
-      - name: Checkout develop
+      - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: develop
+          ref: main
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false # pushes go through .github/scripts/git-remote.sh
@@ -289,11 +273,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          .github/scripts/prepare-develop.sh "$PLANS" "$TARGETS"
+          .github/scripts/prepare-main.sh "$PLANS" "$TARGETS"
 
-      # develop requires pull requests and GITHUB_TOKEN cannot bypass that rule, so this push uses a
+      # main requires pull requests and GITHUB_TOKEN cannot bypass that rule, so this push uses a
       # deploy key (write access) that is in the bypass list of the "Protect branches" ruleset.
-      - name: Push to develop
+      - name: Push to main
         if: steps.prepare.outputs.commit == 'true'
         env:
           DEPLOY_KEY: ${{ secrets.DEVELOP_DEPLOY_KEY }}
@@ -301,7 +285,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           [ -n "$DEPLOY_KEY" ] || { echo "::error::The secret DEVELOP_DEPLOY_KEY is not set"; exit 1; }
-          KEY="$RUNNER_TEMP/develop_deploy_key"
+          KEY="$RUNNER_TEMP/main_deploy_key"
           KNOWN_HOSTS="$RUNNER_TEMP/known_hosts"
           trap 'rm -f "$KEY" "$KNOWN_HOSTS"' EXIT
           (umask 077; printf '%s\n' "$DEPLOY_KEY" > "$KEY")
@@ -311,10 +295,10 @@ jobs:
           export GIT_SSH_COMMAND="ssh -i '$KEY' -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$KNOWN_HOSTS'"
           REMOTE="git@github.com:$REPO.git"
           for attempt in 1 2 3; do
-            if git push "$REMOTE" HEAD:refs/heads/develop; then exit 0; fi
-            echo "develop moved, rebasing (attempt $attempt)"
-            git fetch "$REMOTE" develop
+            if git push "$REMOTE" HEAD:refs/heads/main; then exit 0; fi
+            echo "main moved, rebasing (attempt $attempt)"
+            git fetch "$REMOTE" main
             git rebase -q FETCH_HEAD
           done
-          echo "::error::Could not push to develop"
+          echo "::error::Could not push to main"
           exit 1

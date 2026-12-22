@@ -13,7 +13,7 @@
 
   <name>Operaton Telegram connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton Telegram connector (operaton.extensions.connector.telegram.*).</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/telegram</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/telegram</url>
 
   <dependencyManagement>
     <dependencies>

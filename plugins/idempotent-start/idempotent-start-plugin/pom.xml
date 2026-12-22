@@ -13,7 +13,7 @@
 
   <name>Operaton Idempotent Start</name>
   <description>Rejects a second start of a process with the same business key, or returns the instance that already runs, atomically under concurrent starts.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/idempotent-start</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/idempotent-start</url>
 
   <dependencyManagement>
     <dependencies>

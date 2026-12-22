@@ -1,5 +1,5 @@
 # Weekly: compares the Operaton minors on Maven Central (org.operaton.bpm:operaton-bom) with the
-# compatibility/operaton-<minor>/ folders and opens a PR to develop adding the folder of each new
+# compatibility/operaton-<minor>/ folders and opens a PR to main adding the folder of each new
 # minor. Supporting it is then a deliberate change per extension (its extension.yml).
 # See docs/conventions/compatibility.md.
 name: Compatibility - new Operaton minor
@@ -23,10 +23,10 @@ jobs:
       contents: write # push the PR branch
       pull-requests: write # open the PR
     steps:
-      - name: Checkout develop
+      - name: Checkout main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: develop
+          ref: main
           persist-credentials: false # pushes go through .github/scripts/git-remote.sh
 
       - name: Read the Operaton versions on Maven Central
@@ -78,7 +78,7 @@ jobs:
             echo '_Opened by compatibility-new-minor.yml. PRs created with the GITHUB_TOKEN do not trigger'
             echo 'other workflows: close and reopen this PR to run the build._'
           } > "$BODY_FILE"
-          gh pr create --base develop --head "$BRANCH" --title "build(compatibility): add Operaton $MINORS" \
+          gh pr create --base main --head "$BRANCH" --title "build(compatibility): add Operaton $MINORS" \
             --body-file "$BODY_FILE" --label compatibility ||
-            gh pr create --base develop --head "$BRANCH" --title "build(compatibility): add Operaton $MINORS" \
+            gh pr create --base main --head "$BRANCH" --title "build(compatibility): add Operaton $MINORS" \
               --body-file "$BODY_FILE" # the label may not exist yet

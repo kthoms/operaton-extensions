@@ -13,7 +13,7 @@
 
   <name>Operaton Azure Service Bus connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton Azure Service Bus connector (operaton.extensions.connector.azure-service-bus.*).</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/azure-service-bus</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/azure-service-bus</url>
 
   <dependencyManagement>
     <dependencies>
