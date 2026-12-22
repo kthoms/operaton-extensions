@@ -12,6 +12,7 @@ repository:
 extensions:
   - include: clients/bash/extension.yml
   - include: clients/dotnet/extension.yml
+  - include: clients/dotnet-rest/extension.yml
   - include: clients/go/extension.yml
   - include: clients/js/extension.yml
   - include: clients/js-rest/extension.yml
