@@ -343,8 +343,8 @@ agents to propose and build extensions autonomously):*
 (`feature/<slug>`, or `<issue>-<slug>` from the worktree skill) you commit, push and open a PR
 targeting `main` without asking, through the checkpoint and ship skills. ship merges the PR
 into `main` (squash) once the review gate and the configured checks pass. CI (`build.yml`,
-single required check `build-result`) arrives with the scaffold PR; until it exists, no build
-gates the merge. checkpoint and ship run only on a feature branch: on `main` or
+single required check `build-result`) gates every PR into `main` via the "Protect branches"
+ruleset. checkpoint and ship run only on a feature branch: on `main` or
 `release` they stop. The manual checkpoint steps, for when no skill is installed:
 `docs/claude-details.md#checkpoint-procedure`.
 Accepted trade-off: a merged agent or Dependabot PR now reaches `main`, the branch the monthly

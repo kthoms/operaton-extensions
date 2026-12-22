@@ -604,6 +604,74 @@ class BuildSelectionTest(unittest.TestCase):
                              cwd=self.dir, check=True, capture_output=True, text=True).stdout
         return out.strip()
 
+    def plan(self, ext, branch):
+        out = subprocess.run(["bash", ".github/scripts/release-info.sh", "plan", ext, branch], cwd=self.dir,
+                             capture_output=True, text=True)
+        return out
+
+    def plan_kv(self, ext, branch):
+        out = self.plan(ext, branch)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        kv = dict(line.split("=", 1) for line in out.stdout.splitlines())
+        return kv
+
+    def test_plan_minor_sets_next_version_to_the_next_minor(self):
+        # release-info.sh plan main: next_version is the field's current name (renamed from
+        # next_develop_version when develop was removed); consumed by prepare-main.sh
+        kv = self.plan_kv("connectors/s3", "main")
+        self.assertEqual(kv["mode"], "minor")
+        self.assertEqual(kv["version"], "0.3.0")
+        self.assertEqual(kv["next_branch_version"], "0.3.1-SNAPSHOT")
+        self.assertEqual(kv["next_version"], "0.4.0-SNAPSHOT")
+        self.assertNotIn("next_develop_version", kv)
+
+    def test_plan_patch_leaves_next_version_empty(self):
+        # mode=patch has no next minor to plan: next_version stays empty, next_branch_version is
+        # still the next patch (release-extension.yml reads next_branch_version for its tag loop)
+        tag = "connectors/s3/v0.3.0"
+        self.git("tag", tag, self.base)
+        try:
+            self.change({"connectors/s3/pom.xml":
+                         lambda t: t.replace("<version>0.3.0-SNAPSHOT</version>", "<version>0.3.1-SNAPSHOT</version>",
+                                              1)})
+            kv = self.plan_kv("connectors/s3", "release")
+            self.assertEqual(kv["mode"], "patch")
+            self.assertEqual(kv["version"], "0.3.1")
+            self.assertEqual(kv["previous_tag"], tag)
+            self.assertEqual(kv["next_branch_version"], "0.3.2-SNAPSHOT")
+            self.assertEqual(kv["next_version"], "")
+        finally:
+            self.git("tag", "-d", tag)
+
+    def targets(self, event, ref, extensions, patch_all, remote="origin", kinds="all"):
+        return subprocess.run(["bash", ".github/scripts/release-targets.sh", event, ref, extensions, patch_all,
+                               remote, kinds], cwd=self.dir, capture_output=True, text=True)
+
+    def test_schedule_requires_patch_release_all_true(self):
+        out = self.targets("schedule", "refs/heads/main", "", "false")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("a schedule run must be called with patch-release-all=true, got 'false'", out.stderr)
+
+    def test_schedule_requires_branch_main(self):
+        out = self.targets("schedule", "refs/heads/release", "", "true")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("a schedule run must be on main, got 'release'", out.stderr)
+
+    def test_schedule_requires_empty_extensions(self):
+        out = self.targets("schedule", "refs/heads/main", "connectors/s3", "true")
+        self.assertNotEqual(out.returncode, 0)
+        self.assertIn("a schedule run releases every patch candidate", out.stderr)
+
+    def test_schedule_runs_a_real_patch_release_all(self):
+        # the schedule event is always a real Patch Release All on main, never a dispatch of a
+        # second run: release-targets.sh is what release.yml's schedule path depends on
+        out = self.targets("schedule", "refs/heads/main", "", "true")
+        self.assertEqual(out.returncode, 0, out.stderr)
+        kv = dict(line.split("=", 1) for line in out.stdout.splitlines())
+        self.assertEqual(kv["mode"], "patch-all")
+        self.assertEqual(kv["plans"], "[]")
+        json.loads(kv["targets"])  # a JSON array, whatever patch candidates the real repo currently has
+
     def test_origin_yml_alone_is_not_a_release_change(self):
         # the last x.y.0 tag of the extension is the base commit; origin.yml is the record of the upstream
         tag = "connectors/s3/v0.2.0"

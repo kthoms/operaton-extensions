@@ -112,13 +112,14 @@ into `run:` blocks through `env:`.
     release. GitHub keeps one running and
     one pending run per group: when a third real run is queued, the older pending one is cancelled
     (shown as "cancelled" in the Actions list); start it again.
-  - Environments: the jobs that use publishing secrets (`release-extension.yml`'s `release` and
-    `publish-cargo`, `publish-npm.yml`) and the jobs that push with the deploy key ("Update release",
-    "Record on main") run in the `release` environment, which holds those secrets and may be used
-    only by `main` and `release` (its deployment branch rule, matched against the run's ref; a run
-    from any other branch cannot read them, even with an edited `release.yml`). Dry runs use it too,
-    so they validate the real signing key and credentials. The release check on pull requests
-    (`check: true`) uses the unrestricted, secret-less `release-check` environment. The branch rule in
+  - Environments: the jobs that use publishing secrets (`release-extension.yml`'s `release`,
+    `publish-cargo`, `publish-nuget` and `publish-pypi`, `publish-npm.yml`) and the jobs that push
+    with the deploy key ("Update release", "Record on main") run in the `release` environment,
+    which holds those secrets and may be used only by `main` and `release` (its deployment branch
+    rule, matched against the run's ref; a run from any other branch cannot read them, even with
+    an edited `release.yml`). Dry runs use it too, so they validate the real signing key and
+    credentials. A manual release-check dispatch (`check: true`) uses the unrestricted,
+    secret-less `release-check` environment. The branch rule in
     `release-targets.sh` is the friendly error in front of it. `main` and `release` are both protected
     by the "Protect branches" ruleset (no deletion, no force push, pull requests and `build-result`
     required), and the environment admits no other branch.
@@ -229,7 +230,7 @@ to `main`).
 - **Job** `publish` (environment `release`, which holds `NPM_TOKEN` and admits `main` and
   `release`): checks the inputs, the dispatched branch, the shape of the code, that `NPM_TOKEN` is
   available, that the tag has a GitHub release (so the release finished and was not a dry run), and that
-  `release_run` is a completed, dispatched run of `release.yml` of this repository (by hand, or by the
+  `release_run` is a completed run of `release.yml` of this repository (started by hand, or by the
   monthly schedule, a direct real release) on `main` or `release` that released that tag: its head commit is the
   parent of the tag's release commit or, for a patch release made from another commit (a "Patch
   Release All" run on `main` releases from `release`; `release` may move between the dispatch and a
@@ -345,7 +346,7 @@ Repository settings the workflows rely on:
 | `extension-matrix.sh '<json>'` | full-build matrix (`extension`, `build`, `operaton_version`) |
 | `check-structure.sh <ext>` | layout, manifest, README headings, example, NOTICE, tests |
 | `release-info.sh <command>` | version arithmetic, tags, patch lines, release detection, patch candidates, release plan |
-| `release-targets.sh <event> <ref> <exts> <patch-all> [<remote> [<kinds>]]` | what a run of `release.yml` releases (mode, targets, plans); refuses other branches and the schedule event |
+| `release-targets.sh <event> <ref> <exts> <patch-all> [<remote> [<kinds>]]` | what a run of `release.yml` releases (mode, targets, plans); refuses other branches, and a schedule event that isn't a real Patch Release All on `main` |
 | `release-branch.sh <mode> '<plans>' '<targets>' <start>` | the update of `release` after a run, made locally (sync or bump per released extension; used by the job "Update release" and by dry runs) |
 | `changelog.sh <ext> <prev-tag> <version> [<notes>]` | Conventional-Commits changelog |
 | `set-version.sh <ext> <version>` | set the version in the extension's build file(s) |

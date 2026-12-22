@@ -18,7 +18,7 @@ manifest ([documentation.md](documentation.md#compatibility)).
 
 ## Verifying
 
-CI builds one job per minor in the list on every push and on every pull request into `main` or
+CI builds one job per minor in the list on every push and on every pull request into
 `release`; a pull request into `main` builds the newest minor and
 every minor it adds to the list or whose pin it moves. Java extensions are built against the patch pinned in
 `compatibility/operaton-<minor>/pom.xml` (the script `.github/scripts/compat-matrix.sh` produces the

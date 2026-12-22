@@ -74,5 +74,6 @@ Must not:
 - tag, create releases, edit release workflows' inputs, or touch release secrets;
 - trigger release workflows (`Release`, `Publish npm`).
 
-Agents never release on their own: only a maintainer starts a release, by dispatching the
-`Release` workflow.
+Agents never release on their own: a release starts only when a maintainer dispatches the
+`Release` workflow by hand, or the monthly schedule runs it directly as a real Patch Release
+All.

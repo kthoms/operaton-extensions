@@ -71,4 +71,4 @@ the rules.
     fixes changed code, tests or build files, run review-code again before step 14.
 14. **Push and open the PR** to `main` with `.github/pull_request_template.md` filled in: the
     summary, `Closes #<issue>`, the verified minors, the sources/licenses, the best-guess decisions,
-    the test evidence and the last round's verdict line. Never merge to `main`, tag or release.
+    the test evidence and the last round's verdict line. Never tag or release.
