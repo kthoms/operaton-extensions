@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -81,6 +81,7 @@ export function EventSubscriptionQueryDtoSortingInnerFromJSONTyped(json: any, ig
     if (json == null) {
         return json;
     }
+    checkModel(json, "EventSubscriptionQueryDtoSortingInner");
     return {
         
         'sortBy': json['sortBy'] === undefined ? undefined : json['sortBy'] === null ? null : json['sortBy'],
@@ -96,6 +97,8 @@ export function EventSubscriptionQueryDtoSortingInnerToJSONTyped(value?: EventSu
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["sortBy", "sortOrder"], "EventSubscriptionQueryDtoSortingInner");
 
     return {
         

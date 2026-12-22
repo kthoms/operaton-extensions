@@ -194,6 +194,7 @@ export class HistoricProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getCleanableHistoricProcessInstanceReport without sending the request
      */
     async getCleanableHistoricProcessInstanceReportRequestOpts(requestParameters: GetCleanableHistoricProcessInstanceReportRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["processDefinitionIdIn", "processDefinitionKeyIn", "tenantIdIn", "withoutTenantId", "compact", "sortBy", "sortOrder", "firstResult", "maxResults"], "getCleanableHistoricProcessInstanceReport");
         const queryParameters: any = {};
 
         if (requestParameters['processDefinitionIdIn'] != null) {
@@ -268,6 +269,7 @@ export class HistoricProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getCleanableHistoricProcessInstanceReportCount without sending the request
      */
     async getCleanableHistoricProcessInstanceReportCountRequestOpts(requestParameters: GetCleanableHistoricProcessInstanceReportCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["processDefinitionIdIn", "processDefinitionKeyIn", "tenantIdIn", "withoutTenantId", "compact"], "getCleanableHistoricProcessInstanceReportCount");
         const queryParameters: any = {};
 
         if (requestParameters['processDefinitionIdIn'] != null) {
@@ -326,6 +328,7 @@ export class HistoricProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getHistoricActivityStatistics without sending the request
      */
     async getHistoricActivityStatisticsRequestOpts(requestParameters: GetHistoricActivityStatisticsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "canceled", "finished", "completeScope", "incidents", "startedBefore", "startedAfter", "finishedBefore", "finishedAfter", "processInstanceIdIn", "sortBy", "sortOrder"], "getHistoricActivityStatistics");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

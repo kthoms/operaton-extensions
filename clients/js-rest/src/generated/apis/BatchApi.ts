@@ -338,6 +338,7 @@ export class BatchApi extends runtime.BaseAPI {
      * Creates request options for deleteBatch without sending the request
      */
     async deleteBatchRequestOpts(requestParameters: DeleteBatchRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "cascade"], "deleteBatch");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -389,6 +390,7 @@ export class BatchApi extends runtime.BaseAPI {
      * Creates request options for getBatch without sending the request
      */
     async getBatchRequestOpts(requestParameters: GetBatchRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getBatch");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -435,6 +437,7 @@ export class BatchApi extends runtime.BaseAPI {
      * Creates request options for getBatchStatistics without sending the request
      */
     async getBatchStatisticsRequestOpts(requestParameters: GetBatchStatisticsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["sortBy", "sortOrder", "firstResult", "maxResults", "batchId", "type", "tenantIdIn", "withoutTenantId", "suspended", "createdBy", "startedBefore", "startedAfter", "withFailures", "withoutFailures"], "getBatchStatistics");
         const queryParameters: any = {};
 
         if (requestParameters['sortBy'] != null) {
@@ -529,6 +532,7 @@ export class BatchApi extends runtime.BaseAPI {
      * Creates request options for getBatchStatisticsCount without sending the request
      */
     async getBatchStatisticsCountRequestOpts(requestParameters: GetBatchStatisticsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["batchId", "type", "tenantIdIn", "withoutTenantId", "suspended", "createdBy", "startedBefore", "startedAfter", "withFailures", "withoutFailures"], "getBatchStatisticsCount");
         const queryParameters: any = {};
 
         if (requestParameters['batchId'] != null) {
@@ -607,6 +611,7 @@ export class BatchApi extends runtime.BaseAPI {
      * Creates request options for getBatches without sending the request
      */
     async getBatchesRequestOpts(requestParameters: GetBatchesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["sortBy", "sortOrder", "firstResult", "maxResults", "batchId", "type", "tenantIdIn", "withoutTenantId", "suspended", "createdBy", "startedBefore", "startedAfter", "withFailures", "withoutFailures"], "getBatches");
         const queryParameters: any = {};
 
         if (requestParameters['sortBy'] != null) {
@@ -701,6 +706,7 @@ export class BatchApi extends runtime.BaseAPI {
      * Creates request options for getBatchesCount without sending the request
      */
     async getBatchesCountRequestOpts(requestParameters: GetBatchesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["batchId", "type", "tenantIdIn", "withoutTenantId", "suspended", "createdBy", "startedBefore", "startedAfter", "withFailures", "withoutFailures"], "getBatchesCount");
         const queryParameters: any = {};
 
         if (requestParameters['batchId'] != null) {
@@ -779,6 +785,7 @@ export class BatchApi extends runtime.BaseAPI {
      * Creates request options for updateBatchSuspensionState without sending the request
      */
     async updateBatchSuspensionStateRequestOpts(requestParameters: UpdateBatchSuspensionStateRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "suspensionStateDto"], "updateBatchSuspensionState");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

@@ -124,6 +124,7 @@ export class HistoricDecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getCleanableHistoricDecisionInstanceReport without sending the request
      */
     async getCleanableHistoricDecisionInstanceReportRequestOpts(requestParameters: GetCleanableHistoricDecisionInstanceReportRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["decisionDefinitionIdIn", "decisionDefinitionKeyIn", "tenantIdIn", "withoutTenantId", "compact", "sortBy", "sortOrder", "firstResult", "maxResults"], "getCleanableHistoricDecisionInstanceReport");
         const queryParameters: any = {};
 
         if (requestParameters['decisionDefinitionIdIn'] != null) {
@@ -198,6 +199,7 @@ export class HistoricDecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getCleanableHistoricDecisionInstanceReportCount without sending the request
      */
     async getCleanableHistoricDecisionInstanceReportCountRequestOpts(requestParameters: GetCleanableHistoricDecisionInstanceReportCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["decisionDefinitionIdIn", "decisionDefinitionKeyIn", "tenantIdIn", "withoutTenantId", "compact"], "getCleanableHistoricDecisionInstanceReportCount");
         const queryParameters: any = {};
 
         if (requestParameters['decisionDefinitionIdIn'] != null) {

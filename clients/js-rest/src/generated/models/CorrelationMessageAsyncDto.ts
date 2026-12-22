@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { HistoricProcessInstanceQueryDto } from './HistoricProcessInstanceQueryDto';
 import {
     HistoricProcessInstanceQueryDtoFromJSON,
@@ -97,6 +97,7 @@ export function CorrelationMessageAsyncDtoFromJSONTyped(json: any, ignoreDiscrim
     if (json == null) {
         return json;
     }
+    checkModel(json, "CorrelationMessageAsyncDto");
     return {
         
         'messageName': json['messageName'] === undefined ? undefined : json['messageName'] === null ? null : json['messageName'],
@@ -115,6 +116,8 @@ export function CorrelationMessageAsyncDtoToJSONTyped(value?: CorrelationMessage
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["messageName", "processInstanceIds", "processInstanceQuery", "historicProcessInstanceQuery", "variables"], "CorrelationMessageAsyncDto");
 
     return {
         

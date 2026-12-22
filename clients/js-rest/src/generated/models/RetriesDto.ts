@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -57,6 +57,7 @@ export function RetriesDtoFromJSONTyped(json: any, ignoreDiscriminator: boolean)
     if (json == null) {
         return json;
     }
+    checkModel(json, "RetriesDto");
     return {
         
         'retries': json['retries'] === undefined ? undefined : json['retries'] === null ? null : json['retries'],
@@ -71,6 +72,8 @@ export function RetriesDtoToJSONTyped(value?: RetriesDto | null, ignoreDiscrimin
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["retries"], "RetriesDto");
 
     return {
         

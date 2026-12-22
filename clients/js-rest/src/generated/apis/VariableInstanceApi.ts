@@ -340,6 +340,7 @@ export class VariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for getVariableInstance without sending the request
      */
     async getVariableInstanceRequestOpts(requestParameters: GetVariableInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "deserializeValue"], "getVariableInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -390,6 +391,7 @@ export class VariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for getVariableInstanceBinary without sending the request
      */
     async getVariableInstanceBinaryRequestOpts(requestParameters: GetVariableInstanceBinaryRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getVariableInstanceBinary");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -436,6 +438,7 @@ export class VariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for getVariableInstances without sending the request
      */
     async getVariableInstancesRequestOpts(requestParameters: GetVariableInstancesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["variableName", "variableNameLike", "processInstanceIdIn", "executionIdIn", "caseInstanceIdIn", "caseExecutionIdIn", "taskIdIn", "batchIdIn", "activityInstanceIdIn", "tenantIdIn", "variableValues", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "variableScopeIdIn", "sortBy", "sortOrder", "firstResult", "maxResults", "deserializeValues"], "getVariableInstances");
         const queryParameters: any = {};
 
         if (requestParameters['variableName'] != null) {
@@ -550,6 +553,7 @@ export class VariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for getVariableInstancesCount without sending the request
      */
     async getVariableInstancesCountRequestOpts(requestParameters: GetVariableInstancesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["variableName", "variableNameLike", "processInstanceIdIn", "executionIdIn", "caseInstanceIdIn", "caseExecutionIdIn", "taskIdIn", "batchIdIn", "activityInstanceIdIn", "tenantIdIn", "variableValues", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "variableScopeIdIn"], "getVariableInstancesCount");
         const queryParameters: any = {};
 
         if (requestParameters['variableName'] != null) {
@@ -644,6 +648,7 @@ export class VariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for queryVariableInstances without sending the request
      */
     async queryVariableInstancesRequestOpts(requestParameters: QueryVariableInstancesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "deserializeValues", "variableInstanceQueryDto"], "queryVariableInstances");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {
@@ -697,6 +702,7 @@ export class VariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for queryVariableInstancesCount without sending the request
      */
     async queryVariableInstancesCountRequestOpts(requestParameters: QueryVariableInstancesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["variableInstanceQueryDto"], "queryVariableInstancesCount");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { VariableValueDto } from './VariableValueDto';
 import {
     VariableValueDtoFromJSON,
@@ -109,6 +109,7 @@ export function MessageCorrelationResultWithVariableDtoFromJSONTyped(json: any, 
     if (json == null) {
         return json;
     }
+    checkModel(json, "MessageCorrelationResultWithVariableDto");
     return {
         
         'resultType': json['resultType'] === undefined ? undefined : json['resultType'] === null ? null : json['resultType'],
@@ -126,6 +127,8 @@ export function MessageCorrelationResultWithVariableDtoToJSONTyped(value?: Messa
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["resultType", "processInstance", "execution", "variables"], "MessageCorrelationResultWithVariableDto");
 
     return {
         

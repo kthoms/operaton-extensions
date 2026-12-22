@@ -112,6 +112,7 @@ export class TaskCommentApi extends runtime.BaseAPI {
      * Creates request options for createComment without sending the request
      */
     async createCommentRequestOpts(requestParameters: CreateCommentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "commentDto"], "createComment");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -161,6 +162,7 @@ export class TaskCommentApi extends runtime.BaseAPI {
      * Creates request options for deleteTaskComment without sending the request
      */
     async deleteTaskCommentRequestOpts(requestParameters: DeleteTaskCommentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "commentId"], "deleteTaskComment");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -216,6 +218,7 @@ export class TaskCommentApi extends runtime.BaseAPI {
      * Creates request options for deleteTaskComments without sending the request
      */
     async deleteTaskCommentsRequestOpts(requestParameters: DeleteTaskCommentsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "deleteTaskComments");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -263,6 +266,7 @@ export class TaskCommentApi extends runtime.BaseAPI {
      * Creates request options for getComment without sending the request
      */
     async getCommentRequestOpts(requestParameters: GetCommentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "commentId"], "getComment");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -317,6 +321,7 @@ export class TaskCommentApi extends runtime.BaseAPI {
      * Creates request options for getComments without sending the request
      */
     async getCommentsRequestOpts(requestParameters: GetCommentsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getComments");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -363,6 +368,7 @@ export class TaskCommentApi extends runtime.BaseAPI {
      * Creates request options for updateTaskComment without sending the request
      */
     async updateTaskCommentRequestOpts(requestParameters: UpdateTaskCommentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "commentDto"], "updateTaskComment");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

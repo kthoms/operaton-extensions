@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { TelemetryProductDto } from './TelemetryProductDto';
 import {
     TelemetryProductDtoFromJSON,
@@ -69,6 +69,7 @@ export function TelemetryDataDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
     if (json == null) {
         return json;
     }
+    checkModel(json, "TelemetryDataDto");
     return {
         
         'installation': json['installation'] === undefined ? undefined : json['installation'] === null ? null : json['installation'],
@@ -84,6 +85,8 @@ export function TelemetryDataDtoToJSONTyped(value?: TelemetryDataDto | null, ign
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["installation", "product"], "TelemetryDataDto");
 
     return {
         

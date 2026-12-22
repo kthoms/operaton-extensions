@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -65,6 +65,7 @@ export function ExceptionDtoFromJSONTyped(json: any, ignoreDiscriminator: boolea
     if (json == null) {
         return json;
     }
+    checkModel(json, "ExceptionDto");
     return {
         
         'type': json['type'] === undefined ? undefined : json['type'] === null ? null : json['type'],
@@ -81,6 +82,8 @@ export function ExceptionDtoToJSONTyped(value?: ExceptionDto | null, ignoreDiscr
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["type", "message", "code"], "ExceptionDto");
 
     return {
         

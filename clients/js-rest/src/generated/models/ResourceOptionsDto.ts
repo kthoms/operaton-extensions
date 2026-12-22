@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { AtomLink } from './AtomLink';
 import {
     AtomLinkFromJSON,
@@ -63,9 +63,10 @@ export function ResourceOptionsDtoFromJSONTyped(json: any, ignoreDiscriminator: 
     if (json == null) {
         return json;
     }
+    checkModel(json, "ResourceOptionsDto");
     return {
         
-        'links': json['links'] === undefined ? undefined : json['links'] === null ? null : ((json['links'] as Array<any>).map(AtomLinkFromJSON)),
+        'links': json['links'] === undefined ? undefined : json['links'] === null ? null : (checkList(json['links'], 'links').map(AtomLinkFromJSON)),
     };
 }
 
@@ -78,9 +79,11 @@ export function ResourceOptionsDtoToJSONTyped(value?: ResourceOptionsDto | null,
         return value;
     }
 
+    checkRequestModel(value, ["links"], "ResourceOptionsDto");
+
     return {
         
-        'links': value['links'] == null ? undefined : ((value['links'] as Array<any>).map(AtomLinkToJSON)),
+        'links': value['links'] == null ? undefined : (checkList(value['links'], 'links').map(AtomLinkToJSON)),
     };
 }
 

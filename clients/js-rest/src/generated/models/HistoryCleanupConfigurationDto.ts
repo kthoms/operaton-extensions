@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -72,6 +72,7 @@ export function HistoryCleanupConfigurationDtoFromJSONTyped(json: any, ignoreDis
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoryCleanupConfigurationDto");
     return {
         
         'batchWindowStartTime': json['batchWindowStartTime'] === undefined ? undefined : json['batchWindowStartTime'] === null ? null : (parseDateTime(json['batchWindowStartTime'])),
@@ -88,6 +89,8 @@ export function HistoryCleanupConfigurationDtoToJSONTyped(value?: HistoryCleanup
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["batchWindowStartTime", "batchWindowEndTime", "enabled"], "HistoryCleanupConfigurationDto");
 
     return {
         

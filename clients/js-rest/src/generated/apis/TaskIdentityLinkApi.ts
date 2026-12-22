@@ -81,6 +81,7 @@ export class TaskIdentityLinkApi extends runtime.BaseAPI {
      * Creates request options for addIdentityLink without sending the request
      */
     async addIdentityLinkRequestOpts(requestParameters: AddIdentityLinkRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "identityLinkDto"], "addIdentityLink");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -131,6 +132,7 @@ export class TaskIdentityLinkApi extends runtime.BaseAPI {
      * Creates request options for deleteIdentityLink without sending the request
      */
     async deleteIdentityLinkRequestOpts(requestParameters: DeleteIdentityLinkRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "identityLinkDto"], "deleteIdentityLink");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -181,6 +183,7 @@ export class TaskIdentityLinkApi extends runtime.BaseAPI {
      * Creates request options for getIdentityLinks without sending the request
      */
     async getIdentityLinksRequestOpts(requestParameters: GetIdentityLinksRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "type"], "getIdentityLinks");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

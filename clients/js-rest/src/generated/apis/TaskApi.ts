@@ -1507,6 +1507,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for claim without sending the request
      */
     async claimRequestOpts(requestParameters: ClaimRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "userIdDto"], "claim");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1557,6 +1558,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for complete without sending the request
      */
     async completeRequestOpts(requestParameters: CompleteRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "completeTaskDto"], "complete");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1613,6 +1615,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for createTask without sending the request
      */
     async createTaskRequestOpts(requestParameters: CreateTaskRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["taskDto"], "createTask");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -1655,6 +1658,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for delegateTask without sending the request
      */
     async delegateTaskRequestOpts(requestParameters: DelegateTaskRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "userIdDto"], "delegateTask");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1705,6 +1709,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for deleteTask without sending the request
      */
     async deleteTaskRequestOpts(requestParameters: DeleteTaskRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "deleteTask");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1752,6 +1757,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for getDeployedForm without sending the request
      */
     async getDeployedFormRequestOpts(requestParameters: GetDeployedFormRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getDeployedForm");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1798,6 +1804,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for getForm without sending the request
      */
     async getFormRequestOpts(requestParameters: GetFormRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getForm");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1844,6 +1851,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for getFormVariables without sending the request
      */
     async getFormVariablesRequestOpts(requestParameters: GetFormVariablesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "variableNames", "deserializeValues"], "getFormVariables");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1898,6 +1906,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for getRenderedForm without sending the request
      */
     async getRenderedFormRequestOpts(requestParameters: GetRenderedFormRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getRenderedForm");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1944,6 +1953,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for getTask without sending the request
      */
     async getTaskRequestOpts(requestParameters: GetTaskRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getTask");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -2028,6 +2038,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for getTasks without sending the request
      */
     async getTasksRequestOpts(requestParameters: GetTasksRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["taskId", "taskIdIn", "processInstanceId", "processInstanceIdIn", "processInstanceBusinessKey", "processInstanceBusinessKeyExpression", "processInstanceBusinessKeyIn", "processInstanceBusinessKeyLike", "processInstanceBusinessKeyLikeExpression", "processDefinitionId", "processDefinitionKey", "processDefinitionKeyIn", "processDefinitionName", "processDefinitionNameLike", "executionId", "caseInstanceId", "caseInstanceBusinessKey", "caseInstanceBusinessKeyLike", "caseDefinitionId", "caseDefinitionKey", "caseDefinitionName", "caseDefinitionNameLike", "caseExecutionId", "activityInstanceIdIn", "tenantIdIn", "withoutTenantId", "assignee", "assigneeExpression", "assigneeLike", "assigneeLikeExpression", "assigneeIn", "assigneeNotIn", "owner", "ownerExpression", "candidateGroup", "candidateGroupLike", "candidateGroupExpression", "candidateUser", "candidateUserExpression", "includeAssignedTasks", "involvedUser", "involvedUserExpression", "assigned", "unassigned", "taskDefinitionKey", "taskDefinitionKeyIn", "taskDefinitionKeyNotIn", "taskDefinitionKeyLike", "name", "nameNotEqual", "nameLike", "nameNotLike", "description", "descriptionLike", "priority", "maxPriority", "minPriority", "dueDate", "dueDateExpression", "dueAfter", "dueAfterExpression", "dueBefore", "dueBeforeExpression", "withoutDueDate", "followUpDate", "followUpDateExpression", "followUpAfter", "followUpAfterExpression", "followUpBefore", "followUpBeforeExpression", "followUpBeforeOrNotExistent", "followUpBeforeOrNotExistentExpression", "createdOn", "createdOnExpression", "createdAfter", "createdAfterExpression", "createdBefore", "createdBeforeExpression", "updatedAfter", "updatedAfterExpression", "delegationState", "candidateGroups", "candidateGroupsExpression", "withCandidateGroups", "withoutCandidateGroups", "withCandidateUsers", "withoutCandidateUsers", "active", "suspended", "taskVariables", "processVariables", "caseInstanceVariables", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "parentTaskId", "withCommentAttachmentInfo", "withTaskVariablesInReturn", "withTaskLocalVariablesInReturn", "sortBy", "sortOrder", "firstResult", "maxResults"], "getTasks");
         const queryParameters: any = {};
 
         if (requestParameters['taskId'] != null) {
@@ -2474,6 +2485,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for getTasksCount without sending the request
      */
     async getTasksCountRequestOpts(requestParameters: GetTasksCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["taskId", "taskIdIn", "processInstanceId", "processInstanceIdIn", "processInstanceBusinessKey", "processInstanceBusinessKeyExpression", "processInstanceBusinessKeyIn", "processInstanceBusinessKeyLike", "processInstanceBusinessKeyLikeExpression", "processDefinitionId", "processDefinitionKey", "processDefinitionKeyIn", "processDefinitionName", "processDefinitionNameLike", "executionId", "caseInstanceId", "caseInstanceBusinessKey", "caseInstanceBusinessKeyLike", "caseDefinitionId", "caseDefinitionKey", "caseDefinitionName", "caseDefinitionNameLike", "caseExecutionId", "activityInstanceIdIn", "tenantIdIn", "withoutTenantId", "assignee", "assigneeExpression", "assigneeLike", "assigneeLikeExpression", "assigneeIn", "assigneeNotIn", "owner", "ownerExpression", "candidateGroup", "candidateGroupLike", "candidateGroupExpression", "candidateUser", "candidateUserExpression", "includeAssignedTasks", "involvedUser", "involvedUserExpression", "assigned", "unassigned", "taskDefinitionKey", "taskDefinitionKeyIn", "taskDefinitionKeyNotIn", "taskDefinitionKeyLike", "name", "nameNotEqual", "nameLike", "nameNotLike", "description", "descriptionLike", "priority", "maxPriority", "minPriority", "dueDate", "dueDateExpression", "dueAfter", "dueAfterExpression", "dueBefore", "dueBeforeExpression", "withoutDueDate", "followUpDate", "followUpDateExpression", "followUpAfter", "followUpAfterExpression", "followUpBefore", "followUpBeforeExpression", "followUpBeforeOrNotExistent", "followUpBeforeOrNotExistentExpression", "createdOn", "createdOnExpression", "createdAfter", "createdAfterExpression", "createdBefore", "createdBeforeExpression", "updatedAfter", "updatedAfterExpression", "delegationState", "candidateGroups", "candidateGroupsExpression", "withCandidateGroups", "withoutCandidateGroups", "withCandidateUsers", "withoutCandidateUsers", "active", "suspended", "taskVariables", "processVariables", "caseInstanceVariables", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "parentTaskId", "withCommentAttachmentInfo", "withTaskVariablesInReturn", "withTaskLocalVariablesInReturn"], "getTasksCount");
         const queryParameters: any = {};
 
         if (requestParameters['taskId'] != null) {
@@ -2904,6 +2916,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for handleBpmnError without sending the request
      */
     async handleBpmnErrorRequestOpts(requestParameters: HandleBpmnErrorRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "taskBpmnErrorDto"], "handleBpmnError");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -2954,6 +2967,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for handleEscalation without sending the request
      */
     async handleEscalationRequestOpts(requestParameters: HandleEscalationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "taskEscalationDto"], "handleEscalation");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -3004,6 +3018,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for queryTasks without sending the request
      */
     async queryTasksRequestOpts(requestParameters: QueryTasksRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "taskQueryDto"], "queryTasks");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {
@@ -3053,6 +3068,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for queryTasksCount without sending the request
      */
     async queryTasksCountRequestOpts(requestParameters: QueryTasksCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["taskQueryDto"], "queryTasksCount");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -3094,6 +3110,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for resolve without sending the request
      */
     async resolveRequestOpts(requestParameters: ResolveRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "completeTaskDto"], "resolve");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -3144,6 +3161,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for setAssignee without sending the request
      */
     async setAssigneeRequestOpts(requestParameters: SetAssigneeRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "userIdDto"], "setAssignee");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -3194,6 +3212,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for submit without sending the request
      */
     async submitRequestOpts(requestParameters: SubmitRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "completeTaskDto"], "submit");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -3250,6 +3269,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for unclaim without sending the request
      */
     async unclaimRequestOpts(requestParameters: UnclaimRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "unclaim");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -3297,6 +3317,7 @@ export class TaskApi extends runtime.BaseAPI {
      * Creates request options for updateTask without sending the request
      */
     async updateTaskRequestOpts(requestParameters: UpdateTaskRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "taskDto"], "updateTask");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

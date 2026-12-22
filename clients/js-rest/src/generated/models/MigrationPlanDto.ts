@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { VariableValueDto } from './VariableValueDto';
 import {
     VariableValueDtoFromJSON,
@@ -84,11 +84,12 @@ export function MigrationPlanDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
     if (json == null) {
         return json;
     }
+    checkModel(json, "MigrationPlanDto");
     return {
         
         'sourceProcessDefinitionId': json['sourceProcessDefinitionId'] === undefined ? undefined : json['sourceProcessDefinitionId'] === null ? null : json['sourceProcessDefinitionId'],
         'targetProcessDefinitionId': json['targetProcessDefinitionId'] === undefined ? undefined : json['targetProcessDefinitionId'] === null ? null : json['targetProcessDefinitionId'],
-        'instructions': json['instructions'] === undefined ? undefined : json['instructions'] === null ? null : ((json['instructions'] as Array<any>).map(MigrationInstructionDtoFromJSON)),
+        'instructions': json['instructions'] === undefined ? undefined : json['instructions'] === null ? null : (checkList(json['instructions'], 'instructions').map(MigrationInstructionDtoFromJSON)),
         'variables': json['variables'] === undefined ? undefined : json['variables'] === null ? null : (mapValues(json['variables'], VariableValueDtoFromJSON)),
     };
 }
@@ -102,11 +103,13 @@ export function MigrationPlanDtoToJSONTyped(value?: MigrationPlanDto | null, ign
         return value;
     }
 
+    checkRequestModel(value, ["sourceProcessDefinitionId", "targetProcessDefinitionId", "instructions", "variables"], "MigrationPlanDto");
+
     return {
         
         'sourceProcessDefinitionId': value['sourceProcessDefinitionId'],
         'targetProcessDefinitionId': value['targetProcessDefinitionId'],
-        'instructions': value['instructions'] == null ? undefined : ((value['instructions'] as Array<any>).map(MigrationInstructionDtoToJSON)),
+        'instructions': value['instructions'] == null ? undefined : (checkList(value['instructions'], 'instructions').map(MigrationInstructionDtoToJSON)),
         'variables': value['variables'] == null ? undefined : (mapValues(value['variables'], VariableValueDtoToJSON)),
     };
 }

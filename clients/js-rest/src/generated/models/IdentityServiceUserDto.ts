@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -67,6 +67,7 @@ export function IdentityServiceUserDtoFromJSONTyped(json: any, ignoreDiscriminat
     if (json == null) {
         return json;
     }
+    checkModel(json, "IdentityServiceUserDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -84,6 +85,8 @@ export function IdentityServiceUserDtoToJSONTyped(value?: IdentityServiceUserDto
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "firstName", "lastName", "displayName"], "IdentityServiceUserDto");
 
     return {
         

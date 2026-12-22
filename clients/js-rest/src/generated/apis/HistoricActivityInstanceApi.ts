@@ -273,6 +273,7 @@ export class HistoricActivityInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricActivityInstance without sending the request
      */
     async getHistoricActivityInstanceRequestOpts(requestParameters: GetHistoricActivityInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getHistoricActivityInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -319,6 +320,7 @@ export class HistoricActivityInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricActivityInstances without sending the request
      */
     async getHistoricActivityInstancesRequestOpts(requestParameters: GetHistoricActivityInstancesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["sortBy", "sortOrder", "firstResult", "maxResults", "activityInstanceId", "processInstanceId", "processDefinitionId", "executionId", "activityId", "activityName", "activityType", "taskAssignee", "finished", "unfinished", "canceled", "completeScope", "startedBefore", "startedAfter", "finishedBefore", "finishedAfter", "tenantIdIn", "withoutTenantId"], "getHistoricActivityInstances");
         const queryParameters: any = {};
 
         if (requestParameters['sortBy'] != null) {
@@ -445,6 +447,7 @@ export class HistoricActivityInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricActivityInstancesCount without sending the request
      */
     async getHistoricActivityInstancesCountRequestOpts(requestParameters: GetHistoricActivityInstancesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["activityInstanceId", "processInstanceId", "processDefinitionId", "executionId", "activityId", "activityName", "activityType", "taskAssignee", "finished", "unfinished", "canceled", "completeScope", "startedBefore", "startedAfter", "finishedBefore", "finishedAfter", "tenantIdIn", "withoutTenantId"], "getHistoricActivityInstancesCount");
         const queryParameters: any = {};
 
         if (requestParameters['activityInstanceId'] != null) {
@@ -555,6 +558,7 @@ export class HistoricActivityInstanceApi extends runtime.BaseAPI {
      * Creates request options for queryHistoricActivityInstances without sending the request
      */
     async queryHistoricActivityInstancesRequestOpts(requestParameters: QueryHistoricActivityInstancesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "historicActivityInstanceQueryDto"], "queryHistoricActivityInstances");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {
@@ -604,6 +608,7 @@ export class HistoricActivityInstanceApi extends runtime.BaseAPI {
      * Creates request options for queryHistoricActivityInstancesCount without sending the request
      */
     async queryHistoricActivityInstancesCountRequestOpts(requestParameters: QueryHistoricActivityInstancesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["historicActivityInstanceQueryDto"], "queryHistoricActivityInstancesCount");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { HistoricDetailQueryDtoSortingInner } from './HistoricDetailQueryDtoSortingInner';
 import {
     HistoricDetailQueryDtoSortingInnerFromJSON,
@@ -153,6 +153,7 @@ export function HistoricDetailQueryDtoFromJSONTyped(json: any, ignoreDiscriminat
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricDetailQueryDto");
     return {
         
         'processInstanceId': json['processInstanceId'] === undefined ? undefined : json['processInstanceId'] === null ? null : json['processInstanceId'],
@@ -174,7 +175,7 @@ export function HistoricDetailQueryDtoFromJSONTyped(json: any, ignoreDiscriminat
         'initial': json['initial'] === undefined ? undefined : json['initial'] === null ? null : json['initial'],
         'occurredBefore': json['occurredBefore'] === undefined ? undefined : json['occurredBefore'] === null ? null : (parseDateTime(json['occurredBefore'])),
         'occurredAfter': json['occurredAfter'] === undefined ? undefined : json['occurredAfter'] === null ? null : (parseDateTime(json['occurredAfter'])),
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(HistoricDetailQueryDtoSortingInnerFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(HistoricDetailQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -186,6 +187,8 @@ export function HistoricDetailQueryDtoToJSONTyped(value?: HistoricDetailQueryDto
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["processInstanceId", "processInstanceIdIn", "executionId", "taskId", "activityInstanceId", "caseInstanceId", "caseExecutionId", "variableInstanceId", "variableTypeIn", "variableNameLike", "tenantIdIn", "withoutTenantId", "userOperationId", "formFields", "variableUpdates", "excludeTaskDetails", "initial", "occurredBefore", "occurredAfter", "sorting"], "HistoricDetailQueryDto");
 
     return {
         
@@ -208,7 +211,7 @@ export function HistoricDetailQueryDtoToJSONTyped(value?: HistoricDetailQueryDto
         'initial': value['initial'],
         'occurredBefore': value['occurredBefore'] == null ? value['occurredBefore'] : serializeDateTime(value['occurredBefore']),
         'occurredAfter': value['occurredAfter'] == null ? value['occurredAfter'] : serializeDateTime(value['occurredAfter']),
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(HistoricDetailQueryDtoSortingInnerToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(HistoricDetailQueryDtoSortingInnerToJSON)),
     };
 }
 

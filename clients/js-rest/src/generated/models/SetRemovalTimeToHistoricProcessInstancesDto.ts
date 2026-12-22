@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { HistoricProcessInstanceQueryDto } from './HistoricProcessInstanceQueryDto';
 import {
     HistoricProcessInstanceQueryDtoFromJSON,
@@ -106,6 +106,7 @@ export function SetRemovalTimeToHistoricProcessInstancesDtoFromJSONTyped(json: a
     if (json == null) {
         return json;
     }
+    checkModel(json, "SetRemovalTimeToHistoricProcessInstancesDto");
     return {
         
         'absoluteRemovalTime': json['absoluteRemovalTime'] === undefined ? undefined : json['absoluteRemovalTime'] === null ? null : (parseDateTime(json['absoluteRemovalTime'])),
@@ -127,6 +128,8 @@ export function SetRemovalTimeToHistoricProcessInstancesDtoToJSONTyped(value?: S
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["absoluteRemovalTime", "clearedRemovalTime", "calculatedRemovalTime", "historicProcessInstanceIds", "historicProcessInstanceQuery", "hierarchical", "updateInChunks", "updateChunkSize"], "SetRemovalTimeToHistoricProcessInstancesDto");
 
     return {
         

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { OperatonFormRef } from './OperatonFormRef';
 import {
     OperatonFormRefFromJSON,
@@ -73,6 +73,7 @@ export function FormDtoFromJSONTyped(json: any, ignoreDiscriminator: boolean): F
     if (json == null) {
         return json;
     }
+    checkModel(json, "FormDto");
     return {
         
         'key': json['key'] === undefined ? undefined : json['key'] === null ? null : json['key'],
@@ -89,6 +90,8 @@ export function FormDtoToJSONTyped(value?: FormDto | null, ignoreDiscriminator: 
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["key", "operatonFormRef", "contextPath"], "FormDto");
 
     return {
         

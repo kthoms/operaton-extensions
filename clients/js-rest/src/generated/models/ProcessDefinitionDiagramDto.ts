@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -60,6 +60,7 @@ export function ProcessDefinitionDiagramDtoFromJSONTyped(json: any, ignoreDiscri
     if (json == null) {
         return json;
     }
+    checkModel(json, "ProcessDefinitionDiagramDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -75,6 +76,8 @@ export function ProcessDefinitionDiagramDtoToJSONTyped(value?: ProcessDefinition
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "bpmn20Xml"], "ProcessDefinitionDiagramDto");
 
     return {
         

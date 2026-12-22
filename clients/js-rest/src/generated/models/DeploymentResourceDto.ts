@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * A JSON object corresponding to the `Resource` interface in the engine.
  * Its properties are as follows:
@@ -64,6 +64,7 @@ export function DeploymentResourceDtoFromJSONTyped(json: any, ignoreDiscriminato
     if (json == null) {
         return json;
     }
+    checkModel(json, "DeploymentResourceDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -80,6 +81,8 @@ export function DeploymentResourceDtoToJSONTyped(value?: DeploymentResourceDto |
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "name", "deploymentId"], "DeploymentResourceDto");
 
     return {
         

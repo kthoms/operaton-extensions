@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -83,6 +83,7 @@ export function ExecutionQueryDtoSortingInnerFromJSONTyped(json: any, ignoreDisc
     if (json == null) {
         return json;
     }
+    checkModel(json, "ExecutionQueryDtoSortingInner");
     return {
         
         'sortBy': json['sortBy'] === undefined ? undefined : json['sortBy'] === null ? null : json['sortBy'],
@@ -98,6 +99,8 @@ export function ExecutionQueryDtoSortingInnerToJSONTyped(value?: ExecutionQueryD
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["sortBy", "sortOrder"], "ExecutionQueryDtoSortingInner");
 
     return {
         

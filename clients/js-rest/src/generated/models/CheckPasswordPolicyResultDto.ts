@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { PasswordPolicyRuleDto } from './PasswordPolicyRuleDto';
 import {
     PasswordPolicyRuleDtoFromJSON,
@@ -67,9 +67,10 @@ export function CheckPasswordPolicyResultDtoFromJSONTyped(json: any, ignoreDiscr
     if (json == null) {
         return json;
     }
+    checkModel(json, "CheckPasswordPolicyResultDto");
     return {
         
-        'rules': json['rules'] === undefined ? undefined : json['rules'] === null ? null : ((json['rules'] as Array<any>).map(PasswordPolicyRuleDtoFromJSON)),
+        'rules': json['rules'] === undefined ? undefined : json['rules'] === null ? null : (checkList(json['rules'], 'rules').map(PasswordPolicyRuleDtoFromJSON)),
         'valid': json['valid'] === undefined ? undefined : json['valid'] === null ? null : json['valid'],
     };
 }
@@ -83,9 +84,11 @@ export function CheckPasswordPolicyResultDtoToJSONTyped(value?: CheckPasswordPol
         return value;
     }
 
+    checkRequestModel(value, ["rules", "valid"], "CheckPasswordPolicyResultDto");
+
     return {
         
-        'rules': value['rules'] == null ? undefined : ((value['rules'] as Array<any>).map(PasswordPolicyRuleDtoToJSON)),
+        'rules': value['rules'] == null ? undefined : (checkList(value['rules'], 'rules').map(PasswordPolicyRuleDtoToJSON)),
         'valid': value['valid'],
     };
 }

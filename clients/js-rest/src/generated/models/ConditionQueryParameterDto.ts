@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -77,6 +77,7 @@ export function ConditionQueryParameterDtoFromJSONTyped(json: any, ignoreDiscrim
     if (json == null) {
         return json;
     }
+    checkModel(json, "ConditionQueryParameterDto");
     return {
         
         'operator': json['operator'] === undefined ? undefined : json['operator'] === null ? null : json['operator'],
@@ -92,6 +93,8 @@ export function ConditionQueryParameterDtoToJSONTyped(value?: ConditionQueryPara
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["operator", "value"], "ConditionQueryParameterDto");
 
     return {
         

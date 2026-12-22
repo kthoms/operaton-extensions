@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { HistoricVariableInstanceQueryDtoSortingInner } from './HistoricVariableInstanceQueryDtoSortingInner';
 import {
     HistoricVariableInstanceQueryDtoSortingInnerFromJSON,
@@ -155,6 +155,7 @@ export function HistoricVariableInstanceQueryDtoFromJSONTyped(json: any, ignoreD
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricVariableInstanceQueryDto");
     return {
         
         'variableName': json['variableName'] === undefined ? undefined : json['variableName'] === null ? null : json['variableName'],
@@ -177,7 +178,7 @@ export function HistoricVariableInstanceQueryDtoFromJSONTyped(json: any, ignoreD
         'tenantIdIn': json['tenantIdIn'] === undefined ? undefined : json['tenantIdIn'] === null ? null : json['tenantIdIn'],
         'withoutTenantId': json['withoutTenantId'] === undefined ? undefined : json['withoutTenantId'] === null ? null : json['withoutTenantId'],
         'variableNameIn': json['variableNameIn'] === undefined ? undefined : json['variableNameIn'] === null ? null : json['variableNameIn'],
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(HistoricVariableInstanceQueryDtoSortingInnerFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(HistoricVariableInstanceQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -189,6 +190,8 @@ export function HistoricVariableInstanceQueryDtoToJSONTyped(value?: HistoricVari
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["variableName", "variableNameLike", "variableValue", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "variableTypeIn", "includeDeleted", "processInstanceId", "processInstanceIdIn", "processDefinitionId", "processDefinitionKey", "executionIdIn", "caseInstanceId", "caseExecutionIdIn", "caseActivityIdIn", "taskIdIn", "activityInstanceIdIn", "tenantIdIn", "withoutTenantId", "variableNameIn", "sorting"], "HistoricVariableInstanceQueryDto");
 
     return {
         
@@ -212,7 +215,7 @@ export function HistoricVariableInstanceQueryDtoToJSONTyped(value?: HistoricVari
         'tenantIdIn': value['tenantIdIn'],
         'withoutTenantId': value['withoutTenantId'],
         'variableNameIn': value['variableNameIn'],
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(HistoricVariableInstanceQueryDtoSortingInnerToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(HistoricVariableInstanceQueryDtoSortingInnerToJSON)),
     };
 }
 

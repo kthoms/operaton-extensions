@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { HistoricProcessInstanceQueryDto } from './HistoricProcessInstanceQueryDto';
 import {
     HistoricProcessInstanceQueryDtoFromJSON,
@@ -104,6 +104,7 @@ export function SetJobRetriesByProcessDtoFromJSONTyped(json: any, ignoreDiscrimi
     if (json == null) {
         return json;
     }
+    checkModel(json, "SetJobRetriesByProcessDto");
     return {
         
         'jobIds': json['jobIds'] === undefined ? undefined : json['jobIds'] === null ? null : json['jobIds'],
@@ -124,6 +125,8 @@ export function SetJobRetriesByProcessDtoToJSONTyped(value?: SetJobRetriesByProc
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["jobIds", "jobQuery", "dueDate", "retries", "processInstances", "processInstanceQuery", "historicProcessInstanceQuery"], "SetJobRetriesByProcessDto");
 
     return {
         

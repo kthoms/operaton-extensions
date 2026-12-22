@@ -380,6 +380,7 @@ export class HistoricDecisionInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteAsync without sending the request
      */
     async deleteAsyncRequestOpts(requestParameters: DeleteAsyncRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["deleteHistoricDecisionInstancesDto"], "deleteAsync");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -421,6 +422,7 @@ export class HistoricDecisionInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricDecisionInstance without sending the request
      */
     async getHistoricDecisionInstanceRequestOpts(requestParameters: GetHistoricDecisionInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "includeInputs", "includeOutputs", "disableBinaryFetching", "disableCustomObjectDeserialization"], "getHistoricDecisionInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -483,6 +485,7 @@ export class HistoricDecisionInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricDecisionInstances without sending the request
      */
     async getHistoricDecisionInstancesRequestOpts(requestParameters: GetHistoricDecisionInstancesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["decisionInstanceId", "decisionInstanceIdIn", "decisionDefinitionId", "decisionDefinitionIdIn", "decisionDefinitionKey", "decisionDefinitionKeyIn", "decisionDefinitionName", "decisionDefinitionNameLike", "processDefinitionId", "processDefinitionKey", "processInstanceId", "caseDefinitionId", "caseDefinitionKey", "caseInstanceId", "activityIdIn", "activityInstanceIdIn", "tenantIdIn", "withoutTenantId", "evaluatedBefore", "evaluatedAfter", "userId", "rootDecisionInstanceId", "rootDecisionInstancesOnly", "decisionRequirementsDefinitionId", "decisionRequirementsDefinitionKey", "includeInputs", "includeOutputs", "disableBinaryFetching", "disableCustomObjectDeserialization", "sortBy", "sortOrder", "firstResult", "maxResults"], "getHistoricDecisionInstances");
         const queryParameters: any = {};
 
         if (requestParameters['decisionInstanceId'] != null) {
@@ -653,6 +656,7 @@ export class HistoricDecisionInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricDecisionInstancesCount without sending the request
      */
     async getHistoricDecisionInstancesCountRequestOpts(requestParameters: GetHistoricDecisionInstancesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["decisionInstanceId", "decisionInstanceIdIn", "decisionDefinitionId", "decisionDefinitionIdIn", "decisionDefinitionKey", "decisionDefinitionKeyIn", "decisionDefinitionName", "decisionDefinitionNameLike", "processDefinitionId", "processDefinitionKey", "processInstanceId", "caseDefinitionId", "caseDefinitionKey", "caseInstanceId", "activityIdIn", "activityInstanceIdIn", "tenantIdIn", "withoutTenantId", "evaluatedBefore", "evaluatedAfter", "userId", "rootDecisionInstanceId", "rootDecisionInstancesOnly", "decisionRequirementsDefinitionId", "decisionRequirementsDefinitionKey"], "getHistoricDecisionInstancesCount");
         const queryParameters: any = {};
 
         if (requestParameters['decisionInstanceId'] != null) {
@@ -791,6 +795,7 @@ export class HistoricDecisionInstanceApi extends runtime.BaseAPI {
      * Creates request options for setRemovalTimeAsyncHistoricDecisionInstance without sending the request
      */
     async setRemovalTimeAsyncHistoricDecisionInstanceRequestOpts(requestParameters: SetRemovalTimeAsyncHistoricDecisionInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["setRemovalTimeToHistoricDecisionInstancesDto"], "setRemovalTimeAsyncHistoricDecisionInstance");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

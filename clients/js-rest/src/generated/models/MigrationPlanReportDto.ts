@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { MigrationVariableValidationReportDto } from './MigrationVariableValidationReportDto';
 import {
     MigrationVariableValidationReportDtoFromJSON,
@@ -77,9 +77,10 @@ export function MigrationPlanReportDtoFromJSONTyped(json: any, ignoreDiscriminat
     if (json == null) {
         return json;
     }
+    checkModel(json, "MigrationPlanReportDto");
     return {
         
-        'instructionReports': json['instructionReports'] === undefined ? undefined : json['instructionReports'] === null ? null : ((json['instructionReports'] as Array<any>).map(MigrationInstructionValidationReportDtoFromJSON)),
+        'instructionReports': json['instructionReports'] === undefined ? undefined : json['instructionReports'] === null ? null : (checkList(json['instructionReports'], 'instructionReports').map(MigrationInstructionValidationReportDtoFromJSON)),
         'variableReports': json['variableReports'] === undefined ? undefined : json['variableReports'] === null ? null : (mapValues(json['variableReports'], MigrationVariableValidationReportDtoFromJSON)),
     };
 }
@@ -93,9 +94,11 @@ export function MigrationPlanReportDtoToJSONTyped(value?: MigrationPlanReportDto
         return value;
     }
 
+    checkRequestModel(value, ["instructionReports", "variableReports"], "MigrationPlanReportDto");
+
     return {
         
-        'instructionReports': value['instructionReports'] == null ? undefined : ((value['instructionReports'] as Array<any>).map(MigrationInstructionValidationReportDtoToJSON)),
+        'instructionReports': value['instructionReports'] == null ? undefined : (checkList(value['instructionReports'], 'instructionReports').map(MigrationInstructionValidationReportDtoToJSON)),
         'variableReports': value['variableReports'] == null ? undefined : (mapValues(value['variableReports'], MigrationVariableValidationReportDtoToJSON)),
     };
 }

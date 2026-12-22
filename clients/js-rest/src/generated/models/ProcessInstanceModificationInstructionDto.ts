@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { TriggerVariableValueDto } from './TriggerVariableValueDto';
 import {
     TriggerVariableValueDtoFromJSON,
@@ -118,6 +118,7 @@ export function ProcessInstanceModificationInstructionDtoFromJSONTyped(json: any
     if (json == null) {
         return json;
     }
+    checkModel(json, "ProcessInstanceModificationInstructionDto");
     return {
         
         'type': json['type'],
@@ -139,6 +140,8 @@ export function ProcessInstanceModificationInstructionDtoToJSONTyped(value?: Pro
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["type", "variables", "activityId", "transitionId", "activityInstanceId", "transitionInstanceId", "ancestorActivityInstanceId", "cancelCurrentActiveActivityInstances"], "ProcessInstanceModificationInstructionDto");
 
     return {
         

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * Mandatory when `sortBy` is one of the following values: `processVariable`, `executionVariable`,
  * `taskVariable`, `caseExecutionVariable` or `caseInstanceVariable`. Must be a JSON object with the properties
@@ -61,6 +61,7 @@ export function SortTaskQueryParametersDtoFromJSONTyped(json: any, ignoreDiscrim
     if (json == null) {
         return json;
     }
+    checkModel(json, "SortTaskQueryParametersDto");
     return {
         
         'variable': json['variable'] === undefined ? undefined : json['variable'] === null ? null : json['variable'],
@@ -76,6 +77,8 @@ export function SortTaskQueryParametersDtoToJSONTyped(value?: SortTaskQueryParam
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["variable", "type"], "SortTaskQueryParametersDto");
 
     return {
         

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -207,6 +207,7 @@ export function HistoricDetailDtoFromJSONTyped(json: any, ignoreDiscriminator: b
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricDetailDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -247,6 +248,8 @@ export function HistoricDetailDtoToJSONTyped(value?: HistoricDetailDto | null, i
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "type", "processDefinitionKey", "processDefinitionId", "processInstanceId", "activityInstanceId", "executionId", "caseDefinitionKey", "caseDefinitionId", "caseInstanceId", "caseExecutionId", "taskId", "tenantId", "userOperationId", "time", "removalTime", "rootProcessInstanceId", "fieldId", "fieldValue", "variableName", "variableInstanceId", "variableType", "value", "valueInfo", "initial", "revision", "errorMessage"], "HistoricDetailDto");
 
     return {
         

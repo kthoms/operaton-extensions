@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { VariableValueDto } from './VariableValueDto';
 import {
     VariableValueDtoFromJSON,
@@ -68,6 +68,7 @@ export function TaskEscalationDtoFromJSONTyped(json: any, ignoreDiscriminator: b
     if (json == null) {
         return json;
     }
+    checkModel(json, "TaskEscalationDto");
     return {
         
         'escalationCode': json['escalationCode'] === undefined ? undefined : json['escalationCode'] === null ? null : json['escalationCode'],
@@ -83,6 +84,8 @@ export function TaskEscalationDtoToJSONTyped(value?: TaskEscalationDto | null, i
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["escalationCode", "variables"], "TaskEscalationDto");
 
     return {
         

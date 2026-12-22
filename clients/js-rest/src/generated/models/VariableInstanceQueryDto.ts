@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { VariableInstanceQueryDtoSortingInner } from './VariableInstanceQueryDtoSortingInner';
 import {
     VariableInstanceQueryDtoSortingInnerFromJSON,
@@ -144,6 +144,7 @@ export function VariableInstanceQueryDtoFromJSONTyped(json: any, ignoreDiscrimin
     if (json == null) {
         return json;
     }
+    checkModel(json, "VariableInstanceQueryDto");
     return {
         
         'variableName': json['variableName'] === undefined ? undefined : json['variableName'] === null ? null : json['variableName'],
@@ -156,11 +157,11 @@ export function VariableInstanceQueryDtoFromJSONTyped(json: any, ignoreDiscrimin
         'batchIdIn': json['batchIdIn'] === undefined ? undefined : json['batchIdIn'] === null ? null : json['batchIdIn'],
         'activityInstanceIdIn': json['activityInstanceIdIn'] === undefined ? undefined : json['activityInstanceIdIn'] === null ? null : json['activityInstanceIdIn'],
         'tenantIdIn': json['tenantIdIn'] === undefined ? undefined : json['tenantIdIn'] === null ? null : json['tenantIdIn'],
-        'variableValues': json['variableValues'] === undefined ? undefined : json['variableValues'] === null ? null : ((json['variableValues'] as Array<any>).map(VariableQueryParameterDtoFromJSON)),
+        'variableValues': json['variableValues'] === undefined ? undefined : json['variableValues'] === null ? null : (checkList(json['variableValues'], 'variableValues').map(VariableQueryParameterDtoFromJSON)),
         'variableNamesIgnoreCase': json['variableNamesIgnoreCase'] === undefined ? undefined : json['variableNamesIgnoreCase'] === null ? null : json['variableNamesIgnoreCase'],
         'variableValuesIgnoreCase': json['variableValuesIgnoreCase'] === undefined ? undefined : json['variableValuesIgnoreCase'] === null ? null : json['variableValuesIgnoreCase'],
         'variableScopeIdIn': json['variableScopeIdIn'] === undefined ? undefined : json['variableScopeIdIn'] === null ? null : json['variableScopeIdIn'],
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(VariableInstanceQueryDtoSortingInnerFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(VariableInstanceQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -172,6 +173,8 @@ export function VariableInstanceQueryDtoToJSONTyped(value?: VariableInstanceQuer
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["variableName", "variableNameLike", "processInstanceIdIn", "executionIdIn", "caseInstanceIdIn", "caseExecutionIdIn", "taskIdIn", "batchIdIn", "activityInstanceIdIn", "tenantIdIn", "variableValues", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "variableScopeIdIn", "sorting"], "VariableInstanceQueryDto");
 
     return {
         
@@ -185,11 +188,11 @@ export function VariableInstanceQueryDtoToJSONTyped(value?: VariableInstanceQuer
         'batchIdIn': value['batchIdIn'],
         'activityInstanceIdIn': value['activityInstanceIdIn'],
         'tenantIdIn': value['tenantIdIn'],
-        'variableValues': value['variableValues'] == null ? undefined : ((value['variableValues'] as Array<any>).map(VariableQueryParameterDtoToJSON)),
+        'variableValues': value['variableValues'] == null ? undefined : (checkList(value['variableValues'], 'variableValues').map(VariableQueryParameterDtoToJSON)),
         'variableNamesIgnoreCase': value['variableNamesIgnoreCase'],
         'variableValuesIgnoreCase': value['variableValuesIgnoreCase'],
         'variableScopeIdIn': value['variableScopeIdIn'],
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(VariableInstanceQueryDtoSortingInnerToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(VariableInstanceQueryDtoSortingInnerToJSON)),
     };
 }
 

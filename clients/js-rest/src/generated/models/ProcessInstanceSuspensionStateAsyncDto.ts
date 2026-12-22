@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { HistoricProcessInstanceQueryDto } from './HistoricProcessInstanceQueryDto';
 import {
     HistoricProcessInstanceQueryDtoFromJSON,
@@ -86,6 +86,7 @@ export function ProcessInstanceSuspensionStateAsyncDtoFromJSONTyped(json: any, i
     if (json == null) {
         return json;
     }
+    checkModel(json, "ProcessInstanceSuspensionStateAsyncDto");
     return {
         
         'suspended': json['suspended'] === undefined ? undefined : json['suspended'] === null ? null : json['suspended'],
@@ -103,6 +104,8 @@ export function ProcessInstanceSuspensionStateAsyncDtoToJSONTyped(value?: Proces
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["suspended", "processInstanceIds", "processInstanceQuery", "historicProcessInstanceQuery"], "ProcessInstanceSuspensionStateAsyncDto");
 
     return {
         

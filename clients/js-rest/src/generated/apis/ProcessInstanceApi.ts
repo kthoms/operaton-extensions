@@ -716,6 +716,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for correlateMessageAsyncOperation without sending the request
      */
     async correlateMessageAsyncOperationRequestOpts(requestParameters: CorrelateMessageAsyncOperationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["correlationMessageAsyncDto"], "correlateMessageAsyncOperation");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -757,6 +758,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteAsyncHistoricQueryBased without sending the request
      */
     async deleteAsyncHistoricQueryBasedRequestOpts(requestParameters: DeleteAsyncHistoricQueryBasedRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["deleteProcessInstancesDto"], "deleteAsyncHistoricQueryBased");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -798,6 +800,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessInstance without sending the request
      */
     async deleteProcessInstanceRequestOpts(requestParameters: DeleteProcessInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "skipCustomListeners", "skipIoMappings", "skipSubprocesses", "failIfNotExists"], "deleteProcessInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -861,6 +864,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessInstanceVariable without sending the request
      */
     async deleteProcessInstanceVariableRequestOpts(requestParameters: DeleteProcessInstanceVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName"], "deleteProcessInstanceVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -916,6 +920,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessInstancesAsyncOperation without sending the request
      */
     async deleteProcessInstancesAsyncOperationRequestOpts(requestParameters: DeleteProcessInstancesAsyncOperationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["deleteProcessInstancesDto"], "deleteProcessInstancesAsyncOperation");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -957,6 +962,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getActivityInstanceTree without sending the request
      */
     async getActivityInstanceTreeRequestOpts(requestParameters: GetActivityInstanceTreeRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getActivityInstanceTree");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1003,6 +1009,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getProcessInstance without sending the request
      */
     async getProcessInstanceRequestOpts(requestParameters: GetProcessInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getProcessInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1049,6 +1056,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getProcessInstanceVariable without sending the request
      */
     async getProcessInstanceVariableRequestOpts(requestParameters: GetProcessInstanceVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName", "deserializeValue"], "getProcessInstanceVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1107,6 +1115,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getProcessInstanceVariableBinary without sending the request
      */
     async getProcessInstanceVariableBinaryRequestOpts(requestParameters: GetProcessInstanceVariableBinaryRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName"], "getProcessInstanceVariableBinary");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1161,6 +1170,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getProcessInstanceVariables without sending the request
      */
     async getProcessInstanceVariablesRequestOpts(requestParameters: GetProcessInstanceVariablesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "deserializeValues"], "getProcessInstanceVariables");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1211,6 +1221,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getProcessInstances without sending the request
      */
     async getProcessInstancesRequestOpts(requestParameters: GetProcessInstancesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["sortBy", "sortOrder", "firstResult", "maxResults", "processInstanceIds", "businessKey", "businessKeyLike", "caseInstanceId", "processDefinitionId", "processDefinitionKey", "processDefinitionKeyIn", "processDefinitionKeyNotIn", "deploymentId", "superProcessInstance", "subProcessInstance", "superCaseInstance", "subCaseInstance", "active", "suspended", "withIncident", "incidentId", "incidentType", "incidentMessage", "incidentMessageLike", "tenantIdIn", "withoutTenantId", "processDefinitionWithoutTenantId", "activityIdIn", "rootProcessInstances", "rootProcessInstanceId", "leafProcessInstances", "variables", "variableNamesIgnoreCase", "variableValuesIgnoreCase"], "getProcessInstances");
         const queryParameters: any = {};
 
         if (requestParameters['sortBy'] != null) {
@@ -1385,6 +1396,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getProcessInstancesCount without sending the request
      */
     async getProcessInstancesCountRequestOpts(requestParameters: GetProcessInstancesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["processInstanceIds", "businessKey", "businessKeyLike", "caseInstanceId", "processDefinitionId", "processDefinitionKey", "processDefinitionKeyIn", "processDefinitionKeyNotIn", "deploymentId", "superProcessInstance", "subProcessInstance", "superCaseInstance", "subCaseInstance", "active", "suspended", "withIncident", "incidentId", "incidentType", "incidentMessage", "incidentMessageLike", "tenantIdIn", "withoutTenantId", "processDefinitionWithoutTenantId", "activityIdIn", "rootProcessInstances", "rootProcessInstanceId", "leafProcessInstances", "variables", "variableNamesIgnoreCase", "variableValuesIgnoreCase"], "getProcessInstancesCount");
         const queryParameters: any = {};
 
         if (requestParameters['processInstanceIds'] != null) {
@@ -1543,6 +1555,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for modifyProcessInstance without sending the request
      */
     async modifyProcessInstanceRequestOpts(requestParameters: ModifyProcessInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "processInstanceModificationDto"], "modifyProcessInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1593,6 +1606,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for modifyProcessInstanceAsyncOperation without sending the request
      */
     async modifyProcessInstanceAsyncOperationRequestOpts(requestParameters: ModifyProcessInstanceAsyncOperationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "processInstanceModificationDto"], "modifyProcessInstanceAsyncOperation");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1642,6 +1656,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for modifyProcessInstanceVariables without sending the request
      */
     async modifyProcessInstanceVariablesRequestOpts(requestParameters: ModifyProcessInstanceVariablesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "patchVariablesDto"], "modifyProcessInstanceVariables");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1692,6 +1707,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for queryProcessInstances without sending the request
      */
     async queryProcessInstancesRequestOpts(requestParameters: QueryProcessInstancesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "processInstanceQueryDto"], "queryProcessInstances");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {
@@ -1741,6 +1757,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for queryProcessInstancesCount without sending the request
      */
     async queryProcessInstancesCountRequestOpts(requestParameters: QueryProcessInstancesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["processInstanceQueryDto"], "queryProcessInstancesCount");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -1782,6 +1799,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for setProcessInstanceVariable without sending the request
      */
     async setProcessInstanceVariableRequestOpts(requestParameters: SetProcessInstanceVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName", "variableValueDto"], "setProcessInstanceVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1840,6 +1858,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for setProcessInstanceVariableBinary without sending the request
      */
     async setProcessInstanceVariableBinaryRequestOpts(requestParameters: SetProcessInstanceVariableBinaryRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName", "data", "valueType"], "setProcessInstanceVariableBinary");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1879,7 +1898,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         }
 
         if (requestParameters['valueType'] != null) {
-            formParams.append('valueType', requestParameters['valueType'] as any);
+            formParams.append('valueType', runtime.formText('valueType', requestParameters['valueType'] as any));
         }
 
 
@@ -1921,6 +1940,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for setRetriesByProcess without sending the request
      */
     async setRetriesByProcessRequestOpts(requestParameters: SetRetriesByProcessRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["setJobRetriesByProcessDto"], "setRetriesByProcess");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -1962,6 +1982,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for setRetriesByProcessHistoricQueryBased without sending the request
      */
     async setRetriesByProcessHistoricQueryBasedRequestOpts(requestParameters: SetRetriesByProcessHistoricQueryBasedRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["setJobRetriesByProcessDto"], "setRetriesByProcessHistoricQueryBased");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -2003,6 +2024,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for setVariablesAsyncOperation without sending the request
      */
     async setVariablesAsyncOperationRequestOpts(requestParameters: SetVariablesAsyncOperationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["setVariablesAsyncDto"], "setVariablesAsyncOperation");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -2044,6 +2066,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for updateSuspensionState without sending the request
      */
     async updateSuspensionStateRequestOpts(requestParameters: UpdateSuspensionStateRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["processInstanceSuspensionStateDto"], "updateSuspensionState");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -2086,6 +2109,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for updateSuspensionStateAsyncOperation without sending the request
      */
     async updateSuspensionStateAsyncOperationRequestOpts(requestParameters: UpdateSuspensionStateAsyncOperationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["processInstanceSuspensionStateAsyncDto"], "updateSuspensionStateAsyncOperation");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -2127,6 +2151,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for updateSuspensionStateById without sending the request
      */
     async updateSuspensionStateByIdRequestOpts(requestParameters: UpdateSuspensionStateByIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "suspensionStateDto"], "updateSuspensionStateById");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

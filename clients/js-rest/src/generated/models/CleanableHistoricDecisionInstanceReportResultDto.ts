@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -84,6 +84,7 @@ export function CleanableHistoricDecisionInstanceReportResultDtoFromJSONTyped(js
     if (json == null) {
         return json;
     }
+    checkModel(json, "CleanableHistoricDecisionInstanceReportResultDto");
     return {
         
         'decisionDefinitionId': json['decisionDefinitionId'] === undefined ? undefined : json['decisionDefinitionId'] === null ? null : json['decisionDefinitionId'],
@@ -105,6 +106,8 @@ export function CleanableHistoricDecisionInstanceReportResultDtoToJSONTyped(valu
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["decisionDefinitionId", "decisionDefinitionKey", "decisionDefinitionName", "decisionDefinitionVersion", "historyTimeToLive", "finishedDecisionInstanceCount", "cleanableDecisionInstanceCount", "tenantId"], "CleanableHistoricDecisionInstanceReportResultDto");
 
     return {
         

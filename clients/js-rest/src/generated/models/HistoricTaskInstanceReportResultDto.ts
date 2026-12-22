@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -141,6 +141,7 @@ export function HistoricTaskInstanceReportResultDtoFromJSONTyped(json: any, igno
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricTaskInstanceReportResultDto");
     return {
         
         'taskName': json['taskName'] === undefined ? undefined : json['taskName'] === null ? null : json['taskName'],
@@ -165,6 +166,8 @@ export function HistoricTaskInstanceReportResultDtoToJSONTyped(value?: HistoricT
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["taskName", "count", "processDefinitionKey", "processDefinitionId", "processDefinitionName", "period", "periodUnit", "minimum", "maximum", "average", "tenantId"], "HistoricTaskInstanceReportResultDto");
 
     return {
         

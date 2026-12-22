@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { ProcessInstanceModificationInstructionDto } from './ProcessInstanceModificationInstructionDto';
 import {
     ProcessInstanceModificationInstructionDtoFromJSON,
@@ -76,11 +76,12 @@ export function ProcessInstanceModificationDtoFromJSONTyped(json: any, ignoreDis
     if (json == null) {
         return json;
     }
+    checkModel(json, "ProcessInstanceModificationDto");
     return {
         
         'skipCustomListeners': json['skipCustomListeners'] === undefined ? undefined : json['skipCustomListeners'] === null ? null : json['skipCustomListeners'],
         'skipIoMappings': json['skipIoMappings'] === undefined ? undefined : json['skipIoMappings'] === null ? null : json['skipIoMappings'],
-        'instructions': json['instructions'] === undefined ? undefined : json['instructions'] === null ? null : ((json['instructions'] as Array<any>).map(ProcessInstanceModificationInstructionDtoFromJSON)),
+        'instructions': json['instructions'] === undefined ? undefined : json['instructions'] === null ? null : (checkList(json['instructions'], 'instructions').map(ProcessInstanceModificationInstructionDtoFromJSON)),
         'annotation': json['annotation'] === undefined ? undefined : json['annotation'] === null ? null : json['annotation'],
     };
 }
@@ -94,11 +95,13 @@ export function ProcessInstanceModificationDtoToJSONTyped(value?: ProcessInstanc
         return value;
     }
 
+    checkRequestModel(value, ["skipCustomListeners", "skipIoMappings", "instructions", "annotation"], "ProcessInstanceModificationDto");
+
     return {
         
         'skipCustomListeners': value['skipCustomListeners'],
         'skipIoMappings': value['skipIoMappings'],
-        'instructions': value['instructions'] == null ? undefined : ((value['instructions'] as Array<any>).map(ProcessInstanceModificationInstructionDtoToJSON)),
+        'instructions': value['instructions'] == null ? undefined : (checkList(value['instructions'], 'instructions').map(ProcessInstanceModificationInstructionDtoToJSON)),
         'annotation': value['annotation'],
     };
 }

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -99,6 +99,7 @@ export function AuthorizationDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
     if (json == null) {
         return json;
     }
+    checkModel(json, "AuthorizationDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -121,6 +122,8 @@ export function AuthorizationDtoToJSONTyped(value?: AuthorizationDto | null, ign
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "type", "permissions", "userId", "groupId", "resourceType", "resourceId", "removalTime", "rootProcessInstanceId"], "AuthorizationDto");
 
     return {
         

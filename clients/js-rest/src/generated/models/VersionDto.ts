@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -55,6 +55,7 @@ export function VersionDtoFromJSONTyped(json: any, ignoreDiscriminator: boolean)
     if (json == null) {
         return json;
     }
+    checkModel(json, "VersionDto");
     return {
         
         'version': json['version'] === undefined ? undefined : json['version'] === null ? null : json['version'],
@@ -69,6 +70,8 @@ export function VersionDtoToJSONTyped(value?: VersionDto | null, ignoreDiscrimin
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["version"], "VersionDto");
 
     return {
         

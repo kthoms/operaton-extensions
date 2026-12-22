@@ -235,6 +235,7 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for availableGroupInstanceOperations without sending the request
      */
     async availableGroupInstanceOperationsRequestOpts(requestParameters: AvailableGroupInstanceOperationsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "availableGroupInstanceOperations");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -281,6 +282,7 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for availableGroupMembersOperations without sending the request
      */
     async availableGroupMembersOperationsRequestOpts(requestParameters: AvailableGroupMembersOperationsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "availableGroupMembersOperations");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -365,6 +367,7 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for createGroup without sending the request
      */
     async createGroupRequestOpts(requestParameters: CreateGroupRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["groupDto"], "createGroup");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -407,6 +410,7 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for createGroupMember without sending the request
      */
     async createGroupMemberRequestOpts(requestParameters: CreateGroupMemberRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "userId"], "createGroupMember");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -462,6 +466,7 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for deleteGroup without sending the request
      */
     async deleteGroupRequestOpts(requestParameters: DeleteGroupRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "deleteGroup");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -509,6 +514,7 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for deleteGroupMember without sending the request
      */
     async deleteGroupMemberRequestOpts(requestParameters: DeleteGroupMemberRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "userId"], "deleteGroupMember");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -564,6 +570,7 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for getGroup without sending the request
      */
     async getGroupRequestOpts(requestParameters: GetGroupRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getGroup");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -610,6 +617,7 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for getGroupCount without sending the request
      */
     async getGroupCountRequestOpts(requestParameters: GetGroupCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "idIn", "name", "nameLike", "type", "member", "memberOfTenant"], "getGroupCount");
         const queryParameters: any = {};
 
         if (requestParameters['id'] != null) {
@@ -676,6 +684,7 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for getQueryGroups without sending the request
      */
     async getQueryGroupsRequestOpts(requestParameters: GetQueryGroupsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["sortBy", "sortOrder", "firstResult", "maxResults", "id", "idIn", "name", "nameLike", "type", "member", "memberOfTenant"], "getQueryGroups");
         const queryParameters: any = {};
 
         if (requestParameters['sortBy'] != null) {
@@ -758,6 +767,7 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for postQueryGroups without sending the request
      */
     async postQueryGroupsRequestOpts(requestParameters: PostQueryGroupsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "groupQueryDto"], "postQueryGroups");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {
@@ -807,6 +817,7 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for queryGroupCount without sending the request
      */
     async queryGroupCountRequestOpts(requestParameters: QueryGroupCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["groupQueryDto"], "queryGroupCount");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -848,6 +859,7 @@ export class GroupApi extends runtime.BaseAPI {
      * Creates request options for updateGroup without sending the request
      */
     async updateGroupRequestOpts(requestParameters: UpdateGroupRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "groupDto"], "updateGroup");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { VariableValueDto } from './VariableValueDto';
 import {
     VariableValueDtoFromJSON,
@@ -77,6 +77,7 @@ export function MigrationPlanGenerationDtoFromJSONTyped(json: any, ignoreDiscrim
     if (json == null) {
         return json;
     }
+    checkModel(json, "MigrationPlanGenerationDto");
     return {
         
         'sourceProcessDefinitionId': json['sourceProcessDefinitionId'] === undefined ? undefined : json['sourceProcessDefinitionId'] === null ? null : json['sourceProcessDefinitionId'],
@@ -94,6 +95,8 @@ export function MigrationPlanGenerationDtoToJSONTyped(value?: MigrationPlanGener
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["sourceProcessDefinitionId", "targetProcessDefinitionId", "updateEventTriggers", "variables"], "MigrationPlanGenerationDto");
 
     return {
         

@@ -525,6 +525,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for createIncident without sending the request
      */
     async createIncidentRequestOpts(requestParameters: CreateIncidentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "createIncidentDto"], "createIncident");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -574,6 +575,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for deleteLocalExecutionVariable without sending the request
      */
     async deleteLocalExecutionVariableRequestOpts(requestParameters: DeleteLocalExecutionVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName"], "deleteLocalExecutionVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -629,6 +631,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for getExecution without sending the request
      */
     async getExecutionRequestOpts(requestParameters: GetExecutionRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getExecution");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -675,6 +678,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for getExecutions without sending the request
      */
     async getExecutionsRequestOpts(requestParameters: GetExecutionsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["businessKey", "processDefinitionId", "processDefinitionKey", "processInstanceId", "activityId", "signalEventSubscriptionName", "messageEventSubscriptionName", "active", "suspended", "incidentId", "incidentType", "incidentMessage", "incidentMessageLike", "tenantIdIn", "variables", "processVariables", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "sortBy", "sortOrder", "firstResult", "maxResults"], "getExecutions");
         const queryParameters: any = {};
 
         if (requestParameters['businessKey'] != null) {
@@ -801,6 +805,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for getExecutionsCount without sending the request
      */
     async getExecutionsCountRequestOpts(requestParameters: GetExecutionsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["businessKey", "processDefinitionId", "processDefinitionKey", "processInstanceId", "activityId", "signalEventSubscriptionName", "messageEventSubscriptionName", "active", "suspended", "incidentId", "incidentType", "incidentMessage", "incidentMessageLike", "tenantIdIn", "variables", "processVariables", "variableNamesIgnoreCase", "variableValuesIgnoreCase"], "getExecutionsCount");
         const queryParameters: any = {};
 
         if (requestParameters['businessKey'] != null) {
@@ -911,6 +916,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for getLocalExecutionVariable without sending the request
      */
     async getLocalExecutionVariableRequestOpts(requestParameters: GetLocalExecutionVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName", "deserializeValue"], "getLocalExecutionVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -969,6 +975,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for getLocalExecutionVariableBinary without sending the request
      */
     async getLocalExecutionVariableBinaryRequestOpts(requestParameters: GetLocalExecutionVariableBinaryRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName"], "getLocalExecutionVariableBinary");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1023,6 +1030,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for getLocalExecutionVariables without sending the request
      */
     async getLocalExecutionVariablesRequestOpts(requestParameters: GetLocalExecutionVariablesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "deserializeValues"], "getLocalExecutionVariables");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1073,6 +1081,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for getMessageEventSubscription without sending the request
      */
     async getMessageEventSubscriptionRequestOpts(requestParameters: GetMessageEventSubscriptionRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "messageName"], "getMessageEventSubscription");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1127,6 +1136,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for modifyLocalExecutionVariables without sending the request
      */
     async modifyLocalExecutionVariablesRequestOpts(requestParameters: ModifyLocalExecutionVariablesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "patchVariablesDto"], "modifyLocalExecutionVariables");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1177,6 +1187,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for putLocalExecutionVariable without sending the request
      */
     async putLocalExecutionVariableRequestOpts(requestParameters: PutLocalExecutionVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName", "variableValueDto"], "putLocalExecutionVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1235,6 +1246,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for queryExecutions without sending the request
      */
     async queryExecutionsRequestOpts(requestParameters: QueryExecutionsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "executionQueryDto"], "queryExecutions");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {
@@ -1284,6 +1296,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for queryExecutionsCount without sending the request
      */
     async queryExecutionsCountRequestOpts(requestParameters: QueryExecutionsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["executionQueryDto"], "queryExecutionsCount");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -1325,6 +1338,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for setLocalExecutionVariableBinary without sending the request
      */
     async setLocalExecutionVariableBinaryRequestOpts(requestParameters: SetLocalExecutionVariableBinaryRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName", "data", "valueType"], "setLocalExecutionVariableBinary");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1364,7 +1378,7 @@ export class ExecutionApi extends runtime.BaseAPI {
         }
 
         if (requestParameters['valueType'] != null) {
-            formParams.append('valueType', requestParameters['valueType'] as any);
+            formParams.append('valueType', runtime.formText('valueType', requestParameters['valueType'] as any));
         }
 
 
@@ -1406,6 +1420,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for signalExecution without sending the request
      */
     async signalExecutionRequestOpts(requestParameters: SignalExecutionRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "executionTriggerDto"], "signalExecution");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1456,6 +1471,7 @@ export class ExecutionApi extends runtime.BaseAPI {
      * Creates request options for triggerEvent without sending the request
      */
     async triggerEventRequestOpts(requestParameters: TriggerEventRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "messageName", "executionTriggerDto"], "triggerEvent");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -62,6 +62,7 @@ export function ExtendLockOnExternalTaskDtoFromJSONTyped(json: any, ignoreDiscri
     if (json == null) {
         return json;
     }
+    checkModel(json, "ExtendLockOnExternalTaskDto");
     return {
         
         'workerId': json['workerId'] == null ? undefined : json['workerId'],
@@ -77,6 +78,8 @@ export function ExtendLockOnExternalTaskDtoToJSONTyped(value?: ExtendLockOnExter
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["workerId", "newDuration"], "ExtendLockOnExternalTaskDto");
 
     return {
         

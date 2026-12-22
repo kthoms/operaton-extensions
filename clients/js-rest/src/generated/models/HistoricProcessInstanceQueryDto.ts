@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { HistoricProcessInstanceQueryDtoSortingInner } from './HistoricProcessInstanceQueryDtoSortingInner';
 import {
     HistoricProcessInstanceQueryDtoSortingInnerFromJSON,
@@ -315,6 +315,7 @@ export function HistoricProcessInstanceQueryDtoFromJSONTyped(json: any, ignoreDi
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricProcessInstanceQueryDto");
     return {
         
         'processInstanceId': json['processInstanceId'] === undefined ? undefined : json['processInstanceId'] === null ? null : json['processInstanceId'],
@@ -365,11 +366,11 @@ export function HistoricProcessInstanceQueryDtoFromJSONTyped(json: any, ignoreDi
         'completed': json['completed'] === undefined ? undefined : json['completed'] === null ? null : json['completed'],
         'externallyTerminated': json['externallyTerminated'] === undefined ? undefined : json['externallyTerminated'] === null ? null : json['externallyTerminated'],
         'internallyTerminated': json['internallyTerminated'] === undefined ? undefined : json['internallyTerminated'] === null ? null : json['internallyTerminated'],
-        'variables': json['variables'] === undefined ? undefined : json['variables'] === null ? null : ((json['variables'] as Array<any>).map(VariableQueryParameterDtoFromJSON)),
+        'variables': json['variables'] === undefined ? undefined : json['variables'] === null ? null : (checkList(json['variables'], 'variables').map(VariableQueryParameterDtoFromJSON)),
         'variableNamesIgnoreCase': json['variableNamesIgnoreCase'] === undefined ? undefined : json['variableNamesIgnoreCase'] === null ? null : json['variableNamesIgnoreCase'],
         'variableValuesIgnoreCase': json['variableValuesIgnoreCase'] === undefined ? undefined : json['variableValuesIgnoreCase'] === null ? null : json['variableValuesIgnoreCase'],
-        'orQueries': json['orQueries'] === undefined ? undefined : json['orQueries'] === null ? null : ((json['orQueries'] as Array<any>).map(HistoricProcessInstanceQueryDtoFromJSON)),
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(HistoricProcessInstanceQueryDtoSortingInnerFromJSON)),
+        'orQueries': json['orQueries'] === undefined ? undefined : json['orQueries'] === null ? null : (checkList(json['orQueries'], 'orQueries').map(HistoricProcessInstanceQueryDtoFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(HistoricProcessInstanceQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -381,6 +382,8 @@ export function HistoricProcessInstanceQueryDtoToJSONTyped(value?: HistoricProce
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["processInstanceId", "processInstanceIds", "processInstanceIdNotIn", "processDefinitionId", "processDefinitionKey", "processDefinitionKeyIn", "processDefinitionName", "processDefinitionNameLike", "processDefinitionKeyNotIn", "processInstanceBusinessKey", "processInstanceBusinessKeyIn", "processInstanceBusinessKeyLike", "rootProcessInstances", "rootProcessInstanceId", "finished", "unfinished", "withJobsRetrying", "withIncidents", "withRootIncidents", "incidentIdIn", "incidentType", "incidentStatus", "incidentMessage", "incidentMessageLike", "startedBefore", "startedAfter", "finishedBefore", "finishedAfter", "executedActivityAfter", "executedActivityBefore", "executedJobAfter", "executedJobBefore", "startedBy", "superProcessInstanceId", "subProcessInstanceId", "superCaseInstanceId", "subCaseInstanceId", "caseInstanceId", "tenantIdIn", "withoutTenantId", "activityIdIn", "executedActivityIdIn", "activeActivityIdIn", "active", "suspended", "completed", "externallyTerminated", "internallyTerminated", "variables", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "orQueries", "sorting"], "HistoricProcessInstanceQueryDto");
 
     return {
         
@@ -432,11 +435,11 @@ export function HistoricProcessInstanceQueryDtoToJSONTyped(value?: HistoricProce
         'completed': value['completed'],
         'externallyTerminated': value['externallyTerminated'],
         'internallyTerminated': value['internallyTerminated'],
-        'variables': value['variables'] == null ? undefined : ((value['variables'] as Array<any>).map(VariableQueryParameterDtoToJSON)),
+        'variables': value['variables'] == null ? undefined : (checkList(value['variables'], 'variables').map(VariableQueryParameterDtoToJSON)),
         'variableNamesIgnoreCase': value['variableNamesIgnoreCase'],
         'variableValuesIgnoreCase': value['variableValuesIgnoreCase'],
-        'orQueries': value['orQueries'] == null ? undefined : ((value['orQueries'] as Array<any>).map(HistoricProcessInstanceQueryDtoToJSON)),
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(HistoricProcessInstanceQueryDtoSortingInnerToJSON)),
+        'orQueries': value['orQueries'] == null ? undefined : (checkList(value['orQueries'], 'orQueries').map(HistoricProcessInstanceQueryDtoToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(HistoricProcessInstanceQueryDtoSortingInnerToJSON)),
     };
 }
 

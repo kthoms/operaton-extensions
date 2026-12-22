@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { ProcessInstanceQueryDtoSortingInner } from './ProcessInstanceQueryDtoSortingInner';
 import {
     ProcessInstanceQueryDtoSortingInnerFromJSON,
@@ -213,6 +213,7 @@ export function ProcessInstanceQueryDtoFromJSONTyped(json: any, ignoreDiscrimina
     if (json == null) {
         return json;
     }
+    checkModel(json, "ProcessInstanceQueryDto");
     return {
         
         'deploymentId': json['deploymentId'] === undefined ? undefined : json['deploymentId'] === null ? null : json['deploymentId'],
@@ -241,11 +242,11 @@ export function ProcessInstanceQueryDtoFromJSONTyped(json: any, ignoreDiscrimina
         'activityIdIn': json['activityIdIn'] === undefined ? undefined : json['activityIdIn'] === null ? null : json['activityIdIn'],
         'rootProcessInstances': json['rootProcessInstances'] === undefined ? undefined : json['rootProcessInstances'] === null ? null : json['rootProcessInstances'],
         'leafProcessInstances': json['leafProcessInstances'] === undefined ? undefined : json['leafProcessInstances'] === null ? null : json['leafProcessInstances'],
-        'variables': json['variables'] === undefined ? undefined : json['variables'] === null ? null : ((json['variables'] as Array<any>).map(VariableQueryParameterDtoFromJSON)),
+        'variables': json['variables'] === undefined ? undefined : json['variables'] === null ? null : (checkList(json['variables'], 'variables').map(VariableQueryParameterDtoFromJSON)),
         'variableNamesIgnoreCase': json['variableNamesIgnoreCase'] === undefined ? undefined : json['variableNamesIgnoreCase'] === null ? null : json['variableNamesIgnoreCase'],
         'variableValuesIgnoreCase': json['variableValuesIgnoreCase'] === undefined ? undefined : json['variableValuesIgnoreCase'] === null ? null : json['variableValuesIgnoreCase'],
-        'orQueries': json['orQueries'] === undefined ? undefined : json['orQueries'] === null ? null : ((json['orQueries'] as Array<any>).map(ProcessInstanceQueryDtoFromJSON)),
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(ProcessInstanceQueryDtoSortingInnerFromJSON)),
+        'orQueries': json['orQueries'] === undefined ? undefined : json['orQueries'] === null ? null : (checkList(json['orQueries'], 'orQueries').map(ProcessInstanceQueryDtoFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(ProcessInstanceQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -257,6 +258,8 @@ export function ProcessInstanceQueryDtoToJSONTyped(value?: ProcessInstanceQueryD
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["deploymentId", "processDefinitionId", "processDefinitionKey", "processDefinitionKeyIn", "processDefinitionKeyNotIn", "businessKey", "businessKeyLike", "caseInstanceId", "superProcessInstance", "subProcessInstance", "superCaseInstance", "subCaseInstance", "active", "suspended", "processInstanceIds", "withIncident", "incidentId", "incidentType", "incidentMessage", "incidentMessageLike", "tenantIdIn", "withoutTenantId", "processDefinitionWithoutTenantId", "activityIdIn", "rootProcessInstances", "leafProcessInstances", "variables", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "orQueries", "sorting"], "ProcessInstanceQueryDto");
 
     return {
         
@@ -286,11 +289,11 @@ export function ProcessInstanceQueryDtoToJSONTyped(value?: ProcessInstanceQueryD
         'activityIdIn': value['activityIdIn'],
         'rootProcessInstances': value['rootProcessInstances'],
         'leafProcessInstances': value['leafProcessInstances'],
-        'variables': value['variables'] == null ? undefined : ((value['variables'] as Array<any>).map(VariableQueryParameterDtoToJSON)),
+        'variables': value['variables'] == null ? undefined : (checkList(value['variables'], 'variables').map(VariableQueryParameterDtoToJSON)),
         'variableNamesIgnoreCase': value['variableNamesIgnoreCase'],
         'variableValuesIgnoreCase': value['variableValuesIgnoreCase'],
-        'orQueries': value['orQueries'] == null ? undefined : ((value['orQueries'] as Array<any>).map(ProcessInstanceQueryDtoToJSON)),
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(ProcessInstanceQueryDtoSortingInnerToJSON)),
+        'orQueries': value['orQueries'] == null ? undefined : (checkList(value['orQueries'], 'orQueries').map(ProcessInstanceQueryDtoToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(ProcessInstanceQueryDtoSortingInnerToJSON)),
     };
 }
 

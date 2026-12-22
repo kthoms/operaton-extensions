@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { HistoricProcessInstanceQueryDto } from './HistoricProcessInstanceQueryDto';
 import {
     HistoricProcessInstanceQueryDtoFromJSON,
@@ -107,6 +107,7 @@ export function ModificationDtoFromJSONTyped(json: any, ignoreDiscriminator: boo
     if (json == null) {
         return json;
     }
+    checkModel(json, "ModificationDto");
     return {
         
         'processDefinitionId': json['processDefinitionId'] === undefined ? undefined : json['processDefinitionId'] === null ? null : json['processDefinitionId'],
@@ -115,7 +116,7 @@ export function ModificationDtoFromJSONTyped(json: any, ignoreDiscriminator: boo
         'processInstanceIds': json['processInstanceIds'] === undefined ? undefined : json['processInstanceIds'] === null ? null : json['processInstanceIds'],
         'processInstanceQuery': json['processInstanceQuery'] == null ? undefined : ProcessInstanceQueryDtoFromJSON(json['processInstanceQuery']),
         'historicProcessInstanceQuery': json['historicProcessInstanceQuery'] == null ? undefined : HistoricProcessInstanceQueryDtoFromJSON(json['historicProcessInstanceQuery']),
-        'instructions': json['instructions'] === undefined ? undefined : json['instructions'] === null ? null : ((json['instructions'] as Array<any>).map(MultipleProcessInstanceModificationInstructionDtoFromJSON)),
+        'instructions': json['instructions'] === undefined ? undefined : json['instructions'] === null ? null : (checkList(json['instructions'], 'instructions').map(MultipleProcessInstanceModificationInstructionDtoFromJSON)),
         'annotation': json['annotation'] === undefined ? undefined : json['annotation'] === null ? null : json['annotation'],
     };
 }
@@ -129,6 +130,8 @@ export function ModificationDtoToJSONTyped(value?: ModificationDto | null, ignor
         return value;
     }
 
+    checkRequestModel(value, ["processDefinitionId", "skipCustomListeners", "skipIoMappings", "processInstanceIds", "processInstanceQuery", "historicProcessInstanceQuery", "instructions", "annotation"], "ModificationDto");
+
     return {
         
         'processDefinitionId': value['processDefinitionId'],
@@ -137,7 +140,7 @@ export function ModificationDtoToJSONTyped(value?: ModificationDto | null, ignor
         'processInstanceIds': value['processInstanceIds'],
         'processInstanceQuery': ProcessInstanceQueryDtoToJSON(value['processInstanceQuery']),
         'historicProcessInstanceQuery': HistoricProcessInstanceQueryDtoToJSON(value['historicProcessInstanceQuery']),
-        'instructions': value['instructions'] == null ? undefined : ((value['instructions'] as Array<any>).map(MultipleProcessInstanceModificationInstructionDtoToJSON)),
+        'instructions': value['instructions'] == null ? undefined : (checkList(value['instructions'], 'instructions').map(MultipleProcessInstanceModificationInstructionDtoToJSON)),
         'annotation': value['annotation'],
     };
 }

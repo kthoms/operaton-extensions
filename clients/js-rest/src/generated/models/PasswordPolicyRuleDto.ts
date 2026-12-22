@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * Describes a rule of a password policy.
  * @export
@@ -59,6 +59,7 @@ export function PasswordPolicyRuleDtoFromJSONTyped(json: any, ignoreDiscriminato
     if (json == null) {
         return json;
     }
+    checkModel(json, "PasswordPolicyRuleDto");
     return {
         
         'placeholder': json['placeholder'] === undefined ? undefined : json['placeholder'] === null ? null : json['placeholder'],
@@ -74,6 +75,8 @@ export function PasswordPolicyRuleDtoToJSONTyped(value?: PasswordPolicyRuleDto |
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["placeholder", "parameter"], "PasswordPolicyRuleDto");
 
     return {
         

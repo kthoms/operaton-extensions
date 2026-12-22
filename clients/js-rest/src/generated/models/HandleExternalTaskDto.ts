@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -57,6 +57,7 @@ export function HandleExternalTaskDtoFromJSONTyped(json: any, ignoreDiscriminato
     if (json == null) {
         return json;
     }
+    checkModel(json, "HandleExternalTaskDto");
     return {
         
         'workerId': json['workerId'] == null ? undefined : json['workerId'],
@@ -71,6 +72,8 @@ export function HandleExternalTaskDtoToJSONTyped(value?: HandleExternalTaskDto |
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["workerId"], "HandleExternalTaskDto");
 
     return {
         

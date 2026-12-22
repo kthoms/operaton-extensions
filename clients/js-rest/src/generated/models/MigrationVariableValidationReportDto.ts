@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -84,6 +84,7 @@ export function MigrationVariableValidationReportDtoFromJSONTyped(json: any, ign
     if (json == null) {
         return json;
     }
+    checkModel(json, "MigrationVariableValidationReportDto");
     return {
         
         'value': json['value'] === undefined ? undefined : json['value'] === null ? null : json['value'],
@@ -101,6 +102,8 @@ export function MigrationVariableValidationReportDtoToJSONTyped(value?: Migratio
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["value", "type", "valueInfo", "failures"], "MigrationVariableValidationReportDto");
 
     return {
         

@@ -273,6 +273,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
      * Creates request options for getErrorDetailsHistoricExternalTaskLog without sending the request
      */
     async getErrorDetailsHistoricExternalTaskLogRequestOpts(requestParameters: GetErrorDetailsHistoricExternalTaskLogRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getErrorDetailsHistoricExternalTaskLog");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -328,6 +329,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
      * Creates request options for getHistoricExternalTaskLog without sending the request
      */
     async getHistoricExternalTaskLogRequestOpts(requestParameters: GetHistoricExternalTaskLogRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getHistoricExternalTaskLog");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -374,6 +376,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
      * Creates request options for getHistoricExternalTaskLogs without sending the request
      */
     async getHistoricExternalTaskLogsRequestOpts(requestParameters: GetHistoricExternalTaskLogsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["logId", "externalTaskId", "topicName", "workerId", "errorMessage", "activityIdIn", "activityInstanceIdIn", "executionIdIn", "processInstanceId", "processDefinitionId", "processDefinitionKey", "tenantIdIn", "withoutTenantId", "priorityLowerThanOrEquals", "priorityHigherThanOrEquals", "creationLog", "failureLog", "successLog", "deletionLog", "sortBy", "sortOrder", "firstResult", "maxResults"], "getHistoricExternalTaskLogs");
         const queryParameters: any = {};
 
         if (requestParameters['logId'] != null) {
@@ -504,6 +507,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
      * Creates request options for getHistoricExternalTaskLogsCount without sending the request
      */
     async getHistoricExternalTaskLogsCountRequestOpts(requestParameters: GetHistoricExternalTaskLogsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["logId", "externalTaskId", "topicName", "workerId", "errorMessage", "activityIdIn", "activityInstanceIdIn", "executionIdIn", "processInstanceId", "processDefinitionId", "processDefinitionKey", "tenantIdIn", "withoutTenantId", "priorityLowerThanOrEquals", "priorityHigherThanOrEquals", "creationLog", "failureLog", "successLog", "deletionLog"], "getHistoricExternalTaskLogsCount");
         const queryParameters: any = {};
 
         if (requestParameters['logId'] != null) {
@@ -618,6 +622,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
      * Creates request options for queryHistoricExternalTaskLogs without sending the request
      */
     async queryHistoricExternalTaskLogsRequestOpts(requestParameters: QueryHistoricExternalTaskLogsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["historicExternalTaskLogQueryDto"], "queryHistoricExternalTaskLogs");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -659,6 +664,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
      * Creates request options for queryHistoricExternalTaskLogsCount without sending the request
      */
     async queryHistoricExternalTaskLogsCountRequestOpts(requestParameters: QueryHistoricExternalTaskLogsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["historicExternalTaskLogQueryDto"], "queryHistoricExternalTaskLogsCount");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

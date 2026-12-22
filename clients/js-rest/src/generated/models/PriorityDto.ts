@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -55,6 +55,7 @@ export function PriorityDtoFromJSONTyped(json: any, ignoreDiscriminator: boolean
     if (json == null) {
         return json;
     }
+    checkModel(json, "PriorityDto");
     return {
         
         'priority': json['priority'] === undefined ? undefined : json['priority'] === null ? null : json['priority'],
@@ -69,6 +70,8 @@ export function PriorityDtoToJSONTyped(value?: PriorityDto | null, ignoreDiscrim
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["priority"], "PriorityDto");
 
     return {
         

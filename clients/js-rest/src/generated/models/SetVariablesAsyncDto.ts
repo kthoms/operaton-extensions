@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { HistoricProcessInstanceQueryDto } from './HistoricProcessInstanceQueryDto';
 import {
     HistoricProcessInstanceQueryDtoFromJSON,
@@ -93,6 +93,7 @@ export function SetVariablesAsyncDtoFromJSONTyped(json: any, ignoreDiscriminator
     if (json == null) {
         return json;
     }
+    checkModel(json, "SetVariablesAsyncDto");
     return {
         
         'processInstanceIds': json['processInstanceIds'] === undefined ? undefined : json['processInstanceIds'] === null ? null : json['processInstanceIds'],
@@ -110,6 +111,8 @@ export function SetVariablesAsyncDtoToJSONTyped(value?: SetVariablesAsyncDto | n
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["processInstanceIds", "processInstanceQuery", "historicProcessInstanceQuery", "variables"], "SetVariablesAsyncDto");
 
     return {
         

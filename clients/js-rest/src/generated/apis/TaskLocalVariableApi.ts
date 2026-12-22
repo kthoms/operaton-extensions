@@ -170,6 +170,7 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for deleteTaskLocalVariable without sending the request
      */
     async deleteTaskLocalVariableRequestOpts(requestParameters: DeleteTaskLocalVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName"], "deleteTaskLocalVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -225,6 +226,7 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for getTaskLocalVariable without sending the request
      */
     async getTaskLocalVariableRequestOpts(requestParameters: GetTaskLocalVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName", "deserializeValue"], "getTaskLocalVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -283,6 +285,7 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for getTaskLocalVariableBinary without sending the request
      */
     async getTaskLocalVariableBinaryRequestOpts(requestParameters: GetTaskLocalVariableBinaryRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName"], "getTaskLocalVariableBinary");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -337,6 +340,7 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for getTaskLocalVariables without sending the request
      */
     async getTaskLocalVariablesRequestOpts(requestParameters: GetTaskLocalVariablesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "deserializeValues"], "getTaskLocalVariables");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -387,6 +391,7 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for modifyTaskLocalVariables without sending the request
      */
     async modifyTaskLocalVariablesRequestOpts(requestParameters: ModifyTaskLocalVariablesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "patchVariablesDto"], "modifyTaskLocalVariables");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -437,6 +442,7 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for putTaskLocalVariable without sending the request
      */
     async putTaskLocalVariableRequestOpts(requestParameters: PutTaskLocalVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName", "variableValueDto"], "putTaskLocalVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -495,6 +501,7 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
      * Creates request options for setBinaryTaskLocalVariable without sending the request
      */
     async setBinaryTaskLocalVariableRequestOpts(requestParameters: SetBinaryTaskLocalVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName", "data", "valueType"], "setBinaryTaskLocalVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -534,7 +541,7 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
         }
 
         if (requestParameters['valueType'] != null) {
-            formParams.append('valueType', requestParameters['valueType'] as any);
+            formParams.append('valueType', runtime.formText('valueType', requestParameters['valueType'] as any));
         }
 
 

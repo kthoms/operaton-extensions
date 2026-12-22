@@ -89,7 +89,7 @@ reads it as the plain method does. Everything is exported from the package root.
 The snippets below continue the first program and use these names without declaring them:
 `configuration`, `deployments` and `tasks` as it defines them; `instance`, a started process instance
 (`instance.id`); `bpmnText`, the text of a BPMN file; `pdfBytes` and `pngBytes`, a `Uint8Array` each;
-`fetchToken`, a function of yours that returns an access token.
+`fetchToken`, an async function of yours that returns an object with the access token as `accessToken`.
 
 ### Authentication
 
@@ -306,7 +306,7 @@ the same name (your own `Authorization` wins), and a header you leave out is kep
 (`{ method: "GET" }`) never drops the authentication, the `Content-Type` of the body, the deadline or the
 signal of the call. A middleware cannot remove a header this way.
 
-**Unknown body fields.** The typed DTOs send only the fields the client knows; a field of a newer engine has
+**Unknown body fields.** The typed DTOs send only the fields the client knows (a field the client does not know is refused, see [Misspelled fields](#misspelled-fields)); a field of a newer engine has
 to be put into the body by hand (an `initOverrides` that returns `body`). The engine does not reject a body
 field it does not know: it ignores it silently, on every verified minor (1.0 to 2.2; the integration test
 `a body field the engine does not know` sends one to `POST /task` and gets the unchanged result). A filter
@@ -372,6 +372,40 @@ blank one (the engine makes it empty) and one that holds an encoded word such as
 (the engine decodes it). An encoded word counts when it starts the name or follows white space, whatever
 its charset, because the engine knows more charsets than the client; `a=?UTF-8?Q?b?=` passes. A lone surrogate in the name of a `{ name, content }` is refused (a `File` already holds U+FFFD for it: the platform replaces it when the `File` is built). Inner spaces, `/`, `\`, `;`, `%22`, `''` and a non-breaking space arrive
 unchanged (also tested on every minor).
+
+### Misspelled fields
+
+A field that the operation or the model does not know is a `RangeError` before anything is sent, never a
+field that vanishes: `getTasksCount({ assigneee: "x" })` would otherwise send no filter, and a
+`processDefinitionkey` in the query of `deleteHistoricProcessInstancesAsync` would delete every finished
+instance. The compiler finds that only in an object literal; from plain JavaScript, a spread or a variable
+it is dropped. The error names the field and the operation or the model (`'assigneee' is not a field of
+the request of getTasksCount`), never the value. It covers the parameters of an operation, every model of
+a request body, and the models inside models, lists and maps. Not covered, because they are free-form:
+the names of `variables` and `properties`, and the untyped values (`valueInfo`, `variableValue`).
+A field whose value is `undefined` is the same as one left out and passes, a misspelled one too; `null` is
+a value and is refused when the field is unknown. Only own, enumerable fields count: the methods and
+getters of a class instance are not fields. Answers stay tolerant: a field the client does not know in an
+answer is ignored, and an answer that you read, change and send back (a filter, a user profile, a task)
+is accepted as a request. The same goes for `createConfiguration`: an option it does not know
+(`bearertoken`, `accessToken`) is refused, so a misspelled token does not leave every call without
+authentication.
+
+A text with a lone surrogate (half of a pair, `"a\ud800"`) in a path, a query, a body, a form field or the
+string content of an upload is refused with a `RangeError`: it cannot be written as UTF-8 and would reach
+the engine as another text (`a\ud800` as a variable name addresses another variable).
+
+A `Content-Type` of yours (a default header, one call, a middleware) never changes what the body is: a
+multipart or form body keeps the one `fetch` writes (with the boundary), and a JSON body with another
+type (`text/plain`, a form type) is a `RangeError` that names the header. An answer in a model, in a list
+of models or in a map that is not the object or array the type says (`[[]]` for a list of models, an array
+where a nested model is due) is an `OperatonApiError` with status and body.
+
+Operations that the document gives a `204` next to a typed `200` (nine diagrams, the error details of an
+external task, two filter single results, `deliverMessage`, `complete`, `submit`) are typed with `null`
+and answer `null` on `204`; the three text operations (`getStacktrace`, `getStacktraceHistoricJobLog`,
+`getErrorDetailsHistoricExternalTaskLog`) answer `undefined`. Every status outside 2xx is an error
+(`OperatonApiError`; an interim `1xx` is refused by `fetch` itself as a `FetchError`).
 
 ### Path parameters
 

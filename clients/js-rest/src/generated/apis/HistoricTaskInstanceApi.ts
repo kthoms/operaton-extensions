@@ -756,6 +756,7 @@ export class HistoricTaskInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricTaskInstanceReport without sending the request
      */
     async getHistoricTaskInstanceReportRequestOpts(requestParameters: GetHistoricTaskInstanceReportRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["reportType", "periodUnit", "completedBefore", "completedAfter", "groupBy"], "getHistoricTaskInstanceReport");
         const queryParameters: any = {};
 
         if (requestParameters['reportType'] != null) {
@@ -814,6 +815,7 @@ export class HistoricTaskInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricTaskInstances without sending the request
      */
     async getHistoricTaskInstancesRequestOpts(requestParameters: GetHistoricTaskInstancesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["taskId", "taskParentTaskId", "processInstanceId", "rootProcessInstanceId", "processInstanceBusinessKey", "processInstanceBusinessKeyIn", "processInstanceBusinessKeyLike", "executionId", "processDefinitionId", "processDefinitionKey", "processDefinitionName", "caseInstanceId", "caseExecutionId", "caseDefinitionId", "caseDefinitionKey", "caseDefinitionName", "activityInstanceIdIn", "taskName", "taskNameLike", "taskDescription", "taskDescriptionLike", "taskDefinitionKey", "taskDefinitionKeyIn", "taskDeleteReason", "taskDeleteReasonLike", "taskAssignee", "taskAssigneeLike", "taskOwner", "taskOwnerLike", "taskPriority", "assigned", "unassigned", "finished", "unfinished", "processFinished", "processUnfinished", "taskDueDate", "taskDueDateBefore", "taskDueDateAfter", "withoutTaskDueDate", "taskFollowUpDate", "taskFollowUpDateBefore", "taskFollowUpDateAfter", "startedBefore", "startedAfter", "finishedBefore", "finishedAfter", "tenantIdIn", "withoutTenantId", "taskVariables", "processVariables", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "taskInvolvedUser", "taskInvolvedGroup", "taskHadCandidateUser", "taskHadCandidateGroup", "withCandidateGroups", "withoutCandidateGroups", "sortBy", "sortOrder", "firstResult", "maxResults"], "getHistoricTaskInstances");
         const queryParameters: any = {};
 
         if (requestParameters['taskId'] != null) {
@@ -1104,6 +1106,7 @@ export class HistoricTaskInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricTaskInstancesCount without sending the request
      */
     async getHistoricTaskInstancesCountRequestOpts(requestParameters: GetHistoricTaskInstancesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["taskId", "taskParentTaskId", "processInstanceId", "rootProcessInstanceId", "processInstanceBusinessKey", "processInstanceBusinessKeyIn", "processInstanceBusinessKeyLike", "executionId", "processDefinitionId", "processDefinitionKey", "processDefinitionName", "caseInstanceId", "caseExecutionId", "caseDefinitionId", "caseDefinitionKey", "caseDefinitionName", "activityInstanceIdIn", "taskName", "taskNameLike", "taskDescription", "taskDescriptionLike", "taskDefinitionKey", "taskDefinitionKeyIn", "taskDeleteReason", "taskDeleteReasonLike", "taskAssignee", "taskAssigneeLike", "taskOwner", "taskOwnerLike", "taskPriority", "assigned", "unassigned", "finished", "unfinished", "processFinished", "processUnfinished", "taskDueDate", "taskDueDateBefore", "taskDueDateAfter", "withoutTaskDueDate", "taskFollowUpDate", "taskFollowUpDateBefore", "taskFollowUpDateAfter", "startedBefore", "startedAfter", "finishedBefore", "finishedAfter", "tenantIdIn", "withoutTenantId", "taskVariables", "processVariables", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "taskInvolvedUser", "taskInvolvedGroup", "taskHadCandidateUser", "taskHadCandidateGroup", "withCandidateGroups", "withoutCandidateGroups"], "getHistoricTaskInstancesCount");
         const queryParameters: any = {};
 
         if (requestParameters['taskId'] != null) {
@@ -1378,6 +1381,7 @@ export class HistoricTaskInstanceApi extends runtime.BaseAPI {
      * Creates request options for queryHistoricTaskInstances without sending the request
      */
     async queryHistoricTaskInstancesRequestOpts(requestParameters: QueryHistoricTaskInstancesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "historicTaskInstanceQueryDto"], "queryHistoricTaskInstances");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {
@@ -1427,6 +1431,7 @@ export class HistoricTaskInstanceApi extends runtime.BaseAPI {
      * Creates request options for queryHistoricTaskInstancesCount without sending the request
      */
     async queryHistoricTaskInstancesCountRequestOpts(requestParameters: QueryHistoricTaskInstancesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["historicTaskInstanceQueryDto"], "queryHistoricTaskInstancesCount");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

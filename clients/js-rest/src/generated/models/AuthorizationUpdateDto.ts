@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -75,6 +75,7 @@ export function AuthorizationUpdateDtoFromJSONTyped(json: any, ignoreDiscriminat
     if (json == null) {
         return json;
     }
+    checkModel(json, "AuthorizationUpdateDto");
     return {
         
         'permissions': json['permissions'] === undefined ? undefined : json['permissions'] === null ? null : json['permissions'],
@@ -93,6 +94,8 @@ export function AuthorizationUpdateDtoToJSONTyped(value?: AuthorizationUpdateDto
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["permissions", "userId", "groupId", "resourceType", "resourceId"], "AuthorizationUpdateDto");
 
     return {
         

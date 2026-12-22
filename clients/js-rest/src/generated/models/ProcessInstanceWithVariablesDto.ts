@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { VariableValueDto } from './VariableValueDto';
 import {
     VariableValueDtoFromJSON,
@@ -108,6 +108,7 @@ export function ProcessInstanceWithVariablesDtoFromJSONTyped(json: any, ignoreDi
     if (json == null) {
         return json;
     }
+    checkModel(json, "ProcessInstanceWithVariablesDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -118,7 +119,7 @@ export function ProcessInstanceWithVariablesDtoFromJSONTyped(json: any, ignoreDi
         'ended': json['ended'] === undefined ? undefined : json['ended'] === null ? null : json['ended'],
         'suspended': json['suspended'] === undefined ? undefined : json['suspended'] === null ? null : json['suspended'],
         'tenantId': json['tenantId'] === undefined ? undefined : json['tenantId'] === null ? null : json['tenantId'],
-        'links': json['links'] === undefined ? undefined : json['links'] === null ? null : ((json['links'] as Array<any>).map(AtomLinkFromJSON)),
+        'links': json['links'] === undefined ? undefined : json['links'] === null ? null : (checkList(json['links'], 'links').map(AtomLinkFromJSON)),
         'variables': json['variables'] === undefined ? undefined : json['variables'] === null ? null : (mapValues(json['variables'], VariableValueDtoFromJSON)),
     };
 }
@@ -132,6 +133,8 @@ export function ProcessInstanceWithVariablesDtoToJSONTyped(value?: ProcessInstan
         return value;
     }
 
+    checkRequestModel(value, ["id", "definitionId", "definitionKey", "businessKey", "caseInstanceId", "ended", "suspended", "tenantId", "links", "variables"], "ProcessInstanceWithVariablesDto");
+
     return {
         
         'id': value['id'],
@@ -142,7 +145,7 @@ export function ProcessInstanceWithVariablesDtoToJSONTyped(value?: ProcessInstan
         'ended': value['ended'],
         'suspended': value['suspended'],
         'tenantId': value['tenantId'],
-        'links': value['links'] == null ? undefined : ((value['links'] as Array<any>).map(AtomLinkToJSON)),
+        'links': value['links'] == null ? undefined : (checkList(value['links'], 'links').map(AtomLinkToJSON)),
         'variables': value['variables'] == null ? undefined : (mapValues(value['variables'], VariableValueDtoToJSON)),
     };
 }

@@ -259,6 +259,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
      * Creates request options for availableOperationsAuthorizationInstance without sending the request
      */
     async availableOperationsAuthorizationInstanceRequestOpts(requestParameters: AvailableOperationsAuthorizationInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "availableOperationsAuthorizationInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -305,6 +306,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
      * Creates request options for createAuthorization without sending the request
      */
     async createAuthorizationRequestOpts(requestParameters: CreateAuthorizationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["authorizationCreateDto"], "createAuthorization");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -346,6 +348,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
      * Creates request options for deleteAuthorization without sending the request
      */
     async deleteAuthorizationRequestOpts(requestParameters: DeleteAuthorizationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "deleteAuthorization");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -393,6 +396,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
      * Creates request options for getAuthorization without sending the request
      */
     async getAuthorizationRequestOpts(requestParameters: GetAuthorizationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getAuthorization");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -439,6 +443,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
      * Creates request options for getAuthorizationCount without sending the request
      */
     async getAuthorizationCountRequestOpts(requestParameters: GetAuthorizationCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "type", "userIdIn", "groupIdIn", "resourceType", "resourceId"], "getAuthorizationCount");
         const queryParameters: any = {};
 
         if (requestParameters['id'] != null) {
@@ -501,6 +506,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
      * Creates request options for isUserAuthorized without sending the request
      */
     async isUserAuthorizedRequestOpts(requestParameters: IsUserAuthorizedRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["permissionName", "resourceName", "resourceType", "resourceId", "userId"], "isUserAuthorized");
         if (runtime.missing(requestParameters['permissionName'])) {
             throw new runtime.RequiredError(
                 'permissionName',
@@ -580,6 +586,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
      * Creates request options for queryAuthorizations without sending the request
      */
     async queryAuthorizationsRequestOpts(requestParameters: QueryAuthorizationsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "type", "userIdIn", "groupIdIn", "resourceType", "resourceId", "sortBy", "sortOrder", "firstResult", "maxResults"], "queryAuthorizations");
         const queryParameters: any = {};
 
         if (requestParameters['id'] != null) {
@@ -658,6 +665,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
      * Creates request options for updateAuthorization without sending the request
      */
     async updateAuthorizationRequestOpts(requestParameters: UpdateAuthorizationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "authorizationUpdateDto"], "updateAuthorization");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -82,6 +82,7 @@ export function FilterDtoFromJSONTyped(json: any, ignoreDiscriminator: boolean):
     if (json == null) {
         return json;
     }
+    checkModel(json, "FilterDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -102,6 +103,8 @@ export function FilterDtoToJSONTyped(value?: FilterDto | null, ignoreDiscriminat
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "resourceType", "name", "owner", "query", "properties", "itemCount"], "FilterDto");
 
     return {
         

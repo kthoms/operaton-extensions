@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { IncidentStatisticsResultDto } from './IncidentStatisticsResultDto';
 import {
     IncidentStatisticsResultDtoFromJSON,
@@ -94,12 +94,13 @@ export function ProcessDefinitionStatisticsResultDtoFromJSONTyped(json: any, ign
     if (json == null) {
         return json;
     }
+    checkModel(json, "ProcessDefinitionStatisticsResultDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
         'instances': json['instances'] == null ? undefined : json['instances'],
         'failedJobs': json['failedJobs'] == null ? undefined : json['failedJobs'],
-        'incidents': json['incidents'] === undefined ? undefined : json['incidents'] === null ? null : ((json['incidents'] as Array<any>).map(IncidentStatisticsResultDtoFromJSON)),
+        'incidents': json['incidents'] === undefined ? undefined : json['incidents'] === null ? null : (checkList(json['incidents'], 'incidents').map(IncidentStatisticsResultDtoFromJSON)),
         'atClass': json['@class'] === undefined ? undefined : json['@class'] === null ? null : json['@class'],
         'definition': json['definition'] == null ? undefined : ProcessDefinitionDtoFromJSON(json['definition']),
     };
@@ -114,12 +115,14 @@ export function ProcessDefinitionStatisticsResultDtoToJSONTyped(value?: ProcessD
         return value;
     }
 
+    checkRequestModel(value, ["id", "instances", "failedJobs", "incidents", "@class", "definition"], "ProcessDefinitionStatisticsResultDto");
+
     return {
         
         'id': value['id'],
         'instances': value['instances'],
         'failedJobs': value['failedJobs'],
-        'incidents': value['incidents'] == null ? undefined : ((value['incidents'] as Array<any>).map(IncidentStatisticsResultDtoToJSON)),
+        'incidents': value['incidents'] == null ? undefined : (checkList(value['incidents'], 'incidents').map(IncidentStatisticsResultDtoToJSON)),
         '@class': value['atClass'],
         'definition': ProcessDefinitionDtoToJSON(value['definition']),
     };

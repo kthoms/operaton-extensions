@@ -65,6 +65,7 @@ export class ConditionApi extends runtime.BaseAPI {
      * Creates request options for evaluateCondition without sending the request
      */
     async evaluateConditionRequestOpts(requestParameters: EvaluateConditionRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["evaluationConditionDto"], "evaluateCondition");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

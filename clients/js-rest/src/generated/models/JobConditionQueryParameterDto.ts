@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -70,6 +70,7 @@ export function JobConditionQueryParameterDtoFromJSONTyped(json: any, ignoreDisc
     if (json == null) {
         return json;
     }
+    checkModel(json, "JobConditionQueryParameterDto");
     return {
         
         'operator': json['operator'] === undefined ? undefined : json['operator'] === null ? null : json['operator'],
@@ -85,6 +86,8 @@ export function JobConditionQueryParameterDtoToJSONTyped(value?: JobConditionQue
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["operator", "value"], "JobConditionQueryParameterDto");
 
     return {
         

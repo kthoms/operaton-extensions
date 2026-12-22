@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -60,6 +60,7 @@ export function DecisionDefinitionDiagramDtoFromJSONTyped(json: any, ignoreDiscr
     if (json == null) {
         return json;
     }
+    checkModel(json, "DecisionDefinitionDiagramDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -75,6 +76,8 @@ export function DecisionDefinitionDiagramDtoToJSONTyped(value?: DecisionDefiniti
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "dmnXml"], "DecisionDefinitionDiagramDto");
 
     return {
         

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -130,6 +130,7 @@ export function VariableInstanceDtoFromJSONTyped(json: any, ignoreDiscriminator:
     if (json == null) {
         return json;
     }
+    checkModel(json, "VariableInstanceDto");
     return {
         
         'value': json['value'] === undefined ? undefined : json['value'] === null ? null : json['value'],
@@ -158,6 +159,8 @@ export function VariableInstanceDtoToJSONTyped(value?: VariableInstanceDto | nul
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["value", "type", "valueInfo", "id", "name", "processDefinitionId", "processInstanceId", "executionId", "caseInstanceId", "caseExecutionId", "taskId", "batchId", "activityInstanceId", "tenantId", "errorMessage"], "VariableInstanceDto");
 
     return {
         

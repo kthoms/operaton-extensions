@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -90,6 +90,7 @@ export function HistoricActivityStatisticsDtoFromJSONTyped(json: any, ignoreDisc
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricActivityStatisticsDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -111,6 +112,8 @@ export function HistoricActivityStatisticsDtoToJSONTyped(value?: HistoricActivit
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "instances", "canceled", "finished", "completeScope", "openIncidents", "resolvedIncidents", "deletedIncidents"], "HistoricActivityStatisticsDto");
 
     return {
         

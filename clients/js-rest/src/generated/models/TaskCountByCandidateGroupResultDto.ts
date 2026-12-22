@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -59,6 +59,7 @@ export function TaskCountByCandidateGroupResultDtoFromJSONTyped(json: any, ignor
     if (json == null) {
         return json;
     }
+    checkModel(json, "TaskCountByCandidateGroupResultDto");
     return {
         
         'groupName': json['groupName'] === undefined ? undefined : json['groupName'] === null ? null : json['groupName'],
@@ -74,6 +75,8 @@ export function TaskCountByCandidateGroupResultDtoToJSONTyped(value?: TaskCountB
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["groupName", "taskCount"], "TaskCountByCandidateGroupResultDto");
 
     return {
         

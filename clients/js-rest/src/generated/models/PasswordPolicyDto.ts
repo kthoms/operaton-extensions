@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { PasswordPolicyRuleDto } from './PasswordPolicyRuleDto';
 import {
     PasswordPolicyRuleDtoFromJSON,
@@ -63,9 +63,10 @@ export function PasswordPolicyDtoFromJSONTyped(json: any, ignoreDiscriminator: b
     if (json == null) {
         return json;
     }
+    checkModel(json, "PasswordPolicyDto");
     return {
         
-        'rules': json['rules'] === undefined ? undefined : json['rules'] === null ? null : ((json['rules'] as Array<any>).map(PasswordPolicyRuleDtoFromJSON)),
+        'rules': json['rules'] === undefined ? undefined : json['rules'] === null ? null : (checkList(json['rules'], 'rules').map(PasswordPolicyRuleDtoFromJSON)),
     };
 }
 
@@ -78,9 +79,11 @@ export function PasswordPolicyDtoToJSONTyped(value?: PasswordPolicyDto | null, i
         return value;
     }
 
+    checkRequestModel(value, ["rules"], "PasswordPolicyDto");
+
     return {
         
-        'rules': value['rules'] == null ? undefined : ((value['rules'] as Array<any>).map(PasswordPolicyRuleDtoToJSON)),
+        'rules': value['rules'] == null ? undefined : (checkList(value['rules'], 'rules').map(PasswordPolicyRuleDtoToJSON)),
     };
 }
 

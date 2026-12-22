@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { SortTaskQueryParametersDto } from './SortTaskQueryParametersDto';
 import {
     SortTaskQueryParametersDtoFromJSON,
@@ -110,6 +110,7 @@ export function TaskQueryDtoSortingInnerFromJSONTyped(json: any, ignoreDiscrimin
     if (json == null) {
         return json;
     }
+    checkModel(json, "TaskQueryDtoSortingInner");
     return {
         
         'sortBy': json['sortBy'] === undefined ? undefined : json['sortBy'] === null ? null : json['sortBy'],
@@ -126,6 +127,8 @@ export function TaskQueryDtoSortingInnerToJSONTyped(value?: TaskQueryDtoSortingI
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["sortBy", "sortOrder", "parameters"], "TaskQueryDtoSortingInner");
 
     return {
         

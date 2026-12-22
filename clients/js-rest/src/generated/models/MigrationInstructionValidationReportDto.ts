@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { MigrationInstructionDto } from './MigrationInstructionDto';
 import {
     MigrationInstructionDtoFromJSON,
@@ -67,6 +67,7 @@ export function MigrationInstructionValidationReportDtoFromJSONTyped(json: any, 
     if (json == null) {
         return json;
     }
+    checkModel(json, "MigrationInstructionValidationReportDto");
     return {
         
         'instruction': json['instruction'] == null ? undefined : MigrationInstructionDtoFromJSON(json['instruction']),
@@ -82,6 +83,8 @@ export function MigrationInstructionValidationReportDtoToJSONTyped(value?: Migra
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["instruction", "failures"], "MigrationInstructionValidationReportDto");
 
     return {
         

@@ -113,6 +113,7 @@ export class MetricsApi extends runtime.BaseAPI {
      * Creates request options for deleteTaskMetrics without sending the request
      */
     async deleteTaskMetricsRequestOpts(requestParameters: DeleteTaskMetricsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["date"], "deleteTaskMetrics");
         const queryParameters: any = {};
 
         if (requestParameters['date'] != null) {
@@ -156,6 +157,7 @@ export class MetricsApi extends runtime.BaseAPI {
      * Creates request options for getMetrics without sending the request
      */
     async getMetricsRequestOpts(requestParameters: GetMetricsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["metricsName", "startDate", "endDate"], "getMetrics");
         if (runtime.missing(requestParameters['metricsName'])) {
             throw new runtime.RequiredError(
                 'metricsName',
@@ -210,6 +212,7 @@ export class MetricsApi extends runtime.BaseAPI {
      * Creates request options for interval without sending the request
      */
     async intervalRequestOpts(requestParameters: IntervalRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["name", "reporter", "startDate", "endDate", "firstResult", "maxResults", "interval", "aggregateByReporter"], "interval");
         const queryParameters: any = {};
 
         if (requestParameters['name'] != null) {

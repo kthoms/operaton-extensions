@@ -232,6 +232,7 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for availableTenantGroupMembersOperations without sending the request
      */
     async availableTenantGroupMembersOperationsRequestOpts(requestParameters: AvailableTenantGroupMembersOperationsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "availableTenantGroupMembersOperations");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -278,6 +279,7 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for availableTenantInstanceOperations without sending the request
      */
     async availableTenantInstanceOperationsRequestOpts(requestParameters: AvailableTenantInstanceOperationsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "availableTenantInstanceOperations");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -362,6 +364,7 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for availableTenantUserMembersOperations without sending the request
      */
     async availableTenantUserMembersOperationsRequestOpts(requestParameters: AvailableTenantUserMembersOperationsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "availableTenantUserMembersOperations");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -408,6 +411,7 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for createGroupMembership without sending the request
      */
     async createGroupMembershipRequestOpts(requestParameters: CreateGroupMembershipRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "groupId"], "createGroupMembership");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -463,6 +467,7 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for createTenant without sending the request
      */
     async createTenantRequestOpts(requestParameters: CreateTenantRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["tenantDto"], "createTenant");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -505,6 +510,7 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for createUserMembership without sending the request
      */
     async createUserMembershipRequestOpts(requestParameters: CreateUserMembershipRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "userId"], "createUserMembership");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -560,6 +566,7 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for deleteGroupMembership without sending the request
      */
     async deleteGroupMembershipRequestOpts(requestParameters: DeleteGroupMembershipRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "groupId"], "deleteGroupMembership");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -615,6 +622,7 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for deleteTenant without sending the request
      */
     async deleteTenantRequestOpts(requestParameters: DeleteTenantRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "deleteTenant");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -662,6 +670,7 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for deleteUserMembership without sending the request
      */
     async deleteUserMembershipRequestOpts(requestParameters: DeleteUserMembershipRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "userId"], "deleteUserMembership");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -717,6 +726,7 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for getTenant without sending the request
      */
     async getTenantRequestOpts(requestParameters: GetTenantRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getTenant");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -763,6 +773,7 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for getTenantCount without sending the request
      */
     async getTenantCountRequestOpts(requestParameters: GetTenantCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "name", "nameLike", "userMember", "groupMember", "includingGroupsOfUser"], "getTenantCount");
         const queryParameters: any = {};
 
         if (requestParameters['id'] != null) {
@@ -825,6 +836,7 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for queryTenants without sending the request
      */
     async queryTenantsRequestOpts(requestParameters: QueryTenantsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["sortBy", "sortOrder", "firstResult", "maxResults", "id", "name", "nameLike", "userMember", "groupMember", "includingGroupsOfUser"], "queryTenants");
         const queryParameters: any = {};
 
         if (requestParameters['sortBy'] != null) {
@@ -903,6 +915,7 @@ export class TenantApi extends runtime.BaseAPI {
      * Creates request options for updateTenant without sending the request
      */
     async updateTenantRequestOpts(requestParameters: UpdateTenantRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "tenantDto"], "updateTenant");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

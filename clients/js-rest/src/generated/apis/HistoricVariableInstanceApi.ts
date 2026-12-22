@@ -368,6 +368,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteHistoricVariableInstance without sending the request
      */
     async deleteHistoricVariableInstanceRequestOpts(requestParameters: DeleteHistoricVariableInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "deleteHistoricVariableInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -415,6 +416,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricVariableInstance without sending the request
      */
     async getHistoricVariableInstanceRequestOpts(requestParameters: GetHistoricVariableInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "deserializeValues"], "getHistoricVariableInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -465,6 +467,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricVariableInstanceBinary without sending the request
      */
     async getHistoricVariableInstanceBinaryRequestOpts(requestParameters: GetHistoricVariableInstanceBinaryRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getHistoricVariableInstanceBinary");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -511,6 +514,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricVariableInstances without sending the request
      */
     async getHistoricVariableInstancesRequestOpts(requestParameters: GetHistoricVariableInstancesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["variableName", "variableNameLike", "variableValue", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "variableTypeIn", "includeDeleted", "processInstanceId", "processInstanceIdIn", "processDefinitionId", "processDefinitionKey", "executionIdIn", "caseInstanceId", "caseExecutionIdIn", "caseActivityIdIn", "taskIdIn", "activityInstanceIdIn", "tenantIdIn", "withoutTenantId", "variableNameIn", "sortBy", "sortOrder", "firstResult", "maxResults", "deserializeValues"], "getHistoricVariableInstances");
         const queryParameters: any = {};
 
         if (requestParameters['variableName'] != null) {
@@ -649,6 +653,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricVariableInstancesCount without sending the request
      */
     async getHistoricVariableInstancesCountRequestOpts(requestParameters: GetHistoricVariableInstancesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["variableName", "variableNameLike", "variableValue", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "variableTypeIn", "includeDeleted", "processInstanceId", "processInstanceIdIn", "processDefinitionId", "processDefinitionKey", "executionIdIn", "caseInstanceId", "caseExecutionIdIn", "caseActivityIdIn", "taskIdIn", "activityInstanceIdIn", "tenantIdIn", "withoutTenantId", "variableNameIn"], "getHistoricVariableInstancesCount");
         const queryParameters: any = {};
 
         if (requestParameters['variableName'] != null) {
@@ -767,6 +772,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for queryHistoricVariableInstances without sending the request
      */
     async queryHistoricVariableInstancesRequestOpts(requestParameters: QueryHistoricVariableInstancesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "deserializeValues", "historicVariableInstanceQueryDto"], "queryHistoricVariableInstances");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {
@@ -820,6 +826,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
      * Creates request options for queryHistoricVariableInstancesCount without sending the request
      */
     async queryHistoricVariableInstancesCountRequestOpts(requestParameters: QueryHistoricVariableInstancesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["historicVariableInstanceQueryDto"], "queryHistoricVariableInstancesCount");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

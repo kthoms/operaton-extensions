@@ -308,6 +308,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
      * Creates request options for getHistoricJobLog without sending the request
      */
     async getHistoricJobLogRequestOpts(requestParameters: GetHistoricJobLogRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getHistoricJobLog");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -354,6 +355,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
      * Creates request options for getHistoricJobLogs without sending the request
      */
     async getHistoricJobLogsRequestOpts(requestParameters: GetHistoricJobLogsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["logId", "jobId", "jobExceptionMessage", "jobDefinitionId", "jobDefinitionType", "jobDefinitionConfiguration", "activityIdIn", "failedActivityIdIn", "executionIdIn", "processInstanceId", "processDefinitionId", "processDefinitionKey", "deploymentId", "tenantIdIn", "withoutTenantId", "hostname", "jobPriorityLowerThanOrEquals", "jobPriorityHigherThanOrEquals", "creationLog", "failureLog", "successLog", "deletionLog", "sortBy", "sortOrder", "firstResult", "maxResults"], "getHistoricJobLogs");
         const queryParameters: any = {};
 
         if (requestParameters['logId'] != null) {
@@ -496,6 +498,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
      * Creates request options for getHistoricJobLogsCount without sending the request
      */
     async getHistoricJobLogsCountRequestOpts(requestParameters: GetHistoricJobLogsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["logId", "jobId", "jobExceptionMessage", "jobDefinitionId", "jobDefinitionType", "jobDefinitionConfiguration", "activityIdIn", "failedActivityIdIn", "executionIdIn", "processInstanceId", "processDefinitionId", "processDefinitionKey", "deploymentId", "tenantIdIn", "withoutTenantId", "hostname", "jobPriorityLowerThanOrEquals", "jobPriorityHigherThanOrEquals", "creationLog", "failureLog", "successLog", "deletionLog"], "getHistoricJobLogsCount");
         const queryParameters: any = {};
 
         if (requestParameters['logId'] != null) {
@@ -622,6 +625,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
      * Creates request options for getStacktraceHistoricJobLog without sending the request
      */
     async getStacktraceHistoricJobLogRequestOpts(requestParameters: GetStacktraceHistoricJobLogRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getStacktraceHistoricJobLog");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -677,6 +681,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
      * Creates request options for queryHistoricJobLogs without sending the request
      */
     async queryHistoricJobLogsRequestOpts(requestParameters: QueryHistoricJobLogsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "historicJobLogQueryDto"], "queryHistoricJobLogs");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {
@@ -726,6 +731,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
      * Creates request options for queryHistoricJobLogsCount without sending the request
      */
     async queryHistoricJobLogsCountRequestOpts(requestParameters: QueryHistoricJobLogsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["historicJobLogQueryDto"], "queryHistoricJobLogsCount");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

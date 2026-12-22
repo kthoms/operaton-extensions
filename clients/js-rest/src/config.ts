@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 import { Configuration, type FetchAPI } from "./generated/index.js";
-import { DEFAULT_TIMEOUT_MS, checkBasePath } from "./http.js";
+import { DEFAULT_TIMEOUT_MS, checkBasePath, checkKnownKeys } from "./http.js";
 
 /** The REST API of a default Operaton installation. */
 export const DEFAULT_BASE_URL = "http://localhost:8080/engine-rest";
@@ -38,12 +38,19 @@ export interface ClientOptions {
  * Builds the `Configuration` that every generated API class takes:
  * `new ProcessDefinitionApi(createConfiguration({ baseUrl, basic: { username, password } }))`.
  *
- * @throws TypeError or RangeError for an option that makes no sense (both kinds of authentication,
+ * @throws TypeError or RangeError for an option that makes no sense (an unknown one, both kinds of authentication,
  *   incomplete credentials, an empty token, a timeout that is not an integer from 0 to 2147483647,
  *   a base URL with user info, a query or a fragment or that is not an http(s) URL, a header value
  *   with a line break). The message never shows the value.
  */
 export function createConfiguration(options: ClientOptions = {}): Configuration {
+  // a misspelled option (`bearertoken`, `token`, `accessToken`) would leave every call without authentication
+  checkKnownKeys(
+    options,
+    ["baseUrl", "basic", "bearerToken", "timeout", "headers", "fetch"],
+    "createConfiguration",
+    "options",
+  );
   const baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
   // refuses a base URL with user info, a query or a fragment, and one that is not http(s), without showing it
   checkBasePath(baseUrl);

@@ -276,6 +276,7 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for availableUserOperations without sending the request
      */
     async availableUserOperationsRequestOpts(requestParameters: AvailableUserOperationsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "availableUserOperations");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -322,6 +323,7 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for createUser without sending the request
      */
     async createUserRequestOpts(requestParameters: CreateUserRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["userDto"], "createUser");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -364,6 +366,7 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for deleteUser without sending the request
      */
     async deleteUserRequestOpts(requestParameters: DeleteUserRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "deleteUser");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -411,6 +414,7 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for getUserCount without sending the request
      */
     async getUserCountRequestOpts(requestParameters: GetUserCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "idIn", "firstName", "firstNameLike", "lastName", "lastNameLike", "email", "emailLike", "memberOfGroup", "memberOfTenant", "potentialStarter"], "getUserCount");
         const queryParameters: any = {};
 
         if (requestParameters['id'] != null) {
@@ -493,6 +497,7 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for getUserProfile without sending the request
      */
     async getUserProfileRequestOpts(requestParameters: GetUserProfileRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getUserProfile");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -539,6 +544,7 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for getUsers without sending the request
      */
     async getUsersRequestOpts(requestParameters: GetUsersRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "idIn", "firstName", "firstNameLike", "lastName", "lastNameLike", "email", "emailLike", "memberOfGroup", "memberOfTenant", "potentialStarter", "sortBy", "sortOrder", "firstResult", "maxResults"], "getUsers");
         const queryParameters: any = {};
 
         if (requestParameters['id'] != null) {
@@ -637,6 +643,7 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for unlockUser without sending the request
      */
     async unlockUserRequestOpts(requestParameters: UnlockUserRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "unlockUser");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -684,6 +691,7 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for updateCredentials without sending the request
      */
     async updateCredentialsRequestOpts(requestParameters: UpdateCredentialsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "userCredentialsDto"], "updateCredentials");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -734,6 +742,7 @@ export class UserApi extends runtime.BaseAPI {
      * Creates request options for updateProfile without sending the request
      */
     async updateProfileRequestOpts(requestParameters: UpdateProfileRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "userProfileDto"], "updateProfile");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

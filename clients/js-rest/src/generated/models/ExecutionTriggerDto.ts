@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { VariableValueDto } from './VariableValueDto';
 import {
     VariableValueDtoFromJSON,
@@ -64,6 +64,7 @@ export function ExecutionTriggerDtoFromJSONTyped(json: any, ignoreDiscriminator:
     if (json == null) {
         return json;
     }
+    checkModel(json, "ExecutionTriggerDto");
     return {
         
         'variables': json['variables'] === undefined ? undefined : json['variables'] === null ? null : (mapValues(json['variables'], VariableValueDtoFromJSON)),
@@ -78,6 +79,8 @@ export function ExecutionTriggerDtoToJSONTyped(value?: ExecutionTriggerDto | nul
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["variables"], "ExecutionTriggerDto");
 
     return {
         

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -106,6 +106,7 @@ export function HistoricIdentityLinkLogDtoFromJSONTyped(json: any, ignoreDiscrim
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricIdentityLinkLogDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -132,6 +133,8 @@ export function HistoricIdentityLinkLogDtoToJSONTyped(value?: HistoricIdentityLi
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "time", "type", "userId", "groupId", "taskId", "processDefinitionId", "processDefinitionKey", "operationType", "assignerId", "tenantId", "removalTime", "rootProcessInstanceId"], "HistoricIdentityLinkLogDto");
 
     return {
         

@@ -61,6 +61,7 @@ export class HistoryCleanupApi extends runtime.BaseAPI {
      * Creates request options for cleanupAsync without sending the request
      */
     async cleanupAsyncRequestOpts(requestParameters: CleanupAsyncRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["immediatelyDue"], "cleanupAsync");
         const queryParameters: any = {};
 
         if (requestParameters['immediatelyDue'] != null) {

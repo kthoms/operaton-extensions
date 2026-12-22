@@ -287,6 +287,7 @@ export class JobDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getJobDefinition without sending the request
      */
     async getJobDefinitionRequestOpts(requestParameters: GetJobDefinitionRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getJobDefinition");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -333,6 +334,7 @@ export class JobDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getJobDefinitions without sending the request
      */
     async getJobDefinitionsRequestOpts(requestParameters: GetJobDefinitionsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["jobDefinitionId", "activityIdIn", "processDefinitionId", "processDefinitionKey", "jobType", "jobConfiguration", "active", "suspended", "withOverridingJobPriority", "tenantIdIn", "withoutTenantId", "includeJobDefinitionsWithoutTenantId", "sortBy", "sortOrder", "firstResult", "maxResults"], "getJobDefinitions");
         const queryParameters: any = {};
 
         if (requestParameters['jobDefinitionId'] != null) {
@@ -435,6 +437,7 @@ export class JobDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getJobDefinitionsCount without sending the request
      */
     async getJobDefinitionsCountRequestOpts(requestParameters: GetJobDefinitionsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["jobDefinitionId", "activityIdIn", "processDefinitionId", "processDefinitionKey", "jobType", "jobConfiguration", "active", "suspended", "withOverridingJobPriority", "tenantIdIn", "withoutTenantId", "includeJobDefinitionsWithoutTenantId"], "getJobDefinitionsCount");
         const queryParameters: any = {};
 
         if (requestParameters['jobDefinitionId'] != null) {
@@ -521,6 +524,7 @@ export class JobDefinitionApi extends runtime.BaseAPI {
      * Creates request options for queryJobDefinitions without sending the request
      */
     async queryJobDefinitionsRequestOpts(requestParameters: QueryJobDefinitionsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "jobDefinitionQueryDto"], "queryJobDefinitions");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {
@@ -570,6 +574,7 @@ export class JobDefinitionApi extends runtime.BaseAPI {
      * Creates request options for queryJobDefinitionsCount without sending the request
      */
     async queryJobDefinitionsCountRequestOpts(requestParameters: QueryJobDefinitionsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["jobDefinitionQueryDto"], "queryJobDefinitionsCount");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -611,6 +616,7 @@ export class JobDefinitionApi extends runtime.BaseAPI {
      * Creates request options for setJobPriorityJobDefinition without sending the request
      */
     async setJobPriorityJobDefinitionRequestOpts(requestParameters: SetJobPriorityJobDefinitionRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "jobDefinitionPriorityDto"], "setJobPriorityJobDefinition");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -661,6 +667,7 @@ export class JobDefinitionApi extends runtime.BaseAPI {
      * Creates request options for setJobRetriesJobDefinition without sending the request
      */
     async setJobRetriesJobDefinitionRequestOpts(requestParameters: SetJobRetriesJobDefinitionRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "retriesDto"], "setJobRetriesJobDefinition");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -711,6 +718,7 @@ export class JobDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateSuspensionStateJobDefinition without sending the request
      */
     async updateSuspensionStateJobDefinitionRequestOpts(requestParameters: UpdateSuspensionStateJobDefinitionRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "jobDefinitionSuspensionStateDto"], "updateSuspensionStateJobDefinition");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -761,6 +769,7 @@ export class JobDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateSuspensionStateJobDefinitions without sending the request
      */
     async updateSuspensionStateJobDefinitionsRequestOpts(requestParameters: UpdateSuspensionStateJobDefinitionsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["jobDefinitionsSuspensionStateDto"], "updateSuspensionStateJobDefinitions");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

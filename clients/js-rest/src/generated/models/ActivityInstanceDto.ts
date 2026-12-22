@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { ActivityInstanceIncidentDto } from './ActivityInstanceIncidentDto';
 import {
     ActivityInstanceIncidentDtoFromJSON,
@@ -121,6 +121,7 @@ export function ActivityInstanceDtoFromJSONTyped(json: any, ignoreDiscriminator:
     if (json == null) {
         return json;
     }
+    checkModel(json, "ActivityInstanceDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -131,11 +132,11 @@ export function ActivityInstanceDtoFromJSONTyped(json: any, ignoreDiscriminator:
         'activityType': json['activityType'] === undefined ? undefined : json['activityType'] === null ? null : json['activityType'],
         'processInstanceId': json['processInstanceId'] === undefined ? undefined : json['processInstanceId'] === null ? null : json['processInstanceId'],
         'processDefinitionId': json['processDefinitionId'] === undefined ? undefined : json['processDefinitionId'] === null ? null : json['processDefinitionId'],
-        'childActivityInstances': json['childActivityInstances'] === undefined ? undefined : json['childActivityInstances'] === null ? null : ((json['childActivityInstances'] as Array<any>).map(ActivityInstanceDtoFromJSON)),
-        'childTransitionInstances': json['childTransitionInstances'] === undefined ? undefined : json['childTransitionInstances'] === null ? null : ((json['childTransitionInstances'] as Array<any>).map(TransitionInstanceDtoFromJSON)),
+        'childActivityInstances': json['childActivityInstances'] === undefined ? undefined : json['childActivityInstances'] === null ? null : (checkList(json['childActivityInstances'], 'childActivityInstances').map(ActivityInstanceDtoFromJSON)),
+        'childTransitionInstances': json['childTransitionInstances'] === undefined ? undefined : json['childTransitionInstances'] === null ? null : (checkList(json['childTransitionInstances'], 'childTransitionInstances').map(TransitionInstanceDtoFromJSON)),
         'executionIds': json['executionIds'] === undefined ? undefined : json['executionIds'] === null ? null : json['executionIds'],
         'incidentIds': json['incidentIds'] === undefined ? undefined : json['incidentIds'] === null ? null : json['incidentIds'],
-        'incidents': json['incidents'] === undefined ? undefined : json['incidents'] === null ? null : ((json['incidents'] as Array<any>).map(ActivityInstanceIncidentDtoFromJSON)),
+        'incidents': json['incidents'] === undefined ? undefined : json['incidents'] === null ? null : (checkList(json['incidents'], 'incidents').map(ActivityInstanceIncidentDtoFromJSON)),
     };
 }
 
@@ -148,6 +149,8 @@ export function ActivityInstanceDtoToJSONTyped(value?: ActivityInstanceDto | nul
         return value;
     }
 
+    checkRequestModel(value, ["id", "parentActivityInstanceId", "activityId", "activityName", "name", "activityType", "processInstanceId", "processDefinitionId", "childActivityInstances", "childTransitionInstances", "executionIds", "incidentIds", "incidents"], "ActivityInstanceDto");
+
     return {
         
         'id': value['id'],
@@ -158,11 +161,11 @@ export function ActivityInstanceDtoToJSONTyped(value?: ActivityInstanceDto | nul
         'activityType': value['activityType'],
         'processInstanceId': value['processInstanceId'],
         'processDefinitionId': value['processDefinitionId'],
-        'childActivityInstances': value['childActivityInstances'] == null ? undefined : ((value['childActivityInstances'] as Array<any>).map(ActivityInstanceDtoToJSON)),
-        'childTransitionInstances': value['childTransitionInstances'] == null ? undefined : ((value['childTransitionInstances'] as Array<any>).map(TransitionInstanceDtoToJSON)),
+        'childActivityInstances': value['childActivityInstances'] == null ? undefined : (checkList(value['childActivityInstances'], 'childActivityInstances').map(ActivityInstanceDtoToJSON)),
+        'childTransitionInstances': value['childTransitionInstances'] == null ? undefined : (checkList(value['childTransitionInstances'], 'childTransitionInstances').map(TransitionInstanceDtoToJSON)),
         'executionIds': value['executionIds'],
         'incidentIds': value['incidentIds'],
-        'incidents': value['incidents'] == null ? undefined : ((value['incidents'] as Array<any>).map(ActivityInstanceIncidentDtoToJSON)),
+        'incidents': value['incidents'] == null ? undefined : (checkList(value['incidents'], 'incidents').map(ActivityInstanceIncidentDtoToJSON)),
     };
 }
 

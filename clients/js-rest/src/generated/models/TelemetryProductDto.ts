@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { TelemetryInternalsDto } from './TelemetryInternalsDto';
 import {
     TelemetryInternalsDtoFromJSON,
@@ -75,6 +75,7 @@ export function TelemetryProductDtoFromJSONTyped(json: any, ignoreDiscriminator:
     if (json == null) {
         return json;
     }
+    checkModel(json, "TelemetryProductDto");
     return {
         
         'name': json['name'] === undefined ? undefined : json['name'] === null ? null : json['name'],
@@ -92,6 +93,8 @@ export function TelemetryProductDtoToJSONTyped(value?: TelemetryProductDto | nul
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["name", "version", "edition", "internals"], "TelemetryProductDto");
 
     return {
         

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { JobDefinitionQueryDtoSortingInner } from './JobDefinitionQueryDtoSortingInner';
 import {
     JobDefinitionQueryDtoSortingInnerFromJSON,
@@ -123,6 +123,7 @@ export function JobDefinitionQueryDtoFromJSONTyped(json: any, ignoreDiscriminato
     if (json == null) {
         return json;
     }
+    checkModel(json, "JobDefinitionQueryDto");
     return {
         
         'jobDefinitionId': json['jobDefinitionId'] === undefined ? undefined : json['jobDefinitionId'] === null ? null : json['jobDefinitionId'],
@@ -137,7 +138,7 @@ export function JobDefinitionQueryDtoFromJSONTyped(json: any, ignoreDiscriminato
         'tenantIdIn': json['tenantIdIn'] === undefined ? undefined : json['tenantIdIn'] === null ? null : json['tenantIdIn'],
         'withoutTenantId': json['withoutTenantId'] === undefined ? undefined : json['withoutTenantId'] === null ? null : json['withoutTenantId'],
         'includeJobDefinitionsWithoutTenantId': json['includeJobDefinitionsWithoutTenantId'] === undefined ? undefined : json['includeJobDefinitionsWithoutTenantId'] === null ? null : json['includeJobDefinitionsWithoutTenantId'],
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(JobDefinitionQueryDtoSortingInnerFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(JobDefinitionQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -149,6 +150,8 @@ export function JobDefinitionQueryDtoToJSONTyped(value?: JobDefinitionQueryDto |
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["jobDefinitionId", "activityIdIn", "processDefinitionId", "processDefinitionKey", "jobType", "jobConfiguration", "active", "suspended", "withOverridingJobPriority", "tenantIdIn", "withoutTenantId", "includeJobDefinitionsWithoutTenantId", "sorting"], "JobDefinitionQueryDto");
 
     return {
         
@@ -164,7 +167,7 @@ export function JobDefinitionQueryDtoToJSONTyped(value?: JobDefinitionQueryDto |
         'tenantIdIn': value['tenantIdIn'],
         'withoutTenantId': value['withoutTenantId'],
         'includeJobDefinitionsWithoutTenantId': value['includeJobDefinitionsWithoutTenantId'],
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(JobDefinitionQueryDtoSortingInnerToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(JobDefinitionQueryDtoSortingInnerToJSON)),
     };
 }
 

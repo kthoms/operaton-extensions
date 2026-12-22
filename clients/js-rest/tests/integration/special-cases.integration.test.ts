@@ -141,6 +141,9 @@ describe("upload file names", () => {
     "a;filename=b.bpmn",
     "%22.bpmn",
     "\u00a0nbsp.bpmn",
+    "nbsp\u00a0",
+    "\u3000ideographic.bpmn",
+    "ideographic\u3000",
     // an encoded word that the engine leaves alone: not at the start, with a space inside
     "a=?UTF-8?Q?b?=.bpmn",
     "(=?UTF-8?Q?a=20b?=).bpmn",
@@ -166,6 +169,19 @@ describe("upload file names", () => {
     expect(resources.map((resource) => resource.name)).toEqual([name]);
   });
 
+  it.each([["\u00a0nbsp.bpmn"], ["nbsp\u00a0"], ["\u3000ideographic.bpmn"], ["ideographic\u3000"]])(
+    "a name that starts or ends with a Unicode space is not refused and is kept: %j",
+    async (name) => {
+      const created = await deployments.createDeployment({
+        deploymentName: unique("sdk-it-uspace"),
+        data: new File([orderProcess(unique("k"), unique("t"))], name),
+      });
+      deploymentIds.push(created.id!);
+      const resources = await deployments.getDeploymentResources({ id: created.id! });
+      expect(resources.map((resource) => resource.name)).toEqual([name]);
+    },
+  );
+
   it.each([
     ["a leading space", " lead.bpmn"],
     ["a trailing space", "trail.bpmn "],
@@ -174,6 +190,7 @@ describe("upload file names", () => {
     ["an encoded word with a ? in its text", "=?UTF-8?Q?a?b=20c?=.bpmn"],
     ["an encoded word after white space", "a =?UTF-8?Q?b=20c?=.bpmn"],
     ["an encoded word (B)", "=?UTF-8?B?YWJj?="],
+    ["an encoded word with a no-break space", "=?UTF-8?Q?a\u00a0b?=.bpmn"],
     ["an encoded word in a charset only Java knows", "=?IBM037?Q?=C1=C2?=.bpmn"],
     ["a double quote", 'say "hi".bpmn'],
     ["a line feed", "a\nb.bpmn"],
@@ -182,20 +199,21 @@ describe("upload file names", () => {
     ["a tab", "a\tb.bpmn"],
     ["DEL", "a\u007fb.bpmn"],
   ])("is refused when it holds %s, and nothing is deployed", async (_what, name) => {
-    const before = (await deployments.getDeployments({ name: "sdk-it-ctl" })).length;
+    const ctl = unique("sdk-it-ctl"); // a name of its own: no other test counts or creates deployments under it
+    const before = (await deployments.getDeployments({ name: ctl })).length;
     await expect(
       deployments.createDeployment({
-        deploymentName: "sdk-it-ctl",
+        deploymentName: ctl,
         data: new File([orderProcess(unique("k"), unique("t"))], name),
       }),
     ).rejects.toThrow(RangeError);
     await expect(
       deployments.createDeployment({
-        deploymentName: "sdk-it-ctl",
+        deploymentName: ctl,
         data: { name, content: orderProcess(unique("k"), unique("t")) },
       }),
     ).rejects.toThrow(RangeError);
-    expect((await deployments.getDeployments({ name: "sdk-it-ctl" })).length).toBe(before);
+    expect((await deployments.getDeployments({ name: ctl })).length).toBe(before);
   });
 });
 

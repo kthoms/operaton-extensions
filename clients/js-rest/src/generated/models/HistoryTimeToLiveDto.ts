@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -57,6 +57,7 @@ export function HistoryTimeToLiveDtoFromJSONTyped(json: any, ignoreDiscriminator
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoryTimeToLiveDto");
     return {
         
         'historyTimeToLive': json['historyTimeToLive'] === undefined ? undefined : json['historyTimeToLive'] === null ? null : json['historyTimeToLive'],
@@ -71,6 +72,8 @@ export function HistoryTimeToLiveDtoToJSONTyped(value?: HistoryTimeToLiveDto | n
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["historyTimeToLive"], "HistoryTimeToLiveDto");
 
     return {
         

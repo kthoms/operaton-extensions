@@ -588,6 +588,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for completeExternalTaskResource without sending the request
      */
     async completeExternalTaskResourceRequestOpts(requestParameters: CompleteExternalTaskResourceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "completeExternalTaskDto"], "completeExternalTaskResource");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -638,6 +639,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for extendLock without sending the request
      */
     async extendLockRequestOpts(requestParameters: ExtendLockRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "extendLockOnExternalTaskDto"], "extendLock");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -688,6 +690,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for fetchAndLock without sending the request
      */
     async fetchAndLockRequestOpts(requestParameters: FetchAndLockRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["fetchExternalTasksDto"], "fetchAndLock");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -729,6 +732,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for getExternalTask without sending the request
      */
     async getExternalTaskRequestOpts(requestParameters: GetExternalTaskRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getExternalTask");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -775,6 +779,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for getExternalTaskErrorDetails without sending the request
      */
     async getExternalTaskErrorDetailsRequestOpts(requestParameters: GetExternalTaskErrorDetailsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getExternalTaskErrorDetails");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -832,6 +837,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for getExternalTasks without sending the request
      */
     async getExternalTasksRequestOpts(requestParameters: GetExternalTasksRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["externalTaskId", "externalTaskIdIn", "topicName", "workerId", "locked", "notLocked", "withRetriesLeft", "noRetriesLeft", "lockExpirationAfter", "lockExpirationBefore", "activityId", "activityIdIn", "executionId", "processInstanceId", "processInstanceIdIn", "processDefinitionId", "tenantIdIn", "active", "suspended", "priorityHigherThanOrEquals", "priorityLowerThanOrEquals", "processDefinitionKey", "processDefinitionKeyIn", "processDefinitionName", "processDefinitionNameLike", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "processVariables", "sortBy", "sortOrder", "firstResult", "maxResults"], "getExternalTasks");
         const queryParameters: any = {};
 
         if (requestParameters['externalTaskId'] != null) {
@@ -998,6 +1004,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for getExternalTasksCount without sending the request
      */
     async getExternalTasksCountRequestOpts(requestParameters: GetExternalTasksCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["externalTaskId", "externalTaskIdIn", "topicName", "workerId", "locked", "notLocked", "withRetriesLeft", "noRetriesLeft", "lockExpirationAfter", "lockExpirationBefore", "activityId", "activityIdIn", "executionId", "processInstanceId", "processInstanceIdIn", "processDefinitionId", "tenantIdIn", "active", "suspended", "priorityHigherThanOrEquals", "priorityLowerThanOrEquals", "processDefinitionKey", "processDefinitionKeyIn", "processDefinitionName", "processDefinitionNameLike", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "processVariables"], "getExternalTasksCount");
         const queryParameters: any = {};
 
         if (requestParameters['externalTaskId'] != null) {
@@ -1148,6 +1155,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for getTopicNames without sending the request
      */
     async getTopicNamesRequestOpts(requestParameters: GetTopicNamesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["withLockedTasks", "withUnlockedTasks", "withRetriesLeft"], "getTopicNames");
         const queryParameters: any = {};
 
         if (requestParameters['withLockedTasks'] != null) {
@@ -1198,6 +1206,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for handleExternalTaskBpmnError without sending the request
      */
     async handleExternalTaskBpmnErrorRequestOpts(requestParameters: HandleExternalTaskBpmnErrorRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "externalTaskBpmnError"], "handleExternalTaskBpmnError");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1248,6 +1257,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for handleFailure without sending the request
      */
     async handleFailureRequestOpts(requestParameters: HandleFailureRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "externalTaskFailureDto"], "handleFailure");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1298,6 +1308,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for lock without sending the request
      */
     async lockRequestOpts(requestParameters: LockRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "lockExternalTaskDto"], "lock");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1348,6 +1359,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for queryExternalTasks without sending the request
      */
     async queryExternalTasksRequestOpts(requestParameters: QueryExternalTasksRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "externalTaskQueryDto"], "queryExternalTasks");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {
@@ -1397,6 +1409,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for queryExternalTasksCount without sending the request
      */
     async queryExternalTasksCountRequestOpts(requestParameters: QueryExternalTasksCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["externalTaskQueryDto"], "queryExternalTasksCount");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -1438,6 +1451,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for setExternalTaskResourcePriority without sending the request
      */
     async setExternalTaskResourcePriorityRequestOpts(requestParameters: SetExternalTaskResourcePriorityRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "priorityDto"], "setExternalTaskResourcePriority");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1488,6 +1502,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for setExternalTaskResourceRetries without sending the request
      */
     async setExternalTaskResourceRetriesRequestOpts(requestParameters: SetExternalTaskResourceRetriesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "retriesDto"], "setExternalTaskResourceRetries");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1538,6 +1553,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for setExternalTaskRetries without sending the request
      */
     async setExternalTaskRetriesRequestOpts(requestParameters: SetExternalTaskRetriesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["setRetriesForExternalTasksDto"], "setExternalTaskRetries");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -1580,6 +1596,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for setExternalTaskRetriesAsyncOperation without sending the request
      */
     async setExternalTaskRetriesAsyncOperationRequestOpts(requestParameters: SetExternalTaskRetriesAsyncOperationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["setRetriesForExternalTasksDto"], "setExternalTaskRetriesAsyncOperation");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -1621,6 +1638,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
      * Creates request options for unlock without sending the request
      */
     async unlockRequestOpts(requestParameters: UnlockRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "unlock");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

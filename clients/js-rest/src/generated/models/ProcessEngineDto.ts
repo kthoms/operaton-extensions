@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -55,6 +55,7 @@ export function ProcessEngineDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
     if (json == null) {
         return json;
     }
+    checkModel(json, "ProcessEngineDto");
     return {
         
         'name': json['name'] === undefined ? undefined : json['name'] === null ? null : json['name'],
@@ -69,6 +70,8 @@ export function ProcessEngineDtoToJSONTyped(value?: ProcessEngineDto | null, ign
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["name"], "ProcessEngineDto");
 
     return {
         

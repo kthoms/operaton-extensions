@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { VariableValueDto } from './VariableValueDto';
 import {
     VariableValueDtoFromJSON,
@@ -68,6 +68,7 @@ export function StartProcessInstanceFormDtoFromJSONTyped(json: any, ignoreDiscri
     if (json == null) {
         return json;
     }
+    checkModel(json, "StartProcessInstanceFormDto");
     return {
         
         'variables': json['variables'] === undefined ? undefined : json['variables'] === null ? null : (mapValues(json['variables'], VariableValueDtoFromJSON)),
@@ -83,6 +84,8 @@ export function StartProcessInstanceFormDtoToJSONTyped(value?: StartProcessInsta
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["variables", "businessKey"], "StartProcessInstanceFormDto");
 
     return {
         

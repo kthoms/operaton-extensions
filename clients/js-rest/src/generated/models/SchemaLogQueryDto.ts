@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { SchemaLogQueryDtoSortingInner } from './SchemaLogQueryDtoSortingInner';
 import {
     SchemaLogQueryDtoSortingInnerFromJSON,
@@ -70,10 +70,11 @@ export function SchemaLogQueryDtoFromJSONTyped(json: any, ignoreDiscriminator: b
     if (json == null) {
         return json;
     }
+    checkModel(json, "SchemaLogQueryDto");
     return {
         
         'version': json['version'] === undefined ? undefined : json['version'] === null ? null : json['version'],
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(SchemaLogQueryDtoSortingInnerFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(SchemaLogQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -86,10 +87,12 @@ export function SchemaLogQueryDtoToJSONTyped(value?: SchemaLogQueryDto | null, i
         return value;
     }
 
+    checkRequestModel(value, ["version", "sorting"], "SchemaLogQueryDto");
+
     return {
         
         'version': value['version'],
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(SchemaLogQueryDtoSortingInnerToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(SchemaLogQueryDtoSortingInnerToJSON)),
     };
 }
 

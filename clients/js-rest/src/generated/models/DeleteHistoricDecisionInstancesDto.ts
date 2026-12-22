@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { HistoricDecisionInstanceQueryDto } from './HistoricDecisionInstanceQueryDto';
 import {
     HistoricDecisionInstanceQueryDtoFromJSON,
@@ -71,6 +71,7 @@ export function DeleteHistoricDecisionInstancesDtoFromJSONTyped(json: any, ignor
     if (json == null) {
         return json;
     }
+    checkModel(json, "DeleteHistoricDecisionInstancesDto");
     return {
         
         'historicDecisionInstanceIds': json['historicDecisionInstanceIds'] === undefined ? undefined : json['historicDecisionInstanceIds'] === null ? null : json['historicDecisionInstanceIds'],
@@ -87,6 +88,8 @@ export function DeleteHistoricDecisionInstancesDtoToJSONTyped(value?: DeleteHist
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["historicDecisionInstanceIds", "historicDecisionInstanceQuery", "deleteReason"], "DeleteHistoricDecisionInstancesDto");
 
     return {
         

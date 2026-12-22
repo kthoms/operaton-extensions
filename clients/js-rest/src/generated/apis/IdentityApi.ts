@@ -94,6 +94,7 @@ export class IdentityApi extends runtime.BaseAPI {
      * Creates request options for checkPassword without sending the request
      */
     async checkPasswordRequestOpts(requestParameters: CheckPasswordRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["passwordPolicyRequestDto"], "checkPassword");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -135,6 +136,7 @@ export class IdentityApi extends runtime.BaseAPI {
      * Creates request options for getGroupInfo without sending the request
      */
     async getGroupInfoRequestOpts(requestParameters: GetGroupInfoRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["userId"], "getGroupInfo");
         if (runtime.missing(requestParameters['userId'])) {
             throw new runtime.RequiredError(
                 'userId',
@@ -222,6 +224,7 @@ export class IdentityApi extends runtime.BaseAPI {
      * Creates request options for verifyUser without sending the request
      */
     async verifyUserRequestOpts(requestParameters: VerifyUserRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["basicUserCredentialsDto"], "verifyUser");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

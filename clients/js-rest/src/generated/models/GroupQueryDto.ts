@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { GroupQueryDtoSortingInner } from './GroupQueryDtoSortingInner';
 import {
     GroupQueryDtoSortingInnerFromJSON,
@@ -91,6 +91,7 @@ export function GroupQueryDtoFromJSONTyped(json: any, ignoreDiscriminator: boole
     if (json == null) {
         return json;
     }
+    checkModel(json, "GroupQueryDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -100,7 +101,7 @@ export function GroupQueryDtoFromJSONTyped(json: any, ignoreDiscriminator: boole
         'type': json['type'] === undefined ? undefined : json['type'] === null ? null : json['type'],
         'member': json['member'] === undefined ? undefined : json['member'] === null ? null : json['member'],
         'memberOfTenant': json['memberOfTenant'] === undefined ? undefined : json['memberOfTenant'] === null ? null : json['memberOfTenant'],
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(GroupQueryDtoSortingInnerFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(GroupQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -113,6 +114,8 @@ export function GroupQueryDtoToJSONTyped(value?: GroupQueryDto | null, ignoreDis
         return value;
     }
 
+    checkRequestModel(value, ["id", "idIn", "name", "nameLike", "type", "member", "memberOfTenant", "sorting"], "GroupQueryDto");
+
     return {
         
         'id': value['id'],
@@ -122,7 +125,7 @@ export function GroupQueryDtoToJSONTyped(value?: GroupQueryDto | null, ignoreDis
         'type': value['type'],
         'member': value['member'],
         'memberOfTenant': value['memberOfTenant'],
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(GroupQueryDtoSortingInnerToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(GroupQueryDtoSortingInnerToJSON)),
     };
 }
 

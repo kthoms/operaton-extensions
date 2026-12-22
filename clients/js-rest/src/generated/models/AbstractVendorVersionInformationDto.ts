@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -59,6 +59,7 @@ export function AbstractVendorVersionInformationDtoFromJSONTyped(json: any, igno
     if (json == null) {
         return json;
     }
+    checkModel(json, "AbstractVendorVersionInformationDto");
     return {
         
         'vendor': json['vendor'] === undefined ? undefined : json['vendor'] === null ? null : json['vendor'],
@@ -74,6 +75,8 @@ export function AbstractVendorVersionInformationDtoToJSONTyped(value?: AbstractV
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["vendor", "version"], "AbstractVendorVersionInformationDto");
 
     return {
         

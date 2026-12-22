@@ -292,6 +292,7 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for createDeployment without sending the request
      */
     async createDeploymentRequestOpts(requestParameters: CreateDeploymentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["tenantId", "deploymentSource", "deployChangedOnly", "enableDuplicateFiltering", "deploymentName", "deploymentActivationTime", "data"], "createDeployment");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -313,23 +314,23 @@ export class DeploymentApi extends runtime.BaseAPI {
         }
 
         if (requestParameters['tenantId'] != null) {
-            formParams.append('tenant-id', requestParameters['tenantId'] as any);
+            formParams.append('tenant-id', runtime.formText('tenant-id', requestParameters['tenantId'] as any));
         }
 
         if (requestParameters['deploymentSource'] != null) {
-            formParams.append('deployment-source', requestParameters['deploymentSource'] as any);
+            formParams.append('deployment-source', runtime.formText('deployment-source', requestParameters['deploymentSource'] as any));
         }
 
         if (requestParameters['deployChangedOnly'] != null) {
-            formParams.append('deploy-changed-only', requestParameters['deployChangedOnly'] as any);
+            formParams.append('deploy-changed-only', runtime.formText('deploy-changed-only', requestParameters['deployChangedOnly'] as any));
         }
 
         if (requestParameters['enableDuplicateFiltering'] != null) {
-            formParams.append('enable-duplicate-filtering', requestParameters['enableDuplicateFiltering'] as any);
+            formParams.append('enable-duplicate-filtering', runtime.formText('enable-duplicate-filtering', requestParameters['enableDuplicateFiltering'] as any));
         }
 
         if (requestParameters['deploymentName'] != null) {
-            formParams.append('deployment-name', requestParameters['deploymentName'] as any);
+            formParams.append('deployment-name', runtime.formText('deployment-name', requestParameters['deploymentName'] as any));
         }
 
         if (requestParameters['deploymentActivationTime'] != null) {
@@ -376,6 +377,7 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for deleteDeployment without sending the request
      */
     async deleteDeploymentRequestOpts(requestParameters: DeleteDeploymentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "cascade", "skipCustomListeners", "skipIoMappings"], "deleteDeployment");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -435,6 +437,7 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for getDeployment without sending the request
      */
     async getDeploymentRequestOpts(requestParameters: GetDeploymentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getDeployment");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -481,6 +484,7 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for getDeploymentResource without sending the request
      */
     async getDeploymentResourceRequestOpts(requestParameters: GetDeploymentResourceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "resourceId"], "getDeploymentResource");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -535,6 +539,7 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for getDeploymentResourceData without sending the request
      */
     async getDeploymentResourceDataRequestOpts(requestParameters: GetDeploymentResourceDataRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "resourceId"], "getDeploymentResourceData");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -589,6 +594,7 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for getDeploymentResources without sending the request
      */
     async getDeploymentResourcesRequestOpts(requestParameters: GetDeploymentResourcesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getDeploymentResources");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -635,6 +641,7 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for getDeployments without sending the request
      */
     async getDeploymentsRequestOpts(requestParameters: GetDeploymentsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "name", "nameLike", "source", "withoutSource", "tenantIdIn", "withoutTenantId", "includeDeploymentsWithoutTenantId", "after", "before", "sortBy", "sortOrder", "firstResult", "maxResults"], "getDeployments");
         const queryParameters: any = {};
 
         if (requestParameters['id'] != null) {
@@ -729,6 +736,7 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for getDeploymentsCount without sending the request
      */
     async getDeploymentsCountRequestOpts(requestParameters: GetDeploymentsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "name", "nameLike", "source", "withoutSource", "tenantIdIn", "withoutTenantId", "includeDeploymentsWithoutTenantId", "after", "before"], "getDeploymentsCount");
         const queryParameters: any = {};
 
         if (requestParameters['id'] != null) {
@@ -845,6 +853,7 @@ export class DeploymentApi extends runtime.BaseAPI {
      * Creates request options for redeploy without sending the request
      */
     async redeployRequestOpts(requestParameters: RedeployRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "redeploymentDto"], "redeploy");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

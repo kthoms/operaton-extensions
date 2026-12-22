@@ -61,6 +61,7 @@ export class TelemetryApi extends runtime.BaseAPI {
      * @deprecated
      */
     async configureTelemetryRequestOpts(requestParameters: ConfigureTelemetryRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["telemetryConfigurationDto"], "configureTelemetry");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

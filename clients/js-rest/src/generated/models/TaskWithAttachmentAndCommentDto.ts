@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { OperatonFormRef } from './OperatonFormRef';
 import {
     OperatonFormRefFromJSON,
@@ -196,6 +196,7 @@ export function TaskWithAttachmentAndCommentDtoFromJSONTyped(json: any, ignoreDi
     if (json == null) {
         return json;
     }
+    checkModel(json, "TaskWithAttachmentAndCommentDto");
     return {
         
         'variables': json['variables'] === undefined ? undefined : json['variables'] === null ? null : (mapValues(json['variables'], VariableValueDtoFromJSON)),
@@ -236,6 +237,8 @@ export function TaskWithAttachmentAndCommentDtoToJSONTyped(value?: TaskWithAttac
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["variables", "id", "name", "assignee", "owner", "created", "lastUpdated", "due", "followUp", "delegationState", "description", "executionId", "parentTaskId", "priority", "processDefinitionId", "processInstanceId", "caseExecutionId", "caseDefinitionId", "caseInstanceId", "taskDefinitionKey", "suspended", "formKey", "operatonFormRef", "tenantId", "taskState", "attachment", "comment"], "TaskWithAttachmentAndCommentDto");
 
     return {
         

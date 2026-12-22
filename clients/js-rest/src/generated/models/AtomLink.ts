@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -63,6 +63,7 @@ export function AtomLinkFromJSONTyped(json: any, ignoreDiscriminator: boolean): 
     if (json == null) {
         return json;
     }
+    checkModel(json, "AtomLink");
     return {
         
         'rel': json['rel'] === undefined ? undefined : json['rel'] === null ? null : json['rel'],
@@ -79,6 +80,8 @@ export function AtomLinkToJSONTyped(value?: AtomLink | null, ignoreDiscriminator
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["rel", "href", "method"], "AtomLink");
 
     return {
         

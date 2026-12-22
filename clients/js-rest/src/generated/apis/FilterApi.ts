@@ -249,6 +249,7 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for createFilter without sending the request
      */
     async createFilterRequestOpts(requestParameters: CreateFilterRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["createFilterDto"], "createFilter");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -290,6 +291,7 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for deleteFilter without sending the request
      */
     async deleteFilterRequestOpts(requestParameters: DeleteFilterRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "deleteFilter");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -337,6 +339,7 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for executeFilterCount without sending the request
      */
     async executeFilterCountRequestOpts(requestParameters: ExecuteFilterCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "executeFilterCount");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -383,6 +386,7 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for executeFilterList without sending the request
      */
     async executeFilterListRequestOpts(requestParameters: ExecuteFilterListRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "firstResult", "maxResults"], "executeFilterList");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -437,6 +441,7 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for executeFilterSingleResult without sending the request
      */
     async executeFilterSingleResultRequestOpts(requestParameters: ExecuteFilterSingleResultRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "executeFilterSingleResult");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -528,6 +533,7 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for filterResourceOptionsSingle without sending the request
      */
     async filterResourceOptionsSingleRequestOpts(requestParameters: FilterResourceOptionsSingleRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "filterResourceOptionsSingle");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -574,6 +580,7 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for getFilterCount without sending the request
      */
     async getFilterCountRequestOpts(requestParameters: GetFilterCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["filterId", "resourceType", "name", "nameLike", "owner"], "getFilterCount");
         const queryParameters: any = {};
 
         if (requestParameters['filterId'] != null) {
@@ -632,6 +639,7 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for getFilterList without sending the request
      */
     async getFilterListRequestOpts(requestParameters: GetFilterListRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["filterId", "resourceType", "name", "nameLike", "owner", "itemCount", "sortBy", "sortOrder", "firstResult", "maxResults"], "getFilterList");
         const queryParameters: any = {};
 
         if (requestParameters['filterId'] != null) {
@@ -710,6 +718,7 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for getSingleFilter without sending the request
      */
     async getSingleFilterRequestOpts(requestParameters: GetSingleFilterRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "itemCount"], "getSingleFilter");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -760,6 +769,7 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for postExecuteFilterCount without sending the request
      */
     async postExecuteFilterCountRequestOpts(requestParameters: PostExecuteFilterCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "body"], "postExecuteFilterCount");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -809,6 +819,7 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for postExecuteFilterList without sending the request
      */
     async postExecuteFilterListRequestOpts(requestParameters: PostExecuteFilterListRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "firstResult", "maxResults", "body"], "postExecuteFilterList");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -866,6 +877,7 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for postExecuteFilterSingleResult without sending the request
      */
     async postExecuteFilterSingleResultRequestOpts(requestParameters: PostExecuteFilterSingleResultRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "body"], "postExecuteFilterSingleResult");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -922,6 +934,7 @@ export class FilterApi extends runtime.BaseAPI {
      * Creates request options for updateFilter without sending the request
      */
     async updateFilterRequestOpts(requestParameters: UpdateFilterRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "createFilterDto"], "updateFilter");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

@@ -60,6 +60,7 @@ export class MessageApi extends runtime.BaseAPI {
      * Creates request options for deliverMessage without sending the request
      */
     async deliverMessageRequestOpts(requestParameters: DeliverMessageRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["correlationMessageDto"], "deliverMessage");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

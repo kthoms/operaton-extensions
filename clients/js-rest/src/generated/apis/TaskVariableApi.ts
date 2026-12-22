@@ -169,6 +169,7 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for deleteTaskVariable without sending the request
      */
     async deleteTaskVariableRequestOpts(requestParameters: DeleteTaskVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName"], "deleteTaskVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -224,6 +225,7 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for getTaskVariable without sending the request
      */
     async getTaskVariableRequestOpts(requestParameters: GetTaskVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName", "deserializeValue"], "getTaskVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -282,6 +284,7 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for getTaskVariableBinary without sending the request
      */
     async getTaskVariableBinaryRequestOpts(requestParameters: GetTaskVariableBinaryRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName"], "getTaskVariableBinary");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -336,6 +339,7 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for getTaskVariables without sending the request
      */
     async getTaskVariablesRequestOpts(requestParameters: GetTaskVariablesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "deserializeValues"], "getTaskVariables");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -386,6 +390,7 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for modifyTaskVariables without sending the request
      */
     async modifyTaskVariablesRequestOpts(requestParameters: ModifyTaskVariablesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "patchVariablesDto"], "modifyTaskVariables");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -436,6 +441,7 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for putTaskVariable without sending the request
      */
     async putTaskVariableRequestOpts(requestParameters: PutTaskVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName", "variableValueDto"], "putTaskVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -494,6 +500,7 @@ export class TaskVariableApi extends runtime.BaseAPI {
      * Creates request options for setBinaryTaskVariable without sending the request
      */
     async setBinaryTaskVariableRequestOpts(requestParameters: SetBinaryTaskVariableRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "varName", "data", "valueType"], "setBinaryTaskVariable");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -533,7 +540,7 @@ export class TaskVariableApi extends runtime.BaseAPI {
         }
 
         if (requestParameters['valueType'] != null) {
-            formParams.append('valueType', requestParameters['valueType'] as any);
+            formParams.append('valueType', runtime.formText('valueType', requestParameters['valueType'] as any));
         }
 
 

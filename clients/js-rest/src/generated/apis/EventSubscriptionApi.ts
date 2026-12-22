@@ -160,6 +160,7 @@ export class EventSubscriptionApi extends runtime.BaseAPI {
      * Creates request options for getEventSubscriptions without sending the request
      */
     async getEventSubscriptionsRequestOpts(requestParameters: GetEventSubscriptionsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["eventSubscriptionId", "eventName", "eventType", "executionId", "processInstanceId", "activityId", "tenantIdIn", "withoutTenantId", "includeEventSubscriptionsWithoutTenantId", "sortBy", "sortOrder", "firstResult", "maxResults"], "getEventSubscriptions");
         const queryParameters: any = {};
 
         if (requestParameters['eventSubscriptionId'] != null) {
@@ -250,6 +251,7 @@ export class EventSubscriptionApi extends runtime.BaseAPI {
      * Creates request options for getEventSubscriptionsCount without sending the request
      */
     async getEventSubscriptionsCountRequestOpts(requestParameters: GetEventSubscriptionsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["eventSubscriptionId", "eventName", "eventType", "executionId", "processInstanceId", "activityId", "tenantIdIn", "withoutTenantId", "includeEventSubscriptionsWithoutTenantId"], "getEventSubscriptionsCount");
         const queryParameters: any = {};
 
         if (requestParameters['eventSubscriptionId'] != null) {

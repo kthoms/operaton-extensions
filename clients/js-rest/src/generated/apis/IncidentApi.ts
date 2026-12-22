@@ -269,6 +269,7 @@ export class IncidentApi extends runtime.BaseAPI {
      * Creates request options for clearIncidentAnnotation without sending the request
      */
     async clearIncidentAnnotationRequestOpts(requestParameters: ClearIncidentAnnotationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "clearIncidentAnnotation");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -316,6 +317,7 @@ export class IncidentApi extends runtime.BaseAPI {
      * Creates request options for getIncident without sending the request
      */
     async getIncidentRequestOpts(requestParameters: GetIncidentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getIncident");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -362,6 +364,7 @@ export class IncidentApi extends runtime.BaseAPI {
      * Creates request options for getIncidents without sending the request
      */
     async getIncidentsRequestOpts(requestParameters: GetIncidentsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["incidentId", "incidentType", "incidentMessage", "incidentMessageLike", "processDefinitionId", "processDefinitionKeyIn", "processInstanceId", "executionId", "incidentTimestampBefore", "incidentTimestampAfter", "activityId", "failedActivityId", "causeIncidentId", "rootCauseIncidentId", "_configuration", "tenantIdIn", "jobDefinitionIdIn", "sortBy", "sortOrder", "firstResult", "maxResults"], "getIncidents");
         const queryParameters: any = {};
 
         if (requestParameters['incidentId'] != null) {
@@ -484,6 +487,7 @@ export class IncidentApi extends runtime.BaseAPI {
      * Creates request options for getIncidentsCount without sending the request
      */
     async getIncidentsCountRequestOpts(requestParameters: GetIncidentsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["incidentId", "incidentType", "incidentMessage", "incidentMessageLike", "processDefinitionId", "processDefinitionKeyIn", "processInstanceId", "executionId", "incidentTimestampBefore", "incidentTimestampAfter", "activityId", "failedActivityId", "causeIncidentId", "rootCauseIncidentId", "_configuration", "tenantIdIn", "jobDefinitionIdIn"], "getIncidentsCount");
         const queryParameters: any = {};
 
         if (requestParameters['incidentId'] != null) {
@@ -590,6 +594,7 @@ export class IncidentApi extends runtime.BaseAPI {
      * Creates request options for resolveIncident without sending the request
      */
     async resolveIncidentRequestOpts(requestParameters: ResolveIncidentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "resolveIncident");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -637,6 +642,7 @@ export class IncidentApi extends runtime.BaseAPI {
      * Creates request options for setIncidentAnnotation without sending the request
      */
     async setIncidentAnnotationRequestOpts(requestParameters: SetIncidentAnnotationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "annotationDto"], "setIncidentAnnotation");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

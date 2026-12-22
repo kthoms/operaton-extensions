@@ -95,6 +95,7 @@ export class SchemaLogApi extends runtime.BaseAPI {
      * Creates request options for getSchemaLog without sending the request
      */
     async getSchemaLogRequestOpts(requestParameters: GetSchemaLogRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["version", "sortBy", "sortOrder", "firstResult", "maxResults"], "getSchemaLog");
         const queryParameters: any = {};
 
         if (requestParameters['version'] != null) {
@@ -153,6 +154,7 @@ export class SchemaLogApi extends runtime.BaseAPI {
      * Creates request options for querySchemaLog without sending the request
      */
     async querySchemaLogRequestOpts(requestParameters: QuerySchemaLogRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "schemaLogQueryDto"], "querySchemaLog");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { EventSubscriptionQueryDtoSortingInner } from './EventSubscriptionQueryDtoSortingInner';
 import {
     EventSubscriptionQueryDtoSortingInnerFromJSON,
@@ -117,6 +117,7 @@ export function EventSubscriptionQueryDtoFromJSONTyped(json: any, ignoreDiscrimi
     if (json == null) {
         return json;
     }
+    checkModel(json, "EventSubscriptionQueryDto");
     return {
         
         'eventSubscriptionId': json['eventSubscriptionId'] === undefined ? undefined : json['eventSubscriptionId'] === null ? null : json['eventSubscriptionId'],
@@ -128,7 +129,7 @@ export function EventSubscriptionQueryDtoFromJSONTyped(json: any, ignoreDiscrimi
         'tenantIdIn': json['tenantIdIn'] === undefined ? undefined : json['tenantIdIn'] === null ? null : json['tenantIdIn'],
         'withoutTenantId': json['withoutTenantId'] === undefined ? undefined : json['withoutTenantId'] === null ? null : json['withoutTenantId'],
         'includeEventSubscriptionsWithoutTenantId': json['includeEventSubscriptionsWithoutTenantId'] === undefined ? undefined : json['includeEventSubscriptionsWithoutTenantId'] === null ? null : json['includeEventSubscriptionsWithoutTenantId'],
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(EventSubscriptionQueryDtoSortingInnerFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(EventSubscriptionQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -141,6 +142,8 @@ export function EventSubscriptionQueryDtoToJSONTyped(value?: EventSubscriptionQu
         return value;
     }
 
+    checkRequestModel(value, ["eventSubscriptionId", "eventName", "eventType", "executionId", "processInstanceId", "activityId", "tenantIdIn", "withoutTenantId", "includeEventSubscriptionsWithoutTenantId", "sorting"], "EventSubscriptionQueryDto");
+
     return {
         
         'eventSubscriptionId': value['eventSubscriptionId'],
@@ -152,7 +155,7 @@ export function EventSubscriptionQueryDtoToJSONTyped(value?: EventSubscriptionQu
         'tenantIdIn': value['tenantIdIn'],
         'withoutTenantId': value['withoutTenantId'],
         'includeEventSubscriptionsWithoutTenantId': value['includeEventSubscriptionsWithoutTenantId'],
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(EventSubscriptionQueryDtoSortingInnerToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(EventSubscriptionQueryDtoSortingInnerToJSON)),
     };
 }
 

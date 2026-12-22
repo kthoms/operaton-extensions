@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -94,6 +94,7 @@ export function HistoricJobLogQueryDtoSortingInnerFromJSONTyped(json: any, ignor
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricJobLogQueryDtoSortingInner");
     return {
         
         'sortBy': json['sortBy'] === undefined ? undefined : json['sortBy'] === null ? null : json['sortBy'],
@@ -109,6 +110,8 @@ export function HistoricJobLogQueryDtoSortingInnerToJSONTyped(value?: HistoricJo
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["sortBy", "sortOrder"], "HistoricJobLogQueryDtoSortingInner");
 
     return {
         

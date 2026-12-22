@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * A historic decision instance query which defines a list of historic decision instances
  * @export
@@ -184,6 +184,7 @@ export function HistoricDecisionInstanceQueryDtoFromJSONTyped(json: any, ignoreD
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricDecisionInstanceQueryDto");
     return {
         
         'decisionInstanceId': json['decisionInstanceId'] === undefined ? undefined : json['decisionInstanceId'] === null ? null : json['decisionInstanceId'],
@@ -226,6 +227,8 @@ export function HistoricDecisionInstanceQueryDtoToJSONTyped(value?: HistoricDeci
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["decisionInstanceId", "decisionInstanceIdIn", "decisionDefinitionId", "decisionDefinitionIdIn", "decisionDefinitionKey", "decisionDefinitionKeyIn", "decisionDefinitionName", "decisionDefinitionNameLike", "processDefinitionId", "processDefinitionKey", "processInstanceId", "caseDefinitionId", "caseDefinitionKey", "caseInstanceId", "activityIdIn", "activityInstanceIdIn", "tenantIdIn", "withoutTenantId", "evaluatedBefore", "evaluatedAfter", "userId", "rootDecisionInstanceId", "rootDecisionInstancesOnly", "decisionRequirementsDefinitionId", "decisionRequirementsDefinitionKey", "includeInputs", "includeOutputs", "disableBinaryFetching", "disableCustomObjectDeserialization"], "HistoricDecisionInstanceQueryDto");
 
     return {
         

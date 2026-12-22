@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -117,6 +117,7 @@ export function JobDtoFromJSONTyped(json: any, ignoreDiscriminator: boolean): Jo
     if (json == null) {
         return json;
     }
+    checkModel(json, "JobDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -145,6 +146,8 @@ export function JobDtoToJSONTyped(value?: JobDto | null, ignoreDiscriminator: bo
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "jobDefinitionId", "dueDate", "processInstanceId", "executionId", "processDefinitionId", "processDefinitionKey", "retries", "exceptionMessage", "failedActivityId", "suspended", "priority", "tenantId", "createTime", "batchId"], "JobDto");
 
     return {
         

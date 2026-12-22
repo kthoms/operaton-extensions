@@ -307,6 +307,7 @@ export class HistoricUserOperationLogApi extends runtime.BaseAPI {
      * Creates request options for clearAnnotationUserOperationLog without sending the request
      */
     async clearAnnotationUserOperationLogRequestOpts(requestParameters: ClearAnnotationUserOperationLogRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["operationId"], "clearAnnotationUserOperationLog");
         if (runtime.missing(requestParameters['operationId'])) {
             throw new runtime.RequiredError(
                 'operationId',
@@ -354,6 +355,7 @@ export class HistoricUserOperationLogApi extends runtime.BaseAPI {
      * Creates request options for queryUserOperationCount without sending the request
      */
     async queryUserOperationCountRequestOpts(requestParameters: QueryUserOperationCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["deploymentId", "processDefinitionId", "processDefinitionKey", "processInstanceId", "executionId", "caseDefinitionId", "caseInstanceId", "caseExecutionId", "taskId", "externalTaskId", "batchId", "jobId", "jobDefinitionId", "userId", "operationId", "operationType", "entityType", "entityTypeIn", "category", "categoryIn", "property", "afterTimestamp", "beforeTimestamp"], "queryUserOperationCount");
         const queryParameters: any = {};
 
         if (requestParameters['deploymentId'] != null) {
@@ -484,6 +486,7 @@ export class HistoricUserOperationLogApi extends runtime.BaseAPI {
      * Creates request options for queryUserOperationEntries without sending the request
      */
     async queryUserOperationEntriesRequestOpts(requestParameters: QueryUserOperationEntriesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["deploymentId", "processDefinitionId", "processDefinitionKey", "processInstanceId", "executionId", "caseDefinitionId", "caseInstanceId", "caseExecutionId", "taskId", "externalTaskId", "batchId", "jobId", "jobDefinitionId", "userId", "operationId", "operationType", "entityType", "entityTypeIn", "category", "categoryIn", "property", "afterTimestamp", "beforeTimestamp", "sortBy", "sortOrder", "firstResult", "maxResults"], "queryUserOperationEntries");
         const queryParameters: any = {};
 
         if (requestParameters['deploymentId'] != null) {
@@ -630,6 +633,7 @@ export class HistoricUserOperationLogApi extends runtime.BaseAPI {
      * Creates request options for setAnnotationUserOperationLog without sending the request
      */
     async setAnnotationUserOperationLogRequestOpts(requestParameters: SetAnnotationUserOperationLogRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["operationId", "annotationDto"], "setAnnotationUserOperationLog");
         if (runtime.missing(requestParameters['operationId'])) {
             throw new runtime.RequiredError(
                 'operationId',

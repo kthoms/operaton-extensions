@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { HistoricExternalTaskLogQueryDtoSortingInner } from './HistoricExternalTaskLogQueryDtoSortingInner';
 import {
     HistoricExternalTaskLogQueryDtoSortingInnerFromJSON,
@@ -147,6 +147,7 @@ export function HistoricExternalTaskLogQueryDtoFromJSONTyped(json: any, ignoreDi
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricExternalTaskLogQueryDto");
     return {
         
         'logId': json['logId'] === undefined ? undefined : json['logId'] === null ? null : json['logId'],
@@ -168,7 +169,7 @@ export function HistoricExternalTaskLogQueryDtoFromJSONTyped(json: any, ignoreDi
         'failureLog': json['failureLog'] === undefined ? undefined : json['failureLog'] === null ? null : json['failureLog'],
         'successLog': json['successLog'] === undefined ? undefined : json['successLog'] === null ? null : json['successLog'],
         'deletionLog': json['deletionLog'] === undefined ? undefined : json['deletionLog'] === null ? null : json['deletionLog'],
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(HistoricExternalTaskLogQueryDtoSortingInnerFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(HistoricExternalTaskLogQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -180,6 +181,8 @@ export function HistoricExternalTaskLogQueryDtoToJSONTyped(value?: HistoricExter
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["logId", "externalTaskId", "topicName", "workerId", "errorMessage", "activityIdIn", "activityInstanceIdIn", "executionIdIn", "processInstanceId", "processDefinitionId", "processDefinitionKey", "tenantIdIn", "withoutTenantId", "priorityLowerThanOrEquals", "priorityHigherThanOrEquals", "creationLog", "failureLog", "successLog", "deletionLog", "sorting"], "HistoricExternalTaskLogQueryDto");
 
     return {
         
@@ -202,7 +205,7 @@ export function HistoricExternalTaskLogQueryDtoToJSONTyped(value?: HistoricExter
         'failureLog': value['failureLog'],
         'successLog': value['successLog'],
         'deletionLog': value['deletionLog'],
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(HistoricExternalTaskLogQueryDtoSortingInnerToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(HistoricExternalTaskLogQueryDtoSortingInnerToJSON)),
     };
 }
 

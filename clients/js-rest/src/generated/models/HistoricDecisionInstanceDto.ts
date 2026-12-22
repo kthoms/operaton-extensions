@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { HistoricDecisionInputInstanceDto } from './HistoricDecisionInputInstanceDto';
 import {
     HistoricDecisionInputInstanceDtoFromJSON,
@@ -172,6 +172,7 @@ export function HistoricDecisionInstanceDtoFromJSONTyped(json: any, ignoreDiscri
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricDecisionInstanceDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -190,8 +191,8 @@ export function HistoricDecisionInstanceDtoFromJSONTyped(json: any, ignoreDiscri
         'activityInstanceId': json['activityInstanceId'] === undefined ? undefined : json['activityInstanceId'] === null ? null : json['activityInstanceId'],
         'tenantId': json['tenantId'] === undefined ? undefined : json['tenantId'] === null ? null : json['tenantId'],
         'userId': json['userId'] === undefined ? undefined : json['userId'] === null ? null : json['userId'],
-        'inputs': json['inputs'] === undefined ? undefined : json['inputs'] === null ? null : ((json['inputs'] as Array<any>).map(HistoricDecisionInputInstanceDtoFromJSON)),
-        'outputs': json['outputs'] === undefined ? undefined : json['outputs'] === null ? null : ((json['outputs'] as Array<any>).map(HistoricDecisionOutputInstanceDtoFromJSON)),
+        'inputs': json['inputs'] === undefined ? undefined : json['inputs'] === null ? null : (checkList(json['inputs'], 'inputs').map(HistoricDecisionInputInstanceDtoFromJSON)),
+        'outputs': json['outputs'] === undefined ? undefined : json['outputs'] === null ? null : (checkList(json['outputs'], 'outputs').map(HistoricDecisionOutputInstanceDtoFromJSON)),
         'collectResultValue': json['collectResultValue'] === undefined ? undefined : json['collectResultValue'] === null ? null : json['collectResultValue'],
         'rootDecisionInstanceId': json['rootDecisionInstanceId'] === undefined ? undefined : json['rootDecisionInstanceId'] === null ? null : json['rootDecisionInstanceId'],
         'rootProcessInstanceId': json['rootProcessInstanceId'] === undefined ? undefined : json['rootProcessInstanceId'] === null ? null : json['rootProcessInstanceId'],
@@ -208,6 +209,8 @@ export function HistoricDecisionInstanceDtoToJSONTyped(value?: HistoricDecisionI
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "decisionDefinitionId", "decisionDefinitionKey", "decisionDefinitionName", "evaluationTime", "removalTime", "processDefinitionId", "processDefinitionKey", "processInstanceId", "caseDefinitionId", "caseDefinitionKey", "caseInstanceId", "activityId", "activityInstanceId", "tenantId", "userId", "inputs", "outputs", "collectResultValue", "rootDecisionInstanceId", "rootProcessInstanceId", "decisionRequirementsDefinitionId", "decisionRequirementsDefinitionKey"], "HistoricDecisionInstanceDto");
 
     return {
         
@@ -227,8 +230,8 @@ export function HistoricDecisionInstanceDtoToJSONTyped(value?: HistoricDecisionI
         'activityInstanceId': value['activityInstanceId'],
         'tenantId': value['tenantId'],
         'userId': value['userId'],
-        'inputs': value['inputs'] == null ? undefined : ((value['inputs'] as Array<any>).map(HistoricDecisionInputInstanceDtoToJSON)),
-        'outputs': value['outputs'] == null ? undefined : ((value['outputs'] as Array<any>).map(HistoricDecisionOutputInstanceDtoToJSON)),
+        'inputs': value['inputs'] == null ? undefined : (checkList(value['inputs'], 'inputs').map(HistoricDecisionInputInstanceDtoToJSON)),
+        'outputs': value['outputs'] == null ? undefined : (checkList(value['outputs'], 'outputs').map(HistoricDecisionOutputInstanceDtoToJSON)),
         'collectResultValue': value['collectResultValue'],
         'rootDecisionInstanceId': value['rootDecisionInstanceId'],
         'rootProcessInstanceId': value['rootProcessInstanceId'],

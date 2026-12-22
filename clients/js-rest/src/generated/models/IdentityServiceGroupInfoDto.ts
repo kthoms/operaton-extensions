@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { IdentityServiceGroupDto } from './IdentityServiceGroupDto';
 import {
     IdentityServiceGroupDtoFromJSON,
@@ -74,10 +74,11 @@ export function IdentityServiceGroupInfoDtoFromJSONTyped(json: any, ignoreDiscri
     if (json == null) {
         return json;
     }
+    checkModel(json, "IdentityServiceGroupInfoDto");
     return {
         
-        'groups': json['groups'] === undefined ? undefined : json['groups'] === null ? null : ((json['groups'] as Array<any>).map(IdentityServiceGroupDtoFromJSON)),
-        'groupUsers': json['groupUsers'] === undefined ? undefined : json['groupUsers'] === null ? null : ((json['groupUsers'] as Array<any>).map(IdentityServiceUserDtoFromJSON)),
+        'groups': json['groups'] === undefined ? undefined : json['groups'] === null ? null : (checkList(json['groups'], 'groups').map(IdentityServiceGroupDtoFromJSON)),
+        'groupUsers': json['groupUsers'] === undefined ? undefined : json['groupUsers'] === null ? null : (checkList(json['groupUsers'], 'groupUsers').map(IdentityServiceUserDtoFromJSON)),
     };
 }
 
@@ -90,10 +91,12 @@ export function IdentityServiceGroupInfoDtoToJSONTyped(value?: IdentityServiceGr
         return value;
     }
 
+    checkRequestModel(value, ["groups", "groupUsers"], "IdentityServiceGroupInfoDto");
+
     return {
         
-        'groups': value['groups'] == null ? undefined : ((value['groups'] as Array<any>).map(IdentityServiceGroupDtoToJSON)),
-        'groupUsers': value['groupUsers'] == null ? undefined : ((value['groupUsers'] as Array<any>).map(IdentityServiceUserDtoToJSON)),
+        'groups': value['groups'] == null ? undefined : (checkList(value['groups'], 'groups').map(IdentityServiceGroupDtoToJSON)),
+        'groupUsers': value['groupUsers'] == null ? undefined : (checkList(value['groupUsers'], 'groupUsers').map(IdentityServiceUserDtoToJSON)),
     };
 }
 

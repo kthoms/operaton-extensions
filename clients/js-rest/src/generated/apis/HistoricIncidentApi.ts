@@ -302,6 +302,7 @@ export class HistoricIncidentApi extends runtime.BaseAPI {
      * Creates request options for getHistoricIncidents without sending the request
      */
     async getHistoricIncidentsRequestOpts(requestParameters: GetHistoricIncidentsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["incidentId", "incidentType", "incidentMessage", "incidentMessageLike", "processDefinitionId", "processDefinitionKey", "processDefinitionKeyIn", "processInstanceId", "executionId", "createTimeBefore", "createTimeAfter", "endTimeBefore", "endTimeAfter", "activityId", "failedActivityId", "causeIncidentId", "rootCauseIncidentId", "_configuration", "historyConfiguration", "open", "resolved", "deleted", "tenantIdIn", "withoutTenantId", "jobDefinitionIdIn", "sortBy", "sortOrder", "firstResult", "maxResults"], "getHistoricIncidents");
         const queryParameters: any = {};
 
         if (requestParameters['incidentId'] != null) {
@@ -456,6 +457,7 @@ export class HistoricIncidentApi extends runtime.BaseAPI {
      * Creates request options for getHistoricIncidentsCount without sending the request
      */
     async getHistoricIncidentsCountRequestOpts(requestParameters: GetHistoricIncidentsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["incidentId", "incidentType", "incidentMessage", "incidentMessageLike", "processDefinitionId", "processDefinitionKey", "processDefinitionKeyIn", "processInstanceId", "executionId", "createTimeBefore", "createTimeAfter", "endTimeBefore", "endTimeAfter", "activityId", "failedActivityId", "causeIncidentId", "rootCauseIncidentId", "_configuration", "historyConfiguration", "open", "resolved", "deleted", "tenantIdIn", "withoutTenantId", "jobDefinitionIdIn"], "getHistoricIncidentsCount");
         const queryParameters: any = {};
 
         if (requestParameters['incidentId'] != null) {

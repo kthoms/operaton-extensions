@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { VariableValueDto } from './VariableValueDto';
 import {
     VariableValueDtoFromJSON,
@@ -147,6 +147,7 @@ export function LockedExternalTaskDtoFromJSONTyped(json: any, ignoreDiscriminato
     if (json == null) {
         return json;
     }
+    checkModel(json, "LockedExternalTaskDto");
     return {
         
         'activityId': json['activityId'] === undefined ? undefined : json['activityId'] === null ? null : json['activityId'],
@@ -181,6 +182,8 @@ export function LockedExternalTaskDtoToJSONTyped(value?: LockedExternalTaskDto |
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["activityId", "activityInstanceId", "errorMessage", "errorDetails", "executionId", "id", "lockExpirationTime", "processDefinitionId", "processDefinitionKey", "processDefinitionVersionTag", "processInstanceId", "tenantId", "retries", "suspended", "workerId", "priority", "topicName", "businessKey", "variables", "extensionProperties", "createTime"], "LockedExternalTaskDto");
 
     return {
         

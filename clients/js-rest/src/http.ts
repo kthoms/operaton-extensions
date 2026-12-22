@@ -351,16 +351,37 @@ export async function withAuthentication(
 }
 
 /**
- * A multipart body gets its `Content-Type` (with the boundary) from `fetch`: one configured for
- * every call (`application/json`) would replace it and the body would have no boundary.
+ * The `Content-Type` of a body is the one the body has, whatever a default header, a header of one call or
+ * a middleware says. A multipart body (`FormData`) and a form (`URLSearchParams`) get theirs (with the
+ * boundary) from `fetch`: one configured for every call (`application/json`) would replace it and the
+ * body would have no boundary. A body that is a string is JSON (the only text this client writes): a
+ * `Content-Type` that says something else (`text/plain`, a form type) would label it wrongly, so such a
+ * call is refused by the name of the header, before anything is sent.
  */
 export function withoutContentTypeForForm(
   headers: HeaderValues,
   body: unknown,
 ): HeadersInit | undefined {
-  return typeof FormData !== "undefined" && body instanceof FormData
-    ? withoutHeader(headers, "Content-Type")
-    : headers;
+  if (
+    (typeof FormData !== "undefined" && body instanceof FormData) ||
+    (typeof URLSearchParams !== "undefined" && body instanceof URLSearchParams)
+  ) {
+    return withoutHeader(headers, "Content-Type");
+  }
+  if (typeof body === "string" && hasHeader(headers, "Content-Type")) {
+    const given = headerEntries(headers).find(
+      ([name]) => name.toLowerCase() === "content-type",
+    )?.[1];
+    if (
+      typeof given === "string" &&
+      !/^application\/(?:[\w.+-]+\+)?json[ \t]*(?:;.*)?$/i.test(given)
+    ) {
+      throw new RangeError(
+        "the 'Content-Type' header says something other than JSON, but the body is JSON: nothing was sent",
+      );
+    }
+  }
+  return headers;
 }
 
 function isDate(value: unknown): value is Date {
@@ -377,6 +398,11 @@ export function jsonBody(value: unknown): string | undefined {
   return JSON.stringify(
     value,
     function (this: Record<string, unknown>, key: string, written: unknown) {
+      // a name or a text with a lone surrogate would be stored as U+FFFD by the engine: `a\ud800` as a
+      // variable name would address another variable
+      assertWellFormed(key, "a field name in the body");
+      if (typeof written === "string")
+        assertWellFormed(written, `the text at '${key}' in the body`);
       // Date.prototype.toJSON has already run when the replacer sees the value: read the original
       const original = this[key];
       if (isDate(original)) {
@@ -420,7 +446,42 @@ export function queryValue(value: unknown): string {
   if (typeof value === "number" && !Number.isFinite(value)) {
     throw new RangeError(`cannot send ${String(value)} as a query parameter`);
   }
-  return String(value);
+  const text = String(value);
+  assertWellFormed(text, "a query parameter");
+  return text;
+}
+
+/** A text of a form field (`formParams.append`): a lone surrogate is refused as everywhere else. */
+export function formText(name: string, value: unknown): unknown {
+  if (typeof value === "string") assertWellFormed(value, `the form field '${name}'`);
+  return value;
+}
+
+/**
+ * A lone surrogate (half of a pair: `"\ud800"`) cannot be written as UTF-8: `encodeURIComponent` throws on
+ * it, `JSON.stringify` writes an escape the engine reads as U+FFFD, a form or a `Blob` writes U+FFFD
+ * itself. A name that ends in one (`a\ud800`) would address another variable. It is refused before
+ * anything is sent; the text itself is not shown.
+ */
+export function assertWellFormed(text: string, where: string): void {
+  for (let index = 0; index < text.length; index++) {
+    const unit = text.charCodeAt(index);
+    if (unit >= 0xd800 && unit <= 0xdbff) {
+      const next = text.charCodeAt(index + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        index++;
+        continue;
+      }
+      throw new RangeError(
+        `${where} holds a lone surrogate (U+${unit.toString(16).toUpperCase()} at index ${index}), which cannot be sent as UTF-8`,
+      );
+    }
+    if (unit >= 0xdc00 && unit <= 0xdfff) {
+      throw new RangeError(
+        `${where} holds a lone surrogate (U+${unit.toString(16).toUpperCase()} at index ${index}), which cannot be sent as UTF-8`,
+      );
+    }
+  }
 }
 
 /**
@@ -431,6 +492,7 @@ export function queryValue(value: unknown): string {
  */
 export function pathParameter(name: string, value: unknown): string {
   const text = String(value);
+  assertWellFormed(text, `the path parameter '${name}'`);
   if (text === "" || text === "." || text === "..") {
     throw new RangeError(
       `the path parameter '${name}' must not be empty, '.' or '..': the URL would address another resource`,
@@ -514,14 +576,15 @@ function isBlob(value: unknown): value is Blob {
 
 /**
  * Whether the name holds what the engine takes for an RFC 2047 encoded word: at the start of the name or
- * after white space, up to the first `?=` (the text may hold a `?`, not white space). The engine decodes
+ * after ASCII white space, up to the first `?=` (the text may hold a `?`, not ASCII white space; U+00A0 and
+ * U+3000 are not white space to the engine). The engine decodes
  * the charsets its Java runtime knows, which are more than `TextDecoder` knows (UTF-32, IBM037,
  * x-MacRoman), so the charset is not looked at: a word with an unknown one, which the engine would leave
  * alone, is refused as well. A word in the middle of a token (`a=?UTF-8?Q?b?=`) or with a space inside is
  * left alone by the engine and accepted.
  */
 function holdsEncodedWord(name: string): boolean {
-  return /(?:^|\s)=\?[^?\s]+\?[qb]\?\S*?\?=/i.test(name);
+  return /(?:^|[ \t\n\v\f\r])=\?[^?\t\n\v\f\r ]+\?[qb]\?[^\t\n\v\f\r ]*?\?=/i.test(name);
 }
 
 /**
@@ -594,6 +657,7 @@ export function appendFilePart(
       );
     }
     checkFileName(field, name);
+    if (typeof content === "string") assertWellFormed(content, `the content of '${field}'`);
     form.append(field, new Blob([content as BlobPart]), name);
     return;
   }
@@ -603,4 +667,77 @@ export function appendFilePart(
 /** A required parameter that was left out: null, undefined or an empty string (a `0` or `false` is a value). */
 export function missing(value: unknown): boolean {
   return value === null || value === undefined || value === "";
+}
+
+function describeValue(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "an array";
+  return typeof value === "object" ? "an object" : `a ${typeof value}`;
+}
+
+/**
+ * A request (the parameters of an operation, a model in a request body) holds only fields that exist: a
+ * field the operation or the model does not know (a misspelled `assigneee`, a `processDefinitionkey`
+ * inside a query) would otherwise vanish without a trace and the engine would act on the rest of the
+ * request: no filter, or a query that matches everything. The compiler finds that only in an object
+ * literal. The error names the field and the operation or model, never the value. A field whose value is
+ * `undefined` is the same as a field left out and passes, as it does for the generated type. Only own
+ * enumerable fields count: methods and getters of a class are not fields.
+ */
+export function checkKnownKeys(
+  value: unknown,
+  known: readonly string[],
+  what: string,
+  kind: "operation" | "model" | "options",
+): void {
+  if (value === null || value === undefined) return;
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new TypeError(`${what}: expected an object, got ${describeValue(value)}`);
+  }
+  for (const key of Object.keys(value)) {
+    if (!known.includes(key) && (value as Record<string, unknown>)[key] !== undefined) {
+      throw new RangeError(
+        kind === "options"
+          ? `'${key}' is not an option of ${what} (a misspelled option would be dropped silently, a bearer token among them)`
+          : `'${key}' is not a field of ${kind === "operation" ? `the request of ${what}` : `the model ${what}`}; nothing was sent (a misspelled field would be dropped silently)`,
+      );
+    }
+  }
+}
+
+/** A model in a request body: an object with known fields only (see {@link checkKnownKeys}). */
+export function checkRequestModel(value: unknown, known: readonly string[], model: string): void {
+  checkKnownKeys(value, known, model, "model");
+}
+
+/** The parameters of an operation: an object with the fields of the operation only (see {@link checkKnownKeys}). */
+export function checkRequestParameters(
+  value: unknown,
+  known: readonly string[],
+  operation: string,
+): void {
+  checkKnownKeys(value, known, operation, "operation");
+}
+
+/** A model in an answer is an object: `[]`, `["x"]`, a string or a number where one is due is unreadable. */
+export function checkModel(json: unknown, model: string): void {
+  if (typeof json !== "object" || json === null || Array.isArray(json)) {
+    throw new TypeError(`${model}: expected an object, got ${describeValue(json)}`);
+  }
+}
+
+/** A list of models in an answer (or a request) is an array. */
+export function checkList<T = unknown>(value: unknown, field: string): T[] {
+  if (!Array.isArray(value)) {
+    throw new TypeError(`'${field}': expected an array, got ${describeValue(value)}`);
+  }
+  return value as T[];
+}
+
+/** A map is an object: an array, a string or a number where one is due is unreadable. */
+export function checkMap(value: unknown): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new TypeError(`expected an object (a map), got ${describeValue(value)}`);
+  }
+  return value as Record<string, unknown>;
 }

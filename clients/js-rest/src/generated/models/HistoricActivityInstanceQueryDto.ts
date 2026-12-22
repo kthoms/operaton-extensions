@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { HistoricActivityInstanceQueryDtoSortingInner } from './HistoricActivityInstanceQueryDtoSortingInner';
 import {
     HistoricActivityInstanceQueryDtoSortingInnerFromJSON,
@@ -143,6 +143,7 @@ export function HistoricActivityInstanceQueryDtoFromJSONTyped(json: any, ignoreD
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricActivityInstanceQueryDto");
     return {
         
         'activityInstanceId': json['activityInstanceId'] === undefined ? undefined : json['activityInstanceId'] === null ? null : json['activityInstanceId'],
@@ -163,7 +164,7 @@ export function HistoricActivityInstanceQueryDtoFromJSONTyped(json: any, ignoreD
         'finishedAfter': json['finishedAfter'] === undefined ? undefined : json['finishedAfter'] === null ? null : (parseDateTime(json['finishedAfter'])),
         'tenantIdIn': json['tenantIdIn'] === undefined ? undefined : json['tenantIdIn'] === null ? null : json['tenantIdIn'],
         'withoutTenantId': json['withoutTenantId'] === undefined ? undefined : json['withoutTenantId'] === null ? null : json['withoutTenantId'],
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(HistoricActivityInstanceQueryDtoSortingInnerFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(HistoricActivityInstanceQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -175,6 +176,8 @@ export function HistoricActivityInstanceQueryDtoToJSONTyped(value?: HistoricActi
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["activityInstanceId", "processInstanceId", "processDefinitionId", "executionId", "activityId", "activityName", "activityType", "taskAssignee", "finished", "unfinished", "canceled", "completeScope", "startedBefore", "startedAfter", "finishedBefore", "finishedAfter", "tenantIdIn", "withoutTenantId", "sorting"], "HistoricActivityInstanceQueryDto");
 
     return {
         
@@ -196,7 +199,7 @@ export function HistoricActivityInstanceQueryDtoToJSONTyped(value?: HistoricActi
         'finishedAfter': value['finishedAfter'] == null ? value['finishedAfter'] : serializeDateTime(value['finishedAfter']),
         'tenantIdIn': value['tenantIdIn'],
         'withoutTenantId': value['withoutTenantId'],
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(HistoricActivityInstanceQueryDtoSortingInnerToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(HistoricActivityInstanceQueryDtoSortingInnerToJSON)),
     };
 }
 

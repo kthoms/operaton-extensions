@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -83,6 +83,7 @@ export function DurationReportResultDtoFromJSONTyped(json: any, ignoreDiscrimina
     if (json == null) {
         return json;
     }
+    checkModel(json, "DurationReportResultDto");
     return {
         
         'period': json['period'] === undefined ? undefined : json['period'] === null ? null : json['period'],
@@ -101,6 +102,8 @@ export function DurationReportResultDtoToJSONTyped(value?: DurationReportResultD
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["period", "periodUnit", "minimum", "maximum", "average"], "DurationReportResultDto");
 
     return {
         

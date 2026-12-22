@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { ExecutionQueryDtoSortingInner } from './ExecutionQueryDtoSortingInner';
 import {
     ExecutionQueryDtoSortingInnerFromJSON,
@@ -173,6 +173,7 @@ export function ExecutionQueryDtoFromJSONTyped(json: any, ignoreDiscriminator: b
     if (json == null) {
         return json;
     }
+    checkModel(json, "ExecutionQueryDto");
     return {
         
         'businessKey': json['businessKey'] === undefined ? undefined : json['businessKey'] === null ? null : json['businessKey'],
@@ -189,11 +190,11 @@ export function ExecutionQueryDtoFromJSONTyped(json: any, ignoreDiscriminator: b
         'incidentMessage': json['incidentMessage'] === undefined ? undefined : json['incidentMessage'] === null ? null : json['incidentMessage'],
         'incidentMessageLike': json['incidentMessageLike'] === undefined ? undefined : json['incidentMessageLike'] === null ? null : json['incidentMessageLike'],
         'tenantIdIn': json['tenantIdIn'] === undefined ? undefined : json['tenantIdIn'] === null ? null : json['tenantIdIn'],
-        'variables': json['variables'] === undefined ? undefined : json['variables'] === null ? null : ((json['variables'] as Array<any>).map(VariableQueryParameterDtoFromJSON)),
-        'processVariables': json['processVariables'] === undefined ? undefined : json['processVariables'] === null ? null : ((json['processVariables'] as Array<any>).map(VariableQueryParameterDtoFromJSON)),
+        'variables': json['variables'] === undefined ? undefined : json['variables'] === null ? null : (checkList(json['variables'], 'variables').map(VariableQueryParameterDtoFromJSON)),
+        'processVariables': json['processVariables'] === undefined ? undefined : json['processVariables'] === null ? null : (checkList(json['processVariables'], 'processVariables').map(VariableQueryParameterDtoFromJSON)),
         'variableNamesIgnoreCase': json['variableNamesIgnoreCase'] === undefined ? undefined : json['variableNamesIgnoreCase'] === null ? null : json['variableNamesIgnoreCase'],
         'variableValuesIgnoreCase': json['variableValuesIgnoreCase'] === undefined ? undefined : json['variableValuesIgnoreCase'] === null ? null : json['variableValuesIgnoreCase'],
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(ExecutionQueryDtoSortingInnerFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(ExecutionQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -205,6 +206,8 @@ export function ExecutionQueryDtoToJSONTyped(value?: ExecutionQueryDto | null, i
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["businessKey", "processDefinitionId", "processDefinitionKey", "processInstanceId", "activityId", "signalEventSubscriptionName", "messageEventSubscriptionName", "active", "suspended", "incidentId", "incidentType", "incidentMessage", "incidentMessageLike", "tenantIdIn", "variables", "processVariables", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "sorting"], "ExecutionQueryDto");
 
     return {
         
@@ -222,11 +225,11 @@ export function ExecutionQueryDtoToJSONTyped(value?: ExecutionQueryDto | null, i
         'incidentMessage': value['incidentMessage'],
         'incidentMessageLike': value['incidentMessageLike'],
         'tenantIdIn': value['tenantIdIn'],
-        'variables': value['variables'] == null ? undefined : ((value['variables'] as Array<any>).map(VariableQueryParameterDtoToJSON)),
-        'processVariables': value['processVariables'] == null ? undefined : ((value['processVariables'] as Array<any>).map(VariableQueryParameterDtoToJSON)),
+        'variables': value['variables'] == null ? undefined : (checkList(value['variables'], 'variables').map(VariableQueryParameterDtoToJSON)),
+        'processVariables': value['processVariables'] == null ? undefined : (checkList(value['processVariables'], 'processVariables').map(VariableQueryParameterDtoToJSON)),
         'variableNamesIgnoreCase': value['variableNamesIgnoreCase'],
         'variableValuesIgnoreCase': value['variableValuesIgnoreCase'],
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(ExecutionQueryDtoSortingInnerToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(ExecutionQueryDtoSortingInnerToJSON)),
     };
 }
 

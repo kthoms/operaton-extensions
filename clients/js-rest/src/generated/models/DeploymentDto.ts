@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { AtomLink } from './AtomLink';
 import {
     AtomLinkFromJSON,
@@ -83,9 +83,10 @@ export function DeploymentDtoFromJSONTyped(json: any, ignoreDiscriminator: boole
     if (json == null) {
         return json;
     }
+    checkModel(json, "DeploymentDto");
     return {
         
-        'links': json['links'] === undefined ? undefined : json['links'] === null ? null : ((json['links'] as Array<any>).map(AtomLinkFromJSON)),
+        'links': json['links'] === undefined ? undefined : json['links'] === null ? null : (checkList(json['links'], 'links').map(AtomLinkFromJSON)),
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
         'tenantId': json['tenantId'] === undefined ? undefined : json['tenantId'] === null ? null : json['tenantId'],
         'deploymentTime': json['deploymentTime'] === undefined ? undefined : json['deploymentTime'] === null ? null : (parseDateTime(json['deploymentTime'])),
@@ -103,9 +104,11 @@ export function DeploymentDtoToJSONTyped(value?: DeploymentDto | null, ignoreDis
         return value;
     }
 
+    checkRequestModel(value, ["links", "id", "tenantId", "deploymentTime", "source", "name"], "DeploymentDto");
+
     return {
         
-        'links': value['links'] == null ? undefined : ((value['links'] as Array<any>).map(AtomLinkToJSON)),
+        'links': value['links'] == null ? undefined : (checkList(value['links'], 'links').map(AtomLinkToJSON)),
         'id': value['id'],
         'tenantId': value['tenantId'],
         'deploymentTime': value['deploymentTime'] == null ? value['deploymentTime'] : serializeDateTime(value['deploymentTime']),

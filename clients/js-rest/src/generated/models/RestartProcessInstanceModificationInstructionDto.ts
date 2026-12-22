@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -82,6 +82,7 @@ export function RestartProcessInstanceModificationInstructionDtoFromJSONTyped(js
     if (json == null) {
         return json;
     }
+    checkModel(json, "RestartProcessInstanceModificationInstructionDto");
     return {
         
         'type': json['type'],
@@ -98,6 +99,8 @@ export function RestartProcessInstanceModificationInstructionDtoToJSONTyped(valu
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["type", "activityId", "transitionId"], "RestartProcessInstanceModificationInstructionDto");
 
     return {
         

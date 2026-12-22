@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { UserProfileDto } from './UserProfileDto';
 import {
     UserProfileDtoFromJSON,
@@ -74,6 +74,7 @@ export function UserDtoFromJSONTyped(json: any, ignoreDiscriminator: boolean): U
     if (json == null) {
         return json;
     }
+    checkModel(json, "UserDto");
     return {
         
         'profile': json['profile'] == null ? undefined : UserProfileDtoFromJSON(json['profile']),
@@ -89,6 +90,8 @@ export function UserDtoToJSONTyped(value?: UserDto | null, ignoreDiscriminator: 
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["profile", "credentials"], "UserDto");
 
     return {
         

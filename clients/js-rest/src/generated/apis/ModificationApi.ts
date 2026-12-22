@@ -67,6 +67,7 @@ export class ModificationApi extends runtime.BaseAPI {
      * Creates request options for executeModification without sending the request
      */
     async executeModificationRequestOpts(requestParameters: ExecuteModificationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["modificationDto"], "executeModification");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -109,6 +110,7 @@ export class ModificationApi extends runtime.BaseAPI {
      * Creates request options for executeModificationAsync without sending the request
      */
     async executeModificationAsyncRequestOpts(requestParameters: ExecuteModificationAsyncRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["modificationDto"], "executeModificationAsync");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

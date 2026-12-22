@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -83,6 +83,7 @@ export function HistoricBatchQueryDtoSortingInnerFromJSONTyped(json: any, ignore
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricBatchQueryDtoSortingInner");
     return {
         
         'sortBy': json['sortBy'] === undefined ? undefined : json['sortBy'] === null ? null : json['sortBy'],
@@ -98,6 +99,8 @@ export function HistoricBatchQueryDtoSortingInnerToJSONTyped(value?: HistoricBat
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["sortBy", "sortOrder"], "HistoricBatchQueryDtoSortingInner");
 
     return {
         

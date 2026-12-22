@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { HistoricBatchQueryDtoSortingInner } from './HistoricBatchQueryDtoSortingInner';
 import {
     HistoricBatchQueryDtoSortingInnerFromJSON,
@@ -93,6 +93,7 @@ export function HistoricBatchQueryDtoFromJSONTyped(json: any, ignoreDiscriminato
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricBatchQueryDto");
     return {
         
         'batchId': json['batchId'] === undefined ? undefined : json['batchId'] === null ? null : json['batchId'],
@@ -100,7 +101,7 @@ export function HistoricBatchQueryDtoFromJSONTyped(json: any, ignoreDiscriminato
         'completed': json['completed'] === undefined ? undefined : json['completed'] === null ? null : json['completed'],
         'tenantIdIn': json['tenantIdIn'] === undefined ? undefined : json['tenantIdIn'] === null ? null : json['tenantIdIn'],
         'withoutTenantId': json['withoutTenantId'] === undefined ? undefined : json['withoutTenantId'] === null ? null : json['withoutTenantId'],
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(HistoricBatchQueryDtoSortingInnerFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(HistoricBatchQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -113,6 +114,8 @@ export function HistoricBatchQueryDtoToJSONTyped(value?: HistoricBatchQueryDto |
         return value;
     }
 
+    checkRequestModel(value, ["batchId", "type", "completed", "tenantIdIn", "withoutTenantId", "sorting"], "HistoricBatchQueryDto");
+
     return {
         
         'batchId': value['batchId'],
@@ -120,7 +123,7 @@ export function HistoricBatchQueryDtoToJSONTyped(value?: HistoricBatchQueryDto |
         'completed': value['completed'],
         'tenantIdIn': value['tenantIdIn'],
         'withoutTenantId': value['withoutTenantId'],
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(HistoricBatchQueryDtoSortingInnerToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(HistoricBatchQueryDtoSortingInnerToJSON)),
     };
 }
 

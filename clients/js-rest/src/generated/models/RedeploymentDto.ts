@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * A JSON object with the following properties:
  * @export
@@ -63,6 +63,7 @@ export function RedeploymentDtoFromJSONTyped(json: any, ignoreDiscriminator: boo
     if (json == null) {
         return json;
     }
+    checkModel(json, "RedeploymentDto");
     return {
         
         'resourceIds': json['resourceIds'] === undefined ? undefined : json['resourceIds'] === null ? null : json['resourceIds'],
@@ -79,6 +80,8 @@ export function RedeploymentDtoToJSONTyped(value?: RedeploymentDto | null, ignor
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["resourceIds", "resourceNames", "source"], "RedeploymentDto");
 
     return {
         

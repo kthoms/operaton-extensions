@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { VariableValueDto } from './VariableValueDto';
 import {
     VariableValueDtoFromJSON,
@@ -103,12 +103,13 @@ export function StartProcessInstanceDtoFromJSONTyped(json: any, ignoreDiscrimina
     if (json == null) {
         return json;
     }
+    checkModel(json, "StartProcessInstanceDto");
     return {
         
         'businessKey': json['businessKey'] === undefined ? undefined : json['businessKey'] === null ? null : json['businessKey'],
         'variables': json['variables'] === undefined ? undefined : json['variables'] === null ? null : (mapValues(json['variables'], VariableValueDtoFromJSON)),
         'caseInstanceId': json['caseInstanceId'] === undefined ? undefined : json['caseInstanceId'] === null ? null : json['caseInstanceId'],
-        'startInstructions': json['startInstructions'] === undefined ? undefined : json['startInstructions'] === null ? null : ((json['startInstructions'] as Array<any>).map(ProcessInstanceModificationInstructionDtoFromJSON)),
+        'startInstructions': json['startInstructions'] === undefined ? undefined : json['startInstructions'] === null ? null : (checkList(json['startInstructions'], 'startInstructions').map(ProcessInstanceModificationInstructionDtoFromJSON)),
         'skipCustomListeners': json['skipCustomListeners'] === undefined ? undefined : json['skipCustomListeners'] === null ? null : json['skipCustomListeners'],
         'skipIoMappings': json['skipIoMappings'] === undefined ? undefined : json['skipIoMappings'] === null ? null : json['skipIoMappings'],
         'withVariablesInReturn': json['withVariablesInReturn'] === undefined ? undefined : json['withVariablesInReturn'] === null ? null : json['withVariablesInReturn'],
@@ -124,12 +125,14 @@ export function StartProcessInstanceDtoToJSONTyped(value?: StartProcessInstanceD
         return value;
     }
 
+    checkRequestModel(value, ["businessKey", "variables", "caseInstanceId", "startInstructions", "skipCustomListeners", "skipIoMappings", "withVariablesInReturn"], "StartProcessInstanceDto");
+
     return {
         
         'businessKey': value['businessKey'],
         'variables': value['variables'] == null ? undefined : (mapValues(value['variables'], VariableValueDtoToJSON)),
         'caseInstanceId': value['caseInstanceId'],
-        'startInstructions': value['startInstructions'] == null ? undefined : ((value['startInstructions'] as Array<any>).map(ProcessInstanceModificationInstructionDtoToJSON)),
+        'startInstructions': value['startInstructions'] == null ? undefined : (checkList(value['startInstructions'], 'startInstructions').map(ProcessInstanceModificationInstructionDtoToJSON)),
         'skipCustomListeners': value['skipCustomListeners'],
         'skipIoMappings': value['skipIoMappings'],
         'withVariablesInReturn': value['withVariablesInReturn'],

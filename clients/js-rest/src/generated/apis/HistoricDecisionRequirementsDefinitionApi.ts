@@ -60,6 +60,7 @@ export class HistoricDecisionRequirementsDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionStatistics without sending the request
      */
     async getDecisionStatisticsRequestOpts(requestParameters: GetDecisionStatisticsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "decisionInstanceId"], "getDecisionStatistics");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

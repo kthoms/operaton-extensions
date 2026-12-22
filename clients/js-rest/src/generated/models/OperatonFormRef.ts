@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -63,6 +63,7 @@ export function OperatonFormRefFromJSONTyped(json: any, ignoreDiscriminator: boo
     if (json == null) {
         return json;
     }
+    checkModel(json, "OperatonFormRef");
     return {
         
         'key': json['key'] === undefined ? undefined : json['key'] === null ? null : json['key'],
@@ -79,6 +80,8 @@ export function OperatonFormRefToJSONTyped(value?: OperatonFormRef | null, ignor
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["key", "binding", "version"], "OperatonFormRef");
 
     return {
         

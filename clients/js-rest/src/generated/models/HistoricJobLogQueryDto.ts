@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { HistoricJobLogQueryDtoSortingInner } from './HistoricJobLogQueryDtoSortingInner';
 import {
     HistoricJobLogQueryDtoSortingInnerFromJSON,
@@ -160,6 +160,7 @@ export function HistoricJobLogQueryDtoFromJSONTyped(json: any, ignoreDiscriminat
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricJobLogQueryDto");
     return {
         
         'logId': json['logId'] === undefined ? undefined : json['logId'] === null ? null : json['logId'],
@@ -184,7 +185,7 @@ export function HistoricJobLogQueryDtoFromJSONTyped(json: any, ignoreDiscriminat
         'failureLog': json['failureLog'] === undefined ? undefined : json['failureLog'] === null ? null : json['failureLog'],
         'successLog': json['successLog'] === undefined ? undefined : json['successLog'] === null ? null : json['successLog'],
         'deletionLog': json['deletionLog'] === undefined ? undefined : json['deletionLog'] === null ? null : json['deletionLog'],
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(HistoricJobLogQueryDtoSortingInnerFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(HistoricJobLogQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -196,6 +197,8 @@ export function HistoricJobLogQueryDtoToJSONTyped(value?: HistoricJobLogQueryDto
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["logId", "jobId", "jobExceptionMessage", "jobDefinitionId", "jobDefinitionType", "jobDefinitionConfiguration", "activityIdIn", "failedActivityIdIn", "executionIdIn", "processInstanceId", "processDefinitionId", "processDefinitionKey", "deploymentId", "tenantIdIn", "withoutTenantId", "hostname", "jobPriorityLowerThanOrEquals", "jobPriorityHigherThanOrEquals", "creationLog", "failureLog", "successLog", "deletionLog", "sorting"], "HistoricJobLogQueryDto");
 
     return {
         
@@ -221,7 +224,7 @@ export function HistoricJobLogQueryDtoToJSONTyped(value?: HistoricJobLogQueryDto
         'failureLog': value['failureLog'],
         'successLog': value['successLog'],
         'deletionLog': value['deletionLog'],
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(HistoricJobLogQueryDtoSortingInnerToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(HistoricJobLogQueryDtoSortingInnerToJSON)),
     };
 }
 

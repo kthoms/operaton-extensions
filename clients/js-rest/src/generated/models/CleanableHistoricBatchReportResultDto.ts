@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -68,6 +68,7 @@ export function CleanableHistoricBatchReportResultDtoFromJSONTyped(json: any, ig
     if (json == null) {
         return json;
     }
+    checkModel(json, "CleanableHistoricBatchReportResultDto");
     return {
         
         'batchType': json['batchType'] === undefined ? undefined : json['batchType'] === null ? null : json['batchType'],
@@ -85,6 +86,8 @@ export function CleanableHistoricBatchReportResultDtoToJSONTyped(value?: Cleanab
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["batchType", "historyTimeToLive", "finishedBatchesCount", "cleanableBatchesCount"], "CleanableHistoricBatchReportResultDto");
 
     return {
         

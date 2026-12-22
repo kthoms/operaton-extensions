@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { AtomLink } from './AtomLink';
 import {
     AtomLinkFromJSON,
@@ -135,6 +135,7 @@ export function DeploymentWithDefinitionsDtoFromJSONTyped(json: any, ignoreDiscr
     if (json == null) {
         return json;
     }
+    checkModel(json, "DeploymentWithDefinitionsDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -142,7 +143,7 @@ export function DeploymentWithDefinitionsDtoFromJSONTyped(json: any, ignoreDiscr
         'deploymentTime': json['deploymentTime'] === undefined ? undefined : json['deploymentTime'] === null ? null : (parseDateTime(json['deploymentTime'])),
         'source': json['source'] === undefined ? undefined : json['source'] === null ? null : json['source'],
         'name': json['name'] === undefined ? undefined : json['name'] === null ? null : json['name'],
-        'links': json['links'] === undefined ? undefined : json['links'] === null ? null : ((json['links'] as Array<any>).map(AtomLinkFromJSON)),
+        'links': json['links'] === undefined ? undefined : json['links'] === null ? null : (checkList(json['links'], 'links').map(AtomLinkFromJSON)),
         'deployedProcessDefinitions': json['deployedProcessDefinitions'] === undefined ? undefined : json['deployedProcessDefinitions'] === null ? null : (mapValues(json['deployedProcessDefinitions'], ProcessDefinitionDtoFromJSON)),
         'deployedDecisionDefinitions': json['deployedDecisionDefinitions'] === undefined ? undefined : json['deployedDecisionDefinitions'] === null ? null : (mapValues(json['deployedDecisionDefinitions'], DecisionDefinitionDtoFromJSON)),
         'deployedDecisionRequirementsDefinitions': json['deployedDecisionRequirementsDefinitions'] === undefined ? undefined : json['deployedDecisionRequirementsDefinitions'] === null ? null : (mapValues(json['deployedDecisionRequirementsDefinitions'], DecisionRequirementsDefinitionDtoFromJSON)),
@@ -159,6 +160,8 @@ export function DeploymentWithDefinitionsDtoToJSONTyped(value?: DeploymentWithDe
         return value;
     }
 
+    checkRequestModel(value, ["id", "tenantId", "deploymentTime", "source", "name", "links", "deployedProcessDefinitions", "deployedDecisionDefinitions", "deployedDecisionRequirementsDefinitions", "deployedCaseDefinitions"], "DeploymentWithDefinitionsDto");
+
     return {
         
         'id': value['id'],
@@ -166,7 +169,7 @@ export function DeploymentWithDefinitionsDtoToJSONTyped(value?: DeploymentWithDe
         'deploymentTime': value['deploymentTime'] == null ? value['deploymentTime'] : serializeDateTime(value['deploymentTime']),
         'source': value['source'],
         'name': value['name'],
-        'links': value['links'] == null ? undefined : ((value['links'] as Array<any>).map(AtomLinkToJSON)),
+        'links': value['links'] == null ? undefined : (checkList(value['links'], 'links').map(AtomLinkToJSON)),
         'deployedProcessDefinitions': value['deployedProcessDefinitions'] == null ? undefined : (mapValues(value['deployedProcessDefinitions'], ProcessDefinitionDtoToJSON)),
         'deployedDecisionDefinitions': value['deployedDecisionDefinitions'] == null ? undefined : (mapValues(value['deployedDecisionDefinitions'], DecisionDefinitionDtoToJSON)),
         'deployedDecisionRequirementsDefinitions': value['deployedDecisionRequirementsDefinitions'] == null ? undefined : (mapValues(value['deployedDecisionRequirementsDefinitions'], DecisionRequirementsDefinitionDtoToJSON)),

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { ExternalTaskQueryDtoSortingInner } from './ExternalTaskQueryDtoSortingInner';
 import {
     ExternalTaskQueryDtoSortingInnerFromJSON,
@@ -216,6 +216,7 @@ export function ExternalTaskQueryDtoFromJSONTyped(json: any, ignoreDiscriminator
     if (json == null) {
         return json;
     }
+    checkModel(json, "ExternalTaskQueryDto");
     return {
         
         'externalTaskId': json['externalTaskId'] === undefined ? undefined : json['externalTaskId'] === null ? null : json['externalTaskId'],
@@ -245,8 +246,8 @@ export function ExternalTaskQueryDtoFromJSONTyped(json: any, ignoreDiscriminator
         'processDefinitionNameLike': json['processDefinitionNameLike'] === undefined ? undefined : json['processDefinitionNameLike'] === null ? null : json['processDefinitionNameLike'],
         'variableNamesIgnoreCase': json['variableNamesIgnoreCase'] === undefined ? undefined : json['variableNamesIgnoreCase'] === null ? null : json['variableNamesIgnoreCase'],
         'variableValuesIgnoreCase': json['variableValuesIgnoreCase'] === undefined ? undefined : json['variableValuesIgnoreCase'] === null ? null : json['variableValuesIgnoreCase'],
-        'processVariables': json['processVariables'] === undefined ? undefined : json['processVariables'] === null ? null : ((json['processVariables'] as Array<any>).map(VariableQueryParameterDtoFromJSON)),
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(ExternalTaskQueryDtoSortingInnerFromJSON)),
+        'processVariables': json['processVariables'] === undefined ? undefined : json['processVariables'] === null ? null : (checkList(json['processVariables'], 'processVariables').map(VariableQueryParameterDtoFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(ExternalTaskQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -258,6 +259,8 @@ export function ExternalTaskQueryDtoToJSONTyped(value?: ExternalTaskQueryDto | n
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["externalTaskId", "externalTaskIdIn", "topicName", "workerId", "locked", "notLocked", "withRetriesLeft", "noRetriesLeft", "lockExpirationAfter", "lockExpirationBefore", "activityId", "activityIdIn", "executionId", "processInstanceId", "processInstanceIdIn", "processDefinitionId", "tenantIdIn", "active", "suspended", "priorityHigherThanOrEquals", "priorityLowerThanOrEquals", "processDefinitionKey", "processDefinitionKeyIn", "processDefinitionName", "processDefinitionNameLike", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "processVariables", "sorting"], "ExternalTaskQueryDto");
 
     return {
         
@@ -288,8 +291,8 @@ export function ExternalTaskQueryDtoToJSONTyped(value?: ExternalTaskQueryDto | n
         'processDefinitionNameLike': value['processDefinitionNameLike'],
         'variableNamesIgnoreCase': value['variableNamesIgnoreCase'],
         'variableValuesIgnoreCase': value['variableValuesIgnoreCase'],
-        'processVariables': value['processVariables'] == null ? undefined : ((value['processVariables'] as Array<any>).map(VariableQueryParameterDtoToJSON)),
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(ExternalTaskQueryDtoSortingInnerToJSON)),
+        'processVariables': value['processVariables'] == null ? undefined : (checkList(value['processVariables'], 'processVariables').map(VariableQueryParameterDtoToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(ExternalTaskQueryDtoSortingInnerToJSON)),
     };
 }
 

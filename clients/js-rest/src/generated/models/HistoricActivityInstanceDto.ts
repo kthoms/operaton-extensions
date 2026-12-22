@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -138,6 +138,7 @@ export function HistoricActivityInstanceDtoFromJSONTyped(json: any, ignoreDiscri
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricActivityInstanceDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -172,6 +173,8 @@ export function HistoricActivityInstanceDtoToJSONTyped(value?: HistoricActivityI
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "parentActivityInstanceId", "activityId", "activityName", "activityType", "processDefinitionKey", "processDefinitionId", "processInstanceId", "executionId", "taskId", "assignee", "calledProcessInstanceId", "calledCaseInstanceId", "startTime", "endTime", "durationInMillis", "canceled", "completeScope", "tenantId", "removalTime", "rootProcessInstanceId"], "HistoricActivityInstanceDto");
 
     return {
         

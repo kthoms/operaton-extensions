@@ -67,7 +67,13 @@ import {
     callSignal,
     checkConfiguration,
     checkHeaders,
+    checkList,
+    checkMap,
+    checkModel,
+    checkRequestModel,
+    checkRequestParameters,
     describeFailure,
+    formText,
     jsonBody,
     keepCallGuards,
     mergeHeaders,
@@ -80,7 +86,7 @@ import {
     withoutContentTypeForForm,
 } from "../http";
 
-export { appendFilePart, checkVoidResponse, missing, pathParameter };
+export { appendFilePart, checkList, checkModel, checkRequestModel, checkRequestParameters, checkVoidResponse, formText, missing, pathParameter };
 export type { NamedContent };
 
 export const BASE_PATH: string = ' "$RUNTIME"
@@ -159,6 +165,8 @@ replace 1 '        let url = this.configuration.basePath + context.path;' '     
 # redirect are put back when a middleware returned an init of its own
 replace 1 '        let response: Response | undefined = undefined;
         try {' '        fetchParams = { url: fetchParams.url, init: keepCallGuards(init, fetchParams.init) };
+        // a Content-Type that a middleware set is held to the body as well
+        fetchParams.init.headers = withoutContentTypeForForm(fetchParams.init.headers, fetchParams.init.body);
         checkHeaders(fetchParams.init.headers, this.configuration.fetchApi === undefined);
         let response: Response | undefined = undefined;
         try {' "$RUNTIME"
@@ -445,6 +453,86 @@ for api, name in OPERATIONS.items():
         sys.exit(f"postprocess: expected 1 x {name} in {api}, found {found}")
     open(path, "w", encoding="utf-8").write(text)
 PY
+
+# an unknown field in a request is an error before anything is sent: in the parameters of an operation, in
+# every model of a request body (nested ones too, as every model checks its own fields); and a model in an
+# answer, a list of models and a map are what their type says (an array where a model is due is unreadable)
+MODELS=("$GEN"/models/*.ts)
+replace 1 'export function mapValues(data: any, fn: (item: any) => any): { [key: string]: any } {
+    const result: { [key: string]: any } = {};
+    for (const key of Object.keys(data)) {' 'export function mapValues(data: any, fn: (item: any) => any): { [key: string]: any } {
+    const result: { [key: string]: any } = {};
+    for (const key of Object.keys(checkMap(data))) {' "$RUNTIME"
+replace_re 209 "import \\{ mapValues" "import { checkList, checkModel, checkRequestModel, mapValues" "${MODELS[@]}"
+python3 - "$GEN" <<'PY'
+import glob
+import json
+import re
+import sys
+
+gen = sys.argv[1]
+models = 0
+for path in sorted(glob.glob(f"{gen}/models/*.ts")):
+    if path.endswith("/index.ts"):
+        continue
+    text = open(path, encoding="utf-8").read()
+    to_json = re.compile(
+        r"(export function (\w+)ToJSONTyped\(value\?: \w+ \| null, ignoreDiscriminator: boolean = false\): any \{\n"
+        r"    if \(value == null\) \{\n        return value;\n    \}\n\n)(    return \{\n(?:.*\n)*?    \};\n)"
+    )
+
+    def add_check(match):
+        keys = re.findall(r"^        '([^']+)': ", match.group(3), re.M)
+        if not keys:
+            sys.exit(f"postprocess: no fields found in {match.group(2)}ToJSONTyped")
+        return f"{match.group(1)}    checkRequestModel(value, {json.dumps(keys)}, {json.dumps(match.group(2))});\n\n{match.group(3)}"
+
+    text, found = to_json.subn(add_check, text)
+    if found != 1:
+        sys.exit(f"postprocess: expected 1 x ToJSONTyped in {path}, found {found}")
+    from_json = re.compile(
+        r"(export function (\w+)FromJSONTyped\(json: any, ignoreDiscriminator: boolean\): \w+ \{\n"
+        r"    if \(json == null\) \{\n        return json;\n    \}\n)"
+    )
+    text, found = from_json.subn(
+        lambda m: f"{m.group(1)}    checkModel(json, {json.dumps(m.group(2))});\n", text
+    )
+    if found != 1:
+        sys.exit(f"postprocess: expected 1 x FromJSONTyped in {path}, found {found}")
+    text = re.sub(
+        r"\((json|value)\['([A-Za-z0-9_@-]+)'\] as Array<any>\)\.map\(",
+        lambda m: f"checkList({m.group(1)}['{m.group(2)}'], '{m.group(2)}').map(",
+        text,
+    )
+    open(path, "w", encoding="utf-8").write(text)
+    models += 1
+if models != 209:
+    sys.exit(f"postprocess: expected 209 models, found {models}")
+
+operations = 0
+for path in sorted(glob.glob(f"{gen}/apis/*Api.ts")):
+    text = open(path, encoding="utf-8").read()
+    fields = {}
+    for match in re.finditer(r"^export interface (\w+) \{\n(.*?)^\}\n", text, re.M | re.S):
+        fields[match.group(1)] = re.findall(r"^    (\w+)\??: ", match.group(2), re.M)
+    opts = re.compile(
+        r"(    async (\w+)RequestOpts\(requestParameters: (\w+)\): Promise<runtime\.RequestOpts> \{\n)"
+    )
+
+    def add_names(match):
+        if match.group(3) not in fields:
+            sys.exit(f"postprocess: no request interface {match.group(3)} in {path}")
+        return f"{match.group(1)}        runtime.checkRequestParameters(requestParameters, {json.dumps(fields[match.group(3)])}, {json.dumps(match.group(2))});\n"
+
+    text, found = opts.subn(add_names, text)
+    operations += found
+    open(path, "w", encoding="utf-8").write(text)
+if operations < 250:
+    sys.exit(f"postprocess: only {operations} operations with request parameters")
+PY
+
+# a text in a form (a deployment name, an attachment name) with a lone surrogate is refused as in a path, a query and a body
+replace_re 13 "formParams\\.append\\('([A-Za-z-]+)', (requestParameters\\['[A-Za-z0-9]+'\\]) as any\\)" "formParams.append('\\1', runtime.formText('\\1', \\2 as any))" "${APIS[@]}"
 
 # every source file carries the license header of the repository
 HEADER='/*

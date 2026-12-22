@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -80,6 +80,7 @@ export function FetchExternalTasksDtoSortingInnerFromJSONTyped(json: any, ignore
     if (json == null) {
         return json;
     }
+    checkModel(json, "FetchExternalTasksDtoSortingInner");
     return {
         
         'sortBy': json['sortBy'] === undefined ? undefined : json['sortBy'] === null ? null : json['sortBy'],
@@ -95,6 +96,8 @@ export function FetchExternalTasksDtoSortingInnerToJSONTyped(value?: FetchExtern
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["sortBy", "sortOrder"], "FetchExternalTasksDtoSortingInner");
 
     return {
         

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -69,6 +69,7 @@ export function AbstractSetRemovalTimeDtoFromJSONTyped(json: any, ignoreDiscrimi
     if (json == null) {
         return json;
     }
+    checkModel(json, "AbstractSetRemovalTimeDto");
     return {
         
         'absoluteRemovalTime': json['absoluteRemovalTime'] === undefined ? undefined : json['absoluteRemovalTime'] === null ? null : (parseDateTime(json['absoluteRemovalTime'])),
@@ -85,6 +86,8 @@ export function AbstractSetRemovalTimeDtoToJSONTyped(value?: AbstractSetRemovalT
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["absoluteRemovalTime", "clearedRemovalTime", "calculatedRemovalTime"], "AbstractSetRemovalTimeDto");
 
     return {
         

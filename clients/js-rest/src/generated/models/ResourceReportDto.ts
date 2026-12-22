@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { ProblemDto } from './ProblemDto';
 import {
     ProblemDtoFromJSON,
@@ -67,10 +67,11 @@ export function ResourceReportDtoFromJSONTyped(json: any, ignoreDiscriminator: b
     if (json == null) {
         return json;
     }
+    checkModel(json, "ResourceReportDto");
     return {
         
-        'errors': json['errors'] === undefined ? undefined : json['errors'] === null ? null : ((json['errors'] as Array<any>).map(ProblemDtoFromJSON)),
-        'warnings': json['warnings'] === undefined ? undefined : json['warnings'] === null ? null : ((json['warnings'] as Array<any>).map(ProblemDtoFromJSON)),
+        'errors': json['errors'] === undefined ? undefined : json['errors'] === null ? null : (checkList(json['errors'], 'errors').map(ProblemDtoFromJSON)),
+        'warnings': json['warnings'] === undefined ? undefined : json['warnings'] === null ? null : (checkList(json['warnings'], 'warnings').map(ProblemDtoFromJSON)),
     };
 }
 
@@ -83,10 +84,12 @@ export function ResourceReportDtoToJSONTyped(value?: ResourceReportDto | null, i
         return value;
     }
 
+    checkRequestModel(value, ["errors", "warnings"], "ResourceReportDto");
+
     return {
         
-        'errors': value['errors'] == null ? undefined : ((value['errors'] as Array<any>).map(ProblemDtoToJSON)),
-        'warnings': value['warnings'] == null ? undefined : ((value['warnings'] as Array<any>).map(ProblemDtoToJSON)),
+        'errors': value['errors'] == null ? undefined : (checkList(value['errors'], 'errors').map(ProblemDtoToJSON)),
+        'warnings': value['warnings'] == null ? undefined : (checkList(value['warnings'], 'warnings').map(ProblemDtoToJSON)),
     };
 }
 

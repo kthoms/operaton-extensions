@@ -176,6 +176,7 @@ export class HistoricIdentityLinkLogApi extends runtime.BaseAPI {
      * Creates request options for getHistoricIdentityLinks without sending the request
      */
     async getHistoricIdentityLinksRequestOpts(requestParameters: GetHistoricIdentityLinksRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["type", "userId", "groupId", "dateBefore", "dateAfter", "taskId", "processDefinitionId", "processDefinitionKey", "operationType", "assignerId", "tenantIdIn", "withoutTenantId", "sortBy", "sortOrder", "firstResult", "maxResults"], "getHistoricIdentityLinks");
         const queryParameters: any = {};
 
         if (requestParameters['type'] != null) {
@@ -278,6 +279,7 @@ export class HistoricIdentityLinkLogApi extends runtime.BaseAPI {
      * Creates request options for getHistoricIdentityLinksCount without sending the request
      */
     async getHistoricIdentityLinksCountRequestOpts(requestParameters: GetHistoricIdentityLinksCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["type", "userId", "groupId", "dateBefore", "dateAfter", "taskId", "processDefinitionId", "processDefinitionKey", "operationType", "assignerId", "tenantIdIn", "withoutTenantId"], "getHistoricIdentityLinksCount");
         const queryParameters: any = {};
 
         if (requestParameters['type'] != null) {

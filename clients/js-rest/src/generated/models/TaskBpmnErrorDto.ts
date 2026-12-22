@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { VariableValueDto } from './VariableValueDto';
 import {
     VariableValueDtoFromJSON,
@@ -72,6 +72,7 @@ export function TaskBpmnErrorDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
     if (json == null) {
         return json;
     }
+    checkModel(json, "TaskBpmnErrorDto");
     return {
         
         'errorCode': json['errorCode'] === undefined ? undefined : json['errorCode'] === null ? null : json['errorCode'],
@@ -88,6 +89,8 @@ export function TaskBpmnErrorDtoToJSONTyped(value?: TaskBpmnErrorDto | null, ign
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["errorCode", "errorMessage", "variables"], "TaskBpmnErrorDto");
 
     return {
         

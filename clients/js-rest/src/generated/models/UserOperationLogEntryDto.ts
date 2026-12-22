@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -173,6 +173,7 @@ export function UserOperationLogEntryDtoFromJSONTyped(json: any, ignoreDiscrimin
     if (json == null) {
         return json;
     }
+    checkModel(json, "UserOperationLogEntryDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -212,6 +213,8 @@ export function UserOperationLogEntryDtoToJSONTyped(value?: UserOperationLogEntr
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "userId", "timestamp", "operationId", "operationType", "entityType", "category", "annotation", "property", "orgValue", "newValue", "deploymentId", "processDefinitionId", "processDefinitionKey", "processInstanceId", "executionId", "caseDefinitionId", "caseInstanceId", "caseExecutionId", "taskId", "externalTaskId", "batchId", "jobId", "jobDefinitionId", "removalTime", "rootProcessInstanceId"], "UserOperationLogEntryDto");
 
     return {
         

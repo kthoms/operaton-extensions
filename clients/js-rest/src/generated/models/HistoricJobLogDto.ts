@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -169,6 +169,7 @@ export function HistoricJobLogDtoFromJSONTyped(json: any, ignoreDiscriminator: b
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricJobLogDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -208,6 +209,8 @@ export function HistoricJobLogDtoToJSONTyped(value?: HistoricJobLogDto | null, i
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "timestamp", "removalTime", "jobId", "jobDueDate", "jobRetries", "jobPriority", "jobExceptionMessage", "failedActivityId", "jobDefinitionId", "jobDefinitionType", "jobDefinitionConfiguration", "activityId", "executionId", "processInstanceId", "processDefinitionId", "processDefinitionKey", "deploymentId", "rootProcessInstanceId", "tenantId", "hostname", "batchId", "creationLog", "failureLog", "successLog", "deletionLog"], "HistoricJobLogDto");
 
     return {
         

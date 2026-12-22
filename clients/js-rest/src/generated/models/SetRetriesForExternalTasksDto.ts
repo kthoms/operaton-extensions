@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { HistoricProcessInstanceQueryDto } from './HistoricProcessInstanceQueryDto';
 import {
     HistoricProcessInstanceQueryDtoFromJSON,
@@ -98,6 +98,7 @@ export function SetRetriesForExternalTasksDtoFromJSONTyped(json: any, ignoreDisc
     if (json == null) {
         return json;
     }
+    checkModel(json, "SetRetriesForExternalTasksDto");
     return {
         
         'retries': json['retries'] === undefined ? undefined : json['retries'] === null ? null : json['retries'],
@@ -117,6 +118,8 @@ export function SetRetriesForExternalTasksDtoToJSONTyped(value?: SetRetriesForEx
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["retries", "externalTaskIds", "processInstanceIds", "externalTaskQuery", "processInstanceQuery", "historicProcessInstanceQuery"], "SetRetriesForExternalTasksDto");
 
     return {
         

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -81,6 +81,7 @@ export function VariableQueryParameterDtoFromJSONTyped(json: any, ignoreDiscrimi
     if (json == null) {
         return json;
     }
+    checkModel(json, "VariableQueryParameterDto");
     return {
         
         'operator': json['operator'] === undefined ? undefined : json['operator'] === null ? null : json['operator'],
@@ -97,6 +98,8 @@ export function VariableQueryParameterDtoToJSONTyped(value?: VariableQueryParame
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["operator", "value", "name"], "VariableQueryParameterDto");
 
     return {
         

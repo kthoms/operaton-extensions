@@ -120,6 +120,7 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
      * Creates request options for addAttachment without sending the request
      */
     async addAttachmentRequestOpts(requestParameters: AddAttachmentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "attachmentName", "attachmentDescription", "attachmentType", "url", "content"], "addAttachment");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -148,19 +149,19 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
         }
 
         if (requestParameters['attachmentName'] != null) {
-            formParams.append('attachment-name', requestParameters['attachmentName'] as any);
+            formParams.append('attachment-name', runtime.formText('attachment-name', requestParameters['attachmentName'] as any));
         }
 
         if (requestParameters['attachmentDescription'] != null) {
-            formParams.append('attachment-description', requestParameters['attachmentDescription'] as any);
+            formParams.append('attachment-description', runtime.formText('attachment-description', requestParameters['attachmentDescription'] as any));
         }
 
         if (requestParameters['attachmentType'] != null) {
-            formParams.append('attachment-type', requestParameters['attachmentType'] as any);
+            formParams.append('attachment-type', runtime.formText('attachment-type', requestParameters['attachmentType'] as any));
         }
 
         if (requestParameters['url'] != null) {
-            formParams.append('url', requestParameters['url'] as any);
+            formParams.append('url', runtime.formText('url', requestParameters['url'] as any));
         }
 
         if (requestParameters['content'] != null) {
@@ -204,6 +205,7 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
      * Creates request options for deleteAttachment without sending the request
      */
     async deleteAttachmentRequestOpts(requestParameters: DeleteAttachmentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "attachmentId"], "deleteAttachment");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -259,6 +261,7 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
      * Creates request options for getAttachment without sending the request
      */
     async getAttachmentRequestOpts(requestParameters: GetAttachmentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "attachmentId"], "getAttachment");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -313,6 +316,7 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
      * Creates request options for getAttachmentData without sending the request
      */
     async getAttachmentDataRequestOpts(requestParameters: GetAttachmentDataRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "attachmentId"], "getAttachmentData");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -367,6 +371,7 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
      * Creates request options for getAttachments without sending the request
      */
     async getAttachmentsRequestOpts(requestParameters: GetAttachmentsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getAttachments");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

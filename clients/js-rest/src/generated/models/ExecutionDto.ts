@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -68,6 +68,7 @@ export function ExecutionDtoFromJSONTyped(json: any, ignoreDiscriminator: boolea
     if (json == null) {
         return json;
     }
+    checkModel(json, "ExecutionDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -85,6 +86,8 @@ export function ExecutionDtoToJSONTyped(value?: ExecutionDto | null, ignoreDiscr
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "processInstanceId", "ended", "tenantId"], "ExecutionDto");
 
     return {
         

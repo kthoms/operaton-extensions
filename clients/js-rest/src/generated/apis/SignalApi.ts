@@ -60,6 +60,7 @@ export class SignalApi extends runtime.BaseAPI {
      * Creates request options for throwSignal without sending the request
      */
     async throwSignalRequestOpts(requestParameters: ThrowSignalRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["signalDto"], "throwSignal");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

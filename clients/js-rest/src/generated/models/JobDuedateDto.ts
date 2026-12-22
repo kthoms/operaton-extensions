@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -63,6 +63,7 @@ export function JobDuedateDtoFromJSONTyped(json: any, ignoreDiscriminator: boole
     if (json == null) {
         return json;
     }
+    checkModel(json, "JobDuedateDto");
     return {
         
         'duedate': json['duedate'] === undefined ? undefined : json['duedate'] === null ? null : (parseDateTime(json['duedate'])),
@@ -78,6 +79,8 @@ export function JobDuedateDtoToJSONTyped(value?: JobDuedateDto | null, ignoreDis
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["duedate", "cascade"], "JobDuedateDto");
 
     return {
         

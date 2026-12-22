@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -63,6 +63,7 @@ export function SchemaLogEntryDtoFromJSONTyped(json: any, ignoreDiscriminator: b
     if (json == null) {
         return json;
     }
+    checkModel(json, "SchemaLogEntryDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -79,6 +80,8 @@ export function SchemaLogEntryDtoToJSONTyped(value?: SchemaLogEntryDto | null, i
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "timestamp", "version"], "SchemaLogEntryDto");
 
     return {
         

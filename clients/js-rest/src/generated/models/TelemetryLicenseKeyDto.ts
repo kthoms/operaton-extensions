@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -75,6 +75,7 @@ export function TelemetryLicenseKeyDtoFromJSONTyped(json: any, ignoreDiscriminat
     if (json == null) {
         return json;
     }
+    checkModel(json, "TelemetryLicenseKeyDto");
     return {
         
         'customer': json['customer'] === undefined ? undefined : json['customer'] === null ? null : json['customer'],
@@ -94,6 +95,8 @@ export function TelemetryLicenseKeyDtoToJSONTyped(value?: TelemetryLicenseKeyDto
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["customer", "type", "valid-until", "unlimited", "features", "raw"], "TelemetryLicenseKeyDto");
 
     return {
         

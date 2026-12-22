@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { MissingAuthorizationDto } from './MissingAuthorizationDto';
 import {
     MissingAuthorizationDtoFromJSON,
@@ -81,13 +81,14 @@ export function AuthorizationExceptionDtoFromJSONTyped(json: any, ignoreDiscrimi
     if (json == null) {
         return json;
     }
+    checkModel(json, "AuthorizationExceptionDto");
     return {
         
         'type': json['type'] === undefined ? undefined : json['type'] === null ? null : json['type'],
         'message': json['message'] === undefined ? undefined : json['message'] === null ? null : json['message'],
         'code': json['code'] == null ? undefined : json['code'],
         'userId': json['userId'] === undefined ? undefined : json['userId'] === null ? null : json['userId'],
-        'missingAuthorizations': json['missingAuthorizations'] === undefined ? undefined : json['missingAuthorizations'] === null ? null : ((json['missingAuthorizations'] as Array<any>).map(MissingAuthorizationDtoFromJSON)),
+        'missingAuthorizations': json['missingAuthorizations'] === undefined ? undefined : json['missingAuthorizations'] === null ? null : (checkList(json['missingAuthorizations'], 'missingAuthorizations').map(MissingAuthorizationDtoFromJSON)),
     };
 }
 
@@ -100,13 +101,15 @@ export function AuthorizationExceptionDtoToJSONTyped(value?: AuthorizationExcept
         return value;
     }
 
+    checkRequestModel(value, ["type", "message", "code", "userId", "missingAuthorizations"], "AuthorizationExceptionDto");
+
     return {
         
         'type': value['type'],
         'message': value['message'],
         'code': value['code'],
         'userId': value['userId'],
-        'missingAuthorizations': value['missingAuthorizations'] == null ? undefined : ((value['missingAuthorizations'] as Array<any>).map(MissingAuthorizationDtoToJSON)),
+        'missingAuthorizations': value['missingAuthorizations'] == null ? undefined : (checkList(value['missingAuthorizations'], 'missingAuthorizations').map(MissingAuthorizationDtoToJSON)),
     };
 }
 

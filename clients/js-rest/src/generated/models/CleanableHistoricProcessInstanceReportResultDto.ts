@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -84,6 +84,7 @@ export function CleanableHistoricProcessInstanceReportResultDtoFromJSONTyped(jso
     if (json == null) {
         return json;
     }
+    checkModel(json, "CleanableHistoricProcessInstanceReportResultDto");
     return {
         
         'processDefinitionId': json['processDefinitionId'] === undefined ? undefined : json['processDefinitionId'] === null ? null : json['processDefinitionId'],
@@ -105,6 +106,8 @@ export function CleanableHistoricProcessInstanceReportResultDtoToJSONTyped(value
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["processDefinitionId", "processDefinitionKey", "processDefinitionName", "processDefinitionVersion", "historyTimeToLive", "finishedProcessInstanceCount", "cleanableProcessInstanceCount", "tenantId"], "CleanableHistoricProcessInstanceReportResultDto");
 
     return {
         

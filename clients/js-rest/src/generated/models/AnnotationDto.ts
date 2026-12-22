@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -55,6 +55,7 @@ export function AnnotationDtoFromJSONTyped(json: any, ignoreDiscriminator: boole
     if (json == null) {
         return json;
     }
+    checkModel(json, "AnnotationDto");
     return {
         
         'annotation': json['annotation'] === undefined ? undefined : json['annotation'] === null ? null : json['annotation'],
@@ -69,6 +70,8 @@ export function AnnotationDtoToJSONTyped(value?: AnnotationDto | null, ignoreDis
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["annotation"], "AnnotationDto");
 
     return {
         

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -121,6 +121,7 @@ export function HistoricDecisionOutputInstanceDtoFromJSONTyped(json: any, ignore
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricDecisionOutputInstanceDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -148,6 +149,8 @@ export function HistoricDecisionOutputInstanceDtoToJSONTyped(value?: HistoricDec
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "decisionInstanceId", "clauseId", "clauseName", "ruleId", "ruleOrder", "errorMessage", "variableName", "type", "createTime", "removalTime", "rootProcessInstanceId", "value", "valueInfo"], "HistoricDecisionOutputInstanceDto");
 
     return {
         

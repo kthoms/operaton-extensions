@@ -90,6 +90,7 @@ export class ProcessInstanceCommentApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessInstanceComment without sending the request
      */
     async deleteProcessInstanceCommentRequestOpts(requestParameters: DeleteProcessInstanceCommentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "commentId"], "deleteProcessInstanceComment");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -145,6 +146,7 @@ export class ProcessInstanceCommentApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessInstanceComments without sending the request
      */
     async deleteProcessInstanceCommentsRequestOpts(requestParameters: DeleteProcessInstanceCommentsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "deleteProcessInstanceComments");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -192,6 +194,7 @@ export class ProcessInstanceCommentApi extends runtime.BaseAPI {
      * Creates request options for getProcessInstanceComments without sending the request
      */
     async getProcessInstanceCommentsRequestOpts(requestParameters: GetProcessInstanceCommentsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getProcessInstanceComments");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -238,6 +241,7 @@ export class ProcessInstanceCommentApi extends runtime.BaseAPI {
      * Creates request options for updateProcessInstanceComment without sending the request
      */
     async updateProcessInstanceCommentRequestOpts(requestParameters: UpdateProcessInstanceCommentRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "commentDto"], "updateProcessInstanceComment");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',

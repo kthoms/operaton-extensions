@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { FetchExternalTasksDtoSortingInner } from './FetchExternalTasksDtoSortingInner';
 import {
     FetchExternalTasksDtoSortingInnerFromJSON,
@@ -98,14 +98,15 @@ export function FetchExternalTasksDtoFromJSONTyped(json: any, ignoreDiscriminato
     if (json == null) {
         return json;
     }
+    checkModel(json, "FetchExternalTasksDto");
     return {
         
         'workerId': json['workerId'],
         'maxTasks': json['maxTasks'],
         'usePriority': json['usePriority'] === undefined ? undefined : json['usePriority'] === null ? null : json['usePriority'],
         'asyncResponseTimeout': json['asyncResponseTimeout'] === undefined ? undefined : json['asyncResponseTimeout'] === null ? null : json['asyncResponseTimeout'],
-        'topics': json['topics'] === undefined ? undefined : json['topics'] === null ? null : ((json['topics'] as Array<any>).map(FetchExternalTaskTopicDtoFromJSON)),
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(FetchExternalTasksDtoSortingInnerFromJSON)),
+        'topics': json['topics'] === undefined ? undefined : json['topics'] === null ? null : (checkList(json['topics'], 'topics').map(FetchExternalTaskTopicDtoFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(FetchExternalTasksDtoSortingInnerFromJSON)),
     };
 }
 
@@ -118,14 +119,16 @@ export function FetchExternalTasksDtoToJSONTyped(value?: FetchExternalTasksDto |
         return value;
     }
 
+    checkRequestModel(value, ["workerId", "maxTasks", "usePriority", "asyncResponseTimeout", "topics", "sorting"], "FetchExternalTasksDto");
+
     return {
         
         'workerId': value['workerId'],
         'maxTasks': value['maxTasks'],
         'usePriority': value['usePriority'],
         'asyncResponseTimeout': value['asyncResponseTimeout'],
-        'topics': value['topics'] == null ? undefined : ((value['topics'] as Array<any>).map(FetchExternalTaskTopicDtoToJSON)),
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(FetchExternalTasksDtoSortingInnerToJSON)),
+        'topics': value['topics'] == null ? undefined : (checkList(value['topics'], 'topics').map(FetchExternalTaskTopicDtoToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(FetchExternalTasksDtoSortingInnerToJSON)),
     };
 }
 

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { VariableValueDto } from './VariableValueDto';
 import {
     VariableValueDtoFromJSON,
@@ -91,6 +91,7 @@ export function ExternalTaskFailureDtoFromJSONTyped(json: any, ignoreDiscriminat
     if (json == null) {
         return json;
     }
+    checkModel(json, "ExternalTaskFailureDto");
     return {
         
         'workerId': json['workerId'] == null ? undefined : json['workerId'],
@@ -111,6 +112,8 @@ export function ExternalTaskFailureDtoToJSONTyped(value?: ExternalTaskFailureDto
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["workerId", "errorMessage", "errorDetails", "retries", "retryTimeout", "variables", "localVariables"], "ExternalTaskFailureDto");
 
     return {
         

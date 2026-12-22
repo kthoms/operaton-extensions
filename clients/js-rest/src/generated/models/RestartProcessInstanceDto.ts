@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { RestartProcessInstanceModificationInstructionDto } from './RestartProcessInstanceModificationInstructionDto';
 import {
     RestartProcessInstanceModificationInstructionDtoFromJSON,
@@ -97,6 +97,7 @@ export function RestartProcessInstanceDtoFromJSONTyped(json: any, ignoreDiscrimi
     if (json == null) {
         return json;
     }
+    checkModel(json, "RestartProcessInstanceDto");
     return {
         
         'processInstanceIds': json['processInstanceIds'] === undefined ? undefined : json['processInstanceIds'] === null ? null : json['processInstanceIds'],
@@ -105,7 +106,7 @@ export function RestartProcessInstanceDtoFromJSONTyped(json: any, ignoreDiscrimi
         'skipIoMappings': json['skipIoMappings'] === undefined ? undefined : json['skipIoMappings'] === null ? null : json['skipIoMappings'],
         'initialVariables': json['initialVariables'] === undefined ? undefined : json['initialVariables'] === null ? null : json['initialVariables'],
         'withoutBusinessKey': json['withoutBusinessKey'] === undefined ? undefined : json['withoutBusinessKey'] === null ? null : json['withoutBusinessKey'],
-        'instructions': json['instructions'] === undefined ? undefined : json['instructions'] === null ? null : ((json['instructions'] as Array<any>).map(RestartProcessInstanceModificationInstructionDtoFromJSON)),
+        'instructions': json['instructions'] === undefined ? undefined : json['instructions'] === null ? null : (checkList(json['instructions'], 'instructions').map(RestartProcessInstanceModificationInstructionDtoFromJSON)),
     };
 }
 
@@ -118,6 +119,8 @@ export function RestartProcessInstanceDtoToJSONTyped(value?: RestartProcessInsta
         return value;
     }
 
+    checkRequestModel(value, ["processInstanceIds", "historicProcessInstanceQuery", "skipCustomListeners", "skipIoMappings", "initialVariables", "withoutBusinessKey", "instructions"], "RestartProcessInstanceDto");
+
     return {
         
         'processInstanceIds': value['processInstanceIds'],
@@ -126,7 +129,7 @@ export function RestartProcessInstanceDtoToJSONTyped(value?: RestartProcessInsta
         'skipIoMappings': value['skipIoMappings'],
         'initialVariables': value['initialVariables'],
         'withoutBusinessKey': value['withoutBusinessKey'],
-        'instructions': value['instructions'] == null ? undefined : ((value['instructions'] as Array<any>).map(RestartProcessInstanceModificationInstructionDtoToJSON)),
+        'instructions': value['instructions'] == null ? undefined : (checkList(value['instructions'], 'instructions').map(RestartProcessInstanceModificationInstructionDtoToJSON)),
     };
 }
 

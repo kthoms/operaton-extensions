@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * An External Task object with the following properties
  * @export
@@ -124,6 +124,7 @@ export function ExternalTaskDtoFromJSONTyped(json: any, ignoreDiscriminator: boo
     if (json == null) {
         return json;
     }
+    checkModel(json, "ExternalTaskDto");
     return {
         
         'activityId': json['activityId'] === undefined ? undefined : json['activityId'] === null ? null : json['activityId'],
@@ -155,6 +156,8 @@ export function ExternalTaskDtoToJSONTyped(value?: ExternalTaskDto | null, ignor
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["activityId", "activityInstanceId", "errorMessage", "executionId", "id", "lockExpirationTime", "processDefinitionId", "processDefinitionKey", "processDefinitionVersionTag", "processInstanceId", "tenantId", "retries", "suspended", "workerId", "topicName", "priority", "businessKey", "createTime"], "ExternalTaskDto");
 
     return {
         

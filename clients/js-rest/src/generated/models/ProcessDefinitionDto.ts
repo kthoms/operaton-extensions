@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -108,6 +108,7 @@ export function ProcessDefinitionDtoFromJSONTyped(json: any, ignoreDiscriminator
     if (json == null) {
         return json;
     }
+    checkModel(json, "ProcessDefinitionDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -135,6 +136,8 @@ export function ProcessDefinitionDtoToJSONTyped(value?: ProcessDefinitionDto | n
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "key", "category", "description", "name", "version", "resource", "deploymentId", "diagram", "suspended", "tenantId", "versionTag", "historyTimeToLive", "startableInTasklist"], "ProcessDefinitionDto");
 
     return {
         

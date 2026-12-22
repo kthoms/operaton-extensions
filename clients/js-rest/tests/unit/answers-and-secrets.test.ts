@@ -1400,6 +1400,8 @@ describe("encoded words in a file name, as measured on the engine", () => {
     ["a =?UTF-8?Q?b=20c?=.bpmn"], // after white space
     ["=?UTF-8?Q?a?= =?UTF-8?Q?b?="],
     ["=?UTF-8?Q??=x"],
+    ["=?UTF-8?Q?a\u00a0b?=.bpmn"], // the engine's white space is ASCII: a no-break space is text
+    ["=?UTF-8?Q?a\u3000b?=.bpmn"],
     ["=?ISO-8859-1?Q?a=E4?=.bpmn"],
     ["=?utf-8?q?a_b?=.bpmn"],
     // charsets that Java knows and TextDecoder does not: the engine decodes them
@@ -1422,6 +1424,11 @@ describe("encoded words in a file name, as measured on the engine", () => {
     ["=?UTF-8?X?a=20b?=.bpmn"],
     ["=??Q?a?=x"],
     ["what?.bpmn"],
+    ["\u00a0lead.bpmn"], // kept by the engine, not cut off like a space
+    ["trail\u00a0"],
+    ["\u3000lead.bpmn"],
+    ["trail\u3000"],
+    ["\u00a0=?UTF-8?Q?a=20b?=.bpmn"], // U+00A0 is not white space: not at the start of a word
   ])("is passed on unchanged: %j", (name) => {
     expect(parts(name)).toBe(1);
   });

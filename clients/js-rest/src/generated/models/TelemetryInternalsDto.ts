@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { TelemetryCountDto } from './TelemetryCountDto';
 import {
     TelemetryCountDtoFromJSON,
@@ -99,6 +99,7 @@ export function TelemetryInternalsDtoFromJSONTyped(json: any, ignoreDiscriminato
     if (json == null) {
         return json;
     }
+    checkModel(json, "TelemetryInternalsDto");
     return {
         
         'database': json['database'] == null ? undefined : AbstractVendorVersionInformationDtoFromJSON(json['database']),
@@ -120,6 +121,8 @@ export function TelemetryInternalsDtoToJSONTyped(value?: TelemetryInternalsDto |
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["database", "application-server", "operaton-integration", "commands", "metrics", "webapps", "jdk", "data-collection-start-date"], "TelemetryInternalsDto");
 
     return {
         

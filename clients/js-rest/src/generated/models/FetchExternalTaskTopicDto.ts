@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -126,6 +126,7 @@ export function FetchExternalTaskTopicDtoFromJSONTyped(json: any, ignoreDiscrimi
     if (json == null) {
         return json;
     }
+    checkModel(json, "FetchExternalTaskTopicDto");
     return {
         
         'topicName': json['topicName'],
@@ -154,6 +155,8 @@ export function FetchExternalTaskTopicDtoToJSONTyped(value?: FetchExternalTaskTo
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["topicName", "lockDuration", "variables", "localVariables", "businessKey", "processDefinitionId", "processDefinitionIdIn", "processDefinitionKey", "processDefinitionKeyIn", "processDefinitionVersionTag", "withoutTenantId", "tenantIdIn", "processVariables", "deserializeValues", "includeExtensionProperties"], "FetchExternalTaskTopicDto");
 
     return {
         

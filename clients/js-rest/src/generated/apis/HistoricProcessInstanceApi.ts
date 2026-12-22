@@ -641,6 +641,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteHistoricProcessInstance without sending the request
      */
     async deleteHistoricProcessInstanceRequestOpts(requestParameters: DeleteHistoricProcessInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "failIfNotExists"], "deleteHistoricProcessInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -692,6 +693,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteHistoricProcessInstancesAsync without sending the request
      */
     async deleteHistoricProcessInstancesAsyncRequestOpts(requestParameters: DeleteHistoricProcessInstancesAsyncRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["deleteHistoricProcessInstancesDto"], "deleteHistoricProcessInstancesAsync");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -733,6 +735,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for deleteHistoricVariableInstancesOfHistoricProcessInstance without sending the request
      */
     async deleteHistoricVariableInstancesOfHistoricProcessInstanceRequestOpts(requestParameters: DeleteHistoricVariableInstancesOfHistoricProcessInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "deleteHistoricVariableInstancesOfHistoricProcessInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -780,6 +783,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricProcessInstance without sending the request
      */
     async getHistoricProcessInstanceRequestOpts(requestParameters: GetHistoricProcessInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getHistoricProcessInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -826,6 +830,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricProcessInstanceDurationReport without sending the request
      */
     async getHistoricProcessInstanceDurationReportRequestOpts(requestParameters: GetHistoricProcessInstanceDurationReportRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["reportType", "periodUnit", "processDefinitionIdIn", "processDefinitionKeyIn", "startedBefore", "startedAfter"], "getHistoricProcessInstanceDurationReport");
         if (runtime.missing(requestParameters['reportType'])) {
             throw new runtime.RequiredError(
                 'reportType',
@@ -902,6 +907,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricProcessInstances without sending the request
      */
     async getHistoricProcessInstancesRequestOpts(requestParameters: GetHistoricProcessInstancesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["sortBy", "sortOrder", "firstResult", "maxResults", "processInstanceId", "processInstanceIds", "processInstanceIdNotIn", "processDefinitionId", "processDefinitionKey", "processDefinitionKeyIn", "processDefinitionName", "processDefinitionNameLike", "processDefinitionKeyNotIn", "processInstanceBusinessKey", "processInstanceBusinessKeyIn", "processInstanceBusinessKeyLike", "rootProcessInstances", "rootProcessInstanceId", "finished", "unfinished", "withJobsRetrying", "withIncidents", "withRootIncidents", "incidentIdIn", "incidentType", "incidentStatus", "incidentMessage", "incidentMessageLike", "startedBefore", "startedAfter", "finishedBefore", "finishedAfter", "executedActivityAfter", "executedActivityBefore", "executedJobAfter", "executedJobBefore", "startedBy", "superProcessInstanceId", "subProcessInstanceId", "superCaseInstanceId", "subCaseInstanceId", "caseInstanceId", "tenantIdIn", "withoutTenantId", "activityIdIn", "executedActivityIdIn", "activeActivityIdIn", "active", "suspended", "completed", "externallyTerminated", "internallyTerminated", "variables", "variableNamesIgnoreCase", "variableValuesIgnoreCase"], "getHistoricProcessInstances");
         const queryParameters: any = {};
 
         if (requestParameters['sortBy'] != null) {
@@ -1160,6 +1166,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for getHistoricProcessInstancesCount without sending the request
      */
     async getHistoricProcessInstancesCountRequestOpts(requestParameters: GetHistoricProcessInstancesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["processInstanceId", "processInstanceIds", "processInstanceIdNotIn", "processDefinitionId", "processDefinitionKey", "processDefinitionKeyIn", "processDefinitionName", "processDefinitionNameLike", "processDefinitionKeyNotIn", "processInstanceBusinessKey", "processInstanceBusinessKeyIn", "processInstanceBusinessKeyLike", "rootProcessInstances", "rootProcessInstanceId", "finished", "unfinished", "withJobsRetrying", "withIncidents", "withRootIncidents", "incidentIdIn", "incidentType", "incidentStatus", "incidentMessage", "incidentMessageLike", "startedBefore", "startedAfter", "finishedBefore", "finishedAfter", "executedActivityAfter", "executedActivityBefore", "executedJobAfter", "executedJobBefore", "startedBy", "superProcessInstanceId", "subProcessInstanceId", "superCaseInstanceId", "subCaseInstanceId", "caseInstanceId", "tenantIdIn", "withoutTenantId", "activityIdIn", "executedActivityIdIn", "activeActivityIdIn", "active", "suspended", "completed", "externallyTerminated", "internallyTerminated", "variables", "variableNamesIgnoreCase", "variableValuesIgnoreCase"], "getHistoricProcessInstancesCount");
         const queryParameters: any = {};
 
         if (requestParameters['processInstanceId'] != null) {
@@ -1402,6 +1409,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for queryHistoricProcessInstances without sending the request
      */
     async queryHistoricProcessInstancesRequestOpts(requestParameters: QueryHistoricProcessInstancesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "historicProcessInstanceQueryDto"], "queryHistoricProcessInstances");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {
@@ -1451,6 +1459,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for queryHistoricProcessInstancesCount without sending the request
      */
     async queryHistoricProcessInstancesCountRequestOpts(requestParameters: QueryHistoricProcessInstancesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["historicProcessInstanceQueryDto"], "queryHistoricProcessInstancesCount");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -1492,6 +1501,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
      * Creates request options for setRemovalTimeAsync without sending the request
      */
     async setRemovalTimeAsyncRequestOpts(requestParameters: SetRemovalTimeAsyncRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["setRemovalTimeToHistoricProcessInstancesDto"], "setRemovalTimeAsync");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

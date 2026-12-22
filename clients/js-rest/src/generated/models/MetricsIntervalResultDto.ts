@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -67,6 +67,7 @@ export function MetricsIntervalResultDtoFromJSONTyped(json: any, ignoreDiscrimin
     if (json == null) {
         return json;
     }
+    checkModel(json, "MetricsIntervalResultDto");
     return {
         
         'timestamp': json['timestamp'] === undefined ? undefined : json['timestamp'] === null ? null : (parseDateTime(json['timestamp'])),
@@ -84,6 +85,8 @@ export function MetricsIntervalResultDtoToJSONTyped(value?: MetricsIntervalResul
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["timestamp", "name", "reporter", "value"], "MetricsIntervalResultDto");
 
     return {
         

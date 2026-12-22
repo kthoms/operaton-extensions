@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { HistoricProcessInstanceQueryDto } from './HistoricProcessInstanceQueryDto';
 import {
     HistoricProcessInstanceQueryDtoFromJSON,
@@ -75,6 +75,7 @@ export function DeleteHistoricProcessInstancesDtoFromJSONTyped(json: any, ignore
     if (json == null) {
         return json;
     }
+    checkModel(json, "DeleteHistoricProcessInstancesDto");
     return {
         
         'historicProcessInstanceIds': json['historicProcessInstanceIds'] === undefined ? undefined : json['historicProcessInstanceIds'] === null ? null : json['historicProcessInstanceIds'],
@@ -92,6 +93,8 @@ export function DeleteHistoricProcessInstancesDtoToJSONTyped(value?: DeleteHisto
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["historicProcessInstanceIds", "historicProcessInstanceQuery", "deleteReason", "failIfNotExists"], "DeleteHistoricProcessInstancesDto");
 
     return {
         

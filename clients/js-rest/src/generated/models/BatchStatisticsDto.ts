@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -128,6 +128,7 @@ export function BatchStatisticsDtoFromJSONTyped(json: any, ignoreDiscriminator: 
     if (json == null) {
         return json;
     }
+    checkModel(json, "BatchStatisticsDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -158,6 +159,8 @@ export function BatchStatisticsDtoToJSONTyped(value?: BatchStatisticsDto | null,
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "type", "totalJobs", "jobsCreated", "batchJobsPerSeed", "invocationsPerBatchJob", "seedJobDefinitionId", "monitorJobDefinitionId", "batchJobDefinitionId", "suspended", "tenantId", "createUserId", "startTime", "executionStartTime", "remainingJobs", "completedJobs", "failedJobs"], "BatchStatisticsDto");
 
     return {
         

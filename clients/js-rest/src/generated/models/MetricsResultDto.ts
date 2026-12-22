@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -55,6 +55,7 @@ export function MetricsResultDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
     if (json == null) {
         return json;
     }
+    checkModel(json, "MetricsResultDto");
     return {
         
         'result': json['result'] === undefined ? undefined : json['result'] === null ? null : json['result'],
@@ -69,6 +70,8 @@ export function MetricsResultDtoToJSONTyped(value?: MetricsResultDto | null, ign
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["result"], "MetricsResultDto");
 
     return {
         

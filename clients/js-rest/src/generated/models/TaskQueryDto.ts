@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { TaskQueryDtoSortingInner } from './TaskQueryDtoSortingInner';
 import {
     TaskQueryDtoSortingInnerFromJSON,
@@ -641,6 +641,7 @@ export function TaskQueryDtoFromJSONTyped(json: any, ignoreDiscriminator: boolea
     if (json == null) {
         return json;
     }
+    checkModel(json, "TaskQueryDto");
     return {
         
         'taskId': json['taskId'] === undefined ? undefined : json['taskId'] === null ? null : json['taskId'],
@@ -732,14 +733,14 @@ export function TaskQueryDtoFromJSONTyped(json: any, ignoreDiscriminator: boolea
         'withoutCandidateUsers': json['withoutCandidateUsers'] === undefined ? undefined : json['withoutCandidateUsers'] === null ? null : json['withoutCandidateUsers'],
         'active': json['active'] === undefined ? undefined : json['active'] === null ? null : json['active'],
         'suspended': json['suspended'] === undefined ? undefined : json['suspended'] === null ? null : json['suspended'],
-        'taskVariables': json['taskVariables'] === undefined ? undefined : json['taskVariables'] === null ? null : ((json['taskVariables'] as Array<any>).map(VariableQueryParameterDtoFromJSON)),
-        'processVariables': json['processVariables'] === undefined ? undefined : json['processVariables'] === null ? null : ((json['processVariables'] as Array<any>).map(VariableQueryParameterDtoFromJSON)),
-        'caseInstanceVariables': json['caseInstanceVariables'] === undefined ? undefined : json['caseInstanceVariables'] === null ? null : ((json['caseInstanceVariables'] as Array<any>).map(VariableQueryParameterDtoFromJSON)),
+        'taskVariables': json['taskVariables'] === undefined ? undefined : json['taskVariables'] === null ? null : (checkList(json['taskVariables'], 'taskVariables').map(VariableQueryParameterDtoFromJSON)),
+        'processVariables': json['processVariables'] === undefined ? undefined : json['processVariables'] === null ? null : (checkList(json['processVariables'], 'processVariables').map(VariableQueryParameterDtoFromJSON)),
+        'caseInstanceVariables': json['caseInstanceVariables'] === undefined ? undefined : json['caseInstanceVariables'] === null ? null : (checkList(json['caseInstanceVariables'], 'caseInstanceVariables').map(VariableQueryParameterDtoFromJSON)),
         'variableNamesIgnoreCase': json['variableNamesIgnoreCase'] === undefined ? undefined : json['variableNamesIgnoreCase'] === null ? null : json['variableNamesIgnoreCase'],
         'variableValuesIgnoreCase': json['variableValuesIgnoreCase'] === undefined ? undefined : json['variableValuesIgnoreCase'] === null ? null : json['variableValuesIgnoreCase'],
         'parentTaskId': json['parentTaskId'] === undefined ? undefined : json['parentTaskId'] === null ? null : json['parentTaskId'],
-        'orQueries': json['orQueries'] === undefined ? undefined : json['orQueries'] === null ? null : ((json['orQueries'] as Array<any>).map(TaskQueryDtoFromJSON)),
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(TaskQueryDtoSortingInnerFromJSON)),
+        'orQueries': json['orQueries'] === undefined ? undefined : json['orQueries'] === null ? null : (checkList(json['orQueries'], 'orQueries').map(TaskQueryDtoFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(TaskQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -751,6 +752,8 @@ export function TaskQueryDtoToJSONTyped(value?: TaskQueryDto | null, ignoreDiscr
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["taskId", "taskIdIn", "processInstanceId", "processInstanceIdIn", "processInstanceBusinessKey", "processInstanceBusinessKeyExpression", "processInstanceBusinessKeyIn", "processInstanceBusinessKeyLike", "processInstanceBusinessKeyLikeExpression", "processDefinitionId", "processDefinitionKey", "processDefinitionKeyIn", "processDefinitionName", "processDefinitionNameLike", "executionId", "caseInstanceId", "caseInstanceBusinessKey", "caseInstanceBusinessKeyLike", "caseDefinitionId", "caseDefinitionKey", "caseDefinitionName", "caseDefinitionNameLike", "caseExecutionId", "activityInstanceIdIn", "tenantIdIn", "withoutTenantId", "assignee", "assigneeExpression", "assigneeLike", "assigneeLikeExpression", "assigneeIn", "assigneeNotIn", "owner", "ownerExpression", "candidateGroup", "candidateGroupLike", "candidateGroupExpression", "candidateUser", "candidateUserExpression", "includeAssignedTasks", "involvedUser", "involvedUserExpression", "assigned", "unassigned", "taskDefinitionKey", "taskDefinitionKeyIn", "taskDefinitionKeyNotIn", "taskDefinitionKeyLike", "name", "nameNotEqual", "nameLike", "nameNotLike", "description", "descriptionLike", "priority", "maxPriority", "minPriority", "dueDate", "dueDateExpression", "dueAfter", "dueAfterExpression", "dueBefore", "dueBeforeExpression", "withoutDueDate", "followUpDate", "followUpDateExpression", "followUpAfter", "followUpAfterExpression", "followUpBefore", "followUpBeforeExpression", "followUpBeforeOrNotExistent", "followUpBeforeOrNotExistentExpression", "createdOn", "createdOnExpression", "createdAfter", "createdAfterExpression", "createdBefore", "createdBeforeExpression", "updatedAfter", "updatedAfterExpression", "delegationState", "candidateGroups", "candidateGroupsExpression", "withCandidateGroups", "withoutCandidateGroups", "withCandidateUsers", "withoutCandidateUsers", "active", "suspended", "taskVariables", "processVariables", "caseInstanceVariables", "variableNamesIgnoreCase", "variableValuesIgnoreCase", "parentTaskId", "orQueries", "sorting"], "TaskQueryDto");
 
     return {
         
@@ -843,14 +846,14 @@ export function TaskQueryDtoToJSONTyped(value?: TaskQueryDto | null, ignoreDiscr
         'withoutCandidateUsers': value['withoutCandidateUsers'],
         'active': value['active'],
         'suspended': value['suspended'],
-        'taskVariables': value['taskVariables'] == null ? undefined : ((value['taskVariables'] as Array<any>).map(VariableQueryParameterDtoToJSON)),
-        'processVariables': value['processVariables'] == null ? undefined : ((value['processVariables'] as Array<any>).map(VariableQueryParameterDtoToJSON)),
-        'caseInstanceVariables': value['caseInstanceVariables'] == null ? undefined : ((value['caseInstanceVariables'] as Array<any>).map(VariableQueryParameterDtoToJSON)),
+        'taskVariables': value['taskVariables'] == null ? undefined : (checkList(value['taskVariables'], 'taskVariables').map(VariableQueryParameterDtoToJSON)),
+        'processVariables': value['processVariables'] == null ? undefined : (checkList(value['processVariables'], 'processVariables').map(VariableQueryParameterDtoToJSON)),
+        'caseInstanceVariables': value['caseInstanceVariables'] == null ? undefined : (checkList(value['caseInstanceVariables'], 'caseInstanceVariables').map(VariableQueryParameterDtoToJSON)),
         'variableNamesIgnoreCase': value['variableNamesIgnoreCase'],
         'variableValuesIgnoreCase': value['variableValuesIgnoreCase'],
         'parentTaskId': value['parentTaskId'],
-        'orQueries': value['orQueries'] == null ? undefined : ((value['orQueries'] as Array<any>).map(TaskQueryDtoToJSON)),
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(TaskQueryDtoSortingInnerToJSON)),
+        'orQueries': value['orQueries'] == null ? undefined : (checkList(value['orQueries'], 'orQueries').map(TaskQueryDtoToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(TaskQueryDtoSortingInnerToJSON)),
     };
 }
 

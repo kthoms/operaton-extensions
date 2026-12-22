@@ -35,7 +35,13 @@ import {
     callSignal,
     checkConfiguration,
     checkHeaders,
+    checkList,
+    checkMap,
+    checkModel,
+    checkRequestModel,
+    checkRequestParameters,
     describeFailure,
+    formText,
     jsonBody,
     keepCallGuards,
     mergeHeaders,
@@ -48,7 +54,7 @@ import {
     withoutContentTypeForForm,
 } from "../http";
 
-export { appendFilePart, checkVoidResponse, missing, pathParameter };
+export { appendFilePart, checkList, checkModel, checkRequestModel, checkRequestParameters, checkVoidResponse, formText, missing, pathParameter };
 export type { NamedContent };
 
 export const BASE_PATH: string = "http://localhost:8080/engine-rest".replace(/\/+$/, "");
@@ -284,6 +290,8 @@ export class BaseAPI {
             }
         }
         fetchParams = { url: fetchParams.url, init: keepCallGuards(init, fetchParams.init) };
+        // a Content-Type that a middleware set is held to the body as well
+        fetchParams.init.headers = withoutContentTypeForForm(fetchParams.init.headers, fetchParams.init.body);
         checkHeaders(fetchParams.init.headers, this.configuration.fetchApi === undefined);
         let response: Response | undefined = undefined;
         try {
@@ -488,7 +496,7 @@ export function parseDateTime(value: any): Date {
 
 export function mapValues(data: any, fn: (item: any) => any): { [key: string]: any } {
     const result: { [key: string]: any } = {};
-    for (const key of Object.keys(data)) {
+    for (const key of Object.keys(checkMap(data))) {
         result[key] = fn(data[key]);
     }
     return result;

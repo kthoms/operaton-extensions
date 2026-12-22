@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { AtomLink } from './AtomLink';
 import {
     AtomLinkFromJSON,
@@ -97,9 +97,10 @@ export function ProcessInstanceDtoFromJSONTyped(json: any, ignoreDiscriminator: 
     if (json == null) {
         return json;
     }
+    checkModel(json, "ProcessInstanceDto");
     return {
         
-        'links': json['links'] === undefined ? undefined : json['links'] === null ? null : ((json['links'] as Array<any>).map(AtomLinkFromJSON)),
+        'links': json['links'] === undefined ? undefined : json['links'] === null ? null : (checkList(json['links'], 'links').map(AtomLinkFromJSON)),
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
         'definitionId': json['definitionId'] === undefined ? undefined : json['definitionId'] === null ? null : json['definitionId'],
         'definitionKey': json['definitionKey'] === undefined ? undefined : json['definitionKey'] === null ? null : json['definitionKey'],
@@ -120,9 +121,11 @@ export function ProcessInstanceDtoToJSONTyped(value?: ProcessInstanceDto | null,
         return value;
     }
 
+    checkRequestModel(value, ["links", "id", "definitionId", "definitionKey", "businessKey", "caseInstanceId", "ended", "suspended", "tenantId"], "ProcessInstanceDto");
+
     return {
         
-        'links': value['links'] == null ? undefined : ((value['links'] as Array<any>).map(AtomLinkToJSON)),
+        'links': value['links'] == null ? undefined : (checkList(value['links'], 'links').map(AtomLinkToJSON)),
         'id': value['id'],
         'definitionId': value['definitionId'],
         'definitionKey': value['definitionKey'],

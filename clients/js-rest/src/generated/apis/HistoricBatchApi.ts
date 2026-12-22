@@ -190,6 +190,7 @@ export class HistoricBatchApi extends runtime.BaseAPI {
      * Creates request options for deleteHistoricBatch without sending the request
      */
     async deleteHistoricBatchRequestOpts(requestParameters: DeleteHistoricBatchRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "deleteHistoricBatch");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -237,6 +238,7 @@ export class HistoricBatchApi extends runtime.BaseAPI {
      * Creates request options for getCleanableHistoricBatchesReport without sending the request
      */
     async getCleanableHistoricBatchesReportRequestOpts(requestParameters: GetCleanableHistoricBatchesReportRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["sortBy", "sortOrder", "firstResult", "maxResults"], "getCleanableHistoricBatchesReport");
         const queryParameters: any = {};
 
         if (requestParameters['sortBy'] != null) {
@@ -329,6 +331,7 @@ export class HistoricBatchApi extends runtime.BaseAPI {
      * Creates request options for getHistoricBatch without sending the request
      */
     async getHistoricBatchRequestOpts(requestParameters: GetHistoricBatchRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getHistoricBatch");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -375,6 +378,7 @@ export class HistoricBatchApi extends runtime.BaseAPI {
      * Creates request options for getHistoricBatches without sending the request
      */
     async getHistoricBatchesRequestOpts(requestParameters: GetHistoricBatchesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["batchId", "type", "completed", "tenantIdIn", "withoutTenantId", "sortBy", "sortOrder", "firstResult", "maxResults"], "getHistoricBatches");
         const queryParameters: any = {};
 
         if (requestParameters['batchId'] != null) {
@@ -449,6 +453,7 @@ export class HistoricBatchApi extends runtime.BaseAPI {
      * Creates request options for getHistoricBatchesCount without sending the request
      */
     async getHistoricBatchesCountRequestOpts(requestParameters: GetHistoricBatchesCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["batchId", "type", "completed", "tenantIdIn", "withoutTenantId"], "getHistoricBatchesCount");
         const queryParameters: any = {};
 
         if (requestParameters['batchId'] != null) {
@@ -507,6 +512,7 @@ export class HistoricBatchApi extends runtime.BaseAPI {
      * Creates request options for setRemovalTimeAsyncHistoricBatch without sending the request
      */
     async setRemovalTimeAsyncHistoricBatchRequestOpts(requestParameters: SetRemovalTimeAsyncHistoricBatchRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["setRemovalTimeToHistoricBatchesDto"], "setRemovalTimeAsyncHistoricBatch");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

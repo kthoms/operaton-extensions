@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -80,6 +80,7 @@ export function ProcessDefinitionSuspensionStateDtoFromJSONTyped(json: any, igno
     if (json == null) {
         return json;
     }
+    checkModel(json, "ProcessDefinitionSuspensionStateDto");
     return {
         
         'suspended': json['suspended'] === undefined ? undefined : json['suspended'] === null ? null : json['suspended'],
@@ -98,6 +99,8 @@ export function ProcessDefinitionSuspensionStateDtoToJSONTyped(value?: ProcessDe
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["suspended", "processDefinitionId", "processDefinitionKey", "includeProcessInstances", "executionDate"], "ProcessDefinitionSuspensionStateDto");
 
     return {
         

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -85,6 +85,7 @@ export function EventSubscriptionDtoFromJSONTyped(json: any, ignoreDiscriminator
     if (json == null) {
         return json;
     }
+    checkModel(json, "EventSubscriptionDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -106,6 +107,8 @@ export function EventSubscriptionDtoToJSONTyped(value?: EventSubscriptionDto | n
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "eventType", "eventName", "executionId", "processInstanceId", "activityId", "createdDate", "tenantId"], "EventSubscriptionDto");
 
     return {
         

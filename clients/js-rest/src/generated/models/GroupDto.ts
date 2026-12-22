@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -63,6 +63,7 @@ export function GroupDtoFromJSONTyped(json: any, ignoreDiscriminator: boolean): 
     if (json == null) {
         return json;
     }
+    checkModel(json, "GroupDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -79,6 +80,8 @@ export function GroupDtoToJSONTyped(value?: GroupDto | null, ignoreDiscriminator
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "name", "type"], "GroupDto");
 
     return {
         

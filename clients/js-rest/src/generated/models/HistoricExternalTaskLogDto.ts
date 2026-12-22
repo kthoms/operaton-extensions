@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 /**
  * 
  * @export
@@ -141,6 +141,7 @@ export function HistoricExternalTaskLogDtoFromJSONTyped(json: any, ignoreDiscrim
     if (json == null) {
         return json;
     }
+    checkModel(json, "HistoricExternalTaskLogDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -175,6 +176,8 @@ export function HistoricExternalTaskLogDtoToJSONTyped(value?: HistoricExternalTa
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "externalTaskId", "timestamp", "topicName", "workerId", "retries", "priority", "errorMessage", "activityId", "activityInstanceId", "executionId", "processInstanceId", "processDefinitionId", "processDefinitionKey", "tenantId", "creationLog", "failureLog", "successLog", "deletionLog", "removalTime", "rootProcessInstanceId"], "HistoricExternalTaskLogDto");
 
     return {
         

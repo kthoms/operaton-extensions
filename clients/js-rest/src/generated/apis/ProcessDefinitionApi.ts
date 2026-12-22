@@ -1072,6 +1072,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessDefinition without sending the request
      */
     async deleteProcessDefinitionRequestOpts(requestParameters: DeleteProcessDefinitionRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "cascade", "skipCustomListeners", "skipIoMappings"], "deleteProcessDefinition");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1131,6 +1132,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessDefinitionsByKey without sending the request
      */
     async deleteProcessDefinitionsByKeyRequestOpts(requestParameters: DeleteProcessDefinitionsByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "cascade", "skipCustomListeners", "skipIoMappings"], "deleteProcessDefinitionsByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1190,6 +1192,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for deleteProcessDefinitionsByKeyAndTenantId without sending the request
      */
     async deleteProcessDefinitionsByKeyAndTenantIdRequestOpts(requestParameters: DeleteProcessDefinitionsByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId", "cascade", "skipCustomListeners", "skipIoMappings"], "deleteProcessDefinitionsByKeyAndTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1257,6 +1260,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getActivityStatistics without sending the request
      */
     async getActivityStatisticsRequestOpts(requestParameters: GetActivityStatisticsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "failedJobs", "incidents", "incidentsForType"], "getActivityStatistics");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1315,6 +1319,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getActivityStatisticsByProcessDefinitionKey without sending the request
      */
     async getActivityStatisticsByProcessDefinitionKeyRequestOpts(requestParameters: GetActivityStatisticsByProcessDefinitionKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "failedJobs", "incidents", "incidentsForType"], "getActivityStatisticsByProcessDefinitionKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1373,6 +1378,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getActivityStatisticsByProcessDefinitionKeyAndTenantId without sending the request
      */
     async getActivityStatisticsByProcessDefinitionKeyAndTenantIdRequestOpts(requestParameters: GetActivityStatisticsByProcessDefinitionKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId", "failedJobs", "incidents", "incidentsForType"], "getActivityStatisticsByProcessDefinitionKeyAndTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1439,6 +1445,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDeployedStartForm without sending the request
      */
     async getDeployedStartFormRequestOpts(requestParameters: GetDeployedStartFormRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getDeployedStartForm");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1485,6 +1492,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDeployedStartFormByKey without sending the request
      */
     async getDeployedStartFormByKeyRequestOpts(requestParameters: GetDeployedStartFormByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key"], "getDeployedStartFormByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1531,6 +1539,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDeployedStartFormByKeyAndTenantId without sending the request
      */
     async getDeployedStartFormByKeyAndTenantIdRequestOpts(requestParameters: GetDeployedStartFormByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId"], "getDeployedStartFormByKeyAndTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1585,6 +1594,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getLatestProcessDefinitionByTenantId without sending the request
      */
     async getLatestProcessDefinitionByTenantIdRequestOpts(requestParameters: GetLatestProcessDefinitionByTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId"], "getLatestProcessDefinitionByTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1639,6 +1649,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinition without sending the request
      */
     async getProcessDefinitionRequestOpts(requestParameters: GetProcessDefinitionRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getProcessDefinition");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1685,6 +1696,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionBpmn20Xml without sending the request
      */
     async getProcessDefinitionBpmn20XmlRequestOpts(requestParameters: GetProcessDefinitionBpmn20XmlRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getProcessDefinitionBpmn20Xml");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1731,6 +1743,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionBpmn20XmlByKey without sending the request
      */
     async getProcessDefinitionBpmn20XmlByKeyRequestOpts(requestParameters: GetProcessDefinitionBpmn20XmlByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key"], "getProcessDefinitionBpmn20XmlByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1777,6 +1790,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionBpmn20XmlByKeyAndTenantId without sending the request
      */
     async getProcessDefinitionBpmn20XmlByKeyAndTenantIdRequestOpts(requestParameters: GetProcessDefinitionBpmn20XmlByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId"], "getProcessDefinitionBpmn20XmlByKeyAndTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1831,6 +1845,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionByKey without sending the request
      */
     async getProcessDefinitionByKeyRequestOpts(requestParameters: GetProcessDefinitionByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key"], "getProcessDefinitionByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1877,6 +1892,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionDiagram without sending the request
      */
     async getProcessDefinitionDiagramRequestOpts(requestParameters: GetProcessDefinitionDiagramRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getProcessDefinitionDiagram");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1930,6 +1946,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionDiagramByKey without sending the request
      */
     async getProcessDefinitionDiagramByKeyRequestOpts(requestParameters: GetProcessDefinitionDiagramByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key"], "getProcessDefinitionDiagramByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1983,6 +2000,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionDiagramByKeyAndTenantId without sending the request
      */
     async getProcessDefinitionDiagramByKeyAndTenantIdRequestOpts(requestParameters: GetProcessDefinitionDiagramByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId"], "getProcessDefinitionDiagramByKeyAndTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -2044,6 +2062,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionStatistics without sending the request
      */
     async getProcessDefinitionStatisticsRequestOpts(requestParameters: GetProcessDefinitionStatisticsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["failedJobs", "incidents", "incidentsForType", "rootIncidents"], "getProcessDefinitionStatistics");
         const queryParameters: any = {};
 
         if (requestParameters['failedJobs'] != null) {
@@ -2098,6 +2117,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitions without sending the request
      */
     async getProcessDefinitionsRequestOpts(requestParameters: GetProcessDefinitionsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["processDefinitionId", "processDefinitionIdIn", "name", "nameLike", "deploymentId", "deployedAfter", "deployedAt", "key", "keysIn", "keyLike", "category", "categoryLike", "version", "latestVersion", "resourceName", "resourceNameLike", "startableBy", "active", "suspended", "incidentId", "incidentType", "incidentMessage", "incidentMessageLike", "tenantIdIn", "withoutTenantId", "includeProcessDefinitionsWithoutTenantId", "versionTag", "versionTagLike", "withoutVersionTag", "startableInTasklist", "notStartableInTasklist", "startablePermissionCheck", "sortBy", "sortOrder", "firstResult", "maxResults"], "getProcessDefinitions");
         const queryParameters: any = {};
 
         if (requestParameters['processDefinitionId'] != null) {
@@ -2280,6 +2300,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getProcessDefinitionsCount without sending the request
      */
     async getProcessDefinitionsCountRequestOpts(requestParameters: GetProcessDefinitionsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["processDefinitionId", "processDefinitionIdIn", "name", "nameLike", "deploymentId", "deployedAfter", "deployedAt", "key", "keysIn", "keyLike", "category", "categoryLike", "version", "latestVersion", "resourceName", "resourceNameLike", "startableBy", "active", "suspended", "incidentId", "incidentType", "incidentMessage", "incidentMessageLike", "tenantIdIn", "withoutTenantId", "includeProcessDefinitionsWithoutTenantId", "versionTag", "versionTagLike", "withoutVersionTag", "startableInTasklist", "notStartableInTasklist", "startablePermissionCheck"], "getProcessDefinitionsCount");
         const queryParameters: any = {};
 
         if (requestParameters['processDefinitionId'] != null) {
@@ -2446,6 +2467,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getRenderedStartForm without sending the request
      */
     async getRenderedStartFormRequestOpts(requestParameters: GetRenderedStartFormRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getRenderedStartForm");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -2492,6 +2514,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getRenderedStartFormByKey without sending the request
      */
     async getRenderedStartFormByKeyRequestOpts(requestParameters: GetRenderedStartFormByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key"], "getRenderedStartFormByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -2538,6 +2561,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getRenderedStartFormByKeyAndTenantId without sending the request
      */
     async getRenderedStartFormByKeyAndTenantIdRequestOpts(requestParameters: GetRenderedStartFormByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId"], "getRenderedStartFormByKeyAndTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -2592,6 +2616,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStartForm without sending the request
      */
     async getStartFormRequestOpts(requestParameters: GetStartFormRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getStartForm");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -2638,6 +2663,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStartFormByKey without sending the request
      */
     async getStartFormByKeyRequestOpts(requestParameters: GetStartFormByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key"], "getStartFormByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -2684,6 +2710,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStartFormByKeyAndTenantId without sending the request
      */
     async getStartFormByKeyAndTenantIdRequestOpts(requestParameters: GetStartFormByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId"], "getStartFormByKeyAndTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -2738,6 +2765,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStartFormVariables without sending the request
      */
     async getStartFormVariablesRequestOpts(requestParameters: GetStartFormVariablesRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "variableNames", "deserializeValues"], "getStartFormVariables");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -2792,6 +2820,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStartFormVariablesByKey without sending the request
      */
     async getStartFormVariablesByKeyRequestOpts(requestParameters: GetStartFormVariablesByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "variableNames", "deserializeValues"], "getStartFormVariablesByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -2846,6 +2875,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStartFormVariablesByKeyAndTenantId without sending the request
      */
     async getStartFormVariablesByKeyAndTenantIdRequestOpts(requestParameters: GetStartFormVariablesByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId", "variableNames", "deserializeValues"], "getStartFormVariablesByKeyAndTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -2908,6 +2938,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getStaticCalledProcessDefinitions without sending the request
      */
     async getStaticCalledProcessDefinitionsRequestOpts(requestParameters: GetStaticCalledProcessDefinitionsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getStaticCalledProcessDefinitions");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -2954,6 +2985,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for restartProcessInstance without sending the request
      */
     async restartProcessInstanceRequestOpts(requestParameters: RestartProcessInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "restartProcessInstanceDto"], "restartProcessInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -3004,6 +3036,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for restartProcessInstanceAsyncOperation without sending the request
      */
     async restartProcessInstanceAsyncOperationRequestOpts(requestParameters: RestartProcessInstanceAsyncOperationRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "restartProcessInstanceDto"], "restartProcessInstanceAsyncOperation");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -3053,6 +3086,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for startProcessInstance without sending the request
      */
     async startProcessInstanceRequestOpts(requestParameters: StartProcessInstanceRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "startProcessInstanceDto"], "startProcessInstance");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -3102,6 +3136,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for startProcessInstanceByKey without sending the request
      */
     async startProcessInstanceByKeyRequestOpts(requestParameters: StartProcessInstanceByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "startProcessInstanceDto"], "startProcessInstanceByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -3151,6 +3186,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for startProcessInstanceByKeyAndTenantId without sending the request
      */
     async startProcessInstanceByKeyAndTenantIdRequestOpts(requestParameters: StartProcessInstanceByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId", "startProcessInstanceDto"], "startProcessInstanceByKeyAndTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -3208,6 +3244,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for submitForm without sending the request
      */
     async submitFormRequestOpts(requestParameters: SubmitFormRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "startProcessInstanceFormDto"], "submitForm");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -3257,6 +3294,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for submitFormByKey without sending the request
      */
     async submitFormByKeyRequestOpts(requestParameters: SubmitFormByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "startProcessInstanceFormDto"], "submitFormByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -3306,6 +3344,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for submitFormByKeyAndTenantId without sending the request
      */
     async submitFormByKeyAndTenantIdRequestOpts(requestParameters: SubmitFormByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId", "startProcessInstanceFormDto"], "submitFormByKeyAndTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -3363,6 +3402,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateHistoryTimeToLiveByProcessDefinitionId without sending the request
      */
     async updateHistoryTimeToLiveByProcessDefinitionIdRequestOpts(requestParameters: UpdateHistoryTimeToLiveByProcessDefinitionIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "historyTimeToLiveDto"], "updateHistoryTimeToLiveByProcessDefinitionId");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -3413,6 +3453,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateHistoryTimeToLiveByProcessDefinitionKey without sending the request
      */
     async updateHistoryTimeToLiveByProcessDefinitionKeyRequestOpts(requestParameters: UpdateHistoryTimeToLiveByProcessDefinitionKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "historyTimeToLiveDto"], "updateHistoryTimeToLiveByProcessDefinitionKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -3463,6 +3504,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId without sending the request
      */
     async updateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdRequestOpts(requestParameters: UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId", "historyTimeToLiveDto"], "updateHistoryTimeToLiveByProcessDefinitionKeyAndTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -3521,6 +3563,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateProcessDefinitionSuspensionState without sending the request
      */
     async updateProcessDefinitionSuspensionStateRequestOpts(requestParameters: UpdateProcessDefinitionSuspensionStateRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["processDefinitionSuspensionStateDto"], "updateProcessDefinitionSuspensionState");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -3563,6 +3606,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateProcessDefinitionSuspensionStateById without sending the request
      */
     async updateProcessDefinitionSuspensionStateByIdRequestOpts(requestParameters: UpdateProcessDefinitionSuspensionStateByIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "processDefinitionSuspensionStateDto"], "updateProcessDefinitionSuspensionStateById");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -3613,6 +3657,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateProcessDefinitionSuspensionStateByKey without sending the request
      */
     async updateProcessDefinitionSuspensionStateByKeyRequestOpts(requestParameters: UpdateProcessDefinitionSuspensionStateByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "processDefinitionSuspensionStateDto"], "updateProcessDefinitionSuspensionStateByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -3663,6 +3708,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateProcessDefinitionSuspensionStateByKeyAndTenantId without sending the request
      */
     async updateProcessDefinitionSuspensionStateByKeyAndTenantIdRequestOpts(requestParameters: UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId", "processDefinitionSuspensionStateDto"], "updateProcessDefinitionSuspensionStateByKeyAndTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',

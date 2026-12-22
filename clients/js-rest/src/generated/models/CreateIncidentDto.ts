@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -63,6 +63,7 @@ export function CreateIncidentDtoFromJSONTyped(json: any, ignoreDiscriminator: b
     if (json == null) {
         return json;
     }
+    checkModel(json, "CreateIncidentDto");
     return {
         
         'incidentType': json['incidentType'] === undefined ? undefined : json['incidentType'] === null ? null : json['incidentType'],
@@ -79,6 +80,8 @@ export function CreateIncidentDtoToJSONTyped(value?: CreateIncidentDto | null, i
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["incidentType", "configuration", "message"], "CreateIncidentDto");
 
     return {
         

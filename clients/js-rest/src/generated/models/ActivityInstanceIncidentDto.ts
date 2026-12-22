@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * An activity instance, incident pair.
  * @export
@@ -59,6 +59,7 @@ export function ActivityInstanceIncidentDtoFromJSONTyped(json: any, ignoreDiscri
     if (json == null) {
         return json;
     }
+    checkModel(json, "ActivityInstanceIncidentDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -74,6 +75,8 @@ export function ActivityInstanceIncidentDtoToJSONTyped(value?: ActivityInstanceI
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "activityId"], "ActivityInstanceIncidentDto");
 
     return {
         

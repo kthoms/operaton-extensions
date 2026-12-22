@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -55,6 +55,7 @@ export function TelemetryConfigurationDtoFromJSONTyped(json: any, ignoreDiscrimi
     if (json == null) {
         return json;
     }
+    checkModel(json, "TelemetryConfigurationDto");
     return {
         
         'enableTelemetry': json['enableTelemetry'] === undefined ? undefined : json['enableTelemetry'] === null ? null : json['enableTelemetry'],
@@ -69,6 +70,8 @@ export function TelemetryConfigurationDtoToJSONTyped(value?: TelemetryConfigurat
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["enableTelemetry"], "TelemetryConfigurationDto");
 
     return {
         

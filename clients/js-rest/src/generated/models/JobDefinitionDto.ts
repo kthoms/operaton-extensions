@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -98,6 +98,7 @@ export function JobDefinitionDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
     if (json == null) {
         return json;
     }
+    checkModel(json, "JobDefinitionDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -121,6 +122,8 @@ export function JobDefinitionDtoToJSONTyped(value?: JobDefinitionDto | null, ign
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["id", "processDefinitionId", "processDefinitionKey", "activityId", "jobType", "jobConfiguration", "overridingJobPriority", "suspended", "tenantId", "deploymentId"], "JobDefinitionDto");
 
     return {
         

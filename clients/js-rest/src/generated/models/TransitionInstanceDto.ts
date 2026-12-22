@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { ActivityInstanceIncidentDto } from './ActivityInstanceIncidentDto';
 import {
     ActivityInstanceIncidentDtoFromJSON,
@@ -101,6 +101,7 @@ export function TransitionInstanceDtoFromJSONTyped(json: any, ignoreDiscriminato
     if (json == null) {
         return json;
     }
+    checkModel(json, "TransitionInstanceDto");
     return {
         
         'id': json['id'] === undefined ? undefined : json['id'] === null ? null : json['id'],
@@ -112,7 +113,7 @@ export function TransitionInstanceDtoFromJSONTyped(json: any, ignoreDiscriminato
         'processDefinitionId': json['processDefinitionId'] === undefined ? undefined : json['processDefinitionId'] === null ? null : json['processDefinitionId'],
         'executionId': json['executionId'] === undefined ? undefined : json['executionId'] === null ? null : json['executionId'],
         'incidentIds': json['incidentIds'] === undefined ? undefined : json['incidentIds'] === null ? null : json['incidentIds'],
-        'incidents': json['incidents'] === undefined ? undefined : json['incidents'] === null ? null : ((json['incidents'] as Array<any>).map(ActivityInstanceIncidentDtoFromJSON)),
+        'incidents': json['incidents'] === undefined ? undefined : json['incidents'] === null ? null : (checkList(json['incidents'], 'incidents').map(ActivityInstanceIncidentDtoFromJSON)),
     };
 }
 
@@ -125,6 +126,8 @@ export function TransitionInstanceDtoToJSONTyped(value?: TransitionInstanceDto |
         return value;
     }
 
+    checkRequestModel(value, ["id", "parentActivityInstanceId", "activityId", "activityName", "activityType", "processInstanceId", "processDefinitionId", "executionId", "incidentIds", "incidents"], "TransitionInstanceDto");
+
     return {
         
         'id': value['id'],
@@ -136,7 +139,7 @@ export function TransitionInstanceDtoToJSONTyped(value?: TransitionInstanceDto |
         'processDefinitionId': value['processDefinitionId'],
         'executionId': value['executionId'],
         'incidentIds': value['incidentIds'],
-        'incidents': value['incidents'] == null ? undefined : ((value['incidents'] as Array<any>).map(ActivityInstanceIncidentDtoToJSON)),
+        'incidents': value['incidents'] == null ? undefined : (checkList(value['incidents'], 'incidents').map(ActivityInstanceIncidentDtoToJSON)),
     };
 }
 

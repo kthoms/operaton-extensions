@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { MigrationPlanDto } from './MigrationPlanDto';
 import {
     MigrationPlanDtoFromJSON,
@@ -88,6 +88,7 @@ export function MigrationExecutionDtoFromJSONTyped(json: any, ignoreDiscriminato
     if (json == null) {
         return json;
     }
+    checkModel(json, "MigrationExecutionDto");
     return {
         
         'migrationPlan': json['migrationPlan'] == null ? undefined : MigrationPlanDtoFromJSON(json['migrationPlan']),
@@ -106,6 +107,8 @@ export function MigrationExecutionDtoToJSONTyped(value?: MigrationExecutionDto |
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["migrationPlan", "processInstanceIds", "processInstanceQuery", "skipCustomListeners", "skipIoMappings"], "MigrationExecutionDto");
 
     return {
         

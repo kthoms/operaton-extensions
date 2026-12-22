@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -55,6 +55,7 @@ export function CountResultDtoFromJSONTyped(json: any, ignoreDiscriminator: bool
     if (json == null) {
         return json;
     }
+    checkModel(json, "CountResultDto");
     return {
         
         'count': json['count'] == null ? undefined : json['count'],
@@ -69,6 +70,8 @@ export function CountResultDtoToJSONTyped(value?: CountResultDto | null, ignoreD
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["count"], "CountResultDto");
 
     return {
         

@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { VariableValueDto } from './VariableValueDto';
 import {
     VariableValueDtoFromJSON,
@@ -91,6 +91,7 @@ export function SignalDtoFromJSONTyped(json: any, ignoreDiscriminator: boolean):
     if (json == null) {
         return json;
     }
+    checkModel(json, "SignalDto");
     return {
         
         'name': json['name'] == null ? undefined : json['name'],
@@ -109,6 +110,8 @@ export function SignalDtoToJSONTyped(value?: SignalDto | null, ignoreDiscriminat
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["name", "executionId", "variables", "tenantId", "withoutTenantId"], "SignalDto");
 
     return {
         

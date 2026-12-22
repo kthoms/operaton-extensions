@@ -445,6 +445,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for evaluateDecisionById without sending the request
      */
     async evaluateDecisionByIdRequestOpts(requestParameters: EvaluateDecisionByIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "evaluateDecisionDto"], "evaluateDecisionById");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -494,6 +495,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for evaluateDecisionByKey without sending the request
      */
     async evaluateDecisionByKeyRequestOpts(requestParameters: EvaluateDecisionByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "evaluateDecisionDto"], "evaluateDecisionByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -543,6 +545,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for evaluateDecisionByKeyAndTenant without sending the request
      */
     async evaluateDecisionByKeyAndTenantRequestOpts(requestParameters: EvaluateDecisionByKeyAndTenantRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId", "evaluateDecisionDto"], "evaluateDecisionByKeyAndTenant");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -600,6 +603,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionById without sending the request
      */
     async getDecisionDefinitionByIdRequestOpts(requestParameters: GetDecisionDefinitionByIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getDecisionDefinitionById");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -646,6 +650,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionByKey without sending the request
      */
     async getDecisionDefinitionByKeyRequestOpts(requestParameters: GetDecisionDefinitionByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key"], "getDecisionDefinitionByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -692,6 +697,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionByKeyAndTenantId without sending the request
      */
     async getDecisionDefinitionByKeyAndTenantIdRequestOpts(requestParameters: GetDecisionDefinitionByKeyAndTenantIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId"], "getDecisionDefinitionByKeyAndTenantId");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -746,6 +752,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionDiagram without sending the request
      */
     async getDecisionDefinitionDiagramRequestOpts(requestParameters: GetDecisionDefinitionDiagramRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getDecisionDefinitionDiagram");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -799,6 +806,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionDiagramByKey without sending the request
      */
     async getDecisionDefinitionDiagramByKeyRequestOpts(requestParameters: GetDecisionDefinitionDiagramByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key"], "getDecisionDefinitionDiagramByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -852,6 +860,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionDiagramByKeyAndTenant without sending the request
      */
     async getDecisionDefinitionDiagramByKeyAndTenantRequestOpts(requestParameters: GetDecisionDefinitionDiagramByKeyAndTenantRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId"], "getDecisionDefinitionDiagramByKeyAndTenant");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -913,6 +922,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionDmnXmlById without sending the request
      */
     async getDecisionDefinitionDmnXmlByIdRequestOpts(requestParameters: GetDecisionDefinitionDmnXmlByIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "getDecisionDefinitionDmnXmlById");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -959,6 +969,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionDmnXmlByKey without sending the request
      */
     async getDecisionDefinitionDmnXmlByKeyRequestOpts(requestParameters: GetDecisionDefinitionDmnXmlByKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key"], "getDecisionDefinitionDmnXmlByKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1005,6 +1016,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionDmnXmlByKeyAndTenant without sending the request
      */
     async getDecisionDefinitionDmnXmlByKeyAndTenantRequestOpts(requestParameters: GetDecisionDefinitionDmnXmlByKeyAndTenantRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId"], "getDecisionDefinitionDmnXmlByKeyAndTenant");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1059,6 +1071,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitions without sending the request
      */
     async getDecisionDefinitionsRequestOpts(requestParameters: GetDecisionDefinitionsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["sortBy", "sortOrder", "firstResult", "maxResults", "decisionDefinitionId", "decisionDefinitionIdIn", "name", "nameLike", "deploymentId", "deployedAfter", "deployedAt", "key", "keyLike", "category", "categoryLike", "version", "latestVersion", "resourceName", "resourceNameLike", "decisionRequirementsDefinitionId", "decisionRequirementsDefinitionKey", "withoutDecisionRequirementsDefinition", "tenantIdIn", "withoutTenantId", "includeDecisionDefinitionsWithoutTenantId", "versionTag", "versionTagLike"], "getDecisionDefinitions");
         const queryParameters: any = {};
 
         if (requestParameters['sortBy'] != null) {
@@ -1205,6 +1218,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for getDecisionDefinitionsCount without sending the request
      */
     async getDecisionDefinitionsCountRequestOpts(requestParameters: GetDecisionDefinitionsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["decisionDefinitionId", "decisionDefinitionIdIn", "name", "nameLike", "deploymentId", "deployedAfter", "deployedAt", "key", "keyLike", "category", "categoryLike", "version", "latestVersion", "resourceName", "resourceNameLike", "decisionRequirementsDefinitionId", "decisionRequirementsDefinitionKey", "withoutDecisionRequirementsDefinition", "tenantIdIn", "withoutTenantId", "includeDecisionDefinitionsWithoutTenantId", "versionTag", "versionTagLike"], "getDecisionDefinitionsCount");
         const queryParameters: any = {};
 
         if (requestParameters['decisionDefinitionId'] != null) {
@@ -1335,6 +1349,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateHistoryTimeToLiveByDecisionDefinitionId without sending the request
      */
     async updateHistoryTimeToLiveByDecisionDefinitionIdRequestOpts(requestParameters: UpdateHistoryTimeToLiveByDecisionDefinitionIdRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "historyTimeToLiveDto"], "updateHistoryTimeToLiveByDecisionDefinitionId");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -1385,6 +1400,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateHistoryTimeToLiveByDecisionDefinitionKey without sending the request
      */
     async updateHistoryTimeToLiveByDecisionDefinitionKeyRequestOpts(requestParameters: UpdateHistoryTimeToLiveByDecisionDefinitionKeyRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "historyTimeToLiveDto"], "updateHistoryTimeToLiveByDecisionDefinitionKey");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',
@@ -1435,6 +1451,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
      * Creates request options for updateHistoryTimeToLiveByDecisionDefinitionKeyAndTenant without sending the request
      */
     async updateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantRequestOpts(requestParameters: UpdateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["key", "tenantId", "historyTimeToLiveDto"], "updateHistoryTimeToLiveByDecisionDefinitionKeyAndTenant");
         if (runtime.missing(requestParameters['key'])) {
             throw new runtime.RequiredError(
                 'key',

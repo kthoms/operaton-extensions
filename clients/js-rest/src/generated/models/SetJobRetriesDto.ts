@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues, parseDate, parseDateTime, serializeDate, serializeDateTime } from '../runtime';
 import type { JobQueryDto } from './JobQueryDto';
 import {
     JobQueryDtoFromJSON,
@@ -78,6 +78,7 @@ export function SetJobRetriesDtoFromJSONTyped(json: any, ignoreDiscriminator: bo
     if (json == null) {
         return json;
     }
+    checkModel(json, "SetJobRetriesDto");
     return {
         
         'dueDate': json['dueDate'] === undefined ? undefined : json['dueDate'] === null ? null : (parseDateTime(json['dueDate'])),
@@ -95,6 +96,8 @@ export function SetJobRetriesDtoToJSONTyped(value?: SetJobRetriesDto | null, ign
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["dueDate", "retries", "jobIds", "jobQuery"], "SetJobRetriesDto");
 
     return {
         

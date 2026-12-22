@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { JobQueryDtoSortingInner } from './JobQueryDtoSortingInner';
 import {
     JobQueryDtoSortingInnerFromJSON,
@@ -197,6 +197,7 @@ export function JobQueryDtoFromJSONTyped(json: any, ignoreDiscriminator: boolean
     if (json == null) {
         return json;
     }
+    checkModel(json, "JobQueryDto");
     return {
         
         'jobId': json['jobId'] === undefined ? undefined : json['jobId'] === null ? null : json['jobId'],
@@ -212,8 +213,8 @@ export function JobQueryDtoFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'executable': json['executable'] === undefined ? undefined : json['executable'] === null ? null : json['executable'],
         'timers': json['timers'] === undefined ? undefined : json['timers'] === null ? null : json['timers'],
         'messages': json['messages'] === undefined ? undefined : json['messages'] === null ? null : json['messages'],
-        'dueDates': json['dueDates'] === undefined ? undefined : json['dueDates'] === null ? null : ((json['dueDates'] as Array<any>).map(JobConditionQueryParameterDtoFromJSON)),
-        'createTimes': json['createTimes'] === undefined ? undefined : json['createTimes'] === null ? null : ((json['createTimes'] as Array<any>).map(JobConditionQueryParameterDtoFromJSON)),
+        'dueDates': json['dueDates'] === undefined ? undefined : json['dueDates'] === null ? null : (checkList(json['dueDates'], 'dueDates').map(JobConditionQueryParameterDtoFromJSON)),
+        'createTimes': json['createTimes'] === undefined ? undefined : json['createTimes'] === null ? null : (checkList(json['createTimes'], 'createTimes').map(JobConditionQueryParameterDtoFromJSON)),
         'withException': json['withException'] === undefined ? undefined : json['withException'] === null ? null : json['withException'],
         'exceptionMessage': json['exceptionMessage'] === undefined ? undefined : json['exceptionMessage'] === null ? null : json['exceptionMessage'],
         'failedActivityId': json['failedActivityId'] === undefined ? undefined : json['failedActivityId'] === null ? null : json['failedActivityId'],
@@ -226,7 +227,7 @@ export function JobQueryDtoFromJSONTyped(json: any, ignoreDiscriminator: boolean
         'withoutTenantId': json['withoutTenantId'] === undefined ? undefined : json['withoutTenantId'] === null ? null : json['withoutTenantId'],
         'includeJobsWithoutTenantId': json['includeJobsWithoutTenantId'] === undefined ? undefined : json['includeJobsWithoutTenantId'] === null ? null : json['includeJobsWithoutTenantId'],
         'acquired': json['acquired'] === undefined ? undefined : json['acquired'] === null ? null : json['acquired'],
-        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : ((json['sorting'] as Array<any>).map(JobQueryDtoSortingInnerFromJSON)),
+        'sorting': json['sorting'] === undefined ? undefined : json['sorting'] === null ? null : (checkList(json['sorting'], 'sorting').map(JobQueryDtoSortingInnerFromJSON)),
     };
 }
 
@@ -238,6 +239,8 @@ export function JobQueryDtoToJSONTyped(value?: JobQueryDto | null, ignoreDiscrim
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["jobId", "jobIds", "jobDefinitionId", "processInstanceId", "processInstanceIds", "executionId", "processDefinitionId", "processDefinitionKey", "activityId", "withRetriesLeft", "executable", "timers", "messages", "dueDates", "createTimes", "withException", "exceptionMessage", "failedActivityId", "noRetriesLeft", "active", "suspended", "priorityLowerThanOrEquals", "priorityHigherThanOrEquals", "tenantIdIn", "withoutTenantId", "includeJobsWithoutTenantId", "acquired", "sorting"], "JobQueryDto");
 
     return {
         
@@ -254,8 +257,8 @@ export function JobQueryDtoToJSONTyped(value?: JobQueryDto | null, ignoreDiscrim
         'executable': value['executable'],
         'timers': value['timers'],
         'messages': value['messages'],
-        'dueDates': value['dueDates'] == null ? undefined : ((value['dueDates'] as Array<any>).map(JobConditionQueryParameterDtoToJSON)),
-        'createTimes': value['createTimes'] == null ? undefined : ((value['createTimes'] as Array<any>).map(JobConditionQueryParameterDtoToJSON)),
+        'dueDates': value['dueDates'] == null ? undefined : (checkList(value['dueDates'], 'dueDates').map(JobConditionQueryParameterDtoToJSON)),
+        'createTimes': value['createTimes'] == null ? undefined : (checkList(value['createTimes'], 'createTimes').map(JobConditionQueryParameterDtoToJSON)),
         'withException': value['withException'],
         'exceptionMessage': value['exceptionMessage'],
         'failedActivityId': value['failedActivityId'],
@@ -268,7 +271,7 @@ export function JobQueryDtoToJSONTyped(value?: JobQueryDto | null, ignoreDiscrim
         'withoutTenantId': value['withoutTenantId'],
         'includeJobsWithoutTenantId': value['includeJobsWithoutTenantId'],
         'acquired': value['acquired'],
-        'sorting': value['sorting'] == null ? undefined : ((value['sorting'] as Array<any>).map(JobQueryDtoSortingInnerToJSON)),
+        'sorting': value['sorting'] == null ? undefined : (checkList(value['sorting'], 'sorting').map(JobQueryDtoSortingInnerToJSON)),
     };
 }
 

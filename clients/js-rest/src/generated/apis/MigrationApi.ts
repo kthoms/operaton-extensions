@@ -96,6 +96,7 @@ export class MigrationApi extends runtime.BaseAPI {
      * Creates request options for executeMigrationPlan without sending the request
      */
     async executeMigrationPlanRequestOpts(requestParameters: ExecuteMigrationPlanRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["migrationExecutionDto"], "executeMigrationPlan");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -138,6 +139,7 @@ export class MigrationApi extends runtime.BaseAPI {
      * Creates request options for executeMigrationPlanAsync without sending the request
      */
     async executeMigrationPlanAsyncRequestOpts(requestParameters: ExecuteMigrationPlanAsyncRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["migrationExecutionDto"], "executeMigrationPlanAsync");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -179,6 +181,7 @@ export class MigrationApi extends runtime.BaseAPI {
      * Creates request options for generateMigrationPlan without sending the request
      */
     async generateMigrationPlanRequestOpts(requestParameters: GenerateMigrationPlanRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["migrationPlanGenerationDto"], "generateMigrationPlan");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};
@@ -220,6 +223,7 @@ export class MigrationApi extends runtime.BaseAPI {
      * Creates request options for validateMigrationPlan without sending the request
      */
     async validateMigrationPlanRequestOpts(requestParameters: ValidateMigrationPlanRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["migrationPlanDto"], "validateMigrationPlan");
         const queryParameters: any = {};
 
         const headerParameters: runtime.HTTPHeaders = {};

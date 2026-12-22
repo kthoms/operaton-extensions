@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 import type { VariableValueDto } from './VariableValueDto';
 import {
     VariableValueDtoFromJSON,
@@ -67,6 +67,7 @@ export function PatchVariablesDtoFromJSONTyped(json: any, ignoreDiscriminator: b
     if (json == null) {
         return json;
     }
+    checkModel(json, "PatchVariablesDto");
     return {
         
         'modifications': json['modifications'] === undefined ? undefined : json['modifications'] === null ? null : (mapValues(json['modifications'], VariableValueDtoFromJSON)),
@@ -82,6 +83,8 @@ export function PatchVariablesDtoToJSONTyped(value?: PatchVariablesDto | null, i
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["modifications", "deletions"], "PatchVariablesDto");
 
     return {
         

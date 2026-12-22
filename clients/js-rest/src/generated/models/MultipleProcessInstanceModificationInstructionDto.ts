@@ -27,7 +27,7 @@
  * Do not edit the class manually.
  */
 
-import { mapValues } from '../runtime';
+import { checkList, checkModel, checkRequestModel, mapValues } from '../runtime';
 /**
  * 
  * @export
@@ -86,6 +86,7 @@ export function MultipleProcessInstanceModificationInstructionDtoFromJSONTyped(j
     if (json == null) {
         return json;
     }
+    checkModel(json, "MultipleProcessInstanceModificationInstructionDto");
     return {
         
         'type': json['type'],
@@ -103,6 +104,8 @@ export function MultipleProcessInstanceModificationInstructionDtoToJSONTyped(val
     if (value == null) {
         return value;
     }
+
+    checkRequestModel(value, ["type", "activityId", "transitionId", "cancelCurrentActiveActivityInstances"], "MultipleProcessInstanceModificationInstructionDto");
 
     return {
         

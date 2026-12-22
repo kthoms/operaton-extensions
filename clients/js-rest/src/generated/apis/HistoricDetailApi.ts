@@ -350,6 +350,7 @@ export class HistoricDetailApi extends runtime.BaseAPI {
      * Creates request options for getHistoricDetails without sending the request
      */
     async getHistoricDetailsRequestOpts(requestParameters: GetHistoricDetailsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["processInstanceId", "processInstanceIdIn", "executionId", "taskId", "activityInstanceId", "caseInstanceId", "caseExecutionId", "variableInstanceId", "variableTypeIn", "variableNameLike", "tenantIdIn", "withoutTenantId", "userOperationId", "formFields", "variableUpdates", "excludeTaskDetails", "initial", "occurredBefore", "occurredAfter", "sortBy", "sortOrder", "firstResult", "maxResults", "deserializeValues"], "getHistoricDetails");
         const queryParameters: any = {};
 
         if (requestParameters['processInstanceId'] != null) {
@@ -484,6 +485,7 @@ export class HistoricDetailApi extends runtime.BaseAPI {
      * Creates request options for getHistoricDetailsCount without sending the request
      */
     async getHistoricDetailsCountRequestOpts(requestParameters: GetHistoricDetailsCountRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["processInstanceId", "processInstanceIdIn", "executionId", "taskId", "activityInstanceId", "caseInstanceId", "caseExecutionId", "variableInstanceId", "variableTypeIn", "variableNameLike", "tenantIdIn", "withoutTenantId", "userOperationId", "formFields", "variableUpdates", "excludeTaskDetails", "initial", "occurredBefore", "occurredAfter"], "getHistoricDetailsCount");
         const queryParameters: any = {};
 
         if (requestParameters['processInstanceId'] != null) {
@@ -598,6 +600,7 @@ export class HistoricDetailApi extends runtime.BaseAPI {
      * Creates request options for historicDetail without sending the request
      */
     async historicDetailRequestOpts(requestParameters: HistoricDetailRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id", "deserializeValue"], "historicDetail");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -648,6 +651,7 @@ export class HistoricDetailApi extends runtime.BaseAPI {
      * Creates request options for historicDetailBinary without sending the request
      */
     async historicDetailBinaryRequestOpts(requestParameters: HistoricDetailBinaryRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["id"], "historicDetailBinary");
         if (runtime.missing(requestParameters['id'])) {
             throw new runtime.RequiredError(
                 'id',
@@ -694,6 +698,7 @@ export class HistoricDetailApi extends runtime.BaseAPI {
      * Creates request options for queryHistoricDetails without sending the request
      */
     async queryHistoricDetailsRequestOpts(requestParameters: QueryHistoricDetailsRequest): Promise<runtime.RequestOpts> {
+        runtime.checkRequestParameters(requestParameters, ["firstResult", "maxResults", "deserializeValues", "historicDetailQueryDto"], "queryHistoricDetails");
         const queryParameters: any = {};
 
         if (requestParameters['firstResult'] != null) {
