@@ -17,7 +17,7 @@
 
   <properties>
     <jackson.version>2.23.0</jackson.version>
-    <aws-sdk.version>2.60.4</aws-sdk.version>
+    <aws-sdk.version>2.61.0</aws-sdk.version>
   </properties>
 
   <dependencyManagement>
