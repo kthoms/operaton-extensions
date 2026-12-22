@@ -13,7 +13,7 @@
 
   <name>Operaton Audit Export Plugin - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton audit export plugin.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/audit-export</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/audit-export</url>
 
   <dependencyManagement>
     <dependencies>

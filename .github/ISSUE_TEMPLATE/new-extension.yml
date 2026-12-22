@@ -7,12 +7,12 @@ body:
     attributes:
       value: |
         Thank you for proposing an extension. This repository builds extensions to
-        [`docs/conventions/extension-guidelines.md`](https://github.com/kthoms/operaton-extensions/blob/develop/docs/conventions/extension-guidelines.md):
+        [`docs/conventions/extension-guidelines.md`](https://github.com/kthoms/operaton-extensions/blob/main/docs/conventions/extension-guidelines.md):
         every requirement there has an ID (`STRUCT-3`, `TEST-2`, ...), and a pull request is reviewed
         against all of them. The more precisely this form is filled in, the less the implementer has to guess.
 
         Before you submit, look in the [extension catalog](https://github.com/kthoms/operaton-extensions#extension-catalog),
-        the [backlog](https://github.com/kthoms/operaton-extensions/blob/develop/docs/backlog.md) and the open issues.
+        the [backlog](https://github.com/kthoms/operaton-extensions/blob/main/docs/backlog.md) and the open issues.
         **Do not put secrets, tokens or credentials into this issue.**
 
   - type: dropdown
@@ -103,7 +103,7 @@ body:
       description: |
         Existing projects, libraries or extensions this builds on or is inspired by (Camunda 7 community extensions,
         CIB seven, vendor SDKs), each with its URL and license. See
-        [licensing-and-attribution.md](https://github.com/kthoms/operaton-extensions/blob/develop/docs/conventions/licensing-and-attribution.md):
+        [licensing-and-attribution.md](https://github.com/kthoms/operaton-extensions/blob/main/docs/conventions/licensing-and-attribution.md):
         only Apache-2.0, MIT and BSD code may be ported; GPL, AGPL, LGPL, SSPL, commercial code and n8n source never.
       placeholder: |
         - camunda-community-hub/example-project, Apache-2.0, https://github.com/...
@@ -129,7 +129,7 @@ body:
       label: Operaton minors to support
       description: |
         Every minor listed here is verified in the build against the engine (Java: an embedded engine; clients: the Operaton container); a minor that is not verified is never claimed.
-        The default is every 2.x minor (a REST API client: 1.0 and 1.1 too) that has a folder in [`compatibility/`](https://github.com/kthoms/operaton-extensions/tree/develop/compatibility).
+        The default is every 2.x minor (a REST API client: 1.0 and 1.1 too) that has a folder in [`compatibility/`](https://github.com/kthoms/operaton-extensions/tree/main/compatibility).
         Narrow it only for a reason.
       value: "all 2.x minors (REST API client: all minors) that have a folder in compatibility/ (read the folder names when implementing)"
     validations:
@@ -147,7 +147,7 @@ body:
         - [ ] External systems are tested with real Testcontainers (or the documented WireMock exception for hosted vendor APIs).
         - [ ] README with the seven required sections, a runnable `example/` with an end-to-end integration test and the rendered process model PNG.
         - [ ] Errors fail loudly: no stubs, no swallowed exceptions, no empty defaults; secrets are never logged.
-        - [ ] The PR targets `develop`, changes no version, and states sources, licenses, best-guess decisions and the verified minors.
+        - [ ] The PR targets `main`, changes no version, and states sources, licenses, best-guess decisions and the verified minors.
         - [ ] Specific to this extension:
     validations:
       required: true

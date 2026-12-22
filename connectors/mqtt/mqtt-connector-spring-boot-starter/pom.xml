@@ -13,7 +13,7 @@
 
   <name>Operaton MQTT connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton MQTT connector: brokers, publisher and subscriptions from operaton.extensions.connector.mqtt.*.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/mqtt</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/mqtt</url>
 
   <dependencyManagement>
     <dependencies>

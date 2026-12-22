@@ -13,7 +13,7 @@
 
   <name>Operaton History OpenSearch Plugin</name>
   <description>Indexes Operaton history as current-state documents into OpenSearch after the engine transaction commits.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/history-opensearch</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/history-opensearch</url>
 
   <properties>
     <jackson.version>2.23.0</jackson.version>

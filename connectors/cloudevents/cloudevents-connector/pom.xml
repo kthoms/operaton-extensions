@@ -13,7 +13,7 @@
 
   <name>Operaton CloudEvents connector</name>
   <description>Emits CloudEvents 1.0 over HTTP (binary or structured mode) from BPMN after the engine transaction commits, and starts processes or correlates messages from CloudEvents received over HTTP, matched by event type and subject, with idempotency on the event id.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/cloudevents</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/cloudevents</url>
 
   <dependencies>
     <!-- The host application provides the engine: Operaton is always 'provided' -->

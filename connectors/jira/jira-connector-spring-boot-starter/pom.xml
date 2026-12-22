@@ -13,7 +13,7 @@
 
   <name>Operaton Jira connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton Jira connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/jira</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/jira</url>
 
   <dependencyManagement>
     <dependencies>

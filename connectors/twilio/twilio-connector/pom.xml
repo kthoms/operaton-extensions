@@ -13,7 +13,7 @@
 
   <name>Operaton Twilio connector</name>
   <description>Sends SMS, MMS and WhatsApp messages, runs Verify one-time-code checks and fetches message status through the Twilio REST API from BPMN service tasks.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/twilio</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/twilio</url>
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>

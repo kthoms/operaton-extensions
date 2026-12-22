@@ -13,7 +13,7 @@
 
   <name>Operaton Business Calendar Plugin</name>
   <description>Makes ISO 8601 durations of Operaton timers and task due dates count working time, with holidays, split shifts and time zones.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/business-calendar</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/business-calendar</url>
 
   <dependencies>
     <!-- The host application provides the engine: Operaton is always 'provided' -->

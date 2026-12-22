@@ -13,7 +13,7 @@
 
   <name>Operaton Kafka connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton Kafka connector (operaton.extensions.connector.kafka.*).</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/kafka</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/kafka</url>
 
   <dependencyManagement>
     <dependencies>

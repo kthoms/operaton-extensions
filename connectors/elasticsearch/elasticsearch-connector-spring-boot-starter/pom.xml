@@ -13,7 +13,7 @@
 
   <name>Operaton Elasticsearch connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton Elasticsearch connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/elasticsearch</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/elasticsearch</url>
 
   <properties>
     <jackson.version>2.23.0</jackson.version>

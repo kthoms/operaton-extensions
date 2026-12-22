@@ -13,7 +13,7 @@
 
   <name>Operaton Google Cloud Pub/Sub connector</name>
   <description>Publish to Google Cloud Pub/Sub topics from BPMN after the engine transaction commits, and start processes or correlate messages from pull subscriptions.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/gcp-pubsub</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/gcp-pubsub</url>
 
   <properties>
     <google-cloud-libraries-bom.version>26.94.0</google-cloud-libraries-bom.version>

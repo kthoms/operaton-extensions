@@ -13,7 +13,7 @@
 
   <name>Operaton Mockito Helpers</name>
   <description>Registers Mockito mocks of delegates, listeners, call activities and fluent query results in the Operaton test expression resolver, so BPMN process tests run without the real services.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/mockito-helpers</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/mockito-helpers</url>
 
   <properties>
     <!-- Only the name annotations of NameForType are read in tests: no Spring engine, no injection runtime -->

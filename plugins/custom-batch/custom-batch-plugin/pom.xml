@@ -13,7 +13,7 @@
 
   <name>Operaton Custom Batch Plugin</name>
   <description>Framework for custom batch operations on the Operaton engine: typed batch job handlers, a builder, progress tracking, failure handling and cleanup.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/custom-batch</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/custom-batch</url>
 
   <properties>
     <!-- The Jackson the plugin is compiled against; the host application provides the runtime -->
