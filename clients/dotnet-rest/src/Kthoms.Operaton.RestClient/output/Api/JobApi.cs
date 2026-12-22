@@ -734,7 +734,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the job to get the exception stacktrace for.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of string</returns>
-        System.Threading.Tasks.Task<string> GetStacktraceAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<string?> GetStacktraceAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get Exception Stacktrace
@@ -746,7 +746,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the job to get the exception stacktrace for.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (string)</returns>
-        System.Threading.Tasks.Task<ApiResponse<string>> GetStacktraceWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<string?>> GetStacktraceWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// List Jobs
         /// </summary>
@@ -2415,7 +2415,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the job to get the exception stacktrace for.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of string</returns>
-        public async System.Threading.Tasks.Task<string> GetStacktraceAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<string?> GetStacktraceAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<string> localVarResponse = await GetStacktraceWithHttpInfoAsync(id, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -2428,7 +2428,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the job to get the exception stacktrace for.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (string)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<string>> GetStacktraceWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<string?>> GetStacktraceWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'id' is set
             if (id == null)

@@ -126,11 +126,10 @@ namespace Kthoms.Operaton.RestClient.Client
         /// Determines whether Multimap contains the specified item.
         /// </summary>
         /// <param name="item">Key value pair</param>
-        /// <exception cref="NotImplementedException">Method needs to be implemented</exception>
         /// <returns>true if the Multimap contains the item; otherwise, false.</returns>
         public bool Contains(KeyValuePair<TKey, IList<TValue>> item)
         {
-            throw new NotImplementedException();
+            return _dictionary.TryGetValue(item.Key, out var values) && System.Linq.Enumerable.SequenceEqual(values, item.Value);
         }
 
         /// <summary>
@@ -140,10 +139,9 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <param name="array">The array that is the destination of the items copied
         ///     from Multimap. The array must have zero-based indexing.</param>
         /// <param name="arrayIndex">The zero-based index in array at which copying begins.</param>
-        /// <exception cref="NotImplementedException">Method needs to be implemented</exception>
         public void CopyTo(KeyValuePair<TKey, IList<TValue>>[] array, int arrayIndex)
         {
-            throw new NotImplementedException();
+            ((ICollection<KeyValuePair<TKey, IList<TValue>>>)_dictionary).CopyTo(array, arrayIndex);
         }
 
         /// <summary>
@@ -151,10 +149,9 @@ namespace Kthoms.Operaton.RestClient.Client
         /// </summary>
         /// <param name="item">Key value pair</param>
         /// <returns>true if the item is successfully removed; otherwise, false.</returns>
-        /// <exception cref="NotImplementedException">Method needs to be implemented</exception>
         public bool Remove(KeyValuePair<TKey, IList<TValue>> item)
         {
-            throw new NotImplementedException();
+            return Contains(item) && _dictionary.Remove(item.Key);
         }
 
         /// <summary>

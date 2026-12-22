@@ -498,7 +498,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the filter to execute.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of Object</returns>
-        System.Threading.Tasks.Task<Object> ExecuteFilterSingleResultAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<Object?> ExecuteFilterSingleResultAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Execute Filter Single Result
@@ -510,7 +510,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the filter to execute.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (Object)</returns>
-        System.Threading.Tasks.Task<ApiResponse<Object>> ExecuteFilterSingleResultWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<Object?>> ExecuteFilterSingleResultWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// Filter Resource Options
         /// </summary>
@@ -717,7 +717,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="body">A JSON object which corresponds to the type of the saved query of the filter, i.e., if the resource type of the filter is Task the body should form a valid task query corresponding to the Task resource. (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of Object</returns>
-        System.Threading.Tasks.Task<Object> PostExecuteFilterSingleResultAsync(string id, Object? body = default, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<Object?> PostExecuteFilterSingleResultAsync(string id, Object? body = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Execute Filter Single Result
@@ -730,7 +730,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="body">A JSON object which corresponds to the type of the saved query of the filter, i.e., if the resource type of the filter is Task the body should form a valid task query corresponding to the Task resource. (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (Object)</returns>
-        System.Threading.Tasks.Task<ApiResponse<Object>> PostExecuteFilterSingleResultWithHttpInfoAsync(string id, Object? body = default, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<Object?>> PostExecuteFilterSingleResultWithHttpInfoAsync(string id, Object? body = default, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// Update Filter
         /// </summary>
@@ -1427,7 +1427,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the filter to execute.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of Object</returns>
-        public async System.Threading.Tasks.Task<Object> ExecuteFilterSingleResultAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Object?> ExecuteFilterSingleResultAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<Object> localVarResponse = await ExecuteFilterSingleResultWithHttpInfoAsync(id, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -1440,7 +1440,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the filter to execute.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (Object)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<Object>> ExecuteFilterSingleResultWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<Object?>> ExecuteFilterSingleResultWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'id' is set
             if (id == null)
@@ -2638,7 +2638,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="body">A JSON object which corresponds to the type of the saved query of the filter, i.e., if the resource type of the filter is Task the body should form a valid task query corresponding to the Task resource. (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of Object</returns>
-        public async System.Threading.Tasks.Task<Object> PostExecuteFilterSingleResultAsync(string id, Object? body = default, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Object?> PostExecuteFilterSingleResultAsync(string id, Object? body = default, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<Object> localVarResponse = await PostExecuteFilterSingleResultWithHttpInfoAsync(id, body, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -2652,7 +2652,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="body">A JSON object which corresponds to the type of the saved query of the filter, i.e., if the resource type of the filter is Task the body should form a valid task query corresponding to the Task resource. (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (Object)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<Object>> PostExecuteFilterSingleResultWithHttpInfoAsync(string id, Object? body = default, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<Object?>> PostExecuteFilterSingleResultWithHttpInfoAsync(string id, Object? body = default, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'id' is set
             if (id == null)

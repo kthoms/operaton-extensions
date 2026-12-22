@@ -272,7 +272,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the historic external task log to get the error details for.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of string</returns>
-        System.Threading.Tasks.Task<string> GetErrorDetailsHistoricExternalTaskLogAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<string?> GetErrorDetailsHistoricExternalTaskLogAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get External Task Log Error Details
@@ -284,7 +284,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the historic external task log to get the error details for.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (string)</returns>
-        System.Threading.Tasks.Task<ApiResponse<string>> GetErrorDetailsHistoricExternalTaskLogWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<string?>> GetErrorDetailsHistoricExternalTaskLogWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// Get External Task Log
         /// </summary>
@@ -628,7 +628,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the historic external task log to get the error details for.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of string</returns>
-        public async System.Threading.Tasks.Task<string> GetErrorDetailsHistoricExternalTaskLogAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<string?> GetErrorDetailsHistoricExternalTaskLogAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<string> localVarResponse = await GetErrorDetailsHistoricExternalTaskLogWithHttpInfoAsync(id, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -641,7 +641,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the historic external task log to get the error details for.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (string)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<string>> GetErrorDetailsHistoricExternalTaskLogWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<string?>> GetErrorDetailsHistoricExternalTaskLogWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'id' is set
             if (id == null)

@@ -703,7 +703,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the external task for which the error details should be retrieved.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of string</returns>
-        System.Threading.Tasks.Task<string> GetExternalTaskErrorDetailsAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<string?> GetExternalTaskErrorDetailsAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get Error Details
@@ -715,7 +715,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the external task for which the error details should be retrieved.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (string)</returns>
-        System.Threading.Tasks.Task<ApiResponse<string>> GetExternalTaskErrorDetailsWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<string?>> GetExternalTaskErrorDetailsWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// List External Tasks
         /// </summary>
@@ -1919,7 +1919,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the external task for which the error details should be retrieved.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of string</returns>
-        public async System.Threading.Tasks.Task<string> GetExternalTaskErrorDetailsAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<string?> GetExternalTaskErrorDetailsAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<string> localVarResponse = await GetExternalTaskErrorDetailsWithHttpInfoAsync(id, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -1932,7 +1932,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the external task for which the error details should be retrieved.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (string)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<string>> GetExternalTaskErrorDetailsWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<string?>> GetExternalTaskErrorDetailsWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'id' is set
             if (id == null)

@@ -449,7 +449,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the historic job log to get the exception stacktrace for.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of string</returns>
-        System.Threading.Tasks.Task<string> GetStacktraceHistoricJobLogAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<string?> GetStacktraceHistoricJobLogAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get Job Log Exception Stacktrace
@@ -461,7 +461,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the historic job log to get the exception stacktrace for.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (string)</returns>
-        System.Threading.Tasks.Task<ApiResponse<string>> GetStacktraceHistoricJobLogWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<string?>> GetStacktraceHistoricJobLogWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// List Historic Job Logs
         /// </summary>
@@ -1589,7 +1589,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the historic job log to get the exception stacktrace for.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of string</returns>
-        public async System.Threading.Tasks.Task<string> GetStacktraceHistoricJobLogAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<string?> GetStacktraceHistoricJobLogAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<string> localVarResponse = await GetStacktraceHistoricJobLogWithHttpInfoAsync(id, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -1602,7 +1602,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the historic job log to get the exception stacktrace for.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (string)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<string>> GetStacktraceHistoricJobLogWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<string?>> GetStacktraceHistoricJobLogWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'id' is set
             if (id == null)

@@ -117,21 +117,21 @@ namespace Kthoms.Operaton.RestClient.Client
         /// Gets or sets the HTTP user agent.
         /// </summary>
         /// <value>Http user agent.</value>
-        public virtual string UserAgent { get; set; }
+        public virtual string? UserAgent { get; set; }
 
         /// <summary>
-        /// Gets or sets the username (HTTP basic authentication).
+        /// Gets the username (HTTP basic authentication), null when none is set; set with <see cref="SetCredentials"/>.
         /// </summary>
         /// <value>The username.</value>
         [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
-        public virtual string Username => credentials?.Username;
+        public string? Username => credentials?.Username;
 
         /// <summary>
-        /// Gets or sets the password (HTTP basic authentication).
+        /// Gets the password (HTTP basic authentication), null when none is set; set with <see cref="SetCredentials"/>.
         /// </summary>
         /// <value>The password.</value>
         [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
-        public virtual string Password => credentials?.Password;
+        public string? Password => credentials?.Password;
 
         private volatile Kthoms.Operaton.RestClient.BasicCredentials credentials;
 
@@ -141,13 +141,13 @@ namespace Kthoms.Operaton.RestClient.Client
         /// </summary>
         /// <param name="username">The user name.</param>
         /// <param name="password">The password; sent as UTF-8.</param>
-        public virtual void SetCredentials(string username, string password)
+        public void SetCredentials(string username, string password)
         {
             credentials = Kthoms.Operaton.RestClient.BasicCredentials.Create(username, password);
         }
 
         /// <summary>Removes the basic credentials, for the calls that start afterwards.</summary>
-        public virtual void ClearCredentials()
+        public void ClearCredentials()
         {
             credentials = null;
         }
@@ -162,7 +162,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// </summary>
         /// <value>The access token.</value>
         [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
-        public virtual string AccessToken { get; set; }
+        public virtual string? AccessToken { get; set; }
 
         #endregion Properties
 

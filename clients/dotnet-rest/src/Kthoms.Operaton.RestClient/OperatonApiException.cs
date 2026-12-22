@@ -79,7 +79,7 @@ public sealed class OperatonApiException : ApiException
 
         var message = "Cannot read the answer (status " + status + ", " + response.RequestMessage?.Method + " " + Describe(response.RequestMessage?.RequestUri)
             + ") as " + type.Name + ": " + cause.Message + "; body: " + Shorten(body);
-        var headers = new Multimap<string, string>();
+        var headers = new Multimap<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var header in response.Headers.Concat(response.Content.Headers))
         {
             headers.Add(header.Key, string.Join(", ", header.Value));
@@ -103,7 +103,7 @@ public sealed class OperatonApiException : ApiException
             + (answeredFrom is null ? "another URL" : answeredFrom.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped))
             + " (status " + status + "): the request WAS SENT and may have been carried out. Either the HttpClient follows redirects (which turns a write into another request: set AllowAutoRedirect = false on its handler), "
             + "or a handler of the HttpClient changed the URL (or the method) of the request: let it restore request.RequestUri (and Method) before it returns the answer";
-        var headers = new Multimap<string, string>();
+        var headers = new Multimap<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var header in response.Headers.Concat(response.Content.Headers))
         {
             headers.Add(header.Key, string.Join(", ", header.Value));

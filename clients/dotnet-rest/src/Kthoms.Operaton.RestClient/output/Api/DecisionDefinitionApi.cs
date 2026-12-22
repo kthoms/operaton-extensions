@@ -689,7 +689,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the process definition.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of FileParameter</returns>
-        System.Threading.Tasks.Task<FileParameter> GetDecisionDefinitionDiagramAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<FileParameter?> GetDecisionDefinitionDiagramAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get Diagram
@@ -701,7 +701,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the process definition.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (FileParameter)</returns>
-        System.Threading.Tasks.Task<ApiResponse<FileParameter>> GetDecisionDefinitionDiagramWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<FileParameter?>> GetDecisionDefinitionDiagramWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// Get Diagram By Key
         /// </summary>
@@ -712,7 +712,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="key">The key of the decision definition (the latest version thereof) to be retrieved.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of FileParameter</returns>
-        System.Threading.Tasks.Task<FileParameter> GetDecisionDefinitionDiagramByKeyAsync(string key, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<FileParameter?> GetDecisionDefinitionDiagramByKeyAsync(string key, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get Diagram By Key
@@ -724,7 +724,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="key">The key of the decision definition (the latest version thereof) to be retrieved.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (FileParameter)</returns>
-        System.Threading.Tasks.Task<ApiResponse<FileParameter>> GetDecisionDefinitionDiagramByKeyWithHttpInfoAsync(string key, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<FileParameter?>> GetDecisionDefinitionDiagramByKeyWithHttpInfoAsync(string key, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// Get Diagram By Key And Tenant
         /// </summary>
@@ -736,7 +736,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="tenantId">The id of the tenant the decision definition belongs to.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of FileParameter</returns>
-        System.Threading.Tasks.Task<FileParameter> GetDecisionDefinitionDiagramByKeyAndTenantAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<FileParameter?> GetDecisionDefinitionDiagramByKeyAndTenantAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get Diagram By Key And Tenant
@@ -749,7 +749,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="tenantId">The id of the tenant the decision definition belongs to.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (FileParameter)</returns>
-        System.Threading.Tasks.Task<ApiResponse<FileParameter>> GetDecisionDefinitionDiagramByKeyAndTenantWithHttpInfoAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<FileParameter?>> GetDecisionDefinitionDiagramByKeyAndTenantWithHttpInfoAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// Get XML By Id
         /// </summary>
@@ -2003,7 +2003,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the process definition.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of FileParameter</returns>
-        public async System.Threading.Tasks.Task<FileParameter> GetDecisionDefinitionDiagramAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<FileParameter?> GetDecisionDefinitionDiagramAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter> localVarResponse = await GetDecisionDefinitionDiagramWithHttpInfoAsync(id, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -2016,7 +2016,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the process definition.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (FileParameter)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter>> GetDecisionDefinitionDiagramWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter?>> GetDecisionDefinitionDiagramWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'id' is set
             if (id == null)
@@ -2134,7 +2134,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="key">The key of the decision definition (the latest version thereof) to be retrieved.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of FileParameter</returns>
-        public async System.Threading.Tasks.Task<FileParameter> GetDecisionDefinitionDiagramByKeyAsync(string key, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<FileParameter?> GetDecisionDefinitionDiagramByKeyAsync(string key, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter> localVarResponse = await GetDecisionDefinitionDiagramByKeyWithHttpInfoAsync(key, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -2147,7 +2147,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="key">The key of the decision definition (the latest version thereof) to be retrieved.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (FileParameter)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter>> GetDecisionDefinitionDiagramByKeyWithHttpInfoAsync(string key, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter?>> GetDecisionDefinitionDiagramByKeyWithHttpInfoAsync(string key, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'key' is set
             if (key == null)
@@ -2273,7 +2273,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="tenantId">The id of the tenant the decision definition belongs to.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of FileParameter</returns>
-        public async System.Threading.Tasks.Task<FileParameter> GetDecisionDefinitionDiagramByKeyAndTenantAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<FileParameter?> GetDecisionDefinitionDiagramByKeyAndTenantAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter> localVarResponse = await GetDecisionDefinitionDiagramByKeyAndTenantWithHttpInfoAsync(key, tenantId, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -2287,7 +2287,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="tenantId">The id of the tenant the decision definition belongs to.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (FileParameter)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter>> GetDecisionDefinitionDiagramByKeyAndTenantWithHttpInfoAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter?>> GetDecisionDefinitionDiagramByKeyAndTenantWithHttpInfoAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'key' is set
             if (key == null)

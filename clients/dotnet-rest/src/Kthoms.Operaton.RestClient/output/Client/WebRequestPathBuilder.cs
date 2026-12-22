@@ -63,6 +63,8 @@ namespace Kthoms.Operaton.RestClient.Client
                 {
                     foreach (var value in parameter.Value)
                     {
+                        Kthoms.Operaton.RestClient.OperatonText.RequireWellFormed(parameter.Key, "query parameter name");
+                        Kthoms.Operaton.RestClient.OperatonText.RequireWellFormed(value, "query parameter " + parameter.Key);
                         queryPairs.Add(HttpUtility.UrlEncode(parameter.Key) + "=" + HttpUtility.UrlEncode(value));
                     }
                 }

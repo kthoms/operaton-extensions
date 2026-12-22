@@ -17,6 +17,7 @@ using Kthoms.Operaton.RestClient.Examples.ExpenseApproval;
 namespace Kthoms.Operaton.RestClient.Tests;
 
 /// <summary>Runs the example (example/ExpenseApproval) against the engine, as the README of the example describes it.</summary>
+[Collection(EngineCollection.Name)]
 [Trait("Category", "Integration")]
 public class ExampleIntegrationTests
 {

@@ -87,7 +87,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="correlationMessageDto"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of List&lt;MessageCorrelationResultWithVariableDto&gt;</returns>
-        System.Threading.Tasks.Task<List<MessageCorrelationResultWithVariableDto>> DeliverMessageAsync(CorrelationMessageDto? correlationMessageDto = default, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<List<MessageCorrelationResultWithVariableDto>?> DeliverMessageAsync(CorrelationMessageDto? correlationMessageDto = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Correlate
@@ -99,7 +99,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="correlationMessageDto"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (List&lt;MessageCorrelationResultWithVariableDto&gt;)</returns>
-        System.Threading.Tasks.Task<ApiResponse<List<MessageCorrelationResultWithVariableDto>>> DeliverMessageWithHttpInfoAsync(CorrelationMessageDto? correlationMessageDto = default, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<List<MessageCorrelationResultWithVariableDto>?>> DeliverMessageWithHttpInfoAsync(CorrelationMessageDto? correlationMessageDto = default, System.Threading.CancellationToken cancellationToken = default);
         #endregion Asynchronous Operations
     }
 
@@ -244,7 +244,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="correlationMessageDto"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of List&lt;MessageCorrelationResultWithVariableDto&gt;</returns>
-        public async System.Threading.Tasks.Task<List<MessageCorrelationResultWithVariableDto>> DeliverMessageAsync(CorrelationMessageDto? correlationMessageDto = default, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<List<MessageCorrelationResultWithVariableDto>?> DeliverMessageAsync(CorrelationMessageDto? correlationMessageDto = default, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<List<MessageCorrelationResultWithVariableDto>> localVarResponse = await DeliverMessageWithHttpInfoAsync(correlationMessageDto, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -257,7 +257,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="correlationMessageDto"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (List&lt;MessageCorrelationResultWithVariableDto&gt;)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<List<MessageCorrelationResultWithVariableDto>>> DeliverMessageWithHttpInfoAsync(CorrelationMessageDto? correlationMessageDto = default, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<List<MessageCorrelationResultWithVariableDto>?>> DeliverMessageWithHttpInfoAsync(CorrelationMessageDto? correlationMessageDto = default, System.Threading.CancellationToken cancellationToken = default)
         {
 
             Kthoms.Operaton.RestClient.Client.RequestOptions localVarRequestOptions = new Kthoms.Operaton.RestClient.Client.RequestOptions();

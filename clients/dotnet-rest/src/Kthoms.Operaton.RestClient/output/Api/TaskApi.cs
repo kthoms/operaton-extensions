@@ -974,7 +974,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="completeTaskDto"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of Dictionary&lt;string, VariableValueDto&gt;</returns>
-        System.Threading.Tasks.Task<Dictionary<string, VariableValueDto>> CompleteAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<Dictionary<string, VariableValueDto>?> CompleteAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Complete
@@ -987,7 +987,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="completeTaskDto"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (Dictionary&lt;string, VariableValueDto&gt;)</returns>
-        System.Threading.Tasks.Task<ApiResponse<Dictionary<string, VariableValueDto>>> CompleteWithHttpInfoAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<Dictionary<string, VariableValueDto>?>> CompleteWithHttpInfoAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// Create Task
         /// </summary>
@@ -1802,7 +1802,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="completeTaskDto"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of Dictionary&lt;string, VariableValueDto&gt;</returns>
-        System.Threading.Tasks.Task<Dictionary<string, VariableValueDto>> SubmitAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<Dictionary<string, VariableValueDto>?> SubmitAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Submit Form
@@ -1815,7 +1815,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="completeTaskDto"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (Dictionary&lt;string, VariableValueDto&gt;)</returns>
-        System.Threading.Tasks.Task<ApiResponse<Dictionary<string, VariableValueDto>>> SubmitWithHttpInfoAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<Dictionary<string, VariableValueDto>?>> SubmitWithHttpInfoAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// Unclaim
         /// </summary>
@@ -2149,7 +2149,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="completeTaskDto"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of Dictionary&lt;string, VariableValueDto&gt;</returns>
-        public async System.Threading.Tasks.Task<Dictionary<string, VariableValueDto>> CompleteAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Dictionary<string, VariableValueDto>?> CompleteAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<Dictionary<string, VariableValueDto>> localVarResponse = await CompleteWithHttpInfoAsync(id, completeTaskDto, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -2163,7 +2163,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="completeTaskDto"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (Dictionary&lt;string, VariableValueDto&gt;)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<Dictionary<string, VariableValueDto>>> CompleteWithHttpInfoAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<Dictionary<string, VariableValueDto>?>> CompleteWithHttpInfoAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'id' is set
             if (id == null)
@@ -6865,7 +6865,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="completeTaskDto"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of Dictionary&lt;string, VariableValueDto&gt;</returns>
-        public async System.Threading.Tasks.Task<Dictionary<string, VariableValueDto>> SubmitAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Dictionary<string, VariableValueDto>?> SubmitAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<Dictionary<string, VariableValueDto>> localVarResponse = await SubmitWithHttpInfoAsync(id, completeTaskDto, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -6879,7 +6879,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="completeTaskDto"> (optional)</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (Dictionary&lt;string, VariableValueDto&gt;)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<Dictionary<string, VariableValueDto>>> SubmitWithHttpInfoAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<Dictionary<string, VariableValueDto>?>> SubmitWithHttpInfoAsync(string id, CompleteTaskDto? completeTaskDto = default, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'id' is set
             if (id == null)

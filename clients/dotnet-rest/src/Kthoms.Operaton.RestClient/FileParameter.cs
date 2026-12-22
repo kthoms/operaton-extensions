@@ -19,13 +19,20 @@ using System.Runtime.CompilerServices;
 namespace Kthoms.Operaton.RestClient.Client;
 
 /// <summary>
-/// A file for an upload, or one the engine answered with. It owns its bytes: a stream is read completely, once, when the file is created,
-/// so a file can be sent as often as it is used, in parallel too, and nothing changes under a call that is running.
+/// A file for an upload, or one the engine answered with. It owns its bytes: a stream is read completely, once, when the file is created
+/// (by the constructors synchronously, outside the <c>Timeout</c> and any cancellation; <c>OperatonFile.FromStreamAsync</c> reads asynchronously
+/// and can be cancelled), so a file can be sent as often as it is used, in parallel too, and nothing changes under a call that is running.
+/// The source stream is left open and can be disposed as soon as the file exists.
 /// </summary>
 public class FileParameter
 {
     // the streams taken by a file: a second file over the same stream would be empty, or silently another part of it
     private static readonly ConditionalWeakTable<Stream, object> Taken = new();
+
+    private enum Owned
+    {
+        Yes,
+    }
 
     private readonly byte[] bytes;
     private string name;
@@ -35,7 +42,7 @@ public class FileParameter
     /// <summary>A file from a file stream, under the file's name without the folder; the stream is read completely here.</summary>
     /// <param name="content">The stream of a file on disk; a stream without a file name cannot be uploaded.</param>
     public FileParameter(Stream content)
-        : this(NameOf(content), "application/octet-stream", Take(NameOf(content), "application/octet-stream", content))
+        : this(NameOf(content), "application/octet-stream", Take(NameOf(content), "application/octet-stream", content), Owned.Yes)
     {
     }
 
@@ -43,7 +50,7 @@ public class FileParameter
     /// <param name="filename">The name the engine keeps as the name of the resource.</param>
     /// <param name="content">The stream, from its position to its end.</param>
     public FileParameter(string filename, Stream content)
-        : this(filename, "application/octet-stream", Take(filename, "application/octet-stream", content))
+        : this(filename, "application/octet-stream", Take(filename, "application/octet-stream", content), Owned.Yes)
     {
     }
 
@@ -52,7 +59,7 @@ public class FileParameter
     /// <param name="contentType">The media type, with parameters if it has some (<c>text/plain; charset=UTF-8</c>).</param>
     /// <param name="content">The stream, from its position to its end.</param>
     public FileParameter(string filename, string contentType, Stream content)
-        : this(filename, contentType, Take(filename, contentType, content))
+        : this(filename, contentType, Take(filename, contentType, content), Owned.Yes)
     {
     }
 
@@ -61,9 +68,14 @@ public class FileParameter
     /// <param name="contentType">The media type, with parameters if it has some.</param>
     /// <param name="content">The bytes.</param>
     public FileParameter(string filename, string contentType, byte[] content)
+        : this(filename, contentType, CopyOf(content), Owned.Yes)
+    {
+    }
+
+    private FileParameter(string filename, string contentType, byte[] content, Owned _)
     {
         ArgumentNullException.ThrowIfNull(content);
-        bytes = (byte[])content.Clone();
+        bytes = content;
         name = OperatonFile.RequireName(filename);
         (this.contentType, mediaType) = ParseType(contentType);
     }
@@ -127,9 +139,93 @@ public class FileParameter
             : throw new ArgumentException("a stream without a file name cannot be uploaded: the engine keeps the name as the name of the resource. Use new FileParameter(name, stream), or OperatonFile.FromBytes, FromText or FromPath.", nameof(content));
     }
 
+    /// <summary>The bytes from a stream, read asynchronously: for <see cref="OperatonFile.FromStreamAsync"/>.</summary>
+    internal static async Task<FileParameter> CreateAsync(string filename, string contentType, Stream content, CancellationToken cancellationToken)
+    {
+        Check(filename, contentType, content);
+        Claim(content);
+        try
+        {
+            byte[] read;
+            if (content.CanSeek)
+            {
+                read = new byte[Remaining(content)];
+                var count = 0;
+                while (count < read.Length)
+                {
+                    var n = await content.ReadAsync(read.AsMemory(count), cancellationToken).ConfigureAwait(false);
+                    if (n == 0)
+                    {
+                        break;
+                    }
+
+                    count += n;
+                }
+
+                Array.Resize(ref read, count);
+            }
+            else
+            {
+                using var copy = new MemoryStream();
+                await content.CopyToAsync(copy, cancellationToken).ConfigureAwait(false);
+                read = copy.ToArray();
+            }
+
+            return new FileParameter(filename, contentType, read, Owned.Yes);
+        }
+        catch
+        {
+            // the stream was not (completely) read: it is not taken by a file, and a second attempt says what went wrong the first time
+            Release(content);
+            throw;
+        }
+    }
+
+    private static byte[] CopyOf(byte[] content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        return (byte[])content.Clone();
+    }
+
     private static byte[] Take(string filename, string contentType, Stream content)
     {
-        // the name and the type are checked first: a file that is refused leaves the stream as it was
+        Check(filename, contentType, content);
+        Claim(content);
+        try
+        {
+            if (content.CanSeek)
+            {
+                var read = new byte[Remaining(content)];
+                var count = 0;
+                while (count < read.Length)
+                {
+                    var n = content.Read(read, count, read.Length - count);
+                    if (n == 0)
+                    {
+                        break;
+                    }
+
+                    count += n;
+                }
+
+                Array.Resize(ref read, count);
+                return read;
+            }
+
+            using var copy = new MemoryStream();
+            content.CopyTo(copy);
+            return copy.ToArray();
+        }
+        catch
+        {
+            Release(content);
+            throw;
+        }
+    }
+
+    // the name and the type are checked first: a file that is refused leaves the stream as it was
+    private static void Check(string filename, string contentType, Stream content)
+    {
         _ = OperatonFile.RequireName(filename);
         _ = ParseType(contentType);
         ArgumentNullException.ThrowIfNull(content);
@@ -138,11 +234,24 @@ public class FileParameter
             throw new ArgumentException("the stream cannot be read", nameof(content));
         }
 
+        // only a stream that can seek can be told to be at its end: a drained stream that cannot is an empty file (use OperatonFile.FromBytes
+        // for an empty file on purpose; the library cannot tell the two apart)
         if (content.CanSeek && content.Length > 0 && content.Position >= content.Length)
         {
             throw new ArgumentException("the stream is at its end: it was read already, by another file or by you (a file reads its stream completely when it is created)", nameof(content));
         }
+    }
 
+    private static int Remaining(Stream content)
+    {
+        var remaining = content.Length - content.Position;
+        return remaining > Array.MaxLength
+            ? throw new ArgumentException("the stream has " + remaining + " bytes, more than a file in memory can hold (about 2 GB)", nameof(content))
+            : (int)Math.Max(0, remaining);
+    }
+
+    private static void Claim(Stream content)
+    {
         lock (Taken)
         {
             if (!Taken.TryAdd(content, new object()))
@@ -150,9 +259,16 @@ public class FileParameter
                 throw new ArgumentException("the stream belongs to another FileParameter already: a stream is read once, create the second file from the bytes (OperatonFile.FromBytes) instead", nameof(content));
             }
         }
-
-        using var copy = new MemoryStream();
-        content.CopyTo(copy);
-        return copy.ToArray();
     }
+
+    private static void Release(Stream content)
+    {
+        lock (Taken)
+        {
+            Taken.Remove(content);
+        }
+    }
+
+    /// <summary>A file the library already holds the only copy of (read from a path): no second copy is made.</summary>
+    internal static FileParameter Own(string filename, string contentType, byte[] content) => new(filename, contentType, content, Owned.Yes);
 }

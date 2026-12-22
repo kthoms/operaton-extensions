@@ -53,9 +53,9 @@ internal static class OperatonAuthentication
 
     internal static void RequireHeaderValue(string name, string? value)
     {
-        if (value is null || value.Any(c => char.IsControl(c) && c != '\t'))
+        if (value is null || value.Any(c => (char.IsControl(c) && c != '\t') || c > 126))
         {
-            throw new ArgumentException("the value of the header '" + name + "' is null or has a control character such as a line break (the value is not shown)");
+            throw new ArgumentException("the value of the header '" + name + "' is null, has a control character such as a line break, or has a character outside ASCII (HTTP/1.1 headers are sent as ASCII and such a value would arrive altered or fail at the send); the value is not shown");
         }
     }
 
@@ -138,11 +138,13 @@ internal static class OperatonAuthentication
 
     internal static void Apply(HttpRequestMessage request, IReadableConfiguration configuration)
     {
+        // each credential is read once: a token that is cleared while the call starts is either used whole or not at all, never as "Bearer "
         var basic = Credentials(configuration);
-        CheckToken(configuration.AccessToken, basic is not null);
-        if (configuration.AccessToken is not null && !request.Headers.Contains("Authorization"))
+        var token = configuration.AccessToken;
+        CheckToken(token, basic is not null);
+        if (token is not null && !request.Headers.Contains("Authorization"))
         {
-            AddHeader(request, "Authorization", "Bearer " + configuration.AccessToken);
+            AddHeader(request, "Authorization", "Bearer " + token);
         }
     }
 

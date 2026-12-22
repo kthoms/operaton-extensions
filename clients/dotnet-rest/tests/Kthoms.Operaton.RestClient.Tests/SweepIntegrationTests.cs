@@ -58,6 +58,7 @@ public sealed class SweepFixture : IAsyncLifetime
 /// The operations come from the generated sources and the interfaces of the generated APIs (an optional parameter has a default),
 /// not from a list written here.
 /// </summary>
+[Collection(EngineCollection.Name)]
 [Trait("Category", "Integration")]
 public class SweepIntegrationTests : IClassFixture<SweepFixture>
 {

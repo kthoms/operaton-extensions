@@ -28,6 +28,9 @@ dotnet add package Kthoms.Operaton.RestClient
 
 ## Usage
 
+The snippets below are checked by compiling them in a project that references only the .NET shared framework and this package (with its
+one dependency, Newtonsoft.Json); the fragments assume `using Kthoms.Operaton.RestClient;`, `...Api;` and `...Model;` as the first program shows.
+
 ### A first program
 
 Needs an engine on `http://localhost:8080/engine-rest` (`docker run --rm -p 127.0.0.1:8080:8080 operaton/operaton:2.2.2`).
@@ -189,7 +192,15 @@ catch (OperatonApiException e) when (e.Status == 404) { Console.WriteLine($"{e.E
 
 Three text operations answer `204` (no content) on every engine although the document lists only `200`: `GetStacktraceAsync` (a job
 that has not failed), `GetStacktraceHistoricJobLogAsync` and `GetErrorDetailsHistoricExternalTaskLogAsync` (a creation entry). They
-return `null`, not an error and not an empty string.
+return `null`, not an error and not an empty string. So do the 15 operations whose document lists a `204` next to a typed result
+(the nine diagrams, `GetExternalTaskErrorDetailsAsync`, the two filter single results, `DeliverMessageAsync`, `CompleteAsync` and
+`SubmitAsync` of a task): **18 operations in all return a nullable result** (`Task<T?>`, also `ApiResponse<T?>` of the raw variant), so
+the compiler tells you to handle "no result"; a diagram that does not exist is `null`, not an empty file (an empty `200` body is
+an empty file). The list is derived from the document by `postprocess.sh` (`output/no-content-operations.txt`) and checked by a test.
+
+**Every status outside 2xx is this error**, also 1xx, 3xx, 600 and 999 (a bot filter answers 999), for an operation with a result
+and one without. The headers of an answer, on a success (`ApiResponse.Headers`) and on an error (`e.Headers`), are looked up without
+regard to case (`e.Headers["x-request-id"]`), and can be listed.
 
 A **raw variant** (`GetTaskWithHttpInfoAsync`, the one that returns the response with its headers) raises for every status outside 2xx
 as well, so a snippet does not need to check `StatusCode`; it is the way to read the response headers of a success.
@@ -221,8 +232,8 @@ A download (a deployment resource, a diagram, a binary variable) is a `FileParam
 a new stream over exactly those bytes at every read), its `ContentType` that of the answer, parameters included (`text/plain; charset=UTF-8`),
 and its `Name` the file name of the `Content-Disposition` header (`filename*`
 first, then `filename`; spaces and umlauts are kept, a folder is dropped) or an empty string when there is none or it cannot be used: a
-header that is missing, malformed or without a usable name never costs the answer. An answer without content (`204`, a process that has no
-diagram, a file of zero bytes) is an empty stream. A downloaded file is sent again as it is, with the type it came with. A downloaded file
+header that is missing, malformed or without a usable name never costs the answer. An answer of `204` (a process that has no
+diagram) is `null`: no file; a `200` of zero bytes is an empty file. A downloaded file is sent again as it is, with the type it came with. A downloaded file
 without a name is refused when you upload it, as any file without one. The raw variant of a download (`...WithHttpInfoAsync`) has no
 `RawContent` text (it is `null`): a second copy of the whole file as a string is not made, the bytes are in `Data`.
 
@@ -240,13 +251,20 @@ look like an encoded word (`=?UTF-8?Q?a?b=20c?=.bpmn`, `a=?UTF-8?Q?b?=.bpmn`, an
 `Cp1047`, `x-MacRoman`, `CESU-8`, `ISO8859_1`) are kept: the engine is known to decode encoded words in names for some clients, so the
 integration tests read these names back from every verified minor, and they arrive unchanged with this client's encoding. They are not
 refused because the tests prove it; the claim is for these tested forms, not for every charset the engine knows. A name the engine would store under another name is refused when the file is created or set, before anything is sent: an
-empty or blank one, one that starts or ends with a blank (the engine cuts it off), one that ends in a backslash (it escapes the closing quote
+empty or blank one, one that starts or ends with an ASCII space (the engine cuts it off; other Unicode spaces such as U+00A0 and U+3000 are kept by the engine and accepted here), one that ends in a backslash (it escapes the closing quote
 of the header), one with a control character, a double quote or a lone surrogate. The content type is checked when the file is created
 (`MediaTypeHeaderValue`): `text/xml; charset=utf-8` is fine, `text` or `a, b` is refused.
 
 A `FileParameter` owns its bytes: a stream you pass is read completely when the file is created, from where it stands to its end, and
-is read **once**: a second file over the same stream, or over one that was read to its end, is refused (`ArgumentException`) instead of
-being empty. `Content` has no setter and gives a new stream at every read, so one file can be sent as often as you use it, also by
+is read **once**: a second file over the same stream, or over a **seekable** one that was read to its end, is refused (`ArgumentException`)
+instead of being empty. A stream that cannot seek and was drained cannot be told from an empty one: it gives an empty file
+(`OperatonFile.FromBytes(name, [])` is the explicit way to an empty file). The constructors read **synchronously and outside the
+`Timeout` and any cancellation**; for a stream that allows only asynchronous reads (the request body of ASP.NET Core), or one that can
+stall, use `await OperatonFile.FromStreamAsync(name, stream, contentType, cancellationToken)`, which reads asynchronously and can be
+cancelled. The source stream is left open and may be disposed as soon as the file exists; a stream whose read failed is free for a
+new attempt. The whole file is held in memory (a file from a path or bytes twice at the moment it is created, a stream up to three
+times while it is read; a stream above about 2 GB is refused by its size), so upload large files in a way that does not need to
+hold them; a call sends the bytes it holds, in any number of calls. `Content` has no setter and gives a new stream at every read, so one file can be sent as often as you use it, also by
 several calls at the same time, and nothing you do to the stream afterwards reaches a call. `Name` and `ContentType` are checked when
 they are set.
 
@@ -257,6 +275,23 @@ arrives as the exact text of the deployed file, not parsed and printed again.
 
 Every path parameter is percent-encoded to stay in one segment, and an empty value, `.` and `..` are refused before any request:
 `DeleteProcessInstanceVariableAsync(id, "..")` would otherwise delete the process instance (`System.Uri` removes dot segments).
+
+Text that is not valid Unicode (a lone surrogate such as `"a\ud800"`) is refused in a path parameter, a query parameter, a form field
+and a body before anything is sent: UTF-8 would turn it into U+FFFD, a different name (a variable called `a\ud800` would delete the one
+called `a\ufffd`). A proper pair (an emoji) is fine and arrives as that character.
+
+### Request models
+
+A request model has the properties of the document and no others, so a misspelled filter (`ProcessDefinitionKeyy`) is a **compile
+error**, not a field the engine ignores (an ignored filter of a delete would delete more than you meant). No operation takes an untyped
+body and no model keeps unknown fields (a test checks both and compiles a misspelled field); answers stay tolerant of fields the
+document does not know.
+
+### Content-Type
+
+The client sets the content type of every body (multipart with its boundary for the six upload operations, JSON for the others), so a
+`Content-Type` in `Headers` or in `client.Configuration.DefaultHeaders` is refused by name, before anything is sent, never applied to
+a body of another kind. A handler of your own `HttpClient` that replaces it is your code's decision; the client cannot see it.
 
 ### Timeouts
 
@@ -316,7 +351,7 @@ creates. Every asynchronous call takes a `CancellationToken`; the synchronous me
 | `Timeout` | 30 s | deadline of every call, answer included; `TimeSpan.Zero` for none |
 | `ConfigureHandler` | none | a function that changes the handler of the client the library creates (proxy, certificates); `AllowAutoRedirect` and `UseCookies` are set to `false` after it. **Use it before `HttpClient`.** Not together with `HttpClient` |
 | `HttpClient` | created | your own client (for example from `IHttpClientFactory`, with a retry or logging handler); not disposed by this client |
-| `Headers` | none | additional headers for every request; every name must be a token of RFC 9110 (letters, digits and ``!#$%&'*+-.^_`|~``; `X/Key`, `X[Key]`, `X Key` are refused) and a value must have no control character (a line break would inject a header or a request); a header the client sets itself (`Content-*`, `Host`, `Transfer-Encoding`, `Accept`, `Authorization`) is refused, it would be sent twice or break the body: use the credential options or your own `HttpClient`; a header a request cannot carry (`Allow`, `Expires`, `Last-Modified`, which belong to the content or to an answer) is refused by name, never dropped. Other headers work, `Connection: close` too. A `User-Agent` here replaces the client's own (`Kthoms.Operaton.RestClient/<version>`), and is checked like any header |
+| `Headers` | none | additional headers for every request; every name must be a token of RFC 9110 (letters, digits and ``!#$%&'*+-.^_`|~``; `X/Key`, `X[Key]`, `X Key` are refused) and a value must have no control character (a line break would inject a header or a request) and only ASCII characters (`Jürgen` would arrive as `J?rgen` or fail at the send without naming the header: it is refused by name; send such a value percent- or MIME-encoded as your service defines); a header the client sets itself (`Content-*`, `Host`, `Transfer-Encoding`, `Accept`, `Authorization`) is refused, it would be sent twice or break the body: use the credential options or your own `HttpClient`; a header a request cannot carry (`Allow`, `Expires`, `Last-Modified`, which belong to the content or to an answer) is refused by name, never dropped. Other headers work, `Connection: close` too. A `User-Agent` here replaces the client's own (`Kthoms.Operaton.RestClient/<version>`), and is checked like any header |
 
 The client it creates follows no redirects, keeps no cookies and has no timeout of its own besides `Timeout`. The settings stay checked after the construction: `client.Configuration.BasePath` and `Timeout` refuse a bad value when it is set
 (user info, query, fragment, white space around it, a timeout that cannot be represented), `SetCredentials` refuses a pair that cannot be
@@ -405,6 +440,10 @@ it does, so the tests wait once, at most 180 s, until the number of historic `in
 a timeout they fail with an error that names `OPERATON_WAIT_FOR_DEMO`. Set `OPERATON_WAIT_FOR_DEMO=false` for an engine without the
 demo. For a small, quick engine container, give it `--tmpfs` mounts for `/tmp`, `/operaton/operaton-h2-default` and
 `/operaton/logs` (owner uid 1000).
+
+All of them are in one xunit collection without parallelization (`EngineCollection`; a test fails when an integration class is
+missing from it), because the engine's lists and counts are global and a test that lists everything must not run while another one
+deploys. They do not depend on engine-wide state besides.
 
 They deploy a process with typed variables, query and complete tasks, set a due date and read it back to the millisecond, find the
 task by the string and by the body date filters, fetch and complete an external task, report a failure, correlate a message, read

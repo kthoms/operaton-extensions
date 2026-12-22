@@ -20,6 +20,7 @@ using Microsoft.CodeAnalysis.CSharp;
 namespace Kthoms.Operaton.RestClient.Tests;
 
 /// <summary>Every <c>csharp</c> block of the README compiles, and the first program runs against the engine.</summary>
+[Collection(EngineCollection.Name)]
 public class ReadmeTests
 {
     /// <summary>What <c>dotnet new console</c> turns on (ImplicitUsings), which the README's program relies on.</summary>
@@ -42,12 +43,20 @@ public class ReadmeTests
         return Regex.Matches(readme, "```csharp\\n(.*?)```", RegexOptions.Singleline).Select(m => m.Groups[1].Value).ToList();
     }
 
-    private static IEnumerable<MetadataReference> References() =>
-        ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+    /// <summary>
+    /// What a reader's fresh project has: the shared framework (Microsoft.NETCore.App) and the package of this client with the one
+    /// dependency "Installation" gets for them (Newtonsoft.Json), nothing of what the test project references (xunit, Roslyn, the example).
+    /// </summary>
+    private static IEnumerable<MetadataReference> References()
+    {
+        var framework = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
+        return ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!).Split(Path.PathSeparator)
+            .Where(path => string.Equals(Path.GetDirectoryName(path), framework, StringComparison.Ordinal))
             .Append(typeof(OperatonClient).Assembly.Location)
             .Append(typeof(Newtonsoft.Json.JsonConvert).Assembly.Location)
             .Distinct()
             .Select(path => MetadataReference.CreateFromFile(path));
+    }
 
     internal static Assembly Compile(string source, bool program)
     {

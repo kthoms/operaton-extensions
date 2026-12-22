@@ -56,6 +56,7 @@ public sealed class ScenarioFixture : IAsyncLifetime
     }
 }
 
+[Collection(EngineCollection.Name)]
 [Trait("Category", "Integration")]
 public class ScenarioIntegrationTests : IClassFixture<ScenarioFixture>
 {
@@ -265,8 +266,8 @@ public class ScenarioIntegrationTests : IClassFixture<ScenarioFixture>
         var resource = await deployments.GetDeploymentResourceDataAsync(f.Deployment.Id, resources.Single(r => r.Name == f.Key + ".bpmn").Id);
         Assert.Equal(Encoding.UTF8.GetBytes(f.OrderXml), await Bytes(resource));
 
-        Assert.Equal(Engine.Png, await Bytes(await definitions.GetProcessDefinitionDiagramAsync(definition.Id)));
-        Assert.Equal(Engine.Png, await Bytes(await definitions.GetProcessDefinitionDiagramByKeyAsync(f.Key)));
+        Assert.Equal(Engine.Png, await Bytes((await definitions.GetProcessDefinitionDiagramAsync(definition.Id))!));
+        Assert.Equal(Engine.Png, await Bytes((await definitions.GetProcessDefinitionDiagramByKeyAsync(f.Key))!));
     }
 
     private static async Task<byte[]> Bytes(FileParameter file)
@@ -414,6 +415,12 @@ public class ScenarioIntegrationTests : IClassFixture<ScenarioFixture>
     [InlineData("=?ISO8859_1?Q?a=E4?=.txt")]
     [InlineData("x =?UTF-8?Q?a?=.txt")]
     [InlineData("x =?IBM037?Q?a?=.txt")]
+    [InlineData("\u00a0lead.txt")]
+    [InlineData("trail.txt\u00a0")]
+    [InlineData("\u3000lead.txt")]
+    [InlineData("trail.txt\u3000")]
+    [InlineData("=?UTF-8?Q?a\u00a0b?=.txt")]
+    [InlineData("=?UTF-8?Q?a\u3000b?=.txt")]
     public async Task AnUploadedFileNameArrivesAtTheEngineUnchanged(string fileName)
     {
         var created = await deployments.CreateDeploymentAsync(

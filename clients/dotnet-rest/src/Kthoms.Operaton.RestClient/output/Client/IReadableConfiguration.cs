@@ -45,7 +45,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// Gets the access token.
         /// </summary>
         /// <value>Access token.</value>
-        string AccessToken { get; }
+        string? AccessToken { get; }
 
         /// <summary>
         /// Gets the base path.
@@ -69,19 +69,19 @@ namespace Kthoms.Operaton.RestClient.Client
         /// Gets the user agent.
         /// </summary>
         /// <value>User agent.</value>
-        string UserAgent { get; }
+        string? UserAgent { get; }
 
         /// <summary>
         /// Gets the username.
         /// </summary>
         /// <value>Username.</value>
-        string Username { get; }
+        string? Username { get; }
 
         /// <summary>
         /// Gets the password.
         /// </summary>
         /// <value>Password.</value>
-        string Password { get; }
+        string? Password { get; }
 
     }
 }

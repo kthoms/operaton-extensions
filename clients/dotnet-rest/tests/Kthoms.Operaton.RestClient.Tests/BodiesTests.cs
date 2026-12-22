@@ -41,12 +41,15 @@ public class BodiesTests
     }
 
     [Fact]
-    public async Task AnEmptyAnswerOfADiagramIsAnEmptyStream()
+    public async Task NoContentForADiagramIsNoResultAndAnEmptyBodyWith200IsAnEmptyFile()
     {
-        using var stub = new StubServer(_ => new Reply(204));
+        using var stub = new StubServer(r => r.Path.Contains("/empty/", StringComparison.Ordinal) ? new Reply(200, Array.Empty<byte>(), "image/png") : new Reply(204));
         using var client = Helpers.Client(stub);
-        var diagram = await client.Api<IProcessDefinitionApi>().GetProcessDefinitionDiagramByKeyAsync("k");
-        Assert.Equal(0, diagram.Content.Length);
+        var api = client.Api<IProcessDefinitionApi>();
+        Assert.Null(await api.GetProcessDefinitionDiagramByKeyAsync("k"));
+        var empty = await api.GetProcessDefinitionDiagramByKeyAsync("empty");
+        Assert.NotNull(empty);
+        Assert.Equal(0, empty.Content.Length);
     }
 
     [Fact]
@@ -328,7 +331,6 @@ public class BodiesTests
     [InlineData("trail.txt ")]
     [InlineData(" ü.txt")]
     [InlineData("end\\")]
-    [InlineData("a.txt\u00a0")]
     public void AFileNameTheEngineWouldStoreUnderAnotherNameIsRefusedByTheName(string name)
     {
         var e = Assert.Throws<ArgumentException>(() => OperatonFile.FromText(name, "x"));

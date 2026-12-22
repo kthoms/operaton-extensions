@@ -154,6 +154,7 @@ namespace Kthoms.Operaton.RestClient.Client
                 {
                     foreach (var file in fileParam.Value)
                     {
+                        Kthoms.Operaton.RestClient.OperatonFile.RequireName(file.Name);
                         var content = new StreamContent(file.Open());
                         content.Headers.ContentType = file.MediaType;
                         multipartContent.Add(content, fileParam.Key, file.Name);
@@ -191,11 +192,18 @@ namespace Kthoms.Operaton.RestClient.Client
 
             builder.AddQueryParameters(options.QueryParameters);
 
+            foreach (var formParameter in options.FormParameters)
+            {
+                Kthoms.Operaton.RestClient.OperatonText.RequireWellFormed(formParameter.Key, "form field name");
+                Kthoms.Operaton.RestClient.OperatonText.RequireWellFormed(formParameter.Value, "form field " + formParameter.Key);
+            }
+
             HttpRequestMessage request = new HttpRequestMessage(method, builder.GetFullUri());
 
-            if (configuration.UserAgent != null && !Kthoms.Operaton.RestClient.OperatonAuthentication.HasHeader(configuration.DefaultHeaders, "User-Agent"))
+            var userAgent = configuration.UserAgent;
+            if (userAgent != null && !Kthoms.Operaton.RestClient.OperatonAuthentication.HasHeader(configuration.DefaultHeaders, "User-Agent"))
             {
-                Kthoms.Operaton.RestClient.OperatonAuthentication.AddHeader(request, "User-Agent", configuration.UserAgent);
+                Kthoms.Operaton.RestClient.OperatonAuthentication.AddHeader(request, "User-Agent", userAgent);
             }
 
             if (configuration.DefaultHeaders != null)
@@ -255,8 +263,9 @@ namespace Kthoms.Operaton.RestClient.Client
                     else
                     {
                         var serializer = new CustomJsonCodec(SerializerSettings, configuration);
-                        request.Content = new StringContent(serializer.Serialize(options.Data), new UTF8Encoding(),
-                            "application/json");
+                        var json = serializer.Serialize(options.Data);
+                        Kthoms.Operaton.RestClient.OperatonText.RequireWellFormed(json, "body");
+                        request.Content = new StringContent(json, new UTF8Encoding(), "application/json");
                     }
                 }
             }
@@ -277,7 +286,7 @@ namespace Kthoms.Operaton.RestClient.Client
                 ? null
                 : await Kthoms.Operaton.RestClient.OperatonJson.ReadLenientAsync(response).ConfigureAwait(false);
 
-            var transformed = new ApiResponse<T>(response.StatusCode, new Multimap<string, string>(), result, rawContent)
+            var transformed = new ApiResponse<T>(response.StatusCode, new Multimap<string, string>(StringComparer.OrdinalIgnoreCase), result, rawContent)
             {
                 ErrorText = response.ReasonPhrase,
             };
@@ -323,9 +332,10 @@ namespace Kthoms.Operaton.RestClient.Client
 
             try
             {
-                if (configuration.Timeout > TimeSpan.Zero)
+                var timeout = configuration.Timeout;
+                if (timeout > TimeSpan.Zero)
                 {
-                    timeoutTokenSource = new CancellationTokenSource(configuration.Timeout);
+                    timeoutTokenSource = new CancellationTokenSource(timeout);
                     finalTokenSource = CancellationTokenSource.CreateLinkedTokenSource(finalToken, timeoutTokenSource.Token);
                     finalToken = finalTokenSource.Token;
                 }

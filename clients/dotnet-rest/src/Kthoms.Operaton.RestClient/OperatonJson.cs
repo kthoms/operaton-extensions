@@ -120,7 +120,7 @@ internal static class OperatonJson
     /// <summary>
     /// Reads the 2xx answer of an operation by the type of its result. A body that was cut short is an error for every type (a model,
     /// a list, a file, a text and an operation without a result alike), the answer of an operation without a result is not a web page,
-    /// bytes and files are what arrived (an empty body is an empty file with its type), the rest see <see cref="ReadAsync"/>.
+    /// bytes and files are what arrived (an empty 200 body is an empty file with its type, a 204 is no result: null), the rest see <see cref="ReadAsync"/>.
     /// </summary>
     internal static async Task<object> ReadAnswerAsync(HttpResponseMessage response, Type type, JsonSerializerSettings settings)
     {
@@ -132,6 +132,12 @@ internal static class OperatonJson
         if (type == typeof(object) && IsWebPage(response))
         {
             throw await OperatonApiException.UnreadableAsync(response, type, new InvalidOperationException("the answer is a web page (text/html) where the engine answers none, a login page or a proxy")).ConfigureAwait(false);
+        }
+
+        if (response.StatusCode == System.Net.HttpStatusCode.NoContent && (type == typeof(byte[]) || type == typeof(FileParameter)))
+        {
+            // "no content" is "no result" (a process definition without a diagram: the declared type is nullable), not a file of zero bytes
+            return null!;
         }
 
         if (type == typeof(byte[]))
@@ -207,6 +213,12 @@ internal static class OperatonJson
             if (value is null && type != typeof(object))
             {
                 throw new JsonSerializationException(text.Length == 0 ? "the answer is empty, the operation has a result" : "the answer is null, the operation has a result");
+            }
+
+            if (value is System.Collections.IList list && type.IsGenericType && type.GetGenericArguments()[0] is { IsClass: true, Namespace: "Kthoms.Operaton.RestClient.Model" }
+                && list.Cast<object?>().Any(item => item is null))
+            {
+                throw new JsonSerializationException("the answer has null where a model is due in a list");
             }
 
             return value!;

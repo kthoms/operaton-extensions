@@ -1663,7 +1663,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the process definition.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of FileParameter</returns>
-        System.Threading.Tasks.Task<FileParameter> GetProcessDefinitionDiagramAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<FileParameter?> GetProcessDefinitionDiagramAsync(string id, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get Diagram
@@ -1675,7 +1675,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the process definition.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (FileParameter)</returns>
-        System.Threading.Tasks.Task<ApiResponse<FileParameter>> GetProcessDefinitionDiagramWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<FileParameter?>> GetProcessDefinitionDiagramWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// Get Diagram
         /// </summary>
@@ -1686,7 +1686,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="key">The key of the process definition.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of FileParameter</returns>
-        System.Threading.Tasks.Task<FileParameter> GetProcessDefinitionDiagramByKeyAsync(string key, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<FileParameter?> GetProcessDefinitionDiagramByKeyAsync(string key, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get Diagram
@@ -1698,7 +1698,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="key">The key of the process definition.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (FileParameter)</returns>
-        System.Threading.Tasks.Task<ApiResponse<FileParameter>> GetProcessDefinitionDiagramByKeyWithHttpInfoAsync(string key, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<FileParameter?>> GetProcessDefinitionDiagramByKeyWithHttpInfoAsync(string key, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// Get Diagram
         /// </summary>
@@ -1710,7 +1710,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="tenantId">The id of the tenant the process definition belongs to.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of FileParameter</returns>
-        System.Threading.Tasks.Task<FileParameter> GetProcessDefinitionDiagramByKeyAndTenantIdAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<FileParameter?> GetProcessDefinitionDiagramByKeyAndTenantIdAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default);
 
         /// <summary>
         /// Get Diagram
@@ -1723,7 +1723,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="tenantId">The id of the tenant the process definition belongs to.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (FileParameter)</returns>
-        System.Threading.Tasks.Task<ApiResponse<FileParameter>> GetProcessDefinitionDiagramByKeyAndTenantIdWithHttpInfoAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default);
+        System.Threading.Tasks.Task<ApiResponse<FileParameter?>> GetProcessDefinitionDiagramByKeyAndTenantIdWithHttpInfoAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default);
         /// <summary>
         /// Get Process Instance Statistics
         /// </summary>
@@ -4900,7 +4900,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the process definition.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of FileParameter</returns>
-        public async System.Threading.Tasks.Task<FileParameter> GetProcessDefinitionDiagramAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<FileParameter?> GetProcessDefinitionDiagramAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter> localVarResponse = await GetProcessDefinitionDiagramWithHttpInfoAsync(id, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -4913,7 +4913,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="id">The id of the process definition.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (FileParameter)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter>> GetProcessDefinitionDiagramWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter?>> GetProcessDefinitionDiagramWithHttpInfoAsync(string id, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'id' is set
             if (id == null)
@@ -5031,7 +5031,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="key">The key of the process definition.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of FileParameter</returns>
-        public async System.Threading.Tasks.Task<FileParameter> GetProcessDefinitionDiagramByKeyAsync(string key, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<FileParameter?> GetProcessDefinitionDiagramByKeyAsync(string key, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter> localVarResponse = await GetProcessDefinitionDiagramByKeyWithHttpInfoAsync(key, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -5044,7 +5044,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="key">The key of the process definition.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (FileParameter)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter>> GetProcessDefinitionDiagramByKeyWithHttpInfoAsync(string key, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter?>> GetProcessDefinitionDiagramByKeyWithHttpInfoAsync(string key, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'key' is set
             if (key == null)
@@ -5170,7 +5170,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="tenantId">The id of the tenant the process definition belongs to.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of FileParameter</returns>
-        public async System.Threading.Tasks.Task<FileParameter> GetProcessDefinitionDiagramByKeyAndTenantIdAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<FileParameter?> GetProcessDefinitionDiagramByKeyAndTenantIdAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default)
         {
             Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter> localVarResponse = await GetProcessDefinitionDiagramByKeyAndTenantIdWithHttpInfoAsync(key, tenantId, cancellationToken).ConfigureAwait(false);
             return localVarResponse.Data;
@@ -5184,7 +5184,7 @@ namespace Kthoms.Operaton.RestClient.Api
         /// <param name="tenantId">The id of the tenant the process definition belongs to.</param>
         /// <param name="cancellationToken">Cancellation Token to cancel the request.</param>
         /// <returns>Task of ApiResponse (FileParameter)</returns>
-        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter>> GetProcessDefinitionDiagramByKeyAndTenantIdWithHttpInfoAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default)
+        public async System.Threading.Tasks.Task<Kthoms.Operaton.RestClient.Client.ApiResponse<FileParameter?>> GetProcessDefinitionDiagramByKeyAndTenantIdWithHttpInfoAsync(string key, string tenantId, System.Threading.CancellationToken cancellationToken = default)
         {
             // verify the required parameter 'key' is set
             if (key == null)

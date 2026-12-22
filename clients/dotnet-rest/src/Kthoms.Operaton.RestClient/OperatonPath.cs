@@ -33,6 +33,7 @@ internal static class OperatonPath
             throw new ArgumentException("the path parameter '" + name + "' is a dot segment ('.' or '..'), which HTTP stacks resolve into another URL", name);
         }
 
+        OperatonText.RequireWellFormed(value, "path parameter '" + name + "'");
         return Uri.EscapeDataString(value);
     }
 }

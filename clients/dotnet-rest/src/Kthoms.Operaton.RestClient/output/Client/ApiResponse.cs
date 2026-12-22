@@ -67,9 +67,9 @@ namespace Kthoms.Operaton.RestClient.Client
         string ErrorText { get; set; }
 
         /// <summary>
-        /// The raw content of this response
+        /// The raw content of this response as text; null for a download (a file or bytes: the content is in <c>Data</c>)
         /// </summary>
-        string RawContent { get; }
+        string? RawContent { get; }
     }
 
     /// <summary>
@@ -121,7 +121,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <summary>
         /// The raw content
         /// </summary>
-        public string RawContent { get; }
+        public string? RawContent { get; }
 
         #endregion Properties
 
@@ -134,7 +134,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <param name="headers">HTTP headers.</param>
         /// <param name="data">Data (parsed HTTP body)</param>
         /// <param name="rawContent">Raw content.</param>
-        public ApiResponse(HttpStatusCode statusCode, Multimap<string, string> headers, T data, string rawContent)
+        public ApiResponse(HttpStatusCode statusCode, Multimap<string, string> headers, T data, string? rawContent)
         {
             StatusCode = statusCode;
             Headers = headers;
@@ -158,7 +158,7 @@ namespace Kthoms.Operaton.RestClient.Client
         /// <param name="statusCode">HTTP status code.</param>
         /// <param name="data">Data (parsed HTTP body)</param>
         /// <param name="rawContent">Raw content.</param>
-        public ApiResponse(HttpStatusCode statusCode, T data, string rawContent) : this(statusCode, null, data, rawContent)
+        public ApiResponse(HttpStatusCode statusCode, T data, string? rawContent) : this(statusCode, null, data, rawContent)
         {
         }
 

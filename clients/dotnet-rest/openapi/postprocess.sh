@@ -466,8 +466,8 @@ PY
 
 # basic credentials are one value: user name and password change together (SetCredentials), so a call never reads the user name of one
 # pair with the password of another; the properties only read it, and every operation builds its header from one read
-replace 1 '        public virtual string Username { get; set; }' '        public virtual string Username => credentials?.Username;' "$CLIENT/Configuration.cs"
-replace 1 '        public virtual string Password { get; set; }' '        public virtual string Password => credentials?.Password;
+replace 1 '        public virtual string Username { get; set; }' '        public string? Username => credentials?.Username;' "$CLIENT/Configuration.cs"
+replace 1 '        public virtual string Password { get; set; }' '        public string? Password => credentials?.Password;
 
         private volatile Kthoms.Operaton.RestClient.BasicCredentials credentials;
 
@@ -477,13 +477,13 @@ replace 1 '        public virtual string Password { get; set; }' '        public
         /// </summary>
         /// <param name="username">The user name.</param>
         /// <param name="password">The password; sent as UTF-8.</param>
-        public virtual void SetCredentials(string username, string password)
+        public void SetCredentials(string username, string password)
         {
             credentials = Kthoms.Operaton.RestClient.BasicCredentials.Create(username, password);
         }
 
         /// <summary>Removes the basic credentials, for the calls that start afterwards.</summary>
-        public virtual void ClearCredentials()
+        public void ClearCredentials()
         {
             credentials = null;
         }
@@ -494,6 +494,151 @@ replace_re 798 'if \(!string\.IsNullOrEmpty\(this\.Configuration\.Username\) \|\
             {
                 localVarRequestOptions.HeaderParameters.Add("Authorization", basicHeader);' "$GEN/Api/"*.cs
 
+# the properties that are null when not set say so, and the doc comments say what they are (the two credentials only read)
+replace 1 '        /// Gets or sets the username (HTTP basic authentication).' '        /// Gets the username (HTTP basic authentication), null when none is set; set with <see cref="SetCredentials"/>.' "$CLIENT/Configuration.cs"
+replace 1 '        /// Gets or sets the password (HTTP basic authentication).' '        /// Gets the password (HTTP basic authentication), null when none is set; set with <see cref="SetCredentials"/>.' "$CLIENT/Configuration.cs"
+replace 1 '        public virtual string AccessToken { get; set; }' '        public virtual string? AccessToken { get; set; }' "$CLIENT/Configuration.cs"
+replace 1 '        public virtual string UserAgent { get; set; }' '        public virtual string? UserAgent { get; set; }' "$CLIENT/Configuration.cs"
+replace 1 '        string AccessToken { get; }' '        string? AccessToken { get; }' "$CLIENT/IReadableConfiguration.cs"
+replace 1 '        string UserAgent { get; }' '        string? UserAgent { get; }' "$CLIENT/IReadableConfiguration.cs"
+replace 1 '        string Username { get; }' '        string? Username { get; }' "$CLIENT/IReadableConfiguration.cs"
+replace 1 '        string Password { get; }' '        string? Password { get; }' "$CLIENT/IReadableConfiguration.cs"
+# RawContent is null for a download (the bytes are in Data: no second copy as text)
+replace 1 '        string RawContent { get; }' '        string? RawContent { get; }' "$CLIENT/ApiResponse.cs"
+replace 1 '        public string RawContent { get; }' '        public string? RawContent { get; }' "$CLIENT/ApiResponse.cs"
+replace 2 'T data, string rawContent)' 'T data, string? rawContent)' "$CLIENT/ApiResponse.cs"
+replace 1 '/// The raw content of this response' '/// The raw content of this response as text; null for a download (a file or bytes: the content is in <c>Data</c>)' "$CLIENT/ApiResponse.cs"
+
+# Multimap: the three members the generator leaves as "not implemented" work (e.Headers.ToList() threw)
+python3 - "$CLIENT/Multimap.cs" <<'PY'
+import sys
+
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+
+
+def exact(old, new):
+    global text
+    if text.count(old) != 1:
+        sys.exit(f"postprocess: expected 1 x {old[:70]!r} in Multimap.cs, found {text.count(old)}")
+    text = text.replace(old, new)
+
+
+exact("""        public bool Contains(KeyValuePair<TKey, IList<TValue>> item)
+        {
+            throw new NotImplementedException();
+        }""", """        public bool Contains(KeyValuePair<TKey, IList<TValue>> item)
+        {
+            return _dictionary.TryGetValue(item.Key, out var values) && System.Linq.Enumerable.SequenceEqual(values, item.Value);
+        }""")
+exact("""        public void CopyTo(KeyValuePair<TKey, IList<TValue>>[] array, int arrayIndex)
+        {
+            throw new NotImplementedException();
+        }""", """        public void CopyTo(KeyValuePair<TKey, IList<TValue>>[] array, int arrayIndex)
+        {
+            ((ICollection<KeyValuePair<TKey, IList<TValue>>>)_dictionary).CopyTo(array, arrayIndex);
+        }""")
+exact("""        public bool Remove(KeyValuePair<TKey, IList<TValue>> item)
+        {
+            throw new NotImplementedException();
+        }""", """        public bool Remove(KeyValuePair<TKey, IList<TValue>> item)
+        {
+            return Contains(item) && _dictionary.Remove(item.Key);
+        }""")
+text = text.replace("""        /// <exception cref="NotImplementedException">Method needs to be implemented</exception>\n""", "")
+if "NotImplementedException" in text:
+    sys.exit("postprocess: Multimap.cs still has a NotImplementedException")
+open(path, "w", encoding="utf-8").write(text)
+PY
+# no generated source may throw NotImplementedException
+if grep -rl "NotImplementedException" "$GEN"; then echo "postprocess: a generated source throws NotImplementedException" >&2; exit 1; fi
+
+# the names of the headers of an answer are looked up without regard to case (an error answer too)
+replace 1 'new ApiResponse<T>(response.StatusCode, new Multimap<string, string>(), result, rawContent)' 'new ApiResponse<T>(response.StatusCode, new Multimap<string, string>(StringComparer.OrdinalIgnoreCase), result, rawContent)' "$CLIENT/ApiClient.cs"
+
+# every setting of the configuration is read once per call: the user agent and the timeout were read twice, so a change in between gave a
+# header without a value or a timeout of 0 (cancelled at once)
+replace 1 '            if (configuration.UserAgent != null && !Kthoms.Operaton.RestClient.OperatonAuthentication.HasHeader(configuration.DefaultHeaders, "User-Agent"))
+            {
+                Kthoms.Operaton.RestClient.OperatonAuthentication.AddHeader(request, "User-Agent", configuration.UserAgent);' '            var userAgent = configuration.UserAgent;
+            if (userAgent != null && !Kthoms.Operaton.RestClient.OperatonAuthentication.HasHeader(configuration.DefaultHeaders, "User-Agent"))
+            {
+                Kthoms.Operaton.RestClient.OperatonAuthentication.AddHeader(request, "User-Agent", userAgent);' "$CLIENT/ApiClient.cs"
+replace 1 '                if (configuration.Timeout > TimeSpan.Zero)
+                {
+                    timeoutTokenSource = new CancellationTokenSource(configuration.Timeout);' '                var timeout = configuration.Timeout;
+                if (timeout > TimeSpan.Zero)
+                {
+                    timeoutTokenSource = new CancellationTokenSource(timeout);' "$CLIENT/ApiClient.cs"
+
+# text that cannot be sent as it is (a lone surrogate would arrive as U+FFFD, another text) is refused in a path, a query, a form and a body
+replace 1 '            builder.AddQueryParameters(options.QueryParameters);' '            builder.AddQueryParameters(options.QueryParameters);
+
+            foreach (var formParameter in options.FormParameters)
+            {
+                Kthoms.Operaton.RestClient.OperatonText.RequireWellFormed(formParameter.Key, "form field name");
+                Kthoms.Operaton.RestClient.OperatonText.RequireWellFormed(formParameter.Value, "form field " + formParameter.Key);
+            }' "$CLIENT/ApiClient.cs"
+replace 1 '                        request.Content = new StringContent(serializer.Serialize(options.Data), new UTF8Encoding(),
+                            "application/json");' '                        var json = serializer.Serialize(options.Data);
+                        Kthoms.Operaton.RestClient.OperatonText.RequireWellFormed(json, "body");
+                        request.Content = new StringContent(json, new UTF8Encoding(), "application/json");' "$CLIENT/ApiClient.cs"
+replace 1 '                        queryPairs.Add(HttpUtility.UrlEncode(parameter.Key) + "=" + HttpUtility.UrlEncode(value));' '                        Kthoms.Operaton.RestClient.OperatonText.RequireWellFormed(parameter.Key, "query parameter name");
+                        Kthoms.Operaton.RestClient.OperatonText.RequireWellFormed(value, "query parameter " + parameter.Key);
+                        queryPairs.Add(HttpUtility.UrlEncode(parameter.Key) + "=" + HttpUtility.UrlEncode(value));' "$CLIENT/WebRequestPathBuilder.cs"
+
+
+# a result that may be absent says so: the operations the document lists with a 204 next to a typed 2xx (and the three text operations,
+# which the document lists with a 200 only and every engine answers with a 204 for) return null then; their result types are nullable
+python3 - "$GEN/Api" "$OUT/../openapi.json" <<'PY'
+import glob
+import json
+import os
+import re
+import sys
+
+api_dir, document = sys.argv[1], sys.argv[2]
+if not os.path.exists(document):
+    sys.exit(f"postprocess: the OpenAPI document is not at {document} (generate.sh puts it beside the output folder)")
+doc = json.load(open(document, encoding="utf-8"))
+names = []
+for path, operations in doc["paths"].items():
+    for verb, operation in operations.items():
+        if not isinstance(operation, dict) or "responses" not in operation:
+            continue
+        codes = operation["responses"]
+        typed = [c for c in codes if c.startswith("2") and c != "204" and codes[c].get("content")]
+        if "204" in codes and typed:
+            names.append(operation["operationId"][0].upper() + operation["operationId"][1:])
+documented = len(names)
+names += ["GetStacktrace", "GetStacktraceHistoricJobLog", "GetErrorDetailsHistoricExternalTaskLog"]
+if documented != 15:
+    sys.exit(f"postprocess: expected 15 operations with a 204 next to a typed result in the document, found {documented}")
+
+TYPE = r"(?P<t>[\w.]+(?:<[^\n()]*?>)?)"
+done = set()
+for path in sorted(glob.glob(api_dir + "/*.cs")):
+    text = open(path, encoding="utf-8").read()
+    original = text
+    for n in names:
+        patterns = [
+            (rf"(Task<){TYPE}(> {n}Async\()", r"\1\g<t>?\3"),
+            (rf"(Task<[\w.]*ApiResponse<){TYPE}(>> {n}WithHttpInfoAsync\()", r"\1\g<t>?\3"),
+        ]
+        for pattern, replacement in patterns:
+            text, count = re.subn(pattern, replacement, text)
+            if count:
+                done.add(n)
+    if text != original:
+        open(path, "w", encoding="utf-8").write(text)
+if done != set(names):
+    sys.exit(f"postprocess: no result type found for {sorted(set(names) - done)}")
+with open(os.path.join(os.path.dirname(api_dir), "no-content-operations.txt"), "w", encoding="utf-8") as f:
+    f.write("# the operations whose result may be absent (a 204 where the document has a typed result; the last three are text operations that\n"
+            "# the document lists with a 200 only): written by openapi/postprocess.sh from the document, read by the unit tests\n")
+    f.write("\n".join(sorted(names)) + "\n")
+PY
+
 # the secrets of the configuration are not serialized (Newtonsoft.Json or System.Text.Json)
 python3 - "$CLIENT/Configuration.cs" <<'PY'
 import re
@@ -501,7 +646,7 @@ import sys
 
 path = sys.argv[1]
 text = open(path, encoding="utf-8").read()
-regex = re.compile(r"^( +)(public virtual (?:IDictionary<string, string> (?:DefaultHeaders)|string (?:Username|Password|AccessToken))\b)", re.M)
+regex = re.compile(r"^( +)(public (?:virtual )?(?:IDictionary<string, string> (?:DefaultHeaders)|string\?? (?:Username|Password|AccessToken))\b)", re.M)
 text, n = regex.subn(lambda m: m.group(1) + "[Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]\n" + m.group(1) + m.group(2), text)
 if n != 4:
     sys.exit(f"postprocess: expected 4 secret properties in Configuration, found {n}")
@@ -555,6 +700,9 @@ replace 1 'foreach (var file in fileParam.Value)
                         var content = new StreamContent(file.Open());
                         content.Headers.ContentType = file.MediaType;' "$CLIENT/ApiClient.cs"
 replace 1 'var streamContent = new StreamContent(fp.Content);' 'var streamContent = new StreamContent(fp.Open());' "$CLIENT/ApiClient.cs"
+# a file that came without a name (a download) is refused with the clear message when it is uploaded
+replace 1 '                        var content = new StreamContent(file.Open());' '                        Kthoms.Operaton.RestClient.OperatonFile.RequireName(file.Name);
+                        var content = new StreamContent(file.Open());' "$CLIENT/ApiClient.cs"
 
 # retries of a job: the engine tells an absent due date (keep the due dates) from a null one (clear them); a null DueDate is left out like
 # every null, ClearDueDate sends it

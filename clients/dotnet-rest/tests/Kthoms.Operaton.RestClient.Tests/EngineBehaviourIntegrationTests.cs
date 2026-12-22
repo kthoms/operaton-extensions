@@ -18,6 +18,7 @@ using Kthoms.Operaton.RestClient.Model;
 namespace Kthoms.Operaton.RestClient.Tests;
 
 /// <summary>What the engine itself does where the client has to know it: a field it does not know, a form that is JSON.</summary>
+[Collection(EngineCollection.Name)]
 [Trait("Category", "Integration")]
 public class EngineBehaviourIntegrationTests
 {
