@@ -13,7 +13,7 @@
 
   <name>Operaton gRPC External Tasks Plugin - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration of the Operaton gRPC External Tasks plugin: registers the plugin from properties and your GrpcAuthenticator beans.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/grpc-external-tasks</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/grpc-external-tasks</url>
 
   <dependencyManagement>
     <dependencies>

@@ -13,7 +13,7 @@
 
   <name>Operaton Typed Variables Test Support</name>
   <description>AssertJ assertions for typed process variables of process instances, executions, historic instances, variable scopes and variable maps.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/typed-variables</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/typed-variables</url>
 
   <dependencies>
     <dependency>

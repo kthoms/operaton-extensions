@@ -13,7 +13,7 @@
 
   <name>Operaton gRPC External Tasks Plugin</name>
   <description>Serves Operaton external tasks over gRPC, with long polling, typed variables, TLS and engine authorization.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/grpc-external-tasks</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/grpc-external-tasks</url>
 
   <properties>
     <!-- The grpc-java version Spring Boot ${spring-boot.version} manages, so the plain artifact and a Spring Boot host agree -->

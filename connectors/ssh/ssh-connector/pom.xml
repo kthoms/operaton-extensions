@@ -13,7 +13,7 @@
 
   <name>Operaton SSH Connector</name>
   <description>Runs commands on remote hosts over SSH from BPMN service tasks and returns the exit code, stdout and stderr as process variables.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/ssh</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/ssh</url>
 
   <properties>
     <jackson.test.version>2.23.0</jackson.test.version>

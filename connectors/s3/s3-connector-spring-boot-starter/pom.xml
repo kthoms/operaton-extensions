@@ -13,7 +13,7 @@
 
   <name>Operaton S3 Connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton S3 connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/s3</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/s3</url>
 
   <dependencyManagement>
     <dependencies>

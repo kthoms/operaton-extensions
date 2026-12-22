@@ -13,7 +13,7 @@
 
   <name>Operaton Google Cloud Storage connector</name>
   <description>Uploads, downloads, lists, copies and deletes objects and creates signed URLs on Google Cloud Storage from BPMN processes.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/gcs</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/gcs</url>
 
   <properties>
     <google-cloud-libraries-bom.version>26.94.0</google-cloud-libraries-bom.version>

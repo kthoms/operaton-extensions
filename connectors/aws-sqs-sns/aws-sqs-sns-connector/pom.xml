@@ -13,7 +13,7 @@
 
   <name>Operaton AWS SQS and SNS connector</name>
   <description>Send to Amazon SQS and publish to SNS from BPMN after the engine transaction commits, and start processes or correlate messages from SQS queues.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/aws-sqs-sns</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/aws-sqs-sns</url>
 
   <properties>
     <aws-sdk.version>2.60.2</aws-sdk.version>

@@ -49,14 +49,14 @@ The requirements `COMPAT-1` to `COMPAT-8` and `TEST-1` to `TEST-3` implement the
 ## Procedure: from issue to merged PR
 
 Do the steps in this order. Each step names the requirement IDs it satisfies. All commands run from
-the repository's root unless a `cd` is shown. Use a feature branch from `origin/develop` (`PR-1`).
+the repository's root unless a `cd` is shown. Use a feature branch from `origin/main` (`PR-1`).
 
 | # | Step | Command or action | IDs |
 |---|---|---|---|
 | 1 | Read the issue; extract kind, name, purpose, target system, operations, configuration, minors, sources | the issue created with `new-extension.yml` | SCOPE-1..8 |
 | 2 | Check that it does not exist | catalog in [README.md](../../README.md#extension-catalog), [backlog](../backlog.md), `ls plugins connectors clients`, open issues, Operaton core (`connect/`, `engine-plugins/`, `spring-boot-starter/` in operaton/operaton) | SCOPE-2 |
 | 3 | Decide and record the source and license of everything you will reuse | `gh api repos/<owner>/<repo> -q .license.spdx_id` | LIC-1..8 |
-| 4 | Create the branch | worktree skill, or `git worktree add --no-track -b feature/<kind>-<name> ../operaton-extensions-worktrees/feature-<kind>-<name> origin/develop` | PR-1 |
+| 4 | Create the branch | worktree skill, or `git worktree add --no-track -b feature/<kind>-<name> ../operaton-extensions-worktrees/feature-<kind>-<name> origin/main` | PR-1 |
 | 5 | Scaffold | `tools/new-extension.sh <plugin\|connector> <name> "<Title>"`; for a client see [Clients](#clients-k) | STRUCT-1..4, STRUCT-7, NAME-1..8 |
 | 6 | Fill the manifest `extension.yml` | [Manifest](#manifest-man); then `python3 .github/scripts/ext.py manifest-check <kinds>/<name>` | MAN-1..11 |
 | 7 | Implement in the artifact module, starting from the scaffold's `<Name>Plugin`; map its settings in the scaffolded starter `<name>-<kind>-spring-boot-starter` (`<Name>Properties`, `<Name>AutoConfiguration` and its `ApplicationContextRunner` test). A plugin exempt from `STRUCT-7` deletes the starter module, its `<module>` and its manifest coordinate, points `example/pom.xml` at the artifact, and states why in the README's `## Development` | [Code](#code-code), [Errors](#errors-err), [Configuration](#configuration-cfg), [Security](#security-sec) | CODE-*, ERR-*, CFG-*, SEC-*, STRUCT-7 |
@@ -66,7 +66,7 @@ the repository's root unless a `cd` is shown. Use a feature branch from `origin/
 | 11 | Write the documentation | [Documentation](#documentation-doc) | DOC-* |
 | 12 | Regenerate the catalog, remove the backlog entry | `python3 tools/generate-catalog.py` | CAT-* |
 | 13 | Run the Definition of Done checklist | [Definition of Done](#definition-of-done) | DOD-* |
-| 14 | Run `review-code` and fix what it finds; then the fresh-context loop of `PR-7` (`/review-extension --branch`, fix, repeat); open the PR to `develop` with the template's evidence filled in | [Pull request](#pull-request-pr) | PR-* |
+| 14 | Run `review-code` and fix what it finds; then the fresh-context loop of `PR-7` (`/review-extension --branch`, fix, repeat); open the PR to `main` with the template's evidence filled in | [Pull request](#pull-request-pr) | PR-* |
 
 Releasing is not part of this procedure: only a maintainer starts a release
 ([versioning-and-release.md](versioning-and-release.md)). Never tag, never edit a version, never
@@ -78,7 +78,7 @@ edit `CHANGELOG.md`.
 
 | ID | Sev | Applies | Requirement | Verify |
 |---|---|---|---|---|
-| SCOPE-1 | B | A | One extension per pull request. The one exception is a class sweep: the same defect, or the same newly stated requirement, brought in line at every sibling extension in one change (CLAUDE.md "Fix the class", for example a sweep of `CFG-9`). A sweep may change several extensions when the maintainer approves it on record, and the PR body quotes the approval verbatim with the question it answered. Such a PR brings each extension in line in a commit of its own, so it can be reviewed one extension at a time (later review fixes may span several). It uses the kind as its title scope (`PR-2`), and it touches no shared build file. Shared build files (`parent/`, `compatibility/`, root POM, workflows) are not touched by an extension PR; a change to them is its own PR. | review: `git diff --name-only origin/develop...HEAD` shows one extension folder plus the files listed in `PR-4` |
+| SCOPE-1 | B | A | One extension per pull request. The one exception is a class sweep: the same defect, or the same newly stated requirement, brought in line at every sibling extension in one change (CLAUDE.md "Fix the class", for example a sweep of `CFG-9`). A sweep may change several extensions when the maintainer approves it on record, and the PR body quotes the approval verbatim with the question it answered. Such a PR brings each extension in line in a commit of its own, so it can be reviewed one extension at a time (later review fixes may span several). It uses the kind as its title scope (`PR-2`), and it touches no shared build file. Shared build files (`parent/`, `compatibility/`, root POM, workflows) are not touched by an extension PR; a change to them is its own PR. | review: `git diff --name-only origin/main...HEAD` shows one extension folder plus the files listed in `PR-4` |
 | SCOPE-2 | B | A | The extension does not duplicate an existing one: the catalog, the backlog, `ls plugins connectors clients`, open issues and Operaton core were checked, and the PR body says what was found. An existing equivalent means: extend it (a change to that extension) or stop and report it. | review: PR body, README catalog |
 | SCOPE-3 | B | A | The kind is chosen by this table; a borderline choice is stated as a best guess in the PR body and the README `## Development`. | review |
 | SCOPE-4 | B | A | Only Operaton 2.x is targeted: no matrix entries, claims or code paths for 1.x. The one exception is a REST API client (`clients/<language>-rest`), which may declare 1.0 and 1.1 ([compatibility.md](compatibility.md#scope)); the pins of these two minors exist for them alone. | tool: `ext.py manifest-check` |
@@ -202,7 +202,7 @@ coordinates:
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"
-documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/connectors/mongodb/README.md"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/mongodb/README.md"
 ```
 
 | ID | Sev | Applies | Requirement | Verify |
@@ -214,7 +214,7 @@ documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/co
 | MAN-5 | B | A | `operatonVersion` is the newest minor in `compatibility`. | tool |
 | MAN-6 | B | A | `status` is `incubating` for a new extension; the tag `Incubating` (category `concept`) is present exactly when the status is `incubating`. Tags are `{ label, category }`; the runtime tag is the language (`Java`, `TypeScript`, ...), category `runtime`. | tool (tag/status consistency); review (labels) |
 | MAN-7 | B | A | `coordinates` has one entry per published module (artifact, and the starter with `label: "Spring Boot starter"`); the example is not published and has none. `java-rest` has its Maven artifact; any other client has one entry of its registry type (`npm`, `pypi`, `go`, `crates`, `nuget`, `download` for bash) with a `name`. No `version` key (the release writes it). | tool |
-| MAN-8 | B | A | `documentationUrl` is `https://github.com/kthoms/operaton-extensions/blob/develop/<kinds>/<name>/README.md`. | tool |
+| MAN-8 | B | A | `documentationUrl` is `https://github.com/kthoms/operaton-extensions/blob/HEAD/<kinds>/<name>/README.md`. | tool |
 | MAN-9 | B | A | `icon` is `🧩` (plugin), `🔌` (connector) or `📦` (client); `license` is `"Apache-2.0"`; `authors` entries are `{ name, url }` as in the template. | review |
 | MAN-10 | B | A | `shortDescription` is one sentence starting with a verb; it is the sentence under the README title and, for Java, the `<description>` of the aggregator and artifact POM (`NAME-7`). | review |
 | MAN-11 | B | A | The manifest declares exactly the minors that `COMPAT-1` to `COMPAT-4` verified, no more. | review: [COMPAT](#compatibility-compat) |
@@ -299,7 +299,7 @@ The #1 rule of this repository: **fail loudly**. A crash is better than silent w
 
 | ID | Sev | Applies | Requirement | Verify |
 |---|---|---|---|---|
-| SEC-1 | B | A | No secret, token, private key or real credential in the repository (code, tests, fixtures, compose files, docs, issue or PR text). Test and example credentials are throwaway values stated in the README. | review; tool: `git diff origin/develop...HEAD \| grep -niE "(password\|secret\|token\|api[_-]?key)\\s*[:=]"` and read each hit |
+| SEC-1 | B | A | No secret, token, private key or real credential in the repository (code, tests, fixtures, compose files, docs, issue or PR text). Test and example credentials are throwaway values stated in the README. | review; tool: `git diff origin/main...HEAD \| grep -niE "(password\|secret\|token\|api[_-]?key)\\s*[:=]"` and read each hit |
 | SEC-2 | B | A | Secrets are never logged, never put into exception messages, and hidden in `toString()` of configuration classes. | review; test asserting the message of a failure with a credential configured |
 | SEC-3 | B | J | TLS verification is never disabled by default. A bypass is an explicit named opt-in (`CFG-5`) and logged as a warning at startup. Non-TLS transport to a non-loopback host is refused unless opted in. | review |
 | SEC-4 | B | J | Values from process variables, messages or request payloads are bound as parameters (SQL, JSON, query languages, expressions), never concatenated into the statement text. | review; test with a hostile input |
@@ -318,7 +318,7 @@ The mechanism: `compatibility/operaton-<minor>/pom.xml` pins the latest patch of
 CI (`build.yml`) builds one job per minor in the manifest's `compatibility` and runs
 `.github/scripts/mvn-retry.sh -B -ntp -pl "$MODULES" -am verify -Doperaton.version="$OPERATON_VERSION"`
 for the artifact modules; clients run their integration tests against `operaton/operaton:<version>`.
-A pull request into `develop` that adds a new extension builds every declared minor (a minor the
+A pull request into `main` that adds a new extension builds every declared minor (a minor the
 extension did not declare at the merge base counts as added: `compat-matrix.sh`); a pull request
 that changes an existing extension builds only its newest declared minor and the minors it adds or
 re-pins; `main`, `release` and pushes build every declared minor. **The author runs every declared
@@ -479,10 +479,10 @@ Rules: [clients.md](clients.md). The requirement IDs for clients are `CLI-*`; th
 
 | ID | Sev | Applies | Requirement | Verify |
 |---|---|---|---|---|
-| PR-1 | B | A | The work is on a branch `feature/<slug>` or `<issue>-<slug>` created from `origin/develop`, in its own worktree folder, and the PR targets `develop`. Never push to `develop`, `main` or `release`. | review: `gh pr view --json baseRefName,headRefName` |
-| PR-2 | B | A | The PR title is a Conventional Commit naming the extension: `feat(connector-<name>): ...`, `feat(plugin-<name>): ...`, `feat(client-<language>): ...`, or, for a new extension, `feat(connector): <name>` as in the history of `develop`. An approved class sweep across several extensions (`SCOPE-1`) uses the kind as its scope: `fix(connectors): ...`, `fix(plugins): ...`, `fix(clients): ...`. The `plugin`/`connector`/`client` labels come from the title scope and from the changed paths (`.github/labels/`). | review |
+| PR-1 | B | A | The work is on a branch `feature/<slug>` or `<issue>-<slug>` created from `origin/main`, in its own worktree folder, and the PR targets `main`. Never push to `main` or `release` directly. | review: `gh pr view --json baseRefName,headRefName` |
+| PR-2 | B | A | The PR title is a Conventional Commit naming the extension: `feat(connector-<name>): ...`, `feat(plugin-<name>): ...`, `feat(client-<language>): ...`, or, for a new extension, `feat(connector): <name>` as in the history of `main`. An approved class sweep across several extensions (`SCOPE-1`) uses the kind as its scope: `fix(connectors): ...`, `fix(plugins): ...`, `fix(clients): ...`. The `plugin`/`connector`/`client` labels come from the title scope and from the changed paths (`.github/labels/`). | review |
 | PR-3 | B | A | The PR body contains: summary; `Closes #<issue>`; the verified minors with their pins and results (`COMPAT-3`); the sources and licenses (`LIC-1`); the best-guess decisions (`SCOPE-6`); test evidence (commands and results, Docker toolchain images used); the verdict line and finding titles of the last `/review-extension --branch` round, or the self-review list (`PR-7`); out-of-scope fixes folded in, each with one line. `.github/pull_request_template.md` has these sections. A claim without its evidence ("all tests pass" with no command and result, "fixed" with no commit) does not count. | review |
-| PR-4 | B | A | The diff touches only: the extension folder (the extension folders of an approved class sweep, `SCOPE-1`); the module registration in `plugins/pom.xml`, `connectors/pom.xml` or `clients/pom.xml` (`STRUCT-4`); the generated catalog (`README.md`, `.operaton-starter.yml`); the root `NOTICE` for a port; the removal of the backlog row in `docs/backlog.md`. Anything else is justified in the PR body or split into its own PR. | review: `git diff --name-only origin/develop...HEAD` |
+| PR-4 | B | A | The diff touches only: the extension folder (the extension folders of an approved class sweep, `SCOPE-1`); the module registration in `plugins/pom.xml`, `connectors/pom.xml` or `clients/pom.xml` (`STRUCT-4`); the generated catalog (`README.md`, `.operaton-starter.yml`); the root `NOTICE` for a port; the removal of the backlog row in `docs/backlog.md`. Anything else is justified in the PR body or split into its own PR. | review: `git diff --name-only origin/main...HEAD` |
 | PR-5 | B | A | No version number, `CHANGELOG.md`, tag, release workflow, release secret, `.github/workflows/**`, `.claude/settings.json`, `.claude/hooks/**` or `.claude/protected-files.txt` is changed. | review: diff |
 | PR-6 | B | A | The `build-result` check is green and every gate of the [Definition of Done](#definition-of-done) passed locally. A red required check is fixed, never stepped around (no `--no-verify`, no disabled check). | tool: `gh pr checks <n>` |
 | PR-7 | B | A | The code review (`review-code`) ran on the change and its findings were fixed. Then the author runs [`/review-extension --branch <branch> --round <r>`](../../.claude/skills/review-extension/SKILL.md#branch-mode-before-a-pr-exists) in a fresh context (a new session, or a subagent that has not seen the authoring work, so the review is not anchored on the author's reasoning), fixes and commits every finding, and runs the next round in a new fresh context, until a round reports no blocking finding; then each non-blocking finding of that round is fixed or justified in the README's `## Development`. At most 3 rounds: a blocking finding still open after round 3 goes to the maintainer, named in the PR body. The last round's verdict line and finding titles go into the PR body (`PR-3`). A contributor without Claude Code instead walks every requirement ID and the Definition of Done and lists in the PR body's `## Requirement review` each ID that does not pass, with its reason; the maintainer's review is then the first fresh-context round. Either way, a maintainer runs `/review-extension <PR>` before the merge: the verdict line is a record of the author's rounds, not a proof. If a round's fixes changed code, tests or build files, `review-code` runs again on the result. | review: the PR body's verdict line names a commit; the changes after it (`git range-diff` after a rebase) touch only what the round's listed findings named, anything else is reviewed as an unreviewed change. Without Claude Code: the PR body's `## Requirement review` lists each ID that does not pass with its reason, and the maintainer's `/review-extension <PR>` is the round |
@@ -508,7 +508,7 @@ An extension is done when every box is true. Run the commands from the repositor
 | DOD-8 | Process models have PNGs (Java extensions) | `tools/render-bpmn.sh <ext>` leaves no uncommitted change; each `.bpmn` under `<ext>/example` has a `.png` | EX-8 |
 | DOD-9 | Example runs as documented | the run commands of the example README, executed once | EX-9 |
 | DOD-10 | README claims are true | each class, property, connector id and input name in the README exists in the code | DOC-4, DOC-5 |
-| DOD-11 | Diff scope | `git diff --name-only origin/develop...HEAD` matches `PR-4`; no version, changelog or protected file | PR-4, PR-5, BUILD-8 |
+| DOD-11 | Diff scope | `git diff --name-only origin/main...HEAD` matches `PR-4`; no version, changelog or protected file | PR-4, PR-5, BUILD-8 |
 | DOD-12 | Reviews ran | `review-code` run and fixed; security review for connectors and expression/script plugins; the fresh-context `/review-extension --branch` loop ended with no blocking finding and the last round's non-blocking findings fixed or justified in `## Development` (or, after round 3, the open findings named; or the self-review list without Claude Code) | PR-7, SEC-9 |
 | DOD-13 | PR body complete | `PR-3` items present | PR-3 |
 
@@ -542,7 +542,7 @@ assumes a green build proves them:
   presence of a `<dependency>` block only.
 - That each declared minor really ran the engine tests (`TEST-1`, `TEST-2`): CI runs the matrix, but
   a test suite without engine tests passes on every minor. `/review-extension` checks it.
-- On a pull request into `develop` that changes an existing extension, CI builds only the newest
+- On a pull request into `main` that changes an existing extension, CI builds only the newest
   declared minor and the ones the PR adds or re-pins (`COMPAT-3`); a new extension builds all.
 - `check-structure.sh` does not reject extra level-2 README headings, does not read `compose.yaml`
   or the example's POM properties, and `ext.py` accepts a leading digit in `id` where

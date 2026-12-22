@@ -13,7 +13,7 @@
 
   <name>Operaton MongoDB connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton MongoDB connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/mongodb</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/mongodb</url>
 
   <dependencyManagement>
     <dependencies>

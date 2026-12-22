@@ -13,7 +13,7 @@
 
   <name>Operaton Vector Store connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration of the Operaton Vector Store connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/vector-store</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/vector-store</url>
 
   <dependencyManagement>
     <dependencies>

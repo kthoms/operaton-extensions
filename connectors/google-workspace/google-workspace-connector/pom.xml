@@ -13,7 +13,7 @@
 
   <name>Operaton Google Workspace connector</name>
   <description>Reads and writes Google Sheets, manages Google Drive files and sends Gmail from BPMN service tasks, with a service account.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/google-workspace</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/google-workspace</url>
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>
