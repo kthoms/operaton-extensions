@@ -22,7 +22,7 @@ project:
     homepage: 'https://github.com/kthoms/operaton-extensions/tree/main/__EXTENSION_PATH__'
     bugTracker: 'https://github.com/kthoms/operaton-extensions/issues'
     license: 'https://github.com/kthoms/operaton-extensions/blob/main/LICENSE'
-    contribute: 'https://github.com/kthoms/operaton-extensions/blob/develop/CONTRIBUTING.md'
+    contribute: 'https://github.com/kthoms/operaton-extensions/blob/HEAD/CONTRIBUTING.md'
   inceptionYear: '2026'
   license: Apache-2.0
   authors:

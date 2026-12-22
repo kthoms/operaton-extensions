@@ -18,4 +18,4 @@ coordinates:
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"
-documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/__KINDS__/__NAME__/README.md"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/__KINDS__/__NAME__/README.md"

@@ -64,7 +64,7 @@ coordinates:               # what to install
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"
-documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/connectors/kafka/README.md"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/kafka/README.md"
 ```
 
 Required keys: `id`, `kind`, `title`, `shortDescription`, `icon`, `buildSystem`, `compatibility`,
