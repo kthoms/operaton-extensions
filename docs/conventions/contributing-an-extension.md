@@ -48,7 +48,7 @@ requirement ID.
     Without Claude Code, walk every requirement ID of the guidelines and the Definition of Done
     yourself and list each ID that does not pass, with its reason, in the PR body; the maintainer's
     review is then your first round.
-11. **Open the PR** against `develop` from a `feature/<slug>` or `<issue>-<slug>` branch (`PR-1`). Title in Conventional Commit form,
+11. **Open the PR** against `main` from a `feature/<slug>` or `<issue>-<slug>` branch (`PR-1`). Title in Conventional Commit form,
     for example `feat(connector-kafka): add Kafka connector` or `feat(client-go): add extendLock`.
     Fill in every section of the PR template with evidence: the verified minors with their results,
     the commands you ran and their output, sources and licenses, best-guess decisions and the last
