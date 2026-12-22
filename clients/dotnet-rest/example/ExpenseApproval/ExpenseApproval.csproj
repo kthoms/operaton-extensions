@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Kthoms.Operaton.RestClient.Examples.ExpenseApproval</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- in your own project: <PackageReference Include="Kthoms.Operaton.RestClient" Version="..." /> -->
+    <ProjectReference Include="../../src/Kthoms.Operaton.RestClient/Kthoms.Operaton.RestClient.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="expense-approval.bpmn" LogicalName="expense-approval.bpmn" />
+  </ItemGroup>
+
+</Project>

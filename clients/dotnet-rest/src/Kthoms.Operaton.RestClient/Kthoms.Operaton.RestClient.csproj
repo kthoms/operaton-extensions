@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>Kthoms.Operaton.RestClient</PackageId>
+    <RootNamespace>Kthoms.Operaton.RestClient</RootNamespace>
+    <AssemblyName>Kthoms.Operaton.RestClient</AssemblyName>
+    <Description>Client for the whole Operaton REST API (generated from its OpenAPI document, REST API 2.2.3, verified with Operaton 1.0 to 2.2), with the engine's date form, errors, uploads and timeouts handled.</Description>
+    <PackageTags>operaton;bpmn;rest;openapi;workflow;camunda</PackageTags>
+    <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/kthoms/operaton-extensions</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/kthoms/operaton-extensions/tree/main/clients/dotnet-rest</PackageProjectUrl>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../../README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Kthoms.Operaton.RestClient.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+
+</Project>
