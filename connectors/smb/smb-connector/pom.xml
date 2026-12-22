@@ -16,7 +16,7 @@
   <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/smb</url>
 
   <properties>
-    <jackson.test.version>2.23.0</jackson.test.version>
+    <jackson.test.version>2.23.1</jackson.test.version>
     <smbj.version>0.15.0</smbj.version>
   </properties>
 
