@@ -64,7 +64,7 @@ coordinates:               # what to install
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"
-documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/connectors/kafka/README.md"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/kafka/README.md"
 ```
 
 Required keys: `id`, `kind`, `title`, `shortDescription`, `icon`, `buildSystem`, `compatibility`,
@@ -166,7 +166,7 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
   folder for a new minor. Adding a minor to an extension's manifest `compatibility` is a
   deliberate change in that extension's PR.
 - CI builds a matrix per changed extension: one entry per minor in its manifest's
-  `compatibility` (on pull requests into `develop` only the newest minor and the minors the pull
+  `compatibility` (on pull requests into `main` only the newest minor and the minors the pull
   request adds or re-pins, see [CI](#ci-buildyml)), each at the version pinned in `compatibility/operaton-<minor>/pom.xml`. The script
   `.github/scripts/compat-matrix.sh` produces it. Java extensions run their tests with
   `-Doperaton.version=<v>`; clients run their integration tests against the Docker image
@@ -178,14 +178,30 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
 
 | Branch | Purpose |
 |---|---|
-| `develop` | integration; every feature PR targets it; the default branch |
-| `main` | the line minor releases are started from (workflow `Release` run from `main`); merging into it releases nothing |
+| `main` | integration and the line minor releases are started from (every feature PR targets it, it is the default branch, and the workflow `Release` runs from it); a merge into it releases nothing by itself |
 | `feature/*` | one piece of work |
 | `release` | the one patch branch: every released extension at its latest released minor line, at the next patch `-SNAPSHOT` (e.g. `connectors/kafka` at `1.3.1-SNAPSHOT` after `1.3.0`); the shared tree as of the latest minor release |
 
+**Trade-off accepted when `develop` was removed (2026-12):** there is no longer a human-merged
+promotion PR between a feature/Dependabot PR and `main`. Previously such a PR got (a) the full
+Operaton-minor compatibility matrix as a pre-merge gate and (b) a full release dry run
+(`release-check.yml`: JReleaser validation, signing, npm/cargo/nuget dry-run publishes) before code
+reached the release-start branch. Now the full matrix runs only **after** a PR merges (on push to
+`main`, see [CI](#ci-buildyml)), and nothing in `release.yml` checks that push's build status
+before a release runs from that commit — a release can start from a `main` whose own push build is
+still running or red. This is an accepted gap, not an oversight: PRs into `main` stay
+newest-minor-only even when they touch the release pipeline itself.
+
+Auto-merge (Dependabot) and agent PRs (ship) now also merge straight into `main`, the branch the
+monthly schedule releases from unattended with the `release` environment's real publishing
+secrets — previously every such change crossed the same human-merged `develop`→`main` promotion PR.
+This is accepted as-is (it matches the existing autonomy model: agents already build and release
+extensions autonomously) and written down here so it's on the record. See also the Secrets section
+below.
+
 ## CI (`build.yml`)
 
-- Runs on pull requests to `develop`, `main` and `release`, and on pushes to them.
+- Runs on pull requests to `main` and `release`, and on pushes to both.
 - `.github/scripts/changed-extensions.sh <base> <head>` lists the extensions whose tree changed.
   A change to `parent/`, `compatibility/`, the root `pom.xml`, the Maven wrapper, the build
   workflow or a script the build runs (`lib.sh`, `mvn-retry.sh`, `client-build.sh`,
@@ -205,11 +221,11 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
   base is unknown or empty, or for an extension the change adds) every deviation fails. A baseline
   run that does not complete (a crash of the check or of a helper) fails the check.
 - One job per (extension, Operaton minor): unit and engine tests of the extension's artifact
-  modules. **On pull requests into `develop`: the newest declared minor plus every minor the pull
-  request adds to `compatibility` or whose `compatibility/operaton-<minor>/` pin it changes; the
-  push to `develop` then builds every declared minor. Every declared minor on pull requests into
-  `main` and `release` (the gates before a release, so a release never ships an unverified
-  minor), on every push and on manual runs.** One job per changed extension at
+  modules. **On pull requests into `main`: the newest declared minor plus every minor the pull
+  request adds to `compatibility` or whose `compatibility/operaton-<minor>/` pin it changes. Every
+  declared minor on pull requests into `release`, on every push to `main` or `release`, and on
+  manual runs** (see the accepted CI-depth trade-off under [Branches](#branches): a release is not
+  itself gated on a green push build). One job per changed extension at
   the default version: the full extension including `example/` (Testcontainers ITs, Docker
   available on the runner).
 - A final `build-result` job is the single required check.
@@ -218,13 +234,12 @@ The extension aggregator's `<name>` and `<description>` mirror the manifest.
 
 Tags: `<kinds>/<name>/v<version>` (e.g. `connectors/kafka/v1.3.0`, `clients/go/v1.0.0` — which
 is also the tag form Go requires for a module in a subfolder). Versions follow SemVer; a
-`develop` POM always holds the **next minor** as `-SNAPSHOT`, the `release` branch the next patch.
+`main` POM always holds the **next minor** as `-SNAPSHOT`, the `release` branch the next patch.
 
 `release.yml` (workflow `Release`) is the only release entry point: a manual dispatch, or the
-monthly schedule (`0 4 1 * *`), whose run only dispatches `release.yml` on `main` with "Patch
-Release All" (`gh workflow run release.yml --ref main -f patch_release_all=true -f dry_run=false`;
-a schedule runs from the default branch `develop`, which the environment `release` does not admit).
-Merging or pushing `develop` into `main` releases nothing. Inputs: `extension` (one or more paths
+monthly schedule (`0 4 1 * *`), which runs a real "Patch Release All" release directly (`main` is
+the default branch, already admitted into the `release` environment, so no dispatch indirection is
+needed). Pushing to `main` releases nothing by itself. Inputs: `extension` (one or more paths
 such as `connectors/jdbc plugins/history-cleanup-metrics`, separated by spaces or commas,
 duplicates dropped, anything else refused; empty for all), `kinds` (`all`, `java` = plugins and
 connectors, `clients`: filters the selection made when `extension` is empty, ignored otherwise),
@@ -253,7 +268,7 @@ the run (also when some failed): for every extension whose release finished (its
 applies, one commit per extension on one checkout, `release-git.sh sync` (minor) or `release-git.sh
 bump` (patch), and pushes once (`.github/scripts/release-branch.sh`). The push goes over SSH with
 the deploy key `DEVELOP_DEPLOY_KEY` (the bypass actor of the "Protect branches" ruleset, also used
-for `develop`), because `release` requires pull requests and `build-result`, which the
+for `main`, its name historical), because `release` requires pull requests and `build-result`, which the
 `GITHUB_TOKEN` cannot bypass. A rejected push because `release` moved is retried from the refetched
 branch, applying everything again (up to 5 attempts); any other push failure fails at once with
 git's error. A push by the deploy key starts `build.yml` on `release`, so the synced tree is built
@@ -297,19 +312,19 @@ the update is recognised by tags and GitHub releases and idempotent.
      `compatibility/`, `.github/`, the aggregator POMs) are those of the latest minor release of
      any extension, so the older patch lines of the other extensions build with newer shared files
      (the push build checks it), and a fix made only to a shared file on `release` is lost at the
-     next minor release. Tooling fixes on `develop` reach `release` only with the next minor
+     next minor release. Tooling fixes on `main` reach `release` only with the next minor
      release. An extension deleted on `main` stays on `release` (and a patch candidate) until it
      is removed there by hand.
-   - **`release` is never merged with `main` or `develop`.** A merge would bring unreleased
+   - **`release` is never merged with `main`.** A merge would bring unreleased
      changes of every extension into its patch line. The shared tree on `release` equals that of
      the latest minor release tag, so its CI runs the tests of that tag against extension folders
      at their released states: a test in the shared tree (`.github/scripts/test_*.py`,
      `tools/**/tests`) must hold for any set of extension folders, never assert a count or a file
-     that only `develop` has. When a shared-file fix is needed on `release` before the next minor
+     that only `main` has. When a shared-file fix is needed on `release` before the next minor
      release (for example a test that fails there and blocks Dependabot pull requests), the
-     maintainer opens the same change as a pull request into `release` once it is on `develop`;
+     maintainer opens the same change as a pull request into `release` once it is on `main`;
      the next sync takes the identical file from the tag.
-4. A final job commits, on `develop`, each released extension's next minor `-SNAPSHOT` and its
+4. A final job commits, on `main`, each released extension's next minor `-SNAPSHOT` and its
    released version in the install metadata (`release-metadata.sh --if-newer`).
 
 ### Patch releases (`Release` run from `release`, "Patch Release All", monthly)
@@ -322,7 +337,7 @@ changes since that tag); with `extension` empty, and with "Patch Release All" (f
 The job "Update release" then sets each released extension on `release` to its next patch
 `-SNAPSHOT` (`release-git.sh bump`), recording the released version in the install metadata on the
 branch (which lacks the release commit). A final job records the newest released version on
-`develop` too, only when it is newer than the one `develop` already records.
+`main` too, only when it is newer than the one `main` already records.
 
 ### Migration to the single `release` branch (once, 2026-12-06)
 
@@ -359,20 +374,25 @@ commit being made during the run.
 `GPG_PUBLIC_KEY`, `GPG_PRIVATE_KEY`, `GPG_PASSPHRASE`, `MAVENCENTRAL_USERNAME`,
 `MAVENCENTRAL_PASSWORD`, `CARGO_REGISTRY_TOKEN`; PyPI uses trusted publishing (no secret). They are
 secrets of the `release` environment, which only `main` and `release` may use, so no run from
-another branch can read them; releases and dry runs run in it, release checks on pull requests in the
+another branch can read them; releases and dry runs run in it, a manual release-check dispatch in the
 secret-less `release-check` environment with a throwaway signing key. A real release whose secrets
-are missing fails. `DEVELOP_DEPLOY_KEY` (environment `release`) is the private key of a deploy key
+are missing fails. `DEVELOP_DEPLOY_KEY` (environment `release`, its name historical) is the private key of a deploy key
 with write access in the bypass list of the "Protect branches" ruleset: the jobs "Update release"
-and "Prepare develop" of `release.yml` push `release` and `develop` with it. `NPM_TOKEN` is a secret
+and "Record on main" of `release.yml` push `release` and `main` with it. `NPM_TOKEN` is a secret
 of the same environment, read by `publish-npm.yml` only; the token belongs to the npm account that
 publishes and needs no 2FA bypass, because the code is typed at the run. Every release workflow has
 a `dry_run` input. `main` and `release` are protected by the "Protect branches" ruleset (no
 deletion, no force push, pull requests and `build-result` required), and the environment admits no
-other branch, so no other branch can run an edited `release.yml` with the secrets.
+other branch, so no other branch can run an edited `release.yml` with the secrets. **This no longer
+describes the whole threat model on its own** (see the accepted trade-off under
+[Branches](#branches)): a PR that edits `release.yml` or `.github/scripts/release*` itself can now
+merge into `main` through ordinary autonomous ship/auto-merge, with no release dry run and no human
+promotion step in between, and runs with these secrets at the very next dispatch or monthly
+schedule.
 
 ## Dependency updates (Dependabot)
 
-- `develop`: Maven updates (minor and patch) for `parent/`, every Java extension and its example, as
+- `main`: Maven updates (minor and patch) for `parent/`, every Java extension and its example, as
   **one pull request per library** across all of them (`group-by: dependency-name`); npm, pip, gomod,
   cargo and nuget updates for each client; GitHub Actions updates.
 - `compatibility/*`: patch updates only (keeps each minor on its latest patch).
@@ -380,7 +400,7 @@ other branch, so no other branch can run an edited `release.yml` with the secret
   per library; npm, pip, gomod, cargo and nuget for the clients and their examples), minor and patch
   updates only (major excluded); `compatibility/*` patch updates only. No GitHub Actions entry:
   `.github/` on `release` is replaced from the tag at every minor release. Nothing is added per
-  release. Only the Maven updates are auto-merged on `release` (as on `develop`); the client and
+  release. Only the Maven updates are auto-merged on `release` (as on `main`); the client and
   `compatibility/*` pull requests need a human look, because the monthly "Patch Release All"
   publishes what lands on `release`. Updates to the shared files (`parent/`, `compatibility/*`)
   merged only into `release` are replaced at the next minor release (see the trade-off above).

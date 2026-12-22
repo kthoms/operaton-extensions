@@ -14,7 +14,7 @@
 # `release` stay at their released states, which predate the rules added since (e.g. the
 # per-extension Maven Wrapper), while the shared tree with this script is that of the latest minor
 # release. Without --since, with an empty <ref>, when <ref> is not a commit, or when the extension
-# does not exist at <ref>, every deviation fails (develop, main, manual runs). A run on the tree at
+# does not exist at <ref>, every deviation fails (main, release, manual runs). A run on the tree at
 # <ref> that does not end with its own verdict (a crash) fails loudly.
 #
 # Every extension:

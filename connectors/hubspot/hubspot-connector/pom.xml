@@ -13,7 +13,7 @@
 
   <name>Operaton HubSpot connector</name>
   <description>Creates, updates, upserts, reads and searches HubSpot CRM objects (contacts, companies, deals) and associates them from BPMN service tasks, with a private-app access token and rate-limit aware retries.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/hubspot</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/hubspot</url>
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>

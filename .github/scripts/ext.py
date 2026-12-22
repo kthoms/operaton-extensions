@@ -37,6 +37,11 @@ Subcommands (all paths relative to the current directory, normally the repositor
   normalize-manifest <version>  normalize, on an extension.yml without its SCHEMA_ONLY_KEYS blocks
                                 (a manifest that differs from a tag only there is no release change)
 
+Both normalize and normalize-manifest also neutralize a GitHub blob/tree ref segment
+(".../blob/<ref>/..." -> ".../blob/@REF@/...") so a documentationUrl or POM <url> that only moved
+to a different branch name (e.g. blob/develop -> blob/HEAD) is not itself a release-triggering
+change.
+
 The manifest is parsed with a small parser for its schema instead of PyYAML on purpose: YAML
 would read `compatibility: [2.0, 2.10]` as floats and turn 2.10 into 2.1. The schema is flat
 scalars, flow lists and block lists whose items are scalars or one-line flow mappings
@@ -295,7 +300,7 @@ def _starter_errors(path, ext, data):
         if data.get("operatonVersion") and data["operatonVersion"] != minors[-1]:
             errors.append(f"{path}: operatonVersion '{data['operatonVersion']}' must be the newest "
                           f"compatibility minor '{minors[-1]}'")
-    expected_url = f"{REPOSITORY_URL}/blob/develop/{ext.as_posix()}/README.md"
+    expected_url = f"{REPOSITORY_URL}/blob/HEAD/{ext.as_posix()}/README.md"
     if data.get("documentationUrl") and data["documentationUrl"] != expected_url:
         errors.append(f"{path}: documentationUrl must be {expected_url}")
     for i, tag in enumerate(data.get("tags") or [], 1):
@@ -884,6 +889,8 @@ def main(argv):
             if text and not text.endswith("\n"):
                 text += "\n"
             text = SCHEMA_ONLY_RE.sub("", text)
+        # a blob/tree ref (branch, tag or HEAD) moving is not a release-triggering change
+        text = re.sub(r"(/(?:blob|tree)/)[^/\s\"']+(/)", r"\1@REF@\2", text)
         if args[0]:
             # whole version strings only: 1.0.0 must not match inside 11.0.0 or 1.0.0-SNAPSHOT
             text = re.sub(r"(?<![0-9A-Za-z.+-])" + re.escape(args[0]) + r"(?![0-9A-Za-z.+-])", "@VERSION@", text)

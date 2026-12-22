@@ -13,7 +13,7 @@
 
   <name>Operaton Kubernetes Job</name>
   <description>Runs a Kubernetes Job from a BPMN service task and continues the process when it finishes, with success and failure mapping, a bounded log tail and cleanup.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/kubernetes-job</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/kubernetes-job</url>
 
   <properties>
     <fabric8.version>7.9.1</fabric8.version>

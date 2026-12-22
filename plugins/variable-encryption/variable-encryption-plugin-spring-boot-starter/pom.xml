@@ -13,7 +13,7 @@
 
   <name>Operaton Variable Encryption Plugin - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton Variable Encryption plugin.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/variable-encryption</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/variable-encryption</url>
 
   <dependencyManagement>
     <dependencies>

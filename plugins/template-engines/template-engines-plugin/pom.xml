@@ -13,7 +13,7 @@
 
   <name>Operaton Template Engines</name>
   <description>Adds the JSR 223 template engines Mustache, Velocity and Thymeleaf to the Operaton engine for script tasks, input/output mappings and connector inputs.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/template-engines</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/template-engines</url>
 
   <dependencies>
     <!-- The template libraries are the extension's own: they are not part of the engine (Apache-2.0 each) -->

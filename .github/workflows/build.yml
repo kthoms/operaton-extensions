@@ -1,20 +1,18 @@
 # CI for pull requests and pushes. Builds only the extensions that changed (all of them when a
 # shared build input changed; none for a change of documentation or metadata only, which the
 # structure check of every extension covers) and verifies each against the Operaton minors it
-# declares: the newest one (and those a change adds or re-pins) on pull requests into develop;
-# every one on pull requests into main and release, on every push and on manual runs.
+# declares: the newest one (and those a change adds or re-pins) on pull requests into main;
+# every one on pull requests into release, on every push and on manual runs.
 # See docs/conventions/repository-design.md#ci-buildyml and .github/workflows/README.md.
 name: Build
 
 on:
   pull_request:
     branches:
-      - develop
       - main
       - release
   push:
     branches:
-      - develop
       - main
       - release
   workflow_dispatch: # builds every extension
@@ -22,7 +20,7 @@ on:
 permissions: {}
 
 # A newer commit of a pull request cancels its older run. Pushes are never cancelled or queued away:
-# each push builds the changes since the commit before it, and a push to develop or release is the
+# each push builds the changes since the commit before it, and a push to main or release is the
 # only run that builds every declared Operaton minor of them.
 concurrency:
   group: "${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}"
@@ -93,13 +91,12 @@ jobs:
             push) BASE="$PUSH_BEFORE" ;;
             *) BASE="" ;; # workflow_dispatch: everything
           esac
-          # Pull requests into develop: the newest declared minor (plus the minors a pull request adds or
-          # whose pin it moves); the push to develop then builds every minor. Everything else (pull
-          # requests into main and release, the gates before a release; every push; manual
-          # runs): every declared minor.
+          # Pull requests into main: the newest declared minor (plus the minors a pull request adds or
+          # whose pin it moves). Everything else (pull requests into release, the gate before a patch
+          # release; every push to main or release; manual runs): every declared minor.
           SCOPE=""
           case "$EVENT_NAME:$PR_BASE_REF" in
-            pull_request:develop) SCOPE=--newest-only ;;
+            pull_request:main) SCOPE=--newest-only ;;
           esac
           EXTENSIONS="$(.github/scripts/changed-extensions.sh "$BASE" HEAD)"
           if [ -n "$SCOPE" ] && [ -n "$BASE" ]; then

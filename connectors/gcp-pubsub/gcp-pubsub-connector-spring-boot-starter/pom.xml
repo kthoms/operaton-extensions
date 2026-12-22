@@ -13,7 +13,7 @@
 
   <name>Operaton Google Cloud Pub/Sub connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton Google Cloud Pub/Sub connector (operaton.extensions.connector.gcp-pubsub.*).</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/gcp-pubsub</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/gcp-pubsub</url>
 
   <dependencyManagement>
     <dependencies>

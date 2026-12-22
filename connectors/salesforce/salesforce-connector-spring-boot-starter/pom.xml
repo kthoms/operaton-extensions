@@ -13,7 +13,7 @@
 
   <name>Operaton Salesforce connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton Salesforce connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/salesforce</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/salesforce</url>
 
   <dependencyManagement>
     <dependencies>

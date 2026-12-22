@@ -49,7 +49,7 @@ coordinates:
 authors:
   - {{ name: "Karsten Thoms", url: "https://github.com/kthoms" }}
 license: "Apache-2.0"
-documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/develop/connectors/demo/README.md"
+documentationUrl: "https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/demo/README.md"
 """
 README = f"""\
 # Demo
@@ -170,7 +170,7 @@ class ManifestCheckTest(unittest.TestCase):
             ("artifactId: demo-connector }", 'artifactId: demo-connector, version: "0.1.0-SNAPSHOT" }',
              "not a release version"),
             ("type: maven, groupId", "type: npm, groupId", "must be 'maven'"),
-            ("documentationUrl: \"https://github.com/kthoms/operaton-extensions/blob/develop/connectors/demo",
+            ("documentationUrl: \"https://github.com/kthoms/operaton-extensions/blob/HEAD/connectors/demo",
              "documentationUrl: \"https://example.org/connectors/demo", "documentationUrl"),
             ("id: demo", "id: other", "must equal the folder name"),
             ("kind: connector", "kind: client", "not one of plugin, connector, client-sdk"),
@@ -582,7 +582,7 @@ class BuildSelectionTest(unittest.TestCase):
                 self.change(edits)
                 self.assertEqual(self.selected(), expected)
                 self.tearDown()
-        # every extension of the clone, not a count of develop's: this also runs on `release`
+        # every extension of the clone, not a count of main's: this also runs on `release`
         every = sorted(str(m.parent.relative_to(self.dir)) for m in self.dir.glob("*/*/extension.yml"))
         self.assertTrue(every)
         for script in ("lib.sh", "compat-matrix.sh", "extension-matrix.sh", "changed-extensions.sh"):
@@ -867,10 +867,10 @@ exec "{sys.executable}" "$@"
         try:
             for args, expected in (
                     (("pull_request", "release", "249/merge"), tip),  # the tip it merges into
-                    (("pull_request", "develop", "249/merge"), ""),
+                    (("pull_request", "feature/x", "249/merge"), ""),
                     (("pull_request", "main", "249/merge"), ""),
                     (("push", "", "release", "a" * 40), "a" * 40),
-                    (("push", "", "develop", "a" * 40), ""),
+                    (("push", "", "feature/x", "a" * 40), ""),
                     (("push", "", "main", "a" * 40), ""),
                     (("workflow_dispatch", "", "release"), ""),
                     (("schedule", "", "release"), "")):

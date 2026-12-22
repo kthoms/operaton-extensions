@@ -13,7 +13,7 @@
 
   <name>Operaton Business Calendar Plugin - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton business calendar plugin.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/business-calendar</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/business-calendar</url>
 
   <dependencyManagement>
     <dependencies>

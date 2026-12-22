@@ -13,7 +13,7 @@
 
   <name>Operaton Correlation Inbox Plugin - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration of the Operaton Correlation Inbox plugin: registers the plugin from properties and exposes the CorrelationInbox bean.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/correlation-inbox</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/correlation-inbox</url>
 
   <properties>
     <jackson.version>2.23.0</jackson.version>

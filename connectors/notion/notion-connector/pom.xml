@@ -13,7 +13,7 @@
 
   <name>Operaton Notion connector</name>
   <description>Creates and updates Notion pages, queries databases and appends blocks from BPMN processes through the Notion API, with an integration token, rate-limit handling and a pinned API version.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/notion</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/notion</url>
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>

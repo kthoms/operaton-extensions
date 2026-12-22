@@ -13,7 +13,7 @@
 
   <name>Operaton Mail connector</name>
   <description>Sends, polls and deletes mail over SMTP/IMAP from BPMN, and starts or correlates processes from incoming mail.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/mail</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/mail</url>
 
   <dependencies>
     <!-- The host application provides the engine and Connect: Operaton is always 'provided' -->
