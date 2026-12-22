@@ -85,6 +85,8 @@ export class SignalApi extends runtime.BaseAPI {
         const requestOptions = await this.throwSignalRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 

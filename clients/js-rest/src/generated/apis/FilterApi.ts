@@ -274,7 +274,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.createFilterRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => FilterDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => FilterDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -319,6 +319,8 @@ export class FilterApi extends runtime.BaseAPI {
     async deleteFilterRaw(requestParameters: DeleteFilterRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.deleteFilterRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -365,7 +367,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.executeFilterCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -419,7 +421,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.executeFilterListRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response);
+        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
     }
 
     /**
@@ -465,7 +467,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.executeFilterSingleResultRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response);
+        return new runtime.JSONApiResponse<any>(response, undefined, 'object');
     }
 
     /**
@@ -510,7 +512,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.filterResourceOptionsRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -556,7 +558,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.filterResourceOptionsSingleRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -614,7 +616,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.getFilterCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -692,7 +694,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.getFilterListRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(FilterDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(FilterDtoFromJSON), 'array');
     }
 
     /**
@@ -742,7 +744,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.getSingleFilterRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => FilterDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => FilterDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -791,7 +793,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.postExecuteFilterCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -848,7 +850,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.postExecuteFilterListRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response);
+        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
     }
 
     /**
@@ -897,7 +899,7 @@ export class FilterApi extends runtime.BaseAPI {
         const requestOptions = await this.postExecuteFilterSingleResultRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response);
+        return new runtime.JSONApiResponse<any>(response, undefined, 'object');
     }
 
     /**
@@ -952,6 +954,8 @@ export class FilterApi extends runtime.BaseAPI {
     async updateFilterRaw(requestParameters: UpdateFilterRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateFilterRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

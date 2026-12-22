@@ -621,6 +621,8 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.completeExternalTaskResourceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -669,6 +671,8 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.extendLockRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -709,7 +713,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.fetchAndLockRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(LockedExternalTaskDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(LockedExternalTaskDtoFromJSON), 'array');
     }
 
     /**
@@ -755,7 +759,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getExternalTaskRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ExternalTaskDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ExternalTaskDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -802,7 +806,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const response = await this.request(requestOptions, initOverrides);
 
         if (this.isJsonMime(response.headers.get('content-type'))) {
-            return new runtime.JSONApiResponse<string>(response);
+            return new runtime.JSONApiResponse<string>(response, undefined, 'string');
         } else {
             return new runtime.TextApiResponse(response) as any;
         }
@@ -978,7 +982,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getExternalTasksRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExternalTaskDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExternalTaskDtoFromJSON), 'array');
     }
 
     /**
@@ -1128,7 +1132,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getExternalTasksCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1178,7 +1182,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getTopicNamesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response);
+        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
     }
 
     /**
@@ -1226,6 +1230,8 @@ export class ExternalTaskApi extends runtime.BaseAPI {
     async handleExternalTaskBpmnErrorRaw(requestParameters: HandleExternalTaskBpmnErrorRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.handleExternalTaskBpmnErrorRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1275,6 +1281,8 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.handleFailureRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1322,6 +1330,8 @@ export class ExternalTaskApi extends runtime.BaseAPI {
     async lockRaw(requestParameters: LockRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.lockRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1371,7 +1381,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.queryExternalTasksRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExternalTaskDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExternalTaskDtoFromJSON), 'array');
     }
 
     /**
@@ -1412,7 +1422,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.queryExternalTasksCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1460,6 +1470,8 @@ export class ExternalTaskApi extends runtime.BaseAPI {
     async setExternalTaskResourcePriorityRaw(requestParameters: SetExternalTaskResourcePriorityRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.setExternalTaskResourcePriorityRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1509,6 +1521,8 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.setExternalTaskResourceRetriesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1548,6 +1562,8 @@ export class ExternalTaskApi extends runtime.BaseAPI {
     async setExternalTaskRetriesRaw(requestParameters: SetExternalTaskRetriesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.setExternalTaskRetriesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1589,7 +1605,7 @@ export class ExternalTaskApi extends runtime.BaseAPI {
         const requestOptions = await this.setExternalTaskRetriesAsyncOperationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1634,6 +1650,8 @@ export class ExternalTaskApi extends runtime.BaseAPI {
     async unlockRaw(requestParameters: UnlockRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.unlockRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

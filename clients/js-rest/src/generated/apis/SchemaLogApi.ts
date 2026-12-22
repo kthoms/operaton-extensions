@@ -137,7 +137,7 @@ export class SchemaLogApi extends runtime.BaseAPI {
         const requestOptions = await this.getSchemaLogRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(SchemaLogEntryDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(SchemaLogEntryDtoFromJSON), 'array');
     }
 
     /**
@@ -186,7 +186,7 @@ export class SchemaLogApi extends runtime.BaseAPI {
         const requestOptions = await this.querySchemaLogRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(SchemaLogEntryDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(SchemaLogEntryDtoFromJSON), 'array');
     }
 
     /**

@@ -152,6 +152,9 @@ describe("against a real engine", () => {
       json: { value: '{"a":[1,2,{"b":null}]}', type: "Json" },
       looksLikeDate: { value: "2030-01-23T13:42:42.000+0200", type: "String" },
       when: { value: formatDate(dateVariable), type: "Date" },
+      // a Date object, as the README shows: only the type makes the engine store a Date
+      whenObject: { value: dateVariable, type: "Date" },
+      untypedDate: { value: dateVariable },
     });
     // deserializeValues=false: the engine answers the text of a Json variable instead of its parsed tree
     const variables = await instances.getProcessInstanceVariables({ id, deserializeValues: false });
@@ -168,6 +171,13 @@ describe("against a real engine", () => {
     });
     expect(variables.when!.type).toBe("Date");
     expect(parseEngineDate(variables.when!.value).getTime()).toBe(dateVariable.getTime());
+    expect(variables.whenObject!.type).toBe("Date");
+    expect(parseEngineDate(variables.whenObject!.value).getTime()).toBe(dateVariable.getTime());
+    // without `type: "Date"` the engine stores the text it got as a String (documented in the README)
+    expect(variables.untypedDate).toMatchObject({
+      type: "String",
+      value: formatDate(dateVariable),
+    });
   });
 
   it("sets a due date, reads it back and finds the task by it, equal to the millisecond", async () => {

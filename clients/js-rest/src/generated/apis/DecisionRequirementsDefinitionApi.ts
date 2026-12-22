@@ -336,7 +336,7 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionRequirementsDefinitionByIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionRequirementsDefinitionDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionRequirementsDefinitionDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -382,7 +382,7 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionRequirementsDefinitionByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionRequirementsDefinitionDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionRequirementsDefinitionDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -436,7 +436,7 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionRequirementsDefinitionByKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionRequirementsDefinitionDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionRequirementsDefinitionDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -649,7 +649,7 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionRequirementsDefinitionDmnXmlByIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionRequirementsDefinitionXmlDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionRequirementsDefinitionXmlDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -695,7 +695,7 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionRequirementsDefinitionDmnXmlByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionRequirementsDefinitionXmlDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionRequirementsDefinitionXmlDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -749,7 +749,7 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionRequirementsDefinitionDmnXmlByKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionRequirementsDefinitionXmlDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionRequirementsDefinitionXmlDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -867,7 +867,7 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionRequirementsDefinitionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DecisionRequirementsDefinitionDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DecisionRequirementsDefinitionDtoFromJSON), 'array');
     }
 
     /**
@@ -969,7 +969,7 @@ export class DecisionRequirementsDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionRequirementsDefinitionsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**

@@ -252,7 +252,7 @@ export class HistoricProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getCleanableHistoricProcessInstanceReportRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CleanableHistoricProcessInstanceReportResultDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CleanableHistoricProcessInstanceReportResultDtoFromJSON), 'array');
     }
 
     /**
@@ -310,7 +310,7 @@ export class HistoricProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getCleanableHistoricProcessInstanceReportCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -400,7 +400,7 @@ export class HistoricProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricActivityStatisticsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricActivityStatisticsDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricActivityStatisticsDtoFromJSON), 'array');
     }
 
     /**

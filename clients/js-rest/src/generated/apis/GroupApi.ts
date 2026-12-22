@@ -265,7 +265,7 @@ export class GroupApi extends runtime.BaseAPI {
         const requestOptions = await this.availableGroupInstanceOperationsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -311,7 +311,7 @@ export class GroupApi extends runtime.BaseAPI {
         const requestOptions = await this.availableGroupMembersOperationsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -349,7 +349,7 @@ export class GroupApi extends runtime.BaseAPI {
         const requestOptions = await this.availableGroupOperationsRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -389,6 +389,8 @@ export class GroupApi extends runtime.BaseAPI {
     async createGroupRaw(requestParameters: CreateGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.createGroupRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -443,6 +445,8 @@ export class GroupApi extends runtime.BaseAPI {
         const requestOptions = await this.createGroupMemberRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -487,6 +491,8 @@ export class GroupApi extends runtime.BaseAPI {
     async deleteGroupRaw(requestParameters: DeleteGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.deleteGroupRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -541,6 +547,8 @@ export class GroupApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteGroupMemberRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -586,7 +594,7 @@ export class GroupApi extends runtime.BaseAPI {
         const requestOptions = await this.getGroupRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => GroupDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => GroupDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -652,7 +660,7 @@ export class GroupApi extends runtime.BaseAPI {
         const requestOptions = await this.getGroupCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -734,7 +742,7 @@ export class GroupApi extends runtime.BaseAPI {
         const requestOptions = await this.getQueryGroupsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(GroupDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(GroupDtoFromJSON), 'array');
     }
 
     /**
@@ -783,7 +791,7 @@ export class GroupApi extends runtime.BaseAPI {
         const requestOptions = await this.postQueryGroupsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(GroupDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(GroupDtoFromJSON), 'array');
     }
 
     /**
@@ -824,7 +832,7 @@ export class GroupApi extends runtime.BaseAPI {
         const requestOptions = await this.queryGroupCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -872,6 +880,8 @@ export class GroupApi extends runtime.BaseAPI {
     async updateGroupRaw(requestParameters: UpdateGroupRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateGroupRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

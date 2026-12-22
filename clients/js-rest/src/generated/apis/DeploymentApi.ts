@@ -360,7 +360,7 @@ export class DeploymentApi extends runtime.BaseAPI {
         const requestOptions = await this.createDeploymentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DeploymentWithDefinitionsDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DeploymentWithDefinitionsDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -418,6 +418,8 @@ export class DeploymentApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteDeploymentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -463,7 +465,7 @@ export class DeploymentApi extends runtime.BaseAPI {
         const requestOptions = await this.getDeploymentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DeploymentDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DeploymentDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -517,7 +519,7 @@ export class DeploymentApi extends runtime.BaseAPI {
         const requestOptions = await this.getDeploymentResourceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DeploymentResourceDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DeploymentResourceDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -617,7 +619,7 @@ export class DeploymentApi extends runtime.BaseAPI {
         const requestOptions = await this.getDeploymentResourcesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeploymentResourceDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeploymentResourceDtoFromJSON), 'array');
     }
 
     /**
@@ -711,7 +713,7 @@ export class DeploymentApi extends runtime.BaseAPI {
         const requestOptions = await this.getDeploymentsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeploymentDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DeploymentDtoFromJSON), 'array');
     }
 
     /**
@@ -789,7 +791,7 @@ export class DeploymentApi extends runtime.BaseAPI {
         const requestOptions = await this.getDeploymentsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -827,7 +829,7 @@ export class DeploymentApi extends runtime.BaseAPI {
         const requestOptions = await this.getRegisteredDeploymentsRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response);
+        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
     }
 
     /**
@@ -876,7 +878,7 @@ export class DeploymentApi extends runtime.BaseAPI {
         const requestOptions = await this.redeployRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DeploymentWithDefinitionsDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DeploymentWithDefinitionsDtoFromJSON(jsonValue), 'object');
     }
 
     /**

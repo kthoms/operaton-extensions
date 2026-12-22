@@ -90,7 +90,7 @@ export class ConditionApi extends runtime.BaseAPI {
         const requestOptions = await this.evaluateConditionRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessInstanceDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessInstanceDtoFromJSON), 'array');
     }
 
     /**

@@ -374,7 +374,7 @@ export class VariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getVariableInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => VariableInstanceDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => VariableInstanceDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -534,7 +534,7 @@ export class VariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getVariableInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(VariableInstanceDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(VariableInstanceDtoFromJSON), 'array');
     }
 
     /**
@@ -628,7 +628,7 @@ export class VariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getVariableInstancesCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -681,7 +681,7 @@ export class VariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryVariableInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(VariableInstanceDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(VariableInstanceDtoFromJSON), 'array');
     }
 
     /**
@@ -722,7 +722,7 @@ export class VariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryVariableInstancesCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**

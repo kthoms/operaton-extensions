@@ -114,6 +114,8 @@ export class TaskIdentityLinkApi extends runtime.BaseAPI {
         const requestOptions = await this.addIdentityLinkRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -161,6 +163,8 @@ export class TaskIdentityLinkApi extends runtime.BaseAPI {
     async deleteIdentityLinkRaw(requestParameters: DeleteIdentityLinkRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.deleteIdentityLinkRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -211,7 +215,7 @@ export class TaskIdentityLinkApi extends runtime.BaseAPI {
         const requestOptions = await this.getIdentityLinksRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(IdentityLinkDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(IdentityLinkDtoFromJSON), 'array');
     }
 
     /**

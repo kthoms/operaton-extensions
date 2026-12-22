@@ -675,6 +675,8 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteHistoricProcessInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -715,7 +717,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteHistoricProcessInstancesAsyncRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -760,6 +762,8 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
     async deleteHistoricVariableInstancesOfHistoricProcessInstanceRaw(requestParameters: DeleteHistoricVariableInstancesOfHistoricProcessInstanceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.deleteHistoricVariableInstancesOfHistoricProcessInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -806,7 +810,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricProcessInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => HistoricProcessInstanceDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => HistoricProcessInstanceDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -882,7 +886,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricProcessInstanceDurationReportRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DurationReportResultDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DurationReportResultDtoFromJSON), 'array');
     }
 
     /**
@@ -1140,7 +1144,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricProcessInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricProcessInstanceDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricProcessInstanceDtoFromJSON), 'array');
     }
 
     /**
@@ -1382,7 +1386,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricProcessInstancesCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1431,7 +1435,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricProcessInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricProcessInstanceDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricProcessInstanceDtoFromJSON), 'array');
     }
 
     /**
@@ -1472,7 +1476,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricProcessInstancesCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1513,7 +1517,7 @@ export class HistoricProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.setRemovalTimeAsyncRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**

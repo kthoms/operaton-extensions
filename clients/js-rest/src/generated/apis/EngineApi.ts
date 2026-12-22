@@ -70,7 +70,7 @@ export class EngineApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessEngineNamesRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessEngineDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessEngineDtoFromJSON), 'array');
     }
 
     /**

@@ -304,7 +304,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
         const response = await this.request(requestOptions, initOverrides);
 
         if (this.isJsonMime(response.headers.get('content-type'))) {
-            return new runtime.JSONApiResponse<string>(response);
+            return new runtime.JSONApiResponse<string>(response, undefined, 'string');
         } else {
             return new runtime.TextApiResponse(response) as any;
         }
@@ -353,7 +353,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricExternalTaskLogRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => HistoricExternalTaskLogDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => HistoricExternalTaskLogDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -483,7 +483,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricExternalTaskLogsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricExternalTaskLogDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricExternalTaskLogDtoFromJSON), 'array');
     }
 
     /**
@@ -597,7 +597,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricExternalTaskLogsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -638,7 +638,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricExternalTaskLogsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricExternalTaskLogDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricExternalTaskLogDtoFromJSON), 'array');
     }
 
     /**
@@ -679,7 +679,7 @@ export class HistoricExternalTaskLogApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricExternalTaskLogsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**

@@ -558,7 +558,7 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.createIncidentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => IncidentDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => IncidentDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -612,6 +612,8 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteLocalExecutionVariableRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -657,7 +659,7 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.getExecutionRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ExecutionDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ExecutionDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -783,7 +785,7 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.getExecutionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExecutionDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExecutionDtoFromJSON), 'array');
     }
 
     /**
@@ -893,7 +895,7 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.getExecutionsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -951,7 +953,7 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.getLocalExecutionVariableRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => VariableValueDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => VariableValueDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1055,7 +1057,7 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.getLocalExecutionVariablesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
     }
 
     /**
@@ -1109,7 +1111,7 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.getMessageEventSubscriptionRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => EventSubscriptionDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => EventSubscriptionDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1157,6 +1159,8 @@ export class ExecutionApi extends runtime.BaseAPI {
     async modifyLocalExecutionVariablesRaw(requestParameters: ModifyLocalExecutionVariablesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.modifyLocalExecutionVariablesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1214,6 +1218,8 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.putLocalExecutionVariableRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1262,7 +1268,7 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.queryExecutionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExecutionDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ExecutionDtoFromJSON), 'array');
     }
 
     /**
@@ -1303,7 +1309,7 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.queryExecutionsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1383,6 +1389,8 @@ export class ExecutionApi extends runtime.BaseAPI {
         const requestOptions = await this.setLocalExecutionVariableBinaryRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1430,6 +1438,8 @@ export class ExecutionApi extends runtime.BaseAPI {
     async signalExecutionRaw(requestParameters: SignalExecutionRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.signalExecutionRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1486,6 +1496,8 @@ export class ExecutionApi extends runtime.BaseAPI {
     async triggerEventRaw(requestParameters: TriggerEventRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.triggerEventRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

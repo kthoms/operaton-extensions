@@ -145,7 +145,7 @@ export class TaskCommentApi extends runtime.BaseAPI {
         const requestOptions = await this.createCommentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CommentDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CommentDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -199,6 +199,8 @@ export class TaskCommentApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteTaskCommentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -243,6 +245,8 @@ export class TaskCommentApi extends runtime.BaseAPI {
     async deleteTaskCommentsRaw(requestParameters: DeleteTaskCommentsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.deleteTaskCommentsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -297,7 +301,7 @@ export class TaskCommentApi extends runtime.BaseAPI {
         const requestOptions = await this.getCommentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CommentDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CommentDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -343,7 +347,7 @@ export class TaskCommentApi extends runtime.BaseAPI {
         const requestOptions = await this.getCommentsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CommentDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CommentDtoFromJSON), 'array');
     }
 
     /**
@@ -391,6 +395,8 @@ export class TaskCommentApi extends runtime.BaseAPI {
     async updateTaskCommentRaw(requestParameters: UpdateTaskCommentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateTaskCommentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

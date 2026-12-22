@@ -549,6 +549,8 @@ export class JobApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteJobRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -593,6 +595,8 @@ export class JobApi extends runtime.BaseAPI {
     async executeJobRaw(requestParameters: ExecuteJobRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.executeJobRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -639,7 +643,7 @@ export class JobApi extends runtime.BaseAPI {
         const requestOptions = await this.getJobRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => JobDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => JobDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -801,7 +805,7 @@ export class JobApi extends runtime.BaseAPI {
         const requestOptions = await this.getJobsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDtoFromJSON), 'array');
     }
 
     /**
@@ -947,7 +951,7 @@ export class JobApi extends runtime.BaseAPI {
         const requestOptions = await this.getJobsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -994,7 +998,7 @@ export class JobApi extends runtime.BaseAPI {
         const response = await this.request(requestOptions, initOverrides);
 
         if (this.isJsonMime(response.headers.get('content-type'))) {
-            return new runtime.JSONApiResponse<string>(response);
+            return new runtime.JSONApiResponse<string>(response, undefined, 'string');
         } else {
             return new runtime.TextApiResponse(response) as any;
         }
@@ -1046,7 +1050,7 @@ export class JobApi extends runtime.BaseAPI {
         const requestOptions = await this.queryJobsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDtoFromJSON), 'array');
     }
 
     /**
@@ -1087,7 +1091,7 @@ export class JobApi extends runtime.BaseAPI {
         const requestOptions = await this.queryJobsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1137,6 +1141,8 @@ export class JobApi extends runtime.BaseAPI {
         const requestOptions = await this.recalculateDuedateRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1184,6 +1190,8 @@ export class JobApi extends runtime.BaseAPI {
     async setJobDuedateRaw(requestParameters: SetJobDuedateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.setJobDuedateRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1233,6 +1241,8 @@ export class JobApi extends runtime.BaseAPI {
         const requestOptions = await this.setJobPriorityRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1281,6 +1291,8 @@ export class JobApi extends runtime.BaseAPI {
         const requestOptions = await this.setJobRetriesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1321,7 +1333,7 @@ export class JobApi extends runtime.BaseAPI {
         const requestOptions = await this.setJobRetriesAsyncOperationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1370,6 +1382,8 @@ export class JobApi extends runtime.BaseAPI {
         const requestOptions = await this.updateJobSuspensionStateRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1409,6 +1423,8 @@ export class JobApi extends runtime.BaseAPI {
     async updateSuspensionStateByRaw(requestParameters: UpdateSuspensionStateByRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateSuspensionStateByRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

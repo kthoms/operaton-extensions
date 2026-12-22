@@ -53,17 +53,19 @@ const DAY = 24 * 60 * 60 * 1000;
  * task, finds the ones due soon, decides both, reads the history, and shows what a failed call is.
  */
 export async function runExpenseApproval(baseUrl: string): Promise<ExampleResult> {
+  const user = process.env.OPERATON_USER;
+  const password = process.env.OPERATON_PASSWORD;
+  if (user !== undefined && password === undefined) {
+    throw new Error(
+      "OPERATON_USER is set but OPERATON_PASSWORD is not: set both for an engine with basic authentication, or neither",
+    );
+  }
   const configuration = createConfiguration({
     baseUrl,
     // the demo image needs no credentials; with authentication enabled, set OPERATON_USER and OPERATON_PASSWORD
-    ...(process.env.OPERATON_USER === undefined
+    ...(user === undefined || password === undefined
       ? {}
-      : {
-          basic: {
-            username: process.env.OPERATON_USER,
-            password: process.env.OPERATON_PASSWORD ?? "",
-          },
-        }),
+      : { basic: { username: user, password } }),
   });
   const deployments = new DeploymentApi(configuration);
   const definitions = new ProcessDefinitionApi(configuration);

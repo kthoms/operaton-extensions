@@ -70,7 +70,7 @@ export class VersionApi extends runtime.BaseAPI {
         const requestOptions = await this.getRestAPIVersionRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => VersionDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => VersionDtoFromJSON(jsonValue), 'object');
     }
 
     /**

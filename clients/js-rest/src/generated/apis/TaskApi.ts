@@ -1540,6 +1540,8 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.claimRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1588,7 +1590,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.completeRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
     }
 
     /**
@@ -1635,6 +1637,8 @@ export class TaskApi extends runtime.BaseAPI {
     async createTaskRaw(requestParameters: CreateTaskRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.createTaskRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1684,6 +1688,8 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.delegateTaskRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1728,6 +1734,8 @@ export class TaskApi extends runtime.BaseAPI {
     async deleteTaskRaw(requestParameters: DeleteTaskRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.deleteTaskRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1820,7 +1828,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getFormRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => FormDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => FormDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1874,7 +1882,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getFormVariablesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
     }
 
     /**
@@ -1966,7 +1974,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getTaskRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => TaskWithAttachmentAndCommentDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => TaskWithAttachmentAndCommentDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -2004,7 +2012,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getTaskCountByCandidateGroupRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TaskCountByCandidateGroupResultDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TaskCountByCandidateGroupResultDtoFromJSON), 'array');
     }
 
     /**
@@ -2450,7 +2458,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getTasksRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TaskWithAttachmentAndCommentDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TaskWithAttachmentAndCommentDtoFromJSON), 'array');
     }
 
     /**
@@ -2880,7 +2888,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.getTasksCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -2928,6 +2936,8 @@ export class TaskApi extends runtime.BaseAPI {
     async handleBpmnErrorRaw(requestParameters: HandleBpmnErrorRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.handleBpmnErrorRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -2977,6 +2987,8 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.handleEscalationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -3025,7 +3037,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.queryTasksRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TaskWithAttachmentAndCommentDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TaskWithAttachmentAndCommentDtoFromJSON), 'array');
     }
 
     /**
@@ -3066,7 +3078,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.queryTasksCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -3114,6 +3126,8 @@ export class TaskApi extends runtime.BaseAPI {
     async resolveRaw(requestParameters: ResolveRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.resolveRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -3163,6 +3177,8 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.setAssigneeRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -3211,7 +3227,7 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.submitRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
     }
 
     /**
@@ -3264,6 +3280,8 @@ export class TaskApi extends runtime.BaseAPI {
         const requestOptions = await this.unclaimRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -3311,6 +3329,8 @@ export class TaskApi extends runtime.BaseAPI {
     async updateTaskRaw(requestParameters: UpdateTaskRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateTaskRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

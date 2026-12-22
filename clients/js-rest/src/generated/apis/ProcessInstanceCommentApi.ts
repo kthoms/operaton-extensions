@@ -128,6 +128,8 @@ export class ProcessInstanceCommentApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteProcessInstanceCommentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -172,6 +174,8 @@ export class ProcessInstanceCommentApi extends runtime.BaseAPI {
     async deleteProcessInstanceCommentsRaw(requestParameters: DeleteProcessInstanceCommentsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.deleteProcessInstanceCommentsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -218,7 +222,7 @@ export class ProcessInstanceCommentApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessInstanceCommentsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CommentDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CommentDtoFromJSON), 'array');
     }
 
     /**
@@ -266,6 +270,8 @@ export class ProcessInstanceCommentApi extends runtime.BaseAPI {
     async updateProcessInstanceCommentRaw(requestParameters: UpdateProcessInstanceCommentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateProcessInstanceCommentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

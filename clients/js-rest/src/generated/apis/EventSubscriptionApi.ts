@@ -234,7 +234,7 @@ export class EventSubscriptionApi extends runtime.BaseAPI {
         const requestOptions = await this.getEventSubscriptionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(EventSubscriptionDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(EventSubscriptionDtoFromJSON), 'array');
     }
 
     /**
@@ -308,7 +308,7 @@ export class EventSubscriptionApi extends runtime.BaseAPI {
         const requestOptions = await this.getEventSubscriptionsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**

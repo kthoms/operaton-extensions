@@ -337,6 +337,8 @@ export class HistoricUserOperationLogApi extends runtime.BaseAPI {
         const requestOptions = await this.clearAnnotationUserOperationLogRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -466,7 +468,7 @@ export class HistoricUserOperationLogApi extends runtime.BaseAPI {
         const requestOptions = await this.queryUserOperationCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -612,7 +614,7 @@ export class HistoricUserOperationLogApi extends runtime.BaseAPI {
         const requestOptions = await this.queryUserOperationEntriesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(UserOperationLogEntryDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(UserOperationLogEntryDtoFromJSON), 'array');
     }
 
     /**
@@ -660,6 +662,8 @@ export class HistoricUserOperationLogApi extends runtime.BaseAPI {
     async setAnnotationUserOperationLogRaw(requestParameters: SetAnnotationUserOperationLogRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.setAnnotationUserOperationLogRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

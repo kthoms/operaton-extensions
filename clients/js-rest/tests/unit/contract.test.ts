@@ -401,6 +401,43 @@ describe("compatibility declaration", () => {
     expect(versions).toEqual([]);
   });
 
+  it("lists in the README table the minors of extension.yml, oldest first, with the row text of the client template", () => {
+    const readme = read("README.md");
+    const declared = /^compatibility: \[(.+)\]$/m
+      .exec(read("extension.yml"))?.[1]
+      ?.split(",")
+      .map((minor) => minor.trim());
+    expect(declared).toBeDefined();
+    const section = readme.slice(
+      readme.indexOf("\n## Compatibility\n"),
+      readme.indexOf("\n## Example\n"),
+    );
+    expect(section).toContain(
+      "Verified in CI against these Operaton versions (from `extension.yml`):",
+    );
+    expect(section).toMatch(/\| Operaton \| Verified with +\|\n\| -+ \| -+ \|\n/);
+    const rows = [...section.matchAll(/^\| (\d+\.\d+) +\| (.*?) *\|$/gm)].map((row) => [
+      row[1],
+      row[2],
+    ]);
+    expect(rows).toEqual(
+      (declared ?? []).map((minor) => [minor, `\`operaton/operaton\` latest ${minor}.x`]),
+    );
+    expect(declared).toEqual(
+      [...(declared ?? [])].sort((a, b) => a.localeCompare(b, "en", { numeric: true })),
+    );
+    expect(section).not.toMatch(/table is generated/i);
+  });
+
+  it("links in the READMEs with absolute URLs only, because npmjs.com does not resolve a path of the repository", () => {
+    for (const file of ["README.md", "example/README.md"]) {
+      const relative = [...read(file).matchAll(/\]\((?!https?:\/\/|#|mailto:)([^)]+)\)/g)].map(
+        (m) => m[1],
+      );
+      expect(relative, file).toEqual([]);
+    }
+  });
+
   it("names both in the README", () => {
     const readme = read("README.md");
     expect(readme).toContain(OPERATON_REST_API_VERSION);

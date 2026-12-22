@@ -262,7 +262,7 @@ export class HistoricIdentityLinkLogApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricIdentityLinksRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricIdentityLinkLogDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricIdentityLinkLogDtoFromJSON), 'array');
     }
 
     /**
@@ -348,7 +348,7 @@ export class HistoricIdentityLinkLogApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricIdentityLinksCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**

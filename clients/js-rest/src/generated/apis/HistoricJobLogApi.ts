@@ -338,7 +338,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricJobLogRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => HistoricJobLogDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => HistoricJobLogDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -480,7 +480,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricJobLogsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricJobLogDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricJobLogDtoFromJSON), 'array');
     }
 
     /**
@@ -606,7 +606,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricJobLogsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -653,7 +653,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
         const response = await this.request(requestOptions, initOverrides);
 
         if (this.isJsonMime(response.headers.get('content-type'))) {
-            return new runtime.JSONApiResponse<string>(response);
+            return new runtime.JSONApiResponse<string>(response, undefined, 'string');
         } else {
             return new runtime.TextApiResponse(response) as any;
         }
@@ -705,7 +705,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricJobLogsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricJobLogDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricJobLogDtoFromJSON), 'array');
     }
 
     /**
@@ -746,7 +746,7 @@ export class HistoricJobLogApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricJobLogsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**

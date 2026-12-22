@@ -121,6 +121,8 @@ export class MigrationApi extends runtime.BaseAPI {
         const requestOptions = await this.executeMigrationPlanRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -161,7 +163,7 @@ export class MigrationApi extends runtime.BaseAPI {
         const requestOptions = await this.executeMigrationPlanAsyncRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -202,7 +204,7 @@ export class MigrationApi extends runtime.BaseAPI {
         const requestOptions = await this.generateMigrationPlanRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => MigrationPlanDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => MigrationPlanDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -243,7 +245,7 @@ export class MigrationApi extends runtime.BaseAPI {
         const requestOptions = await this.validateMigrationPlanRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => MigrationPlanReportDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => MigrationPlanReportDtoFromJSON(jsonValue), 'object');
     }
 
     /**

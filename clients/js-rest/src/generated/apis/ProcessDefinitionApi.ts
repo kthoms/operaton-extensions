@@ -1114,6 +1114,8 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteProcessDefinitionRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1170,6 +1172,8 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
     async deleteProcessDefinitionsByKeyRaw(requestParameters: DeleteProcessDefinitionsByKeyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.deleteProcessDefinitionsByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1236,6 +1240,8 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteProcessDefinitionsByKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1293,7 +1299,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getActivityStatisticsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ActivityStatisticsResultDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ActivityStatisticsResultDtoFromJSON), 'array');
     }
 
     /**
@@ -1351,7 +1357,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getActivityStatisticsByProcessDefinitionKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ActivityStatisticsResultDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ActivityStatisticsResultDtoFromJSON), 'array');
     }
 
     /**
@@ -1417,7 +1423,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getActivityStatisticsByProcessDefinitionKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ActivityStatisticsResultDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ActivityStatisticsResultDtoFromJSON), 'array');
     }
 
     /**
@@ -1617,7 +1623,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getLatestProcessDefinitionByTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessDefinitionDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessDefinitionDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1663,7 +1669,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessDefinitionRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessDefinitionDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessDefinitionDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1709,7 +1715,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessDefinitionBpmn20XmlRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessDefinitionDiagramDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessDefinitionDiagramDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1755,7 +1761,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessDefinitionBpmn20XmlByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessDefinitionDiagramDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessDefinitionDiagramDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1809,7 +1815,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessDefinitionBpmn20XmlByKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessDefinitionDiagramDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessDefinitionDiagramDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1855,7 +1861,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessDefinitionByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessDefinitionDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessDefinitionDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -2076,7 +2082,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessDefinitionStatisticsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessDefinitionStatisticsResultDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessDefinitionStatisticsResultDtoFromJSON), 'array');
     }
 
     /**
@@ -2258,7 +2264,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessDefinitionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessDefinitionDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessDefinitionDtoFromJSON), 'array');
     }
 
     /**
@@ -2424,7 +2430,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessDefinitionsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -2616,7 +2622,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getStartFormRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => FormDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => FormDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -2662,7 +2668,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getStartFormByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => FormDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => FormDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -2716,7 +2722,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getStartFormByKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => FormDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => FormDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -2770,7 +2776,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getStartFormVariablesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
     }
 
     /**
@@ -2824,7 +2830,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getStartFormVariablesByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
     }
 
     /**
@@ -2886,7 +2892,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getStartFormVariablesByKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
     }
 
     /**
@@ -2932,7 +2938,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getStaticCalledProcessDefinitionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CalledProcessDefinitionDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CalledProcessDefinitionDtoFromJSON), 'array');
     }
 
     /**
@@ -2980,6 +2986,8 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
     async restartProcessInstanceRaw(requestParameters: RestartProcessInstanceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.restartProcessInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -3029,7 +3037,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.restartProcessInstanceAsyncOperationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -3078,7 +3086,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.startProcessInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceWithVariablesDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceWithVariablesDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -3127,7 +3135,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.startProcessInstanceByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceWithVariablesDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceWithVariablesDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -3184,7 +3192,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.startProcessInstanceByKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceWithVariablesDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceWithVariablesDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -3233,7 +3241,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.submitFormRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -3282,7 +3290,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.submitFormByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -3339,7 +3347,7 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.submitFormByKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -3388,6 +3396,8 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.updateHistoryTimeToLiveByProcessDefinitionIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -3435,6 +3445,8 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
     async updateHistoryTimeToLiveByProcessDefinitionKeyRaw(requestParameters: UpdateHistoryTimeToLiveByProcessDefinitionKeyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateHistoryTimeToLiveByProcessDefinitionKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -3492,6 +3504,8 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.updateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -3531,6 +3545,8 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
     async updateProcessDefinitionSuspensionStateRaw(requestParameters: UpdateProcessDefinitionSuspensionStateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateProcessDefinitionSuspensionStateRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -3580,6 +3596,8 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.updateProcessDefinitionSuspensionStateByIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -3627,6 +3645,8 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
     async updateProcessDefinitionSuspensionStateByKeyRaw(requestParameters: UpdateProcessDefinitionSuspensionStateByKeyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateProcessDefinitionSuspensionStateByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -3683,6 +3703,8 @@ export class ProcessDefinitionApi extends runtime.BaseAPI {
     async updateProcessDefinitionSuspensionStateByKeyAndTenantIdRaw(requestParameters: UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateProcessDefinitionSuspensionStateByKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

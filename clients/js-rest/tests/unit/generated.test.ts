@@ -120,11 +120,13 @@ describe("the generated code", () => {
   it("builds every path, writes every JSON body and reads every JSON answer in one place", () => {
     expect(offenders(/encodeURIComponent\(String\(requestParameters/)).toEqual([]);
     const runtime = files.find((f) => f.name === "runtime.ts")!.text;
-    expect(runtime).not.toMatch(/JSON\.stringify\(/);
+    // the one JSON.stringify of the runtime is the text form of the configuration, which has nothing secret
+    expect(runtime.match(/JSON\.stringify\(/g)).toEqual(["JSON.stringify("]);
+    expect(runtime).toContain("JSON.stringify(this.toJSON())");
     expect(runtime).not.toMatch(/\.json\(\)/);
-    expect(offenders(/JSON\.stringify\(|\.json\(\)/)).toEqual([]);
+    expect(offenders(/JSON\.stringify\(|\.json\(\)/, (name) => name === "runtime.ts")).toEqual([]);
     expect(runtime).toContain("body = jsonBody(overriddenInit.body);");
-    expect(runtime).toContain("await readJson(this.raw)");
+    expect(runtime).toContain("await readJson(this.raw, this.transformer, this.shape)");
   });
 
   it("does not follow redirects, and does not export ResponseError", () => {

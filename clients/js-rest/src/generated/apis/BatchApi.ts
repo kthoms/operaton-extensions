@@ -372,6 +372,8 @@ export class BatchApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteBatchRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -417,7 +419,7 @@ export class BatchApi extends runtime.BaseAPI {
         const requestOptions = await this.getBatchRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -511,7 +513,7 @@ export class BatchApi extends runtime.BaseAPI {
         const requestOptions = await this.getBatchStatisticsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(BatchStatisticsDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(BatchStatisticsDtoFromJSON), 'array');
     }
 
     /**
@@ -589,7 +591,7 @@ export class BatchApi extends runtime.BaseAPI {
         const requestOptions = await this.getBatchStatisticsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -683,7 +685,7 @@ export class BatchApi extends runtime.BaseAPI {
         const requestOptions = await this.getBatchesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(BatchDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(BatchDtoFromJSON), 'array');
     }
 
     /**
@@ -761,7 +763,7 @@ export class BatchApi extends runtime.BaseAPI {
         const requestOptions = await this.getBatchesCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -809,6 +811,8 @@ export class BatchApi extends runtime.BaseAPI {
     async updateBatchSuspensionStateRaw(requestParameters: UpdateBatchSuspensionStateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateBatchSuspensionStateRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

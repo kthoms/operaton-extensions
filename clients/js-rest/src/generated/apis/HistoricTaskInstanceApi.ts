@@ -798,7 +798,7 @@ export class HistoricTaskInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricTaskInstanceReportRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricTaskInstanceReportResultDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricTaskInstanceReportResultDtoFromJSON), 'array');
     }
 
     /**
@@ -1088,7 +1088,7 @@ export class HistoricTaskInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricTaskInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricTaskInstanceDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricTaskInstanceDtoFromJSON), 'array');
     }
 
     /**
@@ -1362,7 +1362,7 @@ export class HistoricTaskInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricTaskInstancesCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1411,7 +1411,7 @@ export class HistoricTaskInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricTaskInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricTaskInstanceDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricTaskInstanceDtoFromJSON), 'array');
     }
 
     /**
@@ -1452,7 +1452,7 @@ export class HistoricTaskInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricTaskInstancesCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**

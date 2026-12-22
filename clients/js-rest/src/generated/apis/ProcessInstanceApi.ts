@@ -741,7 +741,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.correlateMessageAsyncOperationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -782,7 +782,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteAsyncHistoricQueryBasedRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -844,6 +844,8 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteProcessInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -897,6 +899,8 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteProcessInstanceVariableRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -937,7 +941,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteProcessInstancesAsyncOperationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -983,7 +987,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getActivityInstanceTreeRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ActivityInstanceDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ActivityInstanceDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1029,7 +1033,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ProcessInstanceDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1087,7 +1091,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessInstanceVariableRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => VariableValueDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => VariableValueDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1191,7 +1195,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessInstanceVariablesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
     }
 
     /**
@@ -1365,7 +1369,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessInstanceDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessInstanceDtoFromJSON), 'array');
     }
 
     /**
@@ -1523,7 +1527,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getProcessInstancesCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1571,6 +1575,8 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
     async modifyProcessInstanceRaw(requestParameters: ModifyProcessInstanceRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.modifyProcessInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1620,7 +1626,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.modifyProcessInstanceAsyncOperationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1668,6 +1674,8 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
     async modifyProcessInstanceVariablesRaw(requestParameters: ModifyProcessInstanceVariablesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.modifyProcessInstanceVariablesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1717,7 +1725,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryProcessInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessInstanceDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(ProcessInstanceDtoFromJSON), 'array');
     }
 
     /**
@@ -1758,7 +1766,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryProcessInstancesCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1814,6 +1822,8 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
     async setProcessInstanceVariableRaw(requestParameters: SetProcessInstanceVariableRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.setProcessInstanceVariableRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1894,6 +1904,8 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.setProcessInstanceVariableBinaryRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1934,7 +1946,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.setRetriesByProcessRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1975,7 +1987,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.setRetriesByProcessHistoricQueryBasedRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -2016,7 +2028,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.setVariablesAsyncOperationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -2056,6 +2068,8 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
     async updateSuspensionStateRaw(requestParameters: UpdateSuspensionStateRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateSuspensionStateRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -2097,7 +2111,7 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.updateSuspensionStateAsyncOperationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -2145,6 +2159,8 @@ export class ProcessInstanceApi extends runtime.BaseAPI {
     async updateSuspensionStateByIdRaw(requestParameters: UpdateSuspensionStateByIdRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateSuspensionStateByIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

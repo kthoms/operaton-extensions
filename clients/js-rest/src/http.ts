@@ -14,7 +14,9 @@
  * limitations under the License.
  */
 /** Hooks that the generated runtime calls (see openapi/postprocess.sh): checks, timeout, authentication, uploads, JSON bodies. */
-import { formatDate } from "./dates.js";
+import { formatDate, parseEngineDate } from "./dates.js";
+
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})$/;
 
 /** The timeout of a call in milliseconds when none is configured. */
 export const DEFAULT_TIMEOUT_MS = 30_000;
@@ -23,17 +25,25 @@ export const DEFAULT_TIMEOUT_MS = 30_000;
 export const MAX_TIMEOUT_MS = 2_147_483_647;
 
 /**
- * Adds a deadline to a request that also covers reading the answer. A signal the caller passed
- * stays in effect: the request ends at whichever comes first. `0` means no deadline.
+ * The one signal of a call: the deadline (`0` means none) and the signal the caller passed, whichever
+ * ends first. It is made when the call starts and covers the token function, the request and the
+ * reading of the answer, so the times do not add up.
  */
-export function withTimeout(init: RequestInit, timeoutMs: number): RequestInit {
+export function callSignal(
+  signal: AbortSignal | null | undefined,
+  timeoutMs: number,
+): AbortSignal | undefined {
   checkTimeout(timeoutMs);
-  if (timeoutMs === 0) {
-    return init;
-  }
-  const deadline = AbortSignal.timeout(timeoutMs);
-  const signal = init.signal ? AbortSignal.any([init.signal, deadline]) : deadline;
-  return { ...init, signal };
+  const deadline = timeoutMs === 0 ? undefined : AbortSignal.timeout(timeoutMs);
+  if (signal && deadline) return AbortSignal.any([signal, deadline]);
+  return signal ?? deadline;
+}
+
+/** The reasons of a signal: the `TimeoutError` of the deadline and the `AbortError` of the caller. */
+export function isSignalReason(error: unknown): error is DOMException {
+  return (
+    error instanceof DOMException && (error.name === "TimeoutError" || error.name === "AbortError")
+  );
 }
 
 /**
@@ -84,6 +94,18 @@ export function checkBasePath(basePath: unknown): void {
   }
 }
 
+// a token: printable ASCII only (a bearer token is base64url, a JWT or an opaque ASCII string)
+const TOKEN = /^[\x20-\x7e]+$/;
+
+/** Refuses a bearer token that is not printable ASCII, without showing it. */
+export function checkToken(token: unknown): void {
+  if (typeof token !== "string" || !TOKEN.test(token)) {
+    throw new TypeError(
+      "the bearer token must be a non-empty string of printable ASCII characters (no line break, no other control character); the value is not shown",
+    );
+  }
+}
+
 const HEADER_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 // a header value: visible ASCII, space, tab and the Latin-1 range; no line break or other control character
 const HEADER_VALUE = /^[\t\x20-\x7e\x80-\xff]*$/;
@@ -100,7 +122,7 @@ export function checkHeader(name: string, value: unknown): void {
   }
 }
 
-function checkHeaders(headers: HeaderValues): void {
+export function checkHeaders(headers: HeaderValues): void {
   if (headers === undefined) return;
   const entries =
     headers instanceof Headers
@@ -205,7 +227,7 @@ export function checkConfiguration(parameters: {
       );
     }
     if (typeof accessToken === "string") {
-      checkHeader("Authorization", accessToken);
+      checkToken(accessToken);
     }
   }
   if (parameters.headers !== undefined) {
@@ -221,21 +243,26 @@ function basicCredentials(username: string, password: string): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-async function within<T>(work: Promise<T> | T, timeoutMs: number, what: string): Promise<T> {
-  if (timeoutMs === 0) {
-    return work;
+/** Waits for the work, or for the signal of the call: the token function cannot be cancelled, the wait can. */
+function untilDone<T>(work: Promise<T> | T, signal: AbortSignal | undefined): Promise<T> {
+  if (signal === undefined) {
+    return Promise.resolve(work);
   }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new DOMException(`${what} did not answer within ${timeoutMs} ms`, "TimeoutError"));
-    }, timeoutMs);
+  return new Promise<T>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(signal.reason as Error);
+      return;
+    }
+    const onAbort = (): void => {
+      reject(signal.reason as Error);
+    };
+    signal.addEventListener("abort", onAbort, { once: true });
+    Promise.resolve(work)
+      .then(resolve, reject)
+      .finally(() => {
+        signal.removeEventListener("abort", onAbort);
+      });
   });
-  try {
-    return await Promise.race([work, deadline]);
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 /**
@@ -243,12 +270,12 @@ async function within<T>(work: Promise<T> | T, timeoutMs: number, what: string):
  * `accessToken` (bearer), unless the request already has one. Runs after the per-call overrides,
  * so that an override of `headers` does not drop the authentication. The headers of the request are
  * checked here too (a value with a line break is refused without being shown). A token function has
- * the deadline of the call; one that does not answer raises a `TimeoutError`.
+ * the deadline and the cancellation of the call: one that does not answer in time ends the call.
  */
 export async function withAuthentication(
   headers: HeaderValues,
   credentials: Credentials,
-  timeoutMs: number = DEFAULT_TIMEOUT_MS,
+  signal?: AbortSignal,
 ): Promise<HeadersInit | undefined> {
   checkConfiguration(credentials);
   checkHeaders(headers);
@@ -260,11 +287,9 @@ export async function withAuthentication(
     return withHeader(headers, "Authorization", `Basic ${basicCredentials(username, password)}`);
   }
   if (accessToken !== undefined) {
-    const token: unknown = await within(accessToken(), timeoutMs, "the bearer token function");
-    if (typeof token !== "string" || token === "") {
-      throw new TypeError("the bearer token must be a non-empty string");
-    }
-    checkHeader("Authorization", token);
+    const token: unknown = await untilDone(accessToken(), signal);
+    checkToken(token);
+    if (typeof token !== "string") throw new TypeError("unreachable: checkToken refused it");
     return withHeader(headers, "Authorization", `Bearer ${token}`);
   }
   return headers;
@@ -302,6 +327,16 @@ export function jsonBody(value: unknown): string | undefined {
       if (isDate(original)) {
         return formatDate(original);
       }
+      // an object with its own toJSON (dayjs, Luxon, moment) that gives an ISO date-time: the engine's form
+      if (
+        typeof written === "string" &&
+        typeof original === "object" &&
+        original !== null &&
+        typeof (original as { toJSON?: unknown }).toJSON === "function" &&
+        ISO_DATE_TIME.test(written)
+      ) {
+        return formatDate(parseEngineDate(written));
+      }
       if (typeof written === "number" && !Number.isFinite(written)) {
         throw new RangeError(
           `cannot send ${String(written)} (at '${key}'): JSON has no such number`,
@@ -312,8 +347,11 @@ export function jsonBody(value: unknown): string | undefined {
   );
 }
 
-/** A query value: NaN and Infinity are refused, as in {@link jsonBody}. */
+/** A query value, also each one of a list: a `Date` in the engine's form, NaN and Infinity refused, as in {@link jsonBody}. */
 export function queryValue(value: unknown): string {
+  if (isDate(value)) {
+    return formatDate(value);
+  }
   if (typeof value === "number" && !Number.isFinite(value)) {
     throw new RangeError(`cannot send ${String(value)} as a query parameter`);
   }
@@ -336,7 +374,23 @@ export function pathParameter(name: string, value: unknown): string {
   return encodeURIComponent(text);
 }
 
-/** What `FetchError` says: the method, the path (no query, no user info) and why. */
+function reasonOf(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  const code = (error as { code?: unknown }).code;
+  const own = error.message !== "" ? error.message : typeof code === "string" ? code : "";
+  const nested =
+    error instanceof AggregateError
+      ? error.errors.map((inner: unknown) => reasonOf(inner)).filter((text) => text !== "")
+      : [];
+  const parts = [own, ...nested].filter((text) => text !== "");
+  return parts.length > 0 ? parts.join("; ") : error.name;
+}
+
+/**
+ * What `FetchError` says: the method, the path (no query, no user info) and the reason. The reason
+ * is the message of the cause, or its `code`, or the reasons of the several causes the platform
+ * wraps (`localhost` is tried on IPv4 and IPv6: connection refused twice).
+ */
 export function describeFailure(url: string, init: RequestInit, error: Error): string {
   let path = "the engine";
   try {
@@ -344,8 +398,43 @@ export function describeFailure(url: string, init: RequestInit, error: Error): s
   } catch {
     // an unparseable URL is not shown: it may hold credentials
   }
-  const cause = error.cause instanceof Error ? ` (${error.cause.message})` : "";
+  const cause = error.cause === undefined ? "" : ` (${reasonOf(error.cause)})`;
   return `${init.method ?? "GET"} ${path} failed: ${error.name}: ${error.message}${cause}`;
+}
+
+/** The headers of a call: the configured ones and those of the operation, names compared without regard to case; the operation's win. */
+export function mergeHeaders(
+  configured: Record<string, string> | undefined,
+  perCall: Record<string, string> | undefined,
+): Record<string, string> {
+  const merged = new Map<string, [string, string]>();
+  for (const source of [configured, perCall]) {
+    for (const [name, value] of Object.entries(source ?? {})) {
+      merged.set(name.toLowerCase(), [name, value]);
+    }
+  }
+  return Object.fromEntries(merged.values());
+}
+
+/** What a configuration says of itself in text and JSON: no password, token or header value. */
+export function redactedConfiguration(parameters: {
+  basePath?: string;
+  timeout?: number;
+  username?: unknown;
+  password?: unknown;
+  accessToken?: unknown;
+  headers?: Record<string, string>;
+}): Record<string, unknown> {
+  return {
+    basePath: parameters.basePath,
+    timeout: parameters.timeout,
+    basic:
+      parameters.username === undefined && parameters.password === undefined
+        ? undefined
+        : "[redacted]",
+    bearerToken: parameters.accessToken === undefined ? undefined : "[redacted]",
+    headers: parameters.headers === undefined ? undefined : Object.keys(parameters.headers),
+  };
 }
 
 /** What an upload accepts besides a `File`: a name and the content. */

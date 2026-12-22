@@ -87,7 +87,7 @@ export class HistoryCleanupApi extends runtime.BaseAPI {
         const requestOptions = await this.cleanupAsyncRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => JobDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => JobDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -127,7 +127,7 @@ export class HistoryCleanupApi extends runtime.BaseAPI {
         const requestOptions = await this.findCleanupJobRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => JobDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => JobDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -166,7 +166,7 @@ export class HistoryCleanupApi extends runtime.BaseAPI {
         const requestOptions = await this.findCleanupJobsRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(JobDtoFromJSON), 'array');
     }
 
     /**
@@ -204,7 +204,7 @@ export class HistoryCleanupApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoryCleanupConfigurationRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => HistoryCleanupConfigurationDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => HistoryCleanupConfigurationDtoFromJSON(jsonValue), 'object');
     }
 
     /**

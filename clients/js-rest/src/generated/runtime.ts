@@ -28,23 +28,26 @@
  */
 
 import { formatDate, parseEngineDate } from "../dates";
-import { OperatonApiError, readJson } from "../errors";
+import { OperatonApiError, checkVoidResponse, readJson, type AnswerShape } from "../errors";
 import {
     DEFAULT_TIMEOUT_MS,
     appendFilePart,
+    callSignal,
     checkConfiguration,
-    checkTimeout,
+    checkHeaders,
     describeFailure,
+    isSignalReason,
     jsonBody,
+    mergeHeaders,
     type NamedContent,
     pathParameter,
     queryValue,
+    redactedConfiguration,
     withAuthentication,
     withoutContentTypeForForm,
-    withTimeout,
 } from "../http";
 
-export { appendFilePart, pathParameter };
+export { appendFilePart, checkVoidResponse, pathParameter };
 export type { NamedContent };
 
 export const BASE_PATH: string = "http://localhost:8080/engine-rest".replace(/\/+$/, "");
@@ -65,6 +68,20 @@ export interface ConfigurationParameters {
 export class Configuration {
     constructor(private configuration: ConfigurationParameters = {}) {
         checkConfiguration(configuration);
+        Object.defineProperty(this, "configuration", { enumerable: false });
+    }
+
+    /** The JSON, text and inspect forms of a Configuration hold no password, token or header value. */
+    toJSON(): Record<string, unknown> {
+        return redactedConfiguration({ ...this.configuration, basePath: this.basePath });
+    }
+
+    toString(): string {
+        return `Configuration ${JSON.stringify(this.toJSON())}`;
+    }
+
+    [Symbol.for("nodejs.util.inspect.custom")](): string {
+        return this.toString();
     }
 
     set config(configuration: Configuration) {
@@ -72,7 +89,7 @@ export class Configuration {
     }
 
     get basePath(): string {
-        return this.configuration.basePath != null ? this.configuration.basePath : BASE_PATH;
+        return (this.configuration.basePath != null ? this.configuration.basePath : BASE_PATH).replace(/\/+$/, "");
     }
 
     get fetchApi(): FetchAPI | undefined {
@@ -164,7 +181,16 @@ export class BaseAPI {
     }
 
     protected async request(context: RequestOpts, initOverrides?: RequestInit | InitOverrideFunction): Promise<Response> {
-        const { url, init } = await this.createFetchParams(context, initOverrides);
+        let params: FetchParams;
+        try {
+            params = await this.createFetchParams(context, initOverrides);
+        } catch (e) {
+            if (isSignalReason(e)) {
+                throw new FetchError(e, `${context.method} ${context.path} failed: ${e.name}: ${e.message}`);
+            }
+            throw e;
+        }
+        const { url, init } = params;
         const response = await this.fetchApi(url, init);
         if (response && (response.status >= 200 && response.status < 300)) {
             return response;
@@ -181,7 +207,7 @@ export class BaseAPI {
             url += '?' + this.configuration.queryParamsStringify(context.query);
         }
 
-        const headers = Object.assign({}, this.configuration.headers, context.headers);
+        const headers = mergeHeaders(this.configuration.headers, context.headers);
         Object.keys(headers).forEach(key => headers[key] === undefined ? delete headers[key] : {});
 
         const initOverrideFn =
@@ -204,13 +230,17 @@ export class BaseAPI {
                 context,
             }))
         };
+        // one deadline for the whole call (the token function, the request, the answer), with the signal of the caller
+        const signal = callSignal(overriddenInit.signal, this.configuration.timeout);
+        if (signal !== undefined) {
+            overriddenInit.signal = signal;
+        }
         // after the overrides, so that an override of the headers keeps the authentication
-        checkTimeout(this.configuration.timeout);
         overriddenInit.headers = await withAuthentication(overriddenInit.headers, {
             username: this.configuration.username,
             password: this.configuration.password,
             accessToken: this.configuration.accessToken,
-        }, this.configuration.timeout);
+        }, signal);
         overriddenInit.headers = withoutContentTypeForForm(overriddenInit.headers, overriddenInit.body);
 
         let body: any;
@@ -242,9 +272,10 @@ export class BaseAPI {
                 }) || fetchParams;
             }
         }
+        checkHeaders(fetchParams.init.headers);
         let response: Response | undefined = undefined;
         try {
-            response = await (this.configuration.fetchApi || fetch)(fetchParams.url, withTimeout(fetchParams.init, this.configuration.timeout));
+            response = await (this.configuration.fetchApi || fetch)(fetchParams.url, fetchParams.init);
         } catch (e) {
             for (const middleware of this.middleware) {
                 if (middleware.onError) {
@@ -368,7 +399,7 @@ export function querystring(params: HTTPQuery, prefix: string = ''): string {
 function querystringSingleKey(key: string, value: string | number | null | undefined | boolean | Array<string | number | null | boolean> | Set<string | number | null | boolean> | HTTPQuery, keyPrefix: string = ''): string {
     const fullKey = keyPrefix + (keyPrefix.length ? `[${key}]` : key);
     if (value instanceof Array) {
-        const multiValue = value.map(singleValue => encodeURIComponent(String(singleValue)))
+        const multiValue = value.map(singleValue => encodeURIComponent(queryValue(singleValue)))
             .join(`&${encodeURIComponent(fullKey)}=`);
         return `${encodeURIComponent(fullKey)}=${multiValue}`;
     }
@@ -504,10 +535,10 @@ export interface ResponseTransformer<T> {
 }
 
 export class JSONApiResponse<T> {
-    constructor(public raw: Response, private transformer: ResponseTransformer<T> = (jsonValue: any) => jsonValue) {}
+    constructor(public raw: Response, private transformer: ResponseTransformer<T> = (jsonValue: any) => jsonValue, private shape?: AnswerShape) {}
 
     async value(): Promise<T> {
-        return this.transformer(await readJson(this.raw));
+        return await readJson(this.raw, this.transformer, this.shape);
     }
 }
 

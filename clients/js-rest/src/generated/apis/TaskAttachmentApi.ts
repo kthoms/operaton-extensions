@@ -188,7 +188,7 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
         const requestOptions = await this.addAttachmentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => AttachmentDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => AttachmentDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -241,6 +241,8 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
     async deleteAttachmentRaw(requestParameters: DeleteAttachmentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.deleteAttachmentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -295,7 +297,7 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
         const requestOptions = await this.getAttachmentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => AttachmentDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => AttachmentDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -395,7 +397,7 @@ export class TaskAttachmentApi extends runtime.BaseAPI {
         const requestOptions = await this.getAttachmentsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(AttachmentDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(AttachmentDtoFromJSON), 'array');
     }
 
     /**

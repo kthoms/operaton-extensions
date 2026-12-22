@@ -299,6 +299,8 @@ export class IncidentApi extends runtime.BaseAPI {
         const requestOptions = await this.clearIncidentAnnotationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -344,7 +346,7 @@ export class IncidentApi extends runtime.BaseAPI {
         const requestOptions = await this.getIncidentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => IncidentDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => IncidentDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -466,7 +468,7 @@ export class IncidentApi extends runtime.BaseAPI {
         const requestOptions = await this.getIncidentsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(IncidentDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(IncidentDtoFromJSON), 'array');
     }
 
     /**
@@ -572,7 +574,7 @@ export class IncidentApi extends runtime.BaseAPI {
         const requestOptions = await this.getIncidentsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -617,6 +619,8 @@ export class IncidentApi extends runtime.BaseAPI {
     async resolveIncidentRaw(requestParameters: ResolveIncidentRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.resolveIncidentRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -665,6 +669,8 @@ export class IncidentApi extends runtime.BaseAPI {
     async setIncidentAnnotationRaw(requestParameters: SetIncidentAnnotationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.setIncidentAnnotationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

@@ -208,6 +208,8 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteTaskLocalVariableRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -265,7 +267,7 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
         const requestOptions = await this.getTaskLocalVariableRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => VariableValueDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => VariableValueDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -369,7 +371,7 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
         const requestOptions = await this.getTaskLocalVariablesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => runtime.mapValues(jsonValue, VariableValueDtoFromJSON), 'map');
     }
 
     /**
@@ -417,6 +419,8 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
     async modifyTaskLocalVariablesRaw(requestParameters: ModifyTaskLocalVariablesRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.modifyTaskLocalVariablesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -473,6 +477,8 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
     async putTaskLocalVariableRaw(requestParameters: PutTaskLocalVariableRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.putTaskLocalVariableRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -552,6 +558,8 @@ export class TaskLocalVariableApi extends runtime.BaseAPI {
     async setBinaryTaskLocalVariableRaw(requestParameters: SetBinaryTaskLocalVariableRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.setBinaryTaskLocalVariableRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

@@ -92,6 +92,8 @@ export class ModificationApi extends runtime.BaseAPI {
         const requestOptions = await this.executeModificationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -132,7 +134,7 @@ export class ModificationApi extends runtime.BaseAPI {
         const requestOptions = await this.executeModificationAsyncRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**

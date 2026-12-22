@@ -405,7 +405,7 @@ export class HistoricDecisionInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteAsyncRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -467,7 +467,7 @@ export class HistoricDecisionInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricDecisionInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => HistoricDecisionInstanceDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => HistoricDecisionInstanceDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -637,7 +637,7 @@ export class HistoricDecisionInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricDecisionInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricDecisionInstanceDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricDecisionInstanceDtoFromJSON), 'array');
     }
 
     /**
@@ -775,7 +775,7 @@ export class HistoricDecisionInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricDecisionInstancesCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -816,7 +816,7 @@ export class HistoricDecisionInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.setRemovalTimeAsyncHistoricDecisionInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**

@@ -398,6 +398,8 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteHistoricVariableInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -447,7 +449,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricVariableInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => HistoricVariableInstanceDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => HistoricVariableInstanceDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -631,7 +633,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricVariableInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricVariableInstanceDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricVariableInstanceDtoFromJSON), 'array');
     }
 
     /**
@@ -749,7 +751,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricVariableInstancesCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -802,7 +804,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricVariableInstancesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricVariableInstanceDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricVariableInstanceDtoFromJSON), 'array');
     }
 
     /**
@@ -843,7 +845,7 @@ export class HistoricVariableInstanceApi extends runtime.BaseAPI {
         const requestOptions = await this.queryHistoricVariableInstancesCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**

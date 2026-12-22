@@ -367,7 +367,7 @@ describe("the timeout", () => {
     expect(() => createConfiguration({ timeout: "5" as never })).toThrow(RangeError);
   });
 
-  it("bounds a token function that never answers, with no request sent", async () => {
+  it("bounds a token function that never answers, with no request sent: a FetchError caused by the TimeoutError", async () => {
     const stub = await jsonStub(version);
     const started = Date.now();
     const error = await rejection(() =>
@@ -379,8 +379,9 @@ describe("the timeout", () => {
         }),
       ).getRestAPIVersion(),
     );
-    expect(error.name).toBe("TimeoutError");
-    expect(error.message).toMatch(/bearer token function did not answer within 150 ms/);
+    expect(error).toBeInstanceOf(FetchError);
+    expect(error.cause instanceof Error ? error.cause.name : undefined).toBe("TimeoutError");
+    expect(error.message).toMatch(/^GET \/version failed: TimeoutError/);
     expect(Date.now() - started).toBeLessThan(5000);
     expect(stub.requests).toHaveLength(0);
   });

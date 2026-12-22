@@ -262,7 +262,7 @@ export class TenantApi extends runtime.BaseAPI {
         const requestOptions = await this.availableTenantGroupMembersOperationsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -308,7 +308,7 @@ export class TenantApi extends runtime.BaseAPI {
         const requestOptions = await this.availableTenantInstanceOperationsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -346,7 +346,7 @@ export class TenantApi extends runtime.BaseAPI {
         const requestOptions = await this.availableTenantResourceOperationsRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -392,7 +392,7 @@ export class TenantApi extends runtime.BaseAPI {
         const requestOptions = await this.availableTenantUserMembersOperationsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -446,6 +446,8 @@ export class TenantApi extends runtime.BaseAPI {
         const requestOptions = await this.createGroupMembershipRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -485,6 +487,8 @@ export class TenantApi extends runtime.BaseAPI {
     async createTenantRaw(requestParameters: CreateTenantRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.createTenantRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -539,6 +543,8 @@ export class TenantApi extends runtime.BaseAPI {
         const requestOptions = await this.createUserMembershipRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -592,6 +598,8 @@ export class TenantApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteGroupMembershipRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -636,6 +644,8 @@ export class TenantApi extends runtime.BaseAPI {
     async deleteTenantRaw(requestParameters: DeleteTenantRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.deleteTenantRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -690,6 +700,8 @@ export class TenantApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteUserMembershipRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -735,7 +747,7 @@ export class TenantApi extends runtime.BaseAPI {
         const requestOptions = await this.getTenantRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => TenantDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => TenantDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -797,7 +809,7 @@ export class TenantApi extends runtime.BaseAPI {
         const requestOptions = await this.getTenantCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -875,7 +887,7 @@ export class TenantApi extends runtime.BaseAPI {
         const requestOptions = await this.queryTenantsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TenantDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(TenantDtoFromJSON), 'array');
     }
 
     /**
@@ -923,6 +935,8 @@ export class TenantApi extends runtime.BaseAPI {
     async updateTenantRaw(requestParameters: UpdateTenantRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateTenantRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

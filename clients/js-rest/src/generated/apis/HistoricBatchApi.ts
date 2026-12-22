@@ -220,6 +220,8 @@ export class HistoricBatchApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteHistoricBatchRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -273,7 +275,7 @@ export class HistoricBatchApi extends runtime.BaseAPI {
         const requestOptions = await this.getCleanableHistoricBatchesReportRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CleanableHistoricBatchReportResultDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(CleanableHistoricBatchReportResultDtoFromJSON), 'array');
     }
 
     /**
@@ -311,7 +313,7 @@ export class HistoricBatchApi extends runtime.BaseAPI {
         const requestOptions = await this.getCleanableHistoricBatchesReportCountRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -357,7 +359,7 @@ export class HistoricBatchApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricBatchRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => HistoricBatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => HistoricBatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -431,7 +433,7 @@ export class HistoricBatchApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricBatchesRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricBatchDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(HistoricBatchDtoFromJSON), 'array');
     }
 
     /**
@@ -489,7 +491,7 @@ export class HistoricBatchApi extends runtime.BaseAPI {
         const requestOptions = await this.getHistoricBatchesCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -530,7 +532,7 @@ export class HistoricBatchApi extends runtime.BaseAPI {
         const requestOptions = await this.setRemovalTimeAsyncHistoricBatchRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => BatchDtoFromJSON(jsonValue), 'object');
     }
 
     /**

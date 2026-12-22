@@ -243,7 +243,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
         const requestOptions = await this.availableOperationsAuthorizationRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -289,7 +289,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
         const requestOptions = await this.availableOperationsAuthorizationInstanceRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => ResourceOptionsDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -330,7 +330,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
         const requestOptions = await this.createAuthorizationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => AuthorizationDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => AuthorizationDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -375,6 +375,8 @@ export class AuthorizationApi extends runtime.BaseAPI {
     async deleteAuthorizationRaw(requestParameters: DeleteAuthorizationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.deleteAuthorizationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -421,7 +423,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
         const requestOptions = await this.getAuthorizationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => AuthorizationDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => AuthorizationDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -483,7 +485,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
         const requestOptions = await this.getAuthorizationCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -562,7 +564,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
         const requestOptions = await this.isUserAuthorizedRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => AuthorizationCheckResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => AuthorizationCheckResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -640,7 +642,7 @@ export class AuthorizationApi extends runtime.BaseAPI {
         const requestOptions = await this.queryAuthorizationsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(AuthorizationDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(AuthorizationDtoFromJSON), 'array');
     }
 
     /**
@@ -688,6 +690,8 @@ export class AuthorizationApi extends runtime.BaseAPI {
     async updateAuthorizationRaw(requestParameters: UpdateAuthorizationRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateAuthorizationRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

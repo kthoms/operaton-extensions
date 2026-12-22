@@ -60,23 +60,26 @@ RUNTIME="$GEN/runtime.ts"
 
 # the hand-written code the edits below call, and the types of the hooks they add
 replace 1 'export const BASE_PATH: string = ' 'import { formatDate, parseEngineDate } from "../dates";
-import { OperatonApiError, readJson } from "../errors";
+import { OperatonApiError, checkVoidResponse, readJson, type AnswerShape } from "../errors";
 import {
     DEFAULT_TIMEOUT_MS,
     appendFilePart,
+    callSignal,
     checkConfiguration,
-    checkTimeout,
+    checkHeaders,
     describeFailure,
+    isSignalReason,
     jsonBody,
+    mergeHeaders,
     type NamedContent,
     pathParameter,
     queryValue,
+    redactedConfiguration,
     withAuthentication,
     withoutContentTypeForForm,
-    withTimeout,
 } from "../http";
 
-export { appendFilePart, pathParameter };
+export { appendFilePart, checkVoidResponse, pathParameter };
 export type { NamedContent };
 
 export const BASE_PATH: string = ' "$RUNTIME"
@@ -124,18 +127,37 @@ replace 1 '        const overriddenInit: RequestInit = {
                 context,
             }))
         };
+        // one deadline for the whole call (the token function, the request, the answer), with the signal of the caller
+        const signal = callSignal(overriddenInit.signal, this.configuration.timeout);
+        if (signal !== undefined) {
+            overriddenInit.signal = signal;
+        }
         // after the overrides, so that an override of the headers keeps the authentication
-        checkTimeout(this.configuration.timeout);
         overriddenInit.headers = await withAuthentication(overriddenInit.headers, {
             username: this.configuration.username,
             password: this.configuration.password,
             accessToken: this.configuration.accessToken,
-        }, this.configuration.timeout);
+        }, signal);
         overriddenInit.headers = withoutContentTypeForForm(overriddenInit.headers, overriddenInit.body);
 ' "$RUNTIME"
 
-# timeout: also covers reading the answer, and combines with the signal of the caller
-replace 1 'response = await (this.configuration.fetchApi || fetch)(fetchParams.url, fetchParams.init);' 'response = await (this.configuration.fetchApi || fetch)(fetchParams.url, withTimeout(fetchParams.init, this.configuration.timeout));' "$RUNTIME"
+# timeout: one signal per call (see createFetchParams), which also covers reading the answer; a call the signal
+# ended before it was sent (a token function that did not answer) is a FetchError as well
+replace 1 '        const { url, init } = await this.createFetchParams(context, initOverrides);' '        let params: FetchParams;
+        try {
+            params = await this.createFetchParams(context, initOverrides);
+        } catch (e) {
+            if (isSignalReason(e)) {
+                throw new FetchError(e, `${context.method} ${context.path} failed: ${e.name}: ${e.message}`);
+            }
+            throw e;
+        }
+        const { url, init } = params;' "$RUNTIME"
+# headers a middleware set are checked too
+replace 1 '        let response: Response | undefined = undefined;
+        try {' '        checkHeaders(fetchParams.init.headers);
+        let response: Response | undefined = undefined;
+        try {' "$RUNTIME"
 
 # errors: status, body, type and message of the engine
 replace 1 "throw new ResponseError(response, 'Response returned an error code');" 'throw await OperatonApiError.fromResponse(response);' "$RUNTIME"
@@ -164,11 +186,6 @@ export function parseDateTime' "$RUNTIME"
 
 # configuration: the same refusals (incomplete credentials, an empty token, a timeout the platform cannot hold,
 # a base URL with user info, a header value with a line break) for every way to build one
-replace 1 '    constructor(private configuration: ConfigurationParameters = {}) {}
-' '    constructor(private configuration: ConfigurationParameters = {}) {
-        checkConfiguration(configuration);
-    }
-' "$RUNTIME"
 replace 1 '        const accessToken = this.configuration.accessToken;
         if (accessToken) {' '        const accessToken = this.configuration.accessToken;
         if (accessToken !== undefined) {' "$RUNTIME"
@@ -192,7 +209,7 @@ replace 1 '          body = JSON.stringify(overriddenInit.body);' '          bod
 replace 1 '    return `${encodeURIComponent(fullKey)}=${encodeURIComponent(String(value))}`;
 }' '    return `${encodeURIComponent(fullKey)}=${encodeURIComponent(queryValue(value))}`;
 }' "$RUNTIME"
-replace 1 '        return this.transformer(await this.raw.json());' '        return this.transformer(await readJson(this.raw));' "$RUNTIME"
+replace 1 '        return this.transformer(await this.raw.json());' '        return await readJson(this.raw, this.transformer, this.shape);' "$RUNTIME"
 replace_re 292 "urlPath\\.replace\\('(\\{[A-Za-z-]+\\})', encodeURIComponent\\(String\\(requestParameters\\['([A-Za-z]+)'\\]\\)\\)\\)" "urlPath.replace('\\1', runtime.pathParameter('\\2', requestParameters['\\2']))" "${APIS[@]}"
 
 # a FetchError says the method, the path and the reason; ResponseError, which no call throws, is removed
@@ -240,6 +257,79 @@ replace 1 '    fieldValue?: object;' '    fieldValue?: any | null;' "$GEN/models
 replace 1 '    value?: object;' '    value?: any | null;' "$GEN/models/HistoricDetailDto.ts"
 replace 1 '    value?: object;' '    value?: any | null;' "$GEN/models/HistoricDecisionInputInstanceDto.ts"
 replace 1 '    value?: object;' '    value?: any | null;' "$GEN/models/HistoricDecisionOutputInstanceDto.ts"
+
+# the configuration does not show its password, token or header values: not in Object.keys, spread, JSON, text or inspect
+replace 1 '    constructor(private configuration: ConfigurationParameters = {}) {}
+' '    constructor(private configuration: ConfigurationParameters = {}) {
+        checkConfiguration(configuration);
+        Object.defineProperty(this, "configuration", { enumerable: false });
+    }
+
+    /** The JSON, text and inspect forms of a Configuration hold no password, token or header value. */
+    toJSON(): Record<string, unknown> {
+        return redactedConfiguration({ ...this.configuration, basePath: this.basePath });
+    }
+
+    toString(): string {
+        return `Configuration ${JSON.stringify(this.toJSON())}`;
+    }
+
+    [Symbol.for("nodejs.util.inspect.custom")](): string {
+        return this.toString();
+    }
+' "$RUNTIME"
+
+# a trailing slash of the base path would give //version
+replace 1 '        return this.configuration.basePath != null ? this.configuration.basePath : BASE_PATH;' '        return (this.configuration.basePath != null ? this.configuration.basePath : BASE_PATH).replace(/\/+$/, "");' "$RUNTIME"
+
+# headers: names compared without regard to case, the operation'"'"'s win (a configured content-type is not sent twice)
+replace 1 '        const headers = Object.assign({}, this.configuration.headers, context.headers);' '        const headers = mergeHeaders(this.configuration.headers, context.headers);' "$RUNTIME"
+
+# a 2xx answer is read in one place: decoded, parsed, checked for the shape of the result type, transformed;
+# whatever fails is an OperatonApiError. The shape comes from the call of each operation
+replace 1 '    constructor(public raw: Response, private transformer: ResponseTransformer<T> = (jsonValue: any) => jsonValue) {}' '    constructor(public raw: Response, private transformer: ResponseTransformer<T> = (jsonValue: any) => jsonValue, private shape?: AnswerShape) {}' "$RUNTIME"
+replace_re 163 "\\(jsonValue\\) => ([A-Za-z0-9]+FromJSON)\\(jsonValue\\)\\);" "(jsonValue) => \\1(jsonValue), 'object');" "${APIS[@]}"
+replace_re 73 "\\(jsonValue\\) => jsonValue\\.map\\(([A-Za-z0-9]+)\\)\\);" "(jsonValue) => jsonValue.map(\\1), 'array');" "${APIS[@]}"
+replace_re 10 "\\(jsonValue\\) => runtime\\.mapValues\\(jsonValue, ([A-Za-z0-9]+)\\)\\);" "(jsonValue) => runtime.mapValues(jsonValue, \\1), 'map');" "${APIS[@]}"
+replace 4 'JSONApiResponse<string>(response)' "JSONApiResponse<string>(response, undefined, 'string')" "${APIS[@]}"
+python3 - "$GEN" <<'PY'
+import glob
+import re
+import sys
+
+# the operations without a type of their own (JSONApiResponse<any>): the shape is that of the declared result
+total = 0
+pattern = re.compile(
+    r"(async \w+Raw\([^)]*\): Promise<runtime\.ApiResponse<)([^\n]*?)(>> \{(?:(?!\n    \}\n)[\s\S])*?)JSONApiResponse<any>\(response\)"
+)
+
+
+def shape(match):
+    global total
+    declared = match.group(2)
+    kind = "array" if declared.startswith("Array<") else "object" if declared == "object" else None
+    if kind is None:
+        sys.exit(f"postprocess: unknown result type {declared!r} of an untyped JSON answer")
+    total += 1
+    return f"{match.group(1)}{declared}{match.group(3)}JSONApiResponse<any>(response, undefined, '{kind}')"
+
+
+for path in sorted(glob.glob(f"{sys.argv[1]}/apis/*Api.ts")):
+    text = open(path, encoding="utf-8").read()
+    new = pattern.sub(shape, text)
+    if new != text:
+        open(path, "w", encoding="utf-8").write(new)
+if total != 9:
+    sys.exit(f"postprocess: expected 9 untyped JSON answers, found {total}")
+PY
+
+# an operation without a return value that is answered 2xx with an HTML page (a login page) is an error
+replace 114 '        return new runtime.VoidApiResponse(response);' '        await runtime.checkVoidResponse(response);
+
+        return new runtime.VoidApiResponse(response);' "${APIS[@]}"
+
+# each value of a list parameter goes through the same query writer as a single value
+replace 1 'encodeURIComponent(String(singleValue))' 'encodeURIComponent(queryValue(singleValue))' "$RUNTIME"
 
 # uploads: a part has its file name, and a Blob without one is refused instead of sent as "blob"
 replace 5 "formParams.append('data', requestParameters['data'] as any);" "runtime.appendFilePart(formParams, 'data', requestParameters['data']);" "${APIS[@]}"

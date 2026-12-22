@@ -139,6 +139,8 @@ export class MetricsApi extends runtime.BaseAPI {
         const requestOptions = await this.deleteTaskMetricsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -192,7 +194,7 @@ export class MetricsApi extends runtime.BaseAPI {
         const requestOptions = await this.getMetricsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => MetricsResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => MetricsResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -262,7 +264,7 @@ export class MetricsApi extends runtime.BaseAPI {
         const requestOptions = await this.intervalRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(MetricsIntervalResultDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(MetricsIntervalResultDtoFromJSON), 'array');
     }
 
     /**

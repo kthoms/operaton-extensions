@@ -87,6 +87,8 @@ export class TelemetryApi extends runtime.BaseAPI {
         const requestOptions = await this.configureTelemetryRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -127,7 +129,7 @@ export class TelemetryApi extends runtime.BaseAPI {
         const requestOptions = await this.getTelemetryConfigurationRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => TelemetryConfigurationDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => TelemetryConfigurationDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -168,7 +170,7 @@ export class TelemetryApi extends runtime.BaseAPI {
         const requestOptions = await this.getTelemetryDataRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => TelemetryDataDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => TelemetryDataDtoFromJSON(jsonValue), 'object');
     }
 
     /**

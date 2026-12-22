@@ -478,7 +478,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.evaluateDecisionByIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response);
+        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
     }
 
     /**
@@ -527,7 +527,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.evaluateDecisionByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response);
+        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
     }
 
     /**
@@ -584,7 +584,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.evaluateDecisionByKeyAndTenantRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse<any>(response);
+        return new runtime.JSONApiResponse<any>(response, undefined, 'array');
     }
 
     /**
@@ -630,7 +630,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionDefinitionByIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionDefinitionDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionDefinitionDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -676,7 +676,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionDefinitionByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionDefinitionDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionDefinitionDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -730,7 +730,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionDefinitionByKeyAndTenantIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionDefinitionDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionDefinitionDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -943,7 +943,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionDefinitionDmnXmlByIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionDefinitionDiagramDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionDefinitionDiagramDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -989,7 +989,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionDefinitionDmnXmlByKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionDefinitionDiagramDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionDefinitionDiagramDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1043,7 +1043,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionDefinitionDmnXmlByKeyAndTenantRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionDefinitionDiagramDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => DecisionDefinitionDiagramDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1189,7 +1189,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionDefinitionsRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DecisionDefinitionDtoFromJSON));
+        return new runtime.JSONApiResponse(response, (jsonValue) => jsonValue.map(DecisionDefinitionDtoFromJSON), 'array');
     }
 
     /**
@@ -1319,7 +1319,7 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.getDecisionDefinitionsCountRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CountResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -1368,6 +1368,8 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
         const requestOptions = await this.updateHistoryTimeToLiveByDecisionDefinitionIdRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
+        await runtime.checkVoidResponse(response);
+
         return new runtime.VoidApiResponse(response);
     }
 
@@ -1415,6 +1417,8 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
     async updateHistoryTimeToLiveByDecisionDefinitionKeyRaw(requestParameters: UpdateHistoryTimeToLiveByDecisionDefinitionKeyRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateHistoryTimeToLiveByDecisionDefinitionKeyRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }
@@ -1471,6 +1475,8 @@ export class DecisionDefinitionApi extends runtime.BaseAPI {
     async updateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantRaw(requestParameters: UpdateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<void>> {
         const requestOptions = await this.updateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
+
+        await runtime.checkVoidResponse(response);
 
         return new runtime.VoidApiResponse(response);
     }

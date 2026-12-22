@@ -119,7 +119,7 @@ export class IdentityApi extends runtime.BaseAPI {
         const requestOptions = await this.checkPasswordRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => CheckPasswordPolicyResultDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => CheckPasswordPolicyResultDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -168,7 +168,7 @@ export class IdentityApi extends runtime.BaseAPI {
         const requestOptions = await this.getGroupInfoRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => IdentityServiceGroupInfoDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => IdentityServiceGroupInfoDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -206,7 +206,7 @@ export class IdentityApi extends runtime.BaseAPI {
         const requestOptions = await this.getPasswordPolicyRequestOpts();
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => PasswordPolicyDtoFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => PasswordPolicyDtoFromJSON(jsonValue), 'object');
     }
 
     /**
@@ -247,7 +247,7 @@ export class IdentityApi extends runtime.BaseAPI {
         const requestOptions = await this.verifyUserRequestOpts(requestParameters);
         const response = await this.request(requestOptions, initOverrides);
 
-        return new runtime.JSONApiResponse(response, (jsonValue) => AuthenticationResultFromJSON(jsonValue));
+        return new runtime.JSONApiResponse(response, (jsonValue) => AuthenticationResultFromJSON(jsonValue), 'object');
     }
 
     /**
