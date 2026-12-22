@@ -13,7 +13,7 @@
 
   <name>Operaton AWS DynamoDB Connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton AWS DynamoDB connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/aws-dynamodb</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/aws-dynamodb</url>
 
   <dependencyManagement>
     <dependencies>

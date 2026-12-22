@@ -13,7 +13,7 @@
 
   <name>Operaton Redis connector</name>
   <description>Use Redis from Operaton processes: key/value, hash, list, pub/sub, stream and distributed lock operations in service tasks, and start processes or correlate messages from Redis Streams.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/redis</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/redis</url>
 
   <dependencyManagement>
     <dependencies>

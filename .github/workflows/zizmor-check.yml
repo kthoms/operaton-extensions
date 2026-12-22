@@ -6,7 +6,6 @@ permissions: {}
 on:
   push:
     branches:
-      - develop
       - main
       - release
     paths:
@@ -14,7 +13,6 @@ on:
       - .github/dependabot.yml
   pull_request:
     branches:
-      - develop
       - main
       - release
     paths:

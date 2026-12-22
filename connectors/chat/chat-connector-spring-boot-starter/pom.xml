@@ -13,7 +13,7 @@
 
   <name>Operaton Chat Connector - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton chat connector.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/chat</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/chat</url>
 
   <dependencyManagement>
     <dependencies>

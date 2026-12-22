@@ -13,7 +13,7 @@
 
   <name>Operaton Identity SCIM Plugin</name>
   <description>Resolves Operaton users, groups and group membership from a SCIM 2.0 server (Microsoft Entra ID, Okta, Keycloak and others) as a read-only identity provider.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/identity-scim</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/identity-scim</url>
 
   <properties>
     <jackson.version>2.23.0</jackson.version>

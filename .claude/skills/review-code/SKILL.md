@@ -114,7 +114,7 @@ TIMEBOX                — wall-time bound for the reviewer stage, total across 
 ### Values for this repo
 
 ```
-BASE_BRANCH=develop
+BASE_BRANCH=main
 # not a setting: SHIP_STATE="$(git rev-parse --git-path ship-state)"
 SHIP_STATE=
 # see ship's ship.env and its prose slots: every gate command is ship's; all empty at install (follow-ups).

@@ -13,7 +13,7 @@
 
   <name>Operaton Incident Notifier Plugin - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton incident notifier plugin.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/incident-notifier</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/incident-notifier</url>
 
   <dependencyManagement>
     <dependencies>

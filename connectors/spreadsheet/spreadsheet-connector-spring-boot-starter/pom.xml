@@ -13,7 +13,7 @@
 
   <name>Operaton Spreadsheet connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton Spreadsheet connector (operaton.extensions.connector.spreadsheet.*).</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/spreadsheet</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/spreadsheet</url>
 
   <dependencyManagement>
     <dependencies>

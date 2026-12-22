@@ -13,7 +13,7 @@
 
   <name>Operaton Microsoft Graph connector</name>
   <description>Sends Outlook mail, transfers SharePoint and OneDrive files, posts Teams messages and creates Planner and To Do tasks through Microsoft Graph from BPMN processes.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/msgraph</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/msgraph</url>
 
   <properties>
     <wiremock.version>3.13.2</wiremock.version>

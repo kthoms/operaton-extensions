@@ -8,7 +8,7 @@ Connect your processes to Kafka, S3, LLMs, mail and databases, see them in OpenT
 Micrometer, encrypt their variables, and work on external tasks from TypeScript, Python, Go or
 Rust: tested against every supported Operaton version, documented, and released one by one.
 
-[![Build](https://github.com/kthoms/operaton-extensions/actions/workflows/build.yml/badge.svg?branch=develop)](https://github.com/kthoms/operaton-extensions/actions/workflows/build.yml)
+[![Build](https://github.com/kthoms/operaton-extensions/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/kthoms/operaton-extensions/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Operaton](https://img.shields.io/badge/Operaton-2.0%20%7C%202.1%20%7C%202.2-orange.svg)](docs/conventions/compatibility.md)
 [![Java](https://img.shields.io/badge/Java-17%2B-blue.svg)](docs/conventions/module-structure.md)

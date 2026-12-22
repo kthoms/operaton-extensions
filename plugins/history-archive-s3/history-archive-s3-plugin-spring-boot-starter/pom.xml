@@ -13,7 +13,7 @@
 
   <name>Operaton History Archive S3 Plugin - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton History Archive S3 plugin.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/history-archive-s3</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/history-archive-s3</url>
 
   <dependencyManagement>
     <dependencies>

@@ -13,7 +13,7 @@
 
   <name>Operaton History OpenSearch Plugin - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton History OpenSearch plugin.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/history-opensearch</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/history-opensearch</url>
 
   <dependencyManagement>
     <dependencies>

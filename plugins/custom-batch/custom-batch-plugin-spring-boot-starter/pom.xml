@@ -13,7 +13,7 @@
 
   <name>Operaton Custom Batch Plugin - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration of the Operaton Custom Batch plugin: registers every custom batch handler bean.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/custom-batch</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/custom-batch</url>
 
   <properties>
     <jackson.version>2.23.0</jackson.version>

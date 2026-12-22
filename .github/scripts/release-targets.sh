@@ -6,8 +6,9 @@
 #
 # Usage: release-targets.sh <event> <ref> <extensions> <patch-release-all> [<remote> [<kinds>]]
 #
-#   <event>              workflow_dispatch (the monthly schedule only dispatches a run on main with
-#                        Patch Release All, so `schedule` is refused here)
+#   <event>              workflow_dispatch, or schedule (the monthly run: always a real Patch
+#                        Release All from main, with empty extensions; any other combination is
+#                        refused)
 #   <ref>                the ref the run was started on (github.ref, e.g. refs/heads/main)
 #   <extensions>         one or more extension paths separated by spaces or commas
 #                        ("connectors/jdbc plugins/history-cleanup-metrics"), or empty for all;
@@ -25,8 +26,8 @@
 #   mode=patch      on release: <extensions> (each refused when it has no tag of its line, is not in
 #                   the state the update of release left after that tag, or has no changes since
 #                   it), or every patch candidate of <kinds> on release when <extensions> is empty
-#   mode=patch-all  "Patch Release All" (on main, also dispatched by the monthly schedule): every
-#                   patch candidate of <kinds> on <remote>/release; <extensions> must be empty
+#   mode=patch-all  "Patch Release All" (on main by dispatch, or the monthly schedule, always real):
+#                   every patch candidate of <kinds> on <remote>/release; <extensions> must be empty
 #   targets=<JSON array of {extension, branch}>
 #   plans=<JSON array of release-info.sh plans with {extension}> (minor only, else [])
 #
@@ -80,9 +81,14 @@ BRANCH="${REF#refs/heads/}"
 [ "$BRANCH" != "$REF" ] || die "releases run from a branch, got '$REF'"
 
 if [ "$EVENT" = schedule ]; then
-  die "the monthly schedule only dispatches release.yml on main with Patch Release All; it releases nothing itself"
+  # the monthly schedule is always a real Patch Release All on main; fail loudly rather than
+  # silently reinterpret a caller that got any of these wrong
+  [ "$PATCH_ALL" = true ] || die "a schedule run must be called with patch-release-all=true, got '$PATCH_ALL'"
+  [ "$BRANCH" = main ] || die "a schedule run must be on main, got '$BRANCH'"
+  [ "${#EXTS[@]}" -eq 0 ] || die "a schedule run releases every patch candidate: leave the extension empty (got ${EXTS[*]})"
+  MODE='patch-all'
 elif [ "$EVENT" != workflow_dispatch ]; then
-  die "release.yml releases only on workflow_dispatch, got '$EVENT'"
+  die "release.yml releases only on workflow_dispatch or schedule, got '$EVENT'"
 elif [ "$PATCH_ALL" = true ]; then
   [ "$BRANCH" = main ] || die "Patch Release All runs from main, got '$BRANCH'"
   [ "${#EXTS[@]}" -eq 0 ] || die "Patch Release All releases every patch candidate on $RELEASE_BRANCH_NAME: leave the extension empty (got ${EXTS[*]})"

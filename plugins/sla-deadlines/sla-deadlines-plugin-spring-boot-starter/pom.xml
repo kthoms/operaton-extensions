@@ -13,7 +13,7 @@
 
   <name>Operaton SLA Deadlines - Spring Boot Starter</name>
   <description>Spring Boot auto-configuration for the Operaton SLA deadlines plugin.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/plugins/sla-deadlines</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/plugins/sla-deadlines</url>
 
   <dependencyManagement>
     <dependencies>

@@ -13,7 +13,7 @@
 
   <name>Operaton NATS connector - Spring Boot starter</name>
   <description>Spring Boot auto-configuration for the Operaton NATS connector: servers, JetStream subscriptions and delegates from operaton.extensions.connector.nats.*.</description>
-  <url>https://github.com/kthoms/operaton-extensions/tree/develop/connectors/jms</url>
+  <url>https://github.com/kthoms/operaton-extensions/tree/HEAD/connectors/jms</url>
 
   <dependencyManagement>
     <dependencies>
