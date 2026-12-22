@@ -92,6 +92,7 @@ pub async fn get_schema_log(configuration: &configuration::Configuration, params
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -102,9 +103,9 @@ pub async fn get_schema_log(configuration: &configuration::Configuration, params
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::SchemaLogEntryDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::SchemaLogEntryDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::SchemaLogEntryDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::SchemaLogEntryDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -132,6 +133,7 @@ pub async fn query_schema_log(configuration: &configuration::Configuration, para
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -142,9 +144,9 @@ pub async fn query_schema_log(configuration: &configuration::Configuration, para
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::SchemaLogEntryDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::SchemaLogEntryDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::SchemaLogEntryDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::SchemaLogEntryDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -155,8 +157,8 @@ pub async fn query_schema_log(configuration: &configuration::Configuration, para
 impl crate::error::ErrorEntity for GetSchemaLogError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -165,8 +167,8 @@ impl crate::error::ErrorEntity for GetSchemaLogError {
 impl crate::error::ErrorEntity for QuerySchemaLogError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

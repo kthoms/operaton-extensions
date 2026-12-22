@@ -25,7 +25,7 @@ pub struct DeleteAsyncParams {
 }
 
 /// struct for passing parameters to the method [`get_historic_decision_instance`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetHistoricDecisionInstanceParams {
     /// The id of the historic decision instance to be retrieved.
     pub id: String,
@@ -37,6 +37,13 @@ pub struct GetHistoricDecisionInstanceParams {
     pub disable_binary_fetching: Option<bool>,
     /// Disables deserialization of input and output values that are custom objects. Value may only be `true`, as `false` is the default behavior.
     pub disable_custom_object_deserialization: Option<bool>
+}
+
+impl GetHistoricDecisionInstanceParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, include_inputs: None, include_outputs: None, disable_binary_fetching: None, disable_custom_object_deserialization: None }
+    }
 }
 
 /// struct for passing parameters to the method [`get_historic_decision_instances`]
@@ -238,6 +245,7 @@ pub async fn delete_async(configuration: &configuration::Configuration, params: 
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -248,9 +256,9 @@ pub async fn delete_async(configuration: &configuration::Configuration, params: 
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::BatchDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::BatchDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -283,6 +291,7 @@ pub async fn get_historic_decision_instance(configuration: &configuration::Confi
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -293,9 +302,9 @@ pub async fn get_historic_decision_instance(configuration: &configuration::Confi
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::HistoricDecisionInstanceDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::HistoricDecisionInstanceDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::HistoricDecisionInstanceDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::HistoricDecisionInstanceDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -415,6 +424,7 @@ pub async fn get_historic_decision_instances(configuration: &configuration::Conf
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -425,9 +435,9 @@ pub async fn get_historic_decision_instances(configuration: &configuration::Conf
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricDecisionInstanceDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricDecisionInstanceDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricDecisionInstanceDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricDecisionInstanceDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -523,6 +533,7 @@ pub async fn get_historic_decision_instances_count(configuration: &configuration
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -533,9 +544,9 @@ pub async fn get_historic_decision_instances_count(configuration: &configuration
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -557,6 +568,7 @@ pub async fn set_removal_time_async_historic_decision_instance(configuration: &c
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -567,9 +579,9 @@ pub async fn set_removal_time_async_historic_decision_instance(configuration: &c
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::BatchDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::BatchDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -580,9 +592,9 @@ pub async fn set_removal_time_async_historic_decision_instance(configuration: &c
 impl crate::error::ErrorEntity for DeleteAsyncError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -591,9 +603,9 @@ impl crate::error::ErrorEntity for DeleteAsyncError {
 impl crate::error::ErrorEntity for GetHistoricDecisionInstanceError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -602,9 +614,9 @@ impl crate::error::ErrorEntity for GetHistoricDecisionInstanceError {
 impl crate::error::ErrorEntity for GetHistoricDecisionInstancesError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -613,9 +625,9 @@ impl crate::error::ErrorEntity for GetHistoricDecisionInstancesError {
 impl crate::error::ErrorEntity for GetHistoricDecisionInstancesCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -624,9 +636,9 @@ impl crate::error::ErrorEntity for GetHistoricDecisionInstancesCountError {
 impl crate::error::ErrorEntity for SetRemovalTimeAsyncHistoricDecisionInstanceError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

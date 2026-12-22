@@ -25,10 +25,17 @@ pub struct CheckPasswordParams {
 }
 
 /// struct for passing parameters to the method [`get_group_info`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetGroupInfoParams {
     /// The id of the user to get the groups for.
     pub user_id: String
+}
+
+impl GetGroupInfoParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(user_id: String) -> Self {
+        Self { user_id }
+    }
 }
 
 /// struct for passing parameters to the method [`verify_user`]
@@ -94,6 +101,7 @@ pub async fn check_password(configuration: &configuration::Configuration, params
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -104,9 +112,9 @@ pub async fn check_password(configuration: &configuration::Configuration, params
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CheckPasswordPolicyResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CheckPasswordPolicyResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CheckPasswordPolicyResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CheckPasswordPolicyResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -128,6 +136,7 @@ pub async fn get_group_info(configuration: &configuration::Configuration, params
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -138,9 +147,9 @@ pub async fn get_group_info(configuration: &configuration::Configuration, params
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::IdentityServiceGroupInfoDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::IdentityServiceGroupInfoDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::IdentityServiceGroupInfoDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::IdentityServiceGroupInfoDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -161,6 +170,7 @@ pub async fn get_password_policy(configuration: &configuration::Configuration) -
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -171,9 +181,9 @@ pub async fn get_password_policy(configuration: &configuration::Configuration) -
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::PasswordPolicyDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::PasswordPolicyDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::PasswordPolicyDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::PasswordPolicyDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -195,6 +205,7 @@ pub async fn verify_user(configuration: &configuration::Configuration, params: V
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -205,9 +216,9 @@ pub async fn verify_user(configuration: &configuration::Configuration, params: V
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AuthenticationResult`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AuthenticationResult`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AuthenticationResult`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AuthenticationResult`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -218,9 +229,9 @@ pub async fn verify_user(configuration: &configuration::Configuration, params: V
 impl crate::error::ErrorEntity for CheckPasswordError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -229,9 +240,9 @@ impl crate::error::ErrorEntity for CheckPasswordError {
 impl crate::error::ErrorEntity for GetGroupInfoError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -240,9 +251,9 @@ impl crate::error::ErrorEntity for GetGroupInfoError {
 impl crate::error::ErrorEntity for GetPasswordPolicyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -251,9 +262,9 @@ impl crate::error::ErrorEntity for GetPasswordPolicyError {
 impl crate::error::ErrorEntity for VerifyUserError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

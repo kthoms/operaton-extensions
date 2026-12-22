@@ -115,7 +115,7 @@ pub struct GetHistoricDetailsCountParams {
 }
 
 /// struct for passing parameters to the method [`historic_detail`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct HistoricDetailParams {
     /// The id of the detail.
     pub id: String,
@@ -123,11 +123,25 @@ pub struct HistoricDetailParams {
     pub deserialize_value: Option<bool>
 }
 
+impl HistoricDetailParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, deserialize_value: None }
+    }
+}
+
 /// struct for passing parameters to the method [`historic_detail_binary`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct HistoricDetailBinaryParams {
     /// The id of the historic variable update.
     pub id: String
+}
+
+impl HistoricDetailBinaryParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
 }
 
 /// struct for passing parameters to the method [`query_historic_details`]
@@ -281,6 +295,7 @@ pub async fn get_historic_details(configuration: &configuration::Configuration, 
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -291,9 +306,9 @@ pub async fn get_historic_details(configuration: &configuration::Configuration, 
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricDetailDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricDetailDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricDetailDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricDetailDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -371,6 +386,7 @@ pub async fn get_historic_details_count(configuration: &configuration::Configura
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -381,9 +397,9 @@ pub async fn get_historic_details_count(configuration: &configuration::Configura
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -407,6 +423,7 @@ pub async fn historic_detail(configuration: &configuration::Configuration, param
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -417,9 +434,9 @@ pub async fn historic_detail(configuration: &configuration::Configuration, param
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::HistoricDetailDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::HistoricDetailDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::HistoricDetailDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::HistoricDetailDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -440,6 +457,7 @@ pub async fn historic_detail_binary(configuration: &configuration::Configuration
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
@@ -472,6 +490,7 @@ pub async fn query_historic_details(configuration: &configuration::Configuration
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -482,9 +501,9 @@ pub async fn query_historic_details(configuration: &configuration::Configuration
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricDetailDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricDetailDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricDetailDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricDetailDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -495,9 +514,9 @@ pub async fn query_historic_details(configuration: &configuration::Configuration
 impl crate::error::ErrorEntity for GetHistoricDetailsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -506,9 +525,9 @@ impl crate::error::ErrorEntity for GetHistoricDetailsError {
 impl crate::error::ErrorEntity for GetHistoricDetailsCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -517,9 +536,9 @@ impl crate::error::ErrorEntity for GetHistoricDetailsCountError {
 impl crate::error::ErrorEntity for HistoricDetailError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -528,10 +547,10 @@ impl crate::error::ErrorEntity for HistoricDetailError {
 impl crate::error::ErrorEntity for HistoricDetailBinaryError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -540,9 +559,9 @@ impl crate::error::ErrorEntity for HistoricDetailBinaryError {
 impl crate::error::ErrorEntity for QueryHistoricDetailsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

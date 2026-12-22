@@ -19,28 +19,49 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 /// struct for passing parameters to the method [`add_identity_link`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct AddIdentityLinkParams {
     /// The id of the task to add a link to.
     pub id: String,
     pub identity_link_dto: Option<models::IdentityLinkDto>
 }
 
+impl AddIdentityLinkParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, identity_link_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`delete_identity_link`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DeleteIdentityLinkParams {
     /// The id of the task to remove a link from.
     pub id: String,
     pub identity_link_dto: Option<models::IdentityLinkDto>
 }
 
+impl DeleteIdentityLinkParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, identity_link_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_identity_links`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetIdentityLinksParams {
     /// The id of the task to retrieve the identity links for.
     pub id: String,
     /// Filter by the type of links to include.
     pub r#type: Option<String>
+}
+
+impl GetIdentityLinksParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, r#type: None }
+    }
 }
 
 
@@ -90,6 +111,7 @@ pub async fn add_identity_link(configuration: &configuration::Configuration, par
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -113,6 +135,7 @@ pub async fn delete_identity_link(configuration: &configuration::Configuration, 
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -138,6 +161,7 @@ pub async fn get_identity_links(configuration: &configuration::Configuration, pa
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -148,9 +172,9 @@ pub async fn get_identity_links(configuration: &configuration::Configuration, pa
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::IdentityLinkDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::IdentityLinkDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::IdentityLinkDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::IdentityLinkDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -161,9 +185,9 @@ pub async fn get_identity_links(configuration: &configuration::Configuration, pa
 impl crate::error::ErrorEntity for AddIdentityLinkError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -172,9 +196,9 @@ impl crate::error::ErrorEntity for AddIdentityLinkError {
 impl crate::error::ErrorEntity for DeleteIdentityLinkError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -183,9 +207,9 @@ impl crate::error::ErrorEntity for DeleteIdentityLinkError {
 impl crate::error::ErrorEntity for GetIdentityLinksError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

@@ -19,17 +19,31 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 /// struct for passing parameters to the method [`get_error_details_historic_external_task_log`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetErrorDetailsHistoricExternalTaskLogParams {
     /// The id of the historic external task log to get the error details for.
     pub id: String
 }
 
+impl GetErrorDetailsHistoricExternalTaskLogParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_historic_external_task_log`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetHistoricExternalTaskLogParams {
     /// The id of the log entry.
     pub id: String
+}
+
+impl GetHistoricExternalTaskLogParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
 }
 
 /// struct for passing parameters to the method [`get_historic_external_task_logs`]
@@ -214,6 +228,7 @@ pub async fn get_error_details_historic_external_task_log(configuration: &config
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -227,9 +242,9 @@ pub async fn get_error_details_historic_external_task_log(configuration: &config
         }
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)).map(Some),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)).map(Some),
             ContentType::Text => return Ok(Some(content)),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `String`")))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `String`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -250,6 +265,7 @@ pub async fn get_historic_external_task_log(configuration: &configuration::Confi
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -260,9 +276,9 @@ pub async fn get_historic_external_task_log(configuration: &configuration::Confi
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::HistoricExternalTaskLogDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::HistoricExternalTaskLogDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::HistoricExternalTaskLogDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::HistoricExternalTaskLogDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -352,6 +368,7 @@ pub async fn get_historic_external_task_logs(configuration: &configuration::Conf
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -362,9 +379,9 @@ pub async fn get_historic_external_task_logs(configuration: &configuration::Conf
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricExternalTaskLogDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricExternalTaskLogDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricExternalTaskLogDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricExternalTaskLogDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -442,6 +459,7 @@ pub async fn get_historic_external_task_logs_count(configuration: &configuration
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -452,9 +470,9 @@ pub async fn get_historic_external_task_logs_count(configuration: &configuration
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -476,6 +494,7 @@ pub async fn query_historic_external_task_logs(configuration: &configuration::Co
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -486,9 +505,9 @@ pub async fn query_historic_external_task_logs(configuration: &configuration::Co
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricExternalTaskLogDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricExternalTaskLogDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricExternalTaskLogDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricExternalTaskLogDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -510,6 +529,7 @@ pub async fn query_historic_external_task_logs_count(configuration: &configurati
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -520,9 +540,9 @@ pub async fn query_historic_external_task_logs_count(configuration: &configurati
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -533,9 +553,9 @@ pub async fn query_historic_external_task_logs_count(configuration: &configurati
 impl crate::error::ErrorEntity for GetErrorDetailsHistoricExternalTaskLogError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -544,9 +564,9 @@ impl crate::error::ErrorEntity for GetErrorDetailsHistoricExternalTaskLogError {
 impl crate::error::ErrorEntity for GetHistoricExternalTaskLogError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -555,9 +575,9 @@ impl crate::error::ErrorEntity for GetHistoricExternalTaskLogError {
 impl crate::error::ErrorEntity for GetHistoricExternalTaskLogsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -566,9 +586,9 @@ impl crate::error::ErrorEntity for GetHistoricExternalTaskLogsError {
 impl crate::error::ErrorEntity for GetHistoricExternalTaskLogsCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -577,9 +597,9 @@ impl crate::error::ErrorEntity for GetHistoricExternalTaskLogsCountError {
 impl crate::error::ErrorEntity for QueryHistoricExternalTaskLogsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -588,9 +608,9 @@ impl crate::error::ErrorEntity for QueryHistoricExternalTaskLogsError {
 impl crate::error::ErrorEntity for QueryHistoricExternalTaskLogsCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

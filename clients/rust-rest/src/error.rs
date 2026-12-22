@@ -134,18 +134,44 @@ impl<T: fmt::Debug> fmt::Debug for ResponseContent<T> {
     }
 }
 
-/// A success answer that cannot be read as the model says (HTML from a proxy, broken JSON).
-#[derive(Debug)]
+/// A success answer that cannot be read as the model says (HTML from a proxy, broken JSON), or
+/// whose body ended early (the connection closed, or the deadline passed while it was read).
+#[derive(Clone)]
 #[non_exhaustive]
 pub struct UnreadableResponse {
     /// The HTTP status.
     pub status: reqwest::StatusCode,
     /// The URL that was called.
     pub url: String,
-    /// The complete body.
+    /// The complete body (the part that arrived, when `read_error` is set).
     pub body: String,
     /// What the parser said.
-    pub source: serde_json::Error,
+    pub source: Arc<serde_json::Error>,
+    /// The headers of the answer (`Location`, a correlation id of a proxy). Their values are not in
+    /// the text or `Debug` form of the error, only their names.
+    pub headers: reqwest::header::HeaderMap,
+    /// Why the body could not be read completely, when it could not.
+    pub read_error: Option<Arc<reqwest::Error>>,
+}
+
+impl fmt::Debug for UnreadableResponse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("UnreadableResponse")
+            .field("status", &self.status)
+            .field("url", &self.url)
+            .field("body", &self.body)
+            .field("source", &self.source)
+            .field(
+                "headers",
+                &self
+                    .headers
+                    .keys()
+                    .map(|name| name.as_str())
+                    .collect::<Vec<_>>(),
+            )
+            .field("read_error", &self.read_error)
+            .finish()
+    }
 }
 
 /// What can go wrong with a call. `T` is the typed error body of the operation.
@@ -193,6 +219,7 @@ impl<T> Error<T> {
     pub(crate) fn unreadable(
         status: reqwest::StatusCode,
         url: &str,
+        headers: &reqwest::header::HeaderMap,
         body: &str,
         source: serde_json::Error,
     ) -> Self {
@@ -200,8 +227,46 @@ impl<T> Error<T> {
             status,
             url: url.to_owned(),
             body: body.to_owned(),
-            source,
+            source: Arc::new(source),
+            headers: headers.clone(),
+            read_error: None,
         }))
+    }
+
+    /// A success answer whose body ended early.
+    pub(crate) fn cut_short(
+        status: reqwest::StatusCode,
+        url: &str,
+        headers: &reqwest::header::HeaderMap,
+        body: &str,
+        read_error: reqwest::Error,
+    ) -> Self {
+        use serde::de::Error as _;
+        Error::Unreadable(Box::new(UnreadableResponse {
+            status,
+            url: url.to_owned(),
+            body: body.to_owned(),
+            source: Arc::new(serde_json::Error::custom("the body ended early")),
+            headers: headers.clone(),
+            read_error: Some(Arc::new(read_error)),
+        }))
+    }
+
+    /// Whether the call ran out of time: while it was sent, or while the body was read (of a
+    /// success answer or of an error answer).
+    pub fn is_timeout(&self) -> bool {
+        match self {
+            Error::Reqwest(e) | Error::Request(e) => e.is_timeout(),
+            Error::Unreadable(r) => r
+                .read_error
+                .as_deref()
+                .is_some_and(reqwest::Error::is_timeout),
+            Error::ResponseError(r) => r
+                .read_error
+                .as_deref()
+                .is_some_and(reqwest::Error::is_timeout),
+            _ => false,
+        }
     }
 
     /// The HTTP status of the answer, when there was one that is an error or cannot be read.
@@ -226,6 +291,7 @@ impl<T> Error<T> {
     pub fn headers(&self) -> Option<&reqwest::header::HeaderMap> {
         match self {
             Error::ResponseError(response) => Some(&response.headers),
+            Error::Unreadable(response) => Some(&response.headers),
             _ => None,
         }
     }
@@ -270,6 +336,16 @@ fn write_chain(f: &mut fmt::Formatter<'_>, e: &reqwest::Error) -> fmt::Result {
     Ok(())
 }
 
+/// The top message of a read error, `timed out` for a deadline; the causes below it are its
+/// `source()` chain, which a reporter walks, so they are not repeated in the text.
+fn reason(e: &reqwest::Error) -> String {
+    if e.is_timeout() {
+        "timed out".to_owned()
+    } else {
+        e.to_string()
+    }
+}
+
 impl<T> fmt::Display for Error<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -282,14 +358,24 @@ impl<T> fmt::Display for Error<T> {
                 write_chain(f, e)
             }
             Error::Serde(e) => write!(f, "error in serde: {e}"),
-            Error::Unreadable(r) => write!(
-                f,
-                "the answer of {} (status {}) cannot be read: {}; body: {}",
-                r.url,
-                r.status,
-                r.source,
-                shorten(&r.body)
-            ),
+            Error::Unreadable(r) => match &r.read_error {
+                Some(read_error) => write!(
+                    f,
+                    "the answer of {} (status {}) was cut short ({}); body so far: {}",
+                    r.url,
+                    r.status,
+                    reason(read_error),
+                    shorten(&r.body)
+                ),
+                None => write!(
+                    f,
+                    "the answer of {} (status {}) cannot be read: {}; body: {}",
+                    r.url,
+                    r.status,
+                    r.source,
+                    shorten(&r.body)
+                ),
+            },
             Error::Io(e) => write!(f, "error in IO: {e}"),
             Error::Date(e) => write!(f, "error in date: {e}"),
             Error::Upload(e) => write!(f, "error in upload: {e}"),
@@ -305,9 +391,7 @@ impl<T> fmt::Display for Error<T> {
                     (None, None) => write!(f, ": {}", shorten(&response.content))?,
                 }
                 if let Some(read_error) = &response.read_error {
-                    f.write_str(" (the body is cut short: ")?;
-                    write_chain(f, read_error)?;
-                    f.write_str(")")?;
+                    write!(f, " (the body is cut short: {})", reason(read_error))?;
                 }
                 Ok(())
             }
@@ -321,7 +405,11 @@ impl<T: fmt::Debug> error::Error for Error<T> {
             // the text of these two carries the chain of causes
             Error::Reqwest(_) | Error::Request(_) => None,
             Error::Serde(e) => Some(e),
-            Error::Unreadable(r) => Some(&r.source),
+            // the text carries the top message of the read error; the chain below it is the cause
+            Error::Unreadable(r) => match &r.read_error {
+                Some(read_error) => error::Error::source(read_error.as_ref()),
+                None => Some(&*r.source),
+            },
             Error::Io(e) => Some(e),
             Error::Date(e) => Some(e),
             Error::Upload(e) => Some(e),
@@ -330,7 +418,7 @@ impl<T: fmt::Debug> error::Error for Error<T> {
             Error::ResponseError(r) => r
                 .read_error
                 .as_deref()
-                .map(|e| e as &(dyn error::Error + 'static)),
+                .and_then(|e| error::Error::source(e)),
         }
     }
 }

@@ -38,7 +38,7 @@ pub struct CreateDeploymentParams {
 }
 
 /// struct for passing parameters to the method [`delete_deployment`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DeleteDeploymentParams {
     /// The id of the deployment to be deleted.
     pub id: String,
@@ -50,15 +50,29 @@ pub struct DeleteDeploymentParams {
     pub skip_io_mappings: Option<bool>
 }
 
+impl DeleteDeploymentParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, cascade: None, skip_custom_listeners: None, skip_io_mappings: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_deployment`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDeploymentParams {
     /// The id of the deployment.
     pub id: String
 }
 
+impl GetDeploymentParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_deployment_resource`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDeploymentResourceParams {
     /// The id of the deployment
     pub id: String,
@@ -66,8 +80,15 @@ pub struct GetDeploymentResourceParams {
     pub resource_id: String
 }
 
+impl GetDeploymentResourceParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, resource_id: String) -> Self {
+        Self { id, resource_id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_deployment_resource_data`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDeploymentResourceDataParams {
     /// The id of the deployment.
     pub id: String,
@@ -75,11 +96,25 @@ pub struct GetDeploymentResourceDataParams {
     pub resource_id: String
 }
 
+impl GetDeploymentResourceDataParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, resource_id: String) -> Self {
+        Self { id, resource_id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_deployment_resources`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDeploymentResourcesParams {
     /// The id of the deployment to retrieve the deployment resources for.
     pub id: String
+}
+
+impl GetDeploymentResourcesParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
 }
 
 /// struct for passing parameters to the method [`get_deployments`]
@@ -141,11 +176,18 @@ pub struct GetDeploymentsCountParams {
 }
 
 /// struct for passing parameters to the method [`redeploy`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct RedeployParams {
     /// The id of the deployment to re-deploy.
     pub id: String,
     pub redeployment_dto: Option<models::RedeploymentDto>
+}
+
+impl RedeployParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, redeployment_dto: None }
+    }
 }
 
 
@@ -286,6 +328,7 @@ pub async fn create_deployment(configuration: &configuration::Configuration, par
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -296,9 +339,9 @@ pub async fn create_deployment(configuration: &configuration::Configuration, par
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DeploymentWithDefinitionsDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DeploymentWithDefinitionsDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DeploymentWithDefinitionsDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DeploymentWithDefinitionsDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -328,6 +371,7 @@ pub async fn delete_deployment(configuration: &configuration::Configuration, par
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -350,6 +394,7 @@ pub async fn get_deployment(configuration: &configuration::Configuration, params
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -360,9 +405,9 @@ pub async fn get_deployment(configuration: &configuration::Configuration, params
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DeploymentDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DeploymentDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DeploymentDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DeploymentDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -383,6 +428,7 @@ pub async fn get_deployment_resource(configuration: &configuration::Configuratio
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -393,9 +439,9 @@ pub async fn get_deployment_resource(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DeploymentResourceDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DeploymentResourceDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DeploymentResourceDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DeploymentResourceDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -416,6 +462,7 @@ pub async fn get_deployment_resource_data(configuration: &configuration::Configu
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
@@ -438,6 +485,7 @@ pub async fn get_deployment_resources(configuration: &configuration::Configurati
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -448,9 +496,9 @@ pub async fn get_deployment_resources(configuration: &configuration::Configurati
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::DeploymentResourceDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::DeploymentResourceDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::DeploymentResourceDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::DeploymentResourceDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -513,6 +561,7 @@ pub async fn get_deployments(configuration: &configuration::Configuration, param
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -523,9 +572,9 @@ pub async fn get_deployments(configuration: &configuration::Configuration, param
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::DeploymentDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::DeploymentDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::DeploymentDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::DeploymentDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -576,6 +625,7 @@ pub async fn get_deployments_count(configuration: &configuration::Configuration,
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -586,9 +636,9 @@ pub async fn get_deployments_count(configuration: &configuration::Configuration,
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -609,6 +659,7 @@ pub async fn get_registered_deployments(configuration: &configuration::Configura
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -619,9 +670,9 @@ pub async fn get_registered_deployments(configuration: &configuration::Configura
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;String&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;String&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;String&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;String&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -643,6 +694,7 @@ pub async fn redeploy(configuration: &configuration::Configuration, params: Rede
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -653,9 +705,9 @@ pub async fn redeploy(configuration: &configuration::Configuration, params: Rede
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DeploymentWithDefinitionsDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DeploymentWithDefinitionsDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DeploymentWithDefinitionsDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DeploymentWithDefinitionsDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -666,9 +718,9 @@ pub async fn redeploy(configuration: &configuration::Configuration, params: Rede
 impl crate::error::ErrorEntity for CreateDeploymentError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -677,9 +729,9 @@ impl crate::error::ErrorEntity for CreateDeploymentError {
 impl crate::error::ErrorEntity for DeleteDeploymentError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -688,9 +740,9 @@ impl crate::error::ErrorEntity for DeleteDeploymentError {
 impl crate::error::ErrorEntity for GetDeploymentError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -699,9 +751,9 @@ impl crate::error::ErrorEntity for GetDeploymentError {
 impl crate::error::ErrorEntity for GetDeploymentResourceError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -710,9 +762,9 @@ impl crate::error::ErrorEntity for GetDeploymentResourceError {
 impl crate::error::ErrorEntity for GetDeploymentResourceDataError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -721,9 +773,9 @@ impl crate::error::ErrorEntity for GetDeploymentResourceDataError {
 impl crate::error::ErrorEntity for GetDeploymentResourcesError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -732,9 +784,9 @@ impl crate::error::ErrorEntity for GetDeploymentResourcesError {
 impl crate::error::ErrorEntity for GetDeploymentsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -743,9 +795,9 @@ impl crate::error::ErrorEntity for GetDeploymentsError {
 impl crate::error::ErrorEntity for GetDeploymentsCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -754,8 +806,8 @@ impl crate::error::ErrorEntity for GetDeploymentsCountError {
 impl crate::error::ErrorEntity for GetRegisteredDeploymentsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -764,9 +816,9 @@ impl crate::error::ErrorEntity for GetRegisteredDeploymentsError {
 impl crate::error::ErrorEntity for RedeployError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

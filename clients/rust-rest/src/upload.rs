@@ -30,6 +30,12 @@ pub enum UploadError {
     /// The file name has a quote or a backslash: the engine keeps the escape character that
     /// the multipart header needs, so the resource name would not be the one given.
     QuoteOrBackslash,
+    /// The file name starts or ends with white space: the engine cuts it off.
+    EdgeWhitespace,
+    /// The file name has an encoded word (`=?UTF-8?Q?a=20b?=`) at its start or after white space:
+    /// the engine decodes it (up to the first `?=`, a `?` inside the text included) and stores
+    /// another name.
+    EncodedWord,
     /// The file could not be read.
     Io(std::io::Error),
     /// The path has no file name, or one that is not text.
@@ -48,6 +54,12 @@ impl fmt::Display for UploadError {
             }
             UploadError::QuoteOrBackslash => f.write_str(
                 "the file name has a quote or a backslash; the engine would store it with an escape character",
+            ),
+            UploadError::EdgeWhitespace => f.write_str(
+                "the file name starts or ends with white space, which the engine would cut off",
+            ),
+            UploadError::EncodedWord => f.write_str(
+                "the file name has an encoded word ('=?charset?Q?text?=') at its start or after white space, which the engine would decode",
             ),
             UploadError::NoFileName => {
                 f.write_str("the path has no file name (or it is not valid text)")
@@ -97,6 +109,12 @@ impl Upload {
         }
         if name.chars().any(char::is_control) {
             return Err(UploadError::ControlCharacter);
+        }
+        if name.trim() != name {
+            return Err(UploadError::EdgeWhitespace);
+        }
+        if has_encoded_word(&name) {
+            return Err(UploadError::EncodedWord);
         }
         if name.contains(['"', '\\']) {
             return Err(UploadError::QuoteOrBackslash);
@@ -149,4 +167,35 @@ impl Upload {
         }
         Ok(part)
     }
+}
+
+/// Whether the name has an encoded word, whatever its charset: `=?charset?Q?text?=` or
+/// `=?charset?B?text?=` at the start or after white space (the text has no white space). The
+/// engine decodes charsets that other platforms do not know, so the charset is not looked up.
+/// Measured: a word inside a name (`a=?UTF-8?Q?b?=`, `(=?UTF-8?Q?a?=)`) or with a space inside is
+/// left alone and not refused here.
+fn has_encoded_word(name: &str) -> bool {
+    name.match_indices("=?").any(|(start, _)| {
+        if !name[..start]
+            .chars()
+            .next_back()
+            .is_none_or(char::is_whitespace)
+        {
+            return false;
+        }
+        let rest = &name[start + 2..];
+        let Some((charset, after)) = rest.split_once('?') else {
+            return false;
+        };
+        if charset.is_empty() || charset.contains(char::is_whitespace) {
+            return false;
+        }
+        let mut chars = after.chars();
+        if !matches!(chars.next(), Some('q' | 'Q' | 'b' | 'B')) || chars.next() != Some('?') {
+            return false;
+        }
+        let text = chars.as_str();
+        text.find("?=")
+            .is_some_and(|end| !text[..end].contains(char::is_whitespace))
+    })
 }

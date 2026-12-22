@@ -19,10 +19,17 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 /// struct for passing parameters to the method [`available_operations_authorization_instance`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct AvailableOperationsAuthorizationInstanceParams {
     /// The id of the authorization to be retrieved.
     pub id: String
+}
+
+impl AvailableOperationsAuthorizationInstanceParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
 }
 
 /// struct for passing parameters to the method [`create_authorization`]
@@ -32,17 +39,31 @@ pub struct CreateAuthorizationParams {
 }
 
 /// struct for passing parameters to the method [`delete_authorization`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DeleteAuthorizationParams {
     /// The id of the authorization to be deleted.
     pub id: String
 }
 
+impl DeleteAuthorizationParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_authorization`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetAuthorizationParams {
     /// The id of the authorization to be retrieved.
     pub id: String
+}
+
+impl GetAuthorizationParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
 }
 
 /// struct for passing parameters to the method [`get_authorization_count`]
@@ -63,7 +84,7 @@ pub struct GetAuthorizationCountParams {
 }
 
 /// struct for passing parameters to the method [`is_user_authorized`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct IsUserAuthorizedParams {
     /// String value representing the permission name to check for.
     pub permission_name: String,
@@ -75,6 +96,13 @@ pub struct IsUserAuthorizedParams {
     pub resource_id: Option<String>,
     /// The id of the user to check permissions for. The currently authenticated user must have a READ permission for the Authorization resource. If `userId` is blank, a check for the currently authenticated user is performed.
     pub user_id: Option<String>
+}
+
+impl IsUserAuthorizedParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(permission_name: String, resource_name: String, resource_type: i32) -> Self {
+        Self { permission_name, resource_name, resource_type, resource_id: None, user_id: None }
+    }
 }
 
 /// struct for passing parameters to the method [`query_authorizations`]
@@ -103,11 +131,18 @@ pub struct QueryAuthorizationsParams {
 }
 
 /// struct for passing parameters to the method [`update_authorization`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UpdateAuthorizationParams {
     /// The id of the authorization to be updated.
     pub id: String,
     pub authorization_update_dto: Option<models::AuthorizationUpdateDto>
+}
+
+impl UpdateAuthorizationParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, authorization_update_dto: None }
+    }
 }
 
 
@@ -220,6 +255,7 @@ pub async fn available_operations_authorization(configuration: &configuration::C
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -230,9 +266,9 @@ pub async fn available_operations_authorization(configuration: &configuration::C
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ResourceOptionsDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ResourceOptionsDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ResourceOptionsDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ResourceOptionsDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -253,6 +289,7 @@ pub async fn available_operations_authorization_instance(configuration: &configu
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -263,9 +300,9 @@ pub async fn available_operations_authorization_instance(configuration: &configu
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ResourceOptionsDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ResourceOptionsDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ResourceOptionsDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ResourceOptionsDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -287,6 +324,7 @@ pub async fn create_authorization(configuration: &configuration::Configuration, 
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -297,9 +335,9 @@ pub async fn create_authorization(configuration: &configuration::Configuration, 
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AuthorizationDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AuthorizationDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AuthorizationDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AuthorizationDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -320,6 +358,7 @@ pub async fn delete_authorization(configuration: &configuration::Configuration, 
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -342,6 +381,7 @@ pub async fn get_authorization(configuration: &configuration::Configuration, par
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -352,9 +392,9 @@ pub async fn get_authorization(configuration: &configuration::Configuration, par
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AuthorizationDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AuthorizationDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AuthorizationDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AuthorizationDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -393,6 +433,7 @@ pub async fn get_authorization_count(configuration: &configuration::Configuratio
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -403,9 +444,9 @@ pub async fn get_authorization_count(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -435,6 +476,7 @@ pub async fn is_user_authorized(configuration: &configuration::Configuration, pa
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -445,9 +487,9 @@ pub async fn is_user_authorized(configuration: &configuration::Configuration, pa
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AuthorizationCheckResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AuthorizationCheckResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AuthorizationCheckResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AuthorizationCheckResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -498,6 +540,7 @@ pub async fn query_authorizations(configuration: &configuration::Configuration, 
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -508,9 +551,9 @@ pub async fn query_authorizations(configuration: &configuration::Configuration, 
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::AuthorizationDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::AuthorizationDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::AuthorizationDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::AuthorizationDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -532,6 +575,7 @@ pub async fn update_authorization(configuration: &configuration::Configuration, 
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -544,8 +588,8 @@ pub async fn update_authorization(configuration: &configuration::Configuration, 
 impl crate::error::ErrorEntity for AvailableOperationsAuthorizationError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -554,8 +598,8 @@ impl crate::error::ErrorEntity for AvailableOperationsAuthorizationError {
 impl crate::error::ErrorEntity for AvailableOperationsAuthorizationInstanceError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -564,10 +608,10 @@ impl crate::error::ErrorEntity for AvailableOperationsAuthorizationInstanceError
 impl crate::error::ErrorEntity for CreateAuthorizationError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -576,10 +620,10 @@ impl crate::error::ErrorEntity for CreateAuthorizationError {
 impl crate::error::ErrorEntity for DeleteAuthorizationError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -588,9 +632,9 @@ impl crate::error::ErrorEntity for DeleteAuthorizationError {
 impl crate::error::ErrorEntity for GetAuthorizationError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -599,9 +643,9 @@ impl crate::error::ErrorEntity for GetAuthorizationError {
 impl crate::error::ErrorEntity for GetAuthorizationCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -610,11 +654,11 @@ impl crate::error::ErrorEntity for GetAuthorizationCountError {
 impl crate::error::ErrorEntity for IsUserAuthorizedError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -623,9 +667,9 @@ impl crate::error::ErrorEntity for IsUserAuthorizedError {
 impl crate::error::ErrorEntity for QueryAuthorizationsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -634,11 +678,11 @@ impl crate::error::ErrorEntity for QueryAuthorizationsError {
 impl crate::error::ErrorEntity for UpdateAuthorizationError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }

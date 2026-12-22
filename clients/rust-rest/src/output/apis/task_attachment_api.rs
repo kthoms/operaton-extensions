@@ -19,7 +19,7 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 /// struct for passing parameters to the method [`add_attachment`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct AddAttachmentParams {
     /// The id of the task to add the attachment to.
     pub id: String,
@@ -35,8 +35,15 @@ pub struct AddAttachmentParams {
     pub content: Option<crate::upload::Upload>
 }
 
+impl AddAttachmentParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, attachment_name: None, attachment_description: None, attachment_type: None, url: None, content: None }
+    }
+}
+
 /// struct for passing parameters to the method [`delete_attachment`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DeleteAttachmentParams {
     /// The id of the task.
     pub id: String,
@@ -44,8 +51,15 @@ pub struct DeleteAttachmentParams {
     pub attachment_id: String
 }
 
+impl DeleteAttachmentParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, attachment_id: String) -> Self {
+        Self { id, attachment_id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_attachment`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetAttachmentParams {
     /// The id of the task.
     pub id: String,
@@ -53,8 +67,15 @@ pub struct GetAttachmentParams {
     pub attachment_id: String
 }
 
+impl GetAttachmentParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, attachment_id: String) -> Self {
+        Self { id, attachment_id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_attachment_data`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetAttachmentDataParams {
     /// The id of the task.
     pub id: String,
@@ -62,11 +83,25 @@ pub struct GetAttachmentDataParams {
     pub attachment_id: String
 }
 
+impl GetAttachmentDataParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, attachment_id: String) -> Self {
+        Self { id, attachment_id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_attachments`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetAttachmentsParams {
     /// The id of the task to retrieve the attachments for.
     pub id: String
+}
+
+impl GetAttachmentsParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
 }
 
 
@@ -154,6 +189,7 @@ pub async fn add_attachment(configuration: &configuration::Configuration, params
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -164,9 +200,9 @@ pub async fn add_attachment(configuration: &configuration::Configuration, params
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AttachmentDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AttachmentDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AttachmentDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AttachmentDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -187,6 +223,7 @@ pub async fn delete_attachment(configuration: &configuration::Configuration, par
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -209,6 +246,7 @@ pub async fn get_attachment(configuration: &configuration::Configuration, params
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -219,9 +257,9 @@ pub async fn get_attachment(configuration: &configuration::Configuration, params
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AttachmentDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AttachmentDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::AttachmentDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::AttachmentDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -242,6 +280,7 @@ pub async fn get_attachment_data(configuration: &configuration::Configuration, p
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
@@ -264,6 +303,7 @@ pub async fn get_attachments(configuration: &configuration::Configuration, param
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -274,9 +314,9 @@ pub async fn get_attachments(configuration: &configuration::Configuration, param
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::AttachmentDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::AttachmentDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::AttachmentDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::AttachmentDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -287,10 +327,10 @@ pub async fn get_attachments(configuration: &configuration::Configuration, param
 impl crate::error::ErrorEntity for AddAttachmentError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -299,10 +339,10 @@ impl crate::error::ErrorEntity for AddAttachmentError {
 impl crate::error::ErrorEntity for DeleteAttachmentError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -311,9 +351,9 @@ impl crate::error::ErrorEntity for DeleteAttachmentError {
 impl crate::error::ErrorEntity for GetAttachmentError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -322,9 +362,9 @@ impl crate::error::ErrorEntity for GetAttachmentError {
 impl crate::error::ErrorEntity for GetAttachmentDataError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -333,9 +373,9 @@ impl crate::error::ErrorEntity for GetAttachmentDataError {
 impl crate::error::ErrorEntity for GetAttachmentsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

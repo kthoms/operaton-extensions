@@ -56,8 +56,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let instance = process_definition_api::start_process_instance_by_key(
         &configuration,
         process_definition_api::StartProcessInstanceByKeyParams {
-            key: "hello".to_owned(),
             start_process_instance_dto: Some(start),
+            ..process_definition_api::StartProcessInstanceByKeyParams::new("hello".to_owned())
         },
     )
     .await?;
@@ -80,8 +80,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     task_api::complete(
         &configuration,
         task_api::CompleteParams {
-            id: task_id,
             complete_task_dto: Some(models::CompleteTaskDto::new()),
+            ..task_api::CompleteParams::new(task_id)
         },
     )
     .await?;
@@ -89,9 +89,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     deployment_api::delete_deployment(
         &configuration,
         deployment_api::DeleteDeploymentParams {
-            id: deployment_id.to_owned(),
             cascade: Some(true),
-            ..Default::default()
+            ..deployment_api::DeleteDeploymentParams::new(deployment_id.to_owned())
         },
     )
     .await?;

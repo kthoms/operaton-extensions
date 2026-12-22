@@ -19,7 +19,7 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 /// struct for passing parameters to the method [`delete_process_definition`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DeleteProcessDefinitionParams {
     /// The id of the process definition to be deleted.
     pub id: String,
@@ -31,8 +31,15 @@ pub struct DeleteProcessDefinitionParams {
     pub skip_io_mappings: Option<bool>
 }
 
+impl DeleteProcessDefinitionParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, cascade: None, skip_custom_listeners: None, skip_io_mappings: None }
+    }
+}
+
 /// struct for passing parameters to the method [`delete_process_definitions_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DeleteProcessDefinitionsByKeyParams {
     /// The key of the process definitions to be deleted.
     pub key: String,
@@ -44,8 +51,15 @@ pub struct DeleteProcessDefinitionsByKeyParams {
     pub skip_io_mappings: Option<bool>
 }
 
+impl DeleteProcessDefinitionsByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key, cascade: None, skip_custom_listeners: None, skip_io_mappings: None }
+    }
+}
+
 /// struct for passing parameters to the method [`delete_process_definitions_by_key_and_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DeleteProcessDefinitionsByKeyAndTenantIdParams {
     /// The key of the process definitions to be deleted.
     pub key: String,
@@ -59,8 +73,15 @@ pub struct DeleteProcessDefinitionsByKeyAndTenantIdParams {
     pub skip_io_mappings: Option<bool>
 }
 
+impl DeleteProcessDefinitionsByKeyAndTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id, cascade: None, skip_custom_listeners: None, skip_io_mappings: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_activity_statistics`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetActivityStatisticsParams {
     /// The id of the process definition.
     pub id: String,
@@ -72,8 +93,15 @@ pub struct GetActivityStatisticsParams {
     pub incidents_for_type: Option<String>
 }
 
+impl GetActivityStatisticsParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, failed_jobs: None, incidents: None, incidents_for_type: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_activity_statistics_by_process_definition_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetActivityStatisticsByProcessDefinitionKeyParams {
     /// The key of the process definition (the latest version thereof) to be retrieved.
     pub key: String,
@@ -85,8 +113,15 @@ pub struct GetActivityStatisticsByProcessDefinitionKeyParams {
     pub incidents_for_type: Option<String>
 }
 
+impl GetActivityStatisticsByProcessDefinitionKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key, failed_jobs: None, incidents: None, incidents_for_type: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_activity_statistics_by_process_definition_key_and_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetActivityStatisticsByProcessDefinitionKeyAndTenantIdParams {
     /// The key of the process definition (the latest version thereof) to be retrieved.
     pub key: String,
@@ -100,22 +135,43 @@ pub struct GetActivityStatisticsByProcessDefinitionKeyAndTenantIdParams {
     pub incidents_for_type: Option<String>
 }
 
+impl GetActivityStatisticsByProcessDefinitionKeyAndTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id, failed_jobs: None, incidents: None, incidents_for_type: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_deployed_start_form`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDeployedStartFormParams {
     /// The id of the process definition to get the deployed start form for.
     pub id: String
 }
 
+impl GetDeployedStartFormParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_deployed_start_form_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDeployedStartFormByKeyParams {
     /// The key of the process definition (the latest version thereof) to be retrieved.
     pub key: String
 }
 
+impl GetDeployedStartFormByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key }
+    }
+}
+
 /// struct for passing parameters to the method [`get_deployed_start_form_by_key_and_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDeployedStartFormByKeyAndTenantIdParams {
     /// The key of the process definition (the latest version thereof) to be retrieved.
     pub key: String,
@@ -123,8 +179,15 @@ pub struct GetDeployedStartFormByKeyAndTenantIdParams {
     pub tenant_id: String
 }
 
+impl GetDeployedStartFormByKeyAndTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_latest_process_definition_by_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetLatestProcessDefinitionByTenantIdParams {
     /// The key of the process definition (the latest version thereof) to be retrieved.
     pub key: String,
@@ -132,29 +195,57 @@ pub struct GetLatestProcessDefinitionByTenantIdParams {
     pub tenant_id: String
 }
 
+impl GetLatestProcessDefinitionByTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_process_definition`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetProcessDefinitionParams {
     /// The id of the process definition to be retrieved.
     pub id: String
 }
 
+impl GetProcessDefinitionParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_process_definition_bpmn20_xml`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetProcessDefinitionBpmn20XmlParams {
     /// The id of the process definition.
     pub id: String
 }
 
+impl GetProcessDefinitionBpmn20XmlParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_process_definition_bpmn20_xml_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetProcessDefinitionBpmn20XmlByKeyParams {
     /// The key of the process definition (the latest version thereof) whose XML should be retrieved.
     pub key: String
 }
 
+impl GetProcessDefinitionBpmn20XmlByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key }
+    }
+}
+
 /// struct for passing parameters to the method [`get_process_definition_bpmn20_xml_by_key_and_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetProcessDefinitionBpmn20XmlByKeyAndTenantIdParams {
     /// The key of the process definition (the latest version thereof) whose XML should be retrieved.
     pub key: String,
@@ -162,34 +253,69 @@ pub struct GetProcessDefinitionBpmn20XmlByKeyAndTenantIdParams {
     pub tenant_id: String
 }
 
+impl GetProcessDefinitionBpmn20XmlByKeyAndTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_process_definition_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetProcessDefinitionByKeyParams {
     /// The key of the process definition (the latest version thereof) to be retrieved.
     pub key: String
 }
 
+impl GetProcessDefinitionByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key }
+    }
+}
+
 /// struct for passing parameters to the method [`get_process_definition_diagram`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetProcessDefinitionDiagramParams {
     /// The id of the process definition.
     pub id: String
 }
 
+impl GetProcessDefinitionDiagramParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_process_definition_diagram_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetProcessDefinitionDiagramByKeyParams {
     /// The key of the process definition.
     pub key: String
 }
 
+impl GetProcessDefinitionDiagramByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key }
+    }
+}
+
 /// struct for passing parameters to the method [`get_process_definition_diagram_by_key_and_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetProcessDefinitionDiagramByKeyAndTenantIdParams {
     /// The key of the process definition.
     pub key: String,
     /// The id of the tenant the process definition belongs to.
     pub tenant_id: String
+}
+
+impl GetProcessDefinitionDiagramByKeyAndTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id }
+    }
 }
 
 /// struct for passing parameters to the method [`get_process_definition_statistics`]
@@ -352,21 +478,35 @@ pub struct GetProcessDefinitionsCountParams {
 }
 
 /// struct for passing parameters to the method [`get_rendered_start_form`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetRenderedStartFormParams {
     /// The id of the process definition to get the rendered start form for.
     pub id: String
 }
 
+impl GetRenderedStartFormParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_rendered_start_form_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetRenderedStartFormByKeyParams {
     /// The key of the process definition (the latest version thereof) to be retrieved.
     pub key: String
 }
 
+impl GetRenderedStartFormByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key }
+    }
+}
+
 /// struct for passing parameters to the method [`get_rendered_start_form_by_key_and_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetRenderedStartFormByKeyAndTenantIdParams {
     /// The key of the process definition (the latest version thereof) to be retrieved.
     pub key: String,
@@ -374,22 +514,43 @@ pub struct GetRenderedStartFormByKeyAndTenantIdParams {
     pub tenant_id: String
 }
 
+impl GetRenderedStartFormByKeyAndTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_start_form`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetStartFormParams {
     /// The id of the process definition to get the start form key for.
     pub id: String
 }
 
+impl GetStartFormParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_start_form_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetStartFormByKeyParams {
     /// The key of the process definition (the latest version thereof) for which the form key is to be retrieved.
     pub key: String
 }
 
+impl GetStartFormByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key }
+    }
+}
+
 /// struct for passing parameters to the method [`get_start_form_by_key_and_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetStartFormByKeyAndTenantIdParams {
     /// The key of the process definition (the latest version thereof) for which the form key is to be retrieved.
     pub key: String,
@@ -397,8 +558,15 @@ pub struct GetStartFormByKeyAndTenantIdParams {
     pub tenant_id: String
 }
 
+impl GetStartFormByKeyAndTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_start_form_variables`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetStartFormVariablesParams {
     /// The id of the process definition to retrieve the variables for.
     pub id: String,
@@ -408,8 +576,15 @@ pub struct GetStartFormVariablesParams {
     pub deserialize_values: Option<bool>
 }
 
+impl GetStartFormVariablesParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, variable_names: None, deserialize_values: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_start_form_variables_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetStartFormVariablesByKeyParams {
     /// The key of the process definition (the latest version thereof) to be retrieved.
     pub key: String,
@@ -419,8 +594,15 @@ pub struct GetStartFormVariablesByKeyParams {
     pub deserialize_values: Option<bool>
 }
 
+impl GetStartFormVariablesByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key, variable_names: None, deserialize_values: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_start_form_variables_by_key_and_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetStartFormVariablesByKeyAndTenantIdParams {
     /// The key of the process definition (the latest version thereof) to be retrieved.
     pub key: String,
@@ -432,47 +614,89 @@ pub struct GetStartFormVariablesByKeyAndTenantIdParams {
     pub deserialize_values: Option<bool>
 }
 
+impl GetStartFormVariablesByKeyAndTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id, variable_names: None, deserialize_values: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_static_called_process_definitions`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetStaticCalledProcessDefinitionsParams {
     /// The id of the process definition.
     pub id: String
 }
 
+impl GetStaticCalledProcessDefinitionsParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`restart_process_instance`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct RestartProcessInstanceParams {
     /// The id of the process definition of the process instances to restart.
     pub id: String,
     pub restart_process_instance_dto: Option<models::RestartProcessInstanceDto>
 }
 
+impl RestartProcessInstanceParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, restart_process_instance_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`restart_process_instance_async_operation`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct RestartProcessInstanceAsyncOperationParams {
     /// The id of the process definition of the process instances to restart.
     pub id: String,
     pub restart_process_instance_dto: Option<models::RestartProcessInstanceDto>
 }
 
+impl RestartProcessInstanceAsyncOperationParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, restart_process_instance_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`start_process_instance`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct StartProcessInstanceParams {
     /// The id of the process definition to be retrieved.
     pub id: String,
     pub start_process_instance_dto: Option<models::StartProcessInstanceDto>
 }
 
+impl StartProcessInstanceParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, start_process_instance_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`start_process_instance_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct StartProcessInstanceByKeyParams {
     /// The key of the process definition (the latest version thereof) to be retrieved.
     pub key: String,
     pub start_process_instance_dto: Option<models::StartProcessInstanceDto>
 }
 
+impl StartProcessInstanceByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key, start_process_instance_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`start_process_instance_by_key_and_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct StartProcessInstanceByKeyAndTenantIdParams {
     /// The key of the process definition (the latest version thereof) to be retrieved.
     pub key: String,
@@ -481,24 +705,45 @@ pub struct StartProcessInstanceByKeyAndTenantIdParams {
     pub start_process_instance_dto: Option<models::StartProcessInstanceDto>
 }
 
+impl StartProcessInstanceByKeyAndTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id, start_process_instance_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`submit_form`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct SubmitFormParams {
     /// The id of the process definition to submit the form for.
     pub id: String,
     pub start_process_instance_form_dto: Option<models::StartProcessInstanceFormDto>
 }
 
+impl SubmitFormParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, start_process_instance_form_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`submit_form_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct SubmitFormByKeyParams {
     /// The key of the process definition to submit the form for.
     pub key: String,
     pub start_process_instance_form_dto: Option<models::StartProcessInstanceFormDto>
 }
 
+impl SubmitFormByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key, start_process_instance_form_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`submit_form_by_key_and_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct SubmitFormByKeyAndTenantIdParams {
     /// The key of the process definition to submit the form for.
     pub key: String,
@@ -507,30 +752,58 @@ pub struct SubmitFormByKeyAndTenantIdParams {
     pub start_process_instance_form_dto: Option<models::StartProcessInstanceFormDto>
 }
 
+impl SubmitFormByKeyAndTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id, start_process_instance_form_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`update_history_time_to_live_by_process_definition_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UpdateHistoryTimeToLiveByProcessDefinitionIdParams {
     /// The id of the process definition to change history time to live.
     pub id: String,
     pub history_time_to_live_dto: Option<models::HistoryTimeToLiveDto>
 }
 
+impl UpdateHistoryTimeToLiveByProcessDefinitionIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, history_time_to_live_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`update_history_time_to_live_by_process_definition_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UpdateHistoryTimeToLiveByProcessDefinitionKeyParams {
     /// The key of the process definition to change history time to live.
     pub key: String,
     pub history_time_to_live_dto: Option<models::HistoryTimeToLiveDto>
 }
 
+impl UpdateHistoryTimeToLiveByProcessDefinitionKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key, history_time_to_live_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`update_history_time_to_live_by_process_definition_key_and_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdParams {
     /// The key of the process definition to change history time to live.
     pub key: String,
     /// The id of the tenant the process definition belongs to.
     pub tenant_id: String,
     pub history_time_to_live_dto: Option<models::HistoryTimeToLiveDto>
+}
+
+impl UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id, history_time_to_live_dto: None }
+    }
 }
 
 /// struct for passing parameters to the method [`update_process_definition_suspension_state`]
@@ -541,7 +814,7 @@ pub struct UpdateProcessDefinitionSuspensionStateParams {
 }
 
 /// struct for passing parameters to the method [`update_process_definition_suspension_state_by_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UpdateProcessDefinitionSuspensionStateByIdParams {
     /// The id of the process definition to activate or suspend.
     pub id: String,
@@ -549,8 +822,15 @@ pub struct UpdateProcessDefinitionSuspensionStateByIdParams {
     pub process_definition_suspension_state_dto: Option<models::ProcessDefinitionSuspensionStateDto>
 }
 
+impl UpdateProcessDefinitionSuspensionStateByIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, process_definition_suspension_state_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`update_process_definition_suspension_state_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UpdateProcessDefinitionSuspensionStateByKeyParams {
     /// The key of the process definition (the latest version thereof) to be activated/suspended.
     pub key: String,
@@ -558,8 +838,15 @@ pub struct UpdateProcessDefinitionSuspensionStateByKeyParams {
     pub process_definition_suspension_state_dto: Option<models::ProcessDefinitionSuspensionStateDto>
 }
 
+impl UpdateProcessDefinitionSuspensionStateByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key, process_definition_suspension_state_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`update_process_definition_suspension_state_by_key_and_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdParams {
     /// The key of the process definition (the latest version thereof) to be activated/suspended.
     pub key: String,
@@ -567,6 +854,13 @@ pub struct UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdParams {
     pub tenant_id: String,
     /// **Note**: Unallowed properties are `processDefinitionId` and `processDefinitionKey`.
     pub process_definition_suspension_state_dto: Option<models::ProcessDefinitionSuspensionStateDto>
+}
+
+impl UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id, process_definition_suspension_state_dto: None }
+    }
 }
 
 
@@ -1087,6 +1381,7 @@ pub async fn delete_process_definition(configuration: &configuration::Configurat
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -1118,6 +1413,7 @@ pub async fn delete_process_definitions_by_key(configuration: &configuration::Co
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -1149,6 +1445,7 @@ pub async fn delete_process_definitions_by_key_and_tenant_id(configuration: &con
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -1180,6 +1477,7 @@ pub async fn get_activity_statistics(configuration: &configuration::Configuratio
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1190,9 +1488,9 @@ pub async fn get_activity_statistics(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1222,6 +1520,7 @@ pub async fn get_activity_statistics_by_process_definition_key(configuration: &c
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1232,9 +1531,9 @@ pub async fn get_activity_statistics_by_process_definition_key(configuration: &c
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1264,6 +1563,7 @@ pub async fn get_activity_statistics_by_process_definition_key_and_tenant_id(con
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1274,9 +1574,9 @@ pub async fn get_activity_statistics_by_process_definition_key_and_tenant_id(con
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ActivityStatisticsResultDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1297,6 +1597,7 @@ pub async fn get_deployed_start_form(configuration: &configuration::Configuratio
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(crate::http::read_text(resp, status, &url).await?)
@@ -1319,6 +1620,7 @@ pub async fn get_deployed_start_form_by_key(configuration: &configuration::Confi
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(crate::http::read_text(resp, status, &url).await?)
@@ -1341,6 +1643,7 @@ pub async fn get_deployed_start_form_by_key_and_tenant_id(configuration: &config
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(crate::http::read_text(resp, status, &url).await?)
@@ -1363,6 +1666,7 @@ pub async fn get_latest_process_definition_by_tenant_id(configuration: &configur
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1373,9 +1677,9 @@ pub async fn get_latest_process_definition_by_tenant_id(configuration: &configur
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessDefinitionDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessDefinitionDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1396,6 +1700,7 @@ pub async fn get_process_definition(configuration: &configuration::Configuration
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1406,9 +1711,9 @@ pub async fn get_process_definition(configuration: &configuration::Configuration
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessDefinitionDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessDefinitionDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1429,6 +1734,7 @@ pub async fn get_process_definition_bpmn20_xml(configuration: &configuration::Co
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1439,9 +1745,9 @@ pub async fn get_process_definition_bpmn20_xml(configuration: &configuration::Co
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1462,6 +1768,7 @@ pub async fn get_process_definition_bpmn20_xml_by_key(configuration: &configurat
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1472,9 +1779,9 @@ pub async fn get_process_definition_bpmn20_xml_by_key(configuration: &configurat
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1495,6 +1802,7 @@ pub async fn get_process_definition_bpmn20_xml_by_key_and_tenant_id(configuratio
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1505,9 +1813,9 @@ pub async fn get_process_definition_bpmn20_xml_by_key_and_tenant_id(configuratio
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDiagramDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1528,6 +1836,7 @@ pub async fn get_process_definition_by_key(configuration: &configuration::Config
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1538,9 +1847,9 @@ pub async fn get_process_definition_by_key(configuration: &configuration::Config
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessDefinitionDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessDefinitionDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessDefinitionDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1561,6 +1870,7 @@ pub async fn get_process_definition_diagram(configuration: &configuration::Confi
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
@@ -1583,6 +1893,7 @@ pub async fn get_process_definition_diagram_by_key(configuration: &configuration
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
@@ -1605,6 +1916,7 @@ pub async fn get_process_definition_diagram_by_key_and_tenant_id(configuration: 
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
@@ -1639,6 +1951,7 @@ pub async fn get_process_definition_statistics(configuration: &configuration::Co
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1649,9 +1962,9 @@ pub async fn get_process_definition_statistics(configuration: &configuration::Co
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionStatisticsResultDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionStatisticsResultDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionStatisticsResultDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionStatisticsResultDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1780,6 +2093,7 @@ pub async fn get_process_definitions(configuration: &configuration::Configuratio
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1790,9 +2104,9 @@ pub async fn get_process_definitions(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ProcessDefinitionDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1909,6 +2223,7 @@ pub async fn get_process_definitions_count(configuration: &configuration::Config
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1919,9 +2234,9 @@ pub async fn get_process_definitions_count(configuration: &configuration::Config
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1942,6 +2257,7 @@ pub async fn get_rendered_start_form(configuration: &configuration::Configuratio
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(crate::http::read_text(resp, status, &url).await?)
@@ -1964,6 +2280,7 @@ pub async fn get_rendered_start_form_by_key(configuration: &configuration::Confi
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(crate::http::read_text(resp, status, &url).await?)
@@ -1986,6 +2303,7 @@ pub async fn get_rendered_start_form_by_key_and_tenant_id(configuration: &config
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(crate::http::read_text(resp, status, &url).await?)
@@ -2008,6 +2326,7 @@ pub async fn get_start_form(configuration: &configuration::Configuration, params
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2018,9 +2337,9 @@ pub async fn get_start_form(configuration: &configuration::Configuration, params
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::FormDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::FormDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::FormDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::FormDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2041,6 +2360,7 @@ pub async fn get_start_form_by_key(configuration: &configuration::Configuration,
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2051,9 +2371,9 @@ pub async fn get_start_form_by_key(configuration: &configuration::Configuration,
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::FormDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::FormDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::FormDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::FormDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2074,6 +2394,7 @@ pub async fn get_start_form_by_key_and_tenant_id(configuration: &configuration::
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2084,9 +2405,9 @@ pub async fn get_start_form_by_key_and_tenant_id(configuration: &configuration::
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::FormDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::FormDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::FormDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::FormDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2113,6 +2434,7 @@ pub async fn get_start_form_variables(configuration: &configuration::Configurati
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2123,9 +2445,9 @@ pub async fn get_start_form_variables(configuration: &configuration::Configurati
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2152,6 +2474,7 @@ pub async fn get_start_form_variables_by_key(configuration: &configuration::Conf
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2162,9 +2485,9 @@ pub async fn get_start_form_variables_by_key(configuration: &configuration::Conf
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2191,6 +2514,7 @@ pub async fn get_start_form_variables_by_key_and_tenant_id(configuration: &confi
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2201,9 +2525,9 @@ pub async fn get_start_form_variables_by_key_and_tenant_id(configuration: &confi
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2224,6 +2548,7 @@ pub async fn get_static_called_process_definitions(configuration: &configuration
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2234,9 +2559,9 @@ pub async fn get_static_called_process_definitions(configuration: &configuration
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::CalledProcessDefinitionDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::CalledProcessDefinitionDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::CalledProcessDefinitionDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::CalledProcessDefinitionDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2258,6 +2583,7 @@ pub async fn restart_process_instance(configuration: &configuration::Configurati
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -2281,6 +2607,7 @@ pub async fn restart_process_instance_async_operation(configuration: &configurat
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2291,9 +2618,9 @@ pub async fn restart_process_instance_async_operation(configuration: &configurat
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::BatchDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::BatchDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2315,6 +2642,7 @@ pub async fn start_process_instance(configuration: &configuration::Configuration
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2325,9 +2653,9 @@ pub async fn start_process_instance(configuration: &configuration::Configuration
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2349,6 +2677,7 @@ pub async fn start_process_instance_by_key(configuration: &configuration::Config
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2359,9 +2688,9 @@ pub async fn start_process_instance_by_key(configuration: &configuration::Config
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2383,6 +2712,7 @@ pub async fn start_process_instance_by_key_and_tenant_id(configuration: &configu
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2393,9 +2723,9 @@ pub async fn start_process_instance_by_key_and_tenant_id(configuration: &configu
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceWithVariablesDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2417,6 +2747,7 @@ pub async fn submit_form(configuration: &configuration::Configuration, params: S
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2427,9 +2758,9 @@ pub async fn submit_form(configuration: &configuration::Configuration, params: S
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessInstanceDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessInstanceDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2451,6 +2782,7 @@ pub async fn submit_form_by_key(configuration: &configuration::Configuration, pa
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2461,9 +2793,9 @@ pub async fn submit_form_by_key(configuration: &configuration::Configuration, pa
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessInstanceDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessInstanceDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2485,6 +2817,7 @@ pub async fn submit_form_by_key_and_tenant_id(configuration: &configuration::Con
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -2495,9 +2828,9 @@ pub async fn submit_form_by_key_and_tenant_id(configuration: &configuration::Con
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessInstanceDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ProcessInstanceDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ProcessInstanceDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -2519,6 +2852,7 @@ pub async fn update_history_time_to_live_by_process_definition_id(configuration:
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -2542,6 +2876,7 @@ pub async fn update_history_time_to_live_by_process_definition_key(configuration
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -2565,6 +2900,7 @@ pub async fn update_history_time_to_live_by_process_definition_key_and_tenant_id
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -2588,6 +2924,7 @@ pub async fn update_process_definition_suspension_state(configuration: &configur
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -2611,6 +2948,7 @@ pub async fn update_process_definition_suspension_state_by_id(configuration: &co
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -2634,6 +2972,7 @@ pub async fn update_process_definition_suspension_state_by_key(configuration: &c
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -2657,6 +2996,7 @@ pub async fn update_process_definition_suspension_state_by_key_and_tenant_id(con
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -2669,9 +3009,9 @@ pub async fn update_process_definition_suspension_state_by_key_and_tenant_id(con
 impl crate::error::ErrorEntity for DeleteProcessDefinitionError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2680,10 +3020,10 @@ impl crate::error::ErrorEntity for DeleteProcessDefinitionError {
 impl crate::error::ErrorEntity for DeleteProcessDefinitionsByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2692,10 +3032,10 @@ impl crate::error::ErrorEntity for DeleteProcessDefinitionsByKeyError {
 impl crate::error::ErrorEntity for DeleteProcessDefinitionsByKeyAndTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2704,10 +3044,10 @@ impl crate::error::ErrorEntity for DeleteProcessDefinitionsByKeyAndTenantIdError
 impl crate::error::ErrorEntity for GetActivityStatisticsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2716,10 +3056,10 @@ impl crate::error::ErrorEntity for GetActivityStatisticsError {
 impl crate::error::ErrorEntity for GetActivityStatisticsByProcessDefinitionKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2728,10 +3068,10 @@ impl crate::error::ErrorEntity for GetActivityStatisticsByProcessDefinitionKeyEr
 impl crate::error::ErrorEntity for GetActivityStatisticsByProcessDefinitionKeyAndTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2740,11 +3080,11 @@ impl crate::error::ErrorEntity for GetActivityStatisticsByProcessDefinitionKeyAn
 impl crate::error::ErrorEntity for GetDeployedStartFormError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2753,11 +3093,11 @@ impl crate::error::ErrorEntity for GetDeployedStartFormError {
 impl crate::error::ErrorEntity for GetDeployedStartFormByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2766,11 +3106,11 @@ impl crate::error::ErrorEntity for GetDeployedStartFormByKeyError {
 impl crate::error::ErrorEntity for GetDeployedStartFormByKeyAndTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2779,9 +3119,9 @@ impl crate::error::ErrorEntity for GetDeployedStartFormByKeyAndTenantIdError {
 impl crate::error::ErrorEntity for GetLatestProcessDefinitionByTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2790,9 +3130,9 @@ impl crate::error::ErrorEntity for GetLatestProcessDefinitionByTenantIdError {
 impl crate::error::ErrorEntity for GetProcessDefinitionError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2801,11 +3141,11 @@ impl crate::error::ErrorEntity for GetProcessDefinitionError {
 impl crate::error::ErrorEntity for GetProcessDefinitionBpmn20XmlError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2814,10 +3154,10 @@ impl crate::error::ErrorEntity for GetProcessDefinitionBpmn20XmlError {
 impl crate::error::ErrorEntity for GetProcessDefinitionBpmn20XmlByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2826,10 +3166,10 @@ impl crate::error::ErrorEntity for GetProcessDefinitionBpmn20XmlByKeyError {
 impl crate::error::ErrorEntity for GetProcessDefinitionBpmn20XmlByKeyAndTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2838,9 +3178,9 @@ impl crate::error::ErrorEntity for GetProcessDefinitionBpmn20XmlByKeyAndTenantId
 impl crate::error::ErrorEntity for GetProcessDefinitionByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2849,9 +3189,9 @@ impl crate::error::ErrorEntity for GetProcessDefinitionByKeyError {
 impl crate::error::ErrorEntity for GetProcessDefinitionDiagramError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2860,9 +3200,9 @@ impl crate::error::ErrorEntity for GetProcessDefinitionDiagramError {
 impl crate::error::ErrorEntity for GetProcessDefinitionDiagramByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2871,9 +3211,9 @@ impl crate::error::ErrorEntity for GetProcessDefinitionDiagramByKeyError {
 impl crate::error::ErrorEntity for GetProcessDefinitionDiagramByKeyAndTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2882,9 +3222,9 @@ impl crate::error::ErrorEntity for GetProcessDefinitionDiagramByKeyAndTenantIdEr
 impl crate::error::ErrorEntity for GetProcessDefinitionStatisticsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2893,9 +3233,9 @@ impl crate::error::ErrorEntity for GetProcessDefinitionStatisticsError {
 impl crate::error::ErrorEntity for GetProcessDefinitionsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2904,9 +3244,9 @@ impl crate::error::ErrorEntity for GetProcessDefinitionsError {
 impl crate::error::ErrorEntity for GetProcessDefinitionsCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2915,10 +3255,10 @@ impl crate::error::ErrorEntity for GetProcessDefinitionsCountError {
 impl crate::error::ErrorEntity for GetRenderedStartFormError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2927,10 +3267,10 @@ impl crate::error::ErrorEntity for GetRenderedStartFormError {
 impl crate::error::ErrorEntity for GetRenderedStartFormByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2939,10 +3279,10 @@ impl crate::error::ErrorEntity for GetRenderedStartFormByKeyError {
 impl crate::error::ErrorEntity for GetRenderedStartFormByKeyAndTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2951,10 +3291,10 @@ impl crate::error::ErrorEntity for GetRenderedStartFormByKeyAndTenantIdError {
 impl crate::error::ErrorEntity for GetStartFormError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2963,10 +3303,10 @@ impl crate::error::ErrorEntity for GetStartFormError {
 impl crate::error::ErrorEntity for GetStartFormByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2975,10 +3315,10 @@ impl crate::error::ErrorEntity for GetStartFormByKeyError {
 impl crate::error::ErrorEntity for GetStartFormByKeyAndTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2987,9 +3327,9 @@ impl crate::error::ErrorEntity for GetStartFormByKeyAndTenantIdError {
 impl crate::error::ErrorEntity for GetStartFormVariablesError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2998,9 +3338,9 @@ impl crate::error::ErrorEntity for GetStartFormVariablesError {
 impl crate::error::ErrorEntity for GetStartFormVariablesByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -3009,9 +3349,9 @@ impl crate::error::ErrorEntity for GetStartFormVariablesByKeyError {
 impl crate::error::ErrorEntity for GetStartFormVariablesByKeyAndTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -3020,9 +3360,9 @@ impl crate::error::ErrorEntity for GetStartFormVariablesByKeyAndTenantIdError {
 impl crate::error::ErrorEntity for GetStaticCalledProcessDefinitionsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -3031,10 +3371,10 @@ impl crate::error::ErrorEntity for GetStaticCalledProcessDefinitionsError {
 impl crate::error::ErrorEntity for RestartProcessInstanceError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -3043,10 +3383,10 @@ impl crate::error::ErrorEntity for RestartProcessInstanceError {
 impl crate::error::ErrorEntity for RestartProcessInstanceAsyncOperationError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -3055,9 +3395,9 @@ impl crate::error::ErrorEntity for RestartProcessInstanceAsyncOperationError {
 impl crate::error::ErrorEntity for StartProcessInstanceError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -3066,9 +3406,9 @@ impl crate::error::ErrorEntity for StartProcessInstanceError {
 impl crate::error::ErrorEntity for StartProcessInstanceByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -3077,9 +3417,9 @@ impl crate::error::ErrorEntity for StartProcessInstanceByKeyError {
 impl crate::error::ErrorEntity for StartProcessInstanceByKeyAndTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -3088,10 +3428,10 @@ impl crate::error::ErrorEntity for StartProcessInstanceByKeyAndTenantIdError {
 impl crate::error::ErrorEntity for SubmitFormError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -3100,10 +3440,10 @@ impl crate::error::ErrorEntity for SubmitFormError {
 impl crate::error::ErrorEntity for SubmitFormByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -3112,10 +3452,10 @@ impl crate::error::ErrorEntity for SubmitFormByKeyError {
 impl crate::error::ErrorEntity for SubmitFormByKeyAndTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -3124,10 +3464,10 @@ impl crate::error::ErrorEntity for SubmitFormByKeyAndTenantIdError {
 impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByProcessDefinitionIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -3136,10 +3476,10 @@ impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByProcessDefinitionIdE
 impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByProcessDefinitionKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -3148,10 +3488,10 @@ impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByProcessDefinitionKey
 impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -3160,10 +3500,10 @@ impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByProcessDefinitionKey
 impl crate::error::ErrorEntity for UpdateProcessDefinitionSuspensionStateError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -3172,10 +3512,10 @@ impl crate::error::ErrorEntity for UpdateProcessDefinitionSuspensionStateError {
 impl crate::error::ErrorEntity for UpdateProcessDefinitionSuspensionStateByIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -3184,10 +3524,10 @@ impl crate::error::ErrorEntity for UpdateProcessDefinitionSuspensionStateByIdErr
 impl crate::error::ErrorEntity for UpdateProcessDefinitionSuspensionStateByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -3196,10 +3536,10 @@ impl crate::error::ErrorEntity for UpdateProcessDefinitionSuspensionStateByKeyEr
 impl crate::error::ErrorEntity for UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

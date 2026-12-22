@@ -19,7 +19,7 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 /// struct for passing parameters to the method [`delete_process_instance_comment`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DeleteProcessInstanceCommentParams {
     /// The id of the process instance.
     pub id: String,
@@ -27,27 +27,55 @@ pub struct DeleteProcessInstanceCommentParams {
     pub comment_id: String
 }
 
+impl DeleteProcessInstanceCommentParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, comment_id: String) -> Self {
+        Self { id, comment_id }
+    }
+}
+
 /// struct for passing parameters to the method [`delete_process_instance_comments`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DeleteProcessInstanceCommentsParams {
     /// The id of the process instance for which all comments are to be deleted.
     pub id: String
 }
 
+impl DeleteProcessInstanceCommentsParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_process_instance_comments`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetProcessInstanceCommentsParams {
     /// The id of the process instance to retrieve the comments for.
     pub id: String
 }
 
+impl GetProcessInstanceCommentsParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`update_process_instance_comment`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UpdateProcessInstanceCommentParams {
     /// The id associated of a process instance of a comment to be updated.
     pub id: String,
     /// **Note:** Only the `id` and `message` properties will be used. Every other property passed to this endpoint will be ignored.
     pub comment_dto: Option<models::CommentDto>
+}
+
+impl UpdateProcessInstanceCommentParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, comment_dto: None }
+    }
 }
 
 
@@ -109,6 +137,7 @@ pub async fn delete_process_instance_comment(configuration: &configuration::Conf
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -131,6 +160,7 @@ pub async fn delete_process_instance_comments(configuration: &configuration::Con
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -153,6 +183,7 @@ pub async fn get_process_instance_comments(configuration: &configuration::Config
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -163,9 +194,9 @@ pub async fn get_process_instance_comments(configuration: &configuration::Config
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::CommentDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::CommentDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::CommentDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::CommentDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -187,6 +218,7 @@ pub async fn update_process_instance_comment(configuration: &configuration::Conf
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -199,10 +231,10 @@ pub async fn update_process_instance_comment(configuration: &configuration::Conf
 impl crate::error::ErrorEntity for DeleteProcessInstanceCommentError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -211,10 +243,10 @@ impl crate::error::ErrorEntity for DeleteProcessInstanceCommentError {
 impl crate::error::ErrorEntity for DeleteProcessInstanceCommentsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -223,9 +255,9 @@ impl crate::error::ErrorEntity for DeleteProcessInstanceCommentsError {
 impl crate::error::ErrorEntity for GetProcessInstanceCommentsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -234,10 +266,10 @@ impl crate::error::ErrorEntity for GetProcessInstanceCommentsError {
 impl crate::error::ErrorEntity for UpdateProcessInstanceCommentError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

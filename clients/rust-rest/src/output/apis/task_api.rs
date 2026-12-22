@@ -19,7 +19,7 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 /// struct for passing parameters to the method [`claim`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct ClaimParams {
     /// The id of the task to claim.
     pub id: String,
@@ -27,12 +27,26 @@ pub struct ClaimParams {
     pub user_id_dto: Option<models::UserIdDto>
 }
 
+impl ClaimParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, user_id_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`complete`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct CompleteParams {
     /// The id of the task to complete.
     pub id: String,
     pub complete_task_dto: Option<models::CompleteTaskDto>
+}
+
+impl CompleteParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, complete_task_dto: None }
+    }
 }
 
 /// struct for passing parameters to the method [`create_task`]
@@ -42,7 +56,7 @@ pub struct CreateTaskParams {
 }
 
 /// struct for passing parameters to the method [`delegate_task`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DelegateTaskParams {
     /// The id of the task to delegate.
     pub id: String,
@@ -50,29 +64,57 @@ pub struct DelegateTaskParams {
     pub user_id_dto: Option<models::UserIdDto>
 }
 
+impl DelegateTaskParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, user_id_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`delete_task`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DeleteTaskParams {
     /// The id of the task to be removed.
     pub id: String
 }
 
+impl DeleteTaskParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_deployed_form`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDeployedFormParams {
     /// The id of the task to get the deployed form for.
     pub id: String
 }
 
+impl GetDeployedFormParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_form`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetFormParams {
     /// The id of the task to retrieve the form for.
     pub id: String
 }
 
+impl GetFormParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_form_variables`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetFormVariablesParams {
     /// The id of the task to retrieve the variables for.
     pub id: String,
@@ -82,18 +124,39 @@ pub struct GetFormVariablesParams {
     pub deserialize_values: Option<bool>
 }
 
+impl GetFormVariablesParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, variable_names: None, deserialize_values: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_rendered_form`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetRenderedFormParams {
     /// The id of the task to get the rendered form for.
     pub id: String
 }
 
+impl GetRenderedFormParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_task`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetTaskParams {
     /// The id of the task to be retrieved.
     pub id: String
+}
+
+impl GetTaskParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
 }
 
 /// struct for passing parameters to the method [`get_tasks`]
@@ -507,19 +570,33 @@ pub struct GetTasksCountParams {
 }
 
 /// struct for passing parameters to the method [`handle_bpmn_error`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct HandleBpmnErrorParams {
     /// The id of the task a BPMN error is reported for.
     pub id: String,
     pub task_bpmn_error_dto: Option<models::TaskBpmnErrorDto>
 }
 
+impl HandleBpmnErrorParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, task_bpmn_error_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`handle_escalation`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct HandleEscalationParams {
     /// The id of the task in which context a BPMN escalation is reported.
     pub id: String,
     pub task_escalation_dto: Option<models::TaskEscalationDto>
+}
+
+impl HandleEscalationParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, task_escalation_dto: None }
+    }
 }
 
 /// struct for passing parameters to the method [`query_tasks`]
@@ -539,15 +616,22 @@ pub struct QueryTasksCountParams {
 }
 
 /// struct for passing parameters to the method [`resolve`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct ResolveParams {
     /// The id of the task to resolve.
     pub id: String,
     pub complete_task_dto: Option<models::CompleteTaskDto>
 }
 
+impl ResolveParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, complete_task_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`set_assignee`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct SetAssigneeParams {
     /// The id of the task to set the assignee for.
     pub id: String,
@@ -555,27 +639,55 @@ pub struct SetAssigneeParams {
     pub user_id_dto: Option<models::UserIdDto>
 }
 
+impl SetAssigneeParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, user_id_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`submit`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct SubmitParams {
     /// The id of the task to submit the form for.
     pub id: String,
     pub complete_task_dto: Option<models::CompleteTaskDto>
 }
 
+impl SubmitParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, complete_task_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`unclaim`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UnclaimParams {
     /// The id of the task to unclaim.
     pub id: String
 }
 
+impl UnclaimParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`update_task`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UpdateTaskParams {
     /// The id of the task to be updated.
     pub id: String,
     pub task_dto: Option<models::TaskDto>
+}
+
+impl UpdateTaskParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, task_dto: None }
+    }
 }
 
 
@@ -819,6 +931,7 @@ pub async fn claim(configuration: &configuration::Configuration, params: ClaimPa
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -842,6 +955,7 @@ pub async fn complete(configuration: &configuration::Configuration, params: Comp
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -855,9 +969,9 @@ pub async fn complete(configuration: &configuration::Configuration, params: Comp
         }
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)).map(Some),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)).map(Some),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -879,6 +993,7 @@ pub async fn create_task(configuration: &configuration::Configuration, params: C
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -902,6 +1017,7 @@ pub async fn delegate_task(configuration: &configuration::Configuration, params:
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -924,6 +1040,7 @@ pub async fn delete_task(configuration: &configuration::Configuration, params: D
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -946,6 +1063,7 @@ pub async fn get_deployed_form(configuration: &configuration::Configuration, par
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(crate::http::read_text(resp, status, &url).await?)
@@ -968,6 +1086,7 @@ pub async fn get_form(configuration: &configuration::Configuration, params: GetF
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -978,9 +1097,9 @@ pub async fn get_form(configuration: &configuration::Configuration, params: GetF
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::FormDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::FormDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::FormDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::FormDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1007,6 +1126,7 @@ pub async fn get_form_variables(configuration: &configuration::Configuration, pa
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1017,9 +1137,9 @@ pub async fn get_form_variables(configuration: &configuration::Configuration, pa
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1040,6 +1160,7 @@ pub async fn get_rendered_form(configuration: &configuration::Configuration, par
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(crate::http::read_text(resp, status, &url).await?)
@@ -1062,6 +1183,7 @@ pub async fn get_task(configuration: &configuration::Configuration, params: GetT
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1072,9 +1194,9 @@ pub async fn get_task(configuration: &configuration::Configuration, params: GetT
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::TaskWithAttachmentAndCommentDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::TaskWithAttachmentAndCommentDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::TaskWithAttachmentAndCommentDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::TaskWithAttachmentAndCommentDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1095,6 +1217,7 @@ pub async fn get_task_count_by_candidate_group(configuration: &configuration::Co
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1105,9 +1228,9 @@ pub async fn get_task_count_by_candidate_group(configuration: &configuration::Co
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::TaskCountByCandidateGroupResultDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::TaskCountByCandidateGroupResultDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::TaskCountByCandidateGroupResultDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::TaskCountByCandidateGroupResultDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1434,6 +1557,7 @@ pub async fn get_tasks(configuration: &configuration::Configuration, params: Get
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1444,9 +1568,9 @@ pub async fn get_tasks(configuration: &configuration::Configuration, params: Get
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::TaskWithAttachmentAndCommentDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::TaskWithAttachmentAndCommentDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::TaskWithAttachmentAndCommentDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::TaskWithAttachmentAndCommentDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1761,6 +1885,7 @@ pub async fn get_tasks_count(configuration: &configuration::Configuration, param
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1771,9 +1896,9 @@ pub async fn get_tasks_count(configuration: &configuration::Configuration, param
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1795,6 +1920,7 @@ pub async fn handle_bpmn_error(configuration: &configuration::Configuration, par
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -1818,6 +1944,7 @@ pub async fn handle_escalation(configuration: &configuration::Configuration, par
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -1847,6 +1974,7 @@ pub async fn query_tasks(configuration: &configuration::Configuration, params: Q
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1857,9 +1985,9 @@ pub async fn query_tasks(configuration: &configuration::Configuration, params: Q
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::TaskWithAttachmentAndCommentDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::TaskWithAttachmentAndCommentDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::TaskWithAttachmentAndCommentDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::TaskWithAttachmentAndCommentDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1881,6 +2009,7 @@ pub async fn query_tasks_count(configuration: &configuration::Configuration, par
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1891,9 +2020,9 @@ pub async fn query_tasks_count(configuration: &configuration::Configuration, par
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1915,6 +2044,7 @@ pub async fn resolve(configuration: &configuration::Configuration, params: Resol
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -1938,6 +2068,7 @@ pub async fn set_assignee(configuration: &configuration::Configuration, params: 
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -1961,6 +2092,7 @@ pub async fn submit(configuration: &configuration::Configuration, params: Submit
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -1974,9 +2106,9 @@ pub async fn submit(configuration: &configuration::Configuration, params: Submit
         }
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)).map(Some),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)).map(Some),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1997,6 +2129,7 @@ pub async fn unclaim(configuration: &configuration::Configuration, params: Uncla
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -2020,6 +2153,7 @@ pub async fn update_task(configuration: &configuration::Configuration, params: U
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -2032,8 +2166,8 @@ pub async fn update_task(configuration: &configuration::Configuration, params: U
 impl crate::error::ErrorEntity for ClaimError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -2042,9 +2176,9 @@ impl crate::error::ErrorEntity for ClaimError {
 impl crate::error::ErrorEntity for CompleteError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -2053,9 +2187,9 @@ impl crate::error::ErrorEntity for CompleteError {
 impl crate::error::ErrorEntity for CreateTaskError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2064,8 +2198,8 @@ impl crate::error::ErrorEntity for CreateTaskError {
 impl crate::error::ErrorEntity for DelegateTaskError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -2074,9 +2208,9 @@ impl crate::error::ErrorEntity for DelegateTaskError {
 impl crate::error::ErrorEntity for DeleteTaskError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -2085,11 +2219,11 @@ impl crate::error::ErrorEntity for DeleteTaskError {
 impl crate::error::ErrorEntity for GetDeployedFormError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2098,9 +2232,9 @@ impl crate::error::ErrorEntity for GetDeployedFormError {
 impl crate::error::ErrorEntity for GetFormError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2109,9 +2243,9 @@ impl crate::error::ErrorEntity for GetFormError {
 impl crate::error::ErrorEntity for GetFormVariablesError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2120,9 +2254,9 @@ impl crate::error::ErrorEntity for GetFormVariablesError {
 impl crate::error::ErrorEntity for GetRenderedFormError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2131,9 +2265,9 @@ impl crate::error::ErrorEntity for GetRenderedFormError {
 impl crate::error::ErrorEntity for GetTaskError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2142,10 +2276,10 @@ impl crate::error::ErrorEntity for GetTaskError {
 impl crate::error::ErrorEntity for GetTaskCountByCandidateGroupError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2154,9 +2288,9 @@ impl crate::error::ErrorEntity for GetTaskCountByCandidateGroupError {
 impl crate::error::ErrorEntity for GetTasksError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2165,9 +2299,9 @@ impl crate::error::ErrorEntity for GetTasksError {
 impl crate::error::ErrorEntity for GetTasksCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2176,11 +2310,11 @@ impl crate::error::ErrorEntity for GetTasksCountError {
 impl crate::error::ErrorEntity for HandleBpmnErrorError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2189,11 +2323,11 @@ impl crate::error::ErrorEntity for HandleBpmnErrorError {
 impl crate::error::ErrorEntity for HandleEscalationError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2202,9 +2336,9 @@ impl crate::error::ErrorEntity for HandleEscalationError {
 impl crate::error::ErrorEntity for QueryTasksError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2213,9 +2347,9 @@ impl crate::error::ErrorEntity for QueryTasksError {
 impl crate::error::ErrorEntity for QueryTasksCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -2224,9 +2358,9 @@ impl crate::error::ErrorEntity for QueryTasksCountError {
 impl crate::error::ErrorEntity for ResolveError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -2235,8 +2369,8 @@ impl crate::error::ErrorEntity for ResolveError {
 impl crate::error::ErrorEntity for SetAssigneeError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -2245,9 +2379,9 @@ impl crate::error::ErrorEntity for SetAssigneeError {
 impl crate::error::ErrorEntity for SubmitError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -2256,8 +2390,8 @@ impl crate::error::ErrorEntity for SubmitError {
 impl crate::error::ErrorEntity for UnclaimError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -2266,10 +2400,10 @@ impl crate::error::ErrorEntity for UnclaimError {
 impl crate::error::ErrorEntity for UpdateTaskError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

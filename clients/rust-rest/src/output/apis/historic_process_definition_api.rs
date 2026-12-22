@@ -57,7 +57,7 @@ pub struct GetCleanableHistoricProcessInstanceReportCountParams {
 }
 
 /// struct for passing parameters to the method [`get_historic_activity_statistics`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetHistoricActivityStatisticsParams {
     /// The id of the process definition.
     pub id: String,
@@ -83,6 +83,13 @@ pub struct GetHistoricActivityStatisticsParams {
     pub sort_by: Option<String>,
     /// Sort the results in a given order. Values may be asc for ascending order or desc for descending order. Must be used in conjunction with the sortBy parameter.
     pub sort_order: Option<String>
+}
+
+impl GetHistoricActivityStatisticsParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, canceled: None, finished: None, complete_scope: None, incidents: None, started_before: None, started_after: None, finished_before: None, finished_after: None, process_instance_id_in: None, sort_by: None, sort_order: None }
+    }
 }
 
 
@@ -156,6 +163,7 @@ pub async fn get_cleanable_historic_process_instance_report(configuration: &conf
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -166,9 +174,9 @@ pub async fn get_cleanable_historic_process_instance_report(configuration: &conf
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::CleanableHistoricProcessInstanceReportResultDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::CleanableHistoricProcessInstanceReportResultDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::CleanableHistoricProcessInstanceReportResultDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::CleanableHistoricProcessInstanceReportResultDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -204,6 +212,7 @@ pub async fn get_cleanable_historic_process_instance_report_count(configuration:
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -214,9 +223,9 @@ pub async fn get_cleanable_historic_process_instance_report_count(configuration:
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -270,6 +279,7 @@ pub async fn get_historic_activity_statistics(configuration: &configuration::Con
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -280,9 +290,9 @@ pub async fn get_historic_activity_statistics(configuration: &configuration::Con
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricActivityStatisticsDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricActivityStatisticsDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::HistoricActivityStatisticsDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::HistoricActivityStatisticsDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -293,8 +303,8 @@ pub async fn get_historic_activity_statistics(configuration: &configuration::Con
 impl crate::error::ErrorEntity for GetCleanableHistoricProcessInstanceReportError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -303,8 +313,8 @@ impl crate::error::ErrorEntity for GetCleanableHistoricProcessInstanceReportErro
 impl crate::error::ErrorEntity for GetCleanableHistoricProcessInstanceReportCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -313,9 +323,9 @@ impl crate::error::ErrorEntity for GetCleanableHistoricProcessInstanceReportCoun
 impl crate::error::ErrorEntity for GetHistoricActivityStatisticsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

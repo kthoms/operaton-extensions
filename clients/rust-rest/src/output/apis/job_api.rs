@@ -19,24 +19,45 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 /// struct for passing parameters to the method [`delete_job`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DeleteJobParams {
     /// The id of the job to be deleted.
     pub id: String
 }
 
+impl DeleteJobParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`execute_job`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct ExecuteJobParams {
     /// The id of the job to be executed.
     pub id: String
 }
 
+impl ExecuteJobParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_job`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetJobParams {
     /// The id of the job to be retrieved.
     pub id: String
+}
+
+impl GetJobParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
 }
 
 /// struct for passing parameters to the method [`get_jobs`]
@@ -166,10 +187,17 @@ pub struct GetJobsCountParams {
 }
 
 /// struct for passing parameters to the method [`get_stacktrace`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetStacktraceParams {
     /// The id of the job to get the exception stacktrace for.
     pub id: String
+}
+
+impl GetStacktraceParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
 }
 
 /// struct for passing parameters to the method [`query_jobs`]
@@ -189,7 +217,7 @@ pub struct QueryJobsCountParams {
 }
 
 /// struct for passing parameters to the method [`recalculate_duedate`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct RecalculateDuedateParams {
     /// The id of the job to be updated.
     pub id: String,
@@ -197,28 +225,56 @@ pub struct RecalculateDuedateParams {
     pub creation_date_based: Option<bool>
 }
 
+impl RecalculateDuedateParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, creation_date_based: None }
+    }
+}
+
 /// struct for passing parameters to the method [`set_job_duedate`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct SetJobDuedateParams {
     /// The id of the job to be updated.
     pub id: String,
     pub job_duedate_dto: Option<models::JobDuedateDto>
 }
 
+impl SetJobDuedateParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, job_duedate_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`set_job_priority`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct SetJobPriorityParams {
     /// The id of the job to be updated.
     pub id: String,
     pub priority_dto: Option<models::PriorityDto>
 }
 
+impl SetJobPriorityParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, priority_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`set_job_retries`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct SetJobRetriesParams {
     /// The id of the job to be updated.
     pub id: String,
     pub job_retries_dto: Option<models::JobRetriesDto>
+}
+
+impl SetJobRetriesParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, job_retries_dto: None }
+    }
 }
 
 /// struct for passing parameters to the method [`set_job_retries_async_operation`]
@@ -228,11 +284,18 @@ pub struct SetJobRetriesAsyncOperationParams {
 }
 
 /// struct for passing parameters to the method [`update_job_suspension_state`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UpdateJobSuspensionStateParams {
     /// The id of the job to activate or suspend.
     pub id: String,
     pub suspension_state_dto: Option<models::SuspensionStateDto>
+}
+
+impl UpdateJobSuspensionStateParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, suspension_state_dto: None }
+    }
 }
 
 /// struct for passing parameters to the method [`update_suspension_state_by`]
@@ -406,6 +469,7 @@ pub async fn delete_job(configuration: &configuration::Configuration, params: De
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -428,6 +492,7 @@ pub async fn execute_job(configuration: &configuration::Configuration, params: E
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -450,6 +515,7 @@ pub async fn get_job(configuration: &configuration::Configuration, params: GetJo
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -460,9 +526,9 @@ pub async fn get_job(configuration: &configuration::Configuration, params: GetJo
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::JobDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::JobDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::JobDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::JobDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -576,6 +642,7 @@ pub async fn get_jobs(configuration: &configuration::Configuration, params: GetJ
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -586,9 +653,9 @@ pub async fn get_jobs(configuration: &configuration::Configuration, params: GetJ
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::JobDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::JobDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::JobDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::JobDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -690,6 +757,7 @@ pub async fn get_jobs_count(configuration: &configuration::Configuration, params
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -700,9 +768,9 @@ pub async fn get_jobs_count(configuration: &configuration::Configuration, params
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -723,6 +791,7 @@ pub async fn get_stacktrace(configuration: &configuration::Configuration, params
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -736,9 +805,9 @@ pub async fn get_stacktrace(configuration: &configuration::Configuration, params
         }
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)).map(Some),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)).map(Some),
             ContentType::Text => return Ok(Some(content)),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `String`")))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `String`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -766,6 +835,7 @@ pub async fn query_jobs(configuration: &configuration::Configuration, params: Qu
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -776,9 +846,9 @@ pub async fn query_jobs(configuration: &configuration::Configuration, params: Qu
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::JobDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::JobDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::JobDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::JobDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -800,6 +870,7 @@ pub async fn query_jobs_count(configuration: &configuration::Configuration, para
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -810,9 +881,9 @@ pub async fn query_jobs_count(configuration: &configuration::Configuration, para
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -836,6 +907,7 @@ pub async fn recalculate_duedate(configuration: &configuration::Configuration, p
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -859,6 +931,7 @@ pub async fn set_job_duedate(configuration: &configuration::Configuration, param
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -882,6 +955,7 @@ pub async fn set_job_priority(configuration: &configuration::Configuration, para
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -905,6 +979,7 @@ pub async fn set_job_retries(configuration: &configuration::Configuration, param
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -928,6 +1003,7 @@ pub async fn set_job_retries_async_operation(configuration: &configuration::Conf
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -938,9 +1014,9 @@ pub async fn set_job_retries_async_operation(configuration: &configuration::Conf
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::BatchDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::BatchDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::BatchDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -962,6 +1038,7 @@ pub async fn update_job_suspension_state(configuration: &configuration::Configur
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -985,6 +1062,7 @@ pub async fn update_suspension_state_by(configuration: &configuration::Configura
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -997,9 +1075,9 @@ pub async fn update_suspension_state_by(configuration: &configuration::Configura
 impl crate::error::ErrorEntity for DeleteJobError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -1008,9 +1086,9 @@ impl crate::error::ErrorEntity for DeleteJobError {
 impl crate::error::ErrorEntity for ExecuteJobError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -1019,9 +1097,9 @@ impl crate::error::ErrorEntity for ExecuteJobError {
 impl crate::error::ErrorEntity for GetJobError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1030,9 +1108,9 @@ impl crate::error::ErrorEntity for GetJobError {
 impl crate::error::ErrorEntity for GetJobsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1041,9 +1119,9 @@ impl crate::error::ErrorEntity for GetJobsError {
 impl crate::error::ErrorEntity for GetJobsCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1052,9 +1130,9 @@ impl crate::error::ErrorEntity for GetJobsCountError {
 impl crate::error::ErrorEntity for GetStacktraceError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1063,9 +1141,9 @@ impl crate::error::ErrorEntity for GetStacktraceError {
 impl crate::error::ErrorEntity for QueryJobsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1074,9 +1152,9 @@ impl crate::error::ErrorEntity for QueryJobsError {
 impl crate::error::ErrorEntity for QueryJobsCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1085,9 +1163,9 @@ impl crate::error::ErrorEntity for QueryJobsCountError {
 impl crate::error::ErrorEntity for RecalculateDuedateError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -1096,9 +1174,9 @@ impl crate::error::ErrorEntity for RecalculateDuedateError {
 impl crate::error::ErrorEntity for SetJobDuedateError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -1107,9 +1185,9 @@ impl crate::error::ErrorEntity for SetJobDuedateError {
 impl crate::error::ErrorEntity for SetJobPriorityError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -1118,9 +1196,9 @@ impl crate::error::ErrorEntity for SetJobPriorityError {
 impl crate::error::ErrorEntity for SetJobRetriesError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -1129,9 +1207,9 @@ impl crate::error::ErrorEntity for SetJobRetriesError {
 impl crate::error::ErrorEntity for SetJobRetriesAsyncOperationError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1140,8 +1218,8 @@ impl crate::error::ErrorEntity for SetJobRetriesAsyncOperationError {
 impl crate::error::ErrorEntity for UpdateJobSuspensionStateError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1150,9 +1228,9 @@ impl crate::error::ErrorEntity for UpdateJobSuspensionStateError {
 impl crate::error::ErrorEntity for UpdateSuspensionStateByError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

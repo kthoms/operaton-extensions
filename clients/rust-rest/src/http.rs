@@ -74,7 +74,7 @@ pub(crate) async fn send(
 fn decode(bytes: &[u8], content_type: Option<&str>) -> String {
     let encoding = content_type
         .and_then(charset)
-        .and_then(|label| encoding_rs::Encoding::for_label(label.as_bytes()))
+        .and_then(|label| encoding_rs::Encoding::for_label_no_replacement(label.as_bytes()))
         .unwrap_or(encoding_rs::UTF_8);
     let (text, _, _): (Cow<str>, _, _) = encoding.decode(bytes);
     text.into_owned()
@@ -124,9 +124,21 @@ pub(crate) fn query_value(value: &serde_json::Value) -> Result<String, serde_jso
     }
 }
 
-fn unreadable<T>(status: reqwest::StatusCode, url: &str, body: &str, reason: String) -> Error<T> {
+fn unreadable<T>(
+    status: reqwest::StatusCode,
+    url: &str,
+    headers: &reqwest::header::HeaderMap,
+    body: &str,
+    reason: String,
+) -> Error<T> {
     use serde::de::Error as _;
-    Error::unreadable(status, url, body, serde_json::Error::custom(reason))
+    Error::unreadable(
+        status,
+        url,
+        headers,
+        body,
+        serde_json::Error::custom(reason),
+    )
 }
 
 /// The charset parameter of a content type, when there is one.
@@ -147,17 +159,19 @@ async fn read_all<T>(
     status: reqwest::StatusCode,
     url: &str,
 ) -> Result<Vec<u8>, Error<T>> {
+    let headers = response.headers().clone();
     let mut bytes = Vec::new();
     loop {
         match response.chunk().await {
             Ok(Some(chunk)) => bytes.extend_from_slice(&chunk),
             Ok(None) => return Ok(bytes),
             Err(error) => {
-                return Err(unreadable(
+                return Err(Error::cut_short(
                     status,
                     url,
+                    &headers,
                     &String::from_utf8_lossy(&bytes),
-                    format!("the body ended early: {error}"),
+                    error,
                 ))
             }
         }
@@ -171,8 +185,8 @@ pub(crate) async fn read_text<T>(
     status: reqwest::StatusCode,
     url: &str,
 ) -> Result<String, Error<T>> {
-    let declared = response
-        .headers()
+    let headers = response.headers().clone();
+    let declared = headers
         .get(reqwest::header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .and_then(charset);
@@ -182,6 +196,7 @@ pub(crate) async fn read_text<T>(
             return Err(unreadable(
                 status,
                 url,
+                &headers,
                 &String::from_utf8_lossy(&bytes),
                 format!("the answer declares the charset {declared:?}, only UTF-8 is read"),
             ));
@@ -191,6 +206,7 @@ pub(crate) async fn read_text<T>(
         unreadable(
             status,
             url,
+            &headers,
             &String::from_utf8_lossy(e.as_bytes()),
             format!("the answer is not UTF-8: {}", e.utf8_error()),
         )
@@ -204,8 +220,8 @@ pub(crate) async fn refuse_html<T>(
     status: reqwest::StatusCode,
     url: &str,
 ) -> Result<(), Error<T>> {
-    let html = response
-        .headers()
+    let headers = response.headers().clone();
+    let html = headers
         .get(reqwest::header::CONTENT_TYPE)
         .and_then(|value| value.to_str().ok())
         .is_some_and(|value| {
@@ -223,7 +239,23 @@ pub(crate) async fn refuse_html<T>(
     Err(unreadable(
         status,
         url,
+        &headers,
         &body,
         "the answer is HTML where the engine answers no content (a login page?)".to_owned(),
     ))
+}
+
+/// Reads the JSON of an operation that returns a model. A derived struct also reads a JSON array
+/// (as a sequence of its fields, each of them optional), so `[]` would be an `Ok` model without any
+/// content: an array is refused.
+pub(crate) fn parse_model<T: serde::de::DeserializeOwned>(
+    content: &str,
+) -> Result<T, serde_json::Error> {
+    use serde::de::Error as _;
+    if content.trim_start().starts_with('[') {
+        return Err(serde_json::Error::custom(
+            "expected a JSON object, found an array",
+        ));
+    }
+    serde_json::from_str(content)
 }

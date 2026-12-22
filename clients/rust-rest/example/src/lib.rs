@@ -59,11 +59,11 @@ type Failure = Box<dyn std::error::Error>;
 /// instance of the run, is deleted at the end, also when a step fails.
 pub async fn run(base_url: &str) -> Result<Summary, Failure> {
     let mut builder = Configuration::builder().base_url(base_url);
-    // an engine with basic authentication: OPERATON_USER and OPERATON_PASSWORD
-    if let (Ok(user), Ok(password)) = (
+    // an engine with basic authentication: OPERATON_USER and OPERATON_PASSWORD, both or none
+    if let Some((user, password)) = credentials(
         std::env::var("OPERATON_USER"),
         std::env::var("OPERATON_PASSWORD"),
-    ) {
+    )? {
         builder = builder.basic_auth(user, password);
     }
     let configuration = builder.build()?;
@@ -94,9 +94,8 @@ pub async fn run(base_url: &str) -> Result<Summary, Failure> {
     let cleanup = deployment_api::delete_deployment(
         &configuration,
         deployment_api::DeleteDeploymentParams {
-            id: deployment_id.clone(),
             cascade: Some(true),
-            ..Default::default()
+            ..deployment_api::DeleteDeploymentParams::new(deployment_id.clone())
         },
     )
     .await;
@@ -129,8 +128,8 @@ async fn scenario(configuration: &Configuration, definition_id: &str) -> Result<
         let instance = process_definition_api::start_process_instance(
             configuration,
             process_definition_api::StartProcessInstanceParams {
-                id: definition_id.to_owned(),
                 start_process_instance_dto: Some(start),
+                ..process_definition_api::StartProcessInstanceParams::new(definition_id.to_owned())
             },
         )
         .await?;
@@ -151,13 +150,8 @@ async fn scenario(configuration: &Configuration, definition_id: &str) -> Result<
     let mut tasks = Vec::new();
     for (index, (key, instance)) in instances.iter().enumerate() {
         let task_id = task_of(configuration, instance).await?;
-        let read = task_api::get_task(
-            configuration,
-            task_api::GetTaskParams {
-                id: task_id.clone(),
-            },
-        )
-        .await?;
+        let read = task_api::get_task(configuration, task_api::GetTaskParams::new(task_id.clone()))
+            .await?;
         // the read task as the update expects it
         let mut task: models::TaskDto = operaton_rest_client::serde_json::from_value(
             operaton_rest_client::serde_json::to_value(&read)?,
@@ -167,8 +161,8 @@ async fn scenario(configuration: &Configuration, definition_id: &str) -> Result<
         task_api::update_task(
             configuration,
             task_api::UpdateTaskParams {
-                id: task_id.clone(),
                 task_dto: Some(task),
+                ..task_api::UpdateTaskParams::new(task_id.clone())
             },
         )
         .await?;
@@ -185,9 +179,7 @@ async fn scenario(configuration: &Configuration, definition_id: &str) -> Result<
         .2;
     let read = task_api::get_task(
         configuration,
-        task_api::GetTaskParams {
-            id: first_task.clone(),
-        },
+        task_api::GetTaskParams::new(first_task.clone()),
     )
     .await?;
     let first_due = need(read.due, "due date")?;
@@ -223,8 +215,8 @@ async fn scenario(configuration: &Configuration, definition_id: &str) -> Result<
         task_api::complete(
             configuration,
             task_api::CompleteParams {
-                id: task_id.clone(),
                 complete_task_dto: Some(complete),
+                ..task_api::CompleteParams::new(task_id.clone())
             },
         )
         .await?;
@@ -280,8 +272,8 @@ async fn scenario(configuration: &Configuration, definition_id: &str) -> Result<
     let again = task_api::complete(
         configuration,
         task_api::CompleteParams {
-            id: first_task.clone(),
             complete_task_dto: Some(models::CompleteTaskDto::new()),
+            ..task_api::CompleteParams::new(first_task.clone())
         },
     )
     .await;
@@ -311,9 +303,7 @@ async fn scenario(configuration: &Configuration, definition_id: &str) -> Result<
     // the instance is gone from the runtime too
     match process_instance_api::get_process_instance(
         configuration,
-        process_instance_api::GetProcessInstanceParams {
-            id: instances[0].1.clone(),
-        },
+        process_instance_api::GetProcessInstanceParams::new(instances[0].1.clone()),
     )
     .await
     {
@@ -391,4 +381,61 @@ async fn wait_for_demo(configuration: &Configuration) -> Result<(), Failure> {
         "the engine's invoice demo did not finish within 180 s ({state}); for an engine without the demo set {WITHOUT_DEMO}=1"
     )
     .into())
+}
+
+/// The basic credentials of the environment: both variables or none. One alone, or one that is not
+/// valid Unicode, is an error that names the variable, never a silent run without authentication.
+fn credentials(
+    user: Result<String, std::env::VarError>,
+    password: Result<String, std::env::VarError>,
+) -> Result<Option<(String, String)>, Failure> {
+    use std::env::VarError::{NotPresent, NotUnicode};
+    match (user, password) {
+        (Ok(user), Ok(password)) => Ok(Some((user, password))),
+        (Err(NotPresent), Err(NotPresent)) => Ok(None),
+        (Err(NotUnicode(_)), _) => Err("OPERATON_USER is not valid Unicode".into()),
+        (_, Err(NotUnicode(_))) => Err("OPERATON_PASSWORD is not valid Unicode".into()),
+        (Ok(_), Err(NotPresent)) => {
+            Err("OPERATON_USER is set but OPERATON_PASSWORD is not: set both or neither".into())
+        }
+        (Err(NotPresent), Ok(_)) => {
+            Err("OPERATON_PASSWORD is set but OPERATON_USER is not: set both or neither".into())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::credentials;
+    use std::env::VarError::{NotPresent, NotUnicode};
+    use std::ffi::OsString;
+
+    #[test]
+    fn both_or_none() {
+        assert_eq!(
+            credentials(Ok("demo".into()), Ok("demo".into())).unwrap(),
+            Some(("demo".to_owned(), "demo".to_owned()))
+        );
+        assert_eq!(
+            credentials(Ok("demo".into()), Ok(String::new()))
+                .unwrap()
+                .unwrap()
+                .1,
+            ""
+        );
+        assert!(credentials(Err(NotPresent), Err(NotPresent))
+            .unwrap()
+            .is_none());
+    }
+
+    #[test]
+    fn one_alone_or_not_unicode_is_an_error_naming_the_variable() {
+        let message = |u, p| credentials(u, p).unwrap_err().to_string();
+        assert!(message(Ok("demo".into()), Err(NotPresent)).contains("OPERATON_PASSWORD"));
+        assert!(message(Err(NotPresent), Ok("demo".into())).contains("OPERATON_USER"));
+        let bad = || NotUnicode(OsString::from("x"));
+        assert!(message(Err(bad()), Ok("p".into())).contains("OPERATON_USER"));
+        assert!(message(Ok("u".into()), Err(bad())).contains("OPERATON_PASSWORD"));
+        assert!(message(Err(NotPresent), Err(bad())).contains("OPERATON_PASSWORD"));
+    }
 }

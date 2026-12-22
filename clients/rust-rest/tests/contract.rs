@@ -313,7 +313,7 @@ fn the_typed_error_variant_is_chosen_by_the_status() {
     for (path, text) in sources("src/output/apis") {
         for line in text
             .lines()
-            .filter(|l| l.contains("=> serde_json::from_str(body)"))
+            .filter(|l| l.contains("=> crate::http::parse_model(body)"))
         {
             let status = line.trim().split(' ').next().unwrap();
             assert!(
@@ -328,4 +328,107 @@ fn the_typed_error_variant_is_chosen_by_the_status() {
         );
     }
     assert_eq!(arms, 1255);
+}
+
+/// A parameter struct with a required parameter (a path parameter, a required query parameter)
+/// has no `Default`, so that a required value cannot be left out and sent as `""` or `0`; it has
+/// `new(...)` with exactly the required fields. A struct without one has `Default`.
+#[test]
+fn a_parameter_struct_with_a_required_parameter_has_no_default_but_new() {
+    let (mut with_new, mut with_default) = (0, 0);
+    for (path, text) in sources("src/output/apis") {
+        let mut rest = text.as_str();
+        while let Some(start) = rest.find("pub struct ") {
+            let before = &rest[..start];
+            let derive = before.lines().last_while_derive();
+            let body_start = start + rest[start..].find('{').unwrap();
+            let body_end = body_start + rest[body_start..].find("\n}\n").unwrap();
+            let name = rest[start + 11..body_start].trim().to_owned();
+            let body = &rest[body_start..body_end];
+            rest = &rest[body_end..];
+            if !name.ends_with("Params") {
+                continue;
+            }
+            let required: Vec<&str> = body
+                .lines()
+                .filter_map(|l| l.trim().strip_prefix("pub "))
+                .filter(|l| !l.contains(": Option<"))
+                .map(|l| l.split(':').next().unwrap())
+                .collect();
+            if required.is_empty() {
+                assert!(
+                    derive.contains("Default"),
+                    "{path:?}: {name} has no Default"
+                );
+                assert!(
+                    !text.contains(&format!("impl {name} {{")),
+                    "{path:?}: {name} has new()"
+                );
+                with_default += 1;
+            } else {
+                assert!(
+                    !derive.contains("Default"),
+                    "{path:?}: {name} has a required parameter and Default"
+                );
+                let signature = text
+                    .lines()
+                    .skip_while(|l| *l != format!("impl {name} {{"))
+                    .find(|l| l.contains("pub fn new("))
+                    .unwrap_or_else(|| panic!("{path:?}: {name} has no new()"));
+                for field in &required {
+                    assert!(
+                        signature.contains(&format!("{field}: ")),
+                        "{path:?}: {name}::new lacks {field}"
+                    );
+                }
+                with_new += 1;
+            }
+        }
+    }
+    assert_eq!((with_default, with_new), (145, 238));
+}
+
+trait LastDerive {
+    fn last_while_derive(self) -> String;
+}
+
+impl<'a, I: Iterator<Item = &'a str>> LastDerive for I {
+    /// The `#[derive(...)]` line directly above a struct.
+    fn last_while_derive(self) -> String {
+        self.filter(|l| l.starts_with("#[derive"))
+            .last()
+            .unwrap_or_default()
+            .to_owned()
+    }
+}
+
+/// An operation that returns a model reads an object: a JSON array is refused (a derived struct
+/// would read it as a sequence of its optional fields), in the 163 operations and in the 1255
+/// typed error bodies.
+#[test]
+fn every_model_is_read_through_parse_model() {
+    let mut operations = 0;
+    for (path, text) in sources("src/output/apis") {
+        for part in text.split("\npub async fn ").skip(1) {
+            let signature = part.lines().next().unwrap();
+            if signature.contains("-> Result<models::")
+                || signature.contains("-> Result<Option<models::")
+            {
+                assert!(
+                    part.contains("crate::http::parse_model(&content)"),
+                    "{path:?}: {signature}"
+                );
+                assert!(
+                    !part
+                        .split("\n}\n")
+                        .next()
+                        .unwrap()
+                        .contains("serde_json::from_str(&content)"),
+                    "{path:?}: {signature}"
+                );
+                operations += 1;
+            }
+        }
+    }
+    assert_eq!(operations, 163);
 }

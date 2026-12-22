@@ -115,10 +115,10 @@ impl Deployed {
         let instance = process_definition_api::start_process_instance_by_key(
             &self.configuration,
             process_definition_api::StartProcessInstanceByKeyParams {
-                key: self.key.to_owned(),
                 start_process_instance_dto: Some(dto(
                     json!({"businessKey": business_key, "variables": variables}),
                 )),
+                ..process_definition_api::StartProcessInstanceByKeyParams::new(self.key.to_owned())
             },
         )
         .await
@@ -140,10 +140,10 @@ impl Deployed {
         external_task_api::complete_external_task_resource(
             &self.configuration,
             external_task_api::CompleteExternalTaskResourceParams {
-                id: id.to_owned(),
                 complete_external_task_dto: Some(dto(
                     json!({"workerId": worker, "variables": variables}),
                 )),
+                ..external_task_api::CompleteExternalTaskResourceParams::new(id.to_owned())
             },
         )
         .await
@@ -168,9 +168,8 @@ impl Deployed {
         deployment_api::delete_deployment(
             &self.configuration,
             deployment_api::DeleteDeploymentParams {
-                id: self.id.to_owned(),
                 cascade: Some(true),
-                ..Default::default()
+                ..deployment_api::DeleteDeploymentParams::new(self.id.to_owned())
             },
         )
         .await
@@ -218,8 +217,8 @@ async fn deploy_start_work_complete_and_read_the_history() {
     let variables = process_instance_api::get_process_instance_variables(
         &d.configuration,
         process_instance_api::GetProcessInstanceVariablesParams {
-            id: instance.to_owned(),
             deserialize_values: Some(false),
+            ..process_instance_api::GetProcessInstanceVariablesParams::new(instance.to_owned())
         },
     )
     .await
@@ -254,20 +253,22 @@ async fn deploy_start_work_complete_and_read_the_history() {
     process_instance_api::set_process_instance_variable_binary(
         &d.configuration,
         process_instance_api::SetProcessInstanceVariableBinaryParams {
-            id: instance.to_owned(),
-            var_name: "blob".to_owned(),
             data: Some(upload),
             value_type: Some("Bytes".to_owned()),
+            ..process_instance_api::SetProcessInstanceVariableBinaryParams::new(
+                instance.to_owned(),
+                "blob".to_owned(),
+            )
         },
     )
     .await
     .unwrap();
     let response = process_instance_api::get_process_instance_variable_binary(
         &d.configuration,
-        process_instance_api::GetProcessInstanceVariableBinaryParams {
-            id: instance.to_owned(),
-            var_name: "blob".to_owned(),
-        },
+        process_instance_api::GetProcessInstanceVariableBinaryParams::new(
+            instance.to_owned(),
+            "blob".to_owned(),
+        ),
     )
     .await
     .unwrap();
@@ -288,15 +289,15 @@ async fn deploy_start_work_complete_and_read_the_history() {
     task_api::update_task(
         &d.configuration,
         task_api::UpdateTaskParams {
-            id: id.to_owned(),
             task_dto: Some(dto(update)),
+            ..task_api::UpdateTaskParams::new(id.to_owned())
         },
     )
     .await
     .unwrap();
     let read = j(&task_api::get_task(
         &d.configuration,
-        task_api::GetTaskParams { id: id.to_owned() },
+        task_api::GetTaskParams::new(id.to_owned()),
     )
     .await
     .unwrap());
@@ -341,8 +342,8 @@ async fn deploy_start_work_complete_and_read_the_history() {
     task_api::complete(
         &d.configuration,
         task_api::CompleteParams {
-            id: id.to_owned(),
             complete_task_dto: Some(dto(json!({}))),
+            ..task_api::CompleteParams::new(id.to_owned())
         },
     )
     .await
@@ -385,9 +386,7 @@ async fn deploy_start_work_complete_and_read_the_history() {
     // 400 and 404
     let missing = process_instance_api::get_process_instance(
         &d.configuration,
-        process_instance_api::GetProcessInstanceParams {
-            id: "does-not-exist".to_owned(),
-        },
+        process_instance_api::GetProcessInstanceParams::new("does-not-exist".to_owned()),
     )
     .await
     .unwrap_err();
@@ -400,10 +399,10 @@ async fn deploy_start_work_complete_and_read_the_history() {
     let bad = process_definition_api::start_process_instance_by_key(
         &d.configuration,
         process_definition_api::StartProcessInstanceByKeyParams {
-            key: d.key.to_owned(),
             start_process_instance_dto: Some(dto(
                 json!({"variables": {"x": {"type": "NoSuchType", "value": 1}}}),
             )),
+            ..process_definition_api::StartProcessInstanceByKeyParams::new(d.key.to_owned())
         },
     )
     .await
@@ -446,8 +445,11 @@ async fn correlate_a_message_and_read_the_bpmn_and_the_diagram() {
     let started = process_definition_api::start_process_instance_by_key(
         &d.configuration,
         process_definition_api::StartProcessInstanceByKeyParams {
-            key: format!("{}-message", d.key),
             start_process_instance_dto: Some(dto(json!({"businessKey": unique("m")}))),
+            ..process_definition_api::StartProcessInstanceByKeyParams::new(format!(
+                "{}-message",
+                d.key
+            ))
         },
     )
     .await
@@ -470,8 +472,11 @@ async fn correlate_a_message_and_read_the_bpmn_and_the_diagram() {
     let started = process_definition_api::start_process_instance_by_key(
         &d.configuration,
         process_definition_api::StartProcessInstanceByKeyParams {
-            key: format!("{}-message", d.key),
             start_process_instance_dto: Some(dto(json!({"businessKey": unique("m2")}))),
+            ..process_definition_api::StartProcessInstanceByKeyParams::new(format!(
+                "{}-message",
+                d.key
+            ))
         },
     )
     .await
@@ -483,7 +488,7 @@ async fn correlate_a_message_and_read_the_bpmn_and_the_diagram() {
     assert_eq!(results.len(), 1);
     let gone = process_instance_api::get_process_instance(
         &d.configuration,
-        process_instance_api::GetProcessInstanceParams { id: id.to_owned() },
+        process_instance_api::GetProcessInstanceParams::new(id.to_owned()),
     )
     .await
     .unwrap_err();
@@ -491,28 +496,23 @@ async fn correlate_a_message_and_read_the_bpmn_and_the_diagram() {
 
     let xml = process_definition_api::get_process_definition_bpmn20_xml(
         &d.configuration,
-        process_definition_api::GetProcessDefinitionBpmn20XmlParams {
-            id: d.process_definition_id.to_owned(),
-        },
+        process_definition_api::GetProcessDefinitionBpmn20XmlParams::new(
+            d.process_definition_id.to_owned(),
+        ),
     )
     .await
     .unwrap();
     assert_eq!(j(&xml)["bpmn20Xml"].as_str().unwrap(), d.bpmn);
     let resources = deployment_api::get_deployment_resources(
         &d.configuration,
-        deployment_api::GetDeploymentResourcesParams {
-            id: d.id.to_owned(),
-        },
+        deployment_api::GetDeploymentResourcesParams::new(d.id.to_owned()),
     )
     .await
     .unwrap();
     let resource = j(&resources[0])["id"].as_str().unwrap().to_owned();
     let data = deployment_api::get_deployment_resource_data(
         &d.configuration,
-        deployment_api::GetDeploymentResourceDataParams {
-            id: d.id.to_owned(),
-            resource_id: resource.to_owned(),
-        },
+        deployment_api::GetDeploymentResourceDataParams::new(d.id.to_owned(), resource.to_owned()),
     )
     .await
     .unwrap();
@@ -523,9 +523,9 @@ async fn correlate_a_message_and_read_the_bpmn_and_the_diagram() {
     );
     let form = process_definition_api::get_process_definition_diagram(
         &d.configuration,
-        process_definition_api::GetProcessDefinitionDiagramParams {
-            id: d.process_definition_id.to_owned(),
-        },
+        process_definition_api::GetProcessDefinitionDiagramParams::new(
+            d.process_definition_id.to_owned(),
+        ),
     )
     .await
     .unwrap();
@@ -545,9 +545,7 @@ async fn deleting_the_deployment_removes_its_definitions() {
     d.delete().await;
     let gone = process_definition_api::get_process_definition(
         &configuration,
-        process_definition_api::GetProcessDefinitionParams {
-            id: definition.to_owned(),
-        },
+        process_definition_api::GetProcessDefinitionParams::new(definition.to_owned()),
     )
     .await
     .unwrap_err();
@@ -565,19 +563,17 @@ async fn a_path_parameter_cannot_delete_the_instance() {
         .await;
     let error = process_instance_api::delete_process_instance_variable(
         &d.configuration,
-        process_instance_api::DeleteProcessInstanceVariableParams {
-            id: instance.to_owned(),
-            var_name: "..".to_owned(),
-        },
+        process_instance_api::DeleteProcessInstanceVariableParams::new(
+            instance.to_owned(),
+            "..".to_owned(),
+        ),
     )
     .await
     .unwrap_err();
     assert!(matches!(error, Error::PathParameter(_)), "{error}");
     process_instance_api::get_process_instance(
         &d.configuration,
-        process_instance_api::GetProcessInstanceParams {
-            id: instance.to_owned(),
-        },
+        process_instance_api::GetProcessInstanceParams::new(instance.to_owned()),
     )
     .await
     .unwrap();
@@ -596,9 +592,22 @@ async fn the_engine_does_not_redirect_this_client() {
         .unwrap();
 }
 
+/// A model read from the engine's JSON is written back as the same JSON: nulls stay nulls, absent
+/// properties stay absent, dates keep the engine's form, a Long keeps its digits.
 #[test]
 fn the_models_of_the_engine_round_trip() {
-    let _ = models::VersionDto::default();
+    let task = json!({
+        "id": "t-1", "name": "Approve", "assignee": null, "priority": 50,
+        "created": "2030-01-23T13:42:42.000+0200", "due": "2030-01-24T00:00:00.123-0530",
+        "suspended": false,
+    });
+    let model: models::TaskDto = serde_json::from_value(task.clone()).unwrap();
+    assert_eq!(model.assignee, Some(None), "null is not absent");
+    assert_eq!(model.owner, None, "absent is not null");
+    assert_eq!(j(&model), task);
+    let variable = json!({"type": "Long", "value": 9007199254740993i64, "valueInfo": {}});
+    let model: models::VariableValueDto = serde_json::from_value(variable.clone()).unwrap();
+    assert_eq!(j(&model), variable);
 }
 
 /// Deploys a model under keys of its own (every "rust-rest-jobs" is replaced) and returns the
@@ -634,8 +643,8 @@ async fn the_undocumented_204s_are_nothing_on_every_engine_minor() {
     let instance = process_definition_api::start_process_instance_by_key(
         &configuration,
         process_definition_api::StartProcessInstanceByKeyParams {
-            key: key.clone(),
             start_process_instance_dto: Some(models::StartProcessInstanceDto::new()),
+            ..process_definition_api::StartProcessInstanceByKeyParams::new(key.clone())
         },
     )
     .await
@@ -655,7 +664,7 @@ async fn the_undocumented_204s_are_nothing_on_every_engine_minor() {
     assert_eq!(jobs.len(), 1);
     let job = j(&jobs[0])["id"].as_str().unwrap().to_owned();
     assert_eq!(
-        job_api::get_stacktrace(&configuration, job_api::GetStacktraceParams { id: job })
+        job_api::get_stacktrace(&configuration, job_api::GetStacktraceParams::new(job))
             .await
             .unwrap(),
         None
@@ -675,7 +684,7 @@ async fn the_undocumented_204s_are_nothing_on_every_engine_minor() {
     assert_eq!(
         historic_job_log_api::get_stacktrace_historic_job_log(
             &configuration,
-            historic_job_log_api::GetStacktraceHistoricJobLogParams { id: log }
+            historic_job_log_api::GetStacktraceHistoricJobLogParams::new(log)
         )
         .await
         .unwrap(),
@@ -695,9 +704,7 @@ async fn the_undocumented_204s_are_nothing_on_every_engine_minor() {
     assert_eq!(
         historic_external_task_log_api::get_error_details_historic_external_task_log(
             &configuration,
-            historic_external_task_log_api::GetErrorDetailsHistoricExternalTaskLogParams {
-                id: log
-            }
+            historic_external_task_log_api::GetErrorDetailsHistoricExternalTaskLogParams::new(log)
         )
         .await
         .unwrap(),
@@ -706,9 +713,8 @@ async fn the_undocumented_204s_are_nothing_on_every_engine_minor() {
     deployment_api::delete_deployment(
         &configuration,
         deployment_api::DeleteDeploymentParams {
-            id: deployment_id,
             cascade: Some(true),
-            ..Default::default()
+            ..deployment_api::DeleteDeploymentParams::new(deployment_id)
         },
     )
     .await
@@ -723,14 +729,26 @@ async fn an_upload_name_with_spaces_umlauts_and_quotes_arrives_unchanged() {
     let names = [
         format!("{key} with spaces.bpmn"),
         format!("{key}-prüfung-€.bpmn"),
-        format!("{key} 100%+&=;,'.bpmn"),
+        format!("{key} a/b;c d%22 100%+&=,'' it''s.bpmn"),
+        // an encoded word that the engine leaves alone: inside a name, in brackets, with a space
+        format!("{key}-a=?UTF-8?Q?b?=.bpmn"),
+        format!("{key}-(=?UTF-8?Q?a=20b?=).bpmn"),
+        format!("{key} =?UTF-8?Q?a b?=.bpmn"),
     ];
-    // a quote or a backslash would arrive with an escape character: refused, not sent changed
-    for bad in ["a \"q\".bpmn", "a\\b.bpmn"] {
-        assert!(matches!(
-            Upload::from_bytes(bad, "x"),
-            Err(operaton_rest_client::UploadError::QuoteOrBackslash)
-        ));
+    // names the engine would change are refused by the client, not sent: a quote or a backslash
+    // (kept with an escape character), white space at either end (cut off) and an encoded word
+    // (`=?UTF-8?Q?a=20b?=`, decoded)
+    for (bad, kind) in [
+        ("a \"q\".bpmn", "quote"),
+        ("a\\b.bpmn", "backslash"),
+        ("trailing\\", "backslash"),
+        (" lead.bpmn", "space"),
+        ("trail.bpmn ", "space"),
+        ("=?UTF-8?Q?a=20b?=.bpmn", "word"),
+        ("=?UTF-8?B?YWJj?=", "word"),
+        ("=?UTF-8?Q?a?b=20c?=.bpmn", "word with a ? inside"),
+    ] {
+        assert!(Upload::from_bytes(bad, "x").is_err(), "{kind}: {bad:?}");
     }
     for name in names {
         let bpmn = BPMN.replace("rust-rest-it", &unique("rrn"));
@@ -747,7 +765,7 @@ async fn an_upload_name_with_spaces_umlauts_and_quotes_arrives_unchanged() {
         let id = j(&created)["id"].as_str().unwrap().to_owned();
         let resources = deployment_api::get_deployment_resources(
             &configuration,
-            deployment_api::GetDeploymentResourcesParams { id: id.clone() },
+            deployment_api::GetDeploymentResourcesParams::new(id.clone()),
         )
         .await
         .unwrap();
@@ -760,9 +778,8 @@ async fn an_upload_name_with_spaces_umlauts_and_quotes_arrives_unchanged() {
         deployment_api::delete_deployment(
             &configuration,
             deployment_api::DeleteDeploymentParams {
-                id,
                 cascade: Some(true),
-                ..Default::default()
+                ..deployment_api::DeleteDeploymentParams::new(id)
             },
         )
         .await
@@ -809,9 +826,9 @@ async fn a_png_diagram_is_read_back_byte_for_byte() {
         .unwrap();
     let diagram = process_definition_api::get_process_definition_diagram(
         &configuration,
-        process_definition_api::GetProcessDefinitionDiagramParams {
-            id: definition["id"].as_str().unwrap().to_owned(),
-        },
+        process_definition_api::GetProcessDefinitionDiagramParams::new(
+            definition["id"].as_str().unwrap().to_owned(),
+        ),
     )
     .await
     .unwrap();
@@ -820,9 +837,8 @@ async fn a_png_diagram_is_read_back_byte_for_byte() {
     deployment_api::delete_deployment(
         &configuration,
         deployment_api::DeleteDeploymentParams {
-            id: deployment_id,
             cascade: Some(true),
-            ..Default::default()
+            ..deployment_api::DeleteDeploymentParams::new(deployment_id)
         },
     )
     .await
@@ -830,11 +846,13 @@ async fn a_png_diagram_is_read_back_byte_for_byte() {
 }
 
 /// What the engine does with a body field it does not know. The typed models cannot carry
-/// one, so this is sent with the configuration's client.
+/// one, so this is sent with the configuration's client. The counts are restricted to a process
+/// key of this test, so that other tests on the same engine do not change them.
 #[tokio::test]
 async fn an_unknown_field_in_a_query_body_is_ignored_by_the_engine() {
-    let configuration = engine();
-    support::ready(&configuration).await;
+    let deployed = Deployed::new().await;
+    deployed.start("unknown-field", json!({})).await;
+    let configuration = deployed.configuration.clone();
     let count = |body: Value| {
         let configuration = configuration.clone();
         async move {
@@ -853,16 +871,54 @@ async fn an_unknown_field_in_a_query_body_is_ignored_by_the_engine() {
             (status, text)
         }
     };
-    let all = count(json!({})).await;
-    let unknown = count(json!({"noSuchField": "x"})).await;
-    assert_eq!(all.0, 200, "{all:?}");
+    let own = json!({"processDefinitionKey": deployed.key});
+    let all = count(own.clone()).await;
+    assert_eq!(all, (200, r#"{"count":1}"#.to_owned()));
+    let mut with_unknown = own;
+    with_unknown["noSuchField"] = json!("x");
     assert_eq!(
-        unknown, all,
-        "an unknown field is ignored: the count is that of no filter"
+        count(with_unknown).await,
+        all,
+        "an unknown field is ignored: the count is that of the known filter"
     );
     // a field the engine knows narrows the result: the comparison above is not vacuous
     let none = count(json!({"processDefinitionKey": "no-such-process-key"})).await;
     assert_eq!(none, (200, r#"{"count":0}"#.to_owned()));
+    deployed.delete().await;
+}
+
+/// Doubles written as Double variables are read back as the same number, digit for digit.
+#[tokio::test]
+async fn doubles_round_trip_exactly() {
+    let deployed = Deployed::new().await;
+    let numbers: [f64; 5] = [
+        907.3038322028689,
+        0.9046212365765801,
+        0.1,
+        1e22,
+        123456789.12345678,
+    ];
+    let variables: serde_json::Map<String, Value> = numbers
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (format!("d{i}"), json!({"value": n, "type": "Double"})))
+        .collect();
+    let id = deployed.start("doubles", Value::Object(variables)).await;
+    let read = process_instance_api::get_process_instance_variables(
+        &deployed.configuration,
+        process_instance_api::GetProcessInstanceVariablesParams::new(id),
+    )
+    .await
+    .unwrap();
+    for (i, n) in numbers.iter().enumerate() {
+        let value = read[&format!("d{i}")].value.clone().flatten().unwrap();
+        assert_eq!(
+            value.as_f64().unwrap().to_bits(),
+            n.to_bits(),
+            "{n}: {value}"
+        );
+    }
+    deployed.delete().await;
 }
 
 /// A deployed form that the engine answers as JSON arrives as the exact text it was deployed with:
@@ -912,16 +968,14 @@ async fn a_deployed_form_arrives_as_the_exact_text() {
 
     let by_id = process_definition_api::get_deployed_start_form(
         &configuration,
-        process_definition_api::GetDeployedStartFormParams {
-            id: definition_id.clone(),
-        },
+        process_definition_api::GetDeployedStartFormParams::new(definition_id.clone()),
     )
     .await
     .unwrap();
     assert_eq!(by_id, form, "by id");
     let by_key = process_definition_api::get_deployed_start_form_by_key(
         &configuration,
-        process_definition_api::GetDeployedStartFormByKeyParams { key: key.clone() },
+        process_definition_api::GetDeployedStartFormByKeyParams::new(key.clone()),
     )
     .await
     .unwrap();
@@ -930,8 +984,8 @@ async fn a_deployed_form_arrives_as_the_exact_text() {
     let instance = process_definition_api::start_process_instance_by_key(
         &configuration,
         process_definition_api::StartProcessInstanceByKeyParams {
-            key: key.clone(),
             start_process_instance_dto: Some(models::StartProcessInstanceDto::new()),
+            ..process_definition_api::StartProcessInstanceByKeyParams::new(key.clone())
         },
     )
     .await
@@ -948,7 +1002,7 @@ async fn a_deployed_form_arrives_as_the_exact_text() {
     let task_id = task[0].id.clone().flatten().unwrap();
     let on_task = task_api::get_deployed_form(
         &configuration,
-        task_api::GetDeployedFormParams { id: task_id },
+        task_api::GetDeployedFormParams::new(task_id),
     )
     .await
     .unwrap();
@@ -956,9 +1010,8 @@ async fn a_deployed_form_arrives_as_the_exact_text() {
     deployment_api::delete_deployment(
         &configuration,
         deployment_api::DeleteDeploymentParams {
-            id: deployment_id,
             cascade: Some(true),
-            ..Default::default()
+            ..deployment_api::DeleteDeploymentParams::new(deployment_id)
         },
     )
     .await

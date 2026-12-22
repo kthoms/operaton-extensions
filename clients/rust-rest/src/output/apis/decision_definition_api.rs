@@ -19,23 +19,37 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 /// struct for passing parameters to the method [`evaluate_decision_by_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct EvaluateDecisionByIdParams {
     /// The id of the decision definition to be evaluated.
     pub id: String,
     pub evaluate_decision_dto: Option<models::EvaluateDecisionDto>
 }
 
+impl EvaluateDecisionByIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, evaluate_decision_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`evaluate_decision_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct EvaluateDecisionByKeyParams {
     /// The key of the decision definition (the latest version thereof) to be evaluated.
     pub key: String,
     pub evaluate_decision_dto: Option<models::EvaluateDecisionDto>
 }
 
+impl EvaluateDecisionByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key, evaluate_decision_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`evaluate_decision_by_key_and_tenant`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct EvaluateDecisionByKeyAndTenantParams {
     /// The key of the decision definition (the latest version thereof) to be evaluated.
     pub key: String,
@@ -44,22 +58,43 @@ pub struct EvaluateDecisionByKeyAndTenantParams {
     pub evaluate_decision_dto: Option<models::EvaluateDecisionDto>
 }
 
+impl EvaluateDecisionByKeyAndTenantParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id, evaluate_decision_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_decision_definition_by_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDecisionDefinitionByIdParams {
     /// The id of the decision definition to be retrieved.
     pub id: String
 }
 
+impl GetDecisionDefinitionByIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_decision_definition_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDecisionDefinitionByKeyParams {
     /// The key of the decision definition (the latest version thereof) to be retrieved.
     pub key: String
 }
 
+impl GetDecisionDefinitionByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key }
+    }
+}
+
 /// struct for passing parameters to the method [`get_decision_definition_by_key_and_tenant_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDecisionDefinitionByKeyAndTenantIdParams {
     /// The key of the decision definition (the latest version thereof) to be retrieved.
     pub key: String,
@@ -67,22 +102,43 @@ pub struct GetDecisionDefinitionByKeyAndTenantIdParams {
     pub tenant_id: String
 }
 
+impl GetDecisionDefinitionByKeyAndTenantIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_decision_definition_diagram`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDecisionDefinitionDiagramParams {
     /// The id of the process definition.
     pub id: String
 }
 
+impl GetDecisionDefinitionDiagramParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_decision_definition_diagram_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDecisionDefinitionDiagramByKeyParams {
     /// The key of the decision definition (the latest version thereof) to be retrieved.
     pub key: String
 }
 
+impl GetDecisionDefinitionDiagramByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key }
+    }
+}
+
 /// struct for passing parameters to the method [`get_decision_definition_diagram_by_key_and_tenant`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDecisionDefinitionDiagramByKeyAndTenantParams {
     /// The key of the decision definition (the latest version thereof) to be retrieved.
     pub key: String,
@@ -90,27 +146,55 @@ pub struct GetDecisionDefinitionDiagramByKeyAndTenantParams {
     pub tenant_id: String
 }
 
+impl GetDecisionDefinitionDiagramByKeyAndTenantParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_decision_definition_dmn_xml_by_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDecisionDefinitionDmnXmlByIdParams {
     /// The id of the decision definition.
     pub id: String
 }
 
+impl GetDecisionDefinitionDmnXmlByIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
+}
+
 /// struct for passing parameters to the method [`get_decision_definition_dmn_xml_by_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDecisionDefinitionDmnXmlByKeyParams {
     /// The key of the decision definition (the latest version thereof).
     pub key: String
 }
 
+impl GetDecisionDefinitionDmnXmlByKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key }
+    }
+}
+
 /// struct for passing parameters to the method [`get_decision_definition_dmn_xml_by_key_and_tenant`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetDecisionDefinitionDmnXmlByKeyAndTenantParams {
     /// The key of the decision definition (the latest version thereof).
     pub key: String,
     /// The id of the tenant the decision definition belongs to.
     pub tenant_id: String
+}
+
+impl GetDecisionDefinitionDmnXmlByKeyAndTenantParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id }
+    }
 }
 
 /// struct for passing parameters to the method [`get_decision_definitions`]
@@ -224,29 +308,50 @@ pub struct GetDecisionDefinitionsCountParams {
 }
 
 /// struct for passing parameters to the method [`update_history_time_to_live_by_decision_definition_id`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UpdateHistoryTimeToLiveByDecisionDefinitionIdParams {
     /// The id of the decision definition to change history time to live.
     pub id: String,
     pub history_time_to_live_dto: Option<models::HistoryTimeToLiveDto>
 }
 
+impl UpdateHistoryTimeToLiveByDecisionDefinitionIdParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, history_time_to_live_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`update_history_time_to_live_by_decision_definition_key`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UpdateHistoryTimeToLiveByDecisionDefinitionKeyParams {
     /// The key of the decision definitions to change history time to live.
     pub key: String,
     pub history_time_to_live_dto: Option<models::HistoryTimeToLiveDto>
 }
 
+impl UpdateHistoryTimeToLiveByDecisionDefinitionKeyParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String) -> Self {
+        Self { key, history_time_to_live_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`update_history_time_to_live_by_decision_definition_key_and_tenant`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct UpdateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantParams {
     /// The key of the decision definitions to change history time to live.
     pub key: String,
     /// The id of the tenant the decision definition belongs to.
     pub tenant_id: String,
     pub history_time_to_live_dto: Option<models::HistoryTimeToLiveDto>
+}
+
+impl UpdateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(key: String, tenant_id: String) -> Self {
+        Self { key, tenant_id, history_time_to_live_dto: None }
+    }
 }
 
 
@@ -439,6 +544,7 @@ pub async fn evaluate_decision_by_id(configuration: &configuration::Configuratio
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -449,9 +555,9 @@ pub async fn evaluate_decision_by_id(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -473,6 +579,7 @@ pub async fn evaluate_decision_by_key(configuration: &configuration::Configurati
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -483,9 +590,9 @@ pub async fn evaluate_decision_by_key(configuration: &configuration::Configurati
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -507,6 +614,7 @@ pub async fn evaluate_decision_by_key_and_tenant(configuration: &configuration::
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -517,9 +625,9 @@ pub async fn evaluate_decision_by_key_and_tenant(configuration: &configuration::
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;std::collections::HashMap&lt;String, models::VariableValueDto&gt;&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -540,6 +648,7 @@ pub async fn get_decision_definition_by_id(configuration: &configuration::Config
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -550,9 +659,9 @@ pub async fn get_decision_definition_by_id(configuration: &configuration::Config
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DecisionDefinitionDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DecisionDefinitionDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DecisionDefinitionDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DecisionDefinitionDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -573,6 +682,7 @@ pub async fn get_decision_definition_by_key(configuration: &configuration::Confi
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -583,9 +693,9 @@ pub async fn get_decision_definition_by_key(configuration: &configuration::Confi
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DecisionDefinitionDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DecisionDefinitionDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DecisionDefinitionDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DecisionDefinitionDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -606,6 +716,7 @@ pub async fn get_decision_definition_by_key_and_tenant_id(configuration: &config
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -616,9 +727,9 @@ pub async fn get_decision_definition_by_key_and_tenant_id(configuration: &config
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DecisionDefinitionDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DecisionDefinitionDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DecisionDefinitionDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DecisionDefinitionDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -639,6 +750,7 @@ pub async fn get_decision_definition_diagram(configuration: &configuration::Conf
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
@@ -661,6 +773,7 @@ pub async fn get_decision_definition_diagram_by_key(configuration: &configuratio
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
@@ -683,6 +796,7 @@ pub async fn get_decision_definition_diagram_by_key_and_tenant(configuration: &c
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
@@ -705,6 +819,7 @@ pub async fn get_decision_definition_dmn_xml_by_id(configuration: &configuration
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -715,9 +830,9 @@ pub async fn get_decision_definition_dmn_xml_by_id(configuration: &configuration
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DecisionDefinitionDiagramDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DecisionDefinitionDiagramDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DecisionDefinitionDiagramDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DecisionDefinitionDiagramDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -738,6 +853,7 @@ pub async fn get_decision_definition_dmn_xml_by_key(configuration: &configuratio
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -748,9 +864,9 @@ pub async fn get_decision_definition_dmn_xml_by_key(configuration: &configuratio
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DecisionDefinitionDiagramDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DecisionDefinitionDiagramDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DecisionDefinitionDiagramDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DecisionDefinitionDiagramDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -771,6 +887,7 @@ pub async fn get_decision_definition_dmn_xml_by_key_and_tenant(configuration: &c
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -781,9 +898,9 @@ pub async fn get_decision_definition_dmn_xml_by_key_and_tenant(configuration: &c
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DecisionDefinitionDiagramDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DecisionDefinitionDiagramDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::DecisionDefinitionDiagramDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::DecisionDefinitionDiagramDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -885,6 +1002,7 @@ pub async fn get_decision_definitions(configuration: &configuration::Configurati
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -895,9 +1013,9 @@ pub async fn get_decision_definitions(configuration: &configuration::Configurati
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::DecisionDefinitionDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::DecisionDefinitionDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::DecisionDefinitionDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::DecisionDefinitionDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -987,6 +1105,7 @@ pub async fn get_decision_definitions_count(configuration: &configuration::Confi
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -997,9 +1116,9 @@ pub async fn get_decision_definitions_count(configuration: &configuration::Confi
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -1021,6 +1140,7 @@ pub async fn update_history_time_to_live_by_decision_definition_id(configuration
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -1044,6 +1164,7 @@ pub async fn update_history_time_to_live_by_decision_definition_key(configuratio
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -1067,6 +1188,7 @@ pub async fn update_history_time_to_live_by_decision_definition_key_and_tenant(c
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -1079,9 +1201,9 @@ pub async fn update_history_time_to_live_by_decision_definition_key_and_tenant(c
 impl crate::error::ErrorEntity for EvaluateDecisionByIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1090,9 +1212,9 @@ impl crate::error::ErrorEntity for EvaluateDecisionByIdError {
 impl crate::error::ErrorEntity for EvaluateDecisionByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1101,9 +1223,9 @@ impl crate::error::ErrorEntity for EvaluateDecisionByKeyError {
 impl crate::error::ErrorEntity for EvaluateDecisionByKeyAndTenantError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1112,9 +1234,9 @@ impl crate::error::ErrorEntity for EvaluateDecisionByKeyAndTenantError {
 impl crate::error::ErrorEntity for GetDecisionDefinitionByIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1123,9 +1245,9 @@ impl crate::error::ErrorEntity for GetDecisionDefinitionByIdError {
 impl crate::error::ErrorEntity for GetDecisionDefinitionByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1134,9 +1256,9 @@ impl crate::error::ErrorEntity for GetDecisionDefinitionByKeyError {
 impl crate::error::ErrorEntity for GetDecisionDefinitionByKeyAndTenantIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1145,9 +1267,9 @@ impl crate::error::ErrorEntity for GetDecisionDefinitionByKeyAndTenantIdError {
 impl crate::error::ErrorEntity for GetDecisionDefinitionDiagramError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1156,9 +1278,9 @@ impl crate::error::ErrorEntity for GetDecisionDefinitionDiagramError {
 impl crate::error::ErrorEntity for GetDecisionDefinitionDiagramByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1167,9 +1289,9 @@ impl crate::error::ErrorEntity for GetDecisionDefinitionDiagramByKeyError {
 impl crate::error::ErrorEntity for GetDecisionDefinitionDiagramByKeyAndTenantError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1178,9 +1300,9 @@ impl crate::error::ErrorEntity for GetDecisionDefinitionDiagramByKeyAndTenantErr
 impl crate::error::ErrorEntity for GetDecisionDefinitionDmnXmlByIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1189,9 +1311,9 @@ impl crate::error::ErrorEntity for GetDecisionDefinitionDmnXmlByIdError {
 impl crate::error::ErrorEntity for GetDecisionDefinitionDmnXmlByKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1200,9 +1322,9 @@ impl crate::error::ErrorEntity for GetDecisionDefinitionDmnXmlByKeyError {
 impl crate::error::ErrorEntity for GetDecisionDefinitionDmnXmlByKeyAndTenantError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1211,9 +1333,9 @@ impl crate::error::ErrorEntity for GetDecisionDefinitionDmnXmlByKeyAndTenantErro
 impl crate::error::ErrorEntity for GetDecisionDefinitionsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1222,9 +1344,9 @@ impl crate::error::ErrorEntity for GetDecisionDefinitionsError {
 impl crate::error::ErrorEntity for GetDecisionDefinitionsCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1233,10 +1355,10 @@ impl crate::error::ErrorEntity for GetDecisionDefinitionsCountError {
 impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByDecisionDefinitionIdError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1245,10 +1367,10 @@ impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByDecisionDefinitionId
 impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByDecisionDefinitionKeyError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1257,10 +1379,10 @@ impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByDecisionDefinitionKe
 impl crate::error::ErrorEntity for UpdateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

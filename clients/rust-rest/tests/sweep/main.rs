@@ -91,8 +91,8 @@ async fn every_get_operation_without_required_parameters_answers() {
     process_definition_api::start_process_instance_by_key(
         &configuration,
         process_definition_api::StartProcessInstanceByKeyParams {
-            key: key.to_owned(),
             start_process_instance_dto: Some(start),
+            ..process_definition_api::StartProcessInstanceByKeyParams::new(key.to_owned())
         },
     )
     .await
@@ -107,10 +107,10 @@ async fn every_get_operation_without_required_parameters_answers() {
     external_task_api::complete_external_task_resource(
         &configuration,
         external_task_api::CompleteExternalTaskResourceParams {
-            id: task_id.to_owned(),
             complete_external_task_dto: Some(
                 serde_json::from_value(json!({"workerId": "sweep"})).unwrap(),
             ),
+            ..external_task_api::CompleteExternalTaskResourceParams::new(task_id.to_owned())
         },
     )
     .await
@@ -120,9 +120,8 @@ async fn every_get_operation_without_required_parameters_answers() {
     deployment_api::delete_deployment(
         &configuration,
         deployment_api::DeleteDeploymentParams {
-            id: deployment_id.to_owned(),
             cascade: Some(true),
-            ..Default::default()
+            ..deployment_api::DeleteDeploymentParams::new(deployment_id.to_owned())
         },
     )
     .await

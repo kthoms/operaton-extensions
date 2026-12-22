@@ -127,6 +127,16 @@ impl fmt::Debug for Configuration {
 /// The REST root as it is kept: an http or https URL without user info, query and fragment,
 /// without a trailing slash. No message repeats the URL: it may carry a secret.
 fn check_base_url(base_url: &str) -> Result<String, ConfigurationError> {
+    // the URL parser cleans up what it reads (white space at the ends, a line break, a backslash
+    // as a slash), so the text that is kept must be the text that was checked
+    if base_url
+        .chars()
+        .any(|c| c.is_whitespace() || c.is_control() || c == '\\')
+    {
+        return Err(ConfigurationError::new(
+            "the base URL has white space, a control character or a backslash",
+        ));
+    }
     let url = reqwest::Url::parse(base_url)
         .map_err(|_| ConfigurationError::new("the base URL is not a valid URL"))?;
     if url.scheme() != "http" && url.scheme() != "https" {
@@ -173,10 +183,23 @@ fn check_timeout(timeout: Duration) -> Result<(), ConfigurationError> {
     Ok(())
 }
 
+/// The user agent is a header value. What the platform cannot send (a line break, a control
+/// character, a non-ASCII letter: `HeaderValue` refuses them) and what the receiver would change
+/// (a space or tab at either end is cut off as optional white space) is refused by name before
+/// anything is sent. What works on the wire (an empty value, a tab inside) is not refused.
 fn check_user_agent(user_agent: &str) -> Result<(), ConfigurationError> {
+    if user_agent.trim_matches([' ', '\t']) != user_agent {
+        return Err(ConfigurationError::new(
+            "the user_agent has a space or tab at an end, which the receiver would cut off",
+        ));
+    }
     reqwest::header::HeaderValue::from_str(user_agent)
         .map(|_| ())
-        .map_err(|_| ConfigurationError::new("the user agent is not valid in a header"))
+        .map_err(|_| {
+            ConfigurationError::new(
+                "the user_agent is not valid in a header (a line break, a control character or a non-ASCII character)",
+            )
+        })
 }
 
 impl Configuration {
@@ -213,7 +236,11 @@ impl Configuration {
 
     /// The HTTP client of this configuration, for a request of your own (a CSV report, several
     /// files in one deployment). It never follows redirects. The credentials of the configuration
-    /// are not added to what you send with it.
+    /// and its user agent are not added to what you send with it, **but the default headers that
+    /// `client_builder` set are** (an API key, an `Authorization`): do not send a request of your own
+    /// to another host with it when those headers carry a secret. It has **no deadline**: set one on
+    /// every request (`.timeout(Duration::from_secs(30))`), the configuration's `timeout()` is only
+    /// applied to the calls of this crate.
     pub fn client(&self) -> &reqwest::Client {
         &self.client
     }
@@ -347,7 +374,9 @@ impl ConfigurationBuilder {
     /// Changes the `reqwest::ClientBuilder` the configuration's HTTP client is built from: a
     /// proxy, root certificates, default headers (an API key for a gateway), pool settings. The
     /// redirect policy is set **after** your function runs and is never "follow": a 3xx is an error
-    /// of the call, whatever you set. There is no way to pass a ready-made `reqwest::Client`, which
+    /// of the call, whatever you set. A `timeout` and a `user_agent` set in the function have **no
+    /// effect** on the calls of this crate: they are set on every request from the configuration
+    /// (`ConfigurationBuilder::timeout`, `ConfigurationBuilder::user_agent`). There is no way to pass a ready-made `reqwest::Client`, which
     /// could follow redirects; to give one client other credentials use the `with_*` methods of
     /// [`Configuration`].
     pub fn client_builder(

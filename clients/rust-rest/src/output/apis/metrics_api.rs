@@ -26,7 +26,7 @@ pub struct DeleteTaskMetricsParams {
 }
 
 /// struct for passing parameters to the method [`get_metrics`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetMetricsParams {
     /// The name of the metric.
     pub metrics_name: String,
@@ -34,6 +34,13 @@ pub struct GetMetricsParams {
     pub start_date: Option<chrono::DateTime<chrono::FixedOffset>>,
     /// The end date (exclusive).
     pub end_date: Option<chrono::DateTime<chrono::FixedOffset>>
+}
+
+impl GetMetricsParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(metrics_name: String) -> Self {
+        Self { metrics_name, start_date: None, end_date: None }
+    }
 }
 
 /// struct for passing parameters to the method [`interval`]
@@ -105,6 +112,7 @@ pub async fn delete_task_metrics(configuration: &configuration::Configuration, p
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -133,6 +141,7 @@ pub async fn get_metrics(configuration: &configuration::Configuration, params: G
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -143,9 +152,9 @@ pub async fn get_metrics(configuration: &configuration::Configuration, params: G
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::MetricsResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::MetricsResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::MetricsResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::MetricsResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -190,6 +199,7 @@ pub async fn interval(configuration: &configuration::Configuration, params: Inte
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -200,9 +210,9 @@ pub async fn interval(configuration: &configuration::Configuration, params: Inte
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::MetricsIntervalResultDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::MetricsIntervalResultDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::MetricsIntervalResultDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::MetricsIntervalResultDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -213,9 +223,9 @@ pub async fn interval(configuration: &configuration::Configuration, params: Inte
 impl crate::error::ErrorEntity for DeleteTaskMetricsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            403 => serde_json::from_str(body).ok().map(Self::Status403),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            403 => crate::http::parse_model(body).ok().map(Self::Status403),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -224,8 +234,8 @@ impl crate::error::ErrorEntity for DeleteTaskMetricsError {
 impl crate::error::ErrorEntity for GetMetricsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -234,9 +244,9 @@ impl crate::error::ErrorEntity for GetMetricsError {
 impl crate::error::ErrorEntity for IntervalError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }

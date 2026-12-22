@@ -74,8 +74,8 @@ async fn first_program_and_dates_and_variables() -> Result<(), Box<dyn std::erro
     let started = process_definition_api::start_process_instance_by_key(
         &configuration,
         process_definition_api::StartProcessInstanceByKeyParams {
-            key: hello.to_owned(),
             start_process_instance_dto: Some(start),
+            ..process_definition_api::StartProcessInstanceByKeyParams::new(hello.to_owned())
         },
     )
     .await?;
@@ -84,8 +84,8 @@ async fn first_program_and_dates_and_variables() -> Result<(), Box<dyn std::erro
     let variables = process_instance_api::get_process_instance_variables(
         &configuration,
         process_instance_api::GetProcessInstanceVariablesParams {
-            id: id.to_owned(),
             deserialize_values: Some(false),
+            ..process_instance_api::GetProcessInstanceVariablesParams::new(id.to_owned())
         },
     )
     .await?;
@@ -95,6 +95,18 @@ async fn first_program_and_dates_and_variables() -> Result<(), Box<dyn std::erro
         variables["dueText"].value.clone().flatten(),
         Some(json!("2030-01-23T13:42:42.000+0200"))
     );
+
+    // --- README: a call with an optional parameter
+    let tasks = task_api::get_tasks(
+        &configuration,
+        task_api::GetTasksParams {
+            assignee: Some("demo".to_owned()),
+            max_results: Some(10),
+            ..Default::default()
+        },
+    )
+    .await?;
+    assert!(tasks.len() <= 10);
 
     // --- README: dates
     use operaton_rest_client::chrono::DateTime;
@@ -123,10 +135,7 @@ async fn first_program_and_dates_and_variables() -> Result<(), Box<dyn std::erro
         .ok_or("no task was locked")?;
     operaton_rest_client::apis::external_task_api::complete_external_task_resource(
         &configuration,
-        operaton_rest_client::apis::external_task_api::CompleteExternalTaskResourceParams {
-            id: task_id.to_owned(),
-            complete_external_task_dto: Some(serde_json::from_value(json!({"workerId": worker}))?),
-        },
+        operaton_rest_client::apis::external_task_api::CompleteExternalTaskResourceParams { complete_external_task_dto: Some(serde_json::from_value(json!({"workerId": worker}))?), ..operaton_rest_client::apis::external_task_api::CompleteExternalTaskResourceParams::new(task_id.to_owned()) },
     )
     .await?;
 
@@ -149,8 +158,8 @@ async fn first_program_and_dates_and_variables() -> Result<(), Box<dyn std::erro
     task_api::update_task(
         &configuration,
         task_api::UpdateTaskParams {
-            id: task_id.to_owned(),
             task_dto: Some(serde_json::from_value(task)?),
+            ..task_api::UpdateTaskParams::new(task_id.to_owned())
         },
     )
     .await?;
@@ -162,9 +171,8 @@ async fn first_program_and_dates_and_variables() -> Result<(), Box<dyn std::erro
     deployment_api::delete_deployment(
         &configuration,
         deployment_api::DeleteDeploymentParams {
-            id: deployment_id.to_owned(),
             cascade: Some(true),
-            ..Default::default()
+            ..deployment_api::DeleteDeploymentParams::new(deployment_id.to_owned())
         },
     )
     .await?;
@@ -190,9 +198,7 @@ async fn authentication_errors_binary_and_timeouts() -> Result<(), Box<dyn std::
     // --- README: errors
     match process_instance_api::get_process_instance(
         &configuration,
-        process_instance_api::GetProcessInstanceParams {
-            id: "does-not-exist".to_owned(),
-        },
+        process_instance_api::GetProcessInstanceParams::new("does-not-exist".to_owned()),
     )
     .await
     {
@@ -211,9 +217,7 @@ async fn authentication_errors_binary_and_timeouts() -> Result<(), Box<dyn std::
     let (deployment_id, key) = deploy(&configuration, "binary").await;
     let diagram = process_definition_api::get_process_definition_diagram_by_key(
         &configuration,
-        process_definition_api::GetProcessDefinitionDiagramByKeyParams {
-            key: key.to_owned(),
-        },
+        process_definition_api::GetProcessDefinitionDiagramByKeyParams::new(key.to_owned()),
     )
     .await?;
     if diagram.status() != 204 {
@@ -225,8 +229,8 @@ async fn authentication_errors_binary_and_timeouts() -> Result<(), Box<dyn std::
     let started = process_definition_api::start_process_instance_by_key(
         &configuration,
         process_definition_api::StartProcessInstanceByKeyParams {
-            key: key.to_owned(),
             start_process_instance_dto: Some(models::StartProcessInstanceDto::new()),
+            ..process_definition_api::StartProcessInstanceByKeyParams::new(key.to_owned())
         },
     )
     .await?;
@@ -237,19 +241,21 @@ async fn authentication_errors_binary_and_timeouts() -> Result<(), Box<dyn std::
     process_instance_api::set_process_instance_variable_binary(
         &configuration,
         process_instance_api::SetProcessInstanceVariableBinaryParams {
-            id: id.to_owned(),
-            var_name: "attachment".to_owned(),
             data: Some(attachment),
             value_type: Some("File".to_owned()),
+            ..process_instance_api::SetProcessInstanceVariableBinaryParams::new(
+                id.to_owned(),
+                "attachment".to_owned(),
+            )
         },
     )
     .await?;
     let back = process_instance_api::get_process_instance_variable_binary(
         &configuration,
-        process_instance_api::GetProcessInstanceVariableBinaryParams {
-            id: id.to_owned(),
-            var_name: "attachment".to_owned(),
-        },
+        process_instance_api::GetProcessInstanceVariableBinaryParams::new(
+            id.to_owned(),
+            "attachment".to_owned(),
+        ),
     )
     .await?;
     assert_eq!(back.bytes().await?.to_vec(), pdf_bytes);
@@ -258,7 +264,7 @@ async fn authentication_errors_binary_and_timeouts() -> Result<(), Box<dyn std::
     let file = dir.join("order.bpmn");
     std::fs::write(&file, BPMN.replace("rust-rest-it", &format!("{key}-file")))?;
     let from_file = Upload::from_path(&file).await?;
-    deployment_api::create_deployment(
+    let orders = deployment_api::create_deployment(
         &configuration,
         deployment_api::CreateDeploymentParams {
             deployment_name: Some("orders".to_owned()),
@@ -268,12 +274,22 @@ async fn authentication_errors_binary_and_timeouts() -> Result<(), Box<dyn std::
     )
     .await?;
     std::fs::remove_dir_all(&dir)?;
+    // the deployment of the snippet is removed again, so that nothing is left on the engine
     deployment_api::delete_deployment(
         &configuration,
         deployment_api::DeleteDeploymentParams {
-            id: deployment_id.to_owned(),
             cascade: Some(true),
-            ..Default::default()
+            ..deployment_api::DeleteDeploymentParams::new(
+                orders.id.flatten().ok_or("no deployment id")?,
+            )
+        },
+    )
+    .await?;
+    deployment_api::delete_deployment(
+        &configuration,
+        deployment_api::DeleteDeploymentParams {
+            cascade: Some(true),
+            ..deployment_api::DeleteDeploymentParams::new(deployment_id.to_owned())
         },
     )
     .await?;

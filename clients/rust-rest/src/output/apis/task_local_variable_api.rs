@@ -19,7 +19,7 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 /// struct for passing parameters to the method [`delete_task_local_variable`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DeleteTaskLocalVariableParams {
     /// The id of the task to delete the variable from.
     pub id: String,
@@ -27,8 +27,15 @@ pub struct DeleteTaskLocalVariableParams {
     pub var_name: String
 }
 
+impl DeleteTaskLocalVariableParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, var_name: String) -> Self {
+        Self { id, var_name }
+    }
+}
+
 /// struct for passing parameters to the method [`get_task_local_variable`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetTaskLocalVariableParams {
     /// The id of the task to retrieve the variable from.
     pub id: String,
@@ -38,8 +45,15 @@ pub struct GetTaskLocalVariableParams {
     pub deserialize_value: Option<bool>
 }
 
+impl GetTaskLocalVariableParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, var_name: String) -> Self {
+        Self { id, var_name, deserialize_value: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_task_local_variable_binary`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetTaskLocalVariableBinaryParams {
     /// The id of the task to retrieve the variable for.
     pub id: String,
@@ -47,8 +61,15 @@ pub struct GetTaskLocalVariableBinaryParams {
     pub var_name: String
 }
 
+impl GetTaskLocalVariableBinaryParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, var_name: String) -> Self {
+        Self { id, var_name }
+    }
+}
+
 /// struct for passing parameters to the method [`get_task_local_variables`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetTaskLocalVariablesParams {
     /// The id of the task to retrieve the variables from.
     pub id: String,
@@ -56,16 +77,30 @@ pub struct GetTaskLocalVariablesParams {
     pub deserialize_values: Option<bool>
 }
 
+impl GetTaskLocalVariablesParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, deserialize_values: None }
+    }
+}
+
 /// struct for passing parameters to the method [`modify_task_local_variables`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct ModifyTaskLocalVariablesParams {
     /// The id of the task to set variables for.
     pub id: String,
     pub patch_variables_dto: Option<models::PatchVariablesDto>
 }
 
+impl ModifyTaskLocalVariablesParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, patch_variables_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`put_task_local_variable`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct PutTaskLocalVariableParams {
     /// The id of the task to set the variable for.
     pub id: String,
@@ -74,8 +109,15 @@ pub struct PutTaskLocalVariableParams {
     pub variable_value_dto: Option<models::VariableValueDto>
 }
 
+impl PutTaskLocalVariableParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, var_name: String) -> Self {
+        Self { id, var_name, variable_value_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`set_binary_task_local_variable`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct SetBinaryTaskLocalVariableParams {
     /// The id of the task to retrieve the variable for.
     pub id: String,
@@ -85,6 +127,13 @@ pub struct SetBinaryTaskLocalVariableParams {
     pub data: Option<crate::upload::Upload>,
     /// The name of the variable type. Either Bytes for a byte array variable or File for a file variable.
     pub value_type: Option<String>
+}
+
+impl SetBinaryTaskLocalVariableParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, var_name: String) -> Self {
+        Self { id, var_name, data: None, value_type: None }
+    }
 }
 
 
@@ -172,6 +221,7 @@ pub async fn delete_task_local_variable(configuration: &configuration::Configura
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -197,6 +247,7 @@ pub async fn get_task_local_variable(configuration: &configuration::Configuratio
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -207,9 +258,9 @@ pub async fn get_task_local_variable(configuration: &configuration::Configuratio
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::VariableValueDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::VariableValueDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::VariableValueDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::VariableValueDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -230,6 +281,7 @@ pub async fn get_task_local_variable_binary(configuration: &configuration::Confi
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
@@ -255,6 +307,7 @@ pub async fn get_task_local_variables(configuration: &configuration::Configurati
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -265,9 +318,9 @@ pub async fn get_task_local_variables(configuration: &configuration::Configurati
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -289,6 +342,7 @@ pub async fn modify_task_local_variables(configuration: &configuration::Configur
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -312,6 +366,7 @@ pub async fn put_task_local_variable(configuration: &configuration::Configuratio
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -342,6 +397,7 @@ pub async fn set_binary_task_local_variable(configuration: &configuration::Confi
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -354,8 +410,8 @@ pub async fn set_binary_task_local_variable(configuration: &configuration::Confi
 impl crate::error::ErrorEntity for DeleteTaskLocalVariableError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -364,9 +420,9 @@ impl crate::error::ErrorEntity for DeleteTaskLocalVariableError {
 impl crate::error::ErrorEntity for GetTaskLocalVariableError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -375,10 +431,10 @@ impl crate::error::ErrorEntity for GetTaskLocalVariableError {
 impl crate::error::ErrorEntity for GetTaskLocalVariableBinaryError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -387,8 +443,8 @@ impl crate::error::ErrorEntity for GetTaskLocalVariableBinaryError {
 impl crate::error::ErrorEntity for GetTaskLocalVariablesError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -397,9 +453,9 @@ impl crate::error::ErrorEntity for GetTaskLocalVariablesError {
 impl crate::error::ErrorEntity for ModifyTaskLocalVariablesError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -408,9 +464,9 @@ impl crate::error::ErrorEntity for ModifyTaskLocalVariablesError {
 impl crate::error::ErrorEntity for PutTaskLocalVariableError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -419,9 +475,9 @@ impl crate::error::ErrorEntity for PutTaskLocalVariableError {
 impl crate::error::ErrorEntity for SetBinaryTaskLocalVariableError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }

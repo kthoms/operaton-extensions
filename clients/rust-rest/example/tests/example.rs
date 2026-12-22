@@ -36,9 +36,7 @@ async fn the_expense_approval_runs_end_to_end() {
     );
     let (status, kind, message) = summary.second_completion;
     assert_eq!(status, EXPECTED_STATUS);
-    assert!(
-        !kind.is_empty() && message.contains("task"),
-        "{kind}: {message}"
-    );
+    assert_eq!(kind, "RestException");
+    assert!(message.contains("Cannot find task with id"), "{message}");
     assert!(!summary.deployment_id.is_empty());
 }

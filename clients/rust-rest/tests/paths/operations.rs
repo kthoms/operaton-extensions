@@ -37,1577 +37,1171 @@ fn refused<T, E>(result: Result<T, Error<E>>) -> bool {
 pub async fn call_all(configuration: &Configuration, value: &str) -> Vec<Call> {
     let mut calls = Vec::new();
     {
-        let mut params = apis::authorization_api::AvailableOperationsAuthorizationInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::authorization_api::AvailableOperationsAuthorizationInstanceParams::new(value.to_owned());
         calls.push(Call { function: "authorization_api::available_operations_authorization_instance", field: "id", refused: refused(apis::authorization_api::available_operations_authorization_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::authorization_api::DeleteAuthorizationParams::default();
-        params.id = value.to_owned();
+        let params = apis::authorization_api::DeleteAuthorizationParams::new(value.to_owned());
         calls.push(Call { function: "authorization_api::delete_authorization", field: "id", refused: refused(apis::authorization_api::delete_authorization(configuration, params).await) });
     }
     {
-        let mut params = apis::authorization_api::GetAuthorizationParams::default();
-        params.id = value.to_owned();
+        let params = apis::authorization_api::GetAuthorizationParams::new(value.to_owned());
         calls.push(Call { function: "authorization_api::get_authorization", field: "id", refused: refused(apis::authorization_api::get_authorization(configuration, params).await) });
     }
     {
-        let mut params = apis::authorization_api::UpdateAuthorizationParams::default();
-        params.id = value.to_owned();
+        let params = apis::authorization_api::UpdateAuthorizationParams::new(value.to_owned());
         calls.push(Call { function: "authorization_api::update_authorization", field: "id", refused: refused(apis::authorization_api::update_authorization(configuration, params).await) });
     }
     {
-        let mut params = apis::batch_api::DeleteBatchParams::default();
-        params.id = value.to_owned();
+        let params = apis::batch_api::DeleteBatchParams::new(value.to_owned());
         calls.push(Call { function: "batch_api::delete_batch", field: "id", refused: refused(apis::batch_api::delete_batch(configuration, params).await) });
     }
     {
-        let mut params = apis::batch_api::GetBatchParams::default();
-        params.id = value.to_owned();
+        let params = apis::batch_api::GetBatchParams::new(value.to_owned());
         calls.push(Call { function: "batch_api::get_batch", field: "id", refused: refused(apis::batch_api::get_batch(configuration, params).await) });
     }
     {
-        let mut params = apis::batch_api::UpdateBatchSuspensionStateParams::default();
-        params.id = value.to_owned();
+        let params = apis::batch_api::UpdateBatchSuspensionStateParams::new(value.to_owned());
         calls.push(Call { function: "batch_api::update_batch_suspension_state", field: "id", refused: refused(apis::batch_api::update_batch_suspension_state(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::EvaluateDecisionByIdParams::default();
-        params.id = value.to_owned();
+        let params = apis::decision_definition_api::EvaluateDecisionByIdParams::new(value.to_owned());
         calls.push(Call { function: "decision_definition_api::evaluate_decision_by_id", field: "id", refused: refused(apis::decision_definition_api::evaluate_decision_by_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::EvaluateDecisionByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::decision_definition_api::EvaluateDecisionByKeyParams::new(value.to_owned());
         calls.push(Call { function: "decision_definition_api::evaluate_decision_by_key", field: "key", refused: refused(apis::decision_definition_api::evaluate_decision_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::EvaluateDecisionByKeyAndTenantParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::decision_definition_api::EvaluateDecisionByKeyAndTenantParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "decision_definition_api::evaluate_decision_by_key_and_tenant", field: "key", refused: refused(apis::decision_definition_api::evaluate_decision_by_key_and_tenant(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::EvaluateDecisionByKeyAndTenantParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::decision_definition_api::EvaluateDecisionByKeyAndTenantParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "decision_definition_api::evaluate_decision_by_key_and_tenant", field: "tenant_id", refused: refused(apis::decision_definition_api::evaluate_decision_by_key_and_tenant(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::GetDecisionDefinitionByIdParams::default();
-        params.id = value.to_owned();
+        let params = apis::decision_definition_api::GetDecisionDefinitionByIdParams::new(value.to_owned());
         calls.push(Call { function: "decision_definition_api::get_decision_definition_by_id", field: "id", refused: refused(apis::decision_definition_api::get_decision_definition_by_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::GetDecisionDefinitionByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::decision_definition_api::GetDecisionDefinitionByKeyParams::new(value.to_owned());
         calls.push(Call { function: "decision_definition_api::get_decision_definition_by_key", field: "key", refused: refused(apis::decision_definition_api::get_decision_definition_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::GetDecisionDefinitionByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::decision_definition_api::GetDecisionDefinitionByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "decision_definition_api::get_decision_definition_by_key_and_tenant_id", field: "key", refused: refused(apis::decision_definition_api::get_decision_definition_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::GetDecisionDefinitionByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::decision_definition_api::GetDecisionDefinitionByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "decision_definition_api::get_decision_definition_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::decision_definition_api::get_decision_definition_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::GetDecisionDefinitionDiagramParams::default();
-        params.id = value.to_owned();
+        let params = apis::decision_definition_api::GetDecisionDefinitionDiagramParams::new(value.to_owned());
         calls.push(Call { function: "decision_definition_api::get_decision_definition_diagram", field: "id", refused: refused(apis::decision_definition_api::get_decision_definition_diagram(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::GetDecisionDefinitionDiagramByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::decision_definition_api::GetDecisionDefinitionDiagramByKeyParams::new(value.to_owned());
         calls.push(Call { function: "decision_definition_api::get_decision_definition_diagram_by_key", field: "key", refused: refused(apis::decision_definition_api::get_decision_definition_diagram_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::GetDecisionDefinitionDiagramByKeyAndTenantParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::decision_definition_api::GetDecisionDefinitionDiagramByKeyAndTenantParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "decision_definition_api::get_decision_definition_diagram_by_key_and_tenant", field: "key", refused: refused(apis::decision_definition_api::get_decision_definition_diagram_by_key_and_tenant(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::GetDecisionDefinitionDiagramByKeyAndTenantParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::decision_definition_api::GetDecisionDefinitionDiagramByKeyAndTenantParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "decision_definition_api::get_decision_definition_diagram_by_key_and_tenant", field: "tenant_id", refused: refused(apis::decision_definition_api::get_decision_definition_diagram_by_key_and_tenant(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::GetDecisionDefinitionDmnXmlByIdParams::default();
-        params.id = value.to_owned();
+        let params = apis::decision_definition_api::GetDecisionDefinitionDmnXmlByIdParams::new(value.to_owned());
         calls.push(Call { function: "decision_definition_api::get_decision_definition_dmn_xml_by_id", field: "id", refused: refused(apis::decision_definition_api::get_decision_definition_dmn_xml_by_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::GetDecisionDefinitionDmnXmlByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::decision_definition_api::GetDecisionDefinitionDmnXmlByKeyParams::new(value.to_owned());
         calls.push(Call { function: "decision_definition_api::get_decision_definition_dmn_xml_by_key", field: "key", refused: refused(apis::decision_definition_api::get_decision_definition_dmn_xml_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::GetDecisionDefinitionDmnXmlByKeyAndTenantParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::decision_definition_api::GetDecisionDefinitionDmnXmlByKeyAndTenantParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "decision_definition_api::get_decision_definition_dmn_xml_by_key_and_tenant", field: "key", refused: refused(apis::decision_definition_api::get_decision_definition_dmn_xml_by_key_and_tenant(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::GetDecisionDefinitionDmnXmlByKeyAndTenantParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::decision_definition_api::GetDecisionDefinitionDmnXmlByKeyAndTenantParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "decision_definition_api::get_decision_definition_dmn_xml_by_key_and_tenant", field: "tenant_id", refused: refused(apis::decision_definition_api::get_decision_definition_dmn_xml_by_key_and_tenant(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::UpdateHistoryTimeToLiveByDecisionDefinitionIdParams::default();
-        params.id = value.to_owned();
+        let params = apis::decision_definition_api::UpdateHistoryTimeToLiveByDecisionDefinitionIdParams::new(value.to_owned());
         calls.push(Call { function: "decision_definition_api::update_history_time_to_live_by_decision_definition_id", field: "id", refused: refused(apis::decision_definition_api::update_history_time_to_live_by_decision_definition_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::UpdateHistoryTimeToLiveByDecisionDefinitionKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::decision_definition_api::UpdateHistoryTimeToLiveByDecisionDefinitionKeyParams::new(value.to_owned());
         calls.push(Call { function: "decision_definition_api::update_history_time_to_live_by_decision_definition_key", field: "key", refused: refused(apis::decision_definition_api::update_history_time_to_live_by_decision_definition_key(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::UpdateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::decision_definition_api::UpdateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "decision_definition_api::update_history_time_to_live_by_decision_definition_key_and_tenant", field: "key", refused: refused(apis::decision_definition_api::update_history_time_to_live_by_decision_definition_key_and_tenant(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_definition_api::UpdateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::decision_definition_api::UpdateHistoryTimeToLiveByDecisionDefinitionKeyAndTenantParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "decision_definition_api::update_history_time_to_live_by_decision_definition_key_and_tenant", field: "tenant_id", refused: refused(apis::decision_definition_api::update_history_time_to_live_by_decision_definition_key_and_tenant(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionByIdParams::default();
-        params.id = value.to_owned();
+        let params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionByIdParams::new(value.to_owned());
         calls.push(Call { function: "decision_requirements_definition_api::get_decision_requirements_definition_by_id", field: "id", refused: refused(apis::decision_requirements_definition_api::get_decision_requirements_definition_by_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionByKeyParams::new(value.to_owned());
         calls.push(Call { function: "decision_requirements_definition_api::get_decision_requirements_definition_by_key", field: "key", refused: refused(apis::decision_requirements_definition_api::get_decision_requirements_definition_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "decision_requirements_definition_api::get_decision_requirements_definition_by_key_and_tenant_id", field: "key", refused: refused(apis::decision_requirements_definition_api::get_decision_requirements_definition_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "decision_requirements_definition_api::get_decision_requirements_definition_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::decision_requirements_definition_api::get_decision_requirements_definition_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDiagramByIdParams::default();
-        params.id = value.to_owned();
+        let params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDiagramByIdParams::new(value.to_owned());
         calls.push(Call { function: "decision_requirements_definition_api::get_decision_requirements_definition_diagram_by_id", field: "id", refused: refused(apis::decision_requirements_definition_api::get_decision_requirements_definition_diagram_by_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDiagramByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDiagramByKeyParams::new(value.to_owned());
         calls.push(Call { function: "decision_requirements_definition_api::get_decision_requirements_definition_diagram_by_key", field: "key", refused: refused(apis::decision_requirements_definition_api::get_decision_requirements_definition_diagram_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDiagramByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDiagramByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "decision_requirements_definition_api::get_decision_requirements_definition_diagram_by_key_and_tenant_id", field: "key", refused: refused(apis::decision_requirements_definition_api::get_decision_requirements_definition_diagram_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDiagramByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDiagramByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "decision_requirements_definition_api::get_decision_requirements_definition_diagram_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::decision_requirements_definition_api::get_decision_requirements_definition_diagram_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDmnXmlByIdParams::default();
-        params.id = value.to_owned();
+        let params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDmnXmlByIdParams::new(value.to_owned());
         calls.push(Call { function: "decision_requirements_definition_api::get_decision_requirements_definition_dmn_xml_by_id", field: "id", refused: refused(apis::decision_requirements_definition_api::get_decision_requirements_definition_dmn_xml_by_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDmnXmlByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDmnXmlByKeyParams::new(value.to_owned());
         calls.push(Call { function: "decision_requirements_definition_api::get_decision_requirements_definition_dmn_xml_by_key", field: "key", refused: refused(apis::decision_requirements_definition_api::get_decision_requirements_definition_dmn_xml_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDmnXmlByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDmnXmlByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "decision_requirements_definition_api::get_decision_requirements_definition_dmn_xml_by_key_and_tenant_id", field: "key", refused: refused(apis::decision_requirements_definition_api::get_decision_requirements_definition_dmn_xml_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDmnXmlByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::decision_requirements_definition_api::GetDecisionRequirementsDefinitionDmnXmlByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "decision_requirements_definition_api::get_decision_requirements_definition_dmn_xml_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::decision_requirements_definition_api::get_decision_requirements_definition_dmn_xml_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::deployment_api::DeleteDeploymentParams::default();
-        params.id = value.to_owned();
+        let params = apis::deployment_api::DeleteDeploymentParams::new(value.to_owned());
         calls.push(Call { function: "deployment_api::delete_deployment", field: "id", refused: refused(apis::deployment_api::delete_deployment(configuration, params).await) });
     }
     {
-        let mut params = apis::deployment_api::GetDeploymentParams::default();
-        params.id = value.to_owned();
+        let params = apis::deployment_api::GetDeploymentParams::new(value.to_owned());
         calls.push(Call { function: "deployment_api::get_deployment", field: "id", refused: refused(apis::deployment_api::get_deployment(configuration, params).await) });
     }
     {
-        let mut params = apis::deployment_api::GetDeploymentResourceParams::default();
-        params.id = value.to_owned();
-        params.resource_id = "x".to_owned();
+        let params = apis::deployment_api::GetDeploymentResourceParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "deployment_api::get_deployment_resource", field: "id", refused: refused(apis::deployment_api::get_deployment_resource(configuration, params).await) });
     }
     {
-        let mut params = apis::deployment_api::GetDeploymentResourceParams::default();
-        params.id = "x".to_owned();
-        params.resource_id = value.to_owned();
+        let params = apis::deployment_api::GetDeploymentResourceParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "deployment_api::get_deployment_resource", field: "resource_id", refused: refused(apis::deployment_api::get_deployment_resource(configuration, params).await) });
     }
     {
-        let mut params = apis::deployment_api::GetDeploymentResourceDataParams::default();
-        params.id = value.to_owned();
-        params.resource_id = "x".to_owned();
+        let params = apis::deployment_api::GetDeploymentResourceDataParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "deployment_api::get_deployment_resource_data", field: "id", refused: refused(apis::deployment_api::get_deployment_resource_data(configuration, params).await) });
     }
     {
-        let mut params = apis::deployment_api::GetDeploymentResourceDataParams::default();
-        params.id = "x".to_owned();
-        params.resource_id = value.to_owned();
+        let params = apis::deployment_api::GetDeploymentResourceDataParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "deployment_api::get_deployment_resource_data", field: "resource_id", refused: refused(apis::deployment_api::get_deployment_resource_data(configuration, params).await) });
     }
     {
-        let mut params = apis::deployment_api::GetDeploymentResourcesParams::default();
-        params.id = value.to_owned();
+        let params = apis::deployment_api::GetDeploymentResourcesParams::new(value.to_owned());
         calls.push(Call { function: "deployment_api::get_deployment_resources", field: "id", refused: refused(apis::deployment_api::get_deployment_resources(configuration, params).await) });
     }
     {
-        let mut params = apis::deployment_api::RedeployParams::default();
-        params.id = value.to_owned();
+        let params = apis::deployment_api::RedeployParams::new(value.to_owned());
         calls.push(Call { function: "deployment_api::redeploy", field: "id", refused: refused(apis::deployment_api::redeploy(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::CreateIncidentParams::default();
-        params.id = value.to_owned();
+        let params = apis::execution_api::CreateIncidentParams::new(value.to_owned());
         calls.push(Call { function: "execution_api::create_incident", field: "id", refused: refused(apis::execution_api::create_incident(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::DeleteLocalExecutionVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::execution_api::DeleteLocalExecutionVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "execution_api::delete_local_execution_variable", field: "id", refused: refused(apis::execution_api::delete_local_execution_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::DeleteLocalExecutionVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::execution_api::DeleteLocalExecutionVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "execution_api::delete_local_execution_variable", field: "var_name", refused: refused(apis::execution_api::delete_local_execution_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::GetExecutionParams::default();
-        params.id = value.to_owned();
+        let params = apis::execution_api::GetExecutionParams::new(value.to_owned());
         calls.push(Call { function: "execution_api::get_execution", field: "id", refused: refused(apis::execution_api::get_execution(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::GetLocalExecutionVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::execution_api::GetLocalExecutionVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "execution_api::get_local_execution_variable", field: "id", refused: refused(apis::execution_api::get_local_execution_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::GetLocalExecutionVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::execution_api::GetLocalExecutionVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "execution_api::get_local_execution_variable", field: "var_name", refused: refused(apis::execution_api::get_local_execution_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::GetLocalExecutionVariableBinaryParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::execution_api::GetLocalExecutionVariableBinaryParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "execution_api::get_local_execution_variable_binary", field: "id", refused: refused(apis::execution_api::get_local_execution_variable_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::GetLocalExecutionVariableBinaryParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::execution_api::GetLocalExecutionVariableBinaryParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "execution_api::get_local_execution_variable_binary", field: "var_name", refused: refused(apis::execution_api::get_local_execution_variable_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::GetLocalExecutionVariablesParams::default();
-        params.id = value.to_owned();
+        let params = apis::execution_api::GetLocalExecutionVariablesParams::new(value.to_owned());
         calls.push(Call { function: "execution_api::get_local_execution_variables", field: "id", refused: refused(apis::execution_api::get_local_execution_variables(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::GetMessageEventSubscriptionParams::default();
-        params.id = value.to_owned();
-        params.message_name = "x".to_owned();
+        let params = apis::execution_api::GetMessageEventSubscriptionParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "execution_api::get_message_event_subscription", field: "id", refused: refused(apis::execution_api::get_message_event_subscription(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::GetMessageEventSubscriptionParams::default();
-        params.id = "x".to_owned();
-        params.message_name = value.to_owned();
+        let params = apis::execution_api::GetMessageEventSubscriptionParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "execution_api::get_message_event_subscription", field: "message_name", refused: refused(apis::execution_api::get_message_event_subscription(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::ModifyLocalExecutionVariablesParams::default();
-        params.id = value.to_owned();
+        let params = apis::execution_api::ModifyLocalExecutionVariablesParams::new(value.to_owned());
         calls.push(Call { function: "execution_api::modify_local_execution_variables", field: "id", refused: refused(apis::execution_api::modify_local_execution_variables(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::PutLocalExecutionVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::execution_api::PutLocalExecutionVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "execution_api::put_local_execution_variable", field: "id", refused: refused(apis::execution_api::put_local_execution_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::PutLocalExecutionVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::execution_api::PutLocalExecutionVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "execution_api::put_local_execution_variable", field: "var_name", refused: refused(apis::execution_api::put_local_execution_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::SetLocalExecutionVariableBinaryParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::execution_api::SetLocalExecutionVariableBinaryParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "execution_api::set_local_execution_variable_binary", field: "id", refused: refused(apis::execution_api::set_local_execution_variable_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::SetLocalExecutionVariableBinaryParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::execution_api::SetLocalExecutionVariableBinaryParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "execution_api::set_local_execution_variable_binary", field: "var_name", refused: refused(apis::execution_api::set_local_execution_variable_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::SignalExecutionParams::default();
-        params.id = value.to_owned();
+        let params = apis::execution_api::SignalExecutionParams::new(value.to_owned());
         calls.push(Call { function: "execution_api::signal_execution", field: "id", refused: refused(apis::execution_api::signal_execution(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::TriggerEventParams::default();
-        params.id = value.to_owned();
-        params.message_name = "x".to_owned();
+        let params = apis::execution_api::TriggerEventParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "execution_api::trigger_event", field: "id", refused: refused(apis::execution_api::trigger_event(configuration, params).await) });
     }
     {
-        let mut params = apis::execution_api::TriggerEventParams::default();
-        params.id = "x".to_owned();
-        params.message_name = value.to_owned();
+        let params = apis::execution_api::TriggerEventParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "execution_api::trigger_event", field: "message_name", refused: refused(apis::execution_api::trigger_event(configuration, params).await) });
     }
     {
-        let mut params = apis::external_task_api::CompleteExternalTaskResourceParams::default();
-        params.id = value.to_owned();
+        let params = apis::external_task_api::CompleteExternalTaskResourceParams::new(value.to_owned());
         calls.push(Call { function: "external_task_api::complete_external_task_resource", field: "id", refused: refused(apis::external_task_api::complete_external_task_resource(configuration, params).await) });
     }
     {
-        let mut params = apis::external_task_api::ExtendLockParams::default();
-        params.id = value.to_owned();
+        let params = apis::external_task_api::ExtendLockParams::new(value.to_owned());
         calls.push(Call { function: "external_task_api::extend_lock", field: "id", refused: refused(apis::external_task_api::extend_lock(configuration, params).await) });
     }
     {
-        let mut params = apis::external_task_api::GetExternalTaskParams::default();
-        params.id = value.to_owned();
+        let params = apis::external_task_api::GetExternalTaskParams::new(value.to_owned());
         calls.push(Call { function: "external_task_api::get_external_task", field: "id", refused: refused(apis::external_task_api::get_external_task(configuration, params).await) });
     }
     {
-        let mut params = apis::external_task_api::GetExternalTaskErrorDetailsParams::default();
-        params.id = value.to_owned();
+        let params = apis::external_task_api::GetExternalTaskErrorDetailsParams::new(value.to_owned());
         calls.push(Call { function: "external_task_api::get_external_task_error_details", field: "id", refused: refused(apis::external_task_api::get_external_task_error_details(configuration, params).await) });
     }
     {
-        let mut params = apis::external_task_api::HandleExternalTaskBpmnErrorParams::default();
-        params.id = value.to_owned();
+        let params = apis::external_task_api::HandleExternalTaskBpmnErrorParams::new(value.to_owned());
         calls.push(Call { function: "external_task_api::handle_external_task_bpmn_error", field: "id", refused: refused(apis::external_task_api::handle_external_task_bpmn_error(configuration, params).await) });
     }
     {
-        let mut params = apis::external_task_api::HandleFailureParams::default();
-        params.id = value.to_owned();
+        let params = apis::external_task_api::HandleFailureParams::new(value.to_owned());
         calls.push(Call { function: "external_task_api::handle_failure", field: "id", refused: refused(apis::external_task_api::handle_failure(configuration, params).await) });
     }
     {
-        let mut params = apis::external_task_api::LockParams::default();
-        params.id = value.to_owned();
+        let params = apis::external_task_api::LockParams::new(value.to_owned());
         calls.push(Call { function: "external_task_api::lock", field: "id", refused: refused(apis::external_task_api::lock(configuration, params).await) });
     }
     {
-        let mut params = apis::external_task_api::SetExternalTaskResourcePriorityParams::default();
-        params.id = value.to_owned();
+        let params = apis::external_task_api::SetExternalTaskResourcePriorityParams::new(value.to_owned());
         calls.push(Call { function: "external_task_api::set_external_task_resource_priority", field: "id", refused: refused(apis::external_task_api::set_external_task_resource_priority(configuration, params).await) });
     }
     {
-        let mut params = apis::external_task_api::SetExternalTaskResourceRetriesParams::default();
-        params.id = value.to_owned();
+        let params = apis::external_task_api::SetExternalTaskResourceRetriesParams::new(value.to_owned());
         calls.push(Call { function: "external_task_api::set_external_task_resource_retries", field: "id", refused: refused(apis::external_task_api::set_external_task_resource_retries(configuration, params).await) });
     }
     {
-        let mut params = apis::external_task_api::UnlockParams::default();
-        params.id = value.to_owned();
+        let params = apis::external_task_api::UnlockParams::new(value.to_owned());
         calls.push(Call { function: "external_task_api::unlock", field: "id", refused: refused(apis::external_task_api::unlock(configuration, params).await) });
     }
     {
-        let mut params = apis::filter_api::DeleteFilterParams::default();
-        params.id = value.to_owned();
+        let params = apis::filter_api::DeleteFilterParams::new(value.to_owned());
         calls.push(Call { function: "filter_api::delete_filter", field: "id", refused: refused(apis::filter_api::delete_filter(configuration, params).await) });
     }
     {
-        let mut params = apis::filter_api::ExecuteFilterCountParams::default();
-        params.id = value.to_owned();
+        let params = apis::filter_api::ExecuteFilterCountParams::new(value.to_owned());
         calls.push(Call { function: "filter_api::execute_filter_count", field: "id", refused: refused(apis::filter_api::execute_filter_count(configuration, params).await) });
     }
     {
-        let mut params = apis::filter_api::ExecuteFilterListParams::default();
-        params.id = value.to_owned();
+        let params = apis::filter_api::ExecuteFilterListParams::new(value.to_owned());
         calls.push(Call { function: "filter_api::execute_filter_list", field: "id", refused: refused(apis::filter_api::execute_filter_list(configuration, params).await) });
     }
     {
-        let mut params = apis::filter_api::ExecuteFilterSingleResultParams::default();
-        params.id = value.to_owned();
+        let params = apis::filter_api::ExecuteFilterSingleResultParams::new(value.to_owned());
         calls.push(Call { function: "filter_api::execute_filter_single_result", field: "id", refused: refused(apis::filter_api::execute_filter_single_result(configuration, params).await) });
     }
     {
-        let mut params = apis::filter_api::FilterResourceOptionsSingleParams::default();
-        params.id = value.to_owned();
+        let params = apis::filter_api::FilterResourceOptionsSingleParams::new(value.to_owned());
         calls.push(Call { function: "filter_api::filter_resource_options_single", field: "id", refused: refused(apis::filter_api::filter_resource_options_single(configuration, params).await) });
     }
     {
-        let mut params = apis::filter_api::GetSingleFilterParams::default();
-        params.id = value.to_owned();
+        let params = apis::filter_api::GetSingleFilterParams::new(value.to_owned());
         calls.push(Call { function: "filter_api::get_single_filter", field: "id", refused: refused(apis::filter_api::get_single_filter(configuration, params).await) });
     }
     {
-        let mut params = apis::filter_api::PostExecuteFilterCountParams::default();
-        params.id = value.to_owned();
+        let params = apis::filter_api::PostExecuteFilterCountParams::new(value.to_owned());
         calls.push(Call { function: "filter_api::post_execute_filter_count", field: "id", refused: refused(apis::filter_api::post_execute_filter_count(configuration, params).await) });
     }
     {
-        let mut params = apis::filter_api::PostExecuteFilterListParams::default();
-        params.id = value.to_owned();
+        let params = apis::filter_api::PostExecuteFilterListParams::new(value.to_owned());
         calls.push(Call { function: "filter_api::post_execute_filter_list", field: "id", refused: refused(apis::filter_api::post_execute_filter_list(configuration, params).await) });
     }
     {
-        let mut params = apis::filter_api::PostExecuteFilterSingleResultParams::default();
-        params.id = value.to_owned();
+        let params = apis::filter_api::PostExecuteFilterSingleResultParams::new(value.to_owned());
         calls.push(Call { function: "filter_api::post_execute_filter_single_result", field: "id", refused: refused(apis::filter_api::post_execute_filter_single_result(configuration, params).await) });
     }
     {
-        let mut params = apis::filter_api::UpdateFilterParams::default();
-        params.id = value.to_owned();
+        let params = apis::filter_api::UpdateFilterParams::new(value.to_owned());
         calls.push(Call { function: "filter_api::update_filter", field: "id", refused: refused(apis::filter_api::update_filter(configuration, params).await) });
     }
     {
-        let mut params = apis::group_api::AvailableGroupInstanceOperationsParams::default();
-        params.id = value.to_owned();
+        let params = apis::group_api::AvailableGroupInstanceOperationsParams::new(value.to_owned());
         calls.push(Call { function: "group_api::available_group_instance_operations", field: "id", refused: refused(apis::group_api::available_group_instance_operations(configuration, params).await) });
     }
     {
-        let mut params = apis::group_api::AvailableGroupMembersOperationsParams::default();
-        params.id = value.to_owned();
+        let params = apis::group_api::AvailableGroupMembersOperationsParams::new(value.to_owned());
         calls.push(Call { function: "group_api::available_group_members_operations", field: "id", refused: refused(apis::group_api::available_group_members_operations(configuration, params).await) });
     }
     {
-        let mut params = apis::group_api::CreateGroupMemberParams::default();
-        params.id = value.to_owned();
-        params.user_id = "x".to_owned();
+        let params = apis::group_api::CreateGroupMemberParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "group_api::create_group_member", field: "id", refused: refused(apis::group_api::create_group_member(configuration, params).await) });
     }
     {
-        let mut params = apis::group_api::CreateGroupMemberParams::default();
-        params.id = "x".to_owned();
-        params.user_id = value.to_owned();
+        let params = apis::group_api::CreateGroupMemberParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "group_api::create_group_member", field: "user_id", refused: refused(apis::group_api::create_group_member(configuration, params).await) });
     }
     {
-        let mut params = apis::group_api::DeleteGroupParams::default();
-        params.id = value.to_owned();
+        let params = apis::group_api::DeleteGroupParams::new(value.to_owned());
         calls.push(Call { function: "group_api::delete_group", field: "id", refused: refused(apis::group_api::delete_group(configuration, params).await) });
     }
     {
-        let mut params = apis::group_api::DeleteGroupMemberParams::default();
-        params.id = value.to_owned();
-        params.user_id = "x".to_owned();
+        let params = apis::group_api::DeleteGroupMemberParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "group_api::delete_group_member", field: "id", refused: refused(apis::group_api::delete_group_member(configuration, params).await) });
     }
     {
-        let mut params = apis::group_api::DeleteGroupMemberParams::default();
-        params.id = "x".to_owned();
-        params.user_id = value.to_owned();
+        let params = apis::group_api::DeleteGroupMemberParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "group_api::delete_group_member", field: "user_id", refused: refused(apis::group_api::delete_group_member(configuration, params).await) });
     }
     {
-        let mut params = apis::group_api::GetGroupParams::default();
-        params.id = value.to_owned();
+        let params = apis::group_api::GetGroupParams::new(value.to_owned());
         calls.push(Call { function: "group_api::get_group", field: "id", refused: refused(apis::group_api::get_group(configuration, params).await) });
     }
     {
-        let mut params = apis::group_api::UpdateGroupParams::default();
-        params.id = value.to_owned();
+        let params = apis::group_api::UpdateGroupParams::new(value.to_owned());
         calls.push(Call { function: "group_api::update_group", field: "id", refused: refused(apis::group_api::update_group(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_activity_instance_api::GetHistoricActivityInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_activity_instance_api::GetHistoricActivityInstanceParams::new(value.to_owned());
         calls.push(Call { function: "historic_activity_instance_api::get_historic_activity_instance", field: "id", refused: refused(apis::historic_activity_instance_api::get_historic_activity_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_batch_api::DeleteHistoricBatchParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_batch_api::DeleteHistoricBatchParams::new(value.to_owned());
         calls.push(Call { function: "historic_batch_api::delete_historic_batch", field: "id", refused: refused(apis::historic_batch_api::delete_historic_batch(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_batch_api::GetHistoricBatchParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_batch_api::GetHistoricBatchParams::new(value.to_owned());
         calls.push(Call { function: "historic_batch_api::get_historic_batch", field: "id", refused: refused(apis::historic_batch_api::get_historic_batch(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_decision_instance_api::GetHistoricDecisionInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_decision_instance_api::GetHistoricDecisionInstanceParams::new(value.to_owned());
         calls.push(Call { function: "historic_decision_instance_api::get_historic_decision_instance", field: "id", refused: refused(apis::historic_decision_instance_api::get_historic_decision_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_decision_requirements_definition_api::GetDecisionStatisticsParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_decision_requirements_definition_api::GetDecisionStatisticsParams::new(value.to_owned());
         calls.push(Call { function: "historic_decision_requirements_definition_api::get_decision_statistics", field: "id", refused: refused(apis::historic_decision_requirements_definition_api::get_decision_statistics(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_detail_api::HistoricDetailParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_detail_api::HistoricDetailParams::new(value.to_owned());
         calls.push(Call { function: "historic_detail_api::historic_detail", field: "id", refused: refused(apis::historic_detail_api::historic_detail(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_detail_api::HistoricDetailBinaryParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_detail_api::HistoricDetailBinaryParams::new(value.to_owned());
         calls.push(Call { function: "historic_detail_api::historic_detail_binary", field: "id", refused: refused(apis::historic_detail_api::historic_detail_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_external_task_log_api::GetErrorDetailsHistoricExternalTaskLogParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_external_task_log_api::GetErrorDetailsHistoricExternalTaskLogParams::new(value.to_owned());
         calls.push(Call { function: "historic_external_task_log_api::get_error_details_historic_external_task_log", field: "id", refused: refused(apis::historic_external_task_log_api::get_error_details_historic_external_task_log(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_external_task_log_api::GetHistoricExternalTaskLogParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_external_task_log_api::GetHistoricExternalTaskLogParams::new(value.to_owned());
         calls.push(Call { function: "historic_external_task_log_api::get_historic_external_task_log", field: "id", refused: refused(apis::historic_external_task_log_api::get_historic_external_task_log(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_job_log_api::GetHistoricJobLogParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_job_log_api::GetHistoricJobLogParams::new(value.to_owned());
         calls.push(Call { function: "historic_job_log_api::get_historic_job_log", field: "id", refused: refused(apis::historic_job_log_api::get_historic_job_log(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_job_log_api::GetStacktraceHistoricJobLogParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_job_log_api::GetStacktraceHistoricJobLogParams::new(value.to_owned());
         calls.push(Call { function: "historic_job_log_api::get_stacktrace_historic_job_log", field: "id", refused: refused(apis::historic_job_log_api::get_stacktrace_historic_job_log(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_process_definition_api::GetHistoricActivityStatisticsParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_process_definition_api::GetHistoricActivityStatisticsParams::new(value.to_owned());
         calls.push(Call { function: "historic_process_definition_api::get_historic_activity_statistics", field: "id", refused: refused(apis::historic_process_definition_api::get_historic_activity_statistics(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_process_instance_api::DeleteHistoricProcessInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_process_instance_api::DeleteHistoricProcessInstanceParams::new(value.to_owned());
         calls.push(Call { function: "historic_process_instance_api::delete_historic_process_instance", field: "id", refused: refused(apis::historic_process_instance_api::delete_historic_process_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_process_instance_api::DeleteHistoricVariableInstancesOfHistoricProcessInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_process_instance_api::DeleteHistoricVariableInstancesOfHistoricProcessInstanceParams::new(value.to_owned());
         calls.push(Call { function: "historic_process_instance_api::delete_historic_variable_instances_of_historic_process_instance", field: "id", refused: refused(apis::historic_process_instance_api::delete_historic_variable_instances_of_historic_process_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_process_instance_api::GetHistoricProcessInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_process_instance_api::GetHistoricProcessInstanceParams::new(value.to_owned());
         calls.push(Call { function: "historic_process_instance_api::get_historic_process_instance", field: "id", refused: refused(apis::historic_process_instance_api::get_historic_process_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_user_operation_log_api::ClearAnnotationUserOperationLogParams::default();
-        params.operation_id = value.to_owned();
+        let params = apis::historic_user_operation_log_api::ClearAnnotationUserOperationLogParams::new(value.to_owned());
         calls.push(Call { function: "historic_user_operation_log_api::clear_annotation_user_operation_log", field: "operation_id", refused: refused(apis::historic_user_operation_log_api::clear_annotation_user_operation_log(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_user_operation_log_api::SetAnnotationUserOperationLogParams::default();
-        params.operation_id = value.to_owned();
+        let params = apis::historic_user_operation_log_api::SetAnnotationUserOperationLogParams::new(value.to_owned());
         calls.push(Call { function: "historic_user_operation_log_api::set_annotation_user_operation_log", field: "operation_id", refused: refused(apis::historic_user_operation_log_api::set_annotation_user_operation_log(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_variable_instance_api::DeleteHistoricVariableInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_variable_instance_api::DeleteHistoricVariableInstanceParams::new(value.to_owned());
         calls.push(Call { function: "historic_variable_instance_api::delete_historic_variable_instance", field: "id", refused: refused(apis::historic_variable_instance_api::delete_historic_variable_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_variable_instance_api::GetHistoricVariableInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_variable_instance_api::GetHistoricVariableInstanceParams::new(value.to_owned());
         calls.push(Call { function: "historic_variable_instance_api::get_historic_variable_instance", field: "id", refused: refused(apis::historic_variable_instance_api::get_historic_variable_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::historic_variable_instance_api::GetHistoricVariableInstanceBinaryParams::default();
-        params.id = value.to_owned();
+        let params = apis::historic_variable_instance_api::GetHistoricVariableInstanceBinaryParams::new(value.to_owned());
         calls.push(Call { function: "historic_variable_instance_api::get_historic_variable_instance_binary", field: "id", refused: refused(apis::historic_variable_instance_api::get_historic_variable_instance_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::incident_api::ClearIncidentAnnotationParams::default();
-        params.id = value.to_owned();
+        let params = apis::incident_api::ClearIncidentAnnotationParams::new(value.to_owned());
         calls.push(Call { function: "incident_api::clear_incident_annotation", field: "id", refused: refused(apis::incident_api::clear_incident_annotation(configuration, params).await) });
     }
     {
-        let mut params = apis::incident_api::GetIncidentParams::default();
-        params.id = value.to_owned();
+        let params = apis::incident_api::GetIncidentParams::new(value.to_owned());
         calls.push(Call { function: "incident_api::get_incident", field: "id", refused: refused(apis::incident_api::get_incident(configuration, params).await) });
     }
     {
-        let mut params = apis::incident_api::ResolveIncidentParams::default();
-        params.id = value.to_owned();
+        let params = apis::incident_api::ResolveIncidentParams::new(value.to_owned());
         calls.push(Call { function: "incident_api::resolve_incident", field: "id", refused: refused(apis::incident_api::resolve_incident(configuration, params).await) });
     }
     {
-        let mut params = apis::incident_api::SetIncidentAnnotationParams::default();
-        params.id = value.to_owned();
+        let params = apis::incident_api::SetIncidentAnnotationParams::new(value.to_owned());
         calls.push(Call { function: "incident_api::set_incident_annotation", field: "id", refused: refused(apis::incident_api::set_incident_annotation(configuration, params).await) });
     }
     {
-        let mut params = apis::job_api::DeleteJobParams::default();
-        params.id = value.to_owned();
+        let params = apis::job_api::DeleteJobParams::new(value.to_owned());
         calls.push(Call { function: "job_api::delete_job", field: "id", refused: refused(apis::job_api::delete_job(configuration, params).await) });
     }
     {
-        let mut params = apis::job_api::ExecuteJobParams::default();
-        params.id = value.to_owned();
+        let params = apis::job_api::ExecuteJobParams::new(value.to_owned());
         calls.push(Call { function: "job_api::execute_job", field: "id", refused: refused(apis::job_api::execute_job(configuration, params).await) });
     }
     {
-        let mut params = apis::job_api::GetJobParams::default();
-        params.id = value.to_owned();
+        let params = apis::job_api::GetJobParams::new(value.to_owned());
         calls.push(Call { function: "job_api::get_job", field: "id", refused: refused(apis::job_api::get_job(configuration, params).await) });
     }
     {
-        let mut params = apis::job_api::GetStacktraceParams::default();
-        params.id = value.to_owned();
+        let params = apis::job_api::GetStacktraceParams::new(value.to_owned());
         calls.push(Call { function: "job_api::get_stacktrace", field: "id", refused: refused(apis::job_api::get_stacktrace(configuration, params).await) });
     }
     {
-        let mut params = apis::job_api::RecalculateDuedateParams::default();
-        params.id = value.to_owned();
+        let params = apis::job_api::RecalculateDuedateParams::new(value.to_owned());
         calls.push(Call { function: "job_api::recalculate_duedate", field: "id", refused: refused(apis::job_api::recalculate_duedate(configuration, params).await) });
     }
     {
-        let mut params = apis::job_api::SetJobDuedateParams::default();
-        params.id = value.to_owned();
+        let params = apis::job_api::SetJobDuedateParams::new(value.to_owned());
         calls.push(Call { function: "job_api::set_job_duedate", field: "id", refused: refused(apis::job_api::set_job_duedate(configuration, params).await) });
     }
     {
-        let mut params = apis::job_api::SetJobPriorityParams::default();
-        params.id = value.to_owned();
+        let params = apis::job_api::SetJobPriorityParams::new(value.to_owned());
         calls.push(Call { function: "job_api::set_job_priority", field: "id", refused: refused(apis::job_api::set_job_priority(configuration, params).await) });
     }
     {
-        let mut params = apis::job_api::SetJobRetriesParams::default();
-        params.id = value.to_owned();
+        let params = apis::job_api::SetJobRetriesParams::new(value.to_owned());
         calls.push(Call { function: "job_api::set_job_retries", field: "id", refused: refused(apis::job_api::set_job_retries(configuration, params).await) });
     }
     {
-        let mut params = apis::job_api::UpdateJobSuspensionStateParams::default();
-        params.id = value.to_owned();
+        let params = apis::job_api::UpdateJobSuspensionStateParams::new(value.to_owned());
         calls.push(Call { function: "job_api::update_job_suspension_state", field: "id", refused: refused(apis::job_api::update_job_suspension_state(configuration, params).await) });
     }
     {
-        let mut params = apis::job_definition_api::GetJobDefinitionParams::default();
-        params.id = value.to_owned();
+        let params = apis::job_definition_api::GetJobDefinitionParams::new(value.to_owned());
         calls.push(Call { function: "job_definition_api::get_job_definition", field: "id", refused: refused(apis::job_definition_api::get_job_definition(configuration, params).await) });
     }
     {
-        let mut params = apis::job_definition_api::SetJobPriorityJobDefinitionParams::default();
-        params.id = value.to_owned();
+        let params = apis::job_definition_api::SetJobPriorityJobDefinitionParams::new(value.to_owned());
         calls.push(Call { function: "job_definition_api::set_job_priority_job_definition", field: "id", refused: refused(apis::job_definition_api::set_job_priority_job_definition(configuration, params).await) });
     }
     {
-        let mut params = apis::job_definition_api::SetJobRetriesJobDefinitionParams::default();
-        params.id = value.to_owned();
+        let params = apis::job_definition_api::SetJobRetriesJobDefinitionParams::new(value.to_owned());
         calls.push(Call { function: "job_definition_api::set_job_retries_job_definition", field: "id", refused: refused(apis::job_definition_api::set_job_retries_job_definition(configuration, params).await) });
     }
     {
-        let mut params = apis::job_definition_api::UpdateSuspensionStateJobDefinitionParams::default();
-        params.id = value.to_owned();
+        let params = apis::job_definition_api::UpdateSuspensionStateJobDefinitionParams::new(value.to_owned());
         calls.push(Call { function: "job_definition_api::update_suspension_state_job_definition", field: "id", refused: refused(apis::job_definition_api::update_suspension_state_job_definition(configuration, params).await) });
     }
     {
-        let mut params = apis::metrics_api::GetMetricsParams::default();
-        params.metrics_name = value.to_owned();
+        let params = apis::metrics_api::GetMetricsParams::new(value.to_owned());
         calls.push(Call { function: "metrics_api::get_metrics", field: "metrics_name", refused: refused(apis::metrics_api::get_metrics(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::DeleteProcessDefinitionParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::DeleteProcessDefinitionParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::delete_process_definition", field: "id", refused: refused(apis::process_definition_api::delete_process_definition(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::DeleteProcessDefinitionsByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::process_definition_api::DeleteProcessDefinitionsByKeyParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::delete_process_definitions_by_key", field: "key", refused: refused(apis::process_definition_api::delete_process_definitions_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::DeleteProcessDefinitionsByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::process_definition_api::DeleteProcessDefinitionsByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_definition_api::delete_process_definitions_by_key_and_tenant_id", field: "key", refused: refused(apis::process_definition_api::delete_process_definitions_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::DeleteProcessDefinitionsByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::process_definition_api::DeleteProcessDefinitionsByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_definition_api::delete_process_definitions_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::process_definition_api::delete_process_definitions_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetActivityStatisticsParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::GetActivityStatisticsParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_activity_statistics", field: "id", refused: refused(apis::process_definition_api::get_activity_statistics(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetActivityStatisticsByProcessDefinitionKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::process_definition_api::GetActivityStatisticsByProcessDefinitionKeyParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_activity_statistics_by_process_definition_key", field: "key", refused: refused(apis::process_definition_api::get_activity_statistics_by_process_definition_key(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetActivityStatisticsByProcessDefinitionKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::process_definition_api::GetActivityStatisticsByProcessDefinitionKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_definition_api::get_activity_statistics_by_process_definition_key_and_tenant_id", field: "key", refused: refused(apis::process_definition_api::get_activity_statistics_by_process_definition_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetActivityStatisticsByProcessDefinitionKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::process_definition_api::GetActivityStatisticsByProcessDefinitionKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_definition_api::get_activity_statistics_by_process_definition_key_and_tenant_id", field: "tenant_id", refused: refused(apis::process_definition_api::get_activity_statistics_by_process_definition_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetDeployedStartFormParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::GetDeployedStartFormParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_deployed_start_form", field: "id", refused: refused(apis::process_definition_api::get_deployed_start_form(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetDeployedStartFormByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::process_definition_api::GetDeployedStartFormByKeyParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_deployed_start_form_by_key", field: "key", refused: refused(apis::process_definition_api::get_deployed_start_form_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetDeployedStartFormByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::process_definition_api::GetDeployedStartFormByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_definition_api::get_deployed_start_form_by_key_and_tenant_id", field: "key", refused: refused(apis::process_definition_api::get_deployed_start_form_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetDeployedStartFormByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::process_definition_api::GetDeployedStartFormByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_definition_api::get_deployed_start_form_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::process_definition_api::get_deployed_start_form_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetLatestProcessDefinitionByTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::process_definition_api::GetLatestProcessDefinitionByTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_definition_api::get_latest_process_definition_by_tenant_id", field: "key", refused: refused(apis::process_definition_api::get_latest_process_definition_by_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetLatestProcessDefinitionByTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::process_definition_api::GetLatestProcessDefinitionByTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_definition_api::get_latest_process_definition_by_tenant_id", field: "tenant_id", refused: refused(apis::process_definition_api::get_latest_process_definition_by_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetProcessDefinitionParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::GetProcessDefinitionParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_process_definition", field: "id", refused: refused(apis::process_definition_api::get_process_definition(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetProcessDefinitionBpmn20XmlParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::GetProcessDefinitionBpmn20XmlParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_process_definition_bpmn20_xml", field: "id", refused: refused(apis::process_definition_api::get_process_definition_bpmn20_xml(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetProcessDefinitionBpmn20XmlByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::process_definition_api::GetProcessDefinitionBpmn20XmlByKeyParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_process_definition_bpmn20_xml_by_key", field: "key", refused: refused(apis::process_definition_api::get_process_definition_bpmn20_xml_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetProcessDefinitionBpmn20XmlByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::process_definition_api::GetProcessDefinitionBpmn20XmlByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_definition_api::get_process_definition_bpmn20_xml_by_key_and_tenant_id", field: "key", refused: refused(apis::process_definition_api::get_process_definition_bpmn20_xml_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetProcessDefinitionBpmn20XmlByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::process_definition_api::GetProcessDefinitionBpmn20XmlByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_definition_api::get_process_definition_bpmn20_xml_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::process_definition_api::get_process_definition_bpmn20_xml_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetProcessDefinitionByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::process_definition_api::GetProcessDefinitionByKeyParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_process_definition_by_key", field: "key", refused: refused(apis::process_definition_api::get_process_definition_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetProcessDefinitionDiagramParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::GetProcessDefinitionDiagramParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_process_definition_diagram", field: "id", refused: refused(apis::process_definition_api::get_process_definition_diagram(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetProcessDefinitionDiagramByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::process_definition_api::GetProcessDefinitionDiagramByKeyParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_process_definition_diagram_by_key", field: "key", refused: refused(apis::process_definition_api::get_process_definition_diagram_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetProcessDefinitionDiagramByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::process_definition_api::GetProcessDefinitionDiagramByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_definition_api::get_process_definition_diagram_by_key_and_tenant_id", field: "key", refused: refused(apis::process_definition_api::get_process_definition_diagram_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetProcessDefinitionDiagramByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::process_definition_api::GetProcessDefinitionDiagramByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_definition_api::get_process_definition_diagram_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::process_definition_api::get_process_definition_diagram_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetRenderedStartFormParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::GetRenderedStartFormParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_rendered_start_form", field: "id", refused: refused(apis::process_definition_api::get_rendered_start_form(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetRenderedStartFormByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::process_definition_api::GetRenderedStartFormByKeyParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_rendered_start_form_by_key", field: "key", refused: refused(apis::process_definition_api::get_rendered_start_form_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetRenderedStartFormByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::process_definition_api::GetRenderedStartFormByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_definition_api::get_rendered_start_form_by_key_and_tenant_id", field: "key", refused: refused(apis::process_definition_api::get_rendered_start_form_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetRenderedStartFormByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::process_definition_api::GetRenderedStartFormByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_definition_api::get_rendered_start_form_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::process_definition_api::get_rendered_start_form_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetStartFormParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::GetStartFormParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_start_form", field: "id", refused: refused(apis::process_definition_api::get_start_form(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetStartFormByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::process_definition_api::GetStartFormByKeyParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_start_form_by_key", field: "key", refused: refused(apis::process_definition_api::get_start_form_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetStartFormByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::process_definition_api::GetStartFormByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_definition_api::get_start_form_by_key_and_tenant_id", field: "key", refused: refused(apis::process_definition_api::get_start_form_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetStartFormByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::process_definition_api::GetStartFormByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_definition_api::get_start_form_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::process_definition_api::get_start_form_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetStartFormVariablesParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::GetStartFormVariablesParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_start_form_variables", field: "id", refused: refused(apis::process_definition_api::get_start_form_variables(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetStartFormVariablesByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::process_definition_api::GetStartFormVariablesByKeyParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_start_form_variables_by_key", field: "key", refused: refused(apis::process_definition_api::get_start_form_variables_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetStartFormVariablesByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::process_definition_api::GetStartFormVariablesByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_definition_api::get_start_form_variables_by_key_and_tenant_id", field: "key", refused: refused(apis::process_definition_api::get_start_form_variables_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetStartFormVariablesByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::process_definition_api::GetStartFormVariablesByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_definition_api::get_start_form_variables_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::process_definition_api::get_start_form_variables_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::GetStaticCalledProcessDefinitionsParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::GetStaticCalledProcessDefinitionsParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::get_static_called_process_definitions", field: "id", refused: refused(apis::process_definition_api::get_static_called_process_definitions(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::RestartProcessInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::RestartProcessInstanceParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::restart_process_instance", field: "id", refused: refused(apis::process_definition_api::restart_process_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::RestartProcessInstanceAsyncOperationParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::RestartProcessInstanceAsyncOperationParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::restart_process_instance_async_operation", field: "id", refused: refused(apis::process_definition_api::restart_process_instance_async_operation(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::StartProcessInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::StartProcessInstanceParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::start_process_instance", field: "id", refused: refused(apis::process_definition_api::start_process_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::StartProcessInstanceByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::process_definition_api::StartProcessInstanceByKeyParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::start_process_instance_by_key", field: "key", refused: refused(apis::process_definition_api::start_process_instance_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::StartProcessInstanceByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::process_definition_api::StartProcessInstanceByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_definition_api::start_process_instance_by_key_and_tenant_id", field: "key", refused: refused(apis::process_definition_api::start_process_instance_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::StartProcessInstanceByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::process_definition_api::StartProcessInstanceByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_definition_api::start_process_instance_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::process_definition_api::start_process_instance_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::SubmitFormParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::SubmitFormParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::submit_form", field: "id", refused: refused(apis::process_definition_api::submit_form(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::SubmitFormByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::process_definition_api::SubmitFormByKeyParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::submit_form_by_key", field: "key", refused: refused(apis::process_definition_api::submit_form_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::SubmitFormByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::process_definition_api::SubmitFormByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_definition_api::submit_form_by_key_and_tenant_id", field: "key", refused: refused(apis::process_definition_api::submit_form_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::SubmitFormByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::process_definition_api::SubmitFormByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_definition_api::submit_form_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::process_definition_api::submit_form_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::UpdateHistoryTimeToLiveByProcessDefinitionIdParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::UpdateHistoryTimeToLiveByProcessDefinitionIdParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::update_history_time_to_live_by_process_definition_id", field: "id", refused: refused(apis::process_definition_api::update_history_time_to_live_by_process_definition_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::UpdateHistoryTimeToLiveByProcessDefinitionKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::process_definition_api::UpdateHistoryTimeToLiveByProcessDefinitionKeyParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::update_history_time_to_live_by_process_definition_key", field: "key", refused: refused(apis::process_definition_api::update_history_time_to_live_by_process_definition_key(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::process_definition_api::UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_definition_api::update_history_time_to_live_by_process_definition_key_and_tenant_id", field: "key", refused: refused(apis::process_definition_api::update_history_time_to_live_by_process_definition_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::process_definition_api::UpdateHistoryTimeToLiveByProcessDefinitionKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_definition_api::update_history_time_to_live_by_process_definition_key_and_tenant_id", field: "tenant_id", refused: refused(apis::process_definition_api::update_history_time_to_live_by_process_definition_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::UpdateProcessDefinitionSuspensionStateByIdParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_definition_api::UpdateProcessDefinitionSuspensionStateByIdParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::update_process_definition_suspension_state_by_id", field: "id", refused: refused(apis::process_definition_api::update_process_definition_suspension_state_by_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::UpdateProcessDefinitionSuspensionStateByKeyParams::default();
-        params.key = value.to_owned();
+        let params = apis::process_definition_api::UpdateProcessDefinitionSuspensionStateByKeyParams::new(value.to_owned());
         calls.push(Call { function: "process_definition_api::update_process_definition_suspension_state_by_key", field: "key", refused: refused(apis::process_definition_api::update_process_definition_suspension_state_by_key(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdParams::default();
-        params.key = value.to_owned();
-        params.tenant_id = "x".to_owned();
+        let params = apis::process_definition_api::UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_definition_api::update_process_definition_suspension_state_by_key_and_tenant_id", field: "key", refused: refused(apis::process_definition_api::update_process_definition_suspension_state_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_definition_api::UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdParams::default();
-        params.key = "x".to_owned();
-        params.tenant_id = value.to_owned();
+        let params = apis::process_definition_api::UpdateProcessDefinitionSuspensionStateByKeyAndTenantIdParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_definition_api::update_process_definition_suspension_state_by_key_and_tenant_id", field: "tenant_id", refused: refused(apis::process_definition_api::update_process_definition_suspension_state_by_key_and_tenant_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::DeleteProcessInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_instance_api::DeleteProcessInstanceParams::new(value.to_owned());
         calls.push(Call { function: "process_instance_api::delete_process_instance", field: "id", refused: refused(apis::process_instance_api::delete_process_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::DeleteProcessInstanceVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::process_instance_api::DeleteProcessInstanceVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_instance_api::delete_process_instance_variable", field: "id", refused: refused(apis::process_instance_api::delete_process_instance_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::DeleteProcessInstanceVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::process_instance_api::DeleteProcessInstanceVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_instance_api::delete_process_instance_variable", field: "var_name", refused: refused(apis::process_instance_api::delete_process_instance_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::GetActivityInstanceTreeParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_instance_api::GetActivityInstanceTreeParams::new(value.to_owned());
         calls.push(Call { function: "process_instance_api::get_activity_instance_tree", field: "id", refused: refused(apis::process_instance_api::get_activity_instance_tree(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::GetProcessInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_instance_api::GetProcessInstanceParams::new(value.to_owned());
         calls.push(Call { function: "process_instance_api::get_process_instance", field: "id", refused: refused(apis::process_instance_api::get_process_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::GetProcessInstanceVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::process_instance_api::GetProcessInstanceVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_instance_api::get_process_instance_variable", field: "id", refused: refused(apis::process_instance_api::get_process_instance_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::GetProcessInstanceVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::process_instance_api::GetProcessInstanceVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_instance_api::get_process_instance_variable", field: "var_name", refused: refused(apis::process_instance_api::get_process_instance_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::GetProcessInstanceVariableBinaryParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::process_instance_api::GetProcessInstanceVariableBinaryParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_instance_api::get_process_instance_variable_binary", field: "id", refused: refused(apis::process_instance_api::get_process_instance_variable_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::GetProcessInstanceVariableBinaryParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::process_instance_api::GetProcessInstanceVariableBinaryParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_instance_api::get_process_instance_variable_binary", field: "var_name", refused: refused(apis::process_instance_api::get_process_instance_variable_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::GetProcessInstanceVariablesParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_instance_api::GetProcessInstanceVariablesParams::new(value.to_owned());
         calls.push(Call { function: "process_instance_api::get_process_instance_variables", field: "id", refused: refused(apis::process_instance_api::get_process_instance_variables(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::ModifyProcessInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_instance_api::ModifyProcessInstanceParams::new(value.to_owned());
         calls.push(Call { function: "process_instance_api::modify_process_instance", field: "id", refused: refused(apis::process_instance_api::modify_process_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::ModifyProcessInstanceAsyncOperationParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_instance_api::ModifyProcessInstanceAsyncOperationParams::new(value.to_owned());
         calls.push(Call { function: "process_instance_api::modify_process_instance_async_operation", field: "id", refused: refused(apis::process_instance_api::modify_process_instance_async_operation(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::ModifyProcessInstanceVariablesParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_instance_api::ModifyProcessInstanceVariablesParams::new(value.to_owned());
         calls.push(Call { function: "process_instance_api::modify_process_instance_variables", field: "id", refused: refused(apis::process_instance_api::modify_process_instance_variables(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::SetProcessInstanceVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::process_instance_api::SetProcessInstanceVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_instance_api::set_process_instance_variable", field: "id", refused: refused(apis::process_instance_api::set_process_instance_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::SetProcessInstanceVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::process_instance_api::SetProcessInstanceVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_instance_api::set_process_instance_variable", field: "var_name", refused: refused(apis::process_instance_api::set_process_instance_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::SetProcessInstanceVariableBinaryParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::process_instance_api::SetProcessInstanceVariableBinaryParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_instance_api::set_process_instance_variable_binary", field: "id", refused: refused(apis::process_instance_api::set_process_instance_variable_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::SetProcessInstanceVariableBinaryParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::process_instance_api::SetProcessInstanceVariableBinaryParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_instance_api::set_process_instance_variable_binary", field: "var_name", refused: refused(apis::process_instance_api::set_process_instance_variable_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_api::UpdateSuspensionStateByIdParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_instance_api::UpdateSuspensionStateByIdParams::new(value.to_owned());
         calls.push(Call { function: "process_instance_api::update_suspension_state_by_id", field: "id", refused: refused(apis::process_instance_api::update_suspension_state_by_id(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_comment_api::DeleteProcessInstanceCommentParams::default();
-        params.id = value.to_owned();
-        params.comment_id = "x".to_owned();
+        let params = apis::process_instance_comment_api::DeleteProcessInstanceCommentParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "process_instance_comment_api::delete_process_instance_comment", field: "id", refused: refused(apis::process_instance_comment_api::delete_process_instance_comment(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_comment_api::DeleteProcessInstanceCommentParams::default();
-        params.id = "x".to_owned();
-        params.comment_id = value.to_owned();
+        let params = apis::process_instance_comment_api::DeleteProcessInstanceCommentParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "process_instance_comment_api::delete_process_instance_comment", field: "comment_id", refused: refused(apis::process_instance_comment_api::delete_process_instance_comment(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_comment_api::DeleteProcessInstanceCommentsParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_instance_comment_api::DeleteProcessInstanceCommentsParams::new(value.to_owned());
         calls.push(Call { function: "process_instance_comment_api::delete_process_instance_comments", field: "id", refused: refused(apis::process_instance_comment_api::delete_process_instance_comments(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_comment_api::GetProcessInstanceCommentsParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_instance_comment_api::GetProcessInstanceCommentsParams::new(value.to_owned());
         calls.push(Call { function: "process_instance_comment_api::get_process_instance_comments", field: "id", refused: refused(apis::process_instance_comment_api::get_process_instance_comments(configuration, params).await) });
     }
     {
-        let mut params = apis::process_instance_comment_api::UpdateProcessInstanceCommentParams::default();
-        params.id = value.to_owned();
+        let params = apis::process_instance_comment_api::UpdateProcessInstanceCommentParams::new(value.to_owned());
         calls.push(Call { function: "process_instance_comment_api::update_process_instance_comment", field: "id", refused: refused(apis::process_instance_comment_api::update_process_instance_comment(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::ClaimParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::ClaimParams::new(value.to_owned());
         calls.push(Call { function: "task_api::claim", field: "id", refused: refused(apis::task_api::claim(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::CompleteParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::CompleteParams::new(value.to_owned());
         calls.push(Call { function: "task_api::complete", field: "id", refused: refused(apis::task_api::complete(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::DelegateTaskParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::DelegateTaskParams::new(value.to_owned());
         calls.push(Call { function: "task_api::delegate_task", field: "id", refused: refused(apis::task_api::delegate_task(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::DeleteTaskParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::DeleteTaskParams::new(value.to_owned());
         calls.push(Call { function: "task_api::delete_task", field: "id", refused: refused(apis::task_api::delete_task(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::GetDeployedFormParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::GetDeployedFormParams::new(value.to_owned());
         calls.push(Call { function: "task_api::get_deployed_form", field: "id", refused: refused(apis::task_api::get_deployed_form(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::GetFormParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::GetFormParams::new(value.to_owned());
         calls.push(Call { function: "task_api::get_form", field: "id", refused: refused(apis::task_api::get_form(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::GetFormVariablesParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::GetFormVariablesParams::new(value.to_owned());
         calls.push(Call { function: "task_api::get_form_variables", field: "id", refused: refused(apis::task_api::get_form_variables(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::GetRenderedFormParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::GetRenderedFormParams::new(value.to_owned());
         calls.push(Call { function: "task_api::get_rendered_form", field: "id", refused: refused(apis::task_api::get_rendered_form(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::GetTaskParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::GetTaskParams::new(value.to_owned());
         calls.push(Call { function: "task_api::get_task", field: "id", refused: refused(apis::task_api::get_task(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::HandleBpmnErrorParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::HandleBpmnErrorParams::new(value.to_owned());
         calls.push(Call { function: "task_api::handle_bpmn_error", field: "id", refused: refused(apis::task_api::handle_bpmn_error(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::HandleEscalationParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::HandleEscalationParams::new(value.to_owned());
         calls.push(Call { function: "task_api::handle_escalation", field: "id", refused: refused(apis::task_api::handle_escalation(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::ResolveParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::ResolveParams::new(value.to_owned());
         calls.push(Call { function: "task_api::resolve", field: "id", refused: refused(apis::task_api::resolve(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::SetAssigneeParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::SetAssigneeParams::new(value.to_owned());
         calls.push(Call { function: "task_api::set_assignee", field: "id", refused: refused(apis::task_api::set_assignee(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::SubmitParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::SubmitParams::new(value.to_owned());
         calls.push(Call { function: "task_api::submit", field: "id", refused: refused(apis::task_api::submit(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::UnclaimParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::UnclaimParams::new(value.to_owned());
         calls.push(Call { function: "task_api::unclaim", field: "id", refused: refused(apis::task_api::unclaim(configuration, params).await) });
     }
     {
-        let mut params = apis::task_api::UpdateTaskParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_api::UpdateTaskParams::new(value.to_owned());
         calls.push(Call { function: "task_api::update_task", field: "id", refused: refused(apis::task_api::update_task(configuration, params).await) });
     }
     {
-        let mut params = apis::task_attachment_api::AddAttachmentParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_attachment_api::AddAttachmentParams::new(value.to_owned());
         calls.push(Call { function: "task_attachment_api::add_attachment", field: "id", refused: refused(apis::task_attachment_api::add_attachment(configuration, params).await) });
     }
     {
-        let mut params = apis::task_attachment_api::DeleteAttachmentParams::default();
-        params.id = value.to_owned();
-        params.attachment_id = "x".to_owned();
+        let params = apis::task_attachment_api::DeleteAttachmentParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_attachment_api::delete_attachment", field: "id", refused: refused(apis::task_attachment_api::delete_attachment(configuration, params).await) });
     }
     {
-        let mut params = apis::task_attachment_api::DeleteAttachmentParams::default();
-        params.id = "x".to_owned();
-        params.attachment_id = value.to_owned();
+        let params = apis::task_attachment_api::DeleteAttachmentParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_attachment_api::delete_attachment", field: "attachment_id", refused: refused(apis::task_attachment_api::delete_attachment(configuration, params).await) });
     }
     {
-        let mut params = apis::task_attachment_api::GetAttachmentParams::default();
-        params.id = value.to_owned();
-        params.attachment_id = "x".to_owned();
+        let params = apis::task_attachment_api::GetAttachmentParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_attachment_api::get_attachment", field: "id", refused: refused(apis::task_attachment_api::get_attachment(configuration, params).await) });
     }
     {
-        let mut params = apis::task_attachment_api::GetAttachmentParams::default();
-        params.id = "x".to_owned();
-        params.attachment_id = value.to_owned();
+        let params = apis::task_attachment_api::GetAttachmentParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_attachment_api::get_attachment", field: "attachment_id", refused: refused(apis::task_attachment_api::get_attachment(configuration, params).await) });
     }
     {
-        let mut params = apis::task_attachment_api::GetAttachmentDataParams::default();
-        params.id = value.to_owned();
-        params.attachment_id = "x".to_owned();
+        let params = apis::task_attachment_api::GetAttachmentDataParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_attachment_api::get_attachment_data", field: "id", refused: refused(apis::task_attachment_api::get_attachment_data(configuration, params).await) });
     }
     {
-        let mut params = apis::task_attachment_api::GetAttachmentDataParams::default();
-        params.id = "x".to_owned();
-        params.attachment_id = value.to_owned();
+        let params = apis::task_attachment_api::GetAttachmentDataParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_attachment_api::get_attachment_data", field: "attachment_id", refused: refused(apis::task_attachment_api::get_attachment_data(configuration, params).await) });
     }
     {
-        let mut params = apis::task_attachment_api::GetAttachmentsParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_attachment_api::GetAttachmentsParams::new(value.to_owned());
         calls.push(Call { function: "task_attachment_api::get_attachments", field: "id", refused: refused(apis::task_attachment_api::get_attachments(configuration, params).await) });
     }
     {
-        let mut params = apis::task_comment_api::CreateCommentParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_comment_api::CreateCommentParams::new(value.to_owned());
         calls.push(Call { function: "task_comment_api::create_comment", field: "id", refused: refused(apis::task_comment_api::create_comment(configuration, params).await) });
     }
     {
-        let mut params = apis::task_comment_api::DeleteTaskCommentParams::default();
-        params.id = value.to_owned();
-        params.comment_id = "x".to_owned();
+        let params = apis::task_comment_api::DeleteTaskCommentParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_comment_api::delete_task_comment", field: "id", refused: refused(apis::task_comment_api::delete_task_comment(configuration, params).await) });
     }
     {
-        let mut params = apis::task_comment_api::DeleteTaskCommentParams::default();
-        params.id = "x".to_owned();
-        params.comment_id = value.to_owned();
+        let params = apis::task_comment_api::DeleteTaskCommentParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_comment_api::delete_task_comment", field: "comment_id", refused: refused(apis::task_comment_api::delete_task_comment(configuration, params).await) });
     }
     {
-        let mut params = apis::task_comment_api::DeleteTaskCommentsParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_comment_api::DeleteTaskCommentsParams::new(value.to_owned());
         calls.push(Call { function: "task_comment_api::delete_task_comments", field: "id", refused: refused(apis::task_comment_api::delete_task_comments(configuration, params).await) });
     }
     {
-        let mut params = apis::task_comment_api::GetCommentParams::default();
-        params.id = value.to_owned();
-        params.comment_id = "x".to_owned();
+        let params = apis::task_comment_api::GetCommentParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_comment_api::get_comment", field: "id", refused: refused(apis::task_comment_api::get_comment(configuration, params).await) });
     }
     {
-        let mut params = apis::task_comment_api::GetCommentParams::default();
-        params.id = "x".to_owned();
-        params.comment_id = value.to_owned();
+        let params = apis::task_comment_api::GetCommentParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_comment_api::get_comment", field: "comment_id", refused: refused(apis::task_comment_api::get_comment(configuration, params).await) });
     }
     {
-        let mut params = apis::task_comment_api::GetCommentsParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_comment_api::GetCommentsParams::new(value.to_owned());
         calls.push(Call { function: "task_comment_api::get_comments", field: "id", refused: refused(apis::task_comment_api::get_comments(configuration, params).await) });
     }
     {
-        let mut params = apis::task_comment_api::UpdateTaskCommentParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_comment_api::UpdateTaskCommentParams::new(value.to_owned());
         calls.push(Call { function: "task_comment_api::update_task_comment", field: "id", refused: refused(apis::task_comment_api::update_task_comment(configuration, params).await) });
     }
     {
-        let mut params = apis::task_identity_link_api::AddIdentityLinkParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_identity_link_api::AddIdentityLinkParams::new(value.to_owned());
         calls.push(Call { function: "task_identity_link_api::add_identity_link", field: "id", refused: refused(apis::task_identity_link_api::add_identity_link(configuration, params).await) });
     }
     {
-        let mut params = apis::task_identity_link_api::DeleteIdentityLinkParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_identity_link_api::DeleteIdentityLinkParams::new(value.to_owned());
         calls.push(Call { function: "task_identity_link_api::delete_identity_link", field: "id", refused: refused(apis::task_identity_link_api::delete_identity_link(configuration, params).await) });
     }
     {
-        let mut params = apis::task_identity_link_api::GetIdentityLinksParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_identity_link_api::GetIdentityLinksParams::new(value.to_owned());
         calls.push(Call { function: "task_identity_link_api::get_identity_links", field: "id", refused: refused(apis::task_identity_link_api::get_identity_links(configuration, params).await) });
     }
     {
-        let mut params = apis::task_local_variable_api::DeleteTaskLocalVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::task_local_variable_api::DeleteTaskLocalVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_local_variable_api::delete_task_local_variable", field: "id", refused: refused(apis::task_local_variable_api::delete_task_local_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_local_variable_api::DeleteTaskLocalVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::task_local_variable_api::DeleteTaskLocalVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_local_variable_api::delete_task_local_variable", field: "var_name", refused: refused(apis::task_local_variable_api::delete_task_local_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_local_variable_api::GetTaskLocalVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::task_local_variable_api::GetTaskLocalVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_local_variable_api::get_task_local_variable", field: "id", refused: refused(apis::task_local_variable_api::get_task_local_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_local_variable_api::GetTaskLocalVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::task_local_variable_api::GetTaskLocalVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_local_variable_api::get_task_local_variable", field: "var_name", refused: refused(apis::task_local_variable_api::get_task_local_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_local_variable_api::GetTaskLocalVariableBinaryParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::task_local_variable_api::GetTaskLocalVariableBinaryParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_local_variable_api::get_task_local_variable_binary", field: "id", refused: refused(apis::task_local_variable_api::get_task_local_variable_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::task_local_variable_api::GetTaskLocalVariableBinaryParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::task_local_variable_api::GetTaskLocalVariableBinaryParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_local_variable_api::get_task_local_variable_binary", field: "var_name", refused: refused(apis::task_local_variable_api::get_task_local_variable_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::task_local_variable_api::GetTaskLocalVariablesParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_local_variable_api::GetTaskLocalVariablesParams::new(value.to_owned());
         calls.push(Call { function: "task_local_variable_api::get_task_local_variables", field: "id", refused: refused(apis::task_local_variable_api::get_task_local_variables(configuration, params).await) });
     }
     {
-        let mut params = apis::task_local_variable_api::ModifyTaskLocalVariablesParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_local_variable_api::ModifyTaskLocalVariablesParams::new(value.to_owned());
         calls.push(Call { function: "task_local_variable_api::modify_task_local_variables", field: "id", refused: refused(apis::task_local_variable_api::modify_task_local_variables(configuration, params).await) });
     }
     {
-        let mut params = apis::task_local_variable_api::PutTaskLocalVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::task_local_variable_api::PutTaskLocalVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_local_variable_api::put_task_local_variable", field: "id", refused: refused(apis::task_local_variable_api::put_task_local_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_local_variable_api::PutTaskLocalVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::task_local_variable_api::PutTaskLocalVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_local_variable_api::put_task_local_variable", field: "var_name", refused: refused(apis::task_local_variable_api::put_task_local_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_local_variable_api::SetBinaryTaskLocalVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::task_local_variable_api::SetBinaryTaskLocalVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_local_variable_api::set_binary_task_local_variable", field: "id", refused: refused(apis::task_local_variable_api::set_binary_task_local_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_local_variable_api::SetBinaryTaskLocalVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::task_local_variable_api::SetBinaryTaskLocalVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_local_variable_api::set_binary_task_local_variable", field: "var_name", refused: refused(apis::task_local_variable_api::set_binary_task_local_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_variable_api::DeleteTaskVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::task_variable_api::DeleteTaskVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_variable_api::delete_task_variable", field: "id", refused: refused(apis::task_variable_api::delete_task_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_variable_api::DeleteTaskVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::task_variable_api::DeleteTaskVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_variable_api::delete_task_variable", field: "var_name", refused: refused(apis::task_variable_api::delete_task_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_variable_api::GetTaskVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::task_variable_api::GetTaskVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_variable_api::get_task_variable", field: "id", refused: refused(apis::task_variable_api::get_task_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_variable_api::GetTaskVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::task_variable_api::GetTaskVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_variable_api::get_task_variable", field: "var_name", refused: refused(apis::task_variable_api::get_task_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_variable_api::GetTaskVariableBinaryParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::task_variable_api::GetTaskVariableBinaryParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_variable_api::get_task_variable_binary", field: "id", refused: refused(apis::task_variable_api::get_task_variable_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::task_variable_api::GetTaskVariableBinaryParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::task_variable_api::GetTaskVariableBinaryParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_variable_api::get_task_variable_binary", field: "var_name", refused: refused(apis::task_variable_api::get_task_variable_binary(configuration, params).await) });
     }
     {
-        let mut params = apis::task_variable_api::GetTaskVariablesParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_variable_api::GetTaskVariablesParams::new(value.to_owned());
         calls.push(Call { function: "task_variable_api::get_task_variables", field: "id", refused: refused(apis::task_variable_api::get_task_variables(configuration, params).await) });
     }
     {
-        let mut params = apis::task_variable_api::ModifyTaskVariablesParams::default();
-        params.id = value.to_owned();
+        let params = apis::task_variable_api::ModifyTaskVariablesParams::new(value.to_owned());
         calls.push(Call { function: "task_variable_api::modify_task_variables", field: "id", refused: refused(apis::task_variable_api::modify_task_variables(configuration, params).await) });
     }
     {
-        let mut params = apis::task_variable_api::PutTaskVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::task_variable_api::PutTaskVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_variable_api::put_task_variable", field: "id", refused: refused(apis::task_variable_api::put_task_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_variable_api::PutTaskVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::task_variable_api::PutTaskVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_variable_api::put_task_variable", field: "var_name", refused: refused(apis::task_variable_api::put_task_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_variable_api::SetBinaryTaskVariableParams::default();
-        params.id = value.to_owned();
-        params.var_name = "x".to_owned();
+        let params = apis::task_variable_api::SetBinaryTaskVariableParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "task_variable_api::set_binary_task_variable", field: "id", refused: refused(apis::task_variable_api::set_binary_task_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::task_variable_api::SetBinaryTaskVariableParams::default();
-        params.id = "x".to_owned();
-        params.var_name = value.to_owned();
+        let params = apis::task_variable_api::SetBinaryTaskVariableParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "task_variable_api::set_binary_task_variable", field: "var_name", refused: refused(apis::task_variable_api::set_binary_task_variable(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::AvailableTenantGroupMembersOperationsParams::default();
-        params.id = value.to_owned();
+        let params = apis::tenant_api::AvailableTenantGroupMembersOperationsParams::new(value.to_owned());
         calls.push(Call { function: "tenant_api::available_tenant_group_members_operations", field: "id", refused: refused(apis::tenant_api::available_tenant_group_members_operations(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::AvailableTenantInstanceOperationsParams::default();
-        params.id = value.to_owned();
+        let params = apis::tenant_api::AvailableTenantInstanceOperationsParams::new(value.to_owned());
         calls.push(Call { function: "tenant_api::available_tenant_instance_operations", field: "id", refused: refused(apis::tenant_api::available_tenant_instance_operations(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::AvailableTenantUserMembersOperationsParams::default();
-        params.id = value.to_owned();
+        let params = apis::tenant_api::AvailableTenantUserMembersOperationsParams::new(value.to_owned());
         calls.push(Call { function: "tenant_api::available_tenant_user_members_operations", field: "id", refused: refused(apis::tenant_api::available_tenant_user_members_operations(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::CreateGroupMembershipParams::default();
-        params.id = value.to_owned();
-        params.group_id = "x".to_owned();
+        let params = apis::tenant_api::CreateGroupMembershipParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "tenant_api::create_group_membership", field: "id", refused: refused(apis::tenant_api::create_group_membership(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::CreateGroupMembershipParams::default();
-        params.id = "x".to_owned();
-        params.group_id = value.to_owned();
+        let params = apis::tenant_api::CreateGroupMembershipParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "tenant_api::create_group_membership", field: "group_id", refused: refused(apis::tenant_api::create_group_membership(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::CreateUserMembershipParams::default();
-        params.id = value.to_owned();
-        params.user_id = "x".to_owned();
+        let params = apis::tenant_api::CreateUserMembershipParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "tenant_api::create_user_membership", field: "id", refused: refused(apis::tenant_api::create_user_membership(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::CreateUserMembershipParams::default();
-        params.id = "x".to_owned();
-        params.user_id = value.to_owned();
+        let params = apis::tenant_api::CreateUserMembershipParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "tenant_api::create_user_membership", field: "user_id", refused: refused(apis::tenant_api::create_user_membership(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::DeleteGroupMembershipParams::default();
-        params.id = value.to_owned();
-        params.group_id = "x".to_owned();
+        let params = apis::tenant_api::DeleteGroupMembershipParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "tenant_api::delete_group_membership", field: "id", refused: refused(apis::tenant_api::delete_group_membership(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::DeleteGroupMembershipParams::default();
-        params.id = "x".to_owned();
-        params.group_id = value.to_owned();
+        let params = apis::tenant_api::DeleteGroupMembershipParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "tenant_api::delete_group_membership", field: "group_id", refused: refused(apis::tenant_api::delete_group_membership(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::DeleteTenantParams::default();
-        params.id = value.to_owned();
+        let params = apis::tenant_api::DeleteTenantParams::new(value.to_owned());
         calls.push(Call { function: "tenant_api::delete_tenant", field: "id", refused: refused(apis::tenant_api::delete_tenant(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::DeleteUserMembershipParams::default();
-        params.id = value.to_owned();
-        params.user_id = "x".to_owned();
+        let params = apis::tenant_api::DeleteUserMembershipParams::new(value.to_owned(), "x".to_owned());
         calls.push(Call { function: "tenant_api::delete_user_membership", field: "id", refused: refused(apis::tenant_api::delete_user_membership(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::DeleteUserMembershipParams::default();
-        params.id = "x".to_owned();
-        params.user_id = value.to_owned();
+        let params = apis::tenant_api::DeleteUserMembershipParams::new("x".to_owned(), value.to_owned());
         calls.push(Call { function: "tenant_api::delete_user_membership", field: "user_id", refused: refused(apis::tenant_api::delete_user_membership(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::GetTenantParams::default();
-        params.id = value.to_owned();
+        let params = apis::tenant_api::GetTenantParams::new(value.to_owned());
         calls.push(Call { function: "tenant_api::get_tenant", field: "id", refused: refused(apis::tenant_api::get_tenant(configuration, params).await) });
     }
     {
-        let mut params = apis::tenant_api::UpdateTenantParams::default();
-        params.id = value.to_owned();
+        let params = apis::tenant_api::UpdateTenantParams::new(value.to_owned());
         calls.push(Call { function: "tenant_api::update_tenant", field: "id", refused: refused(apis::tenant_api::update_tenant(configuration, params).await) });
     }
     {
-        let mut params = apis::user_api::AvailableUserOperationsParams::default();
-        params.id = value.to_owned();
+        let params = apis::user_api::AvailableUserOperationsParams::new(value.to_owned());
         calls.push(Call { function: "user_api::available_user_operations", field: "id", refused: refused(apis::user_api::available_user_operations(configuration, params).await) });
     }
     {
-        let mut params = apis::user_api::DeleteUserParams::default();
-        params.id = value.to_owned();
+        let params = apis::user_api::DeleteUserParams::new(value.to_owned());
         calls.push(Call { function: "user_api::delete_user", field: "id", refused: refused(apis::user_api::delete_user(configuration, params).await) });
     }
     {
-        let mut params = apis::user_api::GetUserProfileParams::default();
-        params.id = value.to_owned();
+        let params = apis::user_api::GetUserProfileParams::new(value.to_owned());
         calls.push(Call { function: "user_api::get_user_profile", field: "id", refused: refused(apis::user_api::get_user_profile(configuration, params).await) });
     }
     {
-        let mut params = apis::user_api::UnlockUserParams::default();
-        params.id = value.to_owned();
+        let params = apis::user_api::UnlockUserParams::new(value.to_owned());
         calls.push(Call { function: "user_api::unlock_user", field: "id", refused: refused(apis::user_api::unlock_user(configuration, params).await) });
     }
     {
-        let mut params = apis::user_api::UpdateCredentialsParams::default();
-        params.id = value.to_owned();
+        let params = apis::user_api::UpdateCredentialsParams::new(value.to_owned());
         calls.push(Call { function: "user_api::update_credentials", field: "id", refused: refused(apis::user_api::update_credentials(configuration, params).await) });
     }
     {
-        let mut params = apis::user_api::UpdateProfileParams::default();
-        params.id = value.to_owned();
+        let params = apis::user_api::UpdateProfileParams::new(value.to_owned());
         calls.push(Call { function: "user_api::update_profile", field: "id", refused: refused(apis::user_api::update_profile(configuration, params).await) });
     }
     {
-        let mut params = apis::variable_instance_api::GetVariableInstanceParams::default();
-        params.id = value.to_owned();
+        let params = apis::variable_instance_api::GetVariableInstanceParams::new(value.to_owned());
         calls.push(Call { function: "variable_instance_api::get_variable_instance", field: "id", refused: refused(apis::variable_instance_api::get_variable_instance(configuration, params).await) });
     }
     {
-        let mut params = apis::variable_instance_api::GetVariableInstanceBinaryParams::default();
-        params.id = value.to_owned();
+        let params = apis::variable_instance_api::GetVariableInstanceBinaryParams::new(value.to_owned());
         calls.push(Call { function: "variable_instance_api::get_variable_instance_binary", field: "id", refused: refused(apis::variable_instance_api::get_variable_instance_binary(configuration, params).await) });
     }
     calls

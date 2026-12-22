@@ -88,6 +88,7 @@ regex_replace 292 'crate::apis::urlencode\(params\.([A-Za-z0-9_]+)\)' 'crate::ap
 replace 399 '    let status = resp.status();
 ' '    let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 ' "${APIS[@]}"
 regex_replace 259 'serde_json::from_str\(&content\)\.map_err\(Error::from\)' 'serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e))' "${APIS[@]}"
 regex_replace 514 'return Err\(Error::from\(serde_json::Error::custom\((.*)\)\)\),$' 'return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(\1))),' "${APIS[@]}"
@@ -118,7 +119,7 @@ for path in sorted(glob.glob(f"{sys.argv[1]}/apis/*_api.rs")):
             if variant.group(2) in seen:
                 sys.exit(f"postprocess: {name}: status {variant.group(2)} twice")
             seen.add(variant.group(2))
-            arms.append(f"            {variant.group(2)} => serde_json::from_str(body).ok().map(Self::{variant.group(1)}),")
+            arms.append(f"            {variant.group(2)} => crate::http::parse_model(body).ok().map(Self::{variant.group(1)}),")
         if "    UnknownValue(serde_json::Value),\n" not in match.group(2):
             sys.exit(f"postprocess: {name}: no UnknownValue variant")
         enums += 1
@@ -316,6 +317,7 @@ signature = re.compile(
     re.MULTILINE,
 )
 get, paths = [], []
+required_of = {}
 for path in sorted(pathlib.Path(sys.argv[1]).glob("apis/*_api.rs")):
     text = path.read_text(encoding="utf-8")
     for match in signature.finditer(text):
@@ -326,7 +328,7 @@ for path in sorted(pathlib.Path(sys.argv[1]).glob("apis/*_api.rs")):
             struct = re.search(r"pub struct " + params + r" \{\n(.*?)\n\}\n", text, re.S)
             if struct is None:
                 sys.exit(f"postprocess: {path.name}: {params} not found")
-            fields = re.findall(r"^    pub ([a-z0-9_]+): (.+?),?$", struct.group(1), re.M)
+            fields = re.findall(r"^    pub ((?:r#)?[a-z0-9_]+): (.+?),?$", struct.group(1), re.M)
         uri = re.search(r'format!\("\{\}([^"]*)"', body)
         if uri is None:
             sys.exit(f"postprocess: {path.name}: {function} has no plain path")
@@ -338,6 +340,7 @@ for path in sorted(pathlib.Path(sys.argv[1]).glob("apis/*_api.rs")):
                 if field in segments and kind != "String":
                     sys.exit(f"postprocess: {path.name}: the path parameter {field} of {function} is {kind}")
             paths.append((path.stem, function, params, segments))
+            required_of[params] = [(name, kind) for name, kind in fields if not kind.startswith("Option<")]
 
 if not 80 <= len(get) <= 100:
     sys.exit(f"postprocess: expected about 85 GET operations without required parameters, found {len(get)}")
@@ -411,9 +414,11 @@ lines = [
 for module, function, params, segments in paths:
     for field in segments:
         lines.append("    {")
-        lines.append(f"        let mut params = apis::{module}::{params}::default();")
-        for other in segments:
-            lines.append(f'        params.{other} = {"value" if other == field else chr(34) + "x" + chr(34)}.to_owned();')
+        arguments = ", ".join(
+            ("value" if name == field else '"x"') + ".to_owned()" if kind == "String" else "0"
+            for name, kind in required_of[params]
+        )
+        lines.append(f"        let params = apis::{module}::{params}::new({arguments});")
         lines.append(
             f'        calls.push(Call {{ function: "{module}::{function}", field: "{field}", '
             f"refused: refused(apis::{module}::{function}(configuration, params).await) }});"
@@ -476,11 +481,78 @@ replace 114 '    if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
     } else {' "${APIS[@]}"
 
-# ---- the parameters of an operation can be written as a struct literal with the rest left to
-# Default: `GetTasksParams { process_instance_id: Some(id), ..Default::default() }`
-replace 383 '#[derive(Clone, Debug)]
-pub struct ' '#[derive(Clone, Debug, Default)]
-pub struct ' "${APIS[@]}"
+# ---- an operation that returns a model reads an object: a JSON array ("[]", "["x"]") would be read
+# by a derived struct as a sequence of its fields, so it is refused (`http::parse_model`)
+python3 - "$GEN" <<'PY'
+import glob
+import re
+import sys
+
+found = 0
+for path in sorted(glob.glob(sys.argv[1] + "/apis/*_api.rs")):
+    text = open(path, encoding="utf-8").read()
+    parts = re.split(r"(?m)^(?=pub async fn )", text)
+    for index, part in enumerate(parts):
+        if re.match(r"pub async fn [a-z0-9_]+\([^\n]*\) -> Result<(Option<)?models::", part):
+            count = part.count("serde_json::from_str(&content)")
+            if count != 1:
+                sys.exit(f"postprocess: {path}: expected one JSON read in a model operation, found {count}")
+            parts[index] = part.replace("serde_json::from_str(&content)", "crate::http::parse_model(&content)")
+            found += 1
+    open(path, "w", encoding="utf-8").write("".join(parts))
+if found != 163:
+    sys.exit(f"postprocess: expected 163 operations that return a model, found {found}")
+PY
+
+# ---- the headers of an unreadable answer are in its error
+replace 773 'Error::unreadable(status, &url, &content,' 'Error::unreadable(status, &url, &headers, &content,' "${APIS[@]}"
+
+# ---- the parameters of an operation: a struct without a required parameter implements `Default`
+# (`GetTasksParams { assignee: Some(a), ..Default::default() }`); a struct with a required parameter
+# (a path parameter, or a required query parameter) does not, so that a required value cannot be
+# left out by accident: it has `new(required...)` and is written
+# `CompleteParams { complete_task_dto: Some(d), ..CompleteParams::new(id) }`.
+python3 - "$GEN" <<'PY'
+import glob
+import re
+import sys
+
+counts = {"default": 0, "new": 0, "required": 0}
+pattern = re.compile(r"#\[derive\(Clone, Debug\)\]\n(pub struct (\w+Params) \{\n(.*?)\n\}\n)", re.S)
+
+
+def rewrite(path):
+    def edit(match):
+        struct, name, body = match.group(1), match.group(2), match.group(3)
+        fields = re.findall(r"^    pub ((?:r#)?[a-z0-9_]+): (.+?),?$", body, re.M)
+        required = [(f, k) for f, k in fields if not k.startswith("Option<")]
+        for _, kind in required:
+            if kind not in ("String", "i32"):
+                sys.exit(f"postprocess: {path}: the required parameter of {name} has the unexpected type {kind}")
+        counts["required"] += len(required)
+        if not required:
+            counts["default"] += 1
+            return "#[derive(Clone, Debug, Default)]\n" + struct
+        counts["new"] += 1
+        arguments = ", ".join(f"{f}: {k}" for f, k in required)
+        optional = [f"{f}: None" for f, k in fields if k.startswith("Option<")]
+        init = ", ".join([f for f, _ in required] + optional)
+        return (
+            "#[derive(Clone, Debug)]\n" + struct
+            + f"\nimpl {name} {{\n"
+            + "    /// The parameters with the required ones given and every optional one unset.\n"
+            + f"    pub fn new({arguments}) -> Self {{\n        Self {{ {init} }}\n    }}\n}}\n"
+        )
+
+    text = open(path, encoding="utf-8").read()
+    open(path, "w", encoding="utf-8").write(pattern.sub(edit, text))
+
+
+for path in sorted(glob.glob(sys.argv[1] + "/apis/*_api.rs")):
+    rewrite(path)
+if (counts["default"], counts["new"], counts["required"]) != (145, 238, 298):
+    sys.exit(f"postprocess: expected 145 parameter structs with Default and 238 with new() over 298 required parameters, found {counts}")
+PY
 
 # ---- models/mod.rs has no template of its own for the header (CODE-2): it gets the one of the
 # other files

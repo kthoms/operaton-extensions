@@ -19,15 +19,22 @@ use crate::{apis::ResponseContent, models};
 use super::{Error, configuration, ContentType};
 
 /// struct for passing parameters to the method [`create_incident`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct CreateIncidentParams {
     /// The id of the execution to create a new incident for.
     pub id: String,
     pub create_incident_dto: Option<models::CreateIncidentDto>
 }
 
+impl CreateIncidentParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, create_incident_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`delete_local_execution_variable`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct DeleteLocalExecutionVariableParams {
     /// The id of the execution to delete the variable from.
     pub id: String,
@@ -35,11 +42,25 @@ pub struct DeleteLocalExecutionVariableParams {
     pub var_name: String
 }
 
+impl DeleteLocalExecutionVariableParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, var_name: String) -> Self {
+        Self { id, var_name }
+    }
+}
+
 /// struct for passing parameters to the method [`get_execution`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetExecutionParams {
     /// The id of the execution to be retrieved.
     pub id: String
+}
+
+impl GetExecutionParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id }
+    }
 }
 
 /// struct for passing parameters to the method [`get_executions`]
@@ -133,7 +154,7 @@ pub struct GetExecutionsCountParams {
 }
 
 /// struct for passing parameters to the method [`get_local_execution_variable`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetLocalExecutionVariableParams {
     /// The id of the execution to retrieve the variable from.
     pub id: String,
@@ -143,8 +164,15 @@ pub struct GetLocalExecutionVariableParams {
     pub deserialize_value: Option<bool>
 }
 
+impl GetLocalExecutionVariableParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, var_name: String) -> Self {
+        Self { id, var_name, deserialize_value: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_local_execution_variable_binary`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetLocalExecutionVariableBinaryParams {
     /// The id of the execution to retrieve the variable from.
     pub id: String,
@@ -152,8 +180,15 @@ pub struct GetLocalExecutionVariableBinaryParams {
     pub var_name: String
 }
 
+impl GetLocalExecutionVariableBinaryParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, var_name: String) -> Self {
+        Self { id, var_name }
+    }
+}
+
 /// struct for passing parameters to the method [`get_local_execution_variables`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetLocalExecutionVariablesParams {
     /// The id of the execution to retrieve the variables from.
     pub id: String,
@@ -161,8 +196,15 @@ pub struct GetLocalExecutionVariablesParams {
     pub deserialize_values: Option<bool>
 }
 
+impl GetLocalExecutionVariablesParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, deserialize_values: None }
+    }
+}
+
 /// struct for passing parameters to the method [`get_message_event_subscription`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct GetMessageEventSubscriptionParams {
     /// The id of the execution that holds the subscription.
     pub id: String,
@@ -170,22 +212,43 @@ pub struct GetMessageEventSubscriptionParams {
     pub message_name: String
 }
 
+impl GetMessageEventSubscriptionParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, message_name: String) -> Self {
+        Self { id, message_name }
+    }
+}
+
 /// struct for passing parameters to the method [`modify_local_execution_variables`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct ModifyLocalExecutionVariablesParams {
     /// The id of the execution to set variables for.
     pub id: String,
     pub patch_variables_dto: Option<models::PatchVariablesDto>
 }
 
+impl ModifyLocalExecutionVariablesParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, patch_variables_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`put_local_execution_variable`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct PutLocalExecutionVariableParams {
     /// The id of the execution to set the variable for.
     pub id: String,
     /// The name of the variable to set.
     pub var_name: String,
     pub variable_value_dto: Option<models::VariableValueDto>
+}
+
+impl PutLocalExecutionVariableParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, var_name: String) -> Self {
+        Self { id, var_name, variable_value_dto: None }
+    }
 }
 
 /// struct for passing parameters to the method [`query_executions`]
@@ -205,7 +268,7 @@ pub struct QueryExecutionsCountParams {
 }
 
 /// struct for passing parameters to the method [`set_local_execution_variable_binary`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct SetLocalExecutionVariableBinaryParams {
     /// The id of the execution to set the variable for.
     pub id: String,
@@ -217,22 +280,43 @@ pub struct SetLocalExecutionVariableBinaryParams {
     pub value_type: Option<String>
 }
 
+impl SetLocalExecutionVariableBinaryParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, var_name: String) -> Self {
+        Self { id, var_name, data: None, value_type: None }
+    }
+}
+
 /// struct for passing parameters to the method [`signal_execution`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct SignalExecutionParams {
     /// The id of the execution to signal.
     pub id: String,
     pub execution_trigger_dto: Option<models::ExecutionTriggerDto>
 }
 
+impl SignalExecutionParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String) -> Self {
+        Self { id, execution_trigger_dto: None }
+    }
+}
+
 /// struct for passing parameters to the method [`trigger_event`]
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct TriggerEventParams {
     /// The id of the execution to submit the message to.
     pub id: String,
     /// The name of the message that the addressed subscription corresponds to.
     pub message_name: String,
     pub execution_trigger_dto: Option<models::ExecutionTriggerDto>
+}
+
+impl TriggerEventParams {
+    /// The parameters with the required ones given and every optional one unset.
+    pub fn new(id: String, message_name: String) -> Self {
+        Self { id, message_name, execution_trigger_dto: None }
+    }
 }
 
 
@@ -411,6 +495,7 @@ pub async fn create_incident(configuration: &configuration::Configuration, param
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -421,9 +506,9 @@ pub async fn create_incident(configuration: &configuration::Configuration, param
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::IncidentDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::IncidentDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::IncidentDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::IncidentDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -444,6 +529,7 @@ pub async fn delete_local_execution_variable(configuration: &configuration::Conf
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -466,6 +552,7 @@ pub async fn get_execution(configuration: &configuration::Configuration, params:
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -476,9 +563,9 @@ pub async fn get_execution(configuration: &configuration::Configuration, params:
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ExecutionDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ExecutionDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::ExecutionDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::ExecutionDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -565,6 +652,7 @@ pub async fn get_executions(configuration: &configuration::Configuration, params
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -575,9 +663,9 @@ pub async fn get_executions(configuration: &configuration::Configuration, params
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ExecutionDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ExecutionDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ExecutionDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ExecutionDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -652,6 +740,7 @@ pub async fn get_executions_count(configuration: &configuration::Configuration, 
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -662,9 +751,9 @@ pub async fn get_executions_count(configuration: &configuration::Configuration, 
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -688,6 +777,7 @@ pub async fn get_local_execution_variable(configuration: &configuration::Configu
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -698,9 +788,9 @@ pub async fn get_local_execution_variable(configuration: &configuration::Configu
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::VariableValueDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::VariableValueDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::VariableValueDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::VariableValueDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -721,6 +811,7 @@ pub async fn get_local_execution_variable_binary(configuration: &configuration::
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         Ok(resp)
@@ -746,6 +837,7 @@ pub async fn get_local_execution_variables(configuration: &configuration::Config
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -756,9 +848,9 @@ pub async fn get_local_execution_variables(configuration: &configuration::Config
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `std::collections::HashMap&lt;String, models::VariableValueDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -779,6 +871,7 @@ pub async fn get_message_event_subscription(configuration: &configuration::Confi
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -789,9 +882,9 @@ pub async fn get_message_event_subscription(configuration: &configuration::Confi
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::EventSubscriptionDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::EventSubscriptionDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::EventSubscriptionDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::EventSubscriptionDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -813,6 +906,7 @@ pub async fn modify_local_execution_variables(configuration: &configuration::Con
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -836,6 +930,7 @@ pub async fn put_local_execution_variable(configuration: &configuration::Configu
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -865,6 +960,7 @@ pub async fn query_executions(configuration: &configuration::Configuration, para
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -875,9 +971,9 @@ pub async fn query_executions(configuration: &configuration::Configuration, para
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ExecutionDto&gt;`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ExecutionDto&gt;`")))),
+            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `Vec&lt;models::ExecutionDto&gt;`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `Vec&lt;models::ExecutionDto&gt;`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -899,6 +995,7 @@ pub async fn query_executions_count(configuration: &configuration::Configuration
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
     let content_type = resp
         .headers()
         .get("content-type")
@@ -909,9 +1006,9 @@ pub async fn query_executions_count(configuration: &configuration::Configuration
     if !status.is_client_error() && !status.is_server_error() {
         let content = crate::http::read_text(resp, status, &url).await?;
         match content_type {
-            ContentType::Json => serde_json::from_str(&content).map_err(|e| Error::unreadable(status, &url, &content, e)),
-            ContentType::Text => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
-            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
+            ContentType::Json => crate::http::parse_model(&content).map_err(|e| Error::unreadable(status, &url, &headers, &content, e)),
+            ContentType::Text => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom("Received `text/plain` content type response that cannot be converted to `models::CountResultDto`"))),
+            ContentType::Unsupported(unknown_type) => return Err(Error::unreadable(status, &url, &headers, &content, serde_json::Error::custom(format!("Received `{unknown_type}` content type response that cannot be converted to `models::CountResultDto`")))),
         }
     } else {
         Err(crate::http::error_response(resp).await)
@@ -940,6 +1037,7 @@ pub async fn set_local_execution_variable_binary(configuration: &configuration::
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -963,6 +1061,7 @@ pub async fn signal_execution(configuration: &configuration::Configuration, para
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -986,6 +1085,7 @@ pub async fn trigger_event(configuration: &configuration::Configuration, params:
 
     let status = resp.status();
     let url = resp.url().to_string();
+    let headers = resp.headers().clone();
 
     if !status.is_client_error() && !status.is_server_error() {
         crate::http::refuse_html(resp, status, &url).await
@@ -998,9 +1098,9 @@ pub async fn trigger_event(configuration: &configuration::Configuration, params:
 impl crate::error::ErrorEntity for CreateIncidentError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1009,8 +1109,8 @@ impl crate::error::ErrorEntity for CreateIncidentError {
 impl crate::error::ErrorEntity for DeleteLocalExecutionVariableError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1019,9 +1119,9 @@ impl crate::error::ErrorEntity for DeleteLocalExecutionVariableError {
 impl crate::error::ErrorEntity for GetExecutionError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1030,9 +1130,9 @@ impl crate::error::ErrorEntity for GetExecutionError {
 impl crate::error::ErrorEntity for GetExecutionsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1041,9 +1141,9 @@ impl crate::error::ErrorEntity for GetExecutionsError {
 impl crate::error::ErrorEntity for GetExecutionsCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1052,9 +1152,9 @@ impl crate::error::ErrorEntity for GetExecutionsCountError {
 impl crate::error::ErrorEntity for GetLocalExecutionVariableError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1063,10 +1163,10 @@ impl crate::error::ErrorEntity for GetLocalExecutionVariableError {
 impl crate::error::ErrorEntity for GetLocalExecutionVariableBinaryError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1075,8 +1175,8 @@ impl crate::error::ErrorEntity for GetLocalExecutionVariableBinaryError {
 impl crate::error::ErrorEntity for GetLocalExecutionVariablesError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -1085,9 +1185,9 @@ impl crate::error::ErrorEntity for GetLocalExecutionVariablesError {
 impl crate::error::ErrorEntity for GetMessageEventSubscriptionError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            404 => serde_json::from_str(body).ok().map(Self::Status404),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            404 => crate::http::parse_model(body).ok().map(Self::Status404),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1096,9 +1196,9 @@ impl crate::error::ErrorEntity for GetMessageEventSubscriptionError {
 impl crate::error::ErrorEntity for ModifyLocalExecutionVariablesError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
@@ -1107,9 +1207,9 @@ impl crate::error::ErrorEntity for ModifyLocalExecutionVariablesError {
 impl crate::error::ErrorEntity for PutLocalExecutionVariableError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1118,9 +1218,9 @@ impl crate::error::ErrorEntity for PutLocalExecutionVariableError {
 impl crate::error::ErrorEntity for QueryExecutionsError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1129,9 +1229,9 @@ impl crate::error::ErrorEntity for QueryExecutionsError {
 impl crate::error::ErrorEntity for QueryExecutionsCountError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1140,9 +1240,9 @@ impl crate::error::ErrorEntity for QueryExecutionsCountError {
 impl crate::error::ErrorEntity for SetLocalExecutionVariableBinaryError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1151,9 +1251,9 @@ impl crate::error::ErrorEntity for SetLocalExecutionVariableBinaryError {
 impl crate::error::ErrorEntity for SignalExecutionError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
             _ => None,
         }
     }
@@ -1162,9 +1262,9 @@ impl crate::error::ErrorEntity for SignalExecutionError {
 impl crate::error::ErrorEntity for TriggerEventError {
     fn from_status(status: u16, body: &str) -> Option<Self> {
         match status {
-            400 => serde_json::from_str(body).ok().map(Self::Status400),
-            500 => serde_json::from_str(body).ok().map(Self::Status500),
-            401 => serde_json::from_str(body).ok().map(Self::Status401),
+            400 => crate::http::parse_model(body).ok().map(Self::Status400),
+            500 => crate::http::parse_model(body).ok().map(Self::Status500),
+            401 => crate::http::parse_model(body).ok().map(Self::Status401),
             _ => None,
         }
     }
