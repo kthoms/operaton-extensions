@@ -16,7 +16,7 @@ tags:
   - { label: "Thymeleaf", category: concept }
   - { label: "Incubating", category: concept }
 coordinates:
-  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.template-engines", artifactId: template-engines-plugin }
+  - { type: maven, groupId: "io.github.kthoms.operaton.plugin.template-engines", artifactId: template-engines-plugin, version: "0.1.0" }
 authors:
   - { name: "Karsten Thoms", url: "https://github.com/kthoms" }
 license: "Apache-2.0"

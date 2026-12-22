@@ -1,5 +1,5 @@
 name: Extension request
-description: Request a new Operaton extension (plugin, connector or external task client), written so that an AI coding agent can implement it from this issue alone.
+description: Request a new Operaton extension (plugin, connector or client), written so that an AI coding agent can implement it from this issue alone.
 title: "[Extension request]: "
 labels: ["enhancement", "good first issue"]
 body:
@@ -22,7 +22,7 @@ body:
       description: |
         plugin: changes or observes the engine itself (a ProcessEnginePlugin: listeners, history or job handlers, engine configuration).
         connector: a process step talks to an external system (Operaton Connect connector, JavaDelegate or external task worker).
-        client: an external task client for a language other than Java (js, python, go, rust, dotnet and bash exist already).
+        client: an external task client for a language other than Java (js, python, go, rust, dotnet and bash exist already), or a REST API client generated from the OpenAPI document (java-rest, js-rest, python-rest, rust-rest, dotnet-rest).
       options:
         - connector
         - plugin
@@ -129,9 +129,9 @@ body:
       label: Operaton minors to support
       description: |
         Every minor listed here is verified in the build against the engine (Java: an embedded engine; clients: the Operaton container); a minor that is not verified is never claimed.
-        The default is every minor that has a folder in [`compatibility/`](https://github.com/kthoms/operaton-extensions/tree/main/compatibility).
+        The default is every 2.x minor (a REST API client: 1.0 and 1.1 too) that has a folder in [`compatibility/`](https://github.com/kthoms/operaton-extensions/tree/main/compatibility).
         Narrow it only for a reason.
-      value: "all minors that have a folder in compatibility/ (read the folder names when implementing)"
+      value: "all 2.x minors (REST API client: all minors) that have a folder in compatibility/ (read the folder names when implementing)"
     validations:
       required: true
 

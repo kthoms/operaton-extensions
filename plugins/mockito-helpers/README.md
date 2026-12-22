@@ -178,3 +178,11 @@ Ported from
 [camunda-community-hub/camunda-platform-7-mockito](https://github.com/camunda-community-hub/camunda-platform-7-mockito)
 (Apache-2.0, archived), adapted to `org.operaton`, JUnit 5 and Mockito 5 and reworked as described above.
 Ported files carry the original license reference; see [NOTICE](NOTICE).
+
+## Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.mock.Mocks` | `Expressions` registers mocks and test instances under names (`Mocks.register`), reads and resets them (`Mocks.get`, `Mocks.reset`), so `${name}` expressions in test BPMN resolve to them | none found: the public `ProcessEngineConfiguration` has no bean-registration method (checked in the 2.3.0-SNAPSHOT engine jar) | no (grandfathered) |

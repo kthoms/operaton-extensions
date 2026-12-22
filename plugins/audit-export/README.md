@@ -349,3 +349,21 @@ example's IT uses PostgreSQL and a WireMock container as the collector. Docker i
 * The ids of the re-checked window are held in memory: about the rows of `2 x overlap` (for example 120,000 ids at
   100 operation log rows per second and the default overlap).
 * The statistics are a Java object; there is no Micrometer, JMX or Actuator binding yet.
+
+## Internal API
+
+Internal types used by the production code (`src/main`), per [internal-api.md](../../docs/conventions/internal-api.md).
+
+| Type | Used for | Public alternative considered | Whitelisted |
+|---|---|---|---|
+| `org.operaton.bpm.engine.impl.cfg.AbstractProcessEnginePlugin` | base class of `AuditExportPlugin` | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.cfg.ProcessEngineConfigurationImpl` | parameter of the `preInit` and `postInit` hooks, where the shutdown interceptor is added; the cycle start also reads the cursor command executor and the history time to live from the running engine | no alternative, mandated by `CODE-6` | yes |
+| `org.operaton.bpm.engine.impl.history.event.HistoryEventTypes` | names the `USER_OPERATION_LOG` event in the start check that refuses a history level which produces no operation log to export | partly: `ManagementService.getHistoryLevel()` is public but returns only the overall level as an `int` (`NONE`/`ACTIVITY`/`AUDIT`/`FULL`), not whether a specific event type is produced at it; the check here needs `isHistoryEventProduced(USER_OPERATION_LOG, null)` on the impl `HistoryLevel`, which has no public equivalent | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandExecutor` | `AuditExportPlugin` reads `getCommandExecutorTxRequiresNew()` from the engine configuration and passes it to `CursorStore` and `AuditExporter`, which run the cursor read and write in their own transaction | none: the public API has no entry point that runs a command | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.CommandInterceptor` | base class of `CloseOnEngineShutdownInterceptor`, which runs the shutdown hook when the engine's schema-close command passes | none: the command interceptor chain is configured only on the impl configuration | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.interceptor.Command` | parameter of `CloseOnEngineShutdownInterceptor.execute`, which matches the schema-close command by its class name | none: the interceptor contract is typed with this interface | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.SchemaOperationProcessEngineClose` | named as a string, no import (not caught by the `CODE-13` grep, found by eye): `CloseOnEngineShutdownInterceptor` compares `command.getClass().getSimpleName()` against the literal `"SchemaOperationProcessEngineClose"`, to run the shutdown hook when this package-private engine command passes the interceptor chain. Unlike `history-archive-s3`'s equivalent interceptor, there is no test here asserting the type still exists under this name on every supported engine version | none: the engine's own schema-close command has no public type or event to hook | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.util.ParseUtil` | parses the history time to live into days, for the default backlog alarm | none: no public parser or parsed value for the history time to live | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.identity.Authentication` | `AuditExporter` saves the caller's authentication, sets the exporter identity (operaton-admin group) and restores the saved one | partly: `IdentityService.setAuthentication(userId, groups)` sets the exporter identity, but restoring the caller's state uses the object returned by `getCurrentAuthentication()`, typed with this class | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.util.ClockUtil` | reads the engine clock for the cycle start, the upper bound of each export (now minus the commit lag) and timestamps | none: no clock in the public API | no (grandfathered) |
+| `org.operaton.bpm.engine.impl.persistence.entity.PropertyEntity` | the cursor row: `CursorStore` reads and writes it as an engine property through `CommandContext.getPropertyManager()` (the `PropertyManager` type is not imported, so the grep does not list it) | none: the engine's property table has no public API | no (grandfathered) |

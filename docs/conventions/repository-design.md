@@ -9,7 +9,8 @@ then the implementation.
 - A growing catalog of **extensions** for [Operaton](https://operaton.org) in three kinds:
   **plugins** (engine-side extensions, Java), **connectors** (integrations with external systems
   used from BPMN, Java) and **clients** (external task clients for other languages: JS/TS, Python,
-  Go, Rust, talking to the engine's REST API).
+  Go, Rust, talking to the engine's REST API; and REST API clients for Java, JS/TS, C#, Python and Rust,
+  generated from its OpenAPI document).
 - "Is there an extension for …?" should, over time, be answered with yes: see
   [the catalog](../../README.md#extension-catalog).
 - Every extension has **its own lifecycle**: its own version, its own releases, its own release
@@ -26,12 +27,15 @@ plugins/pom.xml                  aggregator of all plugins
 plugins/<name>/                  one plugin
 connectors/pom.xml               aggregator of all connectors
 connectors/<name>/               one connector
+clients/pom.xml                  aggregator of the Java clients
 clients/<language>/              one external task client (not part of the Maven reactor)
+clients/<language>-rest/         one REST API client (only java-rest is part of the Maven reactor)
 compatibility/operaton-<minor>/  one tiny POM per supported Operaton minor (Dependabot keeps the patch current)
 docs/backlog.md                  extension ideas not built yet (the catalog is in README.md)
 docs/conventions/                central rules (this file, structure, code, docs, licensing, release)
 tools/extension-template/        the skeleton a new extension is created from
 tools/new-extension.sh           creates a new extension from the template
+tools/rest-client/generate.sh    generates the code of the REST API clients
 .github/                         workflows, scripts, labeler, Dependabot, JReleaser
 ```
 
@@ -72,8 +76,8 @@ Required keys: `id`, `kind`, `title`, `shortDescription`, `icon`, `buildSystem`,
 `documentationUrl`, plus `technologies` for a connector. `ext.py manifest-check` (run by `check-structure.sh`) validates all of it:
 `operatonVersion` must follow from `compatibility`, each `technologies` version from its POM property (`MAN-12`), the `Incubating` tag from
 `status`, `documentationUrl` from the folder, and the coordinates from the build system. A Maven
-coordinate of a plugin or connector has the groupId `io.github.kthoms.operaton.<kind>.<id>` and the
-artifactId `<id>-<kind>` or `<id>-<kind>-<suffix>`; a client has one coordinate of the registry's
+coordinate has the groupId `io.github.kthoms.operaton.<kind>.<id>` and the
+artifactId `<id>-<kind>` or `<id>-<kind>-<suffix>` (`<kind>` is `client` for `java-rest`); any other client has one coordinate of the registry's
 type (`npm`, `pypi`, `go`, `crates`, `nuget` or `download`, the last for a file fetched from the release tag, as with `bash`) with a `name`: `{ type: npm, name: "@kthoms/operaton-external-task-client" }`.
 
 The `version` of a coordinate is the latest released version and is absent until the first release.
@@ -140,6 +144,26 @@ feature set: fetch-and-lock with long polling, complete, handle failure (retries
 handle BPMN error, extend lock, unlock, typed variables (incl. JSON), topic subscriptions with
 variable filters, business key / process definition filters, basic and bearer authentication,
 configurable max tasks, back-off on errors, graceful shutdown.
+
+### One REST API client
+
+`clients/<language>-rest/` covers the whole REST API, generated with
+[OpenAPI Generator](https://openapi-generator.tech) from the `openapi.json` in the official artifact
+`org.operaton.bpm:operaton-engine-rest-openapi`. It has the layout of an external task client plus
+
+```
+clients/<language>-rest/
+  openapi/spec.properties   the pinned document and generator (versions, checksums) and the generated paths
+  openapi/config.yaml       the generator's configuration
+  openapi/templates/        template overrides (optional)
+  openapi/postprocess.sh    text edits after generation (optional)
+```
+
+`tools/rest-client/generate.sh <extension>` writes the code, which is committed because the registries
+publish from the sources; the `lint` stage of `client-build.sh` fails when it differs from what the
+generator produces. `clients/java-rest` is laid out and built like a plugin or connector instead
+(`<kind>` = `client`, no starter) and generates its code during the Maven build. The common contract is in
+[clients.md](clients.md#rest-api-clients).
 
 The extension aggregator's `<name>` and `<description>` mirror the manifest.
 
@@ -242,7 +266,7 @@ the default branch, already admitted into the `release` environment, so no dispa
 needed). Pushing to `main` releases nothing by itself. Inputs: `extension` (one or more paths
 such as `connectors/jdbc plugins/history-cleanup-metrics`, separated by spaces or commas,
 duplicates dropped, anything else refused; empty for all), `kinds` (`all`, `java` = plugins and
-connectors, `clients`: filters the selection made when `extension` is empty, ignored otherwise),
+connectors, `clients` = `clients/`, `java-rest` included: filters the selection made when `extension` is empty, ignored otherwise),
 `patch_release_all` and `dry_run` (default `true`). Several extensions go in one run: separate
 dispatches would queue in the one concurrency group, where GitHub keeps one pending run and cancels
 the others. `.github/scripts/release-targets.sh` decides from the branch the run was started on

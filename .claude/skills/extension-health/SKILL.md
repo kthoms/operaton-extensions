@@ -11,8 +11,10 @@ Keeps a growing number of extensions current and active, each on its own lifecyc
 
 1. **Dependabot:** `gh pr list --author app/dependabot --json number,title,baseRefName,statusCheckRollup`
    — failing ones get a fix PR or a note; green ones are left to auto-merge.
-2. **Compatibility:** every minor in `compatibility/` vs. each extension's `compatibility`; the
-   newest Operaton minor on Maven Central vs. the newest pin (→ `add-operaton-minor`).
+2. **Compatibility:** every minor in `compatibility/` vs. each extension's `compatibility` (1.0 and 1.1 only for the
+   REST API clients `clients/*-rest`); the
+   newest Operaton minor on Maven Central vs. the newest pin (→ `add-operaton-minor`); the document and generator versions in
+   `clients/*-rest/openapi/spec.properties` and in the POM of `clients/java-rest` vs. the newest releases on Maven Central.
 3. **CI on main:** `gh run list --branch main --workflow build.yml --limit 5`.
 4. **Release branch:** `git fetch origin release --tags` then
    `.github/scripts/release-info.sh patch-candidates origin/release` — the released extensions on

@@ -234,8 +234,9 @@ jobs:
         with:
           persist-credentials: false
 
+      # the lint stage of a REST API client runs OpenAPI Generator (tools/rest-client/generate.sh)
       - name: Set up JDK 21
-        if: matrix.build == 'maven'
+        if: matrix.build == 'maven' || endsWith(matrix.extension, '-rest')
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           java-version: '21'

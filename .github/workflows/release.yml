@@ -39,7 +39,7 @@ on:
         required: false
         default: ''
       kinds:
-        description: 'With an empty extension: release only these kinds (java = plugins and connectors); ignored when extensions are given'
+        description: 'With an empty extension: release only these kinds (java = plugins and connectors, clients = clients/, java-rest included); ignored when extensions are given'
         type: choice
         options:
           - all

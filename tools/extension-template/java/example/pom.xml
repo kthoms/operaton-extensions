@@ -35,7 +35,7 @@
   <dependencies>
     <dependency>
       <groupId>io.github.kthoms.operaton.__KIND__.__NAME__</groupId>
-      <artifactId>__NAME__-__KIND__</artifactId>
+      <artifactId>__NAME__-__KIND__-spring-boot-starter</artifactId>
       <version>${project.version}</version>
     </dependency>
     <dependency>
