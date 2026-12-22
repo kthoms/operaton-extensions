@@ -25,6 +25,7 @@ import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Consumer;
 import java.util.zip.GZIPInputStream;
 
 /**
@@ -49,6 +50,8 @@ public final class HttpExchange {
             new ThreadPoolExecutor(0, Integer.MAX_VALUE, 5, TimeUnit.SECONDS, new SynchronousQueue<>(), task -> {
                 Thread thread = new Thread(task, "operaton-rest-client-reader");
                 thread.setDaemon(true);
+                // the thread outlives the call: it must not keep the application of the caller loaded
+                thread.setContextClassLoader(null);
                 return thread;
             });
 
@@ -171,6 +174,16 @@ public final class HttpExchange {
             return value;
         }
 
+        /** As {@link #json(ObjectMapper, TypeReference)}, with the mapper the client's operations use. */
+        public <T> T json(ApiClient client, TypeReference<T> type) throws ApiException {
+            return json(client.mapperInUse(), type);
+        }
+
+        /** As {@link #json(ObjectMapper, Class)}, with the mapper the client's operations use. */
+        public <T> T json(ApiClient client, Class<T> type) throws ApiException {
+            return json(client.mapperInUse(), type);
+        }
+
         /**
          * For an operation without a return value: a 2xx answer that is a web page (a login page of a proxy or gateway) is an error,
          * the engine never answers HTML there.
@@ -206,32 +219,152 @@ public final class HttpExchange {
     }
 
     /**
-     * Sends a request the way the generated operations do: with the client's authentication (its request interceptor), read timeout
-     * and {@code HttpClient}.
+     * Sends a request the way the generated operations do: with the client's request interceptor, authentication, read timeout and
+     * {@code HttpClient}. The order is fixed: the read timeout, then the interceptor of the caller, then the check that the request
+     * is still for the base URL of the client, then the authentication. So neither an interceptor nor a typed URL can carry the
+     * credentials to another origin, and an interceptor cannot remove them.
      *
      * @param operation a name for error messages, for example {@code createDeployment}
      * @param request the request without timeout and authentication, for example
      *     {@code HttpRequest.newBuilder(URI.create(client.getBaseUri() + "/deployment/create"))}
      * @return the answer, always with a 2xx status
-     * @throws ApiException for every other status and for every failure to send or to read
+     * @throws ApiException for every other status and for every failure to send or to read; code 400, with nothing sent, when the
+     *     request is not for the base URL of the client or when the interceptor sets something the HTTP client refuses (the
+     *     message never shows a header value)
      */
     public static Answer send(ApiClient client, String operation, HttpRequest.Builder request) throws ApiException {
         Objects.requireNonNull(client, "client");
+        Objects.requireNonNull(operation, "operation");
         Objects.requireNonNull(request, "request");
+        // every setting is read once: a setter called while this call runs does not change it half way
+        Duration timeout = client.getReadTimeout();
+        Consumer<HttpRequest.Builder> interceptor = client.getRequestInterceptor();
+        Consumer<HttpRequest.Builder> authentication = client.authentication();
+        HttpClient http = client.getHttpClient();
+        if (timeout != null) {
+            request.timeout(timeout);
+        }
+        if (interceptor != null) {
+            String contentType = contentTypeOf(request, operation);
+            apply(interceptor, request, operation, "the request interceptor");
+            String after = contentTypeOf(request, operation);
+            if (contentType != null
+                    && !contentType.equals(after)
+                    && (after == null
+                            || mediaType(contentType).startsWith("multipart/")
+                            || !mediaType(contentType).equals(mediaType(after)))) {
+                throw new ApiException(
+                        400,
+                        operation
+                                + ": the request interceptor changed the Content-Type, which the client set for the body:"
+                                + " another type would damage the body");
+            }
+        }
         requireBaseUrl(client, operation, request);
-        if (client.getReadTimeout() != null) {
-            request.timeout(client.getReadTimeout());
+        if (authentication != null) {
+            apply(authentication, request, operation, "the authentication");
         }
-        if (client.getRequestInterceptor() != null) {
-            client.getRequestInterceptor().accept(request);
+        HttpRequest built;
+        try {
+            built = request.build();
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            throw new ApiException(400, operation + ": the request cannot be built: " + e.getMessage());
         }
-        return execute(client.getHttpClient(), request.build(), client.getReadTimeout(), operation);
+        return execute(http, built, timeout, operation);
+    }
+
+    /**
+     * A caller's {@code Content-Type} must not damage the body the client wrote: {@code application/json} on an upload would send
+     * the file without its boundary, and a form or text type on a JSON operation would make the engine read the JSON as that. It is
+     * accepted when the request has none yet, or when it has the same media type and that is not a multipart one (parameters such
+     * as {@code charset} may differ).
+     *
+     * @throws ApiException (code 400, names the header only) when it would not fit
+     */
+    static void requireBodyTypeKept(HttpRequest.Builder request, String value) throws ApiException {
+        String set;
+        try {
+            set = request.build().headers().firstValue("Content-Type").orElse(null);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            return; // no URI or method yet: nothing was written that the type could damage
+        }
+        if (set == null) {
+            return;
+        }
+        if (mediaType(set).startsWith("multipart/") || !mediaType(set).equals(mediaType(value))) {
+            throw new ApiException(
+                    400,
+                    "The header 'Content-Type' cannot be replaced: the client sets the type of the body of this operation,"
+                            + " and another one would damage the body");
+        }
+    }
+
+    private static String mediaType(String contentType) {
+        int semicolon = contentType.indexOf(';');
+        return (semicolon < 0 ? contentType : contentType.substring(0, semicolon))
+                .strip()
+                .toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static String contentTypeOf(HttpRequest.Builder request, String operation) throws ApiException {
+        try {
+            return request.build().headers().firstValue("Content-Type").orElse(null);
+        } catch (IllegalStateException | IllegalArgumentException e) {
+            throw new ApiException(400, operation + ": the request has no valid URI or method");
+        }
+    }
+
+    /** Runs what changes the request; a refusal of the JDK can carry the value of a header, so it is replaced, not passed on. */
+    private static void apply(
+            Consumer<HttpRequest.Builder> change, HttpRequest.Builder request, String operation, String what)
+            throws ApiException {
+        try {
+            change.accept(request);
+        } catch (IllegalArgumentException e) {
+            throw new ApiException(
+                    400,
+                    operation + ": " + what + " set a header or another part that the HTTP client refuses (the HTTP"
+                            + " client's message is not shown: it can contain a secret)");
+        }
+    }
+
+    /**
+     * What the generated operations call to write a JSON body: the client's own mapper, which is never handed out.
+     *
+     * @throws ApiException if the value cannot be written (for example a date without a time zone, {@code NaN}, an unpaired
+     *     surrogate); nothing is sent
+     */
+    public static byte[] jsonBody(ApiClient client, Object value) throws ApiException {
+        ObjectMapper mapper = client.mapperInUse();
+        byte[] json;
+        try {
+            json = mapper.writeValueAsBytes(value);
+        } catch (IOException | IllegalArgumentException e) {
+            throw new ApiException(e);
+        }
+        // Jackson writes an unpaired surrogate as a \\uD800 escape: the engine would read it back as a character that
+        // no database
+        // keeps, so a name with one would name another object. Every text of the body is checked, whatever wrote it.
+        try (com.fasterxml.jackson.core.JsonParser parser = mapper.getFactory().createParser(json)) {
+            for (com.fasterxml.jackson.core.JsonToken token = parser.nextToken();
+                    token != null;
+                    token = parser.nextToken()) {
+                if (token == com.fasterxml.jackson.core.JsonToken.VALUE_STRING
+                        || token == com.fasterxml.jackson.core.JsonToken.FIELD_NAME) {
+                    ApiClient.requireEncodable(parser.getText());
+                }
+            }
+        } catch (IOException e) {
+            throw new ApiException(e);
+        }
+        return json;
     }
 
     /**
      * The credentials of the client go only to the base URL it was configured with: the request must be for the same scheme, host and
      * port, below the same path, and with no dot segments (an HTTP client does not resolve them, a server may). A URL taken from an
-     * answer ({@code links[].href}) or typed wrongly cannot carry them elsewhere, or around the check for plain http.
+     * answer ({@code links[].href}) or typed wrongly cannot carry them elsewhere, or around the check for plain http. The message
+     * shows host, port and path only: never user info or the query.
      */
     private static void requireBaseUrl(ApiClient client, String operation, HttpRequest.Builder request)
             throws ApiException {
@@ -239,10 +372,11 @@ public final class HttpExchange {
         try {
             target = request.build().uri();
         } catch (IllegalStateException | IllegalArgumentException e) {
-            throw new ApiException(400, operation + ": the request has no valid URI: " + e.getMessage());
+            throw new ApiException(400, operation + ": the request has no valid URI");
         }
         java.net.URI base = java.net.URI.create(client.getBaseUri());
-        boolean same = target.getScheme().equalsIgnoreCase(base.getScheme())
+        boolean same = target.getScheme() != null
+                && target.getScheme().equalsIgnoreCase(base.getScheme())
                 && target.getHost() != null
                 && target.getHost().equalsIgnoreCase(base.getHost())
                 && port(target) == port(base)
@@ -250,20 +384,31 @@ public final class HttpExchange {
         String path = target.getRawPath() == null ? "" : target.getRawPath();
         String basePath = base.getRawPath() == null ? "" : base.getRawPath();
         boolean below = path.equals(basePath) || path.startsWith(basePath + "/");
-        boolean dots = java.util.Arrays.asList(path.split("/", -1)).stream()
-                .anyMatch(segment -> segment.equals(".")
-                        || segment.equals("..")
-                        || segment.equalsIgnoreCase("%2e")
-                        || segment.equalsIgnoreCase("%2e%2e")
-                        || segment.equalsIgnoreCase(".%2e")
-                        || segment.equalsIgnoreCase("%2e."));
+        boolean dots = java.util.Arrays.stream(path.split("/", -1)).anyMatch(HttpExchange::isDotSegment);
         if (!same || !below || dots) {
             throw new ApiException(
                     400,
-                    operation + ": the request is not for the base URL of this client (" + target.getScheme() + "://"
-                            + target.getRawAuthority() + path
+                    operation + ": the request is not for the base URL of this client (" + describe(target)
                             + "): the credentials are sent only to the base URL, below its path and without dot segments");
         }
+    }
+
+    /** {@code .} or {@code ..}, also percent-encoded and with path parameters ({@code ..;a=b}), which servers drop. */
+    private static boolean isDotSegment(String segment) {
+        String bare = segment;
+        int semicolon = bare.indexOf(';');
+        if (semicolon >= 0) {
+            bare = bare.substring(0, semicolon);
+        }
+        bare = bare.replaceAll("(?i)%2e", ".");
+        return bare.equals(".") || bare.equals("..");
+    }
+
+    /** Scheme, host, port and path of a URI: no user info and no query (a filter can carry values that do not belong in a log). */
+    private static String describe(java.net.URI uri) {
+        String host = uri.getHost() == null ? "" : uri.getHost();
+        return uri.getScheme() + "://" + host + (uri.getPort() == -1 ? "" : ":" + uri.getPort())
+                + (uri.getRawPath() == null ? "" : uri.getRawPath());
     }
 
     private static int port(java.net.URI uri) {
@@ -291,9 +436,7 @@ public final class HttpExchange {
 
     private static Answer exchange(HttpClient client, HttpRequest request, Duration timeout, String operation)
             throws ApiException {
-        java.net.URI uri = request.uri();
-        // without the query: filters can carry values that do not belong in a log
-        String target = request.method() + " " + uri.getScheme() + "://" + uri.getRawAuthority() + uri.getRawPath();
+        String target = request.method() + " " + describe(request.uri());
         if (client.followRedirects() != java.net.http.HttpClient.Redirect.NEVER) {
             // a client that follows redirects would forward the credentials and the variables to wherever the answer
             // points
@@ -305,6 +448,13 @@ public final class HttpExchange {
                     null);
         }
         long deadline = timeout == null ? 0 : System.nanoTime() + timeout.toNanos();
+        if (timeout != null
+                && (request.timeout().isEmpty() || request.timeout().get().compareTo(timeout) > 0)) {
+            // the wait for the headers is bounded too, also for a request that was built without a timeout of its own
+            request = HttpRequest.newBuilder(request, (name, value) -> true)
+                    .timeout(timeout)
+                    .build();
+        }
         HttpResponse<InputStream> response;
         try {
             response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());

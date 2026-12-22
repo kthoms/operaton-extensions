@@ -81,10 +81,11 @@ public final class OperatonClientConfig {
     public ApiClient apiClient() {
         HttpClient.Builder http =
                 httpClientBuilder != null ? httpClientBuilder : ApiClient.createDefaultHttpClientBuilder();
-        http.connectTimeout(connectTimeout);
-        // a 302 to a login page, or a 307 with the request's variables and headers to another host, is an error, not a
-        // success
-        http.followRedirects(HttpClient.Redirect.NEVER);
+        // the connect timeout and the redirect policy (a 302 to a login page, or a 307 with the request's variables and
+        // headers to
+        // another host, is an error, not a success) are set on the builder by the ApiClient, under the builder's lock,
+        // when it
+        // builds its HttpClient: the builder may be shared
         ApiClient apiClient = new ApiClient(http, ApiClient.createDefaultObjectMapper(), baseUrl);
         apiClient.setConnectTimeout(connectTimeout);
         apiClient.setReadTimeout(readTimeout);
@@ -217,7 +218,8 @@ public final class OperatonClientConfig {
         /**
          * The {@link HttpClient.Builder} the client is built from, for a proxy, TLS settings or an executor. Its connect timeout
          * is replaced by {@link #connectTimeout(Duration)} and its redirect policy by {@code NEVER}. It is shared: every
-         * {@link OperatonClientConfig#apiClient()} of this config builds from, and sets these two on, the same builder.
+         * {@link OperatonClientConfig#apiClient()} of this config builds from, and sets these two on, the same builder, each
+         * client just before it builds its own {@code HttpClient} and under the builder's lock, so that sharing is safe between threads.
          */
         public Builder httpClientBuilder(HttpClient.Builder httpClientBuilder) {
             this.httpClientBuilder = httpClientBuilder;

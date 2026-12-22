@@ -100,10 +100,11 @@ class GetOperationsSweepIT {
         String first = definitions
                 .startProcessInstanceByKey(
                         Fixture.PROCESS_KEY,
-                        new StartProcessInstanceDto().variables(variables).businessKey("sweep-1"))
+                        new StartProcessInstanceDto().variables(variables).businessKey("sweep-1-" + deploymentId))
                 .getId();
         String second = definitions
-                .startProcessInstanceByKey(Fixture.PROCESS_KEY, new StartProcessInstanceDto().businessKey("sweep-2"))
+                .startProcessInstanceByKey(
+                        Fixture.PROCESS_KEY, new StartProcessInstanceDto().businessKey("sweep-2-" + deploymentId))
                 .getId();
 
         // a task with a due date, a comment and an attachment; a completed task for the history; an external task
@@ -137,6 +138,8 @@ class GetOperationsSweepIT {
                         .maxTasks(1)
                         .addTopicsItem(new FetchExternalTaskTopicDto()
                                 .topicName("ship-order")
+                                // only the task of this class: other tests on the engine use the same topic
+                                .businessKey("sweep-1-" + deploymentId)
                                 .lockDuration(60_000L)));
         assertThat(new ProcessInstanceApi(apiClient)
                         .getProcessInstances(ProcessInstanceApi.APIGetProcessInstancesRequest.newBuilder()

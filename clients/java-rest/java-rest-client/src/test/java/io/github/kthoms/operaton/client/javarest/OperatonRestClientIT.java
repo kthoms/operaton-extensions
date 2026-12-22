@@ -432,6 +432,9 @@ class OperatonRestClientIT {
 
         // external task: fetch and lock, complete
         ExternalTaskApi externalTasks = new ExternalTaskApi(apiClient);
+        String businessKey = new HistoricProcessInstanceApi(apiClient)
+                .getHistoricProcessInstance(id)
+                .getBusinessKey();
         String worker = "worker-" + UUID.randomUUID();
         List<LockedExternalTaskDto> locked = await().atMost(Duration.ofSeconds(30))
                 .pollInterval(Duration.ofMillis(200))
@@ -441,6 +444,8 @@ class OperatonRestClientIT {
                                 .maxTasks(10)
                                 .addTopicsItem(new FetchExternalTaskTopicDto()
                                         .topicName("ship-order")
+                                        // only the task of this test: other tests on the engine use the same topic
+                                        .businessKey(businessKey)
                                         .lockDuration(60_000L)
                                         .addVariablesItem("order")
                                         .addVariablesItem("paid"))),

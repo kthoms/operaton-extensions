@@ -71,7 +71,8 @@ public final class BinaryContent {
         // the engine cuts off a leading or trailing space, decodes an encoded word (=?UTF-8?Q?a=20b?=) and turns a
         // blank name into an
         // empty one: such a name would not arrive as it was given
-        if (fileName.isBlank()) {
+        // ASCII white space only: the engine keeps a name that starts or ends with U+00A0 or U+3000 as it is
+        if (fileName.chars().allMatch(c -> c == ' ' || c == '\t')) {
             throw new IllegalArgumentException("fileName must not be blank: the engine would keep an empty name");
         }
         if (fileName.charAt(0) == ' ' || fileName.charAt(fileName.length() - 1) == ' ') {
@@ -114,7 +115,7 @@ public final class BinaryContent {
      */
     public static BinaryContent of(String fileName, String contentType, byte[] bytes) {
         Objects.requireNonNull(fileName, "fileName");
-        if (fileName.isBlank()) {
+        if (fileName.isEmpty()) {
             throw new IllegalArgumentException(
                     "fileName must not be blank: the engine keeps it as the name of the resource");
         }

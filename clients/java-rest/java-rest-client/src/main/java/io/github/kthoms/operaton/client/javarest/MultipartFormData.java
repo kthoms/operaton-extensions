@@ -21,10 +21,26 @@ public final class MultipartFormData {
     private final String boundary = "operaton-" + UUID.randomUUID();
     private final ByteArrayOutputStream body = new ByteArrayOutputStream();
 
-    /** Adds a text field. */
+    /**
+     * Adds a text field.
+     *
+     * @throws IllegalArgumentException for a value with an unpaired surrogate
+     */
     public MultipartFormData addText(String name, String value) {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(value, "value");
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (Character.isHighSurrogate(c)
+                    && i + 1 < value.length()
+                    && Character.isLowSurrogate(value.charAt(i + 1))) {
+                i++;
+            } else if (Character.isSurrogate(c)) {
+                throw new IllegalArgumentException("the value of the field has an unpaired surrogate (U+"
+                        + String.format("%04X", (int) c) + " at index " + i
+                        + "): UTF-8 has no form for it, so it would arrive as another character");
+            }
+        }
         start("Content-Disposition: form-data; name=\"" + escape(name) + "\"");
         write(CRLF);
         write(value.getBytes(StandardCharsets.UTF_8));

@@ -223,10 +223,16 @@ class ClientSettingsAndSendTest {
                                     .variableValue(value)
                                     .build()))
                     .as("query " + name)
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessageContaining("time zone");
-            assertThatThrownBy(() -> mapper.writeValueAsString(new VariableValueDto().value(value)))
+                    .isInstanceOfSatisfying(ApiException.class, e -> {
+                        assertThat(e.getCode()).isEqualTo(400);
+                        assertThat(e.getMessage()).contains("time zone");
+                    });
+            assertThatThrownBy(() -> HttpExchange.jsonBody(stub.apiClient(), new VariableValueDto().value(value)))
                     .as("body " + name)
+                    .isInstanceOfSatisfying(
+                            ApiException.class, e -> assertThat(e.getMessage()).contains("time zone"));
+            assertThatThrownBy(() -> mapper.writeValueAsString(new VariableValueDto().value(value)))
+                    .as("mapper " + name)
                     .hasMessageContaining("time zone");
         }
         assertThat(stub.requests).isEmpty();
@@ -234,9 +240,23 @@ class ClientSettingsAndSendTest {
 
     @Test
     void theZoneOfTheMachineDoesNotChangeTheEnginesForm() {
-        ZonedDateTime berlin = ZonedDateTime.of(2031, 7, 1, 12, 0, 0, 0, ZoneId.of("Europe/Berlin"));
-        assertThat(OperatonDates.formatIfDate(berlin)).isEqualTo("2031-07-01T12:00:00.000+0200");
-        assertThat(OperatonDates.formatIfDate("not a date")).isNull();
+        java.util.TimeZone before = java.util.TimeZone.getDefault();
+        try {
+            for (String zone : new String[] {"UTC", "Asia/Kolkata", "America/Los_Angeles", "Pacific/Kiritimati"}) {
+                java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(zone));
+                ZonedDateTime berlin = ZonedDateTime.of(2031, 7, 1, 12, 0, 0, 0, ZoneId.of("Europe/Berlin"));
+                assertThat(OperatonDates.formatIfDate(berlin)).as(zone).isEqualTo("2031-07-01T12:00:00.000+0200");
+                assertThat(OperatonDates.formatIfDate(new java.util.Date(0)))
+                        .as(zone)
+                        .isEqualTo("1970-01-01T00:00:00.000+0000");
+                assertThat(OperatonDates.formatIfDate(java.time.Instant.parse("2031-07-01T10:00:00Z")))
+                        .as(zone)
+                        .isEqualTo("2031-07-01T10:00:00.000+0000");
+            }
+            assertThat(OperatonDates.formatIfDate("not a date")).isNull();
+        } finally {
+            java.util.TimeZone.setDefault(before);
+        }
     }
 
     @Test

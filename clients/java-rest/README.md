@@ -70,13 +70,21 @@ All classes are in `io.github.kthoms.operaton.client.javarest` (hand-written: `O
 `OperatonNumbers`, `BinaryContent`, `MultipartFormData`, `HttpExchange`, `ModelText`, `OperatonRestApi`), `.api` (one class per resource: `TaskApi`,
 `ProcessDefinitionApi`, ...) and `.model` (requests and answers). The snippets below assume `client` is the `ApiClient` of this
 program, and they leave out the `import` lines (the classes of these three packages, `java.time`, `java.util` and, for the
-HTTP snippets, `java.net` and `java.net.http`). Every snippet of this file was compiled and run against an engine.
+HTTP snippets, `java.net` and `java.net.http`). Every snippet of this file was compiled and run against an engine, in a program outside these packages whose classpath had only the
+artifact and the five dependencies it brings (Jackson core, databind and annotations, `jackson-databind-nullable`, JSpecify), with the
+imports named above.
 
 Create each API object (`TaskApi`, ...) once and reuse it. It reads its client's settings at every call, so a later change of
 the `ApiClient` (a timeout, the mapper, the interceptor, an `HttpClient.Builder`) takes effect for the next request, also on an API
 object that already exists. After the configuration, treat the
-`ApiClient` and the API objects as read-only: then they are safe to share between threads (the `java.net.http.HttpClient`, the
-Jackson mapper and the exchange code share no mutable state). There is no static default client and no `Configuration` class:
+`ApiClient` and the API objects as read-only. Sharing them between threads is safe: every setting is published safely (a thread that
+changes one while others call sees it from its next call on, never half of it), a call reads each setting once, and the
+`HttpClient.Builder` that several clients may share is locked while one client builds its `HttpClient` (a test builds two clients
+from one builder at the same time, many times, and each keeps its own connect timeout). `getObjectMapper()` returns a **copy** of the
+mapper each time: a change to it has no effect on the client, so nobody can switch off the checks of the client by accident. To use
+your own mapper, call `setObjectMapper(mapper)` with one that starts from `ApiClient.createDefaultObjectMapper()`: the client copies it
+and registers its date, number and nullable modules on the copy, so dates are still written in the engine's form; the checks of
+reading (text after the JSON, `""` as a number, unknown fields) are the ones of your mapper. There is no static default client and no `Configuration` class:
 the only way to get an `ApiClient` is `OperatonClientConfig`.
 
 Operations with many query parameters (`TaskApi.getTasks` has about 120) take a request object with a builder
@@ -155,8 +163,8 @@ the `Authorization` header by accident; both apply. To send your own `Authorizat
 `bearerToken` and set the header in the interceptor. `HttpExchange.send` (below) sends the credentials only to the base URL of the
 client: a request for another scheme, host, port, path outside the base path, or with user info or dot segments in the path is refused
 with `ApiException` `400` before anything is sent. A path that you write yourself for `send` is not encoded or checked beyond that.
-A header name that is not a token, a header value with a line break or another control character, and a header the JDK's `HttpClient` rejects
-(`Host`, `Content-Length`, `Connection`, `Expect`, `Upgrade`; checked with a raw socket server, so `Connection: close` cannot be sent by this client) are refused with `ApiException` `400` that names the header and never its value. This holds for every header you set, `User-Agent` included (a valid one replaces the JDK's, checked with a raw socket server). A header passed to an operation replaces a header the client sets itself, except `Authorization` when the configuration has authentication: that one is always the configured one.
+A header name that is not a token, a header value with a line break, another control character or a character outside ASCII (the JDK sends such a value in Latin-1, so `Müller` would arrive as `M?ller`; HTTP/1.1 has no encoding of header values that is specified, so such a value is refused by name instead of being altered; checked with a raw socket server), and a header the JDK's `HttpClient` rejects
+(`Host`, `Content-Length`, `Connection`, `Expect`, `Upgrade`; checked with a raw socket server, so `Connection: close` cannot be sent by this client) are refused with `ApiException` `400` that names the header and never its value. This holds for every header you set, `User-Agent` included (a valid one replaces the JDK's, checked with a raw socket server). A header passed to an operation replaces a header the client sets itself, except `Authorization` when the configuration has authentication: that one is always the configured one. The `Content-Type` of a body is not replaceable by a type that would damage the body (`application/json` on an upload would send the file without its boundary, a form or text type on a JSON operation would make the engine read the JSON as that): the same type with other parameters (`application/json; charset=utf-8`) is accepted, anything else is refused with `ApiException` `400` that names the header, from a header map and from an interceptor. The interceptor and the configured authentication run in this order: the read timeout, your interceptor, the check that the request is still for the base URL of the client, the authentication. An interceptor that moves a request to another host, scheme, port or path gets `ApiException` `400` and the credentials never leave for that host, on every operation and on `HttpExchange.send`. A header that your interceptor sets and the JDK refuses is turned into an `ApiException` `400` without the value and without the JDK's exception as cause. The refusal of a URL shows scheme, host, port and path, never user info or the query.
 
 ### Dates
 
@@ -376,7 +384,7 @@ System.out.println("uploaded");
 **File names.** The engine keeps the name as it arrives: spaces, umlauts and other characters (sent as UTF-8) arrive unchanged, and the
 integration tests read the resource name back. A name with a double quote or a control character (a line break), a blank name, a name that starts or ends with a space (the engine cuts
 the space off) and a name with an encoded word (`=?UTF-8?Q?a=20b?=`, also with a `?` inside its text, at the start of the name or after white space: the engine decodes it) and a lone surrogate is refused with an
-`IllegalArgumentException` instead of being changed, by `BinaryContent.of`, `fromPath` and `MultipartFormData.addFile`. Forms the engine leaves alone are accepted (`a=?UTF-8?Q?b?=.bpmn`, `(=?UTF-8?Q?a=20b?=).bpmn`, an encoded word with white space inside); the charset of an encoded word is never looked up, because the engine's Java knows charsets that the caller's may not, so a word with any charset is refused without claiming that the engine decodes each of them. Inner spaces, a backslash (also a trailing one), `/`, `;`, `%22`, apostrophes and non-ASCII characters arrive unchanged; `EngineAnswersIT` uploads each and reads the name back on every declared minor.
+`IllegalArgumentException` instead of being changed, by `BinaryContent.of`, `fromPath` and `MultipartFormData.addFile`. White space here means ASCII white space, as the engine sees it: an encoded word with a no-break space inside (`=?UTF-8?Q?a<U+00A0>b?=`) is still refused, and a name that starts or ends with a no-break space (U+00A0) or an ideographic space (U+3000), or that consists of only one, is accepted because the engine keeps it. Forms the engine leaves alone are accepted (`a=?UTF-8?Q?b?=.bpmn`, `(=?UTF-8?Q?a=20b?=).bpmn`, an encoded word with white space inside); the charset of an encoded word is never looked up, because the engine's Java knows charsets that the caller's may not, so a word with any charset is refused without claiming that the engine decodes each of them. Inner spaces, a backslash (also a trailing one), `/`, `;`, `%22`, apostrophes and non-ASCII characters arrive unchanged; `EngineAnswersIT` uploads each and reads the name back on every declared minor.
 
 The request object of an operation with many parameters (`createDeployment` has six) names each one; the positional method takes all
 of them in order.
@@ -401,9 +409,31 @@ HttpExchange.Answer answer = HttpExchange.send(
                 .header("Content-Type", form.contentType())
                 .header("Accept", "application/json")
                 .POST(form.publisher()));
-DeploymentWithDefinitionsDto deployment = answer.json(client.getObjectMapper(), DeploymentWithDefinitionsDto.class);
+DeploymentWithDefinitionsDto deployment = answer.json(client, DeploymentWithDefinitionsDto.class);
 System.out.println("deployed " + deployment.getId());
 ```
+
+### Values that are refused before anything is sent
+
+A value of a path, query parameter, header, multipart text field or JSON body that cannot arrive as it was given is refused with an
+`ApiException` `400` (the text of a multipart field with an `IllegalArgumentException`), and nothing is sent:
+
+- an **unpaired surrogate** (`"a\ud800"`): UTF-8 has no form for it, so it would arrive as another character and name another object
+  (a variable name with one would name another variable). A pair (an emoji) is one character and is sent;
+- a **collection, map or array** where one value is due (a query parameter that takes one value): `toString()` of a `List` of dates
+  would print `[Thu Jan 01 ...]`; a parameter that takes a list is typed as a `List`, and its dates are written in the engine's form;
+- `NaN` and `Infinity` in a query parameter, as in a body;
+- a date without a time zone (`LocalDateTime`, `LocalDate`, `LocalTime`, `OffsetTime`, a `java.sql.Time` or `java.sql.Date`, an
+  `XMLGregorianCalendar` without a zone), in a query parameter as in a body, with `ApiException` `400` and a message that says "time zone".
+
+Dates, numbers and parameters need only the modules `java.base`, `java.net.http` and `java.logging` (the client runs in a small jlink
+image; a test runs it with `--limit-modules java.base,java.net.http,java.logging`): `java.sql` and `java.xml` are not needed, and their date types are
+recognised by name when they are present.
+
+Credentials are read once per call: the configuration holds its own copy of the token or password, so changing or reusing the
+`OperatonClientConfig.Builder` later, while calls are running, never sends another one, and never an empty `Bearer`. The headers of an
+answer are found without regard to case, on a success and on an error (`ApiException.getResponseHeaders()`). An answer whose shape differs from the declared
+one inside a list or a map (`[[]]` for a list of models, an array where a model is due) is an `ApiException` with the status, never an empty result.
 
 ### Timeouts and retries
 
@@ -418,7 +448,7 @@ ApiClient client = OperatonClientConfig.builder()
 
 Defaults: 10 seconds to connect and 60 seconds for the whole exchange (`OperatonRestApi.DEFAULT_CONNECT_TIMEOUT`,
 `DEFAULT_READ_TIMEOUT`). The read timeout bounds the request until the **last byte of the body** has arrived, not only the headers: an
-engine that sends the headers and then stalls raises `ApiException` with the status and an `HttpTimeoutException` as cause, after the timeout. An interrupt of the calling thread, while waiting for the headers or for the body, ends the call at once with an `ApiException` that has the status (when the headers had arrived), the part of the body that was read and an `InterruptedIOException` as cause, and the thread's interrupt flag is set again (checked on Java 17 and 21). The body is read by a daemon thread of the client that ends with the call. A value the
+engine that sends the headers and then stalls raises `ApiException` with the status and an `HttpTimeoutException` as cause, after the timeout. An interrupt of the calling thread, while waiting for the headers or for the body, ends the call at once with an `ApiException` that has the status (when the headers had arrived), the part of the body that was read and an `InterruptedIOException` as cause, and the thread's interrupt flag is set again (checked on Java 17 and 21). The body is read by a daemon thread of the client: one platform thread per body that is being read; it is reused by the next call and ends after five idle seconds (it does not carry the context class loader of the caller). A value the
 platform cannot represent (a duration of more than about 146 years) is refused when the configuration is built.
 
 - **Long polling.** `ExternalTaskApi.fetchAndLock` with an `asyncResponseTimeout` holds the request open on the engine. The
@@ -453,11 +483,11 @@ System.out.println("locked " + locked.size());
 - The CSV forms of two reports (`GET /history/process-instance/report`, `GET /task/report/candidate-group-count`) are not reachable:
   the operations return the JSON form. Send the request with `HttpExchange.send` and an `Accept: text/csv` header for CSV.
 - `ApiException` is checked: the generator has the option `useRuntimeException`, and the client keeps the checked form so that every caller is made to handle a failed call; the decision is in the design notes.
-- Only a `204` without a body gives `null` for an operation that has a return type. An empty `200` is an error for a JSON answer, an empty `BinaryContent` for a file and `""` for a text answer. The generator's `Configuration`, static default client, response interceptors and asynchronous (`CompletableFuture`) operations are not generated.
+- Only a `204` without a body gives `null` for an operation that has a return type. Every status outside `2xx` (`101`, `3xx`, `600`, `999`, ...) is an `ApiException`, for operations with and without a result. The 18 operations that can answer `204` next to a typed result (nine diagrams, the error details of an external task and of its history, two filter single results, `deliverMessage`, `complete`, `submit`, and the stacktraces of a job and of its history) say `null if the engine answers 204` in the return documentation of every form; a test derives them from the OpenAPI document. An empty `200` is an error for a JSON answer, an empty `BinaryContent` for a file and `""` for a text answer. The generator's `Configuration`, static default client, response interceptors and asynchronous (`CompletableFuture`) operations are not generated.
 - Files are in memory; a very large download or upload needs memory of its size.
 - Fields that 2.2.3 added are sent as they are to an older engine. An engine ignores a body field and a query parameter it does not know, and the integration tests (`EngineAnswersIT`) prove it on every declared minor: the request is answered as without it.
 - The operations and models are those of the 2.2.3 document. An operation that an older engine does not have is answered by the
-  engine with an error status, which raises `ApiException`; fields the client does not know are ignored when reading.
+  engine with an error status, which raises `ApiException`; fields the client does not know are ignored when reading. A request is typed, so a misspelled filter is a compile error; there is no way to add an unknown field to a model, so a filter is never dropped by this client. An **older engine** that does not know a filter of 2.2.3 ignores it (measured on every declared minor), and the result is then **wider than asked**: for a delete operation, check that the engine has the filter before you rely on it.
 
 ## Configuration
 

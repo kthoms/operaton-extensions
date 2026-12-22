@@ -252,4 +252,29 @@ class BinaryContentTest {
         });
         assertThat(out.toString(java.nio.charset.StandardCharsets.UTF_8)).contains("filename=\"größe 'x'.txt\"");
     }
+
+    @Test
+    void whiteSpaceInAFileNameMeansAsciiWhiteSpaceAsTheEngineSeesIt() {
+        // an encoded word with a no-break space inside is still one for the engine
+        for (String name : java.util.List.of(
+                "=?UTF-8?Q?a\u00a0b?=", "x =?UTF-8?Q?a\u00a0b?=", "=?UTF-8?Q?a\u3000b?=.txt", "=?UTF-8?B?\u00a0?=")) {
+            assertThatThrownBy(() -> BinaryContent.of(name, new byte[0]))
+                    .as(name)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("encoded word");
+        }
+        // the engine keeps a name that starts or ends with, or only has, a no-break or ideographic space: not refused
+        for (String name :
+                java.util.List.of("\u00a0a.txt", "a.txt\u00a0", "\u3000a.txt", "a.txt\u3000", "\u00a0", "\u3000")) {
+            assertThat(BinaryContent.of(name, new byte[] {1}).getFileName())
+                    .as(name)
+                    .isEqualTo(name);
+        }
+        // ASCII space at the ends and blank names are still refused
+        for (String name : java.util.List.of(" a.txt", "a.txt ", " ", "\t ", "")) {
+            assertThatThrownBy(() -> BinaryContent.of(name, new byte[0]))
+                    .as(name)
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
 }

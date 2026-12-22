@@ -130,7 +130,12 @@ public final class OperatonDates {
         if (value instanceof Instant) {
             return ((Instant) value).atOffset(ZoneOffset.UTC);
         }
-        if (value instanceof java.sql.Time || value instanceof java.sql.Date) {
+        if (value == null || value instanceof CharSequence || value instanceof Number || value instanceof Boolean) {
+            return null; // the common cases first
+        }
+        if (hasSuperclassNamed(value.getClass(), "java.sql.Time")
+                || hasSuperclassNamed(value.getClass(), "java.sql.Date")) {
+            // by name: a runtime without the module java.sql (a small jlink image) must not fail on a reference to it
             throw new IllegalArgumentException("a " + value.getClass().getName()
                     + " is a date or a time of day without a time zone, so the engine would read it in its own: use an"
                     + " OffsetDateTime, an Instant or a java.util.Date");
@@ -142,13 +147,20 @@ public final class OperatonDates {
             Calendar c = (Calendar) value;
             return c.toInstant().atZone(c.getTimeZone().toZoneId()).toOffsetDateTime();
         }
-        if (value instanceof javax.xml.datatype.XMLGregorianCalendar) {
-            javax.xml.datatype.XMLGregorianCalendar x = (javax.xml.datatype.XMLGregorianCalendar) value;
-            if (x.getTimezone() == javax.xml.datatype.DatatypeConstants.FIELD_UNDEFINED) {
-                throw new IllegalArgumentException(
-                        "an XMLGregorianCalendar without a time zone has no instant: set its time zone, or use an OffsetDateTime");
+        Class<?> xml = superclassNamed(value.getClass(), "javax.xml.datatype.XMLGregorianCalendar");
+        if (xml != null) {
+            // by name and reflection: a runtime without the module java.xml has no such values and must not fail on the
+            // class
+            try {
+                int zone = (Integer) xml.getMethod("getTimezone").invoke(value);
+                if (zone == Integer.MIN_VALUE) { // DatatypeConstants.FIELD_UNDEFINED
+                    throw new IllegalArgumentException(
+                            "an XMLGregorianCalendar without a time zone has no instant: set its time zone, or use an OffsetDateTime");
+                }
+                return toOffsetDateTime(xml.getMethod("toGregorianCalendar").invoke(value));
+            } catch (ReflectiveOperationException e) {
+                throw new IllegalStateException("cannot read an XMLGregorianCalendar", e);
             }
-            return toOffsetDateTime(x.toGregorianCalendar());
         }
         if (value instanceof LocalDateTime
                 || value instanceof java.time.LocalDate
@@ -159,6 +171,19 @@ public final class OperatonDates {
                     + " (or an Instant, a ZonedDateTime, a Date)");
         }
         return null;
+    }
+
+    private static Class<?> superclassNamed(Class<?> type, String name) {
+        for (Class<?> c = type; c != null; c = c.getSuperclass()) {
+            if (c.getName().equals(name)) {
+                return c;
+            }
+        }
+        return null;
+    }
+
+    private static boolean hasSuperclassNamed(Class<?> type, String name) {
+        return superclassNamed(type, name) != null;
     }
 
     /**
@@ -174,17 +199,22 @@ public final class OperatonDates {
     /** The Jackson module that writes and reads every date type above as described. Registered by {@code ApiClient}. */
     public static SimpleModule module() {
         SimpleModule module = new SimpleModule("OperatonDates");
-        for (Class<?> type : List.of(
+        List<Class<?>> types = new java.util.ArrayList<>(List.of(
                 OffsetDateTime.class,
                 ZonedDateTime.class,
                 Instant.class,
                 Date.class,
                 Calendar.class,
-                javax.xml.datatype.XMLGregorianCalendar.class,
                 LocalDateTime.class,
                 java.time.LocalDate.class,
                 java.time.LocalTime.class,
-                java.time.OffsetTime.class)) {
+                java.time.OffsetTime.class));
+        try {
+            types.add(Class.forName("javax.xml.datatype.XMLGregorianCalendar"));
+        } catch (ClassNotFoundException e) {
+            // a runtime without the module java.xml: there can be no such value, so there is nothing to write
+        }
+        for (Class<?> type : types) {
             addSerializers(module, type);
         }
         module.addDeserializer(OffsetDateTime.class, new Deserializer());
